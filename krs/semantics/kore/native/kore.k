@@ -6759,14 +6759,8 @@ module KORE-NATIVE
   // code point b. Bytes2String is then the host's at every Bytes, each byte at most 255; String2Bytes
   // the host's at a string each of whose code points is at most 255 (allBytes). Above 255 latin1
   // names no Bytes, and the function is total: one Bytes no sentence names (KK-WAVE0-S2-BYTES-UNNAMED).
-  // Inside latin1's domain (every Bytes; a string of code points at most 255) the value is decided
-  // but computed by the host's Bytes2String and String2Bytes, which kink-native lists as
-  // implementation-chosen (DOMAINS_OPEN_HOOKS), and kink-flow excludes a definition that applies
-  // either. So kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT there until kink honours the decided row
-  // (a8, 2026-11-28); the guard above 255 stays. The branch kdhostdec restores the host calls and
-  // the labels t461-bytes2string-latin1 and t461-string2bytes-latin1.
-  rule hookValue("BYTES.bytes2string", ListItem(hBytes(_))) => hTicket(ticketHostChosenWait())
-  rule hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hTicket(ticketHostChosenWait())
+  rule [t461-bytes2string-latin1]: hookValue("BYTES.bytes2string", ListItem(hBytes(B))) => hStr(Bytes2String(B))
+  rule [t461-string2bytes-latin1]: hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hBytes(String2Bytes(T))
     requires allBytes(T, 0)
   rule hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hTicket(ticketBytesUnnamed())
     requires notBool allBytes(T, 0)
@@ -7135,11 +7129,11 @@ module KORE-NATIVE
                   | ticketBytes2HexHost()    [function, total, symbol(ticketBytes2HexHost)]
   // The host-chosen wait (a8's ruling, 2026-11-28, route (c) now, route (a) to come): a value a
   // KCore row decides, at arguments kore.k's guards keep inside the row's domain, where the host hook
-  // that computes it is on kink-native's implementation-chosen lists (BYTES.bytes2string,
-  // BYTES.string2bytes, STRING.base2string). kink-flow excludes a whole definition that applies
-  // either BYTES hook (its definition-level census), and judges STRING.base2string, a k-rust class,
-  // per run (a run that reads a class value is excluded). So kore.k answers this ticket there until
-  // kink honours the decided row (native/TICKETS.toml; the branch kdhostdec restores the host calls).
+  // that computes it is on kink-native's implementation-chosen lists: STRING.base2string alone, a
+  // k-rust class, which kink-flow judges per run (a run that reads a class value is excluded). So
+  // kore.k answers this ticket there until kink honours the decided row (native/TICKETS.toml; the
+  // branch kdhostdec restores the host call). Bytes2String and String2Bytes, judged per run as well
+  // since kink's fix at main 74114333b7, are the host's again (t461's rules, BYTESSLICE).
                   | ticketHostChosenWait()   [function, total, symbol(ticketHostChosenWait)]
   rule ticketHostChosenWait()   => "KK-WAVE0-S2-HOST-CHOSEN-WAIT"
   rule ticketMemsetHost()       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET"

@@ -196,8 +196,7 @@ t459-end-no-value-taken = ["defaults"]
 t459-off-description-taken = ["defaults"]
 t459-rest-taken = ["defaults"]
 t181-rest-taken = ["defaults"]
-# t461-rest-taken: removed on kdhostrev with its mutant (latin1's domain answers
-# KK-WAVE0-S2-HOST-CHOSEN-WAIT, a8 2026-11-28 route (c)); the branch kdhostdec restores it.
+t461-rest-taken = ["defaults"]
 t143-abs-zero-rest-taken = ["defaults"]
 float-literal-exponent-unread = ["hooks"]
 t442-some-value-taken = ["defaults"]

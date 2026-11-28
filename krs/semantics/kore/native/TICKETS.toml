@@ -392,7 +392,8 @@ family = "KK-RESID"
 construct = "a residual of unknown definedness dropped by one application's value"
 function = "keptOf"
 prose = "NOT BUILT; no run answers this name. A precision gain, not a soundness one, low priority (a8, 2026-11-28). keptOf (kore.k section 12) judges one application's value: a value that does not hold every resUnknown residual its arguments hold answers silentAnswer, even where the rest of the right side still holds that residual, so the successor carries its condition and the step is sound without the check (r2(ite(true, a, R), R), r2(size(el(R)), R): silent, where the sound end is {r2(a, R)}, {r2(1, R)}). Target: defer keptOf's verdict to steppedWhy (section 8), judged over the whole successor (residsKeptWhy), so silentAnswer comes only where no successor holds the residual. Controls to add then: those two right sides, each {r2(..., R)} strict."
- (kore.k section 14). Each is answered before the text is read, and no
+
+# DD-S1: the input $READINGS (kore.k section 14). Each is answered before the text is read, and no
 # step runs. native/tools/expect.ts refuses both inputs before any run, so no document of the flow
 # reaches them in kore.k; KK-READINGS-INADMISSIBLE is also the end c79-dd-t03-inadmissible states,
 # which expect.ts refuses (no document).
@@ -676,15 +677,15 @@ prose = "kk:t180-int2bytes-length (settled) gives Int2Bytes at a negative length
 ticket = "KK-WAVE0-S2-BYTES-STRING-MAP"
 family = "KK-WAVE0-S2"
 construct = "Bytes2String and String2Bytes"
-function = "ticketBytesStringMap (only under the mutation t461-rest-taken, which kdhostrev removes until kdhostdec)"
-prose = "No unmutated run answers it: the registry decides kk:t461-bytes-string-char-map (latin1), which kore.k takes from the host's hooks (rules t461-bytes2string-latin1, t461-string2bytes-latin1). Under rest no string and no Bytes is every reading's at any argument, rest's answer under the mutation (killed by c545). On kdhostrev (a8, 2026-11-28, route (c)) kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT inside latin1's domain instead, so no run and no mutant answers this ticket there; the branch kdhostdec restores the host calls, the labels and the mutant."
+function = "ticketBytesStringMap (only under the mutation t461-rest-taken)"
+prose = "No unmutated run answers it: the registry decides kk:t461-bytes-string-char-map (latin1), which kore.k takes from the host's hooks (rules t461-bytes2string-latin1, t461-string2bytes-latin1). Under rest no string and no Bytes is every reading's at any argument, rest's answer under the mutation (killed by c545)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-HOST-CHOSEN-WAIT"
 family = "KK-WAVE0-S2"
-construct = "Bytes2String at every Bytes; String2Bytes at a string of code points at most 255; Base2String at a radix in 2 to 36 (and so, through the sign rule, at a negative integer too)"
-function = "ticketHostChosenWait (hookValue BYTES.bytes2string, hookValue BYTES.string2bytes, h2Value STRING.base2string)"
-prose = "The value is decided by a KCore row and kore.k's call is guarded to its domain, but kink-flow excludes any definition that applies a hook on its implementation-chosen lists (kink-native exclusion.rs); waits on kink honouring decided rows (a8, 2026-11-28, route (a)). (The BYTES pair excludes the whole definition, kink-native's definition-level census; STRING.base2string is a k-rust class, which kink-flow judges per run.) The rows: bytes-string-char-map (kk:t461-bytes-string-char-map, latin1) and base2string-letter-case (kk:t466-string-int-conversions-off-syntax, lowercase). The guards stay: String2Bytes above 255 answers KK-WAVE0-S2-BYTES-UNNAMED, Base2String at a radix outside 2 to 36 has no value (t466-base2string-radix-no-value), and at a negative integer the sign rule (t466-base2string-negative-signed) writes \"-\" before the numeral of -I, which this ticket answers, so the application answers the ticket whole. Controls c545-bytes3-t461-latin1 and c770-strslice-t466-base2string-values end at it. Answered by the branch kdhostdec, the exact revert of kdhostrev, once route (a) lands."
+construct = "Base2String at a radix in 2 to 36 (and so, through the sign rule, at a negative integer too)"
+function = "ticketHostChosenWait (h2Value STRING.base2string)"
+prose = "The value is decided by a KCore row and kore.k's call is guarded to its domain, but the host's Base2String is on kink-native's implementation-chosen lists (STRING.base2string, a k-rust class), and kink-flow excludes a run that reads a class value; waits on kink honouring decided rows (a8, 2026-11-28, route (a)). The row: base2string-letter-case (kk:t466-string-int-conversions-off-syntax, lowercase). The guards stay: Base2String at a radix outside 2 to 36 has no value (t466-base2string-radix-no-value), and at a negative integer the sign rule (t466-base2string-negative-signed) writes \"-\" before the numeral of -I, which this ticket answers, so the application answers the ticket whole. Control c770-strslice-t466-base2string-values ends at it. Answered by kdhostdec's Base2String half once route (a) lands. Bytes2String and String2Bytes no longer wait here: kink judges them per run since its fix at main 74114333b7, so t461's rules call the host again (c545 at its value)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-PAD-AT-LEAST"

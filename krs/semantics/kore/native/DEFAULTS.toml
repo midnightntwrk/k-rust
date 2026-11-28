@@ -254,10 +254,12 @@ parameter = "bytes-pad-added-length"
 reading = "kk:t181-pad-at-least#fewest"
 labels = ["KORE-NATIVE.t181-pad-fewest"]
 
-# t461 (bytes-string-char-map, latin1): no row on kdhostrev (a8, 2026-11-28, route (c)). kore.k
-# answers KK-WAVE0-S2-HOST-CHOSEN-WAIT inside latin1's domain, so no rule computes the default; the
-# branch kdhostdec restores this row, the labels t461-bytes2string-latin1 and t461-string2bytes-latin1
-# and the mutant t461-rest-taken (c545).
+# t461: alternative rest, t461-rest-taken (c545).
+[[default]]
+entry = "kk:t461-bytes-string-char-map"
+parameter = "bytes-string-char-map"
+reading = "kk:t461-bytes-string-char-map#latin1"
+labels = ["KORE-NATIVE.t461-bytes2string-latin1", "KORE-NATIVE.t461-string2bytes-latin1"]
 
 # t538: alternative signed, t538-signed-taken (c750).
 [[default]]
