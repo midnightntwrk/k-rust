@@ -1,0 +1,4 @@
+=== 016 string character(1114112) (exit 0) ===
+warning: execution ended with no successor at depth 1: rule 677bce6fe64c02f88a4c216c1b44efc87885ed240ef71f88cb1fd7778ffed596 applied with an undefined result; refuted obligation \ceil{SortString{}, SortGeneratedTopCell{}}(LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("1114112")))
+=== 021 string asBytes("Ā") (exit 0) ===
+warning: hook BYTES.string2bytes was left unevaluated on a path to the result at depth 1 (the definition does not determine its value: String2Bytes of a string holding a code point above 255); the result may not be fully simplified

@@ -2160,6 +2160,82 @@ pub const PARAMETERS: &[Parameter] = &[
         kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
     },
+    Parameter {
+        name: "atan2-argument-order",
+        entry: "kk:t532-float-atan2",
+        point: None,
+        readings: &["ordinate-first", "abscissa-first"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("ordinate-first"),
+    },
+    Parameter {
+        name: "constructor-terms-finite",
+        entry: "kk:t710-ctor-terms-finite",
+        point: None,
+        readings: &["one-step", "generated"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("generated"),
+    },
+    Parameter {
+        name: "bytes-mint-argument-signedness",
+        entry: "kk:t538-bytes-mint-signedness",
+        point: None,
+        readings: &["unsigned", "signed"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("unsigned"),
+    },
+    Parameter {
+        name: "decodebytes-ill-formed-input",
+        entry: "kk:t541-decodebytes-ill-formed",
+        point: None,
+        readings: &["no-value", "maximal-subparts", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "decodebytes-partial-code-unit",
+        entry: "kk:t542-decodebytes-partial-code-unit",
+        point: None,
+        readings: &["no-value", "rest"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "rest: no stated value at a trailing partial code unit",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t542-decodebytes-partial-code-unit/entry.toml:21",
+                    ),
+                    mutant: Some("rest"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "no-value",
+                    relation: Some("agrees"),
+                    evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:577"),
+                    mutant: None,
+                },
+                Column {
+                    source: "krust",
+                    outcome: "no-value",
+                    relation: Some("agrees"),
+                    evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:579"),
+                    mutant: None,
+                },
+                Column::unmeasured("llvm"),
+                Column::unmeasured("kompile"),
+            ],
+        },
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "encodebytes-surrogate",
+        entry: "kk:t543-encodebytes-surrogate",
+        point: None,
+        readings: &["no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("rest"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
