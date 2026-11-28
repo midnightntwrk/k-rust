@@ -886,15 +886,29 @@
   },
   "implementation_chosen": {
     "krs-configuration-cells-framing": {
-      "done": [],
-      "report": []
+      "done": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "report": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-configuration-cells-groups": {
-      "push-pop": [],
-      "save-restore": [],
-      "call-ret": [],
-      "wrap-unwrap": [],
-      "jump": []
+      "push-pop": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "save-restore": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "call-ret": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "wrap-unwrap": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "jump": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-configuration-cells-optional": {
       "count": [],
@@ -903,8 +917,12 @@
       "mark": []
     },
     "krs-configuration-cells-threads": {
-      "spawn-join": [],
-      "race": []
+      "spawn-join": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "race": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-configuration-cells-objects": {
       "count": [
@@ -995,7 +1013,9 @@
       "retire": []
     },
     "krs-configuration-cells-optional-config-var-initial": {
-      "go": []
+      "go": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-configuration-cells-group-small": {
       "store-load": [],
@@ -1045,10 +1065,18 @@
       "guarded": []
     },
     "krs-configuration-cells-end-board": {
-      "refused-input": [],
-      "accepted": [],
-      "trap": [],
-      "gap": []
+      "refused-input": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "accepted": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "trap": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "gap": [
+        "hookless-token-literal = distinct-elements"
+      ]
     }
   },
   "known_round_trip_failures": {}

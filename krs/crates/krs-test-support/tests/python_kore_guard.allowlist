@@ -66,7 +66,7 @@ krs/semantics/kore/tools/test_expect.py PY.port-kk f9e823980b709cfef572aa44f313e
 krs/semantics/kore/tools/test_korek.py PY.port-kk e15342cc6b8a9d3b1e8f5f487441577aeea74f95
 krs/tests/cli/verify.py PY.residual-k-text 71713cec446bdbdd53b5fc2519252173d49e69eb k-text
 krs/tests/repo-hygiene/verify.py PY.hygiene-into-guard 5bc88afbd9cc809ffe515589418cf9a5d7bd5829
-krs/tests/support/fixture_gate.py PY.residual-k-text 6cc4e7b2c1018a3f9bd6b64df313fc7188bae53f k-text
+krs/tests/support/fixture_gate.py PY.residual-k-text d947309dffe91d9d7bda2e6a1bfd3bc843cad547 k-text
 scripts/conformance/run.py k-rust aa0a78cc934f9c7a96592f9b835f300442daa816
 scripts/conformance/summarize.py k-rust f0eaa2cfe160bcde0cacafbecafc7d8db4dea503
 scripts/conformance/test_stdout_stream.py k-rust 26ec3e742c2d0b79b801217caa627ac2d2ff7211

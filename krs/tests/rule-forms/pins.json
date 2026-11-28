@@ -1044,10 +1044,18 @@
       "grade-owise-10": []
     },
     "krs-rule-forms-nondet": {
-      "toss": [],
-      "strict-order": [],
-      "div": [],
-      "div-zero": []
+      "toss": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "strict-order": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "div": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "div-zero": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-rule-forms-anywhere": {
       "drop": [
@@ -1067,59 +1075,157 @@
       ]
     },
     "krs-rule-forms-fresh": {
-      "alloc-tx": []
+      "alloc-tx": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-rule-forms-local-rewrite": {
-      "arithmetic-precedence": [],
-      "boolean-precedence": [],
-      "comparison-equality": [],
-      "division-left": [],
-      "division-parenthesized": [],
-      "parentheses-override": [],
-      "short-circuit-precedence": [],
-      "subtraction-left": [],
-      "unary-binding": [],
-      "iterated-unary": [],
-      "initial-environment": [],
-      "lookup-evaluation-order": [],
-      "right-associated-sequence": [],
-      "single-assignment": [],
-      "update-existing": [],
-      "block-sequence": [],
-      "dangling-else": [],
-      "empty-block": [],
-      "explicit-else": [],
-      "if-false": [],
-      "if-true": [],
-      "nested-control": [],
-      "while-followed": [],
-      "undeclared-assignment": []
+      "arithmetic-precedence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "boolean-precedence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "comparison-equality": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "division-left": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "division-parenthesized": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "parentheses-override": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "short-circuit-precedence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "subtraction-left": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "unary-binding": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "iterated-unary": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "initial-environment": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "lookup-evaluation-order": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "right-associated-sequence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "single-assignment": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "update-existing": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "block-sequence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "dangling-else": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "empty-block": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "explicit-else": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "if-false": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "if-true": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "nested-control": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "while-followed": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "undeclared-assignment": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-rule-forms-restating-imp": {
-      "arithmetic-precedence": [],
-      "boolean-precedence": [],
-      "comparison-equality": [],
-      "division-left": [],
-      "division-parenthesized": [],
-      "parentheses-override": [],
-      "short-circuit-precedence": [],
-      "subtraction-left": [],
-      "unary-binding": [],
-      "iterated-unary": [],
-      "initial-environment": [],
-      "lookup-evaluation-order": [],
-      "right-associated-sequence": [],
-      "single-assignment": [],
-      "update-existing": [],
-      "block-sequence": [],
-      "dangling-else": [],
-      "empty-block": [],
-      "explicit-else": [],
-      "if-false": [],
-      "if-true": [],
-      "nested-control": [],
-      "while-followed": [],
-      "undeclared-assignment": []
+      "arithmetic-precedence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "boolean-precedence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "comparison-equality": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "division-left": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "division-parenthesized": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "parentheses-override": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "short-circuit-precedence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "subtraction-left": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "unary-binding": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "iterated-unary": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "initial-environment": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "lookup-evaluation-order": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "right-associated-sequence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "single-assignment": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "update-existing": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "block-sequence": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "dangling-else": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "empty-block": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "explicit-else": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "if-false": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "if-true": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "nested-control": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "while-followed": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "undeclared-assignment": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-rule-forms-local-term": {
       "unmark": [],
@@ -1151,16 +1257,32 @@
       "stuck": []
     },
     "krs-rule-forms-contexts-lvalue": {
-      "increment": [],
-      "increment-other": []
+      "increment": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "increment-other": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-rule-forms-contexts-evaluate": {
-      "twice-name-run": [],
-      "twice-name-translate": [],
-      "twice-sum-run": [],
-      "twice-sum-translate": [],
-      "assign-run": [],
-      "assign-translate": []
+      "twice-name-run": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "twice-name-translate": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "twice-sum-run": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "twice-sum-translate": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "assign-run": [
+        "hookless-token-literal = distinct-elements"
+      ],
+      "assign-translate": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-rule-forms-macros": {
       "unless-false": [
@@ -1173,7 +1295,8 @@
         "anywhere-production-value = is-value"
       ],
       "int-recursive": [
-        "anywhere-production-value = is-value"
+        "anywhere-production-value = is-value",
+        "hookless-token-literal = distinct-elements"
       ],
       "decl-one-step": [],
       "nest": [

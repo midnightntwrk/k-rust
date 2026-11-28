@@ -37,6 +37,10 @@ for line in sys.stdin:
             print(json.dumps({"id": request["id"], "error": {"message": "refused"}}), flush=True)
             continue
         result = {"leaves": [{"reason": "stuck"}]}
+        if request["pattern"] == "stop":
+            result = {"leaves": [{"reason": "indeterminate", "cause": {"kind": "open-point"}}]}
+        elif request["pattern"] == "time out":
+            result = {"leaves": [{"reason": "timeout"}]}
         if "marked" in request["pattern"]:
             result["implementationChosenValues"] = [order]
     elif operation == "search":
@@ -67,6 +71,8 @@ class NativeOutcomeTests(unittest.TestCase):
             Program("plain", "plain", "accepted", run="done"),
             Program("marked", "marked", "accepted", run="done"),
             Program("searched", "marked search", "accepted", search=("done",)),
+            Program("stopped", "stop", "accepted", run="done"),
+            Program("timed-out", "time out", "accepted", run="done"),
         ]
 
     def outcomes(self, pins: Ledger) -> dict[str, dict]:
@@ -79,6 +85,13 @@ class NativeOutcomeTests(unittest.TestCase):
         self.assertEqual(outcomes["rejected"], {"parse": "rejected", "run": None})
         self.assertEqual(outcomes["refused"], {"parse": "accepted", "run": "refused: refused"})
         self.assertEqual(outcomes["searched"], {"parse": "accepted", "run": None, "search": ["done"]})
+        # A lone leaf that is not `stuck` is no final state: its cell is not read as the result,
+        # even where it would meet the expectation.
+        self.assertEqual(outcomes["plain"], {"parse": "accepted", "run": "done"})
+        self.assertEqual(
+            outcomes["stopped"], {"parse": "accepted", "run": "stopped: indeterminate (open-point)"},
+        )
+        self.assertEqual(outcomes["timed-out"], {"parse": "accepted", "run": "stopped: timeout"})
         recorded.write()
         pinned = Ledger(self.ledger)
         # No entry for a program that does not parse or that only parses; a refused run is an
@@ -88,6 +101,8 @@ class NativeOutcomeTests(unittest.TestCase):
             "plain": [],
             "marked": ["MAP.keys_list order"],
             "searched": ["MAP.keys_list order", "STRING.base2string letter-case"],
+            "stopped": [],
+            "timed-out": [],
         }})
         self.outcomes(pinned)
 

@@ -1249,7 +1249,9 @@
       "kind-box": []
     },
     "krs-builtin-io": {
-      "sum": []
+      "sum": [
+        "hookless-token-literal = distinct-elements"
+      ]
     },
     "krs-builtin-io-log": {
       "trace": [],
