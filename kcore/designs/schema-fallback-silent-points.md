@@ -32,7 +32,6 @@ An independently written sentence can still settle a call in a particular text.
 | `stringChr`, `stringOrd` | Number below 0 or above 0x10FFFF, or string length other than one code point. | `chr-ord-off-range#no-value` |
 | `stringChr` | Surrogate code points U+D800 through U+DFFF. | `chrchar-surrogate-number#rest`, with `string-surrogate-code-points#scalar-values-only`. |
 | `stringReplace` | Negative replacement count. | `replace-negative-count#no-value` |
-| `stringSubstr` | Outside 0 ≤ start ≤ end ≤ length, or an empty range strictly inside the string. | The four `substr-*` rows specify the empty result or the characters in range. |
 | `stringFind`, `stringFindChar` | Start outside [0,length], with a nonempty character set in find-char. | See `find-negative-index` and the endpoint choice in `search-at-length`. |
 | `stringRfind`, `stringRfindChar` | Start outside [0,length], or disagreement between the two search directions. An empty character set gives −1. | `rfind-direction#at-or-before`, `rfind-below-zero` and `search-at-length` cover their respective points. |
 | `string2Bool` | A spelling other than “true” and “false”. | No row |

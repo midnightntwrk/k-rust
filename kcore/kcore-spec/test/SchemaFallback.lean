@@ -10,7 +10,7 @@ open TieCheck Faithful KoreAML ML
 #guard (silentTable.map Prod.fst).mergeSort ==
     [listGet, listRange, listSet, listMake, listUpdateAll, listFill,
      rmConcat, rmLookup, rmFindRange, rmElem, rmUpdate, rmRemove, rmRemoveAll,
-     intPow, intPowMod, stringChr, stringOrd, stringReplace, stringSubstr, stringFind,
+     intPow, intPowMod, stringChr, stringOrd, stringReplace, stringFind,
      stringFindChar, stringRfind, stringRfindChar, string2Bool,
      stringCountAll, stringReplaceAll, bytesMemset, bytes2Int, int2Bytes,
      floatRound, int2Float, floatMaxValue, floatMinValue, floatAdd, floatSub,
