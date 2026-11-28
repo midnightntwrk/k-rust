@@ -1102,28 +1102,16 @@ fn relation_patterns(relations: &[TermRelation]) -> impl Iterator<Item = &Patter
 }
 
 impl BackendRelations<'_> {
-    /// `work`'s answer, read as a request in k-rust's default mode (`open_point::read_request`),
-    /// where every reading it took, and every reading the definition's load rests on, is decided
-    /// (its registry row's choice admits it); `open` where one is not, or where the work met a
-    /// point it takes no reading of. kink's runs are default-mode runs and its verdicts hold under
-    /// the decided readings (`trust.md`, "What every verdict holds under"), so a decision taken
-    /// under them is one of those verdicts' premises, and a krust pick or an undecided reading
-    /// never decides a relation. Without a scope k-rust keeps every step that reads a parameter
-    /// undone (a binding to a constructor no sentence states one value of keeps its equation,
-    /// kk:t400-ctor-functional's `one-value`), which loses clashes the decided reading proves.
+    /// `work`'s answer under the decided readings ([`crate::execution::under_decided_readings`]),
+    /// `open` where it rests on another or met a point it takes no reading of. kink's runs are
+    /// default-mode runs and its verdicts hold under the decided readings (`trust.md`, "What every
+    /// verdict holds under"), so a relation decided under them is one of those verdicts' premises;
+    /// a krust pick or an undecided reading never decides one. Without a scope k-rust keeps undone
+    /// every step that reads a parameter (a binding to a constructor no sentence states one value
+    /// of keeps its equation, kk:t400-ctor-functional's `one-value`), losing clashes the decided
+    /// reading proves.
     fn under_decided_readings<T>(&self, work: impl FnOnce() -> T, open: T) -> T {
-        use k_rust_backend::open_point::{Parameter, ReadingMode, RequestAnswer, read_request};
-        match read_request(ReadingMode::Default, self.definition, &[], work) {
-            RequestAnswer::Answered { value, readings }
-                if readings.iter().all(|taken| {
-                    Parameter::named(taken.parameter)
-                        .is_some_and(|parameter| parameter.choice.admits(taken.reading))
-                }) =>
-            {
-                value
-            }
-            RequestAnswer::Answered { .. } | RequestAnswer::Open(_) => open,
-        }
+        crate::execution::under_decided_readings(self.definition, work).unwrap_or(open)
     }
 
     /// [`RelationDecider::relate`], on a stack that holds its recursion over the terms it reads:
