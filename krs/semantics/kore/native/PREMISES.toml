@@ -233,6 +233,16 @@ t143-neg-infinity-neg-infinity-taken = ["defaults"]
 t143-abs-infinity-abs-infinity-taken = ["defaults"]
 t143-infinity-some-unread = ["defaults"]
 t144-infinity-token-one-value-unread = ["defaults"]
+# KDFLOAT8: signFloat at a token by t144's decided ends (t144-infinity-sign-rest-taken a reading,
+# t144-infinity-sign-unread a probe); a past-range literal one element with its match undecided (the
+# registry row float-literal-above-range's columns finite-outside-format and overflow-to-infinity
+# as readings; the -unread mutants probes).
+t144-infinity-sign-rest-taken = ["defaults"]
+t144-infinity-sign-unread = ["defaults"]
+t90-out-of-range-one-value-unread = ["defaults"]
+t90-out-of-range-finite-outside-format-taken = ["defaults"]
+t90-out-of-range-overflow-to-infinity-taken = ["defaults"]
+t90-out-of-range-match-unread = ["defaults"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]

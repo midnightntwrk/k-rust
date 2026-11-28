@@ -1944,6 +1944,56 @@ misunderstanding = "A probe, no reading: a token Infinity is not read as one ele
   replace = '''rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => why(unsupported(ticketFloatInfinity()))'''
 
 [[mutation]]
+id = "t144-infinity-sign-rest-taken"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken at signFloat: the token Infinity, or -Infinity, names some value of its suffix's format per interpretation, so its sign bit is stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity the infinite value above every other, -Infinity the one below, whose sign bits the format's IEEE754-like representation states, domains.md:1481-1490 and 1532-1536). The edit is at the rule t144-infinity-sign-ends (kore.k, FLOATSLICE, fSign). native/controls/c830-kdfloat8-t144-infinity-sign kills it: c(false, false, true, false, true) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-sign-ends]: fSign(fInf(Neg, _, _)) => hBool(Neg)'''
+  replace = '''rule [t144-infinity-sign-ends]: fSign(fInf(_, _, _)) => hTicket(ticketFloatInfinity())'''
+
+[[mutation]]
+id = "t144-infinity-sign-unread"
+misunderstanding = "A probe, no reading: the token's written sign is not read at signFloat, the sign bit taken clear at every token, against kk:t144-float-comparisons's decided ends (parameter float-infinity-token-order), under which -Infinity names the value below every other, whose sign bit is set. The edit is at the rule t144-infinity-sign-ends (kore.k, FLOATSLICE, fSign). native/controls/c830-kdfloat8-t144-infinity-sign kills it: c(false, false, true, false, true) under kore.k; unread, c(false, false, false, false, false)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-sign-ends]: fSign(fInf(Neg, _, _)) => hBool(Neg)'''
+  replace = '''rule [t144-infinity-sign-ends]: fSign(fInf(_, _, _)) => hBool(false)'''
+
+[[mutation]]
+id = "t90-out-of-range-one-value-unread"
+misunderstanding = "A probe, no reading: a Float literal at or above its format's overflow threshold is not read as one element, so a term that holds it has no one-value fact (the literal's ticket, as before KDFLOAT8), against kk:t90-float-literal-forms's point out-of-range-literal, decided rest (parameter float-literal-above-range), whose value is some: the literal sentence rounds the literal to a value of its format (domains.md:1481-1483), one datum in each interpretation. The edit is at the rule t90-out-of-range-one-value (kore.k, FLOATSLICE, litWhy). native/controls/c831-kdfloat8-range-one-value kills it: c(1.0e39f, -1.0e309) under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()'''
+  replace = '''rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fSome(T))) => why(unsupported(T)) requires T ==String ticketFloatRange()'''
+
+[[mutation]]
+id = "t90-out-of-range-finite-outside-format-taken"
+misunderstanding = "The registry row float-literal-above-range's column finite-outside-format is taken (LLVM, measured: PROBE12 cases 019-030, 049-060, and cases 521-525): a literal at or above its format's overflow threshold names a finite value outside the format (2^128 at binary32 read as itself, case 524), its rational at the format's precision, so two such literals of different values are apart (1.0e39f and 2.0e39f themselves unmeasured), against the row's decided rest (kk:t90-float-literal-forms's point out-of-range-literal: one datum of the format per interpretation, which the text does not name). The edit is at the rule t90-out-of-range-match-open (kore.k, FLOATSLICE, dvMatchBy). native/controls/c832-kdfloat8-range-match-range kills it: d(1.0e39f) against d(2.0e39f) answers KK-WAVE0-S2-FLOAT-RANGE under the default; taken, apart, no step, {d(1.0e39f)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))'''
+  replace = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => apart'''
+
+[[mutation]]
+id = "t90-out-of-range-overflow-to-infinity-taken"
+misunderstanding = "The registry row float-literal-above-range's column overflow-to-infinity is taken (krust, measured: PROBE12 cases 019-030, 049-060): a literal at or above its format's overflow threshold names the infinity of its format, so two such literals (of one sign and format, as at the control) are one datum, against the row's decided rest (kk:t90-float-literal-forms's point out-of-range-literal: one datum of the format per interpretation, which the text does not name). The edit is at the rule t90-out-of-range-match-open (kore.k, FLOATSLICE, dvMatchBy); kore.k's past-range literal carries no sign or format, so the taken reading matches any two. native/controls/c832-kdfloat8-range-match-range kills it: KK-WAVE0-S2-FLOAT-RANGE under the default; taken, matched, the step d(2.0e39f) => e applies, {e}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))'''
+  replace = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => matched(.Map)'''
+
+[[mutation]]
+id = "t90-out-of-range-match-unread"
+misunderstanding = "A probe, no reading: a literal at or above its format's overflow threshold, once one element, is matched against a literal of stated value as two stated values of different texts, apart, against kk:t90-float-literal-forms's point out-of-range-literal, decided rest (parameter float-literal-above-range), whose consequence states no point that depends on which datum the literal names. The edit drops the past-range literal from the guard of the undecided Float match (kore.k, FLOATSLICE, dvMatchBy at priority 40). native/controls/c833-kdfloat8-range-match-number kills it: d(1.0e39f) against d(1.0f) answers KK-WAVE0-S2-FLOAT-RANGE under kore.k; unread, apart, {d(1.0e39f)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
+    requires isFInf(A) orBool isFInf(B) orBool isFRange(A) orBool isFRange(B) [priority(40)]'''
+  replace = '''rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
+    requires isFInf(A) orBool isFInf(B) [priority(40)]'''
+
+[[mutation]]
 id = "t440-unconstrained-taken"
 misunderstanding = "kk:t440-hookless-token-dv's reading unconstrained is taken: hasDomainValues{}() at a sort with no hook{}() adds no sentence, so a \\dv of such a sort is stated neither one element nor apart from another of a different decoded string (against the registry's decided default, parameter hookless-token-literal, default distinct-elements). The edit clears both flags of the choice rule t440-distinct-elements (kore.k, TOKENSLICE). native/controls/c360-tokslice-hookless-value kills it: under the default go => c(\\dv{K}(\"k1\"), \\dv{K}(\"\\x6b2\")) ends c(k1, k2); taken, the final's one value is not stated, KK-WAVE0-L3-UNSTATED. c361-tokslice-hookless-apart and c362-tokslice-token-hooks kill it too (whether k1 and k2 are one element, KK-WAVE0-L3-UNSTATED; the token hooks' arguments, KK-WAVE0-S2-HOOK-LIT)"
   [[mutation.edit]]
