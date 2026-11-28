@@ -1059,7 +1059,9 @@ mod kink_tier {
     /// value"), so the run is `unsupported-hook` and no comparison reads it: no kill can rest on a
     /// value of it (`kink-campaign`'s `a_kill_through_the_latin1_map_stands` checks the campaign).
     /// A test's initial state that applies the pair is no longer flagged
-    /// (`state_references_implementation_chosen`): its normalization evaluates the same map.
+    /// (`state_references_implementation_chosen`): its normalization is part of the run and
+    /// evaluates the same map, and above 255 lists the application on `unsupportedHooks`, which
+    /// excludes that run as in a right-hand side.
     #[test]
     #[ignore = "kink"]
     fn the_decided_bytes_string_map_is_judged_per_run() {
@@ -1112,12 +1114,13 @@ mod kink_tier {
                 exclusions.run_exclusion(&wide),
                 Some(Exclusion::UnsupportedHook)
             );
-            let applied = state(
+            let program = |text: &str| {
                 k_rust::kore::parser::parse_pattern(&format!(
-                    r#"Lbldone{{}}(LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes{{}}({STRING2BYTES}{{}}(\dv{{SortString{{}}}}("é"))))"#
+                    r#"Lbldone{{}}(LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes{{}}({STRING2BYTES}{{}}(\dv{{SortString{{}}}}("{text}"))))"#
                 ))
-                .unwrap(),
-            );
+                .unwrap()
+            };
+            let applied = state(program("é"));
             let flagged = backend(&side, &module)
                 .with_solver(None, |definition, _| {
                     Ok::<_, k_rust::backend::BackendError>(state_references_implementation_chosen(
@@ -1126,6 +1129,31 @@ mod kink_tier {
                 })
                 .unwrap();
             assert!(!flagged, "an initial state applying String2Bytes");
+            // The state's own normalization is part of the run: "é" is the one byte 0xe9, so
+            // `done(1)` with nothing listed, and "Ā" takes no value, so the run lists the
+            // application and is excluded, as in a right-hand side.
+            let seeded = run(&side, &module, program("é"));
+            let [leaf] = seeded.leaves() else {
+                panic!("done(lengthBytes(String2Bytes(\"é\"))): {seeded:?}")
+            };
+            assert!(holds_value(leaf, "1"), "{leaf:?}");
+            assert!(seeded.facts().unsupported_hooks.is_empty(), "{seeded:?}");
+            assert_eq!(exclusions.run_exclusion(&seeded), None);
+            let seeded = run(&side, &module, program("Ā"));
+            assert_eq!(
+                seeded
+                    .facts()
+                    .unsupported_hooks
+                    .iter()
+                    .map(|entry| entry.hook.as_str())
+                    .collect::<Vec<_>>(),
+                ["BYTES.string2bytes"],
+                "{seeded:?}"
+            );
+            assert_eq!(
+                exclusions.run_exclusion(&seeded),
+                Some(Exclusion::UnsupportedHook)
+            );
         });
     }
 

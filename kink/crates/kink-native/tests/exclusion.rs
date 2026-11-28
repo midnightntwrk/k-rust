@@ -717,10 +717,11 @@ const DECIDED_BYTE_CONVERSIONS: [&str; 2] = ["BYTES.string2bytes", "BYTES.bytes2
 /// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
 /// character, row `bytes-string-char-map`, `status = "decided"` with the default `latin1` (each
 /// byte the character whose code point is its value, each character of code point at most 255
-/// the byte of its value), and k-rust evaluates exactly that map: `Bytes2String` of the byte
-/// 0xe9 is "é" and `String2Bytes` of "é" the byte 0xe9, and `String2Bytes` of "Ā" (U+0100, to
-/// which the map gives no byte) takes no value. If the row is reopened, or k-rust's evaluation
-/// leaves it, the pair goes back on the census.
+/// the byte of its value). This test checks the row and the lists; that k-rust evaluates exactly
+/// that map (`Bytes2String` of the byte 0xe9 is "é", `String2Bytes` of "é" the byte 0xe9, and
+/// `String2Bytes` of "Ā", U+0100, to which the map gives no byte, no value but an entry on the
+/// run's `unsupportedHooks`) is `run_facts.rs`'s `the_decided_bytes_string_map_is_judged_per_run`.
+/// If the row is reopened, or k-rust's evaluation leaves it, the pair goes back on the census.
 #[test]
 fn the_registry_decides_the_byte_conversions_map() {
     let registry: toml::Value = toml::from_str(
