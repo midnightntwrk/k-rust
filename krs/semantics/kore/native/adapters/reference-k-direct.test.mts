@@ -5,15 +5,15 @@
 // of reference-k-direct.fixtures/ through runLeg, the adapter's logic over its backend:
 //   c100, c21, c49              recorded live (REFERENCE_K_DIRECT_RECORD) on the indexed
 //                               definition.kore of each case and its init application (*.init.kore,
-//                               reference krun --depth 0 --output kore on a re-kompile of the case);
+//                               reference krun --depth 0 --output kore on a re-kompile of the case),
+//                               when the server was kore-rpc-booster: they exercise the leg's logic
+//                               over a backend's replies (a PGM the simplify evaluates), and the
+//                               replies have the RPC protocol's shape whichever server gave them;
 //   c100-search-depth-0         recorded live with the search's depth at 0: the cut start comes
 //                               back as a solution, which has a successor;
-//   t410                        recorded live on the native text t410-two-priority-attributes,
-//                               which the server refuses to load;
-//   c100-simplify-unevaluated   c100's replies, with simplify answering the init application
-//                               itself and execute at max-depth 0 c100's recorded reply;
-//   c100-init-unevaluated       both answering the init application itself;
-//   *-heap                      the GHC heap bound reached by the server or by kore-exec (hand-written);
+//   t410                        recorded live (kore-rpc) on the native text
+//                               t410-two-priority-attributes, which the server refuses to load;
+//   *-heap                     the GHC heap bound reached by the server or by kore-exec (hand-written);
 //   c100-search-clock-stop      a clock stop of the search (hand-written): no answer, since the
 //                               adapter has no clock that answers;
 //   c100-search-empty           c100's replies, the search answering \bottom (built by the binding);
@@ -154,22 +154,9 @@ describe("a final answer", () => {
     const { answer } = await replay("c21", definitions.c21!, fixture("c21.init.kore"));
     expect(answer.end).toBe("final");
   });
-
-  test.skipIf(!definitions.c100)("execute at max-depth 0 gives the start where simplify leaves the init application", async () => {
-    const { answer, premise } = await replay("c100-simplify-unevaluated", definitions.c100!, fixture("c100.init.kore"));
-    expect(premise?.start_by).toBe("execute");
-    expect(sameCell(cell(answer), doneOf(definitions.c100!, "c100.final.kore"))).toBe(true);
-  });
 });
 
 describe("no answer of the program", () => {
-  test.skipIf(!definitions.c100)("both leaving the init application unevaluated is could-not-apply", async () => {
-    const { answer, premise } = await replay("c100-init-unevaluated", definitions.c100!, fixture("c100.init.kore"));
-    expect(answer.end).toBe("could-not-apply");
-    expect(premise).toBeUndefined();
-    expect(answer.readings).toEqual([]);
-  });
-
   test.skipIf(!definitions.c100)("a solution with a successor (the search cut at depth 0) is exhausted", async () => {
     const { answer } = await replay("c100-search-depth-0", definitions.c100!, fixture("c100.init.kore"));
     expect(answer.end).toBe("exhausted");
@@ -260,6 +247,17 @@ describe("the request", () => {
     const answer = JSON.parse(r.stdout);
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([]);
+  });
+
+  // The pinned K's bin directory, where this host has it (reference-k.pin `store`).
+  const pinnedBin = path.join((Bun.TOML.parse(fs.readFileSync(path.join(native, "reference-k.pin"), "utf8")) as { store: string }).store, "bin");
+  test.skipIf(!fs.existsSync(path.join(pinnedBin, "kore-rpc-booster")))("a K_KORE_RPC that is not the pin's kore-rpc exits 2, even the pin's booster", () => {
+    const r = run(request("kink-implementation/6", t410.def, t410.pgm, t410.module), {
+      K_KOMPILE: path.join(pinnedBin, "kompile"), K_KORE_RPC: path.join(pinnedBin, "kore-rpc-booster"),
+    });
+    expect(r.status).toBe(2);
+    expect(r.stdout).toBe("");
+    expect(r.stderr).toContain("K_KORE_RPC");
   });
 });
 
