@@ -404,12 +404,15 @@ fn a_search_finds_the_renamings_of_one_state_once() {
     assert_eq!(states(SearchTypeArg::All), ["0", "1", "2", "3", "4"]);
 }
 
-/// Whether a String holds a surrogate code point the definition does not settle (K's string
-/// syntax writes one, KORE's literals cannot), so `chrChar(55296)` is neither a value nor
-/// undefined: the run keeps the application unevaluated, with a diagnostic naming the hook,
-/// rather than ending in `\bottom`.
+/// Whether a String holds a surrogate code point is the registry row chrchar-surrogate-number,
+/// decided `rest` (K's string syntax writes one, KORE's literals cannot). There krust, as an
+/// executor, picks no value (`STRING.chr` is not declared total) and records the pick by name:
+/// the rule whose right side is `chrChar(55296)` has no successor, so the default-mode run stays
+/// at its start, with no `\bottom` state, and its leaf records
+/// (chrchar-surrogate-number, no-value). Before the owner's rest-row ruling the run kept the
+/// application unevaluated with an unsupported-hook diagnostic.
 #[test]
-fn chr_of_a_surrogate_is_left_unevaluated() {
+fn chr_of_a_surrogate_is_krusts_no_value_pick() {
     let fixtures =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
     let source = std::fs::read_to_string(fixtures.join("hook-boundaries.k")).unwrap();
@@ -424,22 +427,17 @@ fn chr_of_a_surrogate_is_left_unevaluated() {
     let result = execute(&compiled, "HOOK-BOUNDARIES", Some(10));
     let states = text(&result).join("\n");
     assert!(
-        states.contains("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(")
-            && states.contains(r#"\dv{SortInt{}}("55296")"#)
+        states.contains("Lblsurrogate'Unds'HOOK-BOUNDARIES-SYNTAX'Unds'Pgm{}()")
+            && !states.contains("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(")
             && !states.contains("\\bottom"),
         "{states}"
     );
-    let diagnostics = format!(
-        "{:?}",
-        result
-            .leaves
-            .iter()
-            .map(|leaf| &leaf.diagnostics)
-            .collect::<Vec<_>>()
-    );
     assert!(
-        diagnostics.contains("STRING.chr") && diagnostics.contains("does not determine its value"),
-        "{diagnostics}"
+        result.leaves.iter().all(|leaf| leaf.readings.iter().any(|taken| {
+            taken.parameter == "chrchar-surrogate-number" && taken.reading == "no-value"
+        })),
+        "{:?}",
+        result.leaves.iter().map(|leaf| &leaf.readings).collect::<Vec<_>>()
     );
 }
 

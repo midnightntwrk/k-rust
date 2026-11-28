@@ -9003,14 +9003,15 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
     // `findString("hello", "h", -1)` searches from a negative start (cause: KCore's row
     // find-negative-index, a departure decided `rest`): both name no value, so krust records
     // the reading, a decided one it does not warn of, and leaves the two applications
-    // unevaluated.
-    assert_eq!(actual, vec![2, 3, -1], "{stdout}");
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(!stderr.contains("took the reading"), "{stderr}");
-    for parameter in ["search-at-length", "find-negative-index"] {
+    // unevaluated. Moved again: krust gives 5 and 0, its own picks at those rows decided
+    // `rest`, `occurs-at-length` and `from-start` (cause: the owner's ruling, relayed by a8
+    // 2026-11-28, that krust picks its own value at a `rest` row in default mode); each is
+    // recorded by name (the report; no decided reading, so `readings::warns` holds of each).
+    assert_eq!(actual, expected, "{stdout}");
+    for reading in ["search-at-length=occurs-at-length", "find-negative-index=from-start"] {
         assert!(
-            readings.contains(&format!("{parameter}=rest")),
-            "{parameter}: {readings:?}"
+            readings.contains(&reading.to_owned()),
+            "{reading}: {readings:?}"
         );
     }
 
@@ -9096,14 +9097,16 @@ fn krun_executes_hook_edges_to_the_backend_results() {
 }
 
 /// Whether a String holds a surrogate code point the definition does not settle (K's string
-/// syntax writes one, KORE's literals cannot), so `chrChar(55296)` is neither a value nor
-/// undefined: the run keeps the application unevaluated, with a warning, rather than ending in
-/// `\bottom`.
+/// syntax writes one, KORE's literals cannot): `chrChar(55296)` is the open point
+/// chrchar-surrogate-number, decided `rest`. A default-mode run takes krust's own pick
+/// `no-value` there and records it by name, so the step that writes `chrChar(55296)` has no
+/// successor and the run ends before it, at `surrogate`. Moved: the run kept the application
+/// unevaluated, with an unsupported-hook warning, recording nothing (cause: the owner's ruling,
+/// relayed by a8 2026-11-28, that krust picks its own value at a `rest` row in default mode).
 #[test]
-fn krun_leaves_chr_of_a_surrogate_unevaluated() {
+fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
-    let output = Command::new(env!("CARGO_BIN_EXE_krust"))
-        .args([
+    let (output, readings) = output_with_readings(Command::new(env!("CARGO_BIN_EXE_krust")).args([
             "krun",
             fixtures.join("hook-boundaries.k").to_str().unwrap(),
             "--main-module",
@@ -9115,23 +9118,18 @@ fn krun_leaves_chr_of_a_surrogate_unevaluated() {
             fixtures.join("surrogate.hooks").to_str().unwrap(),
             "--depth",
             "10",
-        ])
-        .output()
-        .unwrap();
+        ]));
 
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(
-        stdout.contains("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(")
-            && stdout.contains(r#"\dv{SortInt{}}("55296")"#)
-            && !stdout.contains("\\bottom"),
+        !stdout.contains("LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}("),
         "{stdout}"
     );
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(
-        stderr.contains("hook STRING.chr was left unevaluated")
-            && stderr.contains("the definition does not determine its value"),
-        "{stderr}"
+    assert_eq!(
+        readings,
+        ["chrchar-surrogate-number=no-value"],
+        "{stdout}"
     );
 }
 
@@ -9193,20 +9191,86 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
-/// `countAllOccurrences(S, "")` has no value the hook's documentation gives, and none its
-/// `domains.md` equations give by evaluation (they state `count = 1 + count` for an empty
-/// needle), so a run ends with the application unevaluated, instead of applying those equations
-/// until the native stack runs out. `replaceAll(S, "", R)` has the value its equation states,
-/// `replace(S, "", R, countAllOccurrences(S, ""))`, with the count unevaluated. Moved: the run
-/// warned that the definition does not determine the count; it records the open points' `rest`
-/// instead, count-empty-needle's and search-at-length's, and at `replaceAll`
-/// replace-empty-needle's too (cause: KCore's release 4 rows count-empty-needle and
-/// replace-empty-needle, departures decided `rest`, coupled to search-at-length's `rest`).
-/// A value the definition gives by its own equation is that value (`given`: `substrString` with
-/// reversed indices, which the hook's documentation leaves open). A non-empty needle is counted
-/// and replaced. `s` and `i` hide the constants from the constant folder.
+/// `Float2Int` of NaN is the open point float-to-int-non-finite, decided `rest`; the hook is
+/// `total`, so its value there is an integer no reading names. A default-mode run leaves the
+/// application unevaluated, krust's answer, and records it by name as krust's pick
+/// `unspecified` (never as `rest`); a strict run stops there. Moved: the run recorded nothing
+/// and a strict one did not stop (cause: the leaf was returned directly, not through the
+/// open-point route).
 #[test]
-fn krun_leaves_counting_an_empty_needle_unevaluated() {
+fn krun_records_krusts_pick_unspecified_at_float_to_int_of_nan() {
+    const SOURCE: &str = r#"
+module NONFINITE
+  imports DOMAINS
+  imports FLOAT
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= "nan"
+  syntax KItem ::= r(Int)
+  syntax Float ::= f(Float) [function, total]
+  rule f(F) => F
+  rule <k> nan => r(Float2Int(f(NaN))) </k>
+endmodule
+"#;
+    let (root, definition) = fixture();
+    fs::write(&definition, SOURCE).unwrap();
+    let input = root.join("nan.nonfinite");
+    fs::write(&input, "nan").unwrap();
+    let run = |extra: &[&str]| {
+        output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args([
+                    "krun",
+                    definition.to_str().unwrap(),
+                    "--main-module",
+                    "NONFINITE",
+                    "--syntax-module",
+                    "NONFINITE",
+                    "--sort",
+                    "Pgm",
+                    input.to_str().unwrap(),
+                    "--io",
+                    "off",
+                ])
+                .args(extra)
+                .stdin(Stdio::null()),
+        )
+    };
+    let (output, readings) = run(&[]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{output:?}");
+    assert!(stdout.contains("LblFloat2Int"), "{stdout}");
+    assert_eq!(
+        readings,
+        ["float-to-int-non-finite=unspecified"],
+        "{stdout}"
+    );
+    let (strict, strict_readings) = run(&["--strict-readings"]);
+    let strict_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&strict.stdout),
+        String::from_utf8_lossy(&strict.stderr)
+    );
+    assert!(strict_text.contains("float-to-int-non-finite"), "{strict_text}");
+    assert!(strict_readings.is_empty(), "{strict_readings:?}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `countAllOccurrences(S, "")` has no value the definition gives (its `domains.md` equations
+/// state `count = 1 + count` for an empty needle): the open points count-empty-needle and, at
+/// `replaceAll(S, "", R)`, replace-empty-needle, both decided `rest` and coupled to
+/// search-at-length's `rest`. At a value `S` a default-mode run takes krust's own picks,
+/// count-empty-needle's `description` (`n + 1`), search-at-length's `occurs-at-length` and, at
+/// `replaceAll`, replace-empty-needle's `description-past-length` (`R` before each code point
+/// and after the last), records them by name and gives their value: 3 and `xaxbx`, so no
+/// equation runs and the native stack is never at risk. Moved: the run recorded the rows'
+/// `rest`, left the count unevaluated and gave `replaceAll` its equation's
+/// `replace(S, "", R, countAllOccurrences(S, ""))` (cause: the owner's ruling, relayed by a8
+/// 2026-11-28, that krust picks its own value at a `rest` row in default mode). A value the
+/// definition gives by its own equation is that value (`given`: `substrString` with reversed
+/// indices, which the hook's documentation leaves open). A non-empty needle is counted and
+/// replaced. `s` and `i` hide the constants from the constant folder.
+#[test]
+fn krun_takes_krusts_picks_at_an_empty_needle() {
     const SOURCE: &str = r#"
 module NEEDLE
   imports INT
@@ -9257,29 +9321,31 @@ endmodule
             readings,
         )
     };
-    // Each `rest` is the decided reading of its row: reported, and warned of nowhere.
-    for program in ["count", "replace"] {
+    // Each pick is reported by name; none is a decided reading.
+    for (program, value, picks) in [
+        (
+            "count",
+            r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))"#,
+            &["count-empty-needle=description", "search-at-length=occurs-at-length"][..],
+        ),
+        (
+            "replace",
+            r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("xaxbx"))"#,
+            &[
+                "count-empty-needle=description",
+                "replace-empty-needle=description-past-length",
+                "search-at-length=occurs-at-length",
+            ][..],
+        ),
+    ] {
         let (success, stdout, stderr, readings) = run(program);
         assert!(success, "{program}: {stdout}{stderr}");
-        assert!(stdout.contains(COUNT), "{program}: {stdout}");
-        assert!(!stderr.contains("took the reading"), "{program}: {stderr}");
-        for parameter in ["count-empty-needle", "search-at-length"] {
-            assert!(
-                readings.contains(&format!("{parameter}=rest")),
-                "{program}: {readings:?}"
-            );
+        assert!(stdout.contains(value), "{program}: {stdout}");
+        for application in [COUNT, REPLACE_ALL, REPLACE] {
+            assert!(!stdout.contains(application), "{program}: {stdout}");
         }
+        assert_eq!(readings, picks, "{program}");
     }
-    let (_, _, _, readings) = run("replace");
-    assert!(
-        readings.contains(&"replace-empty-needle=rest".to_owned()),
-        "replace: {readings:?}"
-    );
-    let (_, stdout, _, _) = run("replace");
-    assert!(
-        stdout.contains(REPLACE) && !stdout.contains(REPLACE_ALL),
-        "replace: {stdout}"
-    );
     let (success, stdout, stderr, _) = run("given");
     assert!(success, "given: {stdout}{stderr}");
     assert!(
@@ -16026,9 +16092,14 @@ endmodule
 /// neither. That some result is reached is proven (`ss-some`); the empty range at the length,
 /// which `domains.md`'s `replaceFirst` rule fixes, is `""` (`ss-end`).
 /// `findString` and `rfindString` from a start below 0, and `findChar` through `findString`,
-/// are the open points find-negative-index and rfind-below-zero, decided `rest`: the application
-/// keeps a value of unknown definedness (`fnd-negative`, `rfnd-negative`, `fch-negative`).
-/// `findString` past the length is -1 with no reading (no occurrence starts there,
+/// are the open points find-negative-index and rfind-below-zero, decided `rest`: a default-mode
+/// proof takes krust's picks there, `from-start` (`findString("abc", "a", -1)` is 0) and
+/// `bound-at-or-before` (`rfindString("abc", "a", -1)` is -1), records them, warns of each (no
+/// registry choice admits them) and proves `fnd-negative`, `rfnd-negative` and `fch-negative`;
+/// a strict proof decides none of them. Moved: the three were undecided in both modes, the
+/// application keeping a value of unknown definedness (cause: krust's picks at the rows decided
+/// `rest`, owner ruling relayed by a8 2026-11-28); likewise `vac-fnd`, whose `requires` the pick
+/// `from-start` makes false. `findString` past the length is -1 with no reading (no occurrence starts there,
 /// kk:t172-find-out-of-range), proven in both modes (`fnd-past`), and from a start in
 /// `0..=length` it is determined (`fnd-end`, `*-in-range`). `rfindString` past the length and
 /// at it (`rfnd-past`, `rfnd-end`) is the open point rfind-direction, whose default
@@ -16037,10 +16108,11 @@ endmodule
 /// left it undecided (cause: findString past the length is -1 with no reading); `rfnd-past` was
 /// undecided, `outside-domain`, and `rfnd-end` proven in both modes (cause: KCore's row
 /// rfind-direction, default `at-or-before`, recorded where the last occurrence at or before the
-/// start and the last at or after it differ). The vacuous forms `vac-ss` and `vac-fnd` are
-/// undecided, and so is `vac-fnd-end`, whose `findString("abc", "", 3)` asks whether `""`
-/// occurs at the length (moved: proven; cause: KCore's row search-at-length, decided `rest`);
-/// `vac-rfnd` is proven, at-or-before giving `rfindString("abc", "a", 4)` 0 (moved: undecided,
+/// start and the last at or after it differ). The vacuous form `vac-fnd-end`, whose
+/// `findString("abc", "", 3)` asks whether `""` occurs at the length, is proven in default
+/// mode, krust's pick `occurs-at-length` giving 3 (moved: proven, then undecided under
+/// search-at-length's `rest`; cause: krust's picks at the rows decided `rest`); `vac-rfnd` is
+/// proven, at-or-before giving `rfindString("abc", "a", 4)` 0 (moved: undecided,
 /// `outside-domain`; cause: rfind-direction, as `rfnd-past`).
 ///
 /// GAP A1 re-pin: `replaceAtBytes` up to the end of its `Bytes` (`rpl-tail-*`, from index 1) was
@@ -16127,6 +16199,9 @@ endmodule
         "ss-empty",
         "rfnd-past",
         "rfnd-end",
+        "fnd-negative",
+        "rfnd-negative",
+        "fch-negative",
     ];
     for claim in read_in_default_mode {
         assert_eq!(
@@ -16142,14 +16217,23 @@ endmodule
         ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
         ("rfind-direction", "at-or-before"),
+        ("find-negative-index", "from-start"),
+        ("rfind-below-zero", "bound-at-or-before"),
     ] {
         assert!(
             readings.contains(&format!("{parameter}={reading}")),
             "{parameter}: {readings:?}"
         );
     }
-    // Each is decided: warned of nowhere.
-    assert!(!output.contains("took the reading"), "{output}");
+    // The decided readings are warned of nowhere; krust's two picks, which no registry choice
+    // admits, are the only readings a proof is warned to have taken.
+    for line in output.lines().filter(|line| line.contains("took the reading")) {
+        assert!(
+            line.contains("from-start of the open parameter find-negative-index")
+                || line.contains("bound-at-or-before of the open parameter rfind-below-zero"),
+            "{line}: {output}"
+        );
+    }
     // The open-point stop stays the strict utility: a strict proof stops at each of these steps,
     // `rpl-negative`'s at bytes-negative-start included, and proves none of their claims.
     let (strict, strict_output) =
@@ -16167,9 +16251,6 @@ endmodule
         "b2s-radix",
         "dec-owise",
         "tok-owise",
-        "fnd-negative",
-        "rfnd-negative",
-        "fch-negative",
     ] {
         assert_undecided(&verdicts, claim, &output);
     }
@@ -16230,9 +16311,6 @@ endmodule
     );
     let (verdicts, output) =
         claim_verdicts_with(&vacuous, "OUTSIDE", "VACUOUS-SPEC", &["--allow-vacuous"]);
-    for claim in ["vac-fnd", "vac-fnd-end"] {
-        assert_undecided(&verdicts, claim, &output);
-    }
     // list-off-range's `no-value`, which a default-mode proof takes, makes these `requires`
     // false, as `L[5]`'s, and so does chr-ord-off-range's at `ordChar("ab")` (moved: `vac-ord`
     // was undecided, `outside-domain`), bytes-negative-start's at `replaceAtBytes(.., -1, ..)`
@@ -16240,10 +16318,10 @@ endmodule
     // substr-empty-range-inside's `empty-range` at `substrString("abc", 1, 1)`, `""` (moved:
     // `vac-ss` was undecided; cause: KCore's row substr-empty-range-inside), and
     // rfind-direction's `at-or-before` at `rfindString("abc", "a", 4)`, 0 (moved: `vac-rfnd` was
-    // undecided, `outside-domain`; cause: KCore's row rfind-direction). `vac-fnd-end` asks
-    // whether `""` occurs at the length, search-at-length's `rest`, which names no value (moved:
-    // proven while the search from the length took no reading; cause: KCore's row
-    // search-at-length, decided `rest`).
+    // undecided, `outside-domain`; cause: KCore's row rfind-direction), and krust's picks at the
+    // rows decided `rest`: find-negative-index's `from-start` at `findString("abc", "a", -1)`, 0,
+    // and search-at-length's `occurs-at-length` at `findString("abc", "", 3)`, 3 (moved: both
+    // undecided under the rows' `rest`; cause: the owner's ruling, relayed by a8 2026-11-28).
     for claim in [
         "vac-upd",
         "vac-rng",
@@ -16252,6 +16330,8 @@ endmodule
         "vac-ord",
         "vac-rpl",
         "vac-ss",
+        "vac-fnd",
+        "vac-fnd-end",
     ] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),

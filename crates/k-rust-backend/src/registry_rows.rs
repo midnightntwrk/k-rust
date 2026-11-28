@@ -374,8 +374,9 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
 /// report (`--report-readings`) lists.
 /// Each line must have three fields, its parameter must be a registry row
 /// ([`crate::open_point::PARAMETERS`]; a pending row is none, since it has no readings yet) and
-/// its reading one that row records ([`Parameter::records`]): one of its entry's readings, or
-/// `rest` on a departure row. Empty lines are allowed; nothing else.
+/// its reading one that row records ([`Parameter::records`]: one of its entry's readings, or
+/// `rest` on a departure row), or one krust picks for itself at a row decided `rest`
+/// ([`Parameter::krust_pick`], `unspecified` included). Empty lines are allowed; nothing else.
 pub fn readings_tsv_problems(text: &str) -> Vec<String> {
     let mut problems = Vec::new();
     for (index, line) in text.lines().enumerate() {
@@ -396,10 +397,12 @@ pub fn readings_tsv_problems(text: &str) -> Vec<String> {
                 "line {number}: {parameter} is a pending row, which no run reads"
             )),
             None => problems.push(format!("line {number}: {parameter} names no registry row")),
-            Some(named) if !named.records(reading) => problems.push(format!(
-                "line {number}: {reading} is no reading of {parameter} ({})",
-                named.entry
-            )),
+            Some(named) if !named.records(reading) && !named.krust_pick(reading) => {
+                problems.push(format!(
+                    "line {number}: {reading} is no reading of {parameter} ({})",
+                    named.entry
+                ));
+            }
             Some(_) => {}
         }
     }
@@ -576,6 +579,18 @@ mod tests {
     fn readings_tsv_lines_name_registry_rows_and_their_readings() {
         let good = "a/b.krust.log\tlist-off-range\tno-value\n\nc.krust.stderr\tint-pow-negative\tinteger-power\n";
         assert_eq!(readings_tsv_problems(good), Vec::<String>::new());
+        // krust's value at a `total` symbol, at a row decided `rest`; no such name elsewhere.
+        assert_eq!(
+            readings_tsv_problems("x\tfloat-to-int-non-finite\tunspecified\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            readings_tsv_problems("x\tlist-off-range\tunspecified\n"),
+            vec![
+                "line 1: unspecified is no reading of list-off-range (kk:t356-list-off-range)"
+                    .to_owned()
+            ]
+        );
         assert_eq!(
             readings_tsv_problems("x\tno-such-row\tno-value\n"),
             vec!["line 1: no-such-row names no registry row".to_owned()]

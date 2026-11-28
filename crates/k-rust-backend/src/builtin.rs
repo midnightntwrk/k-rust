@@ -2740,7 +2740,13 @@ pub(crate) enum Stated {
 /// is: [`total_at_defined_arguments`]), holds under each of them: at an argument with no value
 /// the application has none under every reading alike, so no step depends on the parameter
 /// there either. No reading is taken or recorded, and nothing stops, in
-/// every reading mode and scope; the point is not answered. Where the choice gives a value, or
+/// every reading mode and scope; the point is not answered. The exception is krust's own pick
+/// at a row decided `rest` ([`crate::open_point::chosen_or_picked`], taken only in an unassigned
+/// default-mode scope): the declaration excludes it as any other, and the same unevaluated
+/// application is then krust's answer there, not the registry's, which the run takes and
+/// records by the name `unspecified` (a krust pick, `crate::open_point::UNSPECIFIED`), so that
+/// it names the row it answered; a strict run, which takes the row's `rest`, still stops, and
+/// work in no scope withholds. Where the choice gives a value, or
 /// takes no reading (an undecided parameter), the declaration excludes nothing that is read, and
 /// the point is answered as above. An Explore assignment of a reading that gives no value here
 /// is answered exactly so, as default mode answers the same reading were it the choice: the
@@ -2790,6 +2796,29 @@ fn at_open_points(
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         if let Some(Stated::Answer(BuiltinResult::Bottom(_))) = outcome {
+            use crate::open_point::{UNSPECIFIED, is_krust_pick};
+            if readings
+                .iter()
+                .any(|(of, reading)| is_krust_pick(*of, *reading))
+            {
+                // The declaration excludes krust's own pick, taken in default mode at a row
+                // decided `rest`: krust's answer is then the value the declaration gives, which
+                // no reading names, the application left unevaluated. That answer is krust's,
+                // not the registry's, and is recorded as the pick `unspecified` in place of the
+                // excluded one, so that the run names the row it answered there.
+                let readings: Vec<_> = readings
+                    .iter()
+                    .map(|(of, reading)| {
+                        let reading = if is_krust_pick(*of, *reading) {
+                            Some(UNSPECIFIED)
+                        } else {
+                            *reading
+                        };
+                        (*of, reading)
+                    })
+                    .collect();
+                return answered_at_open_point(point, &readings, at, || Some(Stated::Nothing));
+            }
             // The declaration excludes the reading, an Explore assignment's as a default's, at
             // defined arguments; at an argument with no value every reading gives none.
             return Ok(BuiltinResult::Unsupported(
@@ -3076,10 +3105,12 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::LIST_OFF_RANGE,
         OpenPoint::MINT_DIVISION_BY_ZERO,
         OpenPoint::CHR_ORD_OFF_RANGE,
+        OpenPoint::CHRCHAR_SURROGATE_NUMBER,
         OpenPoint::COLLECTION_ORDER_AND_CHOICE,
         OpenPoint::COLLECTION_MEMBER_ORDER,
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+        OpenPoint::FLOAT_TO_INT_NON_FINITE,
         OpenPoint::BYTES_TO_INT_EMPTY,
         OpenPoint::REPLACEAT_END_BOUND,
         OpenPoint::BYTES_NEGATIVE_START,
