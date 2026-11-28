@@ -10,7 +10,7 @@ use k_rust_backend::{
     substitution::Substitution,
     term::{
         CollectionSymbols, FunctionType, HeadRole, ListDefinition, MapDefinition, Name, Sort,
-        SortNode, Symbol, SymbolAttributes, SymbolType, Term, Variable,
+        SortNode, StatedSymbolFacts, Symbol, SymbolAttributes, SymbolType, Term, Variable,
     },
 };
 use k_rust_kore::kore::parser::parse_definition;
@@ -54,8 +54,19 @@ fn domain_value(sort: Sort, value: &str) -> Term {
     Term::raw_domain_value(sort, value)
 }
 
+/// An ordinary constructor, its one value stated as a kompiled text states it (form F1), so no
+/// match over it rests on kk:t400-ctor-functional's reading.
 fn constructor() -> Arc<Symbol> {
-    Arc::new(Symbol::constructor("con1", vec![sort()], sort()))
+    let mut symbol = Symbol::constructor("con1", vec![sort()], sort());
+    let one_way = symbol.attributes.stated_facts().one_way();
+    symbol.attributes = symbol
+        .attributes
+        .with_stated_facts(StatedSymbolFacts::new(
+            true,
+            one_way,
+            std::collections::BTreeSet::new(),
+        ));
+    Arc::new(symbol)
 }
 
 fn function() -> Arc<Symbol> {
@@ -2694,6 +2705,8 @@ fn algebraic_argument_definition(attributes: &str, axiom: &str) -> BackendDefini
             hooked-sort SortResult{} [hook{}("BOX.Box"), hasDomainValues{}()]
             symbol a{}() : SortE{} [constructor{}(), functional{}()]
             symbol b{}() : SortE{} [constructor{}(), functional{}()]
+            axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, a{}())) []
+            axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, b{}())) []
             symbol g{}(SortE{}, SortE{}) : SortE{} [functional{}()]
             symbol f{}(SortE{}) : SortResult{} [function{}()]
             axiom{R} \equals{SortE{}, R}(

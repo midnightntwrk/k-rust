@@ -125,6 +125,11 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         | "functional_axiom_alone: false,"
                         | "discharge_rests_on_functional_axiom: false,"
                         | "rigidity_reading: false,"
+                        // `SymbolAttributes::functional_constructor`, added later. Its unset
+                        // line is left out; the pins T1, T2, T7 and T15, whose definition
+                        // (`symbolic_remainder_definition`) declares its constructors
+                        // `functional{}()`, were re-taken with it set, their results unchanged.
+                        | "functional_constructor: false,"
                 )
         })
         .collect::<Vec<_>>()
@@ -1374,10 +1379,22 @@ fn concrete_instantiation_coverage_is_checked_after_requires() {
         (r"\equals{SortS{},SortS{}}(id{}(), value{}())", false),
         (r"\equals{SortS{},SortS{}}(E:SortS{}, id{}())", true),
     ] {
-        let source = include_str!("../fixtures/rewrite-coverage.kore").replace(
-            r"state{}(box{}(E:SortS{})), \top{SortS{}}()",
-            &format!("state{{}}(ordinaryFunction{{}}(E:SortS{{}})), {requires}"),
-        );
+        // The constructors' one-value sentences (form F1), written as a kompiled text writes
+        // them: the binding of `E` to `id()` reads it as one element, which is not what this
+        // test is about.
+        let source = include_str!("../fixtures/rewrite-coverage.kore")
+            .replace(
+                r"state{}(box{}(E:SortS{})), \top{SortS{}}()",
+                &format!("state{{}}(ordinaryFunction{{}}(E:SortS{{}})), {requires}"),
+            )
+            .replace(
+                "endmodule []",
+                r"  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, id{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, value{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, state{}(K0:SortS{}))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, heated{}(K0:SortS{}))) []
+endmodule []",
+            );
         let definition =
             BackendDefinition::internalize(&parse_definition(&source).unwrap(), "REWRITE-COVERAGE")
                 .unwrap();
@@ -1938,6 +1955,11 @@ fn kequal_rewrite_definition(lhs: &str) -> BackendDefinition {
                 symbol state{}(SortBool{}) : SortState{} [constructor{}()]
                 symbol stateWithContext{}(SortBool{}, SortValue{}) : SortState{} [constructor{}()]
                 symbol done{}() : SortState{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortValue{}, \equals{SortValue{}, R}(Val:SortValue{}, chosen{}())) []
+                axiom{R} \exists{R}(Val:SortValue{}, \equals{SortValue{}, R}(Val:SortValue{}, rejected{}())) []
+                axiom{R} \exists{R}(Val:SortState{}, \equals{SortState{}, R}(Val:SortState{}, state{}(K0:SortBool{}))) []
+                axiom{R} \exists{R}(Val:SortState{}, \equals{SortState{}, R}(Val:SortState{}, stateWithContext{}(K0:SortBool{}, K1:SortValue{}))) []
+                axiom{R} \exists{R}(Val:SortState{}, \equals{SortState{}, R}(Val:SortState{}, done{}())) []
                 axiom{} \rewrites{SortState{}}(
                     \and{SortState{}}(
                         $LHS,
@@ -4225,7 +4247,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "2331704a96428a63f45685000914a3118188f621b92d37d3b1bc13d3c554b5fb",
+        "6254dadcf3d5b812ad459260f260d868740ce5d2b1017ee9aafbf36e40d5b69f",
     );
 }
 
@@ -4266,7 +4288,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "70dd57e27e2bb9447dbb54de337f145d6beb340ff0b2135a9d150e61e28306bb",
+        "967b9d90a56af538870a5f3ed716b093ad3d0b4c94db0a657e44aaeeb9de8df4",
     );
 }
 
@@ -4323,7 +4345,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "25fa7c5b60e489644cd1cd02cd47684371441fb250ba09073f9142b89419b6ee",
+        "64807aa1c129cfb0c9948429ea1794596215110d10da003681dc92a6c447413b",
     );
 }
 
@@ -4384,7 +4406,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "25f99b4ce5893dc59f80a6c700eb5c04b3157ea7a29c5bd465b2436d62dc1fb5",
+        "ef787f9c85c83a52831f2238011fde9d152c5f28158ba34fb4fe794d3ca014a4",
     );
 }
 
