@@ -13,8 +13,8 @@
 #   format and these operands (kk:t143-float-special-operands, "The sign of a zero result"). So the end
 #   is {c(0.0p53x11)}.
 #   What this control tells. A reader that takes the point zero-result-sign's rest here too, the stated
-#   instance unread (mutation float-zero-difference-example-unread), answers
-#   unsupported(KK-WAVE0-S2-FLOAT-UNNAMED).
+#   instance unread (mutation float-zero-difference-example-unread), ends with the unnamed
+#   application, {c(sub(0.0p53x11, 0.0p53x11))}.
 
 [inputs]
 DEF = { "$file" = "c509-floatslice-zero-difference-stated.kore" }

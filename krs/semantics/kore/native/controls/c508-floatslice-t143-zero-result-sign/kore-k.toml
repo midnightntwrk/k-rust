@@ -13,12 +13,18 @@
 #   (1638). Which zero is kk:t143-float-special-operands's point zero-result-sign; the one stated
 #   instance is 0.0 -Float 0.0 at binary64 (1553), neither of these. The registry decides it rest
 #   (parameter float-zero-result-sign), whose value there is some (the entry's reading rest): each
-#   operation is a function, so each application is one datum of value 0 and none is named, a datum
-#   kore.k does not carry (rule t143-zero-result-sign-rest). So the run answers
-#   unsupported(KK-WAVE0-S2-FLOAT-UNNAMED).
+#   operation is a function, so each application is one datum of value 0 and none is named (../SCHEMA.md
+#   2.2: 'some' states exactly one value, none named). Each is the unnamed application itself, with no
+#   claim of which zero (rule t143-zero-result-sign-rest), and its one value is that row's fact (kore.k
+#   section 12, "the decided row's one value"), so it stands in the configuration although sub and mul
+#   carry function{}() alone and no sentence states their one value. c's one-value axiom gives the
+#   c-term one value, and nothing applies to c-terms, so the end is
+#   {c(sub(1.0p53x11, 1.0p53x11), mul(0.0p24x8, 2.0p24x8))}, each operand in its one spelling.
 #   What this control tells. Under signed-limits (mutation t143-zero-result-sign-signed-limits-taken)
 #   the results are the positive zeros, c(0.0p53x11, 0.0p24x8); under nan-and-negative-zero (mutation
 #   t143-zero-result-sign-nan-and-negative-zero-taken) the negative zeros, c(-0.0p53x11, -0.0p24x8).
+#   A reader that does not read the row's one value (mutation hook-unnamed-one-value-unread) finds no
+#   one-value fact of sub or mul, and the step to the applications answers KK-WAVE0-L3-UNSTATED.
 
 [inputs]
 DEF = { "$file" = "c508-floatslice-t143-zero-result-sign.kore" }
@@ -27,4 +33,4 @@ MODULE = "C508-FLOATSLICE-T143-ZERO-RESULT-SIGN"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-UNNAMED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsub\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblmul\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p24x8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

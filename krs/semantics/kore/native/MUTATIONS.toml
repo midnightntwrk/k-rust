@@ -1758,27 +1758,59 @@ misunderstanding = "kk:t143-float-special-operands's reading nan-and-negative-ze
 
 [[mutation]]
 id = "t143-zero-result-sign-signed-limits-taken"
-misunderstanding = "kk:t143-float-special-operands's reading signed-limits is taken at its point zero-result-sign: an exact zero result of +Float, -Float, *Float or /Float is the positive zero of the format, against the registry's decided default rest (parameter float-zero-result-sign: one datum of value 0, none named). The edit is at the rule t143-zero-result-sign-rest (kore.k, FLOATSLICE, fArithZero). native/controls/c508-floatslice-t143-zero-result-sign kills it: 1.0 -Float 1.0 and 0.0f *Float 2.0f answer KK-WAVE0-S2-FLOAT-UNNAMED under the default; taken, c(0.0p53x11, 0.0p24x8)"
+misunderstanding = "kk:t143-float-special-operands's reading signed-limits is taken at its point zero-result-sign: an exact zero result of +Float, -Float, *Float or /Float is the positive zero of the format, against the registry's decided default rest (parameter float-zero-result-sign: one datum of value 0, none named). The edit is at the rule t143-zero-result-sign-rest (kore.k, FLOATSLICE, fArithZero). native/controls/c508-floatslice-t143-zero-result-sign kills it: 1.0 -Float 1.0 and 0.0f *Float 2.0f are the unnamed applications under the default, the end c(sub(1.0p53x11, 1.0p53x11), mul(0.0p24x8, 2.0p24x8)); taken, c(0.0p53x11, 0.0p24x8)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hTicket(ticketFloatUnnamed())'''
+  find = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hUnnamed'''
   replace = '''rule [t143-zero-result-sign-rest]: fArithZero(false, N, M) => hPosZero(N, M)'''
 
 [[mutation]]
 id = "t143-zero-result-sign-nan-and-negative-zero-taken"
-misunderstanding = "kk:t143-float-special-operands's reading nan-and-negative-zero is taken at its point zero-result-sign: an exact zero result of +Float, -Float, *Float or /Float is the negative zero of the format, against the registry's decided default rest (parameter float-zero-result-sign). The edit is at the rule t143-zero-result-sign-rest (kore.k, FLOATSLICE, fArithZero). native/controls/c508-floatslice-t143-zero-result-sign kills it: KK-WAVE0-S2-FLOAT-UNNAMED under the default; taken, c(-0.0p53x11, -0.0p24x8)"
+misunderstanding = "kk:t143-float-special-operands's reading nan-and-negative-zero is taken at its point zero-result-sign: an exact zero result of +Float, -Float, *Float or /Float is the negative zero of the format, against the registry's decided default rest (parameter float-zero-result-sign). The edit is at the rule t143-zero-result-sign-rest (kore.k, FLOATSLICE, fArithZero). native/controls/c508-floatslice-t143-zero-result-sign kills it: the unnamed applications c(sub(1.0p53x11, 1.0p53x11), mul(0.0p24x8, 2.0p24x8)) under the default; taken, c(-0.0p53x11, -0.0p24x8)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hTicket(ticketFloatUnnamed())'''
+  find = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hUnnamed'''
   replace = '''rule [t143-zero-result-sign-rest]: fArithZero(false, N, M) => hFloat(--Float Int2Float(0, N, M))'''
 
 [[mutation]]
+id = "t143-zero-result-sign-some-unread"
+misunderstanding = "The value some of the registry's row for kk:t143-float-special-operands's point zero-result-sign (parameter float-zero-result-sign, decided rest) is unread and the row taken as 'some or none': an exact zero result of +Float, -Float, *Float or /Float is a residual of unknown definedness, each interpretation one value or none (hRest, zero-divisor's form), where the row states one datum of value 0 and none named (the sentences state the value 0, domains.md:1556-1559; ../SCHEMA.md 2.2). It is no reading of t143, so it is named as a misreading, not as a reading taken. The edit is at the rule t143-zero-result-sign-rest (kore.k, FLOATSLICE, fArithZero). native/controls/c740-floatslice-t143-zero-result-sign-defined kills it at both documents: go => c(0.0f *Float -2.0f), c(X) => d ends {d}; unread, go's right side may be without a value, and the end is conditioned on it, KK-EQ-SILENT. Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block whether go is final turns on it; strict, the step c(X) => d drops the residual with X (residsKeptWhy, stepped)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hUnnamed'''
+  replace = '''rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hRest'''
+
+[[mutation]]
+id = "step-dropped-residual-unchecked"
+misunderstanding = "A step's successor is read as the states it denotes in every model even where it drops a residual of unknown definedness its configuration holds (kk:t13-fn-no-equation's rest, rule t13-rest; a hook's rest): where the residual denotes nothing the configuration denotes nothing and no state is reached, so the successor that does not hold the residual is reached only where the residual has a value, and the end is conditioned on it (the silent point). The edit is at steppedWhy (kore.k, section 8, stepped): the check that every successor keeps each such residual (residsKeptWhy) is dropped. native/controls/c741-resid-dropped-by-step kills it: go => c(1.0 /Float 0.0), c(X) => d ends KK-EQ-SILENT strict; unchecked, {d}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule steppedWhy(Fa, Sg, T:KorePattern, Us) => worse(stepValuesWhy(Fa, Sg, ListItem(T) Us), residsKeptWhy(unknownResids(Sg, T), Us))'''
+  replace = '''rule steppedWhy(Fa, Sg, T:KorePattern, Us) => stepValuesWhy(Fa, Sg, ListItem(T) Us)'''
+
+[[mutation]]
+id = "step-kept-residual-unread"
+misunderstanding = "A successor that keeps a residual of unknown definedness its configuration holds is read as one that drops it: every step from a configuration holding such a residual is conditioned (the silent point), though the successor holding the residual denotes nothing exactly where the configuration does, and so denotes the states reached in every model. The edit is at heldIn (kore.k, section 8, residsKeptWhy): a residual is never found in a successor. native/controls/c742-resid-kept-by-step kills it: go => c(1.0 /Float 0.0), c(X) => e(X) ends {e(div(1.0p53x11, 0.0p53x11))} strict; unread, KK-EQ-SILENT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule heldIn(R:KorePattern, U:KorePattern) => true requires R ==K U'''
+  replace = '''rule heldIn(R:KorePattern, U:KorePattern) => false requires R ==K U'''
+
+[[mutation]]
 id = "float-zero-difference-example-unread"
-misunderstanding = "The stated instance 0.0 -Float 0.0 at binary64 (domains.md:1553: positive zero) is not read, and kk:t143-float-special-operands's point zero-result-sign is taken there too, against the entry's 'What is stated': an example states its own instance (kk:t140-float-ieee-references (5)). The edit is at fArithZero's rule for that instance (kore.k, FLOATSLICE). native/controls/c509-floatslice-zero-difference-stated kills it: c(0.0p53x11) as stated; unread, KK-WAVE0-S2-FLOAT-UNNAMED"
+misunderstanding = "The stated instance 0.0 -Float 0.0 at binary64 (domains.md:1553: positive zero) is not read, and kk:t143-float-special-operands's point zero-result-sign is taken there too, against the entry's 'What is stated': an example states its own instance (kk:t140-float-ieee-references (5)). The edit is at fArithZero's rule for that instance (kore.k, FLOATSLICE). native/controls/c509-floatslice-zero-difference-stated kills it: c(0.0p53x11) as stated; unread, the unnamed application c(sub(0.0p53x11, 0.0p53x11)), zero-result-sign's answer"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fArithZero(true, N, M) => hPosZero(N, M)'''
-  replace = '''rule fArithZero(true, _, _) => hTicket(ticketFloatUnnamed())'''
+  replace = '''rule fArithZero(true, _, _) => hUnnamed'''
+
+[[mutation]]
+id = "hook-unnamed-one-value-unread"
+misunderstanding = "The one value a registry row decides with the value 'some' at a hook's point (../SCHEMA.md 2.2: exactly one value, none named) is not read, against k-rust-a8's ruling (2026-11-28): kore.k writes the row once, in the hook's value (hUnnamed, rule t143-zero-result-sign-rest), and headValueWhy reads the head's one value from that answer. The edit is at headGuard's case for an H1 hook (kore.k, section 12, 'the decided row's one value'), which then keeps oneValueWhy's answer. native/controls/c508-floatslice-t143-zero-result-sign kills it: c(sub(1.0p53x11, 1.0p53x11), mul(0.0p24x8, 2.0p24x8)) under kore.k; unread, sub and mul declared function{}() alone, the step to the applications meets KK-WAVE0-L3-UNSTATED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))'''
+  replace = '''    => unnamedBy(W, hookUnnamedAt(false, facts(Fu, Di, In, At, Sy), F, Ps))'''
 
 [[mutation]]
 id = "t290-rest-taken"

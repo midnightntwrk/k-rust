@@ -3318,16 +3318,66 @@ module KORE-NATIVE
   rule dropAt(ListItem(res(J, _, _)) Rs, I) => dropAt(Rs, I) requires J ==Int I
   rule dropAt(ListItem(R) Rs, I) => ListItem(R) dropAt(Rs, I) [owise]
 
-  rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us)))) ... </k>
-    requires stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) =/=K noWhy
+  rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(steppedWhy(cxFa(Cx), Sg, T, Us)))) ... </k>
+    requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
   rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
-    requires stepValuesWhy(cxFa(Cx), Sg, ListItem(T) Us) ==K noWhy
+    requires steppedWhy(cxFa(Cx), Sg, T, Us) ==K noWhy
+  // A step from T to the successors Us passes where T and each successor is read so (stepValuesWhy,
+  // below) and every successor keeps each residual of unknown definedness T holds (residsKeptWhy).
+  // Where such a residual R denotes nothing, T, an application holding it, denotes nothing too
+  // (a symbol applied to the empty set gives the empty set), so no state T is reached there and T's
+  // successors are the states reached only where R has a value. A successor U holding R denotes
+  // nothing exactly where R does, so U is those states in every model. A successor U that does not
+  // hold R (a rule c(X) => d whose match binds X to R and whose right side drops X) denotes its
+  // states in every model, also where R has none and no state was reached: the end would be
+  // conditioned on R's definedness, silentAnswer's until the end writer writes that form. So for
+  // go => c(1.0 /Float 0.0), c(X) => d (control c741) the end is {d} where the quotient has a value
+  // and, where it has none, {} under t03's applied-blocks (go's rule applies and gives no
+  // successor, and go is no final configuration, stepEmpty above) and {go} under
+  // undefined-rhs-does-not-block (go's rule failed, no other applies, go is final). Where the
+  // residual stays in every successor nothing changes; a defined residual (resDefined) and an
+  // unnamed value (hUnnamed, one element by a fact) are not read here. A residual that a right side
+  // takes and drops within itself does not reach this point: an equation's argument that is a
+  // residual falls to its gap or ticket (apply, termsValuesWhy), so no right side holds a value
+  // computed from one.
+  syntax Why ::= steppedWhy(Facts, Map, KorePattern, List)  [function, total, symbol(steppedWhy)]
+               | residsKeptWhy(List, List)                    [function, total, symbol(residsKeptWhy)]
+  syntax List ::= unknownResids(Map, KorePattern)            [function, total, symbol(unknownResids)]
+                | unknownResidsAll(Map, KorePatterns)        [function, total, symbol(unknownResidsAll)]
+  syntax Bool ::= heldIn(KorePattern, KorePattern)           [function, total, symbol(heldIn)]
+                | heldInAll(KorePattern, KorePatterns)       [function, total, symbol(heldInAll)]
+                | allHeldIn(List, KorePattern)               [function, total, symbol(allHeldIn)]
+  rule steppedWhy(Fa, Sg, T:KorePattern, Us) => worse(stepValuesWhy(Fa, Sg, ListItem(T) Us), residsKeptWhy(unknownResids(Sg, T), Us))
+  rule residsKeptWhy(.List, _) => noWhy
+  rule residsKeptWhy(Ds, .List) => noWhy requires Ds =/=K .List
+  rule residsKeptWhy(Ds, ListItem(U:KorePattern) Us) => #if allHeldIn(Ds, U) #then residsKeptWhy(Ds, Us) #else why(silentAnswer()) #fi
+    requires Ds =/=K .List
+  rule residsKeptWhy(Ds, ListItem(_) Us) => residsKeptWhy(Ds, Us) [owise]
+  // The residuals of unknown definedness T holds, walked as stepValuesIn walks it: a marked
+  // application is read by its mark and not entered; another application by its arguments.
+  rule unknownResids(Sg, P:KorePattern) => #if (Sg[pResid(P)] orDefault resUnknown) ==K resUnknown #then ListItem(P) #else .List #fi
+    requires pResid(P) in_keys(Sg)
+  rule unknownResids(Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => unknownResidsAll(Sg, Ps)
+    requires notBool pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg)
+  rule unknownResids(_, _) => .List [owise]
+  rule unknownResidsAll(_, .KorePatterns) => .List
+  rule unknownResidsAll(Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => unknownResids(Sg, P) unknownResidsAll(Sg, Ps)
+  rule allHeldIn(.List, _) => true
+  rule allHeldIn(ListItem(R:KorePattern) Ds, U:KorePattern) => heldIn(R, U) andBool allHeldIn(Ds, U)
+  rule allHeldIn(_, _) => false [owise]
+  rule heldIn(R:KorePattern, U:KorePattern) => true requires R ==K U
+  rule heldIn(R:KorePattern, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => heldInAll(R, Ps)
+    requires R =/=K `kore'App`(F, Ss, Ps)
+  rule heldIn(_, _) => false [owise]
+  rule heldInAll(_, .KorePatterns) => false
+  rule heldInAll(R:KorePattern, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => heldIn(R, P) orBool heldInAll(R, Ps)
   // termsValuesWhy, where a residual the readings mark (residual, beside unnamedValue) is read by
   // its definedness instead of a one-value fact of its head, which it does not rest on. Its
   // arguments are values apply checked. A residual of unknown definedness ([t13-rest]) passes
   // under t03's applied-blocks: where it denotes nothing, the successor holding it does too, the
   // rule applies there and gives no successor, so the pattern denotes the successors in every
-  // model; under undefined-rhs-does-not-block whether the state is final turns on it, an end
+  // model while it holds the residual (a later step that drops it is residsKeptWhy's, above);
+  // under undefined-rhs-does-not-block whether the state is final turns on it, an end
   // conditioned on its definedness, silentAnswer's until the end writer writes that form.
   syntax Why ::= stepValuesWhy(Facts, Map, List)          [function, total, symbol(stepValuesWhy)]
                | stepValuesIn(Facts, Map, KorePattern)    [function, total, symbol(stepValuesIn)]
@@ -3458,6 +3508,9 @@ module KORE-NATIVE
   //     and gives no successor, so the pattern is the successors in every model and passes; under
   //     undefined-rhs-does-not-block whether the state is final turns on the residual's definedness,
   //     a conditioned end: silentAnswer. A defined residual passes.
+  //   - stepped (residsKeptWhy): a step from a configuration holding a residual of unknown
+  //     definedness to a successor that does not hold it (a match binding dropped by the right
+  //     side) gives a state reached only where the residual has a value: silentAnswer.
   //   - every other reader reads it as the application of a symbol with no one-value fact, so a
   //     match against a left side whose head is another symbol (unnamedApart), a \ceil and an
   //     \equals of it, and an equation's argument fall to their gap or ticket, never to a value.
@@ -7335,10 +7388,33 @@ module KORE-NATIVE
   // (plainHook needs the context, not the facts): for the same reason, dec answers such a
   // sentence's ticket before any concatenation term stands (decHead). The operands' own one value
   // is valuesInAll's, beside.
+  //
+  // The decided row's one value (k-rust-a8's ruling of 2026-11-28). A hook's point that a registry
+  // row decides with the value 'some' states exactly one value and names none (../SCHEMA.md 2.2):
+  // the operation is a function, so its application there is one element. kore.k writes that
+  // decision once, in the hook's value: hookValue answers hUnnamed at the point (section 15's
+  // FLOATSLICE: rule t143-zero-result-sign-rest; maxValueFloat's zero, fMaxBy, the text's own
+  // statement), and hookApp writes the application itself (hookRestBy, unnamedValue). So the head's
+  // one value is read from that same answer, never from a second statement of the row: F an H1 hook
+  // at its signature (h1Sym, the dispatch evAppAt takes) whose value at these arguments, read as
+  // hookApp reads them (hookArgs), is hUnnamed. A mutation of the row (another value, no value, a
+  // residual) changes hookValue's answer, and with it this fact, at once. The fact is F's at this
+  // point only: any other arguments (a variable, a value no literal, another point of the hook)
+  // read another answer, and the head's Why stays oneValueWhy's. oneValueWhy cannot carry it: it
+  // reads a symbol, never its arguments, and the fact holds at the point alone. As for the
+  // concatenation's guard, a written sentence wins: where one states F's one value oneValueWhy
+  // gives noWhy first (headGuard's first rule); where a sentence applies F, hookApp refuses it
+  // (eqTicket, hookBy) before any value is computed, and every term valuesIn and stepValuesIn read
+  // in a run is a value the evaluation built, so no application of such an F at the point reaches
+  // this case. A concatenation hook (the guard's Bool true) never answers hUnnamed, so the two
+  // cases are apart by that Bool.
   syntax Why ::= headValueWhy(Facts, KoreSymbolId, KorePatterns)       [function, total, symbol(headValueWhy)]
                | headGuard(Why, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(headGuard)]
                | guardBy(Why, KeyV)                                     [function, total, symbol(guardBy)]
+               | unnamedBy(Why, Bool)                                   [function, total, symbol(unnamedBy)]
   syntax Bool ::= concatGuarded(Facts, KoreSymbolId)                    [function, total, symbol(concatGuarded)]
+                | hookUnnamedAt(Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(hookUnnamedAt)]   // F an H1 hook (h1Sym)
+                | hookUnnamedBy(String, HArgs)                          [function, total, symbol(hookUnnamedBy)]
   rule concatGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId)
     => c1Sym(Sy, At, F) andBool (hookOf(At, F) ==String "SET.concat" orBool hookOf(At, F) ==String "MAP.concat")
   rule headValueWhy(Fa, F:KoreSymbolId, Ps:KorePatterns) => headGuard(oneValueWhy(Fa, F), concatGuarded(Fa, F), Fa, F, Ps)
@@ -7347,7 +7423,17 @@ module KORE-NATIVE
     => guardBy(W, crossItems(facts(Fu, Di, In, At, Sy), collItems(facts(Fu, Di, In, At, Sy), collKindOf(hookOf(At, F)), A),
                                                       collItems(facts(Fu, Di, In, At, Sy), collKindOf(hookOf(At, F)), B)))
     requires W =/=K noWhy
+  rule headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
+    => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
+    requires W =/=K noWhy
   rule headGuard(W, _, _, _, _) => W [owise]
+  rule unnamedBy(_, true) => noWhy
+  rule unnamedBy(W, false) => W
+  rule hookUnnamedAt(true, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
+    => hookUnnamedBy(hookOf(At, F), hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, F), Ps))
+  rule hookUnnamedAt(false, _, _, _) => false
+  rule hookUnnamedBy(H, hargs(L)) => hookValue(H, L) ==K hUnnamed
+  rule hookUnnamedBy(_, _) => false [owise]
   rule guardBy(_, kApart) => noWhy
   rule guardBy(_, kUndec(W:Why)) => W
   rule guardBy(W, _) => W [owise]   // the guard not shown, kNoItems among them; no shared item reaches here (dec refuses it)
@@ -9167,12 +9253,11 @@ module KORE-NATIVE
   //     is kk:t143's point zero-result-sign, decided rest (parameter float-zero-result-sign), whose
   //     value there is some (the entry's reading rest): the operation is a function, so the
   //     application is one datum of value 0, none named. Its answer (k-rust-a8's ruling,
-  //     2026-11-28) is the unnamed application (hUnnamed, maxValueFloat's form), with no claim of
-  //     which zero, the one-value fact being the decided row's, not a text sentence's. kore.k's
-  //     one-value facts (oneValueWhy, headValueWhy) read none from a decided row of a hook's point,
-  //     so a step to the application meets KK-WAVE0-L3-UNSTATED at a +Float declared function{}()
-  //     alone (measured at c508); until they do, the interim answer is ticketFloatUnnamed (rule
-  //     t143-zero-result-sign-rest; native/TICKETS.toml names the gap). The one stated instance, 0.0 -Float
+  //     2026-11-28) is the unnamed application (hUnnamed, maxValueFloat's form; rule
+  //     t143-zero-result-sign-rest), with no claim of which zero, the one-value fact being the
+  //     decided row's, not a text sentence's: headValueWhy (section 12, "the decided row's one
+  //     value") reads it from this same answer, so the application stands in a configuration at a
+  //     +Float declared function{}() alone (c508). The one stated instance, 0.0 -Float
   //     0.0 at binary64's two positive zeros, is positive zero (1553, an example stating its own
   //     instance);
   //   - an exact result that is a datum of the format (fClassQ, fcExact): that datum, the stated
@@ -9203,7 +9288,7 @@ module KORE-NATIVE
   rule fArithQ(Op, X, Y, fq(Z, D, E)) => fArithCls(fClassFq(fq(Z, D, E), precisionFloat(X), exponentBitsFloat(X)), Op, X, Y)
     requires Z =/=Int 0
   rule fArithZero(true, N, M) => hPosZero(N, M)
-  rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hTicket(ticketFloatUnnamed())
+  rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hUnnamed
   rule fArithCls(fcExact, Op, X, Y) => hFloat(fHost(Op, X, Y))
   rule [t140-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact
   syntax Bool ::= fPosZero64(Float) [function, total, symbol(fPosZero64)]   // binary64's positive zero
