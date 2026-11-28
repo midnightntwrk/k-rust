@@ -1193,17 +1193,10 @@ misunderstanding = "kk:t175-replace-negative-count's reading rest is taken: the 
   replace = '''replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2Open(ticketReplaceNeg())'''
 
 # --- the decided letter case of STRING.base2string (KDSTR5; HOOK-PLAN 6.1 (c)): KCore's row
-# base2string-letter-case, lowercase. The find starts after the rule's label (t466-base2string-lowercase).
-
-[[mutation]]
-id = "t466-base2string-letter-case-uppercase-taken"
-misunderstanding = "kk:t466-string-int-conversions-off-syntax's reading uppercase is taken at its one open point, base2string-letter-case: every letter Base2String writes at a radix above 10 is upper case, at every application, the other of the two cases domains.md:1829-1831 names (against the registry's decided default, row base2string-letter-case, lowercase). The edit is the one rule both of Base2String's value rules read (b2sCase, the host's numeral of I >= 0 in the decided case), which it makes upper-case the host's numeral, character by character, through kore.k's digit values (digitOf), so the case is one choice for every application, as both readings state. native/controls/c770-strslice-t466-base2string-values kills it: b2s(255, 16) and b2s(10, 11) are \"ff\" and \"a\" under the default, {c(\"ff\", \"a\", \"-101\", \"0\", \"-12\", \"0\")}; taken, {c(\"FF\", \"A\", \"-101\", \"0\", \"-12\", \"0\")}, measured by krust krun of the mutant's kompiled kore.k (KDSTR5; again at KDSTR6, after b2sCase took the host's Base2String). Int2String is the host's, apart from b2sCase, and is not moved"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''b2sCase(S) => S'''
-  replace = '''b2sCase(S) => "" requires S ==String ""
-  rule b2sCase(S) => substrString("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", digitOf(substrString(S, 0, 1)), digitOf(substrString(S, 0, 1)) +Int 1) +String b2sCase(suffixFrom(S, 1))
-    requires S =/=String ""'''
+# base2string-letter-case, lowercase. On kdhostrev (a8, 2026-11-28, route (c)) the mutant
+# t466-base2string-letter-case-uppercase-taken is removed: kore.k answers KK-WAVE0-S2-HOST-CHOSEN-WAIT
+# at every Base2String inside its guards, so b2sCase, its site, is gone and no case can tell the
+# reading. The branch kdhostdec restores it with the host call (killed there by c770).
 
 # --- the decided points at STRING.substr (KDSTR3; HOOK-PLAN 6.1 (c)): KCore's rows
 # substr-start-after-end (t170, empty-string), substr-empty-range-inside (t171, empty-range),
@@ -1642,17 +1635,10 @@ misunderstanding = "kk:t181-pad-at-least's point (how many bytes padLeftBytes an
   find = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In'''
   replace = '''rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketPadAtLeast())'''
 
-[[mutation]]
-id = "t461-rest-taken"
-misunderstanding = "kk:t461-bytes-string-char-map's point (the map between a byte and a character of Bytes2String and String2Bytes) is read by rest, so no String and no Bytes is every interpretation's at any argument (KK-WAVE0-S2-BYTES-STRING-MAP); the registry's decided default is latin1, a byte b the code point b (kcore/open-points.toml bytes-string-char-map). The edits are at the labelled rules t461-bytes2string-latin1 and t461-string2bytes-latin1, one point (kore.k BYTESSLICE). native/controls/c545-bytes3-t461-latin1 kills it: c(233, 2, 24930) under the default; the ticket under rest"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t461-bytes2string-latin1]: hookValue("BYTES.bytes2string", ListItem(hBytes(B))) => hStr(Bytes2String(B))'''
-  replace = '''rule [t461-bytes2string-latin1]: hookValue("BYTES.bytes2string", ListItem(hBytes(_))) => hTicket(ticketBytesStringMap())'''
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t461-string2bytes-latin1]: hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hBytes(String2Bytes(T))'''
-  replace = '''rule [t461-string2bytes-latin1]: hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hTicket(ticketBytesStringMap())'''
+# t461-rest-taken is removed on kdhostrev (a8, 2026-11-28, route (c)): kore.k answers
+# KK-WAVE0-S2-HOST-CHOSEN-WAIT inside latin1's domain, where rest's mutant answered
+# KK-WAVE0-S2-BYTES-STRING-MAP, so only the ticket's name would tell the two apart and no value can.
+# The branch kdhostdec restores it with the host calls (killed there by c545).
 
 [[mutation]]
 id = "t143-abs-zero-rest-taken"

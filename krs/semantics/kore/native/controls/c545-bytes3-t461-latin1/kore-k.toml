@@ -18,10 +18,16 @@
 #   (rules t461-bytes2string-latin1, t461-string2bytes-latin1). So b2s of the byte 233 is the one
 #   character of code point 233, and s2b of it the byte 233 again, 233; b2s of 195, 169 is two
 #   characters, of length 2; and s2b("ab") the bytes 97, 98, read big endian unsigned 24930
-#   (domains.md:2059-2063). The end is {c(233, 2, 24930)}.
-#   What this control tells. Under t461's rest no String and no Bytes is every interpretation's, so the
-#   run is not run to one end (t461-rest-taken answers KK-WAVE0-S2-BYTES-STRING-MAP), which differs from
-#   {c(233, 2, 24930)}.
+#   (domains.md:2059-2063). The text's end under latin1 is {c(233, 2, 24930)}.
+#   kore.k's answer on kdhostrev (a8's ruling, 2026-11-28, route (c)). Every b2s and s2b here is inside
+#   latin1's domain (a Bytes; a string of code points at most 255), so the value is the decided one, but
+#   it is computed by the host's Bytes2String and String2Bytes, which kink-native lists as
+#   implementation-chosen, and kink-flow excludes a definition that applies either. So kore.k answers
+#   KK-WAVE0-S2-HOST-CHOSEN-WAIT at the first of them it evaluates, and a ticket stops the whole run: the
+#   end is that ticket. It waits on kink honouring decided rows (route (a)); the branch kdhostdec
+#   restores the host calls, the end {c(233, 2, 24930)} and the mutant t461-rest-taken.
+#   What this control tells. On kdhostrev, a conversion read as having no value inside latin1's domain
+#   would end {} instead, and one still taking the host's value would end at the c-term.
 
 [inputs]
 DEF = { "$file" = "c545-bytes3-t461-latin1.kore" }
@@ -30,4 +36,4 @@ MODULE = "C545-BYTES3-T461-LATIN1"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"233\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"24930\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOST-CHOSEN-WAIT\\\"\",\"String\"))" } }]
