@@ -2707,3 +2707,35 @@ misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at
   file = "kore.k"
   find = '''rule [t468-undescribed-rest]: undRest(undMInt) => hRest'''
   replace = '''rule [t468-undescribed-rest]: undRest(undMInt) => hNoValue'''
+
+[[mutation]]
+id = "t468-world-closure-none-taken"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at the world-dependent hooks that are not total and have no stated value (INT.rand, INT.srand, STRING.uuid; and the IO, KREFLECTION, FFI, TIMER and UNIFICATION hooks of kk:t787-io-world-results, kk:t775-kreflection-world, kk:t788-ffi-world-results, kk:t781-timer-world and kk:t789-unification-world-results, which take t468's point with its readings): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => hNoValue'''
+
+[[mutation]]
+id = "t771-remove-none-unread"
+misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects (its (4)), at IO.remove, the world-dependent hook K's text declares total (kk:t771-io-world-hooks (1), (11)): a hook has no value where no sentence states one, so #remove at a path has no value (against t771 (11) and t296's settled statement: exactly one value, .K or an IOError, none named, the unnamed application). The edit is at the labelled rule t771-remove-unnamed (kore.k section 11, KKWORLD, worldOne). native/controls/c996-kdworld-t771-remove-unnamed kills it: under t771 the end is {c(rm(\"f\"))}; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t771-remove-unnamed]: worldOne(wRemove) => hUnnamed'''
+  replace = '''rule [t771-remove-unnamed]: worldOne(wRemove) => hNoValue'''
+
+[[mutation]]
+id = "t296-world-none-unread"
+misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects (its (4)), at a world-dependent hook an object text declares total with its functional axiom (KREFLECTION.kompiledDir so declared): a hook has no value where no sentence states one (against t296's settled statement: exactly one value, none named, the unnamed application). The edit is at the labelled rule t296-world-unnamed (kore.k section 11, KKWORLD, worldOne). native/controls/c997-kdworld-t296-total-unnamed kills it: under t296 the end is {c(kd())}; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-world-unnamed]: worldOne(W) => hUnnamed'''
+  replace = '''rule [t296-world-unnamed]: worldOne(W) => hNoValue'''
+
+[[mutation]]
+id = "t778-free-rest-unread"
+misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #free is read as the other FFI hooks are, a function, not total, with no stated value, so kk:t468-rand-uuid-results's point is taken at it and its decided rest leaves the application a residual (against t778 (2): .K at every KItem, ffi.md:178). The edit is at the labelled rule t778-ffi-free-unit (kore.k section 11, KKWORLD, worldRest). native/controls/c998-kdworld-t778-free-unit kills it: under t778 go's one final is c(dotk()); taken, it is c(fr(a)), the residual"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK'''
+  replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''

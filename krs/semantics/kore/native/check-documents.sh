@@ -16,7 +16,8 @@
 #      orderCollections (CANONICAL_FIXED_POINT);
 #   3. tools/premises.ts, under bun: PREMISES.toml against MUTATIONS.toml's mutations; and
 #      tools/undescribed.ts --check, under bun: kore.k's undescribed hooks (undClass, evaluated by
-#      the compiled kore.k at each of N1's library hooks) are N1.json's hooksUndescribed;
+#      the compiled kore.k at each of N1's library hooks) are N1.json's hooksUndescribed, and its
+#      world-dependent hooks (worldClass) are N1's hook rows of class W, the two sets disjoint;
 #   4. n3/n3.ts --check and ../n1/n1.ts --check, under bun: N3.json and N1.json are current;
 #   5. parse-cases.sh, with KRUST the krust built here: kore-syntax.k parses each of its accept
 #      cases and refuses each of its reject cases (decided by its exit status alone).
