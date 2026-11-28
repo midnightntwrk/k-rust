@@ -31,6 +31,11 @@
 //!   krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
+//! - `overload-uncovered-arguments`: injective, in a rewrite-mode collection match through an
+//!   overloaded production at uncovered arguments, whose solution is `Sufficient` with no
+//!   instance: the rule and claim applications by it read only the instance and so refute and
+//!   complete as if forced (`rewrite::apply`, `rewrite::recover`); ticket
+//!   krust-collection-overload-uncovered.
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
 //!   krust-string-code-point-term-layer:
 //!   - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
