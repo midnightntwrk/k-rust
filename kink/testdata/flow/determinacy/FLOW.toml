@@ -1,0 +1,18 @@
+# kink-flow corpus manifest for the determinacy fixture: a specification that must never rest on
+# a host's free choice, so a mutant whose run reaches a value the definition leaves open is killed
+# by the determinacy slot (README "Determinacy kills").
+[spec]
+entry = "determinacy.k"
+main_module = "DETERMINACY"
+syntax_module = "DETERMINACY-SYNTAX"
+
+[run]
+determinacy = true
+
+[[program]]
+id = "nine"
+text = "start(9)"
+
+[[program]]
+id = "big"
+text = "start(255)"

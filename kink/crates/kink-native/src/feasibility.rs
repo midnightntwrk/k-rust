@@ -2286,10 +2286,17 @@ mod tests {
             ) [label{}("collapse-tag"), anywhere{}()]
         endmodule []"#;
 
-    /// The wrap equation can identify distinct arguments, while the tag equation cannot reach
-    /// `tag(s(s(X)))`. A non-anywhere injective function remains untrusted.
+    /// The wrap equation can identify distinct arguments. A non-anywhere injective function
+    /// remains untrusted.
     /// Trust-base change (VI-03F, D-A): row 6 is Unequal in both profiles because
     /// constructor+function is HeadRole::FreeConstructor under k-rust's freeness contract.
+    /// Rows 7 and 8 (`tag`, an `anywhere` head) are Indeterminate: an `anywhere` equation can
+    /// rewrite one application of the head into another (`collapse-tag`), so two applications
+    /// are not equal or unequal by their arguments, and k-rust's unifier keeps their equation as
+    /// a constraint rather than decomposing it. They were Unequal and `EqualIf(X = Y)` while
+    /// that unifier decomposed the head on its `injective` attribute, with this test arguing
+    /// the tag equation cannot reach `tag(s(s(X)))`; no decision here rests on that finer
+    /// argument now, and Indeterminate is never a kill.
     #[test]
     fn non_free_injective_symbols_leave_relations_undecided() {
         let definition =
@@ -2324,8 +2331,8 @@ mod tests {
                 Unequal,
                 EqualIf(vec![relation(x.clone(), y.clone())]),
                 Unequal,
-                Unequal,
-                EqualIf(vec![relation(x.clone(), y.clone())]),
+                Indeterminate,
+                Indeterminate,
                 Indeterminate,
             ]
         );

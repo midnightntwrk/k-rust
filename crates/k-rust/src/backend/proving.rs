@@ -1364,6 +1364,50 @@ mod tests {
         assert!(unrecorded.proven_ids(spec, &reusable).is_empty());
     }
 
+    /// At a row decided `rest`, the value krust picks for itself in default mode (owner ruling,
+    /// relayed by a8 2026-11-28) is no registry decision: it is not decided, so a proof resting
+    /// on it is not saved and a run that takes it warns of it. The row's own `rest` is decided.
+    /// Known residual: replace-empty-needle's `description` is a pick of its policy (within the
+    /// length), so it counts as decided by name even where an Explore assignment takes it at
+    /// `replaceAll`, past the length.
+    #[test]
+    fn krust_picks_at_rest_rows_are_not_decided() {
+        for (parameter, pick) in [
+            ("find-negative-index", "from-start"),
+            ("rfind-below-zero", "bound-at-or-before"),
+            ("search-at-length", "occurs-at-length"),
+            ("count-empty-needle", "description"),
+            ("replaceat-empty-off-range", "letter"),
+            ("chrchar-surrogate-number", "no-value"),
+            ("replace-empty-needle", "description-past-length"),
+            // krust's answer at a `total` symbol, the value the declaration gives, none named.
+            ("replaceat-empty-off-range", "unspecified"),
+            ("chrchar-surrogate-number", "unspecified"),
+            ("float-to-int-non-finite", "unspecified"),
+        ] {
+            let row = Parameter::named(parameter).expect("a registry row");
+            assert!(row.krust_pick(pick), "{parameter} {pick}");
+            assert!(
+                !is_decided(ParameterReading {
+                    parameter: row.name,
+                    reading: pick,
+                }),
+                "{parameter} {pick}"
+            );
+            assert!(
+                is_decided(ParameterReading {
+                    parameter: row.name,
+                    reading: "rest",
+                }),
+                "{parameter} rest"
+            );
+        }
+        assert!(is_decided(ParameterReading {
+            parameter: "replace-empty-needle",
+            reading: "description",
+        }));
+    }
+
     /// A saved claim lists the readings its proof rests on (`kRustDecidedReadings`), and a later
     /// run reads them back with it. Only decided readings are read back: a listed pair the
     /// registry's choice does not admit (here the weakest reading of `total{}()` alone, which

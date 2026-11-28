@@ -1,0 +1,27 @@
+=== 011 probe(11) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 012 probe(12) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 013 probe(13) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 014 probe(14) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 015 probe(15) (exit 0) ===
+warning: a path to a result read a value of FLOAT.sign the definition leaves open (nan-sign); in another model of the definition such a result may differ or be absent
+=== 018 probe(18) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("NaNp53x11")
+)
+=== 019 probe(19) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("NaNp53x11")
+)
+=== 020 probe(20) (exit 1) ===
+error: in-process backend halted at depth 1: unsupported hook 'STRING.float2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblFloat2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Float{}(
+  \dv{SortFloat{}}("NaNp53x11")
+)
+=== 021 probe(21) (exit 0) ===
+warning: execution ended with no successor at depth 1: rule 9bf710a4ab2dca2ae008b66c7167655f6fb522bea7b992f78684684d1ad48db4 applied with an undefined result; refuted obligation \ceil{SortSet{}, SortGeneratedTopCell{}}(Lbl'Unds'Set'Unds'{}(LblSetItem{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaNp53x11"))), LblSetItem{}(inj{SortFloat{}, SortKItem{}}(\dv{SortFloat{}}("NaNp53x11")))))
