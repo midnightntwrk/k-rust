@@ -20,6 +20,8 @@ No reference implementation's normal form is the reason for any choice.
 
 ## 1. The shape of a conditioned end
 
+Amended in SCHEMA.md 2.3, "The shape" (a8, 2026-11-28, from e1's implementation): a condition is a predicate, or `\not{S}(L)` where L is a term or `\exists` binders over a term, W1's own spelling (section 9), which the bullets below, as proposed, did not admit; nothing else widens.
+
 **Proposal.** A final pattern is either a term T (an application of symbols to terms, an element variable or a domain value: the class expect.ts's `CONDITIONED_END_WAITS` and canonical.rs's `is_term` already name), or a conjunction `\and{S}(T, C1, ..., Cn)`, n ≥ 1, with exactly one term operand T, the state, and each Ci a condition. A condition is one of:
 
 - a predicate (`\ceil`, `\equals` and the others of section 0, or `\not`, `\and`, `\or` of them): a fact about terms other than the state (c11's `\ceil(half(3))`, c42's `\equals(even(3), true)` and its `\not`, t423's `\ceil(\and(a, b))`);
