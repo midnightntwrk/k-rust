@@ -10,7 +10,7 @@ open RuleTyping (named)
 private def singletonInput (k : Kore.Definition) (gs : RuleInclusion.Facts) (a : String) : P → Bool
   | .evar x => gs.contains (.evar x, inhOf (named a))
   | .application (.symbol (.dv l)) (.symbol (.sort s)) => s == a && RhsEntail.declared k a &&
-      decide (Spec.namedSort a ∈ Spec.intSorts k) && (Spec.intTok? l).isSome
+      (Spec.intSorts k).any (fun t => decide (t = Spec.namedSort a)) && (Spec.intTok? l).isSome
   | _ => false
 
 private theorem intInput_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
@@ -35,8 +35,9 @@ private theorem singletonInput_sound {M : Type} [Inhabited M] {I : Interpretatio
   unfold singletonInput at h
   split at h <;> try contradiction
   · exact ⟨_,hg _ _ (List.contains_iff_mem.mp h) _ rfl, fun _ => interp_evar⟩
-  · simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Option.isSome_iff_exists] at h
-    obtain ⟨⟨⟨he,hs⟩,hInt⟩,i,hi⟩ := h
+  · simp only [Bool.and_eq_true, beq_iff_eq, List.any_eq_true, decide_eq_true_eq,
+      Option.isSome_iff_exists] at h
+    obtain ⟨⟨⟨he,hs⟩,_,hInt,rfl⟩,i,hi⟩ := h
     cases he
     exact intInput_sound hI hs hInt hi e
 

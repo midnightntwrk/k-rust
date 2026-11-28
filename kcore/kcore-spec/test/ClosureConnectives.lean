@@ -42,6 +42,11 @@ def certify (path : String) : IO Unit := do
   unless gates [.appliedRuleBlocks] k d.sem && topMatch k d.sem do
     throw (IO.userError s!"closure refused {path}")
   IO.println s!"closure matched {path}"
+
+#eval show IO Unit from do
+  for fixture in ["e3-ml-rule-lhs-exists", "e3-ml-rule-lhs-top", "e3-ml-rule-lhs-not",
+      "mapkeyfn", "mllhsandp", "e3-ml-req-and", "e3-ml-req-or", "mlreqnot", "mlreqandapp"] do
+    certify s!"f2-examples/{fixture}.kompile.kore"
 end ClosureConnectiveTest
 
 def main (paths : List String) : IO Unit := paths.forM ClosureConnectiveTest.certify

@@ -24,10 +24,9 @@ private structure Projection where
   operand : P
   other : P
 
-private def projections (d : ClosureBody) : List Projection := do
-  let (pos,t) ← positions acFuel d.term
-  let some (a,b) := conjParts t | []
-  return ⟨d,pos,a,b⟩
+private def projections (d : ClosureBody) : List Projection :=
+  (positions acFuel d.term).filterMap fun (pos, t) =>
+    (conjParts t).map fun (a, b) => ⟨d, pos, a, b⟩
 
 private def Projection.side (d : Projection) := d.frame.side d.frame.premises d.frame.result
 

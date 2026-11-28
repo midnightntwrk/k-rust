@@ -41,8 +41,10 @@ private theorem BooleanOperand.singleCheck_sound {M : Type} [Inhabited M] {I : I
   | argument pos x y dom =>
     obtain ⟨hd,hx⟩ := Bool.and_eq_true_iff.mp ok
     obtain ⟨δ,hδ,hDom,_⟩ := RhsEntail.carrier hI hd
-    refine ⟨δ,hδ,hDom,(interp_inhOf_of hDom).mp ((interp_member (RhsEntail.definedLaw hI)).mp ?_)⟩
-    exact TieUnion.interp_conjListAll.mp hg _ (List.mem_map.mpr ⟨_,List.contains_iff_mem.mp hx,rfl⟩)
+    have guard : (x ∈∈ inhOf (named dom) : P).interpret I v u :=
+      TieUnion.interp_conjListAll.mp hg _ (List.mem_map.mpr ⟨_,List.contains_iff_mem.mp hx,rfl⟩)
+    exact ⟨δ, hδ, hDom, (interp_inhOf_of (S := named dom) hDom).mp
+      ((interp_member (RhsEntail.definedLaw hI)).mp guard)⟩
 
 /-- A cover over the whole generated family. Each valuation satisfying a written union
 selects its own target disjunct. -/
@@ -89,11 +91,11 @@ private theorem Requirement.cover {M : Type} [Inhabited M] {I : Interpretation K
     (r.operand.singleCheck_sound hI hσ hS hook one gs) heq
   exact ⟨a,ha,interpret_conj.mpr ⟨interpret_conj.mpr ⟨rest,caseH⟩,(interp_sTop hd rfl u).mpr hu⟩⟩
 
-private def requirements (d : ClosureBody) : List Requirement := do
-  let pred ← d.premises
-  let some (s,_,t) := RuleRequirement.operands pred | []
-  let op ← operands d.binders s t
-  return ⟨d,s,op,pred⟩
+private def requirements (d : ClosureBody) : List Requirement :=
+  d.premises.flatMap fun pred =>
+    match RuleRequirement.operands pred with
+    | some (s, _, t) => (operands d.binders s t).map fun op => ⟨d, s, op, pred⟩
+    | none => []
 
 def requirementsCover (k : Kore.Definition) (ee : List (EVar × EVar)) (p : P) (ds : List P) : Bool :=
   (writtenBody? p).any fun d => (requirements d).any fun r =>

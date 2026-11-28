@@ -54,17 +54,21 @@ private theorem TypedCut.expand {M : Type} [Inhabited M] {I : Interpretation Kor
 
 /-- Every proposal is checked against both complete disjuncts. Local membership binders may
 use the written rule's witnesses, including a variable occurring only in the cut operand. -/
-private def memberCuts (d : ClosureBody) : List (Bool × TypedCut) := do
-  let premise ← d.premises
-  let (locals, body) := splitBinders acFuel premise
-  let (x, .symbol (.sort s)) ← d.binders | []
-  let cond ← (body :: ((conjParts body).map Prod.fst).toList)
-  let some form := RuleMembership.read? (named s) d.cellSort x cond | []
-  let (pos, .evar y) ← positions acFuel d.term | []
-  if x != y then [] else
-    [false,true].map fun existing =>
-      let bs := if existing then d.binders else d.binders.filter (fun b => b.1 != x)
-      (existing, ⟨⟨bs,locals,x,s,d.cell,pos,form.pattern (named s),cond,d.rest premise,body⟩,form⟩)
+private def memberCuts (d : ClosureBody) : List (Bool × TypedCut) := Id.run do
+  let mut cuts : Array (Bool × TypedCut) := #[]
+  for premise in d.premises do
+    let (locals, body) := splitBinders acFuel premise
+    for (x, sort) in d.binders do
+      let .symbol (.sort s) := sort | continue
+      for cond in body :: ((conjParts body).map Prod.fst).toList do
+        let some form := RuleMembership.read? (named s) d.cellSort x cond | continue
+        for (pos, term) in positions acFuel d.term do
+          if term == .evar x then
+            for existing in [false, true] do
+              let bs := if existing then d.binders else d.binders.filter (fun b => b.1 != x)
+              cuts := cuts.push (existing, ⟨⟨bs, locals, x, s, d.cell, pos, form.pattern (named s),
+                cond, d.rest premise, body⟩, form⟩)
+  return cuts.toList
 
 def ClosureBody.membershipMatch (d : ClosureBody) (k : Kore.Definition)
     (ee : List (EVar × EVar)) (p q : P) : Bool :=
