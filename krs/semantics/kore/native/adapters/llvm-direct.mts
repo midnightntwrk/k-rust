@@ -56,7 +56,8 @@
 //      A codegen that fails with one of the signatures CODEGEN_REFUSALS names (each observed in the
 //      bisection: an uncaught C++ exception, an abort, a segmentation fault of the compiler on the
 //      text it was given, deterministic in the text) is could-not-apply, `llvm-codegen-refused:
-//      <its log, scrubbed>`. Any other failure gives no answer (exit 1).
+//      <its log, scrubbed>`, where the matching step exited 0 and the log names no std::bad_alloc
+//      (codegenRefused). Any other failure gives no answer (exit 1).
 //   3. The run: the interpreter on the start (PGM as the binding prints it) at depth -1, which the
 //      search reads as no bound (llvm-backend runtime/util/search.cpp take_search_steps: a finite
 //      depth counts states taken from the queue and drops the queue silently where it reaches 0,
@@ -287,8 +288,13 @@ export type Answer =
 const couldNotApply = (reason: string, readings: readonly string[]): Answer => ({ end: "could-not-apply", reason, readings: [...readings] });
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 
+// Codegen's refusal of the text: it failed with a CODEGEN_REFUSALS signature after the matching
+// step ran to its end (exit 0; this reads no acceptance from it, only that codegen had its trees),
+// and the log names no allocation failure (std::bad_alloc is a fact of the host's memory under the
+// RLIMIT_AS fallback, never of the text: that run gives no answer).
 export function codegenRefused(b: BuildReply): boolean {
-  return !b.built && b.codegen.exit !== 0 && CODEGEN_REFUSALS.some((s) => b.codegen.log.includes(s));
+  return !b.built && b.matching.exit === 0 && b.codegen.exit !== 0 && !b.codegen.log.includes("bad_alloc")
+    && CODEGEN_REFUSALS.some((s) => b.codegen.log.includes(s));
 }
 
 export interface Run {

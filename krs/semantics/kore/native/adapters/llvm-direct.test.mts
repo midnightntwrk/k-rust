@@ -141,6 +141,13 @@ describe("codegen's refusal and no answer", () => {
     if (answer.end === "could-not-apply") expect(answer.reason.startsWith("llvm-codegen-refused: ")).toBe(true);
   });
 
+  test("no refusal where the log names std::bad_alloc (the host's memory) or the matching step did not end", () => {
+    const refused = transcript("codegen-refused")[0].reply as BuildReply;
+    const oom = { ...refused, codegen: { exit: 134, log: refused.codegen.log.replace("std::out_of_range", "std::bad_alloc") } };
+    expect(codegenRefused(oom)).toBe(false);
+    expect(codegenRefused({ ...refused, matching: { exit: 1, log: "" } })).toBe(false);
+  });
+
   test("a codegen failure with no known signature, and a run that exits nonzero, give no answer (exit 1)", async () => {
     const quiet: Transcript = [{ call: "build", reply: { matching: { exit: 0, log: "" }, codegen: { exit: 1, log: "" }, built: false } }];
     const failed = await replay(c320, quiet).catch((e) => e);
