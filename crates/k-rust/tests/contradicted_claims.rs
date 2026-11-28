@@ -669,31 +669,35 @@ mod refusals {
 
     /// `f(N)`'s first equation pads to `N` bytes; at `2^40` the allowance refuses that on every
     /// host, the condition stays undecided, and the second equation gives `2`. `h(N)`'s first
-    /// equation reads `countAllOccurrences("a", "")`, which the definition does not determine,
-    /// and is passed over alike. `cnt(S, "")`'s equation needs the same application again, so its
-    /// attempt, which met the refusal, is undone.
+    /// equation reads `categoryChar("a")`, an application of a hook krust does not evaluate, and
+    /// is passed over alike. (STRING.category was chosen as a hook krust does not evaluate; move
+    /// this fixture if STRING.category gains an evaluator.) `cnt(C)` is `chrChar(C)`, whose value the definition does not
+    /// give at a surrogate code point such as `55296` (U+D800); its equation there pads to `C`
+    /// times `2^40` bytes and needs the same application again, so its attempt, which met the
+    /// refusal, is undone.
     pub(super) const REFUSALS: &str = r#"
 module MAIN
   imports INT
   imports BYTES
   imports STRING
   imports BOOL
-  syntax Pgm ::= run(Int) | runh(Int) | runc(String) | val(Int)
+  syntax Pgm ::= run(Int) | runh(Int) | runc(Int) | val(Int) | sval(String)
   syntax Int ::= f(Int) [function, total]
                | h(Int) [function, total]
-               | cnt(String, String) [function, total, hook(STRING.countAllOccurrences)]
-               | g(Int, Int) [function, total]
+  syntax String ::= cnt(Int) [function, total, hook(STRING.chr)]
+                  | g(Int, String) [function, total]
   configuration <k> $PGM:Pgm </k>
   rule f(N) => 1 requires lengthBytes(padRightBytes(.Bytes, N, 0)) >Int 0
   rule f(N) => 2 requires N >Int 0
-  rule h(N) => 1 requires countAllOccurrences("a", "") >Int N
+  rule h(N) => 1 requires lengthString(categoryChar("a")) >Int N
   rule h(N) => 2 requires N >Int 0
-  rule cnt(S, "") => g(lengthBytes(padRightBytes(.Bytes, String2Int(S), 0)), cnt(S, ""))
-  rule g(I, _) => 7 requires I >Int 0
+  rule cnt(C) => g(lengthBytes(padRightBytes(.Bytes, C *Int 1099511627776, 0)), cnt(C))
+    requires 55296 <=Int C andBool C <=Int 57343
+  rule g(I, _) => "7" requires I >Int 0
   rule g(_, X) => X [owise]
   rule run(N) => val(f(N))
   rule runh(N) => val(h(N))
-  rule runc(S) => val(cnt(S, ""))
+  rule runc(C) => sval(cnt(C))
 endmodule
 "#;
 
@@ -787,7 +791,9 @@ endmodule
             );
             assert_eq!(
                 entries(&result, "unsupportedHooks"),
-                [("STRING.countAllOccurrences".to_owned(), false)],
+                // Chosen as a hook krust does not evaluate; move this fixture if STRING.category
+                // gains an evaluator.
+                [("STRING.category".to_owned(), false)],
                 "{name}: {result:#}"
             );
             assert!(
@@ -808,7 +814,9 @@ endmodule
         let target = parse_pattern("VarResult:SortGeneratedTopCell{}").unwrap();
         for (program, field, hook) in [
             ("run(1099511627776)", "allowanceRefusals", "BYTES.padRight"),
-            ("runh(1)", "unsupportedHooks", "STRING.countAllOccurrences"),
+            // Chosen as a hook krust does not evaluate; move this fixture if STRING.category
+            // gains an evaluator.
+            ("runh(1)", "unsupportedHooks", "STRING.category"),
         ] {
             let (kore, initial) = compile(REFUSALS, program);
             let search = SearchRequest {
@@ -844,11 +852,11 @@ endmodule
     /// `cnt`'s own diagnostic, which is on the list too.
     #[test]
     fn a_refusal_inside_an_undone_attempt_is_on_the_run_list() {
-        for (name, result) in runs("runc(\"1099511627776\")") {
+        for (name, result) in runs("runc(55296)") {
             let leaf = leaf_with(&result, "Lblcnt");
             assert_eq!(
                 unsupported_diagnostics(leaf),
-                ["STRING.countAllOccurrences"],
+                ["STRING.chr"],
                 "{name}: {result:#}"
             );
             assert_eq!(
@@ -858,7 +866,7 @@ endmodule
             );
             assert_eq!(
                 entries(&result, "unsupportedHooks"),
-                [("STRING.countAllOccurrences".to_owned(), false)],
+                [("STRING.chr".to_owned(), false)],
                 "{name}: {result:#}"
             );
         }
@@ -2217,28 +2225,35 @@ module MAIN
   imports INT
   imports BOOL
   imports STRING
-  syntax Pgm ::= "done" | val(Int) | un7(String) | un8(String)
-  syntax Int ::= tt(String) [function, total]
-               | tt2(String) [function, total]
-               | bot(Int) [function]
-               | pair(Int, Int) [function]
-               | cnt2(String, String) [function, hook(STRING.countAllOccurrences)]
-               | cntz(String, String) [function, hook(STRING.countAllOccurrences)]
-               | cnty(String, String) [function, hook(STRING.countAllOccurrences)]
+  syntax Pgm ::= "done" | val(String) | un7(Int) | un8(Int)
+  syntax String ::= tt(Int) [function, total]
+                  | tt2(Int) [function, total]
+                  | bot(Int) [function]
+                  | pair(String, String) [function]
+                  | cnt2(Int) [function, hook(STRING.chr)]
+                  | cntz(Int) [function, hook(STRING.chr)]
+                  | cnty(Int) [function, hook(STRING.chr)]
+  syntax Bool ::= surrogate(Int) [function, total]
   configuration <k> $PGM:Pgm </k>
+  rule surrogate(C) => 55296 <=Int C andBool C <=Int 57343
   rule [boteq]: bot(I) => #Bottom requires I ==Int 0
-  rule [boteq2]: bot(I) => I requires I =/=Int 0
-  rule [cnt2eq]: cnt2(_, "") => bot(0)
-  rule [tteq]: tt(S) => cnt2(S, "")
-  rule [tt2eq]: tt2(S) => cnt2(S, "")
-  rule [cntzeq]: cntz(S, "") => pair(tt(S), tt2(S))
-  rule [cntyeq]: cnty(S, "") => pair(cnt2(S, ""), tt2(S))
-  rule [un7]: un7(S) => val(cntz(S, ""))
-  rule [un8]: un8(S) => val(cnty(S, ""))
+  rule [boteq2]: bot(I) => Int2String(I) requires I =/=Int 0
+  rule [cnt2eq]: cnt2(C) => bot(0) requires surrogate(C)
+  rule [tteq]: tt(C) => cnt2(C)
+  rule [tt2eq]: tt2(C) => cnt2(C)
+  rule [cntzeq]: cntz(C) => pair(tt(C), tt2(C)) requires surrogate(C)
+  rule [cntyeq]: cnty(C) => pair(cnt2(C), tt2(C)) requires surrogate(C)
+  rule [un7]: un7(C) => val(cntz(C))
+  rule [un8]: un8(C) => val(cnty(C))
 endmodule
 "#;
 
-    /// The `Unspecified` application `cnt2("a", "")` is `\bottom` through the partial `bot`, and
+    /// `cnt2`, `cntz` and `cnty` are `chrChar`, whose value the definition does not give at a
+    /// surrogate code point such as `55296` (U+D800); their equations hold there only. (Moved:
+    /// the source was `countAllOccurrences(S, "")`, now the open point count-empty-needle, whose
+    /// work depends on the point, so its records are no longer ground.)
+    ///
+    /// The `Unspecified` application `cnt2(55296)` is `\bottom` through the partial `bot`, and
     /// its first evaluation serves the second. Its result reaches `\bottom` under `tt`'s
     /// equation and again under `tt2`'s, so both `total` claims are contradicted, with the reuse
     /// of `Unspecified` evaluations as without it: in `un7`, the first evaluation ran under
@@ -2253,13 +2268,13 @@ endmodule
         let record = |symbol: &str, equation: &str, rule: &str| {
             (
                 "total".to_owned(),
-                format!("{symbol}(_)_MAIN_Int_String"),
+                format!("{symbol}(_)_MAIN_String_Int"),
                 format!("MAIN.{equation}"),
                 Some(format!("MAIN.{rule}")),
                 true,
             )
         };
-        for (program, rule) in [("un7(\"a\")", "un7"), ("un8(\"a\")", "un8")] {
+        for (program, rule) in [("un7(55296)", "un7"), ("un8(55296)", "un8")] {
             // `un7` evaluates `tt` first; `un8` has no `tt`.
             let expected = if rule == "un7" {
                 vec![record("tt", "tteq", rule), record("tt2", "tt2eq", rule)]
@@ -2281,8 +2296,16 @@ endmodule
                         .get(Counter::SimplifyEquationAttempts);
                     (serde_json::to_value(&result).unwrap(), attempts)
                 };
-                let (reused, with_reuse) = run();
-                let (fresh, without_reuse) = without_unspecified_reuse(run);
+                // The polls count the run's work (docs/compatibility.md, "Poll budget"), which
+                // reuse lessens, as the equation attempts below show: a measure of the work, not
+                // of the answer, which is what reuse must leave unchanged.
+                let answer = || {
+                    let (mut result, attempts) = run();
+                    result.as_object_mut().unwrap().remove("polls");
+                    (result, attempts)
+                };
+                let (reused, with_reuse) = answer();
+                let (fresh, without_reuse) = without_unspecified_reuse(answer);
                 let context = format!("{program} under {strategy:?}");
                 assert_eq!(
                     run_records(&reused),
@@ -2848,7 +2871,7 @@ mod checks_off {
                 Ground("run(1)"),
                 Ground("run(1099511627776)"),
                 Ground("runh(1)"),
-                Ground("runc(\"1099511627776\")"),
+                Ground("runc(55296)"),
             ],
         );
     }
@@ -3386,7 +3409,7 @@ endmodule
             "reuse",
             super::derivations::REUSE,
             "MAIN",
-            &[Ground("un7(\"a\")"), Ground("un8(\"a\")")],
+            &[Ground("un7(55296)"), Ground("un8(55296)")],
         );
         assert_inert(
             "bottoms",
