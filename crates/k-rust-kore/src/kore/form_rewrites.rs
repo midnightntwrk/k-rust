@@ -161,11 +161,21 @@ pub fn wrap_rewrite_sides(text: &str) -> Result<Rewritten<RewriteWrap>, FormRewr
             if rewrites.is_empty() {
                 continue;
             }
+            // The token walk below follows the parsed pattern; where it fails, the sides' bytes
+            // are not determined, and the axiom is refused by name rather than guessed at.
+            let located = |error: FormRewriteError| match error {
+                FormRewriteError::Unfaithful { message } => FormRewriteError::Refused {
+                    module: module.name.clone(),
+                    sentence: index,
+                    reason: format!("its rewrites' sides are not found in the text: {message}"),
+                },
+                other => other,
+            };
             let span = spans
                 .get(module_position, index)
-                .ok_or_else(|| unfaithful("no span for a parsed sentence"))?;
+                .ok_or_else(|| located(unfaithful("no span for a parsed sentence")))?;
             let first = tokens.partition_point(|token| token.offset < span.start);
-            let start = axiom_pattern_start(&tokens, first)?;
+            let start = axiom_pattern_start(&tokens, first).map_err(located)?;
             let Sentence::Axiom {
                 pattern: expected_pattern,
                 ..
@@ -174,7 +184,8 @@ pub fn wrap_rewrite_sides(text: &str) -> Result<Rewritten<RewriteWrap>, FormRewr
                 return Err(unfaithful("the copied definition has another sentence"));
             };
             for (rewrite, path) in rewrites.iter().enumerate() {
-                let (sort, sides) = rewrite_sides(pattern, path, &tokens, start)?;
+                let (sort, sides) =
+                    rewrite_sides(pattern, path, &tokens, start).map_err(located)?;
                 let target = node_mut(expected_pattern, path)?;
                 let Pattern::Rewrites { left, right, .. } = target else {
                     return Err(unfaithful("the path does not end at a rewrite"));
@@ -240,11 +251,8 @@ pub fn add_has_domain_values(text: &str) -> Result<Rewritten<DomainValuesAdded>,
             if list.is_empty() || !text[list.clone()].ends_with(']') {
                 return Err(unfaithful("an attribute span does not end with ']'"));
             }
-            let separator = if attributes.0.is_empty() { "" } else { ", " };
-            insertions.push((
-                list.end - 1,
-                format!("{separator}{HAS_DOMAIN_VALUES}{{}}()"),
-            ));
+            // The list holds the `hook` attribute, so the new one follows a comma.
+            insertions.push((list.end - 1, format!(", {HAS_DOMAIN_VALUES}{{}}()")));
             let Sentence::SortDeclaration {
                 attributes: expected_attributes,
                 ..
@@ -721,13 +729,13 @@ mod tests {
     }
 
     #[test]
-    fn a_hooked_sort_with_an_otherwise_empty_list_is_written_without_a_separator() {
-        let text = module("  sort SortInt{} [hook{}(\"INT.Int\")]\n  sort SortE{} [ ]\n");
+    fn a_list_over_several_lines_keeps_its_lines_and_the_attribute_goes_before_its_bracket() {
+        let text = module("  sort SortInt{} [\n    hook{}(\"INT.Int\")\n  ]\n  sort SortE{} [ ]\n");
         let result = add_has_domain_values(&text).unwrap();
         assert_eq!(
             result.text,
             module(
-                "  sort SortInt{} [hook{}(\"INT.Int\"), hasDomainValues{}()]\n  sort SortE{} [ ]\n"
+                "  sort SortInt{} [\n    hook{}(\"INT.Int\")\n  , hasDomainValues{}()]\n  sort SortE{} [ ]\n"
             )
         );
     }
