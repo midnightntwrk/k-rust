@@ -40,6 +40,7 @@ import {
   wrapRewriteSidesNative,
   addHasDomainValuesNative,
   addKPreludeNative,
+  markFreeConstructorsNative,
   statedFactAxiomsNative,
   normalizeLlvmEndNative,
   normalizeLlvmEndKoreSpellingNative,
@@ -3905,12 +3906,15 @@ export function addHasDomainValues(definitionText: string): KoreFormRewrite<Kore
   return JSON.parse(addHasDomainValuesNative(definitionText)) as KoreFormRewrite<KoreDomainValuesAdded>
 }
 
-/** One sentence `addKPrelude` wrote. */
+/**
+ * One sentence `addKPrelude` wrote, or (kind `reused`) one of the case equal to a sentence it
+ * would have written, which it did not write.
+ */
 export interface KoreSentenceAdded {
   module: string
   /** Its index among the module's sentences in the text written, from 0, every kind counted. */
   sentence: number
-  kind: 'sort' | 'symbol' | 'axiom'
+  kind: 'sort' | 'symbol' | 'axiom' | 'reused'
   /** The name it declares; `null` for the axiom. */
   name: string | null
 }
@@ -3918,15 +3922,83 @@ export interface KoreSentenceAdded {
 /**
  * The one-module KORE definition `definitionText` with the declarations of `SortK`, `SortKItem`
  * and `inj` (with `sortInjection{}()`) and `inj`'s axiom written at the start of its module, each
- * exactly as the KORE prelude krust emits has it, in that prelude's order. The names are new and
- * the axiom carries `simplification{}()` (a claim, no sentence of the theory, kk:t217-simp-ens), so
- * every model of the case extends to one of the text. Every sentence of the case moves four places
- * later: take sentence positions from the text written. Only the inserted bytes are new. Throws
- * where the text does not parse, has other than one module, or declares `inj`, `kseq`, `dotk`,
- * `SortK` or `SortKItem` (naming each with its sentence).
+ * exactly as the KORE prelude krust emits has it, in that prelude's order. A sentence the case
+ * already holds (equal as a KORE sentence, attributes in the same order) is not written again and
+ * is reported `reused`; a case's declaration of `inj`, `kseq`, `dotk`, `SortK` or `SortKItem` is
+ * accepted only as its one declaration of that name, equal to the prelude's. So each declaration
+ * written declares a name the case does not, each name is declared once, and the axiom carries
+ * `simplification{}()` (a claim, no sentence of the theory, kk:t217-simp-ens): every model of the
+ * case extends to one of the text. The case's sentences move later by the number written: take
+ * sentence positions from the text written. Only the inserted bytes are new; when nothing is
+ * written the text is unchanged. Throws where the text does not parse, has other than one module,
+ * or declares one of those names otherwise (naming each with its sentences).
  */
 export function addKPrelude(definitionText: string): KoreFormRewrite<KoreSentenceAdded> {
   return JSON.parse(addKPreludeNative(definitionText)) as KoreFormRewrite<KoreSentenceAdded>
+}
+
+/** The name of the hypothesis `markFreeConstructors` takes. */
+export const FREE_CONSTRUCTOR_HYPOTHESIS = 'every-non-function-symbol-is-a-free-constructor'
+
+/** One symbol declaration `markFreeConstructors` gave `constructor{}()`. */
+export interface KoreConstructorMarked {
+  module: string
+  /** The declaration's index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** The symbol's name. */
+  symbol: string
+  /** The hypothesis the mark takes. */
+  hypothesis: typeof FREE_CONSTRUCTOR_HYPOTHESIS
+}
+
+/**
+ * One symbol declaration marked neither function nor constructor that `markFreeConstructors`
+ * left so, because a mark of its own shows its applications are evaluated.
+ */
+export interface KoreSymbolLeft {
+  module: string
+  /** The declaration's index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** The symbol's name. */
+  symbol: string
+  /**
+   * What shows it: `hooked-symbol` (the keyword), or the attribute's name (`hook`, `sortInjection`,
+   * `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias`, `alias-rec`).
+   */
+  mark: string
+}
+
+/**
+ * What `markFreeConstructors` wrote. Unlike `KoreFormRewrite`, the text need not mean what the
+ * input means: `hypothesis` is `FREE_CONSTRUCTOR_HYPOTHESIS` exactly when `applied` is not empty,
+ * and then an answer on `text` holds under that hypothesis; `null` means `text` is the input.
+ */
+export interface KoreHypothesisRewrite {
+  text: string
+  hypothesis: typeof FREE_CONSTRUCTOR_HYPOTHESIS | null
+  applied: KoreConstructorMarked[]
+  /** Declarations still marked neither way; a backend running only marked symbols may refuse there. */
+  left: KoreSymbolLeft[]
+}
+
+/**
+ * The KORE definition `definitionText` with `constructor{}()` added at the end of the attribute
+ * list of each symbol declaration that carries neither `function{}()` nor `constructor{}()` and
+ * whose own marks show no evaluation. This does NOT keep the text's meaning: it takes the named
+ * hypothesis "every non-function symbol is a free constructor" (`FREE_CONSTRUCTOR_HYPOTHESIS`),
+ * and the result names it. A declaration with the `hooked-symbol` keyword, or an attribute
+ * `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`,
+ * `alias` or `alias-rec`, is left and listed in `left`; one whose attributes are all `total`,
+ * `functional`, `injective` or marks of how it is written is marked. A second run marks nothing
+ * and returns `hypothesis: null`. Only the inserted bytes are new. Throws, naming the sentence,
+ * where the text does not parse, where an unmarked declaration carries an attribute the
+ * classification does not know, and where a symbol to be marked heads an operand of an `\equals`
+ * on an axiom's spine (the text equates its applications, so the hypothesis would contradict it);
+ * an equation whose other operand is headed by a `function` symbol, or one left, is about that
+ * symbol's value and refuses nothing.
+ */
+export function markFreeConstructors(definitionText: string): KoreHypothesisRewrite {
+  return JSON.parse(markFreeConstructorsNative(definitionText)) as KoreHypothesisRewrite
 }
 
 /** A fact k-rust-kore's stated-fact reader recognises an axiom as (`statedFactAxioms`). */

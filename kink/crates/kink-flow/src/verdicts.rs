@@ -260,9 +260,10 @@ pub const COMPARE_LEGEND: &[&str] = &[
     "reason is reported, never recorded) or not-compared (`reason` says why). An acceptance view",
     "compares whether each subject accepts the program (`refused`, the parts of a rejection both",
     "subjects stated). A trace view is a test at equal indices: that the implementation's element",
-    "k is its state at the definition's point k is the implementation's claim. `request_sha256`",
-    "names the request it was given, and `identity_sha256` its build (its `identity` file); a run",
-    "that gave no answer keeps its rows.",
+    "k is its state at the definition's point k is the implementation's claim. `outcome` is the",
+    "implementation's own end on the program, the end its answer states, failed (`failure` names",
+    "how) or not-asked. `request_sha256` names the request it was given, and `identity_sha256`",
+    "its build (its `identity` file); a run that gave no answer keeps its rows.",
 ];
 
 /// The comment before a compare section's first `[[compare.check]]`: what a check row is.
@@ -1094,7 +1095,8 @@ fn projection_counts(text: &mut String, rows: &[Value]) {
 
 /// A compare section's rows (`[[compare.verdict]]`), in the order [`crate::compare::verdict_rows`]
 /// gives them: each row's `implementation`, `program`, `view`, `required` and `verdict`, then its
-/// `reason`, `difference`, `horizon`, `request_sha256` and `identity_sha256` where it has them.
+/// `reason`, `difference`, `horizon`, `refused`, `outcome` (with `failure`, a failed run's kind),
+/// `request_sha256` and `identity_sha256` where it has them.
 /// The rows are `document`'s `verdicts` where a lock set them ([`crate::compare::keep`]), else its
 /// live rows.
 fn compare(text: &mut String, document: &Value) {
@@ -1127,6 +1129,11 @@ fn compare(text: &mut String, document: &Value) {
         for key in ["difference", "horizon", "refused"] {
             if let Some(value) = row[key].as_str() {
                 line(text, key, &literal(value));
+            }
+        }
+        for key in ["outcome", "failure"] {
+            if let Some(value) = row[key].as_str() {
+                line(text, key, &string(value));
             }
         }
         for key in ["request_sha256", "identity_sha256"] {

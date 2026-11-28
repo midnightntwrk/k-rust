@@ -1541,12 +1541,27 @@ pub fn add_has_domain_values_native(definition_text: String) -> Result<String> {
 
 /// The one-module KORE definition `definition_text` with the emitted prelude's declarations of
 /// `SortK`, `SortKItem` and `inj` and `inj`'s `simplification` axiom written at the start of its
-/// module, and every other byte unchanged; as JSON `{ text, applied }`, one `applied` entry per
-/// sentence written (`form_rewrites::add_k_prelude`). A text declaring `inj`, `kseq`, `dotk`,
-/// `SortK` or `SortKItem`, or with other than one module, is refused.
+/// module, except those it already holds identically, and every other byte unchanged; as JSON
+/// `{ text, applied }`, one `applied` entry per sentence written and one, kind `reused`, per
+/// sentence held (`form_rewrites::add_k_prelude`). A text declaring `inj`, `kseq`, `dotk`, `SortK`
+/// or `SortKItem` other than by one sentence equal to the prelude's, or with other than one module,
+/// is refused.
 #[napi]
 pub fn add_k_prelude_native(definition_text: String) -> Result<String> {
     form_rewrites::add_k_prelude(&definition_text).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` with `constructor{}()` added to each symbol declaration
+/// marked neither `function` nor `constructor` whose own marks show no evaluation, and every
+/// other byte unchanged; as JSON `{ text, hypothesis, applied, left }`
+/// (`form_rewrites::mark_free_constructors`). This takes the named hypothesis
+/// "every-non-function-symbol-is-a-free-constructor": `hypothesis` names it exactly when a symbol
+/// was marked. A text that does not parse, an unmarked declaration with an attribute the
+/// classification does not know, and a symbol to be marked that an axiom's `\equals` equates,
+/// are errors.
+#[napi]
+pub fn mark_free_constructors_native(definition_text: String) -> Result<String> {
+    form_rewrites::mark_free_constructors(&definition_text).map_err(napi_error)
 }
 
 /// Each axiom holding no `\rewrites` of the KORE definition `definition_text`, with what the
