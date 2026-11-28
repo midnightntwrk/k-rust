@@ -14,7 +14,7 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
 | Kind | Class | Sentence or obstruction |
 | --- | --- | --- |
 | Literal arity (Kore/Gamma.lean:176) | E | The encoding in `specFull` contains G-dv-arity at every spelling. |
-| Hook graph (Faithful.lean:353–359) | C on scalar literal tuples | See the per-head classification below. |
+| Hook graph (Faithful.lean:353–359) | C on scalar literal tuples and at MAP.size of the empty map | See the per-head classification below. |
 | Parameter graph (`Faithful.parameterGraphs`) | N in general | The arity of the declaration (Kore/Translate.lean:359) bounds the result. A free parameter reads its supplied interpretation through `paramVal` (Evaluation.lean:237). The model quantifier in `own_of_tieCheck` pairs the model with that interpretation on its own free graphs. Implemented graphs remain in `SchemaNonFreeDomains`. |
 | Value item (Faithful.lean:366–367) | C | At every Int, String and Bool spelling for which t405 states singleton denotation. Bytes alone need not have any literal singleton. |
 | Distinctness (Faithful.lean:368–371) | C | At every pair distinguished by the Int, Bool or String sentences (Spec.lean:621,655,771). Bytes alone need not distinguish even two different byte strings. |
@@ -28,6 +28,8 @@ C denotes a sufficient decidable condition, E an unconditional case, and N a mis
   `literalGraphCheck` checks the applied head's arity, the sorted equation for the proposed result, and the declared argument and result sorts.
   The equation may come from an in-reach hook declaration or a finite theory sentence. The theorem applies when the proposed result is the one returned by `hook` or `paramVal`.
 * `graph_of_literalUndefinedCheck` proves the bottom graph from a written sorted undefinedness sentence and the application arity.
+* `graph_of_emptyMapSize` discharges MAP.size on the empty map from the two declared hooks.
+  The closed equation is also a finite sentence available to `certify1`.
 * `value_of_domainLiteral` and `distinct_of_domainLiterals` discharge t405 (3) at the hooked declaration, independently of written occurrences.
   `value_of_statedLiteral` and `distinct_of_statedLiterals` also apply where the text supplies the corresponding sorted sentence, including at Float and Bytes.
   `hookSpec` contains no general singleton or apartness family at Float or Bytes.
@@ -106,7 +108,7 @@ The families below enumerate `hookTable` (Hooks.lean:830) by their entries in `r
 | BYTES.bytes2int, BYTES.int2bytes | Endianness or Signedness is a constructor argument outside the literal signature |
 | freshInt, floatIsInfinite, floatSqrt, floatNe, string2Bool, bool2String | No corresponding attribute in `regHookNames`; a library equation has a different source |
 | KEQUAL.eq, KEQUAL.ne | Arguments have sort K |
-| All MAP.*, SET.*, LIST.*, RANGEMAP.* | The arguments or result include a collection or another nonliteral sort. SET.concat nilpotence and collection conventions state only particular laws |
+| All MAP.*, SET.*, LIST.*, RANGEMAP.* | Outside the scalar check. MAP.size on the empty map has a finite graph in `domainSentences`. SET.concat nilpotence and the collection conventions state further particular laws |
 | KEQUAL.ite | `iteBranch_of_decl` and `iteBranch_at` give both sorted branches. This parametric head has no fixed `hookSigs` entry |
 
 ## Why the head and parameter check cannot imply SchemaDomains
@@ -582,14 +584,8 @@ private theorem declared_of_hooked {N H : String} (h : srt N ∈ Spec.hookedSort
 
 private theorem theory_boolAx {S : Kore.KSort} (hs : S ∈ Spec.hookedSorts k "BOOL.Bool")
     {ax : Kore.Axiom} (ha : ax ∈ Spec.boolAxioms S) :
-    theory Rs Cs Hs k (Spec.readingItem k "kk:t405-hook-attribute" ax).pat := by
-  apply Or.inl (specFull_of_mem (List.mem_append_right _ ?_))
-  apply List.mem_append_left
-  apply List.mem_append_right
-  apply List.mem_map.mpr
-  refine ⟨("kk:t405-hook-attribute", ax), ?_, rfl⟩
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_flatMap.mpr
-    ⟨S, hs, List.mem_map.mpr ⟨ax, ha, rfl⟩⟩))
+    theory Rs Cs Hs k (Spec.readingItem k "kk:t405-hook-attribute" ax).pat :=
+  .inl (Spec.specFull_of_boolAxiom hs ha)
 
 /-- The t405 Int grammar assigns the executor's canonical spelling its integer. -/
 @[simp] theorem intTok?_intRepr (i : Int) : Spec.intTok? (intRepr i) = some i := by
@@ -662,6 +658,32 @@ theorem distinct_of_domainLiterals {s : Srt} {l r : Lit}
     · exact apart hl hr
     · intro e m
       simpa only [interpret_neg, interpret_conj, and_comm] using apart hr hl e m
+
+private theorem emptyMapSize_zero : Spec.emptyMapSize? = some 0 := by
+  rw [Spec.emptyMapSize?, Exec.hook_mapUnit] <;> rfl
+
+/-- The fixed-hook disjunct of ΓDomains at the empty map, when the text's declarations
+match the heads and the integer sort used to render the graph. -/
+theorem graph_of_emptyMapSize {size unit : Spec.SymDecl} (hp : (size, unit) ∈ Spec.emptyMapSizePairs k)
+    (hsize : c.symName mapSize = size.name) (hunit : c.symName mapUnit = unit.name)
+    (hresult : srtOf c Srt.int = size.result)
+    {M : Type} {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵ (KoreAML.den (symApp c mapSize (GroundTerm.koreList c [.map Srt.map []])) ≡ KCore.den c (int 0)) := by
+  have hit : Spec.emptyMapSizeItem size unit 0 ∈ Spec.emptyMapSizeItems k := by
+    rw [Spec.emptyMapSizeItems, emptyMapSize_zero]
+    exact List.mem_map.mpr ⟨(size, unit), hp, rfl⟩
+  have hs := Spec.specFull_of_domainSentence (k := k) (it := Spec.emptyMapSizeItem size unit 0)
+    (List.mem_append_right _ hit)
+  have hplain : instDecode? (c.symName mapSize) = none :=
+    hook_noInst_irs (c := c) (k := ⟨mapSize, [Srt.map], Srt.int⟩) (by decide)
+  have hu : c.symName (c.collSig .map Srt.map).unit = unit.name := by
+    rw [collSig_map]
+    exact hunit
+  rw [symApp_noInst hplain]
+  change I ⊧ᴵ (KoreAML.den (Spec.app0 (c.symName mapSize) [Spec.app0 (c.symName (c.collSig .map Srt.map).unit) []]) ≡
+    KoreAML.den (.dv (srtOf c Srt.int) (intRepr 0)))
+  rw [hsize, hu, hresult]
+  exact hI _ (.inl hs)
 
 private def literalApp (c : Semantics) (f : KCore.Sym) (xs : List (Srt × Lit)) : P :=
   appList (symHead c f) (xs.map fun (s, l) => ClosedEntail.dvPat l.text (c.sortName s))

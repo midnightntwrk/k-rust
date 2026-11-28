@@ -74,10 +74,8 @@ omit [Inhabited M] in
 theorem boolLaw (hI : I ⊧ᴵP Spec.specFull k) {s : String} (hb : hookedBool k s = true)
     {ax : Kore.Axiom} (ha : ax ∈ Spec.boolAxioms (Spec.namedSort s)) :
     I ⊧ᴵ (Spec.readingItem k "kk:t405-hook-attribute" ax).pat := by
-  apply hI _ (.inl (.inl ⟨_, List.mem_append_right _ (List.mem_append_left _
-    (List.mem_append_right _ (List.mem_map.mpr ⟨("kk:t405-hook-attribute", ax), ?_, rfl⟩))), rfl⟩))
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_flatMap.mpr
-    ⟨_, (show Spec.namedSort s ∈ Spec.hookedSorts k "BOOL.Bool" by simpa [hookedBool, List.any_eq_true] using hb), List.mem_map.mpr ⟨ax, ha, rfl⟩⟩))
+  apply hI _ (Spec.specFull_of_boolAxiom (S := Spec.namedSort s) ?_ ha)
+  simpa [hookedBool, List.any_eq_true] using hb
 
 /-- Bool coverage and apartness distinguish its literals at every inhabitant. -/
 theorem falseEnsures {s t : String} (hI : I ⊧ᴵP Spec.specFull k)
