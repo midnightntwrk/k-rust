@@ -128,6 +128,7 @@ family = "pattern"
 construct = "mu"
 locator = "kore-syntax.md:199"
 tags = ["Mu"]
+entries = ["t690-mu-nu-meaning"]
 
 [[row]]
 id = "g-pattern-nu"
@@ -136,6 +137,7 @@ family = "pattern"
 construct = "nu"
 locator = "kore-syntax.md:200"
 tags = ["Nu"]
+entries = ["t690-mu-nu-meaning"]
 
 [[row]]
 id = "g-pattern-ceil"
@@ -200,6 +202,7 @@ family = "pattern"
 construct = "left-assoc"
 locator = "kore-syntax.md:212, 216-219"
 tags = ["LeftAssoc"]
+entries = ["t691-assoc-chain"]
 
 [[row]]
 id = "g-pattern-right-assoc"
@@ -208,6 +211,7 @@ family = "pattern"
 construct = "right-assoc"
 locator = "kore-syntax.md:213, 216-219"
 tags = ["RightAssoc"]
+entries = ["t691-assoc-chain"]
 
 # Sorts, kore-syntax.md:140-157.
 [[row]]
@@ -290,6 +294,7 @@ family = "sentence"
 construct = "claim"
 locator = "kore-syntax.md:253, 276-277"
 kinds = ["Claim"]
+entries = ["t692-claim-sentence"]
 
 # Attributes, definition and modules, kore-syntax.md:221-237, 284-297.
 [[row]]
