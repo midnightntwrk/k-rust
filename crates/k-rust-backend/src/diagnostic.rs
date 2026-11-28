@@ -1237,6 +1237,16 @@ impl PathDiagnostics {
         self.members.is_subset_of(&other.members)
     }
 
+    /// Whether every path fact of this path ([`BackendDiagnostic::is_path_fact`]) is one of
+    /// `other`'s. Both must be paths of one request, which number their diagnostics alike.
+    pub(crate) fn facts_are_subset_of(&self, other: &Self) -> bool {
+        debug_assert!(
+            Rc::ptr_eq(&self.interner, &other.interner),
+            "paths of one request share one numbering"
+        );
+        self.facts.is_subset_of(&other.facts)
+    }
+
     /// Whether the path holds a path fact ([`BackendDiagnostic::is_path_fact`]).
     pub(crate) fn has_facts(&self) -> bool {
         !self.facts.is_empty()
