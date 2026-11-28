@@ -6940,23 +6940,23 @@ module KORE-NATIVE
   //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: a
   //     surrogate escape in a literal is no escape of KORE's and is not read (decodeLit: decBad,
   //     ticketDv), chrChar at a surrogate answers KK-WAVE0-S2-STR-SURROGATE before any String is made
-  //     (t405 (12)'s point; t405 names a registry row string-surrogate-code-points, not on this
-  //     branch's kcore/open-points.toml), and the host's String holds scalar values only. So t543's
-  //     point has no instance here and no rule.
+  //     (t405 (12)'s point, which the registry row string-surrogate-code-points decides
+  //     scalar-values-only: no String holds a surrogate), and the host's String holds scalar values
+  //     only. So t543's point has no instance here and no rule (native/UNMUTATED.toml).
   //   - decodeBytes at a listed name (decDom): .Bytes is "" (t539), the host's. A length that is no
   //     whole number of the scheme's code units (cuSize) is kk:t542-decodebytes-partial-code-unit's
   //     point, decided default no-value (decodebytes-partial-code-unit). At whole code units, a
   //     sequence that is ill-formed in the encoding form is kk:t541-decodebytes-ill-formed's point,
   //     decided default no-value (decodebytes-ill-formed-input), and a well-formed one is t539's value,
-  //     the host's decodeBytes. kore.k decides which, before any call, by a test of the code units'
-  //     values alone that computes no character (decUnits), from the standard's passages the entries
-  //     quote: at UTF-32 a code unit in D800..DFFF or above 10FFFF is ill-formed (t541 external_quote[3])
-  //     and every other one is the scalar value of its own number (t539's D90); at UTF-16 a code unit
-  //     outside D800..DFFF is the scalar value of its own number (t539's D91) and an isolated one in
-  //     D800..DFFF, no neighbour of it in that range, is ill-formed (t541 external_quote[4]). Which
-  //     adjacent units in D800..DFFF form a surrogate pair is Table 3-5's, and which UTF-8 byte
-  //     sequences are well-formed Table 3-7's rows; no entry quotes either (t539 quotes Table 3-7 with
-  //     its rows elided), so there kore.k answers a ticket and never the host's choice.
+  //     the host's decodeBytes. kore.k decides which, before any call, by a recogniser of the code
+  //     units' values (decUnits), as digitsOnly guards String2Int: it decides the domain and computes no
+  //     character. It is t539 (10)'s scan, from the rows t539 quotes whole: at UTF-32 a unit is
+  //     well-formed where it is a scalar value (D90, t541 external_quote[3]); at UTF-16 (Table 3-5,
+  //     t539 external_quote[21]) a unit outside D800..DFFF is one, and a unit of D800..DBFF followed by
+  //     one of DC00..DFFF is a pair, and any other unit of D800..DFFF is ill-formed (u16Ok); at UTF-8
+  //     the nine rows of Table 3-7 (t539 external_quote[9], [22]), the first byte naming the row
+  //     (u8Ok, u8Row). Well-formed goes to the host's hook; every other B of whole code units is
+  //     t541's point, no value by rule t541-decodebytes-ill-formed-no-value.
   // Code unit values are the host's Bytes2Int of each unit's bytes in the scheme's order, unsigned.
   rule hookSig("BYTES.decodeBytes") => hsig(ListItem("STRING.String") ListItem("BYTES.Bytes"), "STRING.String")
   rule hookSig("BYTES.encodeBytes") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BYTES.Bytes")
@@ -6983,40 +6983,83 @@ module KORE-NATIVE
   rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2None
     requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) =/=Int 0
   rule decDom(E, B) => decUnits(E, B) requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) ==Int 0
-  rule decUnits(E, _) => h2Open(ticketDecodeUtf8Form()) requires cuSize(E) ==Int 1
+  rule decUnits(E, B) => h2In requires cuSize(E) ==Int 1 andBool u8Ok(B, 0)
   rule decUnits(E, B) => h2In requires cuSize(E) ==Int 4 andBool cuAll32(B, cuEnd(E), 0)
-  rule decUnits(E, B) => h2In requires cuSize(E) ==Int 2 andBool notBool cuAnySur(B, cuEnd(E), 0)
+  rule decUnits(E, B) => h2In requires cuSize(E) ==Int 2 andBool u16Ok(B, cuEnd(E), 0)
   // kk:t541-decodebytes-ill-formed, decided default no-value (decodebytes-ill-formed-input).
   rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None
-    requires (cuSize(E) ==Int 4 andBool notBool cuAll32(B, cuEnd(E), 0)) orBool (cuSize(E) ==Int 2 andBool cuAnyIso(B, cuEnd(E), 0))
-  rule decUnits(E, B) => h2Open(ticketDecodeUtf16Pair())
-    requires cuSize(E) ==Int 2 andBool cuAnySur(B, cuEnd(E), 0) andBool notBool cuAnyIso(B, cuEnd(E), 0)
+    requires (cuSize(E) ==Int 1 andBool notBool u8Ok(B, 0)) orBool (cuSize(E) ==Int 4 andBool notBool cuAll32(B, cuEnd(E), 0))
+             orBool (cuSize(E) ==Int 2 andBool notBool u16Ok(B, cuEnd(E), 0))
   // The code unit J of K bytes, by the host's Bytes2Int; -1 at an index off the units, so that every
   // neighbour test is defined.
   syntax Int ::= cuAt(Bytes, Endianness, Int, Int) [function, total, symbol(cuAt)]   // the Bytes, the order, K, J
   rule cuAt(B, En, K, J) => Bytes2Int(substrBytes(B, J *Int K, J *Int K +Int K), En, Unsigned)
     requires 0 <=Int J andBool J *Int K +Int K <=Int lengthBytes(B)
   rule cuAt(B, _, K, J) => -1 requires J <Int 0 orBool J *Int K +Int K >Int lengthBytes(B)
-  syntax Bool ::= cuAll32(Bytes, Endianness, Int)  [function, total, symbol(cuAll32)]    // every unit from J a scalar value
-                | cuAnySur(Bytes, Endianness, Int) [function, total, symbol(cuAnySur)]   // some 16-bit unit from J in D800..DFFF
-                | cuAnyIso(Bytes, Endianness, Int) [function, total, symbol(cuAnyIso)]   // some such unit from J with no neighbour in it
+  syntax Bool ::= cuAll32(Bytes, Endianness, Int) [function, total, symbol(cuAll32)]   // every unit from J a scalar value
+                | u16Ok(Bytes, Endianness, Int)   [function, total, symbol(u16Ok)]     // the 16-bit units from J partition by Table 3-5
+                | u8Ok(Bytes, Int)                [function, total, symbol(u8Ok)]      // the bytes from J partition by Table 3-7
+                | u8In(Bytes, Int, Int, Int)      [function, total, symbol(u8In)]      // the byte at J in Lo..Hi
                 | cuScalar(Int) [function, total, symbol(cuScalar)]
                 | cuSur(Int)    [function, total, symbol(cuSur)]
+                | cuHigh(Int)   [function, total, symbol(cuHigh)]
+                | cuLow(Int)    [function, total, symbol(cuLow)]
   rule cuAll32(B, _, J) => true requires J *Int 4 >=Int lengthBytes(B)
   rule cuAll32(B, En, J) => cuScalar(cuAt(B, En, 4, J)) andBool cuAll32(B, En, J +Int 1) requires J *Int 4 <Int lengthBytes(B)
-  rule cuAnySur(B, _, J) => false requires J *Int 2 >=Int lengthBytes(B)
-  rule cuAnySur(B, En, J) => cuSur(cuAt(B, En, 2, J)) orBool cuAnySur(B, En, J +Int 1) requires J *Int 2 <Int lengthBytes(B)
-  rule cuAnyIso(B, _, J) => false requires J *Int 2 >=Int lengthBytes(B)
-  rule cuAnyIso(B, En, J) => (cuSur(cuAt(B, En, 2, J)) andBool notBool cuSur(cuAt(B, En, 2, J -Int 1)) andBool notBool cuSur(cuAt(B, En, 2, J +Int 1)))
-                             orBool cuAnyIso(B, En, J +Int 1) requires J *Int 2 <Int lengthBytes(B)
-  // 0..D7FF and E000..10FFFF; D800..DFFF.
+  // 0..D7FF and E000..10FFFF; D800..DFFF; D800..DBFF, top six bits 110110; DC00..DFFF, top six bits
+  // 110111 (Table 3-5's pair, t539 external_quote[21]).
   rule cuScalar(V) => (0 <=Int V andBool V <=Int 55295) orBool (57344 <=Int V andBool V <=Int 1114111)
-  rule cuSur(V) => 55296 <=Int V andBool V <=Int 57343
-  syntax String ::= ticketDecodeUtf8Form()  [function, total, symbol(ticketDecodeUtf8Form)]
-                  | ticketDecodeUtf16Pair() [function, total, symbol(ticketDecodeUtf16Pair)]
-                  | ticketDecodeSubst()     [function, total, symbol(ticketDecodeSubst)]   // only under t541-maximal-subparts-taken
-  rule ticketDecodeUtf8Form()  => "KK-WAVE0-S2-DECODEBYTES-UTF8-FORM"
-  rule ticketDecodeUtf16Pair() => "KK-WAVE0-S2-DECODEBYTES-UTF16-PAIR"
+  rule cuSur(V)  => 55296 <=Int V andBool V <=Int 57343
+  rule cuHigh(V) => 55296 <=Int V andBool V <=Int 56319
+  rule cuLow(V)  => 56320 <=Int V andBool V <=Int 57343
+  // UTF-16, kk:t539-bytes-encode-decode-wellformed (10): Table 3-5's two rows, scanned from the left.
+  // A unit outside D800..DFFF is its own scalar value (row xxxxxxxxxxxxxxxx); a unit of D800..DBFF
+  // then one of DC00..DFFF is a pair (row 000uuuuuxxxxxxxxxxxxxxxx, wwww = uuuuu - 1 over all sixteen
+  // values); any other unit of D800..DFFF is part of no well-formed subsequence.
+  rule u16Ok(B, _, J) => true requires J *Int 2 >=Int lengthBytes(B)
+  rule [t539-utf16-unit]: u16Ok(B, En, J) => u16Ok(B, En, J +Int 1)
+    requires J *Int 2 <Int lengthBytes(B) andBool notBool cuSur(cuAt(B, En, 2, J))
+  rule [t539-utf16-pair]: u16Ok(B, En, J) => u16Ok(B, En, J +Int 2)
+    requires J *Int 2 <Int lengthBytes(B) andBool cuHigh(cuAt(B, En, 2, J)) andBool cuLow(cuAt(B, En, 2, J +Int 1))
+  rule u16Ok(B, En, J) => false
+    requires J *Int 2 <Int lengthBytes(B) andBool cuSur(cuAt(B, En, 2, J))
+             andBool notBool (cuHigh(cuAt(B, En, 2, J)) andBool cuLow(cuAt(B, En, 2, J +Int 1)))
+  // UTF-8, kk:t539-bytes-encode-decode-wellformed (10): Table 3-7 lists all the well-formed byte
+  // sequences (t539 external_quote[9], [22]). No row's first byte is in 80..BF and the first-byte
+  // ranges are disjoint, so the byte at J names the one row that can start there; u8Row is that row's
+  // length where its later bytes are in its ranges, 0 where no row matches. Byte ranges in decimal.
+  syntax Int ::= u8Row(Bytes, Int) [function, total, symbol(u8Row)]
+  rule u8Ok(B, J) => true requires J >=Int lengthBytes(B)
+  rule u8Ok(B, J) => u8Ok(B, J +Int u8Row(B, J)) requires J <Int lengthBytes(B) andBool u8Row(B, J) >Int 0
+  rule u8Ok(B, J) => false requires J <Int lengthBytes(B) andBool u8Row(B, J) ==Int 0
+  rule u8In(B, J, Lo, Hi) => Lo <=Int cuAt(B, BE, 1, J) andBool cuAt(B, BE, 1, J) <=Int Hi
+  // U+0000..U+007F: 00..7F
+  rule [t539-utf8-row-1]: u8Row(B, J) => 1 requires u8In(B, J, 0, 127)
+  // U+0080..U+07FF: C2..DF 80..BF
+  rule [t539-utf8-row-2]: u8Row(B, J) => 2 requires u8In(B, J, 194, 223) andBool u8In(B, J +Int 1, 128, 191)
+  // U+0800..U+0FFF: E0 A0..BF 80..BF
+  rule [t539-utf8-row-3]: u8Row(B, J) => 3
+    requires u8In(B, J, 224, 224) andBool u8In(B, J +Int 1, 160, 191) andBool u8In(B, J +Int 2, 128, 191)
+  // U+1000..U+CFFF: E1..EC 80..BF 80..BF
+  rule [t539-utf8-row-4]: u8Row(B, J) => 3
+    requires u8In(B, J, 225, 236) andBool u8In(B, J +Int 1, 128, 191) andBool u8In(B, J +Int 2, 128, 191)
+  // U+D000..U+D7FF: ED 80..9F 80..BF
+  rule [t539-utf8-row-5]: u8Row(B, J) => 3
+    requires u8In(B, J, 237, 237) andBool u8In(B, J +Int 1, 128, 159) andBool u8In(B, J +Int 2, 128, 191)
+  // U+E000..U+FFFF: EE..EF 80..BF 80..BF
+  rule [t539-utf8-row-6]: u8Row(B, J) => 3
+    requires u8In(B, J, 238, 239) andBool u8In(B, J +Int 1, 128, 191) andBool u8In(B, J +Int 2, 128, 191)
+  // U+10000..U+3FFFF: F0 90..BF 80..BF 80..BF
+  rule [t539-utf8-row-7]: u8Row(B, J) => 4
+    requires u8In(B, J, 240, 240) andBool u8In(B, J +Int 1, 144, 191) andBool u8In(B, J +Int 2, 128, 191) andBool u8In(B, J +Int 3, 128, 191)
+  // U+40000..U+FFFFF: F1..F3 80..BF 80..BF 80..BF
+  rule [t539-utf8-row-8]: u8Row(B, J) => 4
+    requires u8In(B, J, 241, 243) andBool u8In(B, J +Int 1, 128, 191) andBool u8In(B, J +Int 2, 128, 191) andBool u8In(B, J +Int 3, 128, 191)
+  // U+100000..U+10FFFF: F4 80..8F 80..BF 80..BF
+  rule [t539-utf8-row-9]: u8Row(B, J) => 4
+    requires u8In(B, J, 244, 244) andBool u8In(B, J +Int 1, 128, 143) andBool u8In(B, J +Int 2, 128, 191) andBool u8In(B, J +Int 3, 128, 191)
+  rule u8Row(_, _) => 0 [owise]
+  syntax String ::= ticketDecodeSubst()     [function, total, symbol(ticketDecodeSubst)]   // only under t541-maximal-subparts-taken
   rule ticketDecodeSubst()     => "KK-WAVE0-S2-DECODEBYTES-SUBST"
 
   // The BYTES tickets (native/TICKETS.toml).
