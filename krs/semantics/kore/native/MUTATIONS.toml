@@ -1708,3 +1708,21 @@ misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort int
   file = "kore.k"
   find = '''  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''
   replace = '''  rule injWrap(`kore'App`(_:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(A, .KoreSorts)), _:KorePatterns), V:KorePattern) => V [priority(40)]  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''
+
+# --- a rewrite axiom whose sort holds a sort variable, by its instances (KDCOREA; kore.k section 2)
+
+[[mutation]]
+id = "sortvar-rule-no-instance"
+misunderstanding = "A rewrite axiom whose sort holds a sort variable has no instance at the start's sort, even where its sort is the start's at some replacement of the variables: it is read as a rule of another sort, no competitor (against kk:t02-step-successors [ruling], the closure at two sorts: such an axiom stands for its instances and enters the closure instance by instance, at the sort of each). The edit makes rule t02-sort-instance (rulesAt) pass noSortMatch in place of matchSort's answer. native/controls/c680-sortvar-rule-instance kills it: axiom{X} \\rewrites{X}(V:X, V:X), the start a of SortS{}; under the ruling its instance at SortS{} steps a to a and no final is reachable, the empty finals list; taken, no rule stands at SortS{} and the end is {a}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''=> instRule(matchSort(S, T, .Map), As, L, R) rulesAt(Hs, T)'''
+  replace = '''=> instRule(noSortMatch, As, L, R) rulesAt(Hs, T)'''
+
+[[mutation]]
+id = "sortvar-rule-every-sort"
+misunderstanding = "A rewrite axiom whose sort holds a sort variable competes at the start's sort whatever its sort, read as written where no replacement of its variables makes its sort the start's (against kk:t02-step-successors [ruling]: it enters the closure instance by instance, at the sort of each, and (2): a rule of another sort is no competitor and steps no element of the start's sort). The edit makes rule t02-sort-no-instance (instRule at noSortMatch) give the axiom's own left and right sides as a rule. native/controls/c681-sortvar-rule-no-instance kills it: axiom{X} \\rewrites{SortBox{X}}(V:SortBox{X}, V:SortBox{X}), the start a of SortS{}; under the ruling no instance is of sort SortS{}, a is final and the end is {a}; taken, the variable left side matches a and a steps to itself, the empty finals list"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t02-sort-no-instance]: instRule(noSortMatch, _, _, _) => .List'''
+  replace = '''rule [t02-sort-no-instance]: instRule(noSortMatch, As, L:KorePattern, R:KorePattern) => ListItem(nrule(numOf(As), L, R))'''

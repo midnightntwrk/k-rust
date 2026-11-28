@@ -1489,23 +1489,86 @@ module KORE-NATIVE
   //
   // The rules of the step at the start's sort S: the rewrite axioms of sort S (t02 (2): a rule of
   // another sort is no competitor and steps no element of S; every term the step reaches is of
-  // sort S). A rewrite axiom whose sort holds a sort variable stands for its instances (t02 (2)),
-  // which slice 1 does not form: ticketSortVar.
+  // sort S).
+  //
+  // A rewrite axiom whose sort holds a sort variable stands for its instances, and enters the
+  // closure instance by instance, at the sort of each (kk:t02-step-successors [ruling], the closure
+  // at two sorts: "A rewrite axiom with sort parameters stands for its instances, and enters (1),
+  // (2) and (3) instance by instance, at the sort of each"). Its instances at the start's sort T
+  // are those at which its sort S is T: the replacements Th of S's sort variables with
+  // substSort(Th, S) = T (matchSort, below; at most one, since each variable of S stands at a
+  // place of S that T fixes). Where there is none, no instance of the axiom is of sort T, so it is
+  // no competitor at T and steps no element of T, as a rule of another sort (t02 (2)). Where there
+  // is one, the instance is the axiom's pattern with every sort it writes replaced at once,
+  // its variables' and binders' sorts included (expand, section 15, with no alias and no
+  // argument: kk:t480-alias-sort-instance's replacement), and that instance is the rule at T.
+  // A sort variable of the axiom that S does not hold is not replaced, as at an axiom whose sort
+  // holds none (rule t02-sort-same, below). Rule labels: t02-sort-same, t02-sort-instance,
+  // t02-sort-no-instance. Before KDCOREA any such axiom in scope, of whatever sort, answered
+  // unsupported("KK-WAVE0-S2-SORTVAR") (ticketSortVar, now produced by no rule; TICKETS.toml).
 
   syntax NRule ::= nrule(Num, KorePattern, KorePattern) [symbol(nrule)]  // number, left, right
   syntax StepRule ::= rl(Int, KorePattern, KorePattern) [symbol(rl)]
 
-  syntax Bool ::= anyParametric(List) [function, total, symbol(anyParametric)]   // a List of Held
-  rule anyParametric(.List) => false
-  rule anyParametric(ListItem(heldRule(_, S:KoreSort, _, _, _)) L) => sortVarsOf(S) =/=K .Set orBool anyParametric(L)
-  rule anyParametric(ListItem(_) L) => anyParametric(L) [owise]
+  // matchSort(S, T, Th): the replacement Th of S's sort variables, extended, at which S is T, or
+  // noSortMatch. A sort that is a KoreId is a sort variable (kore-syntax.md:145-153). Each rule's
+  // conditions are complementary to its siblings', and none reads a Map entry it has not tested.
+  syntax SortMatch ::= sortMatch(Map) [symbol(sortMatch)]
+                     | "noSortMatch"  [symbol(noSortMatch)]
+  syntax SortMatch ::= matchSort(KoreSort, KoreSort, Map)       [function, total, symbol(matchSort)]
+                     | matchSorts(KoreSorts, KoreSorts, Map)    [function, total, symbol(matchSorts)]
+                     | matchSortsAt(SortMatch, KoreSorts, KoreSorts) [function, total, symbol(matchSortsAt)]
+                     | sortBoundAs(KItem, KoreSort, Map)        [function, total, symbol(sortBoundAs)]
+  rule matchSort(V:KoreId, T:KoreSort, Th) => sortMatch(Th:Map [ V <- T ]) requires notBool V in_keys(Th)
+  rule matchSort(V:KoreId, T:KoreSort, Th) => sortBoundAs(Th:Map [ V ] orDefault V, T, Th) requires V in_keys(Th)
+  rule sortBoundAs(B:KItem, T:KoreSort, Th) => sortMatch(Th) requires B ==K T
+  rule sortBoundAs(B:KItem, T:KoreSort, _)  => noSortMatch    requires B =/=K T
+  rule matchSort(`kore'Sort'App`(N:KoreId, Ss:KoreSorts), `kore'Sort'App`(M:KoreId, Ts:KoreSorts), Th)
+    => matchSorts(Ss, Ts, Th) requires N ==K M
+  rule matchSort(`kore'Sort'App`(N:KoreId, _:KoreSorts), `kore'Sort'App`(M:KoreId, _:KoreSorts), _)
+    => noSortMatch requires N =/=K M
+  rule matchSort(`kore'Sort'App`(_:KoreId, _:KoreSorts), _:KoreId, _) => noSortMatch
+  rule matchSorts(.KoreSorts, .KoreSorts, Th) => sortMatch(Th)
+  rule matchSorts(`kore'Sorts`(S:KoreSort, Ss:KoreSorts), `kore'Sorts`(T:KoreSort, Ts:KoreSorts), Th)
+    => matchSortsAt(matchSort(S, T, Th), Ss, Ts)
+  rule matchSorts(.KoreSorts, `kore'Sorts`(_:KoreSort, _:KoreSorts), _) => noSortMatch
+  rule matchSorts(`kore'Sorts`(_:KoreSort, _:KoreSorts), .KoreSorts, _) => noSortMatch
+  rule matchSortsAt(sortMatch(Th), Ss:KoreSorts, Ts:KoreSorts) => matchSorts(Ss, Ts, Th)
+  rule matchSortsAt(noSortMatch, _, _) => noSortMatch
 
   syntax List ::= rulesAt(List, KoreSort) [function, total, symbol(rulesAt)]   // nrule items
+                | instRule(SortMatch, List, KorePattern, KorePattern) [function, total, symbol(instRule)]
+                | instOut(Num, Exp, Exp) [function, total, symbol(instOut)]
   rule rulesAt(.List, _) => .List
-  rule rulesAt(ListItem(heldRule(_, S:KoreSort, L:KorePattern, R:KorePattern, As)) Hs, T:KoreSort)
+  rule [t02-sort-same]: rulesAt(ListItem(heldRule(_, S:KoreSort, L:KorePattern, R:KorePattern, As)) Hs, T:KoreSort)
     => ListItem(nrule(numOf(As), L, R)) rulesAt(Hs, T)
     requires S ==K T
+  rule [t02-sort-instance]: rulesAt(ListItem(heldRule(_, S:KoreSort, L:KorePattern, R:KorePattern, As)) Hs, T:KoreSort)
+    => instRule(matchSort(S, T, .Map), As, L, R) rulesAt(Hs, T)
+    requires S =/=K T andBool sortVarsOf(S) =/=K .Set
   rule rulesAt(ListItem(_) Hs, T:KoreSort) => rulesAt(Hs, T) [owise]
+  rule instRule(sortMatch(Th), As, L:KorePattern, R:KorePattern)
+    => instOut(numOf(As), expand(.Map, .Set, Th, .Map, .Set, L), expand(.Map, .Set, Th, .Map, .Set, R))
+  rule [t02-sort-no-instance]: instRule(noSortMatch, _, _, _) => .List
+  rule instOut(N:Num, expd(L:KorePattern), expd(R:KorePattern)) => ListItem(nrule(N, L, R))
+  rule instOut(_, _, _) => .List [owise]   // no instance built: instStopIn stops the run first
+
+  // Whether the instance of some axiom at T is not built (expand stops: with no alias and no
+  // argument, only at a form no rule of section 15 rebuilds). prepare answers KK-WAVE0-S2-UNBUILT
+  // there, the answer of the cases no rule builds, so that no instance is silently left out.
+  syntax Bool ::= instStopIn(List, KoreSort)                         [function, total, symbol(instStopIn)]
+                | instStops(SortMatch, KorePattern, KorePattern)     [function, total, symbol(instStops)]
+                | expBuilt(Exp)                                      [function, total, symbol(expBuilt)]
+  rule instStopIn(.List, _) => false
+  rule instStopIn(ListItem(heldRule(_, S:KoreSort, L:KorePattern, R:KorePattern, _)) Hs, T:KoreSort)
+    => instStops(matchSort(S, T, .Map), L, R) orBool instStopIn(Hs, T)
+    requires S =/=K T andBool sortVarsOf(S) =/=K .Set
+  rule instStopIn(ListItem(_) Hs, T:KoreSort) => instStopIn(Hs, T) [owise]
+  rule instStops(noSortMatch, _, _) => false
+  rule instStops(sortMatch(Th), L:KorePattern, R:KorePattern)
+    => notBool (expBuilt(expand(.Map, .Set, Th, .Map, .Set, L)) andBool expBuilt(expand(.Map, .Set, Th, .Map, .Set, R)))
+  rule expBuilt(expd(_)) => true
+  rule expBuilt(_) => false [owise]
 
   syntax Bool ::= anyNum(List, Num)  [function, total, symbol(anyNum)]
                 | anySetVar(List)    [function, total, symbol(anySetVar)]
@@ -1741,8 +1804,8 @@ module KORE-NATIVE
                 | stopWith(Answer) [symbol(stopWith)]
   syntax Prep ::= prepare(Map, Map, List, KoreSort) [function, total, symbol(prepare)]
                 | prepareAt(Map, Map, List)         [function, total, symbol(prepareAt)]
-  rule prepare(_, _, Hs, _) => stopWith(unsupported(ticketSortVar())) requires anyParametric(Hs)
-  rule prepare(Sy, At, Hs, S:KoreSort) => prepareAt(Sy, At, setVarRules(rulesAt(Hs, S))) requires notBool anyParametric(Hs)
+  rule prepare(_, _, Hs, S:KoreSort) => stopWith(unsupported(ticketUnbuilt())) requires instStopIn(Hs, S)
+  rule prepare(Sy, At, Hs, S:KoreSort) => prepareAt(Sy, At, setVarRules(rulesAt(Hs, S))) requires notBool instStopIn(Hs, S)
   rule prepareAt(_, _, Rs) => stopWith(unsupported(ticketAttr()))
     requires anyNum(Rs, unreadNum)
   rule prepareAt(_, _, Rs) => stopWith(unsupported(setVarTicket(Rs)))
@@ -4475,7 +4538,7 @@ module KORE-NATIVE
                   | ticketString()    [function, total, symbol(ticketString)]     // a string literal as a pattern
                   | ticketAlias()     [function, total, symbol(ticketAlias)]      // an alias at the head of assoc sugar (KK-ALIAS: section 15, with -REC and -CAPTURE)
                   | ticketClaim()     [function, total, symbol(ticketClaim)]      // a claim sentence
-                  | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // a rewrite axiom whose sort holds a sort variable
+                  | ticketSortVar()   [function, total, symbol(ticketSortVar)]    // retired by KDCOREA: no rule produces it (section 2, t02-sort-instance)
                   | ticketAttr()      [function, total, symbol(ticketAttr)]       // a rule attribute not read (unreadNum, section 1)
                   | ticketPrioPair()  [function, total, symbol(ticketPrioPair)]   // two forms whose candidates order each other
                   | ticketDv()        [function, total, symbol(ticketDv)]         // a \dv not read: another sort, or an escape

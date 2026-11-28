@@ -77,7 +77,7 @@ ticket = "KK-WAVE0-S2-SORTVAR"
 family = "KK-WAVE0-S2"
 construct = "sort-variable rule"
 function = "ticketSortVar"
-prose = "A rewrite axiom whose sort holds a sort variable, anywhere in scope: it stands for instances slice 1 does not form (prepare)."
+prose = "RETIRED by KDCOREA: no run of kore.k as written answers it. It was answered by a rewrite axiom whose sort holds a sort variable, anywhere in scope, of whatever sort: it stands for instances slice 1 did not form (prepare). kk:t02-step-successors [ruling] states that such an axiom stands for its instances and enters the closure instance by instance, at the sort of each; kore.k section 2 now forms them (rulesAt, rules t02-sort-same, t02-sort-instance, t02-sort-no-instance): at the start's sort T the instance is the one at which the axiom's sort is T (matchSort), with every sort its sides write replaced (expand, section 15, with no alias and no argument), and an axiom with no such instance is no competitor at T. Where that instance is not built, prepare answers KK-WAVE0-S2-UNBUILT (instStopIn). native/controls/c680-sortvar-rule-instance (axiom{X} \\rewrites{X}(V:X, V:X) from a: the empty finals list) and c681-sortvar-rule-no-instance (an axiom at SortBox{X} from a of SortS{}: {a}) kill the mutants sortvar-rule-no-instance and sortvar-rule-every-sort. A sort variable of the axiom that its sort does not hold is not replaced, as before at an axiom whose sort holds none. The function stays, total, for this row; no rule produces its answer."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-ATTR"
