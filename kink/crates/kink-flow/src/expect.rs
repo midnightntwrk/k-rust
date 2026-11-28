@@ -19,7 +19,9 @@
 //! rejection statement does not hold already follows, which runs nothing. A flow may waive an
 //! expectation that does not hold (`[[waiver]] check = "expectation"`,
 //! [`crate::manifest::SpecGap`]): a waived one is no finding, and counts for nothing either. No run depends on an expectation: it is in no digest, no cache key
-//! and no stored record, and it is checked again by every command that reads it, from the
+//! and no stored record (a lock's `[run]` section states each verdict as an output,
+//! `[[run.program]]`, and no run reads it, `crate::lock`), and it is checked again by every
+//! command that reads it, from the
 //! baseline's ends (a live run's, or the stored record's). The exit status of `coverage`, which
 //! asks whether each baseline meets its expectation, joins it (`crate::cli::coverage_status`):
 //! an expectation that does not hold or a lapsed waiver is a finding, an inconclusive one no
