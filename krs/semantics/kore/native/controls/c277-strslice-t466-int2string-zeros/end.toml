@@ -11,16 +11,16 @@ c of one argument at T; the one-value axioms of go and of every c-term; the apar
 kk:t405-hook-attribute [ruling.kore] (2)'s test at the sorts K's text states STRING.int2string at,
 (Int) : String (domains.md:1835).
 The value of i2s(7). Int2String is total (1835), so i2s(7) is one string, in INT's syntax with no
-sign, 7 being no negative integer (1820-1823; kk:t466-string-int-conversions-off-syntax (1), (9)).
-Which string is t466 (9)'s point, whether Int2String writes leading zeros: under no-leading-zeros it
-is "7", {c("7")}; under rest it is one of "7", "07", "007", ..., as each interpretation writes, and no
-one end is every interpretation's. "7" and "07" are two strings, apart as values of String
-(t405 [ruling.kore] (3)), so the end turns on the point. No registry row decides it: kore.k answers
-the point's ticket, KK-WAVE0-S2-CONV-ZEROS (kore.k section 11, STRSLICE, int2StringDom). The point is
-of the string written: String2Int reads "07" and "7" alike under every reading (t466 (2)).
-What this control tells. An Int2String applied as the host's, or as kore.k's end writer's spelling
-of an Int (intDv), would give {c("7")}, which is no-leading-zeros' end, not the ticket.
+sign, 7 being no negative integer (1820-1823; kk:t466-string-int-conversions-off-syntax (1), (9)),
+its digits writing 7 in base ten (t466 (2), (9)). Whether it writes leading zeros is no point of
+t466: no sentence reads either way (t466 (9)), the numeral with leading zeros ("07") is a probe, no
+reading (t466 (10)), and the plain numeral is the owner's (a8, 2026-11-28, through the catalogue
+lane STRCONV-EVIDENCE). kore.k writes that numeral itself, never the host's (kore.k section 11,
+STRSLICE, numeral): "7". So go steps to c("7"), a c-term no rule rewrites, and the end is that one
+final (kk:t06-final-configuration).
+What this control tells. A numeral with a leading 0 (the probe) gives {c("07")}, a string apart
+from "7" (t405 [ruling.kore] (3)); a kore.k that left the point open answers a ticket.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-CONV-ZEROS"
+finals = ['Lblc{}(\dv{SortT{}}("7"))']
