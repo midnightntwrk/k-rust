@@ -89,13 +89,29 @@ pub struct SourceDigest {
     pub triggers: Vec<PathBuf>,
 }
 
-/// The digest of the sources of the k-rust whose manifest directory is `manifest`.
+/// The digest of the sources of the k-rust whose manifest directory is `manifest`: its members'
+/// ([`source_digest_of`]) and the backend's generated registry table ([`REGISTRY_TABLE`]), whose
+/// inputs are triggers too.
 pub fn source_digest(manifest: &Path) -> SourceDigest {
     let members: Vec<String> = MEMBERS
         .iter()
         .map(|member| format!("crates/{member}"))
         .collect();
-    digest_members(manifest, &members, true)
+    let mut sources = source_digest_of(manifest, &members);
+    let Some(workspace) = manifest.parent().and_then(Path::parent) else {
+        return sources;
+    };
+    if sources.digest.is_none() {
+        return sources;
+    }
+    let table = registry::parameters(workspace);
+    sources.digest = table
+        .text
+        .ok()
+        .map(|text| digest(workspace, &sources.triggers, &[(REGISTRY_TABLE, text)]));
+    let triggers: BTreeSet<PathBuf> = sources.triggers.drain(..).chain(table.inputs).collect();
+    sources.triggers = triggers.into_iter().collect();
+    sources
 }
 
 /// The digest of the sources of `members`, each a crate directory relative to the workspace of
@@ -104,12 +120,6 @@ pub fn source_digest(manifest: &Path) -> SourceDigest {
 /// path dependencies k-rust's digest does not cover. An embed naming `CARGO_MANIFEST_DIR` is
 /// resolved against `manifest`, as for k-rust's members.
 pub fn source_digest_of(manifest: &Path, members: &[String]) -> SourceDigest {
-    digest_members(manifest, members, false)
-}
-
-/// The digest of `members`' sources ([`source_digest_of`]), and with `registry` that of the
-/// backend's generated registry table ([`REGISTRY_TABLE`]), whose inputs are triggers too.
-fn digest_members(manifest: &Path, members: &[String], registry: bool) -> SourceDigest {
     let unverified = SourceDigest {
         digest: None,
         triggers: Vec::new(),
@@ -172,20 +182,10 @@ fn digest_members(manifest: &Path, members: &[String], registry: bool) -> Source
             hashed.insert(target);
         }
     }
-    let files: Vec<PathBuf> = hashed.iter().cloned().collect();
-    let mut generated = Vec::new();
-    let mut readable = true;
-    if registry {
-        let table = registry::parameters(workspace);
-        hashed.extend(table.inputs);
-        match table.text {
-            Ok(text) => generated.push((REGISTRY_TABLE, text)),
-            Err(_) => readable = false,
-        }
-    }
+    let triggers: Vec<PathBuf> = hashed.into_iter().collect();
     SourceDigest {
-        digest: readable.then(|| digest(workspace, &files, &generated)),
-        triggers: hashed.into_iter().collect(),
+        digest: Some(digest(workspace, &triggers, &[])),
+        triggers,
     }
 }
 
