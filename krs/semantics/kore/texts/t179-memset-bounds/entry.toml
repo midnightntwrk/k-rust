@@ -173,3 +173,6 @@ parameter = "memset-bounds"
 reading = "no-value"
 decided_by = "KCore"
 reason = "memsetBytes is declared function and not total (at most one value, kk:t244-eq-many-valued-no-functional); where count >= 1, index + count is no valid index and the run of count bytes starting at index leaves dest, past its end or from below zero (kk:t177-bytes-valid-index), the description names no value and the exception sentence states neither a value nor its absence (the entry's reason (4), (5)), so no-value chooses no Bytes no sentence names. A default names a hypothesis; it discharges nothing."
+
+[rules]
+hook = ["BYTES.memset"]

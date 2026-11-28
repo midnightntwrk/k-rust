@@ -67,3 +67,7 @@ quote = "are normalized to a canonical form by this module,. with the canonical 
 [[note]]
 implementation = "kcore"
 text = "The kompiled text holds an idempotence sentence for _Set_, generated from idem: the library's own (TIE-1 D5, row E5 genIdemAxiom, idem_refuted), and the one generated for a definition's own Set cell collection (starinit.kompile.kore:155, setColl_idem_refuted_text, own_idem_refuted_99). KCore refutes both under the nilpotence the prose states (DONE-0, trusted base (4)(iii)), which is (2) of this entry at the KORE text. The argument of (3), that the idempotence sentence and SET-KORE-SYMBOLIC's sentence have no common model, is argued here and not kernel-checked. module:RAT has no model in KCore as well (KCore.RatNoModel.no_model, not_consistent). DONE-0 states no single order of prose and sentence. By (7), none is needed for these two points."
+
+[rules]
+hook = ["SET.concat"]
+sort = ["SortRat"]

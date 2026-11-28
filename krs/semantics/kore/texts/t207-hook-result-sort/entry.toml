@@ -152,3 +152,7 @@ parameter = "hook-at-declared-sort"
 reading = "hook-carries"
 decided_by = "KCore"
 reason = "A hook means one library operation at every sort it is declared at: one Set theory for library and cell Sets, with idempotence left out at both, as kk:t35-set-concat-overlap rules for the library. Under dedup's idempotence, a rule `<c> X </c> REST => REST` also matches with REST holding X again, so every cell-removing rule gains a self-loop in every model, which K's runs do not show either. hook-carries' cost is a stop where a step would join overlapping cell-Set collections."
+
+[rules]
+hook = ["SET.concat"]
+attribute = ["hook"]

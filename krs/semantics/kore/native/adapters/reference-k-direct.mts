@@ -119,7 +119,8 @@
 //                        After the prefix the backend's own message is kept raw: never read for
 //                        meaning, because only reading it could tell a refusal of an invalid text
 //                        from one of a form the backend does not take, and that would be a reading
-//                        of this adapter's own. could-not-apply splits nothing (landing 7);
+//                        of this adapter's own. The prefix's word, without its colon, is also the
+//                        answer's `class` member. could-not-apply splits nothing (landing 7);
 //   exhausted            {"end": "exhausted", "reason": ..}: a solution with a successor (the
 //                        search's DEPTH cut it), or the GHC heap bound (below): only bounds the
 //                        definition and the adapter's fixed limits decide, so the answer is a
@@ -363,10 +364,12 @@ export function fail(code: number, message: string): never {
 
 export type Answer =
   | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number>; assumes?: string[] }
-  | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[]; assumes?: string[] };
+  | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[]; assumes?: string[]; class?: string };
 
 // The prefix of every could-not-apply reason, one per answer, saying whose limit it is; the rest of
-// the reason is kept raw and is never read for meaning (header, "The answer").
+// the reason is kept raw and is never read for meaning (header, "The answer"). The same word, without
+// its colon, is the answer's `class` member (kink's could-not-apply class), so a reader of the lock
+// needs no reason text to group the answers; the prefix stays for people reading the reason.
 //   backend-refused:        the backend refuses the text: the server does not load DEF, or it
 //                           refuses PGM's simplify;
 //   backend-internal-error: the backend's own report of an internal error on the text;
@@ -388,7 +391,14 @@ export interface Premise {
 
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 const term = (text: string) => ({ text, sha256: sha256(Buffer.from(text, "utf8")) });
-const couldNotApply = (reason: string): Answer => ({ end: "could-not-apply", reason, readings: [] });
+// The class is the prefix this adapter itself wrote (never a backend's words), so a reason with
+// none is a defect of the adapter (exit 1), not an answer.
+export function reasonClass(reason: string, prefixes: readonly string[] = REASON_PREFIXES): string {
+  const prefix = prefixes.find((p) => reason.startsWith(p));
+  if (prefix === undefined) fail(1, `a could-not-apply reason without one of ${prefixes.join(" ")}: ${reason.slice(0, 80)}`);
+  return prefix.slice(0, -1);
+}
+const couldNotApply = (reason: string): Answer => ({ end: "could-not-apply", reason, readings: [], class: reasonClass(reason) });
 const exhausted = (reason: string): Answer => ({ end: "exhausted", reason, readings: [] });
 const haltAnswer = (h: Halt, during: string): Answer => exhausted(`${during}: ${h.detail}`);
 // A KORE JSON v1 document of a term the server holds as `{format, version, term}`.

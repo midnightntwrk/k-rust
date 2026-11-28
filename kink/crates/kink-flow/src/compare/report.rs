@@ -17,10 +17,11 @@ use super::*;
 /// the implementation's own end on the program ([`outcome`]), and a row whose run failed has
 /// `failure`, the failure's kind. A row whose answer states hypotheses has `assumes`, their
 /// names sorted ([`read_assumes`]); a row whose answer states none, or that has no answer, has
-/// no `assumes`, so absent and empty are one record. A metric view's row holds its
-/// verdict alone (never its value, baseline or change), and a host-dependent metric's view has
-/// no row. A row of a run that gave no
-/// answer has no verdict, so it has none here, but for the acceptance views of a crash.
+/// no `assumes`, so absent and empty are one record. A row whose `could-not-apply` answer states
+/// a class has `class`, the word ([`read_class`]); no other row has it. A metric view's row
+/// holds its verdict alone (never its value, baseline or change), and a host-dependent metric's
+/// view has no row. A row of a run that gave no answer has no verdict, so it has none here, but
+/// for the acceptance views of a crash.
 #[must_use]
 pub fn verdict_rows(document: &Value) -> Vec<Value> {
     let rows = document["rows"].as_array().map_or(&[][..], Vec::as_slice);
@@ -79,6 +80,11 @@ pub fn verdict_rows(document: &Value) -> Vec<Value> {
                 verdict["outcome"] = json!(outcome);
                 if let Some(failure) = failure {
                     verdict["failure"] = json!(failure);
+                }
+                // What kind of could-not-apply the answer is, beside its outcome: evidence, in no
+                // verdict. A stable word, unlike the answer's `reason`, so the record keeps it.
+                if let Some(class) = row[CLASS].as_str() {
+                    verdict[CLASS] = json!(class);
                 }
                 // What the answer rests on, beside its outcome: evidence, in no verdict.
                 if let Some(assumes) = stated_assumes(&row[ASSUMES]) {
@@ -145,12 +151,12 @@ fn outcome_decided(row: &Value) -> bool {
 /// end beside a check's failed run): its outcome rests on the implementation's run, so where that
 /// run did not decide it (`decided`, [`outcome_decided`]) the row keeps the outcome of `recorded`,
 /// the recorded row of its view, as written there (none in a lock written before outcomes), and
-/// its `assumes` (none where it records none): what an answer rests on is the answer's, and the
-/// run gave none.
+/// its `class` and `assumes` (none where it records none): what kind of could-not-apply an answer
+/// is, and what it rests on, are the answer's, and the run gave none.
 fn outcome_kept(live: &Value, recorded: Option<&Value>, decided: bool) -> Value {
     let mut live = live.clone();
     if let (false, Some(recorded), Value::Object(row)) = (decided, recorded, &mut live) {
-        for key in ["outcome", "failure", ASSUMES] {
+        for key in ["outcome", "failure", CLASS, ASSUMES] {
             match recorded.get(key).filter(|value| !value.is_null()) {
                 Some(value) => row.insert(key.into(), value.clone()),
                 None => row.remove(key),
@@ -191,8 +197,8 @@ fn without_readings(difference: &Value) -> Value {
 /// that failed none. A view outside its projection's domain rests on no run, so its live row is
 /// written in a pair that is kept too, as are a crash's acceptance views and the views of a
 /// program the definition gives no end beside a failed run; such a row keeps its recorded
-/// `outcome` and `assumes` where the run did not decide it ([`outcome_kept`]). Under `--locked` a
-/// section that differs in nothing else is `undecided`.
+/// `outcome`, `class` and `assumes` where the run did not decide it ([`outcome_kept`]). Under
+/// `--locked` a section that differs in nothing else is `undecided`.
 #[must_use]
 pub fn keep(lock: &Lock, document: &Value) -> Kept {
     let live = verdict_rows(document);
@@ -297,7 +303,7 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
         if let Some(refused) = row.get("refused").filter(|refused| !refused.is_null()) {
             compared["refused"] = refused.clone();
         }
-        for key in ["outcome", "failure"] {
+        for key in ["outcome", "failure", CLASS] {
             if let Some(value) = row.get(key).filter(|value| !value.is_null()) {
                 compared[key] = value.clone();
             }

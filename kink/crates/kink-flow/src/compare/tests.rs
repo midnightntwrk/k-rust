@@ -248,6 +248,7 @@ fn an_answer_is_read_by_the_protocol() {
         readings: Default::default(),
         picks: Default::default(),
         assumes: Default::default(),
+        class: None,
     };
     assert_eq!(
         read_answer(
@@ -1160,6 +1161,7 @@ fn a_view_judged_by_acceptance_compares_accept_and_reject() {
         readings: Default::default(),
         picks: Default::default(),
         assumes: Default::default(),
+        class: None,
     };
     let verdict = |row: &Value| {
         (
@@ -1378,6 +1380,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         readings: Default::default(),
         picks: Default::default(),
         assumes: Default::default(),
+        class: None,
     };
     let equal = || ("equal".to_owned(), Value::Null, Value::Null);
     let different = || ("different".to_owned(), Value::Null, Value::Null);
@@ -1504,6 +1507,7 @@ fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_ste
         readings: Default::default(),
         picks: Default::default(),
         assumes: Default::default(),
+        class: None,
     };
     let no_trace = NotCompared::RejectedBeforeRun("no run".to_owned());
     let rows = answered_rows(
@@ -1547,6 +1551,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 readings: Default::default(),
                 picks: Default::default(),
                 assumes: Default::default(),
+                class: None,
             })
         );
     assert_eq!(
@@ -1562,6 +1567,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 readings: Default::default(),
                 picks: Default::default(),
                 assumes: Default::default(),
+                class: None,
             })
         );
     // Without an end view the end's cells may be left out.
@@ -1583,6 +1589,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
             readings: Default::default(),
             picks: Default::default(),
             assumes: Default::default(),
+            class: None,
         })
     );
     assert_eq!(
@@ -1598,6 +1605,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
             readings: Default::default(),
             picks: Default::default(),
             assumes: Default::default(),
+            class: None,
         })
     );
     for (bytes, asked, expected) in [
@@ -1735,6 +1743,7 @@ fn stated(end: StatedEnd, cells: bool, observations: bool) -> Stated {
         readings: Default::default(),
         picks: Default::default(),
         assumes: Default::default(),
+        class: None,
     }
 }
 
@@ -3173,6 +3182,7 @@ fn an_answer_lists_the_picks_its_run_took() {
             readings: BTreeSet::new(),
             picks: BTreeSet::new(),
             assumes: BTreeSet::new(),
+            class: None,
         }
     );
     assert_eq!(
@@ -3379,6 +3389,160 @@ fn an_ill_shaped_assumes_member_is_malformed() {
             );
         }
     }
+}
+
+// ---- class: the kind of could-not-apply an adapter states ----
+
+/// `class` is read on a `could-not-apply` answer as its one word; absent it states none, and an
+/// answer without it reads exactly as before. The row's `answer` shows none of it; the
+/// document's row states it beside the answer, only where the answer states one.
+#[test]
+fn a_could_not_apply_answer_states_its_class() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    let plain = read_answer(
+        br#"{"end": "could-not-apply", "reason": "x", "readings": []}"#,
+        asked,
+    )
+    .unwrap();
+    assert_eq!(plain.class, None);
+    let classed = read_answer(
+        br#"{"end": "could-not-apply", "reason": "x", "readings": [], "class": "backend-refused"}"#,
+        asked,
+    )
+    .unwrap();
+    assert_eq!(classed.class.as_deref(), Some("backend-refused"));
+    assert_eq!(classed.end, plain.end);
+    assert_eq!(classed.value(), plain.value());
+    let mut row = json!({"implementation": "cpu"});
+    with_answer(&mut row, &plain);
+    assert_eq!(
+        row,
+        json!({"implementation": "cpu", "answer": plain.value()})
+    );
+    with_answer(&mut row, &classed);
+    assert_eq!(row["class"], json!("backend-refused"));
+    assert_eq!(row["answer"], plain.value());
+}
+
+/// A cached `could-not-apply` answer keeps its `class`: the answer cache stores the
+/// implementation's stdout as written, and a cache hit is read by the protocol's own reading.
+#[test]
+fn a_cached_answer_keeps_its_class() {
+    let dir = std::env::temp_dir().join(format!("kink-flow-class-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let store = kink_corpus::Store::new(&dir);
+    let implementation = second(END);
+    let key = AnswerKey::new(&implementation, "aa", "bb");
+    let stdout =
+        br#"{"end": "could-not-apply", "reason": "x", "readings": [], "class": "adapter-refused"}"#;
+    key.write(&store, stdout);
+    let cached = key.read(&store).expect("the answer is cached");
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    assert_eq!(
+        read_answer(&cached, asked).unwrap().class.as_deref(),
+        Some("adapter-refused")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A `class` that is no one word makes a `could-not-apply` answer `malformed`, naming what is
+/// wrong; and a `class` beside any other end word makes the answer `malformed`, whatever its
+/// shape, since the member means nothing there.
+#[test]
+fn an_ill_shaped_or_misplaced_class_is_malformed() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    for (member, expected) in [
+        (r#""class": ["backend-refused"]"#, "`class` is not a string"),
+        (r#""class": 1"#, "`class` is not a string"),
+        (r#""class": null"#, "`class` is not a string"),
+        (r#""class": """#, "`class` is blank"),
+        (r#""class": "  ""#, "`class` is blank"),
+        (
+            r#""class": "backend refused""#,
+            "`class` is `backend refused`, which holds whitespace",
+        ),
+        (
+            r#""class": "backend-refused\n""#,
+            "`class` is `backend-refused\n`, which holds whitespace",
+        ),
+    ] {
+        let bytes =
+            format!(r#"{{"end": "could-not-apply", "reason": "x", "readings": [], {member}}}"#);
+        let failure = read_answer(bytes.as_bytes(), asked).unwrap_err();
+        assert_eq!(failure.kind, "malformed", "{bytes}: {}", failure.detail);
+        assert!(
+            failure.detail.starts_with(expected),
+            "{bytes}: {}",
+            failure.detail
+        );
+    }
+    let observing = Asked {
+        observe: true,
+        end_view: false,
+    };
+    for (end, asked) in [
+        (r#""end": "final""#, asked),
+        (r#""end": "stopped""#, asked),
+        (r#""end": "horizon", "observations": {}"#, observing),
+        (r#""end": "rejected""#, asked),
+        (r#""end": "unavailable", "reason": "x""#, asked),
+        (r#""end": "exhausted", "reason": "x""#, asked),
+    ] {
+        let bytes = format!(r#"{{{end}, "readings": [], "class": "backend-refused"}}"#);
+        let failure = read_answer(bytes.as_bytes(), asked).unwrap_err();
+        assert_eq!(failure.kind, "malformed", "{bytes}: {}", failure.detail);
+        assert!(
+            failure.detail.contains("states no `class`"),
+            "{bytes}: {}",
+            failure.detail
+        );
+        // The same answer without the member reads.
+        let without = format!(r#"{{{end}, "readings": []}}"#);
+        let read = read_answer(without.as_bytes(), asked);
+        assert!(
+            read.as_ref()
+                .map_or_else(|failure| failure.kind != "malformed", |_| true),
+            "{without}: {read:?}"
+        );
+    }
+}
+
+/// `compare --fill`'s text names each implementation's `could-not-apply` answers by class, those
+/// without one apart, on a line of its own only where it has any.
+#[test]
+fn a_fill_counts_could_not_apply_answers_by_class() {
+    let entry = |name: &str, classes: Value, unclassed: usize| {
+        json!({"implementation": name,
+               "counts": {"ran": 1, "present": 0, "refused": 0, "failed": 0},
+               "could_not_apply": {"classes": classes, "unclassed": unclassed},
+               "ran": [], "present": [], "refused": [], "failed": []})
+    };
+    let document = json!({
+        "schema": fill::FILL_SCHEMA,
+        "refusal": null,
+        "records": null,
+        "implementations": [
+            entry("a", json!({"adapter-refused": 1, "backend-refused": 3}), 2),
+            entry("b", json!({}), 0),
+            entry("c", json!({}), 1),
+        ],
+    });
+    assert_eq!(
+        fill::text(&document).unwrap(),
+        "a: 1 ran, 0 present, 0 refused, 0 failed\n  could-not-apply: adapter-refused 1, \
+         backend-refused 3; 2 without a class\nb: 1 ran, 0 present, 0 refused, 0 failed\nc: 1 \
+         ran, 0 present, 0 refused, 0 failed\n  could-not-apply: 1 without a class\n"
+    );
 }
 
 /// A gap the definition leaves (`incomplete`, the definition silent and the answer answering)
