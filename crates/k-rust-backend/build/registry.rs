@@ -1,12 +1,12 @@
-//! The text of `open_point::PARAMETERS`, generated from KCore's registry, and the files it is
-//! generated from.
+//! The text of `open_point::PARAMETERS`, generated from `KCore`'s registry, and the files it
+//! is generated from.
 //!
 //! k-rust-backend's build script includes this file and writes the text to
 //! `$OUT_DIR/registry_parameters.rs`, which `open_point` includes; so does k-rust's
 //! `build/source_digest.rs`, which hashes the same text into k-rust's build identity, since the
 //! compiler reads it as one of the backend's sources.
 //!
-//! The registry (`kcore/open-points.toml`) is KCore's, and krust carries no copy of it: each of
+//! The registry (`kcore/open-points.toml`) is `KCore`'s, and krust carries no copy of it: each of
 //! its rows but the frontend rows (`src/registry_frontend_rows.rs`, which the backend does not
 //! read) becomes one `Parameter`, in the registry's order, with the row's `name`, `entry`,
 //! `point` and choice (`default`, or `policy` and `picks`, or undecided), the readings of its
@@ -22,7 +22,10 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "the generator reads only the rows' names; the file's other items serve registry_rows"
+)]
 mod frontend {
     include!("../src/registry_frontend_rows.rs");
 }

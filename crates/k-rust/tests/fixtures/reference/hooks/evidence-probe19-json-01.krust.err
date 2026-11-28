@@ -1,0 +1,2 @@
+error: in-process backend halted at depth 0: unsupported hook 'JSON.json2string' on constructor-like arguments: no evaluator in this backend, and no equation of the definition applies
+LblJSON2String{}(inj{SortFloat{}, SortJSON{}}(\dv{SortFloat{}}("Infinityp53x11")))

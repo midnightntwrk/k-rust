@@ -6051,8 +6051,10 @@ module KORE-NATIVE
   // undClass is its explicit set, copied from t405 reason (14)'s list: the [rules] hooks of
   // kk:t792-kreflection-sort-getsymbol and kk:t793-string-category-results, MINT.sext
   // (kk:t563-mint-sext (3)) and MINT.bytes2MInt (kk:t473-mint-bytes-conversion (3); not that entry's
-  // MINT.MInt2bytes, whose format clause describes it at width 256). No check yet compares this set
-  // with the catalogue's. A hook K's text describes and kore.k does not read keeps its ticket (the
+  // MINT.MInt2bytes, whose format clause describes it at width 256). native/tools/undescribed.ts
+  // --check (run by check-documents.sh) compares this set with N1.json's hooksUndescribed by
+  // evaluating the compiled kore.k at each of N1's library hooks; a hook string outside N1's
+  // library names is not probed. A hook K's text describes and kore.k does not read keeps its ticket (the
   // gate's KK-WAVE0-S2-HOOK; control c994), and so does a hook string that names no hook of K's
   // library, t405 (14)'s other case: kore.k holds no list of the library's hooks to tell it by
   // (KK-HOOK-UNDESCRIBED, native/TICKETS.toml). A declaration with sort parameters (the library's own
