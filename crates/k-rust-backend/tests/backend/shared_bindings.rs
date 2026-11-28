@@ -195,3 +195,32 @@ fn a_binding_used_twice_rests_on_the_functional_reading_of_its_term() {
     assert!(matches!(matched("g"), MatchResult::Success(_)));
     assert_eq!((scope.readings(), scope.opened()), (Vec::new(), None));
 }
+
+/// The rule `f(X) => pair(X, X)` at `f(k)`, `k` declared `functional{}()` alone: the step
+/// rests on `functional-axiom` for `k`'s at most one element. A default run takes and records
+/// it and steps to `pair(k, k)`; a strict run stops at `functional-attribute-meaning`.
+#[test]
+fn a_rule_using_its_variable_twice_rests_on_the_functional_reading_of_its_term() {
+    let functional = "symbol k{}() : SortS{} [functional{}()]";
+    let definition = internalize(&[functional, &rule(r"pair{}(X:SortS{}, X:SortS{})")]);
+    let start = "f{}(k{}())";
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let (step, reached) = step_from(&definition, start);
+    assert_eq!(
+        reached,
+        [internal_term(&definition, "pair{}(k{}(), k{}())")],
+        "{step:#?}"
+    );
+    assert!(scope.readings().contains(&FUNCTIONAL_AXIOM));
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    let (step, reached) = step_from(&definition, start);
+    assert!(reached.is_empty(), "{step:#?}");
+    assert_eq!(
+        (scope.readings(), scope.opened()),
+        (Vec::new(), Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)),
+        "{step:#?}"
+    );
+}
