@@ -706,7 +706,7 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     row(
         "bytes-conversion-added-enum-constructor",
         "weaker",
-        "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:618-647), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
+        "builtin::bytes bytes_to_int and int_to_bytes read only BYTES' own Endianness and Signedness constructors (read_endianness, read_signedness; bytes.rs:927-959), so at a foreign value the application is NotApplicable and left unevaluated on every route, and Int2BytesNoLen, held only by BYTES' equations, is left as no equation fixes it",
     ),
     row(
         "floatformat-input-precision",
@@ -795,23 +795,23 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "bytes-mint-argument-signedness",
-        "weaker",
-        "BYTES.getMInt, BYTES.updateMInt, BYTES.substrMInt, BYTES.replaceAtMInt, BYTES.padLeftMInt and BYTES.padRightMInt have no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no MInt argument is read as any integer (ticket krust-bytes-mint-hooks)",
+        "follows",
+        "builtin::bytes get_mint, update_mint, substring_mint, replace_at_mint and pad_mint (bytes.rs:537-679) take their MInt arguments' integers from mint_integers (bytes.rs:479-515) and answer through the Int operations' own code (byte_at, updated, substring_of, replaced_at, padded); where some argument's top bit is 1 and the variant's agree check (the Int operation's domain checks at the unsigned and the signed integers and the Bytes lengths) finds the two answers differ, mint_integers reads unsigned and records it (OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, at_open_point) before the Int operation runs, and a strict run stops there; where both give no value, and at low-bit arguments, nothing is read",
     ),
     row(
         "decodebytes-ill-formed-input",
         "weaker",
-        "builtin::bytes decode_bytes gives an undescribed bottom at whole code units its encoding does not decode (std::str::from_utf8, String::from_utf16, char::from_u32; bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+        "builtin::bytes decode_bytes gives an undescribed bottom at whole code units its encoding does not decode (std::str::from_utf8, String::from_utf16, char::from_u32; bytes.rs:110-136); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
     ),
     row(
         "decodebytes-partial-code-unit",
         "weaker",
-        "builtin::bytes decode_utf16 and decode_utf32 give none at a nonempty remainder (bytes.rs:675-713), and decode_bytes makes that an undecodable bottom (bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+        "builtin::bytes decode_utf16 and decode_utf32 give none at a nonempty remainder (bytes.rs:984-1023), and decode_bytes makes that an undecodable bottom (bytes.rs:110-136); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
     ),
     row(
         "encodebytes-surrogate",
         "follows",
-        "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
+        "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:138-144, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
     ),
     row(
         "string-surrogate-code-points",
@@ -980,7 +980,7 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     BlockedRow {
         row: "bytes-string-char-map",
-        problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:661-663 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:72-81), and no open point records it (ticket krust-bytes-latin1-map)",
+        problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:970-972 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:88-97), and no open point records it (ticket krust-bytes-latin1-map)",
     },
     BlockedRow {
         row: "hookless-token-beyond-regex",
@@ -988,7 +988,7 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     BlockedRow {
         row: "bytes-pad-added-length",
-        problem: "fewest, the default, but silent and in every reading mode: builtin::bytes pad returns the input where the length is at most its own and otherwise adds the missing bytes only (bytes.rs:350-375), and no open point records it (ticket krust-bytes-pad-fewest)",
+        problem: "fewest, the default, but silent and in every reading mode: builtin::bytes pad and padded (which the MInt pads share) return the input where the length is at most its own and otherwise add the missing bytes only (bytes.rs:399-455), and no open point records it (ticket krust-bytes-pad-fewest)",
     },
     // KK-REG releases 6, 7 and 8: the same, exposed by rows newly shared.
     BlockedRow {

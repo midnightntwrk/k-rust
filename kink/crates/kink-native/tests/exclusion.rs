@@ -325,6 +325,15 @@ fn k_rust_backend() -> PathBuf {
 /// and it is the census at 501f18b9 less exactly those twenty: a definition that applies one is
 /// now judged run by run, and no other hook left.
 ///
+/// definition-exclusion v11: the byte conversions leave the census too. KCore's registry decides
+/// the map between a byte and a character (`kcore/open-points.toml`, row `bytes-string-char-map`,
+/// `status = "decided"`, default `latin1`), k-rust evaluates exactly that map (each byte the
+/// character of its value, each character of code point at most 255 the byte of its value), and
+/// above 255 the map names no byte sequence and k-rust gives `String2Bytes` no value. So a run
+/// that evaluates the pair reads the decided value or none, and a verdict holds under the decided
+/// readings (kink's `trust.md`). No K1 hook is a census hook any more, and the census is the one
+/// at 501f18b9 less the crypto hooks and the pair.
+///
 /// hook-modules HM-10d: a hook k-rust's hook table serves is classified by its outcome, never by
 /// its name: `chosen_value` returns the class a served outcome carries (`HookOutcome::Served`,
 /// its first statement) and loses its arms of the six crypto hooks with open values (the BN128
@@ -636,13 +645,13 @@ fn implementation_chosen_hooks_are_k_rusts() {
             "{hook}: K2 moves no hook into the census"
         );
     }
-    // GAP K1: the census reads exactly the K1 hooks it read before but the crypto hooks
-    // (RTB2-1): the byte conversions; the Float conversions and roots were never census hooks.
+    // GAP K1: no K1 hook is a census hook. The Float conversions and roots never were, RTB2-1
+    // took the crypto hooks out and definition-exclusion v11 the byte conversions, whose map the
+    // registry decides (`DECIDED_BYTE_CONVERSIONS`).
     for hook in K_RUST_GAP_K1_HOOKS {
-        assert_eq!(
-            census_hook(hook),
-            !hook.starts_with("FLOAT.") && !K_RUST_CRYPTO_CONTRACT_HOOKS.contains(&hook),
-            "{hook}: K1 moves no hook into or out of the census, RTB2-1 the crypto ones out"
+        assert!(
+            !census_hook(hook),
+            "{hook}: K1 moves no hook into the census, RTB2-1 and v11 took the rest out"
         );
     }
     let all = K_RUST_IMPLEMENTATION_CHOSEN_HOOKS
@@ -660,7 +669,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     );
     // Re-pin L-1: the census is a superset of the one judged at 501f18b9 (a hook that left it
     // would let a definition that reads it be compared), but the hooks a judged change took out:
-    // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, and no other.
+    // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, since definition-exclusion
+    // v11 the byte conversions whose map the registry decides, and no other.
     let census = IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
         .copied()
@@ -672,14 +682,57 @@ fn implementation_chosen_hooks_are_k_rusts() {
         .collect::<BTreeSet<_>>();
     assert_eq!(crypto.len(), 20);
     assert!(crypto.is_subset(&at_501f18b9));
+    let decided = DECIDED_BYTE_CONVERSIONS
+        .into_iter()
+        .collect::<BTreeSet<_>>();
+    assert!(decided.is_subset(&at_501f18b9));
     assert_eq!(
         census,
         at_501f18b9
             .difference(&crypto)
             .copied()
             .collect::<BTreeSet<_>>()
+            .difference(&decided)
+            .copied()
+            .collect::<BTreeSet<_>>()
     );
-    assert_eq!(census.len(), CENSUS_AT_501F18B9.len() - crypto.len());
+    assert_eq!(
+        census.len(),
+        CENSUS_AT_501F18B9.len() - crypto.len() - decided.len()
+    );
+}
+
+/// The byte conversions definition-exclusion v11 took off the census: KCore's registry decides
+/// their map (`the_registry_decides_the_byte_conversions_map`).
+const DECIDED_BYTE_CONVERSIONS: [&str; 2] = ["BYTES.string2bytes", "BYTES.bytes2string"];
+
+/// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
+/// character, row `bytes-string-char-map`, `status = "decided"` with the default `latin1` (each
+/// byte the character whose code point is its value, each character of code point at most 255
+/// the byte of its value). This test checks the row through k-rust's own by-name lookup of a
+/// parameter's decision (the one kink-native's `reading_decided` uses, which k-rust holds to the
+/// registry), so kink reads no registry text of its own, and the lists; that k-rust evaluates exactly
+/// that map (`Bytes2String` of the byte 0xe9 is "é", `String2Bytes` of "é" the byte 0xe9, and
+/// `String2Bytes` of "Ā", U+0100, to which the map gives no byte, no value but an entry on the
+/// run's `unsupportedHooks`) is `run_facts.rs`'s `the_decided_bytes_string_map_is_judged_per_run`.
+/// If the row is reopened, or k-rust's evaluation leaves it, the pair goes back on the census.
+#[test]
+fn the_registry_decides_the_byte_conversions_map() {
+    let parameter = k_rust_backend::open_point::Parameter::named("bytes-string-char-map")
+        .expect("the registry row");
+    assert!(
+        matches!(
+            parameter.choice,
+            k_rust_backend::open_point::Choice::Default("latin1")
+        ),
+        "{}",
+        parameter.name
+    );
+    for hook in DECIDED_BYTE_CONVERSIONS {
+        assert!(!IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook), "{hook}");
+        assert!(!census_hook(hook), "{hook}");
+        assert!(K_RUST_EVALUATED_HOOKS.contains(&hook), "{hook}");
+    }
 }
 
 /// The hooks GAP K1 added to k-rust's `chosen_value`, whose classes kink's census has not
@@ -937,7 +990,13 @@ fn domains_md_leaves_these_hook_values_open() {
             .all(|hook| !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(hook))
     );
     // Deliverable 8 rests on `encodeBytes` with a named encoding: domains.md names its
-    // encodings (line 2012), so it is not on the list.
+    // encodings (line 2012), so it is not on the list. definition-exclusion v11: domains.md names
+    // no map for `String2Bytes`/`Bytes2String` (2089-2095), but KCore's registry decides it
+    // (`the_registry_decides_the_byte_conversions_map`), so the pair is no longer on the list.
+    for hook in DECIDED_BYTE_CONVERSIONS {
+        assert!(!kink.contains(hook), "{hook}");
+        assert!(text.contains(&format!("hook({hook})")), "{hook}");
+    }
     assert!(lines[2011].contains("using `UTF-8`"), "{}", lines[2011]);
     assert!(!IMPLEMENTATION_CHOSEN_HOOKS.contains(&"BYTES.encodeBytes"));
 }
@@ -1867,8 +1926,9 @@ fn unsupported_hook_cases(source: &str) -> Vec<String> {
 /// For every open hook the inventory does hold, both readings agree. Every census hook has a
 /// dispatch arm (`K_RUST_EVALUATED_HOOKS`), and a run-list hook has none unless it is a console
 /// operation or on `NOT_EVALUATED` (an arm that answers unsupported, as `substMany`'s). What stays
-/// in the census is exactly the `String2Bytes`/`Bytes2String` pair and the hooks no builtin file
-/// documents: since kink27 R3-CENSUS-RUNLEVEL k-rust's `chosen_value` hooks are judged per run by
+/// in the census is exactly the hooks no builtin file documents (empty since rtb2 RTB2-1; the
+/// `String2Bytes`/`Bytes2String` pair left it at definition-exclusion v11, its map decided by
+/// KCore's registry, `the_registry_decides_the_byte_conversions_map`): since kink27 R3-CENSUS-RUNLEVEL k-rust's `chosen_value` hooks are judged per run by
 /// the run's `implementationChosenValues` list (`IO.read`, a console operation, by its
 /// `unsupportedHooks` list where the request has no console), so each open hook is on exactly one
 /// of the census, `RUN_LIST_HOOKS` and `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`. Every run-list hook
@@ -1975,9 +2035,9 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
     }
     assert_eq!(
         census,
-        ["BYTES.string2bytes", "BYTES.bytes2string"]
-            .into_iter()
-            .chain(UNDOCUMENTED_EVALUATED_HOOKS.iter().copied())
+        UNDOCUMENTED_EVALUATED_HOOKS
+            .iter()
+            .copied()
             .collect::<BTreeSet<_>>()
     );
     for hook in K_RUST_IMPLEMENTATION_CHOSEN_HOOKS {
@@ -4644,7 +4704,10 @@ mod kink_tier {
     ///   definition exclusion (before: `IO.getc` and `IO.write`, `implementation-chosen-hook`);
     /// - `lhsio` applies `#getc` in a left-hand-side map key: the same (before: `IO.getc`);
     /// - `iop` (`iopw` with a rule applying `Bytes2String(String2Bytes("ab"))`) and `lhs` (the pair
-    ///   in a left-hand-side map key) stay excluded by the bytes pair alone;
+    ///   in a left-hand-side map key): nothing in the census, no definition exclusion (before
+    ///   definition-exclusion v11: the bytes pair, `implementation-chosen-hook`; KCore's registry
+    ///   decides the pair's map, `bytes-string-char-map` = `latin1`, and k-rust evaluates exactly
+    ///   it, so a run is judged by its own lists);
     /// - stock SIMPLE (untyped, K's pl-tutorial `simple-untyped.md`, unedited), whose stream cells
     ///   get the prelude's stream rules: no definition exclusion (before: `IO.getc`, `IO.write` and
     ///   `STRING.float2string` in the copied rules).
@@ -4661,22 +4724,11 @@ mod kink_tier {
                     .collect::<BTreeSet<_>>();
                 (hooks, exclusions.definition_exclusion())
             };
-            let bytes =
-                BTreeSet::from(["BYTES.bytes2string", "BYTES.string2bytes"].map(str::to_owned));
-            for (name, expected) in [
-                ("iopw", BTreeSet::new()),
-                ("lhsio", BTreeSet::new()),
-                ("iop", bytes.clone()),
-                ("lhs", bytes.clone()),
-            ] {
+            for name in ["iopw", "lhsio", "iop", "lhs"] {
                 let (side, module) = fixture("runlist", name);
                 let (hooks, exclusion) = census(&side, &module);
-                assert_eq!(hooks, expected, "{name}");
-                assert_eq!(
-                    exclusion,
-                    (!expected.is_empty()).then_some(Exclusion::ImplementationChosenHook),
-                    "{name}"
-                );
+                assert!(hooks.is_empty(), "{name}: {hooks:?}");
+                assert_eq!(exclusion, None, "{name}");
             }
             let loaded = support::load_path(
                 &Path::new(support::DIR).join("runlist/simple-untyped.md"),

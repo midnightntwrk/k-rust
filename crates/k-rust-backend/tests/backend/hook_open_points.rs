@@ -3061,8 +3061,8 @@ fn bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty() {
     }
 }
 
-/// The `replaceAtBytes` hooks over `Bytes`: `BYTES.replaceAt`, and `BYTES.replaceAtMInt`, which
-/// has no evaluator.
+/// The `replaceAtBytes` hooks over `Bytes`: `BYTES.replaceAt`, and `BYTES.replaceAtMInt`, its
+/// operation at the integer an 8-bit index stands for.
 const REPLACE_AT: &str = r#"
   hooked-symbol replaceAtBytes{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{}
     [function{}(), hook{}("BYTES.replaceAt")]
@@ -4018,9 +4018,14 @@ fn explore_under_the_default_assignment_answers_and_records_as_default_mode() {
 /// the point replaceat-end-bound (a strict run stops, a default-mode run takes `description`);
 /// at `N >= 1` an end past the length, an end below 0, or a negative index whose end is the
 /// length, no value in both modes, taking no reading, so the step has no successor.
-/// `BYTES.replaceAtMInt` has no evaluator and is refused before the step in both modes, because
-/// the step's result rests on the `\ceil` of an application whose definedness the backend does not
-/// compute (moved cause, same outcome: its simplification was the refusal at once).
+/// `BYTES.replaceAtMInt` at the low-bit index `1p8` is the replacement at 1, in both modes,
+/// taking no reading (moved: it was refused as an unsupported hook). At `200p8` with `SRC = x`
+/// the end is past the length under `unsigned` (201) and below 0 under `signed` (-55): no value
+/// under both, so no reading, and no successor in both modes. At `255p8` with `SRC = xy`,
+/// `unsigned` gives an end past the length (257), no value, while `signed` gives the start -1
+/// with the end 1 in range, the point bytes-negative-start: the answer rests on the
+/// signedness, so a strict run stops at bytes-mint-argument-signedness, and a default-mode run
+/// takes `unsigned`, records it, and has no successor.
 #[test]
 fn the_regions_beside_the_open_replacements_keep_their_answers() {
     let declarations = format!("{SCALARS}\n{REPLACE_AT}");
@@ -4055,6 +4060,12 @@ fn the_regions_beside_the_open_replacements_keep_their_answers() {
         replace_at_of("abcd", 3, "XY"),
         replace_at_of("abcd", -4, "XY"),
         replace_at_of("abcd", -1, "XXXXX"),
+        format!(
+            "replaceAtBytesMInt{{}}({}, {}, {})",
+            bytes("abc"),
+            mint("200p8"),
+            bytes("x")
+        ),
     ] {
         let definition = definition(&format!(
             "{declarations}\n{}",
@@ -4083,25 +4094,32 @@ fn the_regions_beside_the_open_replacements_keep_their_answers() {
         go("go{}()", "doneB", &mint_replacement)
     ));
     for mode in MODES {
-        let result = run(&definition, "go{}()", mode);
-        let [leaf] = result.leaves.as_slice() else {
-            panic!("{mode:?}: {:#?}", result.leaves);
-        };
-        assert_eq!(leaf.depth, 0, "{mode:?}");
-        assert!(
-            matches!(
-                &leaf.halt_reason,
-                HaltReason::Simplification(SimplificationError::UnsupportedHook {
-                    hook,
-                    reason: UnsupportedHookReason::NotImplemented,
-                    ..
-                }) if hook == "BYTES.replaceAtMInt"
-            ),
-            "{mode:?}: {:#?}",
-            leaf.halt_reason
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", mode)),
+            [(
+                format!(
+                    "{:?}",
+                    internal_term(&definition, &format!("doneB{{}}({})", bytes("axc")))
+                ),
+                vec![],
+                None
+            )],
+            "{mode:?}"
         );
-        assert!(leaf.readings().is_empty(), "{mode:?}");
     }
+    assert_reads_beside(
+        &declarations,
+        "doneB",
+        &format!(
+            "replaceAtBytesMInt{{}}({}, {}, {})",
+            bytes("abc"),
+            mint("255p8"),
+            bytes("xy")
+        ),
+        OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS,
+        "unsigned",
+        Pick::NoValue,
+    );
 }
 
 /// Whether the load discharged the definedness of each rewrite rule.

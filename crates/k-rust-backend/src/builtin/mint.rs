@@ -87,10 +87,10 @@ pub(super) fn evaluate(
 /// A literal of a machine-integer sort with a width: the sort, its width (`None` beyond `u64`),
 /// and the unsigned residue in `[0, 2^W)`.
 #[derive(Debug)]
-struct Word {
-    sort: Sort,
-    width: Option<u64>,
-    residue: BigUint,
+pub(super) struct Word {
+    pub(super) sort: Sort,
+    pub(super) width: Option<u64>,
+    pub(super) residue: BigUint,
 }
 
 impl Word {
@@ -108,7 +108,7 @@ impl Word {
 
     /// The two's-complement reading: the residue, less `2^W` when its top bit (bit `W - 1`) is
     /// set. The single element of `MInt{0}` reads 0.
-    fn signed(&self) -> BigInt {
+    pub(super) fn signed(&self) -> BigInt {
         match self.width {
             Some(width) if width > 0 && self.residue.bits() == width => {
                 BigInt::from(self.residue.clone()) - (BigInt::one() << width)
@@ -135,7 +135,7 @@ fn literal_width(sort: &Sort) -> Option<Option<u64>> {
 /// text (`01p8`) is no element of it but a token of a sort that only shares its name, whose
 /// texts are distinct elements; reading it as the residue it spells would make two such tokens
 /// one machine integer.
-fn read_mint(term: &Term) -> Option<Word> {
+pub(super) fn read_mint(term: &Term) -> Option<Word> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;
     };
@@ -177,8 +177,9 @@ fn read_pair(hook: &str, arguments: &[Term]) -> HookResult<Option<(Word, Word)>>
     Ok(Some((left, right)))
 }
 
-/// The literal of `sort` whose residue is `residue`, in canonical text.
-fn word_term(sort: &Sort, residue: &BigUint) -> Term {
+/// The literal of `sort` whose residue is `residue`, in canonical text: the one route by which
+/// a hook writes an `MInt` value (the `BYTES` MInt variants' results included).
+pub(super) fn word_term(sort: &Sort, residue: &BigUint) -> Term {
     Term::mint_of_residue(*sort, residue)
 }
 
@@ -224,7 +225,7 @@ fn limit(bits: u64) -> u64 {
 /// a residual partial application of that sort reaches this. A symbol declared without `total`
 /// states no value where its hook gives none, so nothing entails that its application is
 /// defined, and its `\ceil` stays an open obligation.
-fn no_width(operation: &str, total: bool) -> BuiltinResult {
+pub(super) fn no_width(operation: &str, total: bool) -> BuiltinResult {
     BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
         detail: format!("{operation} at a machine-integer sort whose argument names no width"),
         defined: total && super::arguments_defined(),
