@@ -422,6 +422,43 @@ given = "inputs"
 identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
 
+# The LLVM leg (adapters/llvm-direct.mts; owner's decision, a8 2026-11-29, from kink's bisection on
+# c320): a program's KORE text compiled by the pinned K's LLVM backend (llvm-direct.pin:
+# llvm-kompile-matching qbaL 0, then llvm-kompile as object type `search`) and run by that
+# interpreter from PGM with no depth bound, no kore.k in between; its end read by the binding
+# (normalizeLlvmEndNative: the finals, each Float \dv in its canonical text) and written as
+# kore.k's answer cell (adapters/finals-answer.mts). The text reaches the backend after four
+# changes of its form, each made by the binding: hasDomainValues{}() on hooked sorts and rewrite
+# sides written \and{S}(\top{S}(), φ) (as reference-k-direct's); the prelude's SortK, SortKItem,
+# inj and inj's simplification axiom added (addKPreludeNative; a text of several modules or one
+# that declares any of those names is could-not-apply with the binding's reason); and
+# non-executable{}() appended to each axiom the binding's stated-fact reader recognises as a fact
+# (one-value, apart, one-way), so the backend compiles no stated fact. Function equations are
+# compiled. HYPOTHESIS: the leg's answers hold under "every non-function symbol is a free
+# constructor" (injective, apart from every other, one value): the backend reads every symbol
+# without function{}() so, whatever facts the text states or leaves unstated, so a split with
+# another leg on a text that leaves constructor facts unstated is read as that hypothesis, not as
+# a defect of kore.k. kink's protocol carries a hypothesis only as a catalogue reading id, and no
+# catalogue reading states this one yet, so the answers' `readings` do not list it (the adapter's
+# HYPOTHESIS is empty until one does); a final's metric llvm-stated-facts-skipped counts the facts
+# its run left out. Acceptance is codegen's (the interpreter is built) and the run's (it ends and
+# its end reads), never the matching step's exit status; codegen's own crash on a text (the
+# signatures the bisection observed) is could-not-apply. Its identity is the two adapter files,
+# the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
+# the binding's .node file (the build pinned at /artifacts/worktrees/k-rust-bind/9d4a564685, main
+# 9d4a564685), apart from KORE_K_BINDING and KRUST_DIRECT_BINDING so that the L2 and L3 identities
+# do not move. Its answers are committed records (answers-llvm/). Measured 2026-11-29: a control
+# answers in about 3 s (codegen included). memory_mb is the guard scope's MemoryMax, as on L2.
+[[implementation]]
+name = "llvm-direct"
+command = ["bun", "adapters/llvm-direct.mts"]
+given = "inputs"
+time_ms = 600000
+memory_mb = 16384
+identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"], env = ["LLVM_DIRECT_BINDING"] }
+answers = "answers-llvm/"
+views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
+
 # KCore reports acceptance under its own reading IDs. Run the configured oracle
 # for each request since its build and mode can vary between hosts.
 [[implementation]]
