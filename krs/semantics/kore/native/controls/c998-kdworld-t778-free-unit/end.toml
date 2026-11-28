@@ -7,7 +7,8 @@ argument = '''
 The text: sorts K and KItem, the empty sequence dotk{}() : SortK{} as every text declares it
 (kk:t104-kseq-attributes; prelude.kore:9), a constant a of KItem, fr declared with hook{}("FFI.free")
 at (SortKItem{}) : SortK{}, function{}() and no total{}(), as K's text declares #free (ffi.md:181), and
-the rewrite axiom go => c(fr(a)). No name is read but dotk's, the empty sequence's symbol.
+the rewrite axiom go => c(fr(a)). The names read are dotk, the empty sequence's symbol, and the sorts
+SortK{} and SortKItem{}, which K's text names (kk:t405-hook-attribute [ruling.kore] (2)); no other.
 The value of fr(a). K's text states #free(Key) is .K at every KItem Key ("The function returns `.K`.",
 ffi.md:178; kk:t778-ffi-hooks-ffitype (2), reasons (3) and (4)), although #free is a function and not
 total: a stated value with no case left to the world. At the sorts at which K's text states the hook,

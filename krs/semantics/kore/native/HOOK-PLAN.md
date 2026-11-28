@@ -524,7 +524,7 @@ Classes and entries, by family:
 
 Counts: 40 rest (registry row random-and-uuid-results), 1 `.K`, 1 unnamed; no W hook unruled. The answer follows the declaration's written facts, as section 8's slice does: any W hook an object text declares with a one-value fact is the unnamed application (t296; rule t296-world-unnamed, c997), and IO.remove declared without one is rest. No signature is tested but FFI.free's: K's text states no value of the others at any argument, so the symbol convention adds nothing at any sort (t405 [ruling.kore] (2)), and the answer is the same at every signature; `.K` is written only at K's (SortKItem{}) : SortK{} in a text that declares `dotk{}() : SortK{}`.
 
-**Left** (KK-HOOK-WORLD, narrowed). UNIFICATION.rename and UNIFICATION.freezeVariables at K's own `{Sort}` declarations (unification.k:14, 16) stay the gate's ticketParam (`undDecl`): the residual and unnamed value kore.k writes are applications without sort arguments. FFI.free at another signature, or with no `dotk` declared, keeps the gate's `KK-WAVE0-S2-HOOK`.
+**Left** (KK-HOOK-WORLD, narrowed). UNIFICATION.rename and UNIFICATION.freezeVariables at K's own `{Sort}` declarations (unification.k:14, 16) stay the gate's ticketParam (`undDecl`): the residual and unnamed value kore.k writes are applications without sort arguments. FFI.free at another signature, or with no `dotk` declared, keeps the gate's `KK-WAVE0-S2-HOOK`. Both measured by krust krun on scratch texts (KK-WAVE0-S2-PARAM, KK-WAVE0-S2-HOOK).
 
 **Slices.** Each family first answers a ruled ticket with a control, then its stated part, in the order above. IO and KREFLECTION come last.
 
