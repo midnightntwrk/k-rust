@@ -374,7 +374,8 @@
    {
     "row": "h:LIST.get",
     "entries": [
-     "t356-list-off-range"
+     "t356-list-off-range",
+     "t791-list-get-in-range"
     ],
     "heldBy": [
      "native/controls/c249-collslice-list-step/kore-k.toml",
