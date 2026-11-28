@@ -5173,8 +5173,10 @@ module KORE-NATIVE
   // and the Bytes conversions are hooks krust's backend does not evaluate (e1's E4 inventory): each
   // is a kore.k ticket at its hook, KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<HOOK> (native/TICKETS.toml),
   // which closes when krust evaluates that hook. ^MInt and the min/max answer theirs (mintGap, given
-  // the hook's ticket); the others stay at the gate's ticketHook until their signatures (two widths,
-  // a Bytes place) are read.
+  // the hook's ticket), and roundMInt and MInt2Bytes theirs at their signatures (two widths, a Bytes
+  // place; MInt2Bytes off width 256 is one unnamed Bytes, below). signExtendMInt and Bytes2MInt stay
+  // at the gate's ticketHook: no sentence describes either operation (domains.md:3057-3067 describe
+  // roundMInt alone; kk:t473-mint-bytes-conversion (3)), HOOK-UNDESCRIBED's point (HOOK-PLAN 8).
   rule hookValue("MINT.bitwidth", ListItem(hMInt(N, U))) => mint1("MINT.bitwidth", N, U)
   rule hookValue("MINT.uvalue", ListItem(hMInt(N, U))) => mint1("MINT.uvalue", N, U)
   rule hookValue("MINT.svalue", ListItem(hMInt(N, U))) => mint1("MINT.svalue", N, U)
@@ -5205,6 +5207,24 @@ module KORE-NATIVE
   rule hookSig("MINT.smin")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
   rule hookSig("MINT.umax")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
   rule hookSig("MINT.umin")     => msig(ListItem("MINT.MInt") ListItem("MINT.MInt"), "MINT.MInt")
+  // roundMInt, {Width1, Width2} MInt{Width1} ::= roundMInt(MInt{Width2}) (domains.md:3059-3066): two
+  // width parameters, so its argument and its result are each MInt at an instance of its own (t454,
+  // per instance), one sort or two (hsig: each place by its sort hook). It is read at one held MInt.
+  // Its value, the argument's low-order bits truncated or zero-extended to the result's width
+  // (3059-3063), is the host's MINT.round, which krust's backend, kore.k's host, does not evaluate
+  // (e1's E4 inventory): the hook's host ticket, never a value computed in K. Closing it also needs
+  // the result's width, which no literal writes and no sentence says how a KORE sort writes (t454
+  // (6), t427 (4)); kdparam's walk reading it from the sort argument would select it.
+  rule hookSig("MINT.round") => hsig(ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookValue("MINT.round", ListItem(hMInt(_, _))) => hTicket(ticketMIntUnevaluatedRound())
+  // MInt2Bytes, {Width} Bytes ::= MInt2Bytes(MInt{Width}) (2933), total, read at one held MInt, its
+  // width its literal's suffix (t427 (4)). kk:t473-mint-bytes-conversion (settled): at width 256 its
+  // value is the 32 bytes of the word, most significant first (the format clause, 2931), the host's
+  // MINT.MInt2bytes, which krust does not evaluate: the hook's host ticket. At any other width it is
+  // one Bytes no sentence names (t473 (2)), which kore.k does not carry, decided before any host call.
+  rule hookSig("MINT.MInt2bytes") => msig(ListItem("MINT.MInt"), "BYTES.Bytes")
+  rule hookValue("MINT.MInt2bytes", ListItem(hMInt(N, _))) => hTicket(ticketMIntUnevaluatedMInt2bytes()) requires N ==Int 256
+  rule hookValue("MINT.MInt2bytes", ListItem(hMInt(N, _))) => hTicket(ticketBytesUnnamed()) requires N =/=Int 256
   syntax HVal ::= mintBin(String, List)          [function, total, symbol(mintBin)]
                 | mintOp(String, Int, Int, Int)  [function, total, symbol(mintOp)]   // the hook, the width, the two unsigned readings
                 | mintGap(String, List)          [function, total, symbol(mintGap)]  // a hook the host does not evaluate (its ticket), past the width guard
@@ -5340,7 +5360,11 @@ module KORE-NATIVE
                   | ticketMIntUnevaluatedSmin() [function, total, symbol(ticketMIntUnevaluatedSmin)]  // sMinMInt
                   | ticketMIntUnevaluatedUmax() [function, total, symbol(ticketMIntUnevaluatedUmax)]  // uMaxMInt
                   | ticketMIntUnevaluatedUmin() [function, total, symbol(ticketMIntUnevaluatedUmin)]  // uMinMInt
+                  | ticketMIntUnevaluatedRound() [function, total, symbol(ticketMIntUnevaluatedRound)]  // roundMInt
+                  | ticketMIntUnevaluatedMInt2bytes() [function, total, symbol(ticketMIntUnevaluatedMInt2bytes)]  // MInt2Bytes at width 256
   rule ticketMIntHostWidth() => "KK-WAVE0-S2-MINT-HOST-WIDTH"
+  rule ticketMIntUnevaluatedRound() => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-ROUND"
+  rule ticketMIntUnevaluatedMInt2bytes() => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-MINT2BYTES"
   rule ticketMIntUnevaluatedPow()  => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW"
   rule ticketMIntUnevaluatedSmax() => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMAX"
   rule ticketMIntUnevaluatedSmin() => "KK-WAVE0-S2-MINT-HOST-UNEVALUATED-SMIN"
