@@ -585,6 +585,15 @@ impl OpenPoint {
         parameter: "overloading-constructor-in-left-side",
     };
 
+    /// kk:t790-hook-constant-recognition, decided `rest`: which mark of a symbol declaration, its
+    /// name or its `symbol'Kywd'` attribute, makes it one of `BYTES`' constants `LE`, `BE`,
+    /// `Signed` and `Unsigned` at `BYTES.bytes2int` and `BYTES.int2bytes`. The marks part only in
+    /// a written text. No site records the point yet: `builtin::bytes` recognises the constants
+    /// by name alone (`by-id`), silently (ticket krust-hook-constant-recognition).
+    pub const HOOK_CONSTANT_RECOGNITION: Self = Self {
+        parameter: "hook-constant-recognition",
+    };
+
     /// The registry's parameter this point names.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
@@ -2954,6 +2963,14 @@ pub const PARAMETERS: &[Parameter] = &[
                 },
             ],
         },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "hook-constant-recognition",
+        entry: "kk:t790-hook-constant-recognition",
+        point: None,
+        readings: &["by-kywd", "by-id", "rest"],
+        kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
 ];
