@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c792-resid-dropped-by-map-lookup (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C792-RESID-DROPPED-BY-MAP-LOOKUP"
+argument = '''
+The text: a sort M declared with hook{}("MAP.Map"), its element{}() mel, and mcat, mel, mnil and look
+declared with hook{}("MAP.concat"), ("MAP.element"), ("MAP.unit") and ("MAP.lookup") at t405
+[ruling.kore] (2)'s signature; go and q of one KItem argument, constructors of S; a, b and c,
+constructors of KItem, each with functional{}(); f of one KItem argument with function{}() alone,
+and its one equation f(X0) = b where X0 is a; the rewrite axiom
+go => q(look(mcat(mel(a, f(c)), mel(b, b)), b)). The start is go. No name is read.
+The symbols' facts and f(c), as in native/controls/c790-resid-dropped-by-list-size: go and every
+q-term are apart, a and b are apart, each one element; f(c) is kk:t13-fn-no-equation's residual
+under its decided default rest, none or one element per interpretation.
+The end, per interpretation. Where f(c) is one element v, the map is a |-> v, b |-> b (its keys a and
+b apart, kk:t36-map-concat), its value at b is b (kk:t37-map-lookup-missing reads only a key of the
+map), and go steps to q(b), final: {q(b)}. Where f(c) is none, mel(a, f(c)) is none (an application
+whose argument denotes nothing denotes nothing, kk:t10-fn-innermost (2)), so the map, the lookup and
+go's right side are none: {} strict (t03's applied-blocks: go's rule applies and gives no successor,
+go is no final), as in c790.
+So the end is conditioned on f(c)'s definedness: {q(b)} where defined, {} where not. The lookup's
+value b does not hold the residual the map holds, so the condition is not carried by the pattern;
+kore.k writes no conditioned end, and the answer is KK-EQ-SILENT (../SCHEMA.md 2.3), at the lookup's
+value (keptOf, section 12, lookupDec).
+What this control tells. Read the lookup's value b as the application's in every model (mutation
+coll-dropped-residual-unchecked), the end is {q(b)}, as if f(c) had a value.
+'''
+
+[[end]]
+unsupported = "KK-EQ-SILENT"
