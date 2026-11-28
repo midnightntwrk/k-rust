@@ -454,6 +454,7 @@ mod tests {
                 &known,
                 SimplificationOptions::default(),
                 &solver,
+                &mut None,
             )
             .unwrap()
             .unwrap();
@@ -555,6 +556,7 @@ mod tests {
             &[],
             SimplificationOptions::default(),
             &NoSolver,
+            &mut None,
         )
         .unwrap()
         .unwrap();
