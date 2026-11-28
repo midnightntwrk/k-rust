@@ -21,7 +21,8 @@
 #   t413: an application of a declared parametric symbol at any sort parameters, inj{From, To}
 #     among them, is well sorted with no subsort stated, and a valid text's theory is its written
 #     sentences: a written axiom that is not a rewrite axiom is stated, not executed
-#     (kk:t413-inj-no-subsort-pair)
+#     (kk:t413-inj-no-subsort-pair); off the subsort relation an injection has its written
+#     sentences' facts alone (t413 [ruling] (2)-(4))
 #   numbers: priority{}("N") with N digits only is the number N in decimal, no attribute is 50, and
 #     a rule applies only where no rule of a smaller number at its sort applies; two attributes of
 #     one number state that number (kk:t02-step-successors (1)); that last clause encodes no choice
@@ -155,7 +156,13 @@
 #     the scope test of kk:t401-inj-ctor-distinct [ruling.kore] (4) selects (a symbol sentence of
 #     result S, not SortK{}, none of function, sortInjection, anywhere, macro, macro-rec, alias,
 #     alias-rec, idem, unit, and no argument of a symbol-overload{}() attribute), c's terms and
-#     inj{S',S}'s share no element (t401 [ruling] (1), [ruling.kore] (6); kore.k section 18)
+#     inj{S',S}'s share no element (t401 [ruling] (1), [ruling.kore] (6); kore.k section 18); and,
+#     where the text declares one symbol with sortInjection{}(), along the same relation each
+#     injection is one-to-one at each pair, the triangle holds at each chain, and inj{A, B}(x) is
+#     one element at each pair a chain of written subsort sentences reaches (t399 [ruling.kore]
+#     (3), (5); kore.k section 16, COREB); and at two pairs S1 < S and S2 < S with no sort at or
+#     below both S1 and S2, inj{S1,S}'s and inj{S2,S}'s images share no element (t401 [ruling] (2),
+#     [ruling.kore] (6); kore.k section 16, rule t401-inj-inj-apart)
 #
 # A reading no in-place edit of kore.k expresses has no mutation here: it is recorded in
 # native/UNMUTATED.toml with its argument (kk:t396-ctor-attribute-alone's no-confusion).
@@ -1649,3 +1656,42 @@ misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort int
   file = "kore.k"
   find = '''  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''
   replace = '''  rule injWrap(`kore'App`(_:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(A, .KoreSorts)), _:KorePatterns), V:KorePattern) => V [priority(40)]  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''
+
+# --- COREB: an injection's facts along the closed relation (kore.k section 16)
+
+[[mutation]]
+id = "t399-closure-unread"
+misunderstanding = "kk:t399-inj-coherence-convention's conventions are read at the written subsort sentences alone, not along their closure, and an injection's fact no written sentence gives answers the injection's ticket (kore.k before COREB). Against t399 [ruling.kore] (3)-(5): the convention adds, at every chain of the written subsort pairs closed under transitivity, the triangle instance, and along that relation the injectivity of each injection, so inj{A, C}(x) at a pair of the closure is the one element inj{B, C}(inj{A, B}(x)); and against kk:t413-inj-no-subsort-pair [ruling] (2)-(4), off the relation the injection's facts are its written sentences, so an unwritten one is the missing fact's. The edit makes rule t399-closure-facts never apply, so injItems adds no item (no oneInj, no injValued). native/controls/c700-inj-closure-pair kills it (S < T and T < U written, S < U not; the start inj{S,U}(b) steps by r to inj{S,U}(a); taken, the run answers KK-WAVE0-S2-INJ), and so does c442-param-inj-unwritten-pair (no pair written; the ruled missing fact KK-WAVE0-L3-UNSTATED; taken, KK-WAVE0-S2-INJ)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+    requires injSym(Sy, At, F)
+  rule injItems(_, _, _, _, _) => .Set [owise]'''
+  replace = '''
+    requires false andBool injSym(Sy, At, F)
+  rule injItems(_, _, _, _, _) => .Set [owise]'''
+
+[[mutation]]
+id = "t413-off-relation-as-written-pair"
+misunderstanding = "An injection at a pair off the subsort relation is given a written pair's sentences: each element one element (and one-to-one), as if the subsort sentence were written. Against kk:t413-inj-no-subsort-pair [ruling] (2)-(4): the text is the theory of its written sentences, the conventions of kk:t399-inj-coherence-convention and kk:t401-inj-ctor-distinct are scoped by the relation and add nothing off it, and a reader that gives inj{A,B} at an unwritten pair the sentences of a written pair states more than the text. The edit makes injUnread answer noWhy for the text's one injection. native/controls/c442-param-inj-unwritten-pair kills it (no subsort pair written, r: inj{S,T}(a) => inj{S,T}(b), the start inj{S,T}(a): whether inj{S,T}(b) is one element is unstated, KK-WAVE0-L3-UNSTATED; taken, the end is {inj{S,T}(b)})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => unreadAt(injIs(facts(Fu, Di, In, At, Sy), F) andBool notBool oneInj(F) in Fu)'''
+  replace = '''    => #if injIs(facts(Fu, Di, In, At, Sy), F) andBool oneInj(F) in Fu #then noWhy #else unreadAt(injIs(facts(Fu, Di, In, At, Sy), F) andBool notBool oneInj(F) in Fu) #fi'''
+
+[[mutation]]
+id = "t401-inj-inj-unread"
+misunderstanding = "kk:t401-inj-ctor-distinct (2) is not read: two injections into one sort from sorts with no sort at or below both are not known to share no element, so a match of one against the other keeps the injection's ticket (kore.k before COREB). Against t401 [ruling] (2) and [ruling.kore] (6): at S1 < S and S2 < S of the closed written relation, S1 and S2 different and no sort that is S1 or below it and S2 or below it, the theory holds axiom{} \\not{S}(\\and{S}(inj{S1,S}(X0:S1), inj{S2,S}(Y0:S2))). The edit makes rule t401-inj-inj-apart answer the ticket. native/controls/c701-inj-inj-apart kills it (A < T and B < T written, r: inj{A,T}(a) => c, the start inj{B,T}(b) is final, {inj{B,T}(b)}; taken, KK-WAVE0-S2-INJ)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t401-inj-inj-apart]: injInjBy(true) => apart'''
+  replace = '''rule [t401-inj-inj-apart]: injInjBy(true) => undecided(unsupported(ticketInj()))'''
+
+[[mutation]]
+id = "t401-inj-inj-common-lower-ignored"
+misunderstanding = "kk:t401-inj-ctor-distinct (2) is read at every two pairs S1 < S and S2 < S of the relation with S1 and S2 different, whether or not a sort lies at or below both. Against t401 [ruling] (2) and (3) and [ruling.kore] (6): (2) holds where no sort is below or equal to both, and where S1 and S2 have a common lower sort the injections share elements by coherence (kk:t399-inj-coherence-convention), so the sentence would contradict the triangle there. The edit drops the commonBelow test of injInjApart. native/controls/c702-inj-inj-common-lower kills it (c701's text with C < A and C < B: the match keeps KK-WAVE0-S2-INJ; taken, the start is final, {inj{B,T}(b)})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''
+       andBool notBool commonBelow(A, D) in Fu'''
+  replace = ''

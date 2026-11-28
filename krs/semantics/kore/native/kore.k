@@ -8403,11 +8403,13 @@ module KORE-NATIVE
   //     S1 < S2 < S3, inj{S2,S3}(inj{S1,S2}(x)) = inj{S1,S3}(x), one element. The prelude's own
   //     triangle axiom carries simplification{}() and is a claim (kk:t399 [ruling] (2)), so
   //     factsOf reads nothing of it, and no instance off the relation has either fact.
-  //   - This section reads an injection's facts at its written instances (injAt), not along the
-  //     closure. A pair of the closure that is not written answers ticketInj where one of these
-  //     facts is asked. The closed relation itself, keyed by the subsort{A, B}() attribute as
-  //     kk:t399 [ruling.kore] (4) keys it, is section 18's, which reads it for
-  //     kk:t401-inj-ctor-distinct (1) alone.
+  //   - This section reads an injection's facts at its written instances (injAt) and, since COREB,
+  //     along the closed relation, keyed by the subsort{A, B}() attribute as kk:t399 [ruling.kore]
+  //     (4) keys it, which section 18 computes (subBelow) and reads for kk:t401-inj-ctor-distinct
+  //     (1) too: one way at each pair, the triangle at each chain, one value at the pairs a chain of
+  //     written one-value sentences reaches (injRelAt, injValAt, injLink, after injIs below). Off the
+  //     relation an injection's unwritten fact is the missing fact's (kk:t413-inj-no-subsort-pair),
+  //     and ticketInj stays only where the text declares other than one injection symbol.
   //   - So an injection application is read where its argument is (the gate, ctorOther, fnOther);
   //     its one value and its one way hold at a written pair (oneValueAt, oneWayAt); its value is
   //     the injection of its argument's value, and a value inj{X,A}(W) injected along A < B is the
@@ -8416,10 +8418,11 @@ module KORE-NATIVE
   //     against inj{D,A}(V), the same element by the triangle at D < A < S (kk:t16-match-inj's
   //     ruling; matchOther).
   // Any other application with sort parameters keeps ticketParam. Two injections into one sort
-  // from different sorts the first not written below the second answer ticketInj too: whether
-  // they share an element is kk:t401-inj-ctor-distinct's convention (2) where no sort lies below
-  // both, and coherence where one does, which this section does not read yet. An injection against
-  // a symbol is t401's convention (1), section 18 (apartAt).
+  // from different sorts, the first not below the second along the relation: where no sort lies
+  // below both they share no element, kk:t401-inj-ctor-distinct's convention (2) (rule
+  // t401-inj-inj-apart, since COREB); where one does, coherence relates them through it, which this
+  // section does not read, and the match answers ticketInj. An injection against a symbol is t401's
+  // convention (1), section 18 (apartAt).
   syntax String ::= ticketInj() [function, total, symbol(ticketInj)]   // an injection at sorts this section does not read
   rule ticketInj() => "KK-WAVE0-S2-INJ"
 
@@ -8481,25 +8484,97 @@ module KORE-NATIVE
   rule injAt(_, _, _) => false [owise]
   rule injIs(facts(_, _, _, At, Sy), F:KoreSymbolId) => injSym(Sy, At, F)
 
+  // The conventions along the closed relation (COREB). kk:t399-inj-coherence-convention [ruling.kore]
+  // (4) keys the relation by the subsort{A, B}() attribute, closed under transitivity (section 18's
+  // subBelow), and the injection by sortInjection{}(), a text declaring one such symbol; one that
+  // declares none or several is not ruled there. Where the text declares exactly one, of an
+  // injection's shape (injSym), section 18 adds the item oneInj(F) (injItems), and t399 (3) and (5)
+  // give, along the relation:
+  //   - one way: at every pair A < B, the no-confusion sentence of inj{A, B}, so it is one-to-one
+  //     (injRelAt);
+  //   - the triangle: at every chain A < B < C, inj{B, C}(inj{A, B}(x)) = inj{A, C}(x);
+  //   - one value: inj{A, B}(x) is one element where the written one-value sentence says so, and at
+  //     a pair of the closure only by the triangle, at a chain of such pairs (t399 [ruling.kore] (5):
+  //     "at a pair of the closure only by the triangle instance"). So the pairs of one value are the
+  //     relation's pairs whose one-value sentence is written, closed under transitivity: the items
+  //     injValued(A, B) (valuedPairs, injValAt).
+  // Off the relation the conventions add nothing (t399 [ruling.kore] (3); kk:t413-inj-no-subsort-pair
+  // [ruling] (2), (3)): the injection is a symbol as any other, whose facts are its written
+  // sentences, so a fact asked there and not written is the missing fact's answer,
+  // KK-WAVE0-L3-UNSTATED (rule t413-off-relation-unstated, injUnread). Where no oneInj item is held
+  // (several injection symbols, or facts read before section 18 has added its items) an injection's
+  // fact not written keeps ticketInj.
+  syntax SubItem ::= oneInj(KoreSymbolId)          [symbol(oneInj)]
+                   | injValued(KoreSort, KoreSort) [symbol(injValued)]
+  syntax List ::= injSyms(Map, List)                           [function, total, symbol(injSyms)]
+                | valuedPairs(KoreSymbolId, List, Set)         [function, total, symbol(valuedPairs)]   // F, the written pairs, facts
+  syntax Set  ::= injItems(Map, Map, List, Set, List)          [function, total, symbol(injItems)]   // symbols, attributes, the injection symbols, facts, the written pairs
+                | valClosure(Map)                              [function, total, symbol(valClosure)]
+                | valCones(Map, List)                          [function, total, symbol(valCones)]
+                | valCone(Map, KoreSort, List, Set)            [function, total, symbol(valCone)]
+  rule injSyms(_, .List) => .List
+  rule injSyms(At, ListItem(F:KoreSymbolId) L) => ListItem(F) injSyms(At, L)
+    requires symHasNamed(At, F, #token("sortInjection", "KoreId"))
+  rule injSyms(At, ListItem(_) L) => injSyms(At, L) [owise]
+  rule [t399-closure-facts]: injItems(Sy, At, ListItem(F:KoreSymbolId), Fu, Ps)
+    => SetItem(oneInj(F)) |Set valClosure(supersOf(valuedPairs(F, Ps, Fu), .Map))
+    requires injSym(Sy, At, F)
+  rule injItems(_, _, _, _, _) => .Set [owise]
+  // The written pairs (subPairs) whose one-value sentence of F is written too. A pair of the closure
+  // that carries no subsort attribute but whose one-value sentence is written has one value by
+  // that sentence (oneValueAt's inst), and is no link the walk below composes: a hand-written
+  // text's case, which no kompiled text writes (its subsort axiom is the one-value sentence).
+  rule valuedPairs(_, .List, _) => .List
+  rule valuedPairs(F:KoreSymbolId, ListItem(subPair(A:KoreSort, B:KoreSort)) L, Fu)
+    => ListItem(subPair(A, B)) valuedPairs(F, L, Fu)
+    requires inst(F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts))) in Fu
+  rule valuedPairs(F:KoreSymbolId, ListItem(_) L, Fu) => valuedPairs(F, L, Fu) [owise]
+  // Their closure, walked as section 18's coneFrom walks the relation's.
+  rule valClosure(M) => valCones(M, keys_list(M))
+  rule valCones(_, .List) => .Set
+  rule valCones(M, ListItem(A:KoreSort) L) => valCone(M, A, supersAt(M, A), .Set) |Set valCones(M, L)
+  rule valCones(M, ListItem(_) L) => valCones(M, L) [owise]
+  rule valCone(_, _, .List, _) => .Set
+  rule valCone(M, A:KoreSort, ListItem(B:KoreSort) Ws, Sn) => valCone(M, A, Ws, Sn) requires B in Sn
+  rule valCone(M, A:KoreSort, ListItem(B:KoreSort) Ws, Sn)
+    => SetItem(injValued(A, B)) |Set valCone(M, A, Ws supersAt(M, B), Sn SetItem(B))
+    requires notBool B in Sn
+  rule valCone(M, A:KoreSort, ListItem(_) Ws, Sn) => valCone(M, A, Ws, Sn) [owise]
+  syntax Bool ::= injRelAt(Facts, KoreSymbolId, KoreSorts)   [function, total, symbol(injRelAt)]    // F the one injection, at a pair of the relation
+                | injValAt(Facts, KoreSymbolId, KoreSorts)   [function, total, symbol(injValAt)]    // F the one injection, at a pair of one value
+                | injLink(Facts, KoreSymbolId, KoreSorts)    [function, total, symbol(injLink)]     // a link of a chain: written, or of the relation
+  rule injRelAt(facts(Fu, _, _, _, _), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
+    => oneInj(F) in Fu andBool subBelow(A, B) in Fu
+  rule injRelAt(_, _, _) => false [owise]
+  rule injValAt(facts(Fu, _, _, _, _), F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)))
+    => oneInj(F) in Fu andBool injValued(A, B) in Fu
+  rule injValAt(_, _, _) => false [owise]
+  rule injLink(Fa, F:KoreSymbolId, Ss:KoreSorts) => injAt(Fa, F, Ss) orBool injRelAt(Fa, F, Ss)
+  // A fact of F at sort arguments that nothing above gives: ticketInj where F is an injection the
+  // conventions are not read for, else the missing fact's.
+  syntax Why ::= injUnread(Facts, KoreSymbolId) [function, total, symbol(injUnread)]
+  rule [t413-off-relation-unstated]: injUnread(facts(Fu, Di, In, At, Sy), F:KoreSymbolId)
+    => unreadAt(injIs(facts(Fu, Di, In, At, Sy), F) andBool notBool oneInj(F) in Fu)
+
   // The facts at sort arguments. At none, a symbol's own facts (section 3). An injection at a
   // written pair has one value (its written sentence) and is one way (one-to-one, the convention);
-  // at other sorts its facts are the closure's or none, which this section does not read
-  // (ticketInj). Any other instance has one value where its sentence is written (unstated
-  // otherwise), and its one way is unstated.
+  // along the closure it is one way at each pair and of one value at the pairs injValued names; off
+  // the relation its facts are its written sentences alone (injUnread). Any other instance has one
+  // value where its sentence is written (unstated otherwise), and its one way is unstated.
   syntax Why ::= oneWayAt(Facts, KoreSymbolId, KoreSorts)                   [function, total, symbol(oneWayAt)]
                | oneValueAt(Facts, KoreSymbolId, KoreSorts)                 [function, total, symbol(oneValueAt)]
                | headValueAt(Facts, KoreSymbolId, KoreSorts, KorePatterns)  [function, total, symbol(headValueAt)]
                | someAt(KoreSorts, Bool, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(someAt)]
   rule oneWayAt(Fa, F:KoreSymbolId, .KoreSorts) => oneWayWhy(Fa, F)
   rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
-    requires injAt(Fa, F, `kore'Sorts`(S, Ss))
-  rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => unreadAt(injIs(Fa, F))
-    requires notBool injAt(Fa, F, `kore'Sorts`(S, Ss))
+    requires injLink(Fa, F, `kore'Sorts`(S, Ss))
+  rule oneWayAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(Fa, F)
+    requires notBool injLink(Fa, F, `kore'Sorts`(S, Ss))
   rule oneValueAt(Fa, F:KoreSymbolId, .KoreSorts) => oneValueWhy(Fa, F)
-  rule oneValueAt(facts(Fu, _, _, _, _), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
-    requires inst(F, `kore'Sorts`(S, Ss)) in Fu
-  rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => unreadAt(injIs(facts(Fu, Di, In, At, Sy), F))
-    requires notBool inst(F, `kore'Sorts`(S, Ss)) in Fu
+  rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => noWhy
+    requires inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss))
+  rule oneValueAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts)) => injUnread(facts(Fu, Di, In, At, Sy), F)
+    requires notBool (inst(F, `kore'Sorts`(S, Ss)) in Fu orBool injValAt(facts(Fu, Di, In, At, Sy), F, `kore'Sorts`(S, Ss)))
   syntax Why ::= unreadAt(Bool) [function, total, symbol(unreadAt)]
   rule unreadAt(true) => why(unsupported(ticketInj()))
   rule unreadAt(false) => why(unsupported(ticketUnstated()))
@@ -8509,7 +8584,7 @@ module KORE-NATIVE
   rule someAt(Ss:KoreSorts, _, Fa, F:KoreSymbolId, Ps:KorePatterns) => worse(oneValueAt(Fa, F, Ss), someInAll(Fa, Ps)) [owise]
 
   // The match of two applications of one symbol at different sorts (section 4). inj{A,S}(P)
-  // against inj{D,S}(V), D < A and A < S written: the value is the one element
+  // against inj{D,S}(V), D < A and A < S written or of the relation (injLink): the value is the one element
   // inj{A,S}(inj{D,A}(V)) (the triangle at D < A < S), and inj{A,S} is one-to-one, so the
   // verdict is P's against inj{D,A}(V) (kk:t16-match-inj's ruling). Two applications otherwise:
   // ticketInj (the head of this section).
@@ -8517,12 +8592,28 @@ module KORE-NATIVE
   rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(P:KorePattern, .KorePatterns)),
                       `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
     => match(Fa, P, `kore'App`(F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts)), `kore'Patterns`(V, .KorePatterns)))
-    requires A =/=K D andBool injAt(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injAt(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)))
+    requires A =/=K D andBool injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts)))
   rule matchOther(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)),
                       `kore'App`(F, `kore'Sorts`(D:KoreSort, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
-    => undecided(unsupported(ticketInj()))
-    requires A =/=K D andBool notBool (injAt(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injAt(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))))
+    => injInjBy(injInjApart(Fa, F, A, D, S))
+    requires A =/=K D andBool notBool (injLink(Fa, F, `kore'Sorts`(D, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(S, .KoreSorts))))
   rule matchOther(Fa, P:KorePattern, T:KorePattern) => dvMatch(Fa, P, T) [owise]
+  // Two injections into one sort, neither link of a chain above: kk:t401-inj-ctor-distinct (2), read
+  // by its [ruling.kore] (6). At S1 < S and S2 < S of the closed written relation, S1 and S2
+  // different, and no sort that is S1 or below it and S2 or below it (so neither is below the
+  // other), the theory holds axiom{} \not{S}(\and{S}(inj{S1,S}(X0:S1), inj{S2,S}(Y0:S2))): no
+  // element is in both, so the pattern inj{A,S}(P) holds no element of inj{D,S}(V), whatever P, V
+  // (rule t401-inj-inj-apart). Where a sort lies below both, the injections share elements by
+  // coherence (t401 [ruling] (3), which says nothing there), and where a pair is off the relation
+  // the convention adds nothing: the match keeps ticketInj, not read here. The items
+  // commonBelow(B1, B2) of section 18 (meetItems) name every two sorts with a sort at or below both.
+  syntax Match ::= injInjBy(Bool) [function, total, symbol(injInjBy)]
+  syntax Bool  ::= injInjApart(Facts, KoreSymbolId, KoreSort, KoreSort, KoreSort) [function, total, symbol(injInjApart)]   // facts, inj, S1, S2, S
+  rule [t401-inj-inj-apart]: injInjBy(true) => apart
+  rule injInjBy(false) => undecided(unsupported(ticketInj()))
+  rule injInjApart(facts(Fu, _, _, At, Sy), F:KoreSymbolId, A:KoreSort, D:KoreSort, S:KoreSort)
+    => injSym(Sy, At, F) andBool A =/=K D andBool subBelow(A, S) in Fu andBool subBelow(D, S) in Fu
+       andBool notBool commonBelow(A, D) in Fu
 
   // The value of an injection application (section 7): the injection of each value of its
   // argument. A value inj{X,A}(W) injected along A < B, with X < A and X < B written, is the one
@@ -8544,8 +8635,8 @@ module KORE-NATIVE
   rule injOne(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), _:KorePatterns),
               `kore'App`(F, `kore'Sorts`(X:KoreSort, `kore'Sorts`(A, .KoreSorts)), Ws:KorePatterns))
     => `kore'App`(F, `kore'Sorts`(X, `kore'Sorts`(B, .KoreSorts)), Ws)
-    requires injAt(Fa, F, `kore'Sorts`(X, `kore'Sorts`(A, .KoreSorts))) andBool injAt(Fa, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
-     andBool injAt(Fa, F, `kore'Sorts`(X, `kore'Sorts`(B, .KoreSorts)))
+    requires injLink(Fa, F, `kore'Sorts`(X, `kore'Sorts`(A, .KoreSorts))) andBool injLink(Fa, F, `kore'Sorts`(A, `kore'Sorts`(B, .KoreSorts)))
+     andBool injLink(Fa, F, `kore'Sorts`(X, `kore'Sorts`(B, .KoreSorts)))
   rule injOne(_, I:KorePattern, V:KorePattern) => injWrap(I, V) [owise]
   syntax KorePattern ::= injWrap(KorePattern, KorePattern) [function, total, symbol(injWrap)]
   rule injWrap(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), V:KorePattern) => `kore'App`(F, Ss, `kore'Patterns`(V, .KorePatterns))
@@ -8681,9 +8772,9 @@ module KORE-NATIVE
   // closure is held as the item subBelow(A, B) of the facts' first Set, which rules read by `in`
   // only (no rule matches a Set pattern, FLOW.toml [spec]). A cycle of written pairs puts each of
   // its sorts below itself, which is what transitivity gives.
-  //   Section 16's facts at sort arguments (injAt: one value, one way, the match and the value of an
-  //   injection) still read the written one-value sentence of the instance; they are not widened to
-  //   the closure here.
+  //   Section 16's facts at sort arguments (one value, one way, the match and the value of an
+  //   injection) read the written one-value sentence of the instance (injAt) and, since COREB, the
+  //   conventions along this closure (injRelAt, injValAt; items oneInj and injValued, injItems).
   //
   // kk:t401-inj-ctor-distinct (1), read by the scope test of its [ruling.kore] (4) and stated as
   // the sentence of its (6), axiom{} \not{S}(\and{S}(c(X1, ..., Xn), inj{S',S}(Y0:S'))): at a
@@ -8704,8 +8795,8 @@ module KORE-NATIVE
   // function{}() and not the presence of constructor{}(), so a symbol with assoc or comm stays in
   // scope (t401 [ruling.kore] (5)). Every other pair of heads asks apartWhy as before, so outside
   // the scope an injection against a symbol keeps KK-WAVE0-L3-UNSTATED where no sentence states the
-  // fact. kk:t401-inj-ctor-distinct (2), two injections into one sort, is not read here
-  // (matchOther's ticketInj, section 16).
+  // fact. kk:t401-inj-ctor-distinct (2), two injections into one sort, is read in section 16's
+  // match (rule t401-inj-inj-apart, since COREB), by this closure and the commonBelow items below.
   syntax SubPair ::= subPair(KoreSort, KoreSort)   [symbol(subPair)]     // a written pair A < B
   syntax SubItem ::= subBelow(KoreSort, KoreSort)  [symbol(subBelow)]    // A < B in the closed relation
                    | overloadNamed(KoreSymbolId)   [symbol(overloadNamed)]
@@ -8713,7 +8804,40 @@ module KORE-NATIVE
   syntax Facts ::= convFacts(Facts, List)          [function, total, symbol(convFacts)]
   rule convCtx(ectx(Fa, E, Q, U), Hs) => ectx(convFacts(Fa, Hs), E, Q, U)
   rule convFacts(facts(Fu, Di, In, At, Sy), Hs)
-    => facts(Fu |Set subClosure(supersOf(subPairs(Hs), .Map)) |Set overloadsOf(Hs), Di, In, At, Sy)
+    => convWith(facts(Fu, Di, In, At, Sy), subPairs(Hs), overloadsOf(Hs))
+  // The written pairs Ps, their closure, and section 16's items read along it (injItems): the
+  // text's one injection, and the pairs where it gives each element one element.
+  syntax Facts ::= convWith(Facts, List, Set) [function, total, symbol(convWith)]
+  rule convWith(facts(Fu, Di, In, At, Sy), Ps, Ov)
+    => facts(Fu |Set subClosure(supersOf(Ps, .Map)) |Set Ov |Set injItems(Sy, At, injSyms(At, keys_list(Sy)), Fu, Ps)
+             |Set meetItems(supersOf(Ps, .Map)), Di, In, At, Sy)
+
+  // Two sorts with a sort at or below both in the closed relation (kk:t401-inj-ctor-distinct
+  // [ruling.kore] (6)'s guard on (2)): for each sort X with a written supersort, every two sorts of X
+  // and its cone (coneList, every sort reached from X upward) are commonBelow, X among them. A sort
+  // with no written supersort is below no other, so it meets another only as itself.
+  syntax SubItem ::= commonBelow(KoreSort, KoreSort) [symbol(commonBelow)]
+  syntax Set  ::= meetItems(Map)                  [function, total, symbol(meetItems)]
+                | meetsAt(Map, List)              [function, total, symbol(meetsAt)]
+                | meetPairs(List, List)           [function, total, symbol(meetPairs)]
+                | meetOne(KoreSort, List)         [function, total, symbol(meetOne)]
+  syntax List ::= coneList(Map, List, Set)        [function, total, symbol(coneList)]   // .., to visit, seen
+  rule meetItems(M) => meetsAt(M, keys_list(M))
+  rule meetsAt(_, .List) => .Set
+  rule meetsAt(M, ListItem(X:KoreSort) L)
+    => meetPairs(ListItem(X) coneList(M, supersAt(M, X), SetItem(X)), ListItem(X) coneList(M, supersAt(M, X), SetItem(X))) |Set meetsAt(M, L)
+  rule meetsAt(M, ListItem(_) L) => meetsAt(M, L) [owise]
+  rule coneList(_, .List, _) => .List
+  rule coneList(M, ListItem(B:KoreSort) Ws, Sn) => coneList(M, Ws, Sn) requires B in Sn
+  rule coneList(M, ListItem(B:KoreSort) Ws, Sn) => ListItem(B) coneList(M, Ws supersAt(M, B), Sn SetItem(B))
+    requires notBool B in Sn
+  rule coneList(M, ListItem(_) Ws, Sn) => coneList(M, Ws, Sn) [owise]
+  rule meetPairs(.List, _) => .Set
+  rule meetPairs(ListItem(B:KoreSort) L, All) => meetOne(B, All) |Set meetPairs(L, All)
+  rule meetPairs(ListItem(_) L, All) => meetPairs(L, All) [owise]
+  rule meetOne(_, .List) => .Set
+  rule meetOne(B:KoreSort, ListItem(C:KoreSort) L) => SetItem(commonBelow(B, C)) |Set meetOne(B, L)
+  rule meetOne(B:KoreSort, ListItem(_) L) => meetOne(B, L) [owise]
 
   // The written pairs: each attribute subsort{A, B}() of an axiom.
   syntax List ::= subPairs(List)    [function, total, symbol(subPairs)]

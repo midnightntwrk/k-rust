@@ -1,0 +1,17 @@
+[]
+module C700-INJ-CLOSURE-PAIR
+  sort SortS{} []
+  sort SortT{} []
+  sort SortU{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // the subsort pairs S < T and T < U are written; S < U is not, and is a pair of the closure
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortS{}, SortT{}} (From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  axiom{R} \exists{R} (Val:SortU{}, \equals{SortU{}, R} (Val:SortU{}, inj{SortT{}, SortU{}} (From:SortT{}))) [subsort{SortT{}, SortU{}}()]
+  // r: b => a at SortU{}, each side written through T
+  axiom{} \rewrites{SortU{}} (inj{SortT{}, SortU{}} (inj{SortS{}, SortT{}} (Lblb{}())), inj{SortT{}, SortU{}} (inj{SortS{}, SortT{}} (Lbla{}()))) []
+endmodule []
