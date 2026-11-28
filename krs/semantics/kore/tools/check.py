@@ -121,8 +121,13 @@ report; no record or behind-ticket row is of an alias.
              registry row has and krust's PENDING_ROWS lists (read from the registry cause's source
              below) is reported as pending: not a fault, and no citation, so its default stays
              uncovered; its form and its agreement with the entry are checked. A parameter that is
-             neither a registry row nor pending is a fault (a8, 2026-11-28).
-  ratchet    native/READINGS-BASELINE.toml holds each reading id's status class (and each
+             neither a registry row nor pending is a fault (a8, 2026-11-28). A decided row that is
+             not kore.k's to take is exempted by a row of native/DEFAULTS-EXEMPT.toml (a8,
+             2026-11-28: `parameter`, `class`, `reason`), counted apart from the rows with no
+             citation; an exemption of a row a DEFAULTS.toml row cites, of a row that is not
+             decided, or, of class equivalence (no-instance), of a point whose other readings
+             native/EQUIVALENT.toml (UNMUTATED.toml) does not record, is a fault.
+  ratchet   native/READINGS-BASELINE.toml holds each reading id's status class (and each
              evidence mutant's), an uncovered one with the node of the goal graph it waits on. A
              covered id that is uncovered now, and an uncovered id the baseline does not hold or
              holds with no node, are faults; they fail the run only where the baseline's `strict`
@@ -2817,10 +2822,107 @@ def premcheck(package, loaded, registry, pending=None):
             cites[row['reading']] = row['labels']
             cited.add(key)
     without = sorted(r.get('name') for r in (registry or [])
-                     if r.get('status') == 'decided' and (is_text(r.get('default')) or is_text(r.get('policy')))
-                     and (r.get('entry'), r.get(POINT) if is_text(r.get(POINT)) else None) not in cited)
+                     if decides(r) and registry_key(r) not in cited)
     return {'faults': faults, 'cites': cites, 'policies': policies, 'pending': waiting,
-            'decided_without_row': without}
+            'decided_without_row': without, 'cited_points': cited}
+
+
+def decides(r):
+    """Whether a registry row is decided, by a default or by a policy."""
+    return r.get('status') == 'decided' and (is_text(r.get('default')) or is_text(r.get('policy')))
+
+
+def registry_key(r):
+    """(entry, point) of a registry row, point None at an entry of one point: the key a DEFAULTS.toml
+    row cites."""
+    return r.get('entry'), r.get(POINT) if is_text(r.get(POINT)) else None
+
+
+# --- PREMCHECK exemptions: native/DEFAULTS-EXEMPT.toml (k-rust-a8, 2026-11-28) -------------------
+# A decided registry row is owed a kore.k choice rule that cites it (a DEFAULTS.toml row), unless
+# the decision is not kore.k's to take. One [[exempt]] row per such registry row, with exactly the
+# keys EXEMPT_KEYS, each a non-empty string: `parameter` (the registry row's name), `class` (one of
+# EXEMPT_CLASSES) and `reason` (why kore.k takes no choice there). The classes:
+#   frontend     decided in the frontend, not kore.k: the decision is what the layer that writes
+#                kore.k's input writes (its KORE, or its start), and kore.k reads that input;
+#   no-instance  the point has no instance in what kore.k reads: native/UNMUTATED.toml records every
+#                reading of the point but its default;
+#   equivalence  no reading of the point changes what kore.k reads: native/EQUIVALENT.toml records
+#                the point whole.
+# An exemption is a fault where its parameter is no one registry row's, the row is not decided, a
+# DEFAULTS.toml row cites it, another exemption names it, or (equivalence, no-instance) the file
+# its class rests on does not record every reading of the point but its default. An exempted row is
+# reported apart (`exempt`), never in `decided_without_row`; it changes no reading's status.
+EXEMPT_FILE = 'DEFAULTS-EXEMPT.toml'
+EXEMPT_KEYS = ('parameter', 'class', 'reason')
+EXEMPT_FRONTEND = 'frontend'
+EXEMPT_NO_INSTANCE = 'no-instance'
+EXEMPT_EQUIVALENCE = 'equivalence'
+EXEMPT_CLASSES = (EXEMPT_FRONTEND, EXEMPT_NO_INSTANCE, EXEMPT_EQUIVALENCE)
+
+
+def exempt_rows(package):
+    """(rows, fault): native/DEFAULTS-EXEMPT.toml's [[exempt]] rows, and a fault where the file does
+    not decode, holds another top-level key, or whose `exempt` is no array of tables; no file is no
+    rows."""
+    path = os.path.join(package, NATIVE, EXEMPT_FILE)
+    try:
+        data = load_toml_or_none(path)
+    except tomllib.TOMLDecodeError as err:
+        return [], f'{EXEMPT_FILE}: does not decode ({err})'
+    data = data or {}
+    rows = data.get('exempt', [])
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        return [], f'{EXEMPT_FILE}: exempt is no array of tables'
+    extra = sorted(set(data) - {'exempt'})
+    return rows, (f'{EXEMPT_FILE}: unknown top-level key {", ".join(extra)}' if extra else None)
+
+
+def exempt_check(rows, registry, cited, ids, equivalent, records):
+    """(exempt, faults) of DEFAULTS-EXEMPT.toml's rows: exempt, parameter -> {'class', 'reason'} of
+    the rows without a fault. `registry` is the registry's rows (None where there is none), `cited`
+    the (entry, point) keys the DEFAULTS.toml rows without a fault cite (premcheck), `ids` the
+    readings report's rows (their `id`, `point` and `default`), `equivalent` and `records` the ids
+    EQUIVALENT.toml and UNMUTATED.toml record, each as its check leaves them."""
+    exempt, faults, seen = {}, [], {}
+    for i, row in enumerate(rows):
+        where = f'{EXEMPT_FILE} [[exempt]] {i + 1}'
+        own = [f'unknown key {k}' for k in sorted(set(row) - set(EXEMPT_KEYS))]
+        own += [f'{k} is no non-empty string' for k in EXEMPT_KEYS if not is_text(row.get(k))]
+        if not own and row['class'] not in EXEMPT_CLASSES:
+            own.append(f'class {row["class"]!r} is none of {", ".join(EXEMPT_CLASSES)}')
+        if not own:
+            parameter = row['parameter']
+            mine = [r for r in (registry or []) if r.get('name') == parameter]
+            if len(mine) != 1:
+                own.append(f'{len(mine)} registry rows name parameter {parameter}')
+            elif parameter in seen:
+                own.append(f'another row ({seen[parameter]}) exempts {parameter}')
+            elif not decides(mine[0]):
+                own.append(f'registry parameter {parameter} is not decided: only a decided row is owed '
+                           'a citing rule')
+            elif registry_key(mine[0]) in cited:
+                own.append(f'registry parameter {parameter} is cited by a kore.k choice rule '
+                           f'(native/{DEFAULTS_FILE}): a row kore.k takes is no exemption\'s')
+            elif row['class'] in (EXEMPT_EQUIVALENCE, EXEMPT_NO_INSTANCE):
+                entry, point = registry_key(mine[0])
+                at = entry[3:] if is_text(entry) and entry.startswith('kk:') else entry
+                at = at if point is None else f'{at}/{point}'
+                rest = [r['id'] for r in ids if r['point'] == at and not r['default']]
+                held, name = ((equivalent, EQUIVALENT_FILE) if row['class'] == EXEMPT_EQUIVALENCE
+                              else (records, UNMUTATED_FILE))
+                missing = [h for h in rest if h not in held]
+                if not rest:
+                    own.append(f'kk:{at} has no reading but its default, so {name} records nothing of it')
+                elif missing:
+                    own.append(f'class {row["class"]}: {name} does not record {", ".join(missing)} of '
+                               f'kk:{at}')
+            seen.setdefault(parameter, i + 1)
+        if own:
+            faults += [f'{where}: {f}' for f in own]
+        else:
+            exempt[row['parameter']] = {'class': row['class'], 'reason': row['reason']}
+    return exempt, faults
 
 
 def loaded_entries(package):
@@ -2942,6 +3044,13 @@ def reading_coverage(package, registry=None):
     equivalent, eq_faults = equivalent_check(eq_rows, ids, excluded)
     if eq_fault:
         eq_faults.insert(0, eq_fault)
+    # PREMCHECK's exemptions, against the records EQUIVALENT.toml and UNMUTATED.toml keep: an
+    # exempted decided row leaves `decided_without_row`, and a faulty exemption fails the run
+    ex_rows, ex_fault = exempt_rows(package)
+    exempt, ex_faults = exempt_check(ex_rows, registry, prem.pop('cited_points'), ids, equivalent, records)
+    prem['faults'] += ([ex_fault] if ex_fault else []) + ex_faults
+    prem['exempt'] = exempt
+    prem['decided_without_row'] = [n for n in prem['decided_without_row'] if n not in exempt]
 
     def covered(row, alternatives, labels, **extra):
         """A default or policy pick whose conditions hold: covered-by-default where every alternative
@@ -3501,7 +3610,11 @@ def readings_lines(report, verdict):
                  'cited by a kore.k choice rule '
                  f'(native/{DEFAULTS_FILE}), {len(prem["pending"])} rows pending a registry row, '
                  f'{len(prem["decided_without_row"])} decided registry rows '
-                 f'with no citation, {len(prem["faults"])} faults')
+                 f'with no citation, {len(prem["faults"])} faults; '
+                 f'{len(prem["exempt"])} decided rows exempt (native/{EXEMPT_FILE}'
+                 + ''.join(f', {n} {cls}' for cls in EXEMPT_CLASSES
+                           for n in [sum(1 for e in prem['exempt'].values() if e['class'] == cls)] if n)
+                 + ')')
     unmutated = report['unmutated']
     lines += [f'unmutated: FAIL {f}' for f in unmutated['faults']]
     lines.append(f'unmutated: {len(unmutated["records"])} readings recorded with no mutation '

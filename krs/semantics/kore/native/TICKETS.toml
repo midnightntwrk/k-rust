@@ -479,12 +479,9 @@ construct = "STRING point"
 function = "ticketStrUnnamed"
 prose = "a String value of a hook that no sentence names, which kore.k does not carry. Of the STRING hooks no rule of kore.k as written produces it: what the -some-value-taken mutations of t174 and t175 answer, and the -rest-taken mutations of t170, t171, t182 and t183, whose operations are total so that rest states one unnamed value (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c)). Since BYTESSLICE's host tickets an unmutated run answers it at Bytes2Hex of a Bytes holding a hexadecimal digit a to f: kk:t477-bytes2hex-letter-case (4) (settled) gives one String there whose letter case no sentence names (hookValue BYTES.bytes2hex, hexLetter; control c309-bytesslice-t477-bytes2hex-letter)."
 
-[[ticket]]
-ticket = "KK-WAVE0-S2-STR-SURROGATE"
-family = "KK-WAVE0-S2"
-construct = "STRING point"
-function = "ticketStrSurrogate"
-prose = "chrChar at a surrogate's number (U+D800 to U+DFFF), kk:t712-chrchar-surrogate's point (its registry row, chrchar-surrogate-number, is not on main yet); whether a String holds a surrogate is kk:t405-hook-attribute reason (12)'s open point, a separate one (kore.k section 11, STRSLICE; HOOK-PLAN 6.1 (c))."
+# No row (KDDEFCITE): KK-WAVE0-S2-STR-SURROGATE is retired. chrChar at a surrogate's number,
+# kk:t712-chrchar-surrogate's point, is computed under its decided default rest (registry row
+# chrchar-surrogate-number), the application a residual (rule t712-chrchar-surrogate-rest, chrDom).
 
 # No rows (KDSTR5): KK-WAVE0-S2-STRING2INT-SYNTAX, -CONV-ZEROS, -BASE2STRING-CASE, -BASE2STRING-RADIX,
 # -BASE2STRING-NEG, -STRING2BASE-RADIX, -STRING2BASE-SIGN and -STRING2BASE-DIGITS are retired. Every
@@ -694,12 +691,9 @@ construct = "padLeftBytes and padRightBytes at a length >= 0 and a value in 0..2
 function = "ticketPadAtLeast (only under the mutation t181-rest-taken)"
 prose = "No unmutated run answers it: the registry decides kk:t181-pad-at-least (fewest), which kore.k takes from the host's padLeftBytes and padRightBytes (rule t181-pad-fewest). Under at-least or rest how many bytes 'at least length bytes long' adds is one interpretation's, rest's answer under the mutation (killed by c544)."
 
-[[ticket]]
-ticket = "KK-WAVE0-S2-REPLACEAT-EMPTY"
-family = "KK-WAVE0-S2"
-construct = "replaceAtBytes of an empty src at an index below 0 or past the length"
-function = "ticketReplaceAtEmpty (replAtDom)"
-prose = "kk:t448-replaceat-empty-off-range's point. The registry decides it, default rest (one value or none, left to each interpretation), which runs to no one end: the strict answer is this ticket, no labelled rule computing a value."
+# No row (KDDEFCITE): KK-WAVE0-S2-REPLACEAT-EMPTY is retired. kk:t448-replaceat-empty-off-range's
+# point is computed under its decided default rest, the application a residual (rule
+# t448-replaceat-empty-rest, replAtDom).
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-MEMSET-EMPTY-VALUE"
