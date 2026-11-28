@@ -1,27 +1,22 @@
 id = "t741-kreflection-unparsekore"
 kind = "text"
 family = "kequal"
-subject = "#unparseKORE(T) (KREFLECTION.printKORE; sort-parametric, function, not total, not impure, of sort String): what K's text states of its value, whose one sentence says it takes a K term and converts it to a string; at terms of several sorts, .K and the empty string among them."
+subject = "#unparseKORE(T) (KREFLECTION.printKORE; sort-parametric, function, not total, not impure, of sort String): whether it has a value at a term, and what K's text states of it, whose one sentence says it takes a K term and converts it to a string; at terms of several sorts, .K and the empty string among them."
+rests_on = ["kk:t405-hook-attribute", "kk:t468-rand-uuid-results"]
 
 [text]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2393 (K 7.1.337)", quote = "  syntax {Sort} String ::= #unparseKORE(Sort) [function, hook(KREFLECTION.printKORE)]" }
 kompile = "not-run"
 
 [ruling]
-status = "settled"
-form = "hook-value"
-hook = ["KREFLECTION.printKORE"]
-statement = "At every term T, of whatever sort the declaration is instantiated at, #unparseKORE(T) has exactly one value, a String, and no sentence of K's text names which string. #unparseKORE(5), #unparseKORE(.K) and #unparseKORE(\"\") are each one string the text does not name. The text states no property of the string beyond that it is one: not that it is a KORE text of T, nor that different terms give different strings."
-points = [
-  { at = "#unparseKORE(5)", value = "unstated" },
-  { at = "#unparseKORE(.K), #unparseKORE(\"\")", value = "unstated, unstated" },
-]
+status = "unsettled"
 reason = '''
-A bare line number is a line of domains.md.
-(1) The declaration. #unparseKORE is declared at every sort Sort of its argument, of sort String, with the attribute function and the hook KREFLECTION.printKORE, and neither total nor impure (2393). function states at most one value (user_manual.md:540-544). total is absent, so the declaration does not state that a value exists (user_manual.md:546-548 gives at least one value to a symbol that carries it, and no sentence says anything of one that does not).
-(2) The sentence. "`#unparseKORE` - Takes a K term and converts it to a string" (2373). It states the operation at a K term and names no term at which it gives nothing or something else: read as stating a value, a String, at every term. The declaration is parametric in its argument's sort and the sentence sets no sort apart, so the entry reads "a K term" as a term of any sort at which the declaration is instantiated: 5 at Int, .K at K, "" at String. With (1), #unparseKORE(T) has exactly one value at every T, a String.
-(3) Which string. No sentence says. The section's opening calls its functions mostly deprecated and largely unsupported, and lists #unparseKORE among the exceptions (2366-2373): it says whether the function may be used, not what it gives. The names #unparseKORE and KREFLECTION.printKORE are no sentences, as returnsUnit's name is none (kk:t524-io-log-string (4)): the word KORE in them states no property of the string. The one sentence that names KORE nearby, of #trace, contrasts logging in surface syntax with logging as KORE (2681-2682) and does not speak of #unparseKORE. So at every T the value is one string the text does not name (kk:t14-total-no-equation's shape, SCHEMA.md 2.2, "A value the text leaves open"): each string is a hypothesis, not a reading, and the point is settled with no reading. Nor does any sentence say that different terms give different strings: "converts" names no such property, and the entry states none.
-(4) The step most open to reversal is (2)'s: the production is not total, and the existence of a value at every term rests on reading 2373 as stating the operation at every K term. Reversed, the text is silent on whether #unparseKORE(T) has a value at all; silence gives no reading, so the entry would stay settled with that existence unstated as well.
+What is stated, under every reading. A bare line number is a line of domains.md.
+(1) The declaration. #unparseKORE is declared at every sort Sort of its argument, of sort String, with the attribute function and the hook KREFLECTION.printKORE, and neither total nor impure (2393). function states at most one value (user_manual.md:540-544). total is absent, so the declaration does not state that a value exists (user_manual.md:546-548 gives at least one value to a symbol that carries it, and no sentence says anything of one that does not). So in each model #unparseKORE(T) is one string or nothing, the same at every occurrence at one T.
+(2) The sentence. "`#unparseKORE` - Takes a K term and converts it to a string" (2373). It says what the operation does at a K term, and sets no sort apart, so "a K term" is read as a term of any sort at which the declaration is instantiated: 5 at Int, .K at K, "" at String. It names no string.
+(3) Which string. No sentence says. The section's opening calls its functions mostly deprecated and largely unsupported, and lists #unparseKORE among the exceptions (2366-2373): it says whether the function may be used, not what it gives. The names #unparseKORE and KREFLECTION.printKORE are no sentences, as returnsUnit's name is none (kk:t524-io-log-string (4)): the word KORE in them states no property of the string. The one sentence that names KORE nearby, of #trace, contrasts logging in surface syntax with logging as KORE (2681-2682) and does not speak of #unparseKORE. So no string is named at any T: each string is a hypothesis, not a reading. Nor does any sentence say that different terms give different strings: "converts" names no such property.
+What the text does not determine.
+(4) So at every term #unparseKORE is an application of a function, not total, at which no sentence states a value, a hooked symbol whose hook states no value (kk:t405-hook-attribute A gives a hook only what K's text states of it): a value or none at each application. That is kk:t468-rand-uuid-results's point, which it rules for randInt, srandInt and newUUID (its (5)); here it is the same point at a further hook, not one of its own, and is decided with t468's. Its readings are taken over: closure-none, no value at any term; any-member, one string at each term, the same at every occurrence, unnamed (2373, read as stating that the operation gives a string at every K term, is a candidate for it); rest, either per interpretation. Under none of them is a string named.
 (5) The entry has no [ruling.kore]. Read: domains.md 2362-2396 (the Meta operations section).'''
 
 [[ruling.basis]]
@@ -60,3 +55,31 @@ source = "domains"
 locator = "k-distribution/include/kframework/builtin/domains.md:2681-2682 (K 7.1.337)"
 quote = '''Terms can also be logged to standard error in _surface syntax_, rather than as
 KORE using `#trace`.'''
+
+[[reading]]
+name = "closure-none"
+statement = "#unparseKORE has no value at any term, as kk:t468-rand-uuid-results's closure-none takes of randInt, srandInt and newUUID."
+answer = "#unparseKORE(5), #unparseKORE(.K) and #unparseKORE(\"\") denote nothing."
+consequence = "A rule whose right side applies #unparseKORE gives no successor there."
+value = "none"
+
+[[reading]]
+name = "any-member"
+statement = "#unparseKORE(T) has one String at each term T, the same at every occurrence, which the text does not name."
+answer = "#unparseKORE(5), #unparseKORE(.K) and #unparseKORE(\"\") are each some string, none named; whether two of them are equal is not stated."
+consequence = "A rule whose right side applies #unparseKORE has a successor holding a string the text does not determine."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation #unparseKORE(T) has no value or one String at each T, the same at every occurrence, as that interpretation gives."
+answer = "#unparseKORE(5) is, per interpretation, nothing or one string; and so at .K and at \"\"."
+consequence = "Only what holds under closure-none and every choice of any-member is a consequence of the text: no string is ever named."
+value = "some-or-none"
+
+[[note]]
+implementation = "kcore"
+text = "This entry's point is kk:t468-rand-uuid-results's at a further hook, so it is decided by t468's registry row, random-and-uuid-results, and adds no row of its own. printKORE is not impure and depends on no world; that row's class is to be the hooks that are not total, with no stated value and no one-value fact."
+
+[rules]
+hook = ["KREFLECTION.printKORE"]

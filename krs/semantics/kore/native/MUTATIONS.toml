@@ -340,6 +340,18 @@ misunderstanding = "a configuration to which no rule applies steps to itself, so
   find = "=> explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>"
   replace = "=> stepped(Cx, Rs, Sg, T, ListItem(T), Q, Seen, Fs, FL) ... </k>"
 
+[[mutation]]
+id = "t105-symbolic-rule-not-at-ground-taken"
+misunderstanding = "a rewrite axiom carrying symbolic{}() applies only where its arguments are symbolic, as the manual says of a simplification rule (user_manual.md:1464-1475), so at a ground term it never applies; every term kore.k's step reaches is ground, so the axiom is dropped (against kk:t105-concrete-rule, settled: the attribute gives no sentence of its own on a rewrite rule, which states what it states without it, and a(b) steps to b with symbolic, its [ruling] and reasons (1)-(3); the manual's account is of a simplification rule's matching only). The edit drops a rewrite axiom of the configuration's sort that carries symbolic{}() from the rules the step reads. native/controls/c903-cases3-t105-symbolic-rule kills it (a(c(b)) steps by a(X) => X [symbolic] to c(b) and then to b, the one final b; taken, the a-rule never applies and a(c(b)) is final)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t02-sort-same]: rulesAt(ListItem(heldRule(_, S:KoreSort, L:KorePattern, R:KorePattern, As)) Hs, T:KoreSort)
+    => ListItem(nrule(numOf(As), L, R)) rulesAt(Hs, T)
+    requires S ==K T'''
+  replace = '''rule [t02-sort-same]: rulesAt(ListItem(heldRule(_, S:KoreSort, L:KorePattern, R:KorePattern, As)) Hs, T:KoreSort)
+    => ListItem(nrule(numOf(As), L, R)) rulesAt(Hs, T)
+    requires S ==K T andBool notBool hasNamed(As, #token("symbolic", "KoreId"))'''
+
 # --- t410's decided default (KDEFAULTS, KD-PRIO; k-rust-a8's ruling of 2026-11-27) ---------------
 #
 # kore.k computes the registry's default in every run (kore.k section 2, ruleNum), so a mutation of
@@ -768,6 +780,14 @@ misunderstanding = "minInt and maxInt are read as 64-bit signed operations, thei
   replace = '''rule hookValue("INT.max", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(((maxInt(X, Y) +Int 9223372036854775808) modInt 18446744073709551616) -Int 9223372036854775808)'''
 
 [[mutation]]
+id = "t721-sign-from-first-byte-taken"
+misunderstanding = "Under Signed, Bytes2Int takes the top bit from the byte at index 0 whatever the byte order, the order weighing the bytes but not choosing the sign byte, so Bytes2Int(<80 00>, LE, Signed) is 128 - 65536 = -65408 (against kk:t721-bytes2int-nonempty, settled: the top bit is the high bit of the most significant byte, the last with LE and the first with BE, so the byte order decides the sign as well as the magnitude, and Bytes2Int(<80 00>, LE, Signed) = 128, its reason (5)). The two readings agree under BE and under Unsigned. native/controls/c873-cases2-t721-bytes2int-nonempty kills it (its fourth argument b2i(i2b(2, 32768, BE), LE, Sg) is 128; taken, -65408)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule b2iVal(B, E, G) => hInt(Bytes2Int(B, endOf(E), signOf(G)))'''
+  replace = '''rule b2iVal(B, E, G) => hInt(#if G ==String "signedBytes" andBool B[0] >=Int 128 #then Bytes2Int(B, endOf(E), Unsigned) -Int (1 <<Int (8 *Int lengthBytes(B))) #else Bytes2Int(B, endOf(E), #if G ==String "signedBytes" #then Unsigned #else signOf(G) #fi) #fi)'''
+
+[[mutation]]
 id = "hook-in-equation-unread"
 misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its literal's value, only at the start and in a rewrite rule's right side or requires, so a hook or a \\dv in an equation's premise or right side answers KK-EQ-S1 (kore.k before INTB2; against kk:t405-hook-attribute (A) and (D) with [ruling.kore] (3): a production declared with hook(H) is H's operation and a literal of a domain one element, sentences of the theory that name no place in the text). The three edits restore the place test at the application (t405-hook-anywhere), at the \\dv (t405-dv-anywhere) and at KEQUAL.ite's instance (evParam's iteAt rule, KEQSLICE). native/controls/c600-intb2-hook-in-equation kills it: f's equations hold gt(X, 0) = true and gt(X, 0) = false in their premises and plus(X, 1) and 0 in their right sides, and go => c(f(2), f(-1)) ends {c(3, 0)}; taken, KK-EQ-S1. native/controls/c730-keqite-in-equation kills it through the ite edit alone: f(C, X, Y) = ite{N}(C, X, Y) holds no literal and no other hook, and go => c(f(true, 1, 2), f(false, 1, 2)) ends {c(1, 2)}; taken, KK-EQ-S1"
   [[mutation.edit]]
@@ -901,6 +921,14 @@ misunderstanding = "An evidence mutant of kk:t35-set-concat-overlap, no reading 
   find = "rule crossed(collSet, kSame, _, _) => decNone"
   replace = "rule crossed(collSet, kSame, L1, L2) => decItems(L1 L2)"
 
+[[mutation]]
+id = "t34-list-repeat-no-value-taken"
+misunderstanding = "a List's concatenation is read as a Set's: where its operands have an item in common it has no value, as SET.concat has none (against kk:t34-collection-values, settled: a List value is a sequence in which an item may occur more than once, and _List_ has a value at every two lists, its reason (3), domains.md:919 and 930). The edit crosses the items of a List's operands as a Set's are crossed (crossed at collSet), so a repeated item gives no value. native/controls/c900-cases3-t34-list-order kills it (cat(cat(el(a), el(b)), el(a)) and its right-nested spelling are the sequence a, b, a, one of the four finals; taken, both right sides have no value, and the end has three finals)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule concatDec(_, collList, decItems(L1), decItems(L2)) => decItems(L1 L2)"
+  replace = "rule concatDec(Fa, collList, decItems(L1), decItems(L2)) => crossed(collSet, crossAll(Fa, keysOf(collSet, L1), keysOf(collSet, L2)), L1, L2)"
+
 # --- order: the canonical order of comm collections in ends (D1-SORT) ----------------------------
 
 [[mutation]]
@@ -910,6 +938,14 @@ misunderstanding = "a Set's or a Map's operands in an end are listed in the reve
   file = "kore.k"
   find = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(P, Q))'''
   replace = '''rule opsInsert(P:KorePattern, ListItem(Q:KorePattern) L) => opsInsertBy(P, Q, L, patOrder(Q, P))'''
+
+[[mutation]]
+id = "t34-list-ordered-as-set-taken"
+misunderstanding = "a List's items in an end are listed in ../SCHEMA.md 2.3's order of a Set's or a Map's operands, as though the order of a List's items were no part of its value (against kk:t34-collection-values, settled: a List value is a sequence in which the order counts, ListItem(1) ListItem(2) and ListItem(2) ListItem(1) being two lists, its [ruling] and reason (3), domains.md:919; SCHEMA 2.3's normal form keeps a List's written order). The edit reads LIST.concat as a commuting concatenation in the end writer (nfKindAt). native/controls/c900-cases3-t34-list-order kills it (the finals r(b, a) and r(a, b) are two, and r(a, b, a) keeps its order; taken, b, a is written a, b and meets the other final, and a, b, a is written a, a, b, so the end has three finals and one of another spelling)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule nfKindAt(true, H, Sy, At, R:KoreSort) => nfKindIf(nfSort(Sy, At, R, "LIST.List", 1), nfSeq("LIST.unit", R)) requires H ==String "LIST.concat"'''
+  replace = '''rule nfKindAt(true, H, Sy, At, R:KoreSort) => nfKindIf(nfSort(Sy, At, R, "LIST.List", 1), nfComm("LIST.unit", R)) requires H ==String "LIST.concat"'''
 
 [[mutation]]
 id = "ends-compared-before-order"

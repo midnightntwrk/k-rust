@@ -285,7 +285,11 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// Those of 8f8ad57c5 are the match arms (`MAP.keys_list`, `MAP.values`, `SET.set2list`,
 /// `MAP.choice`, `SET.choice`, `STRING.base2string`, `SUBSTITUTION.substOne`, `IO.read`), the six
 /// Float operations `float::mixed_destination` reads (`BinaryOperation::of`), `FLOAT.sign`
-/// (`float::nan_sign`) and `FLOAT.min`/`FLOAT.max` (`float::signed_zeros`, already among the six).
+/// (`float::nan_sign`, until rel22) and `FLOAT.min`/`FLOAT.max` (`float::signed_zeros`, already
+/// among the six). k-rust rel22 removed `FLOAT.sign`: `signFloat` of a NaN is the decided registry
+/// point `nan-literal-identity` (row float-nan-literal-identity, `one-positive-nan`), which a
+/// default-mode run takes and records on the leaf, so no value of it is a class, and it is on
+/// none of kink's lists (a run is judged by its own readings).
 /// Pinned against the k-rust source, and the source text of those functions by digest, by the
 /// kink-native test `implementation_chosen_hooks_are_k_rusts`.
 ///
@@ -334,7 +338,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "FLOAT.div",
     "FLOAT.min",
     "FLOAT.max",
-    "FLOAT.sign",
 ];
 
 /// The hooks whose value k-rust's prelude text (`k-rust/builtin/domains.md` at 501f18b9) leaves
@@ -799,7 +802,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "FLOAT.div",
     "FLOAT.min",
     "FLOAT.max",
-    "FLOAT.sign",
     "STRING.float2string",
     "STRING.floatFormat",
     "STRING.category",

@@ -334,6 +334,8 @@ strict = false
 "kk:t736-rangemap-keys-size#rest" = { status = "uncovered", waits_on = "COLLSLICE" }
 "kk:t764-array-sort#maps" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t764-array-sort#representations" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t766-token-sort-only-tokens#inhabited-includes-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
+"kk:t766-token-sort-only-tokens#only-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t538-bytes-mint-signedness#signed" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t538-bytes-mint-signedness#unsigned" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t541-decodebytes-ill-formed#maximal-subparts" = { status = "uncovered", waits_on = "BYTESSLICE" }

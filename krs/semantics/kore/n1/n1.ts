@@ -29,9 +29,9 @@
 //     each entry.toml's claims (below).
 //
 // Two ties (README.md, "Ties"). A row is ruled by an entry that names it: [rules].hook, .grammar,
-// .attribute or .sort, or [ruling].hook, each a list of strings spelled as the row's key is
-// (../SCHEMA.md, "What an entry rules"), joined by whole-value equality; or a ROWS.toml `entries`
-// hand tie. Only a ruled tie covers a row. A row is exercised by an entry whose own text holds
+// .validity, .attribute or .sort, or [ruling].hook, each a list of strings spelled as the row's key
+// is (../SCHEMA.md, "What an entry rules"), joined by whole-value equality; ROWS.toml holds no tie.
+// Only a ruled tie covers a row. A row is exercised by an entry whose own text holds
 // the construct (a computed fact below); that moves no coverage, and checks the claims: a claim
 // an entry with a text does not exercise is listed. Of entry.toml only those string lists are
 // read: no prose, no K and no KORE field.
@@ -208,7 +208,7 @@ function keyCounts(p: Parsed): Map<string, number> {
 
 type HandRow = {
   id: string; group: string; family: string; construct: string; locator: string; name?: string
-  tags?: string[]; kinds?: string[]; structure?: string; conditions?: string[]; entries?: string[]; state?: string
+  tags?: string[]; kinds?: string[]; structure?: string; conditions?: string[]; state?: string
 }
 type HandRows = {
   row: HandRow[]
@@ -216,8 +216,8 @@ type HandRows = {
   world: { locator: string; hooks: string[] }
 }
 
-/** What an entry claims to rule: [rules]'s four lists, with [ruling].hook joined to `hook`. */
-const CLAIM_FIELDS = ['hook', 'grammar', 'attribute', 'sort'] as const
+/** What an entry claims to rule: [rules]'s five lists, with [ruling].hook joined to `hook`. */
+const CLAIM_FIELDS = ['hook', 'grammar', 'validity', 'attribute', 'sort'] as const
 type ClaimField = typeof CLAIM_FIELDS[number]
 type Claims = Record<ClaimField, Set<string>>
 
@@ -405,22 +405,24 @@ function generate(b: Native): Obj {
   // The rows: hand rows, then one attribute-key row per key seen anywhere.
   const hand = readToml<HandRows>(join(HERE, 'ROWS.toml'))
   const handIds = new Set<string>()
+  // A row's keys (ROWS.toml's header). A row holds no tie: an entry's [rules] is the only one.
+  const ROW_KEYS = new Set(['id', 'group', 'family', 'construct', 'locator', 'name', 'tags', 'kinds', 'structure', 'conditions', 'state'])
   for (const r of hand.row) {
     if (handIds.has(r.id)) throw new Error(`ROWS.toml: two rows ${r.id}`)
     handIds.add(r.id)
+    for (const k of Object.keys(r)) if (!ROW_KEYS.has(k)) throw new Error(`ROWS.toml row ${r.id}: unknown key ${k}`)
   }
-  const entryIds = new Set(entries.map(e => e.id))
-  for (const r of hand.row) for (const id of r.entries ?? []) {
-    if (!entryIds.has(id)) throw new Error(`ROWS.toml row ${r.id}: hand tie ${id} names no entry`)
-  }
-  const grammarNames = new Map<string, string>()
+  // A grammar or validity row's name, unique within its group, is the value [rules].grammar or
+  // [rules].validity names it by.
+  const rowNames = { grammar: new Map<string, string>(), validity: new Map<string, string>() }
   for (const r of hand.row) {
-    if (r.group !== 'grammar') continue
-    if (r.name === undefined) throw new Error(`ROWS.toml grammar row ${r.id}: no name`)
-    if (grammarNames.has(r.name)) throw new Error(`ROWS.toml: two grammar rows named ${r.name}`)
-    grammarNames.set(r.name, r.id)
+    if (r.group !== 'grammar' && r.group !== 'validity') throw new Error(`ROWS.toml row ${r.id}: group ${r.group}`)
+    const names = rowNames[r.group]
+    if (r.name === undefined) throw new Error(`ROWS.toml ${r.group} row ${r.id}: no name`)
+    if (names.has(r.name)) throw new Error(`ROWS.toml: two ${r.group} rows named ${r.name}`)
+    names.set(r.name, r.id)
   }
-  // Exercised: the entry's own text holds the construct. Ruled: the entry names it, or a hand tie.
+  // Exercised: the entry's own text holds the construct. Ruled: the entry names it.
   const exercisedOf = (r: HandRow, e: Entry): boolean => {
     const f = e.facts
     if (!f) return false
@@ -428,16 +430,13 @@ function generate(b: Native): Obj {
       || (r.structure !== undefined && f.structure.has(r.structure))
       || (r.conditions !== undefined && f.validity !== null && r.conditions.includes(f.validity))
   }
-  const ruledOf = (r: HandRow, e: Entry): string | null => {
-    if (r.name !== undefined && e.claims.grammar.has(r.name)) return 'claim'
-    if (r.entries?.includes(e.id)) return 'hand'
-    return null
-  }
+  const ruledOf = (r: HandRow, e: Entry): string | null =>
+    r.name !== undefined && e.claims[r.group as 'grammar' | 'validity'].has(r.name) ? 'claim' : null
   const decode = (k: string) => {
     try { return b.decodeKoreLabelNative(k) } catch { return null }
   }
 
-  // A row's `entries` are the entries that rule it (`byTie` counts them by claim or hand tie), and
+  // A row's `entries` are the entries that rule it (`byTie` counts them by kind of tie), and
   // its `exercisedBy` the entries whose own text holds it. Only `entries` covers the row.
   type Ledger = { id: string; group: string; family: string; construct: string; locator: string; entries: string[]; byTie: Record<string, number>; exercisedBy: string[]; detail?: Obj; cases: number; texts: number; state: string; done: Obj }
   const ledger: Ledger[] = []
@@ -577,7 +576,7 @@ function generate(b: Native): Obj {
   // The claims: each claimed name's row, or none (listed), and whether the entry exercises it.
   const rowOfClaim = (f: ClaimField, n: string): string | null => {
     if (f === 'hook') return declarationsOf.has(n) ? `h:${n}` : null
-    if (f === 'grammar') return grammarNames.get(n) ?? null
+    if (f === 'grammar' || f === 'validity') return rowNames[f].get(n) ?? null
     if (f === 'attribute') return seen.has(n) ? `a:${n}` : null
     return sortNames.has(n) ? `d:${n}` : null
   }
