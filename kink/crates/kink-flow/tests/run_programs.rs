@@ -337,18 +337,28 @@ mod kink_tier {
         let selected_lock = selected.join("kink.lock");
         fs::copy(&lock, &selected_lock).unwrap();
         let lock_before = fs::read(&selected_lock).unwrap();
+        // `sub` named, `add` from a summary whose only open program it is; two jobs at once.
+        let summary_path = selected.join("summary.json");
+        let mut only_add = summary();
+        only_add["differences"]["unexplained"] = json!([]);
+        write_json(&summary_path, &only_add);
         let document = run(
             &selected,
             RunOptions {
                 lock: Some(selected_lock.clone()),
-                programs: vec!["sub".to_owned(), "add".to_owned()],
+                programs: vec!["sub".to_owned()],
+                programs_from: Some(summary_path.clone()),
+                jobs: std::num::NonZeroUsize::new(2),
                 ..RunOptions::default()
             },
         );
         assert_eq!(
             document[PROGRAMS_SELECTED],
-            json!({"programs": ["add", "sub"], "from": null})
+            json!({"programs": ["add", "sub"], "from": summary_path.display().to_string()})
         );
+        // The verdicts rendering takes the new status.
+        let rendered = kink_flow::verdicts::verdicts(&document).unwrap();
+        assert!(rendered.contains(NOT_KILLED_ON_SELECTION), "{rendered}");
         assert_eq!(document["poll_floor"], full["poll_floor"]);
         assert_eq!(
             document["outcome_cache"]["context_sha256"],

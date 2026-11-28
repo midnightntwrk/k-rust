@@ -149,10 +149,14 @@ pub(crate) fn run_session(
                 .flatten()
                 .filter(|row| row["status"] == NOT_KILLED_ON_SELECTION)
                 .count();
-            if let Some(counts) = document["counts"].as_object_mut() {
+            if let Some(counts) = document.get_mut("counts").and_then(Value::as_object_mut) {
                 counts.insert(NOT_KILLED_ON_SELECTION.to_owned(), json!(unkilled));
             }
-            if let Some(programs) = document["matrix"]["programs"].as_array_mut() {
+            if let Some(programs) = document
+                .get_mut("matrix")
+                .and_then(|matrix| matrix.get_mut("programs"))
+                .and_then(Value::as_array_mut)
+            {
                 programs.retain(|program| {
                     selected["programs"]
                         .as_array()
