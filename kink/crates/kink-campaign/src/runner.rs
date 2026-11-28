@@ -2687,8 +2687,11 @@ fn prepare_call(
         .iter()
         .map(|test| ManifestTest {
             test_id: test.id.clone(),
-            // The observation slot comes after the end slots.
-            slot_count: test.oracles.len() + usize::from(!options.run.observe.is_none()),
+            // The observation slot comes after the end slots, and the determinacy slot after
+            // every other ([`RunOptions::determinacy`]).
+            slot_count: test.oracles.len()
+                + usize::from(!options.run.observe.is_none())
+                + usize::from(options.run.determinacy),
         })
         .collect::<Vec<_>>();
     check_manifest(&manifest)?;

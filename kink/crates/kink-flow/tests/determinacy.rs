@@ -194,8 +194,22 @@ fn a_mutant_that_reaches_an_open_value_is_killed_by_the_determinacy_slot() {
             .zip(row(&warm, id)["executed"].as_array().unwrap())
         {
             assert_eq!(warm["cached"], true, "{id}: {warm:#}");
-            assert_eq!(warm["slots"], cold["slots"], "{id}: {warm:#}");
             assert_eq!(warm["outcome"], cold["outcome"], "{id}: {warm:#}");
+            // An end slot's sides come from the record's difference on a cached entry; every
+            // slot's outcome, and the determinacy slot whole, are the live entry's.
+            let outcomes = |entry: &Value| {
+                entry["slots"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(name, slot)| (name.clone(), slot["outcome"].clone()))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(outcomes(warm), outcomes(cold), "{id}: {warm:#}");
+            assert_eq!(
+                warm["slots"]["determinacy"], cold["slots"]["determinacy"],
+                "{id}: {warm:#}"
+            );
         }
     }
 }

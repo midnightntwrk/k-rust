@@ -3034,7 +3034,12 @@ mod tests {
         );
         assert_eq!(
             slot_names(ends, true, true),
-            ["exit-stop", "whole-term", OBSERVATION_SLOT, DETERMINACY_SLOT]
+            [
+                "exit-stop",
+                "whole-term",
+                OBSERVATION_SLOT,
+                DETERMINACY_SLOT
+            ]
         );
         let unknown = OracleOutcome::Unknown;
         let distinguish = OracleOutcome::Distinguish;
