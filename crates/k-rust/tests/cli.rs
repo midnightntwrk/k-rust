@@ -16241,8 +16241,9 @@ endmodule
         ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
         ("rfind-direction", "at-or-before"),
-        ("find-negative-index", "from-start"),
-        ("rfind-below-zero", "bound-at-or-before"),
+        // krust's two picks, which the report marks as such.
+        ("find-negative-index", "from-start (krust pick)"),
+        ("rfind-below-zero", "bound-at-or-before (krust pick)"),
     ] {
         assert!(
             readings.contains(&format!("{parameter}={reading}")),
