@@ -1086,6 +1086,18 @@ fn apply_rule_phases(
             },
         )));
     }
+    // A variable bound to a pattern denotes one element of it: an instance that uses it twice,
+    // or in a predicate, is the instance with the pattern written in its place only where the
+    // pattern denotes at most one element (`matching::instance_missing_one_value`). Where that
+    // is not known, whether the rule applies, and to what, is withheld, naming the fact.
+    if let Some(fact) = crate::matching::instance_missing_one_value(context.rule, &substitution) {
+        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+            IndeterminateReason::UnstatedFact {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                fact,
+            },
+        )));
+    }
     let (substitution, conditions) = configuration_bindings(
         context,
         substitution,

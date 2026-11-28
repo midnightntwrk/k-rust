@@ -85,6 +85,8 @@ mod rule_order;
 mod search;
 #[path = "backend/set_aside_equations.rs"]
 mod set_aside_equations;
+#[path = "backend/shared_bindings.rs"]
+mod shared_bindings;
 #[path = "backend/simplify.rs"]
 mod simplify;
 #[path = "backend/smt_unknowns.rs"]
