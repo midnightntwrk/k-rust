@@ -1175,7 +1175,10 @@ fn builtin_files_leave_these_hook_values_open() {
 /// Every hook k-rust 501f18b9's builtin dispatch evaluates: each hook literal written before a
 /// match arm's `=>` or `|` in k-rust-backend `src/builtin.rs` and `src/builtin/**/*.rs`, and
 /// (hook-modules HM-13) each name its default hook table serves, `hook_table::default_table_names`.
-const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
+/// k-rust `83dd8e9b0b` added the seven `BYTES` MInt variants (`getMInt` .. `updateMInt`), which
+/// `domains.md` documents and which answer through their Int operations' code, so their open
+/// points are the Int variants' and t538's `bytes-mint-argument-signedness`, judged per run.
+const K_RUST_EVALUATED_HOOKS: [&str; 204] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1192,15 +1195,22 @@ const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
     "BYTES.empty",
     "BYTES.encodeBytes",
     "BYTES.get",
+    "BYTES.getMInt",
     "BYTES.int2bytes",
     "BYTES.length",
+    "BYTES.lengthMInt",
     "BYTES.padLeft",
+    "BYTES.padLeftMInt",
     "BYTES.padRight",
+    "BYTES.padRightMInt",
     "BYTES.replaceAt",
+    "BYTES.replaceAtMInt",
     "BYTES.reverse",
     "BYTES.string2bytes",
     "BYTES.substr",
+    "BYTES.substrMInt",
     "BYTES.update",
+    "BYTES.updateMInt",
     "FLOAT.abs",
     "FLOAT.add",
     "FLOAT.ceil",
