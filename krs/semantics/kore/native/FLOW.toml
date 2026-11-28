@@ -486,3 +486,15 @@ subjects = ["reference-k-kore-k", "reference-k-direct"]
 name = "l3-agrees-with-l1"
 projection = "answer"
 subjects = ["reference-k-kore-k", "krust-direct"]
+
+# The LLVM leg against Haskell run directly (owner's decision, a8 2026-11-29: LLVM's answers are
+# cross-checked against Haskell): the LLVM backend and the reference Haskell backend, each run
+# directly on a case's text, give one answer cell. As the checks above, a leg that gives no value
+# of the projection stands beside the classes and splits nothing. A split on a text that leaves
+# constructor facts unstated is read as llvm-direct's hypothesis (every non-function symbol is a
+# free constructor), not as a defect of kore.k. The check also makes llvm-direct's requests ones a
+# compare of the whole flow makes, so `compare --fill --only llvm-direct` takes it.
+[[check]]
+name = "llvm-agrees-with-l2"
+projection = "answer"
+subjects = ["reference-k-direct", "llvm-direct"]
