@@ -35,7 +35,7 @@ An independently written sentence can still settle a call in a particular text.
 | `stringSubstr` | Outside 0 ≤ start ≤ end ≤ length, or an empty range strictly inside the string. | The four `substr-*` rows specify the empty result or the characters in range. |
 | `stringFind`, `stringFindChar` | Start outside [0,length], with a nonempty character set in find-char. | See `find-negative-index` and the endpoint choice in `search-at-length`. |
 | `stringRfind`, `stringRfindChar` | Start outside [0,length], or disagreement between the two search directions. An empty character set gives −1. | `rfind-direction#at-or-before`, `rfind-below-zero` and `search-at-length` cover their respective points. |
-| `string2Int`, `string2Base`, `string2Bool` | Failure to parse signed decimal, failure to parse signed digits in a radix from 2 through 36 (including invalid radix), or a spelling other than “true” and “false”, respectively. | No row |
+| `string2Bool` | A spelling other than “true” and “false”. | No row |
 | `stringCountAll`, `stringReplaceAll` | Empty needle at a total declaration. | `count-empty-needle#rest` and `search-at-length#rest` share an endpoint choice. `quantifiedRestGraphs` supplies the corresponding graph. |
 | `bytesMemset` | Count ≥ 1, end = start + count is not a valid index, and the run leaves the buffer. A run contained in the buffer can end at its length. | `memset-bounds#no-value` |
 | `bytesMemset` | An otherwise valid run of length ≥ 1 and byte value outside [−128,127]. | `memset-value-range#letter` |
