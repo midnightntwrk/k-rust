@@ -21,8 +21,12 @@ The signatures. L is LIST.List's domain by its sort hook and its element symbol 
 (SortKItem{}), so cat, el and nil are the concatenation, element and unit of L (t405 [ruling.kore]
 (2)), and L's values are the finite sequences of elements of SortKItem{} (t34 [ruling.kore] (2) and
 (3)). The attribute keys name the unit, element and concatenation that the hooks already make them;
-t34's meaning reaches the text by the hook attributes (t34 [ruling.kore] (1)), and the keys state no
-value the hooks do not.
+t34's meaning reaches the text by the hook attributes (t34 [ruling.kore] (1)). One key adds a
+sentence: cat, a hooked-symbol at (L, L) : L, carries exactly one unit{}(nil{}()), nil of no argument
+and result L, so the theory holds the unit laws cat(K, nil) = K and cat(nil, K) = K
+(kk:t100-ctor-unit [ruling.kore] (2)). Those are t34 [ruling.kore] (2)(b)'s first two sentences at L,
+so they state no value the hooks do not, and no axiom of the text is of t100 (4)'s erratum form (no
+apart or no-confusion axiom applies cat).
 The values, by t34 reason (3): a List value is a sequence, in which the order counts and an item may
 repeat; _List_ is defined at every two lists, associative, with .List its unit. a and b each denote
 one element and are apart. So cat(el(b), el(a)) is the sequence b, a and cat(el(a), el(b)) the
