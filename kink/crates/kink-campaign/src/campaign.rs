@@ -347,7 +347,7 @@ pub enum TestRun {
 
 impl TestRun {
     /// Whether any slot distinguished the mutant, which kills it.
-    pub(crate) fn kills(&self) -> bool {
+    pub fn kills(&self) -> bool {
         matches!(self, Self::Compared(outcomes) if outcomes.contains(&OracleOutcome::Distinguish))
     }
 }

@@ -41,7 +41,11 @@ use k_rust::{
         CompilationBackend, CompileOptions, ConfigurationAssembler, ProgramGrammar,
         compile_loaded_definition,
     },
-    kore::{ast::Pattern, parser::parse_pattern, printer::Printer},
+    kore::{
+        ast::{Pattern, Sentence as KoreSentence},
+        parser::{parse_definition, parse_pattern},
+        printer::Printer,
+    },
     outer::{LoadOptions, LoadedDefinition, ResolvedSource, load_with_options},
 };
 
@@ -347,27 +351,30 @@ fn run_a_of_one(source: &str) -> KoreExecutionResult {
 
 /// `source` compiled for the Rust backend and run from the program `a(1)` at `Cmd`, in `mode`.
 fn run_a_of_one_in(source: &str, mode: ReadingModeArg) -> KoreExecutionResult {
-    let loaded = load("t112.k", source, T112_MODULE);
+    run_program_in(source, T112_MODULE, "a(1)", mode)
+}
+
+/// `source`'s module `module` compiled for the Rust backend, the compiled KORE text beside the
+/// run from `program` at `Cmd`, in `mode`.
+fn compile_and_run(
+    source: &str,
+    module: &str,
+    program: &str,
+    mode: ReadingModeArg,
+) -> (String, KoreExecutionResult) {
+    let loaded = load("frontend.k", source, module);
     let artifacts = compile_loaded_definition(&loaded, CompileOptions::default())
         .unwrap_or_else(|error| panic!("krust compiles the text: {error:?}"));
     let frontend = loaded.into_definition();
     let grammar = ProgramGrammar::new(&frontend).expect("the program grammar");
-    let mut assembler = ConfigurationAssembler::new(
-        &grammar,
-        T112_MODULE,
-        T112_MODULE,
-        &artifacts.configuration_variables,
-    );
+    let mut assembler =
+        ConfigurationAssembler::new(&grammar, module, module, &artifacts.configuration_variables);
     assembler
-        .program(&Sort::new("Cmd"), "a(1)")
-        .expect("a(1) parses");
+        .program(&Sort::new("Cmd"), program)
+        .unwrap_or_else(|error| panic!("{program} parses: {error:?}"));
     let start = assembler.finish().expect("the initial configuration");
-    let mut backend = Backend::new(
-        &artifacts.definition_kore,
-        T112_MODULE,
-        BackendOptions::DEFAULT,
-    )
-    .expect("the backend loads krust's KORE");
+    let mut backend = Backend::new(&artifacts.definition_kore, module, BackendOptions::DEFAULT)
+        .expect("the backend loads krust's KORE");
     // The constructor start krun runs from (`KompiledStart::admit`), which compares no keys of
     // the configuration map and so reads no hookless-token-literal: the leaf's readings are the
     // rules' alone.
@@ -377,12 +384,24 @@ fn run_a_of_one_in(source: &str, mode: ReadingModeArg) -> KoreExecutionResult {
     let initial = start
         .admit(&definition, mode.into())
         .expect("the constructor start");
-    backend
+    let result = backend
         .execute_kore(ExecuteRequest {
             reading_mode: mode,
             ..ExecuteRequest::new(initial.pattern)
         })
-        .expect("the run")
+        .expect("the run");
+    (artifacts.definition_kore, result)
+}
+
+/// `source`'s module `module` compiled for the Rust backend and run from `program` at `Cmd`, in
+/// `mode`.
+fn run_program_in(
+    source: &str,
+    module: &str,
+    program: &str,
+    mode: ReadingModeArg,
+) -> KoreExecutionResult {
+    compile_and_run(source, module, program, mode).1
 }
 
 /// The run's one leaf, printed, and its readings as `parameter#reading`.
@@ -455,4 +474,103 @@ fn a_definition_kompile_rejects_is_read_as_written() {
     let (state, readings) = leaf(&run_a_of_one(first_rule_alone));
     assert!(state.contains(b_of_one), "{state}");
     assert_eq!(readings, Vec::<String>::new(), "{state}");
+}
+
+/// A function's equations, `f(5) => 5` of 50 and `f(X) => 0` marked `[owise, priority(40)]`,
+/// run from `go(5)`, which steps to `out(f(5), f(-5))`.
+const OWISE_PRIO40_TEXT: &str = "module OWISE-PRIO40\n  imports INT\n  syntax Int ::= f(Int) \
+                                 [function, symbol(f)]\n  syntax Cmd ::= go(Int) [symbol(go)] | \
+                                 out(Int, Int) [symbol(out)]\n  configuration <k> $PGM:Cmd \
+                                 </k>\n  rule f(5) => 5 [priority(50)]\n  rule f(X) => 0 [owise, \
+                                 priority(40)]\n  rule <k> go(X) => out(f(X), f(0 -Int X)) \
+                                 </k>\nendmodule\n";
+
+/// `Lblout{}(left, right)` at two integers, printed as a leaf is.
+fn out_of(left: i64, right: i64) -> String {
+    let pattern = parse_pattern(&format!(
+        r#"Lblout{{}}(\dv{{SortInt{{}}}}("{left}"), \dv{{SortInt{{}}}}("{right}"))"#
+    ))
+    .expect("the pattern parses");
+    Printer::compact().print_pattern(&pattern)
+}
+
+/// krust's frontend compiles a function rule marked both `owise` and `priority(40)`
+/// (`kk:t212-eq-owise-prio40`'s marks), and its equation reaches the backend's
+/// equation-owise-beside-priority (`kk:t425-eq-owise-beside-another-priority`) as krust writes
+/// it: the axiom carries both marks, and its premise states what `owise` states whatever the
+/// number, that no other equation of `f` applies, so it negates the equation of 50. Under that
+/// premise the two equations never both apply, the readings give one theory, and the run gives
+/// `f(5) = 5` and `f(-5) = 0` in the default and strict modes with no reading, as KRS's
+/// `krs/semantics/kore/cases/c59-eq-owise-prio40` does on its KORE.
+#[test]
+fn a_function_rule_marked_owise_and_priority_compiles_and_runs_as_its_premise_states() {
+    let text = OWISE_PRIO40_TEXT;
+    let (kore, _) = compile_and_run(text, "OWISE-PRIO40", "go(5)", ReadingModeArg::Default);
+    let definition = parse_definition(&kore).expect("krust's KORE parses");
+    let printer = Printer::compact();
+    // The `owise` equation axioms of `f` (the generated sort predicates have their own).
+    let owise_axioms = definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            KoreSentence::Axiom {
+                pattern,
+                attributes,
+                ..
+            } => {
+                let Pattern::Implies { left, right, .. } = pattern.as_ref() else {
+                    return None;
+                };
+                let Pattern::Equals { left: head, .. } = right.as_ref() else {
+                    return None;
+                };
+                if !matches!(head.as_ref(), Pattern::Application { symbol, .. } if symbol.name == "Lblf")
+                {
+                    return None;
+                }
+                let attributes = attributes
+                    .0
+                    .iter()
+                    .map(|attribute| printer.print_pattern(attribute))
+                    .collect::<Vec<_>>();
+                attributes
+                    .iter()
+                    .any(|attribute| attribute == "owise{}()")
+                    .then_some((left, attributes))
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    let [(left, attributes)] = owise_axioms.as_slice() else {
+        panic!("one owise axiom of f: {owise_axioms:?}");
+    };
+    assert!(
+        attributes
+            .iter()
+            .any(|attribute| attribute == r#"priority{}("40")"#),
+        "{attributes:?}"
+    );
+    // The premise's first conjunct negates the disjunction of f's other equations: the equation
+    // of 50, then the closing `\bottom`.
+    let Pattern::And { arguments, .. } = left.as_ref() else {
+        panic!("a premise: {left:?}");
+    };
+    let Some(Pattern::Not { argument, .. }) = arguments.first() else {
+        panic!("a negated premise: {left:?}");
+    };
+    let Pattern::Or { arguments, .. } = argument.as_ref() else {
+        panic!("a disjunction of siblings: {argument:?}");
+    };
+    assert!(
+        matches!(arguments.as_slice(), [sibling, Pattern::Bottom { .. }]
+            if !matches!(sibling, Pattern::Bottom { .. })),
+        "{arguments:?}"
+    );
+
+    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
+        let (state, readings) = leaf(&run_program_in(text, "OWISE-PRIO40", "go(5)", mode));
+        assert!(state.contains(&out_of(5, 0)), "{mode:?}: {state}");
+        assert_eq!(readings, Vec::<String>::new(), "{mode:?}: {state}");
+    }
 }

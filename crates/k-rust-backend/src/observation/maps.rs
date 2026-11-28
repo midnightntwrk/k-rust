@@ -225,7 +225,10 @@ impl Operations {
                 definition.domain_kind(&Sort::builtin(k_rust_kore::names::BuiltinSort::Bool))
                     == Some(crate::term::DomainKind::Bool)
                     && self.admits(term, "MAP.in_keys")
-                    && symbol.attributes.is_total_function()
+                    && symbol.attributes.is_computed()
+                    && symbol
+                        .attributes
+                        .has_one_value(crate::term::OneValue::Exactly)
                     && term
                         .sort()
                         .is_builtin(k_rust_kore::names::BuiltinSort::Bool)

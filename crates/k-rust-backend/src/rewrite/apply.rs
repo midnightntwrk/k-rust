@@ -2723,6 +2723,13 @@ fn apply_rhs_alternative(
             crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE,
         );
     }
+    // Where it rested on kk:t397-functional-attribute-alone#functional-axiom, so does this
+    // construction, and the reading is asked here, where it is used: a default run records it
+    // on this alternative's results, a strict run stops here (the attempt names the
+    // parameter), an Explore run answers as at any other point.
+    if rule.computed_attributes.discharge_rests_on_functional_axiom {
+        let _ = crate::open_point::rests_on_functional_axiom();
+    }
     let rhs = substitute(&substitute(rhs, substitution), existential_substitution);
     let io = io.filter(|_| {
         pattern.constraints.is_empty()

@@ -272,20 +272,22 @@ impl NormalEvidence {
     /// application an equation is tried on (`Given`), the instance-normal scan's subject
     /// (`ScannedSubject`), and the critical-pair join's settled root (`Settled`). Every source
     /// read as a value or as a pattern's root against values (`Certified`, `InstanceNormal`,
-    /// `AsWritten`, `ScannedPattern`) leaves it open, as a plain application is.
+    /// `AsWritten`, `ScannedPattern`) leaves it open, as a plain application is. Rigidity is
+    /// asked last, in the reader's scope, and only for those sources: at a head whose rigidity
+    /// rests on kk:t397's reading `functional-axiom`, an answer that holds without it rests on no
+    /// reading.
     #[must_use]
     fn fixes(self, application: &Term) -> bool {
         let TermKind::Application { symbol, .. } = application.kind() else {
             unreachable!("an equation-head root is an application");
         };
-        symbol.attributes.has_rigid_normal_forms()
-            || match self.0 {
-                Source::Given | Source::ScannedSubject | Source::Settled => true,
-                Source::AsWritten
-                | Source::Certified
-                | Source::InstanceNormal
-                | Source::ScannedPattern => false,
-            }
+        match self.0 {
+            Source::Given | Source::ScannedSubject | Source::Settled => true,
+            Source::AsWritten
+            | Source::Certified
+            | Source::InstanceNormal
+            | Source::ScannedPattern => symbol.attributes.has_rigid_normal_forms(),
+        }
     }
 
     /// Whether this is evidence about the value the application denotes: every source but a
@@ -1008,8 +1010,9 @@ impl Apart {
 
 /// Witness that two concrete terms are not `\equals`, the answer of `Term::structurally_distinct_with`.
 /// Zero-sized; minted only from an [`Apart`] after the caller's gates: both terms concrete, and
-/// one of them defined by construction (`ceil_free`), without which two apart terms are equal
-/// where both are `\bottom` ([`Apart::equality`]).
+/// one of them defined (`ceil_free`, or under kk:t397's reading `functional-axiom` where the
+/// reader's scope takes it), without which two apart terms are equal where both are `\bottom`
+/// ([`Apart::equality`]).
 #[derive(Debug)]
 pub(crate) struct Distinct(());
 
@@ -1198,7 +1201,10 @@ mod tests {
 
     /// The 18415fba definition: `wrap` is an equation head with the equation `wrap(s(z)) =
     /// wrap(z)` (emitted with an `\in` binder, as kompile emits anywhere rules); it also carries
-    /// `injective`, which no reading of it may rely on.
+    /// `injective`, which no reading of it may rely on. `wrap` states its one value by the
+    /// sentence kompile writes for a `functional` production, so its rigid normal forms, which
+    /// these classifier tests read outside every run, rest on no reading (with `functional{}()`
+    /// alone they would rest on kk:t397's `functional-axiom`, which no run here takes).
     fn definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -1208,6 +1214,7 @@ mod tests {
                 symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
                 symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
                 symbol wrap{}(SortNat{}) : SortW{} [anywhere{}(), functional{}(), injective{}()]
+                axiom{R} \exists{R}(V:SortW{}, \equals{SortW{}, R}(V:SortW{}, wrap{}(X:SortNat{}))) []
                 axiom{R} \implies{R}(
                     \and{R}(
                         \top{R}(),

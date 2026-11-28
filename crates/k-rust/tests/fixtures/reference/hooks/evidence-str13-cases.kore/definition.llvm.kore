@@ -1,0 +1,21 @@
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblescaped'Unds'EVIDENCE-STR13-CASES-SYNTAX'Unds'Pgm{}()),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortString{}, SortKItem{}}(\dv{SortString{}}("\u0100")),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("50f7eed33ebceaffd10ff105d520bfd0961ba84d9e88ebd53c2f5d4d61e5c602"), label{}("escaped"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(20,8,20,36)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/artifacts/worktrees/k-rust-q-probe13/crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.k)")]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblverbatim'Unds'EVIDENCE-STR13-CASES-SYNTAX'Unds'Pgm{}()),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortString{}, SortKItem{}}(\dv{SortString{}}("\u0100")),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("bfaf78108df0ce69c5ec20871ebeb425395b85ade9ba1d35c6ba5f0b6828d91f"), label{}("verbatim"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(21,8,21,32)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/artifacts/worktrees/k-rust-q-probe13/crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.k)")]
+  axiom{} \rewrites{SortGeneratedTopCell{}} (
+      \and{SortGeneratedTopCell{}} (
+        Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblmixed'Unds'EVIDENCE-STR13-CASES-SYNTAX'Unds'Pgm{}()),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
+        \top{SortGeneratedTopCell{}}()),
+      \and{SortGeneratedTopCell{}} (
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortString{}, SortKItem{}}(\dv{SortString{}}("a\u0100b")),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("c5c3bb2b50217b0f6bd8413a505a31f75f93d6a9c131e3b5c1a2a39b3bfad6f6"), label{}("mixed"), org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(22,8,22,31)"), org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(/artifacts/worktrees/k-rust-q-probe13/crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.k)")]

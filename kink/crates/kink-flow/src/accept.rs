@@ -271,6 +271,7 @@ pub fn command(
         explain: false,
         mutations: None,
         summary: None,
+        fill: false,
     };
     let (compared, observed) = crate::compare::observed_snapshots(&selected, &compare, vocabulary);
     let mut document = json!({

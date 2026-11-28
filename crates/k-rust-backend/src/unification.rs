@@ -1116,6 +1116,10 @@ mod tests {
     /// normal form distinct from `wrap(z)`.
     #[test]
     fn refutes_an_anywhere_pair_no_equation_reaches() {
+        // `wrap` states its one value by `functional{}()` alone: its rigid normal forms are read
+        // in a default run, which takes `functional-axiom` (outside every run they withhold,
+        // ticket krust-load-claims-carry-readings).
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         assert!(matches!(
             unify_anywhere("wrap{}(s{}(s{}(X:SortNat{})))", "wrap{}(z{}())"),
             UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
@@ -1125,6 +1129,8 @@ mod tests {
     /// A ground application no equation reaches is refuted by the scan.
     #[test]
     fn refutes_ground_anywhere_applications_no_equation_reaches() {
+        // As in `refutes_an_anywhere_pair_no_equation_reaches`.
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         assert!(matches!(
             unify_anywhere("wrap{}(s{}(s{}(z{}())))", "wrap{}(z{}())"),
             UnificationResult::Bottom(UnificationFailure::DifferentSymbols(_))
@@ -1163,6 +1169,8 @@ mod tests {
     /// Instance-normal applications of an equal `anywhere` head decompose into their arguments.
     #[test]
     fn decomposes_instance_normal_anywhere_applications() {
+        // As in `refutes_an_anywhere_pair_no_equation_reaches`, for `pair`.
+        let _run = crate::open_point::default_run_taking_functional_axiom();
         let UnificationResult::Unified(result) = unify_anywhere(
             "pair{}(X:SortNat{}, s{}(s{}(Y:SortNat{})))",
             "pair{}(z{}(), s{}(s{}(z{}())))",

@@ -726,6 +726,7 @@ pub(crate) struct ItemSummary {
     macro_or_alias: Any,
     hookless_literal: Any,
     hookless_key: Any,
+    rigidity_reading: Any,
     k_cells: Saturating<2>,
     symbolic_keys: Count,
     /// Debug builds: the sorts of an item's first and last term (a map entry's key and value, an
@@ -755,6 +756,9 @@ impl ItemSummary {
                 .iter()
                 .any(|term| term.attributes().holds_hookless_literal())),
             hookless_key: Any(key.holds_hookless_literal()),
+            rigidity_reading: Any(terms
+                .iter()
+                .any(|term| term.attributes().rigidity_reading)),
             k_cells: Saturating::of(
                 terms
                     .iter()
@@ -806,6 +810,12 @@ impl ItemSummary {
         self.hookless_key.0
     }
 
+    /// Whether some item term has an application whose head's rigidity rests on kk:t397's
+    /// reading `functional-axiom` (`TermAttributes::rigidity_reading`).
+    pub(crate) fn has_rigidity_reading(&self) -> bool {
+        self.rigidity_reading.0
+    }
+
     /// The `k_cells` attributes of the item terms, summed and saturated at 2.
     pub(crate) fn k_cells(&self) -> u8 {
         u8::try_from(self.k_cells.get()).expect("a count saturated at 2")
@@ -825,6 +835,7 @@ impl Summary for ItemSummary {
             macro_or_alias: Any::identity(),
             hookless_literal: Any::identity(),
             hookless_key: Any::identity(),
+            rigidity_reading: Any::identity(),
             k_cells: Saturating::identity(),
             symbolic_keys: Count::identity(),
             #[cfg(debug_assertions)]
@@ -839,6 +850,7 @@ impl Summary for ItemSummary {
             macro_or_alias: self.macro_or_alias.combine(&right.macro_or_alias),
             hookless_literal: self.hookless_literal.combine(&right.hookless_literal),
             hookless_key: self.hookless_key.combine(&right.hookless_key),
+            rigidity_reading: self.rigidity_reading.combine(&right.rigidity_reading),
             k_cells: self.k_cells.combine(&right.k_cells),
             symbolic_keys: self.symbolic_keys.combine(&right.symbolic_keys),
             #[cfg(debug_assertions)]

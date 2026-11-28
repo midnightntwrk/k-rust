@@ -1,0 +1,29 @@
+=== 001 compare(literal(3.4028235e38f),24,8,Infinityf) (exit 1) ===
+kore-exec: Error (ErrorException):
+    Error: missing hook
+    Symbol
+        LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    declared with attribute
+        hook{}("FLOAT.maxValue")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+declared with attribute
+    hook{}("FLOAT.maxValue")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-FLOATBAND12-CASES --pattern <scratch>/<run>/tmp.in --output <scratch>/<run>/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1

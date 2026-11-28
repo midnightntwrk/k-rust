@@ -332,7 +332,9 @@ fn missing_one_value(term: &Term) -> Option<MissingFact> {
     while let Some(term) = pending.pop() {
         if let TermKind::Application { symbol, .. } = term.kind()
             && symbol.attributes.is_plain()
-            && !symbol.attributes.at_most_one_value()
+            && !symbol
+                .attributes
+                .has_one_value(crate::term::OneValue::AtMost)
         {
             return Some(MissingFact::OneValue(symbol.name.clone()));
         }

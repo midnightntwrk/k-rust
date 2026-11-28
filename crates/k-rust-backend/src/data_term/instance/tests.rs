@@ -180,7 +180,8 @@ fn int(value: &str) -> String {
 const NEAR: &str = "255p8";
 
 /// The largest finite double. GAP A2: `1.0e400` names the infinity in every model (AM-8), so a
-/// sentence holding it decides as one holding a determined literal does.
+/// sentence holding it decides as one holding a determined literal does, but at a comparison,
+/// whose operand's canonical text is the token `Infinity` (float-infinity-token-order).
 const MAX: &str = "1.7976931348623157e308";
 
 /// `\dv{SORT}(value)` for the sort of `NEAR` (`SortMInt{Sort8{}}`) or of `MAX` (`SortFloat{}`).
@@ -222,7 +223,11 @@ fn a_determined_false_guard_leaves_the_lower_pair_genuine() {
 /// d1: with the guard `256p8 ==MInt 255p8`, true in the model where the literal's element is
 /// `255p8`, the priority-10 equation then always applies and the pair never fires. The search
 /// does not decide the guard on k-rust's element (`0p8`), so the pair is undecided, not genuine.
-/// GAP A2: with `1.0e400 ==Float MAX` the guard is false in every model, as d0's is.
+/// GAP A2: a Float literal is determined (AM-8), so with `1.0 ==Float MAX` the guard is false in
+/// every model, as d0's is. `1.0e400 ==Float MAX` is false in every model too, but the literal's
+/// canonical text is the token `Infinity`, and a comparison at that token is the open point
+/// float-infinity-token-order (kk:t144-float-comparisons), which the search, in no scope,
+/// withholds: the pair is undecided there, a loss beside the literal's determined value.
 #[test]
 fn a_guard_holding_an_open_literal_leaves_the_lower_pair_undecided() {
     let definition = guarded(&format!(
@@ -232,12 +237,17 @@ fn a_guard_holding_an_open_literal_leaves_the_lower_pair_undecided() {
     ));
     let finding = pair_finding(&definition, "f-zero");
     assert!(!finding.is_genuine(), "{finding}");
-    let definition = guarded(&format!(
-        "eqFloat{{}}({}, {})",
-        literal(FLOAT, "1.0e400"),
-        literal(FLOAT, MAX)
-    ));
-    assert!(pair_finding(&definition, "f-zero").is_genuine());
+    let float_guard = |value: &str| {
+        guarded(&format!(
+            "eqFloat{{}}({}, {})",
+            literal(FLOAT, value),
+            literal(FLOAT, MAX)
+        ))
+    };
+    let finding = pair_finding(&float_guard("1.0"), "f-zero");
+    assert!(finding.is_genuine(), "{finding}");
+    let finding = pair_finding(&float_guard("1.0e400"), "f-zero");
+    assert!(!finding.is_genuine(), "{finding}");
 }
 
 /// d2: `g(LITERAL) = 5` is the only equation of the partial `g` over `sort`, beside

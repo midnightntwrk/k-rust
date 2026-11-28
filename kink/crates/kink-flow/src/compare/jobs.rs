@@ -38,21 +38,21 @@ use std::thread::JoinHandle;
 type RunAnswer = Result<Ran, Failure>;
 
 /// KiB in a MiB: `/proc/meminfo`'s `kB` is the kernel's KiB.
-const KIB_PER_MIB: u64 = 1024;
+pub(crate) const KIB_PER_MIB: u64 = 1024;
 
 /// The host's memory as admission reads it, in KiB: `MemAvailable` and `MemTotal`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) struct Memory {
-    pub(super) available_kib: u64,
-    pub(super) total_kib: u64,
+pub(crate) struct Memory {
+    pub(crate) available_kib: u64,
+    pub(crate) total_kib: u64,
 }
 
 /// Where admission reads the host's memory: `None` where it cannot be read.
-pub(super) type MemoryReader = fn() -> Option<Memory>;
+pub(crate) type MemoryReader = fn() -> Option<Memory>;
 
 /// The host's memory, from `/proc/meminfo` (a kernel text file of `Name: value kB` lines);
 /// `None` where the file or either field is missing, as on a host that is not Linux.
-pub(super) fn host_memory() -> Option<Memory> {
+pub(crate) fn host_memory() -> Option<Memory> {
     meminfo(&std::fs::read_to_string("/proc/meminfo").ok()?)
 }
 
@@ -73,12 +73,12 @@ pub(super) fn meminfo(text: &str) -> Option<Memory> {
 #[cfg(test)]
 thread_local! {
     /// A test's memory, read in place of the host's by the pools built on its thread.
-    pub(super) static TEST_MEMORY: std::cell::Cell<Option<MemoryReader>> =
+    pub(crate) static TEST_MEMORY: std::cell::Cell<Option<MemoryReader>> =
         const { std::cell::Cell::new(None) };
 }
 
 /// The reader a pool built now uses: the host's, or under a test the one it set.
-fn memory_reader() -> MemoryReader {
+pub(crate) fn memory_reader() -> MemoryReader {
     #[cfg(test)]
     if let Some(reader) = TEST_MEMORY.with(std::cell::Cell::get) {
         return reader;
@@ -90,9 +90,10 @@ fn memory_reader() -> MemoryReader {
 /// pool is in flight (`in_flight` 0), so every run is made; never where `ceiling` are; else
 /// where the memory is unknown (`available_kib` `None`: the ceiling alone admits), or where
 /// what is available holds the next run's peak, the whole peak of every run in flight
-/// (`in_flight_kib`, their sum) and the reserve. All in KiB.
+/// (`in_flight_kib`, their sum) and the reserve. All in KiB. `run --jobs` admits its jobs by it
+/// too ([`crate::jobs`]).
 #[must_use]
-pub(super) fn admits(
+pub(crate) fn admits(
     available_kib: Option<u64>,
     reserve_kib: u64,
     next_kib: u64,
@@ -117,7 +118,7 @@ pub(super) fn admits(
 /// The reserve admission keeps free, in KiB: `reserve_kib` where given, else a tenth of the
 /// host's total memory.
 #[must_use]
-pub(super) const fn reserve_of(reserve_kib: Option<u64>, memory: Memory) -> u64 {
+pub(crate) const fn reserve_of(reserve_kib: Option<u64>, memory: Memory) -> u64 {
     match reserve_kib {
         Some(reserve) => reserve,
         None => memory.total_kib / 10,
@@ -409,7 +410,7 @@ impl Runs {
 }
 
 /// A declared peak in KiB: 0 where undeclared.
-const fn peak_kib(memory_mb: Option<u64>) -> u64 {
+pub(crate) const fn peak_kib(memory_mb: Option<u64>) -> u64 {
     match memory_mb {
         Some(memory_mb) => memory_mb.saturating_mul(KIB_PER_MIB),
         None => 0,
