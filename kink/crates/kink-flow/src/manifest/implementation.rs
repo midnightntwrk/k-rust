@@ -2,7 +2,7 @@
 //! every program and compares with the definition under each of its views ([`crate::compare`]).
 //!
 //! kink-flow reads the declaration's shape and its own keys (`name`, `command`,
-//! `given`, `omits`, `identity`, `answers`, `time_ms`, each view's `name`, `required` and
+//! `given`, `omits`, `identity`, `answers`, `time_ms`, `memory_mb`, each view's `name`, `required` and
 //! `channels`); a
 //! view's `compare`, `views` and `observer` are the front end's, which only a front end that
 //! reads the definition's values resolves (`crate::compare::Vocabulary::check`). An
@@ -65,6 +65,11 @@ pub struct ImplementationSection {
     /// `time_ms`: the wall clock that cancels one run of the implementation; `None`: the
     /// manifest's `budget.time_ms`. It decides no verdict.
     pub time_ms: Option<u64>,
+    /// `memory_mb`: the declared peak memory of one run of the implementation, in MiB, which
+    /// `compare --jobs` reserves for each run in flight before it starts another
+    /// (`crate::compare`, "Runs at once"); `None`: undeclared, which counts as 0, so such a run
+    /// is admitted on the reserve alone. It decides no verdict and is in no digest or key.
+    pub memory_mb: Option<u64>,
     /// `views`: the views it is compared under, in the order written; at least one.
     pub views: Vec<ViewSection>,
     /// The flow's `[[waiver]]`s of `check = "view"` naming the implementation: the programs on
@@ -219,6 +224,10 @@ impl ImplementationSection {
         // Absent where undeclared, so a declaration without records has the value it had.
         if let Some(answers) = &self.answers {
             value["answers"] = serde_json::json!(answers);
+        }
+        // Absent where undeclared, so a declaration without it has the value it had.
+        if let Some(memory_mb) = self.memory_mb {
+            value["memory_mb"] = serde_json::json!(memory_mb);
         }
         if !self.differences.is_empty() {
             value["waivers"] = self
@@ -390,7 +399,15 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         entry,
         prefix,
         &[
-            "name", "command", "given", "omits", "identity", "answers", "time_ms", "views",
+            "name",
+            "command",
+            "given",
+            "omits",
+            "identity",
+            "answers",
+            "time_ms",
+            "memory_mb",
+            "views",
         ],
     )?;
     let name = nonblank(entry, prefix, "name")?;
@@ -501,6 +518,23 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
             ));
         }
     };
+    let memory_mb = match entry.get("memory_mb") {
+        None => None,
+        Some(Value::Integer(value)) if *value > 0 => Some(u64::try_from(*value).expect("positive")),
+        Some(Value::Integer(_)) => {
+            return Err(ManifestError::new(
+                join(prefix, "memory_mb"),
+                "must be positive: the peak memory of one run, in MiB (leave it out where \
+                 unknown)",
+            ));
+        }
+        Some(_) => {
+            return Err(ManifestError::new(
+                join(prefix, "memory_mb"),
+                "expected an integer, the peak memory of one run in MiB",
+            ));
+        }
+    };
     let views_key = join(prefix, "views");
     let entries = match entry.get("views") {
         None => return Err(missing(&views_key)),
@@ -542,6 +576,7 @@ fn implementation(entry: &Table, prefix: &str) -> Result<ImplementationSection, 
         identity,
         answers,
         time_ms,
+        memory_mb,
         views,
         differences: Vec::new(),
     })
@@ -873,6 +908,50 @@ mod tests {
         assert_eq!(serde_json::to_string(&declared.value()).unwrap(), V1_VALUE);
         assert!(declared.views.iter().all(|view| !view.is_trace()));
         assert_eq!(declared.declaration(None), Ok(()));
+    }
+
+    /// `memory_mb` is a positive integer, in the declared value as written and absent from it
+    /// where undeclared, so a declaration without it has the value it had.
+    #[test]
+    fn memory_mb_is_a_positive_integer_in_the_value_where_written() {
+        let end = "{ name = \"end\" }";
+        let absent = one(&x(V2, end));
+        assert_eq!(absent.memory_mb, None);
+        assert!(absent.value().get("memory_mb").is_none());
+        let set = one(&x("memory_mb = 16384\n", end));
+        assert_eq!(set.memory_mb, Some(16384));
+        assert_eq!(set.value()["memory_mb"], json!(16384));
+        let mut without = set.value();
+        without.as_object_mut().unwrap().remove("memory_mb");
+        assert_eq!(without, absent.value());
+        for (keys, refusal) in [
+            (
+                "memory_mb = 0\n",
+                "implementation[0].memory_mb: must be positive: the peak memory of one run, in \
+                 MiB (leave it out where unknown)",
+            ),
+            (
+                "memory_mb = -1\n",
+                "implementation[0].memory_mb: must be positive: the peak memory of one run, in \
+                 MiB (leave it out where unknown)",
+            ),
+            (
+                "memory_mb = 1.5\n",
+                "implementation[0].memory_mb: expected an integer, the peak memory of one run \
+                 in MiB",
+            ),
+            (
+                "memory_mb = \"16G\"\n",
+                "implementation[0].memory_mb: expected an integer, the peak memory of one run \
+                 in MiB",
+            ),
+        ] {
+            assert_eq!(
+                decoded(&x(keys, end)).unwrap_err().to_string(),
+                refusal,
+                "{keys}"
+            );
+        }
     }
 
     #[test]

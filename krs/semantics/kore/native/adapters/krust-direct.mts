@@ -182,7 +182,14 @@ function respond(mode: Mode, stdin: string): unknown {
             throw new Error(`krust's final ${index} does not read against module ${inputs.get("MODULE")} of DEF: ${JSON.stringify(reading.violation)}`);
           }
         });
-        done = doneAnswer(s.binding, koreK, object, answer.finals.map((json) => ({ json })));
+        // The end's sort is the start's (finals-answer.mts, `end`), which also reads each final
+        // at that sort before the end's normal form.
+        const start = JSON.parse(object.patternViolation(inputs.get("MODULE")!, s.binding.parseKoreNative(inputs.get("PGM")!).json)) as { sort: unknown; violation: unknown };
+        if (start.violation !== null || start.sort === null) {
+          throw new Error(`the start does not read against module ${inputs.get("MODULE")} of DEF: ${JSON.stringify(start.violation)}`);
+        }
+        const end = { module: inputs.get("MODULE")!, sort: JSON.stringify(start.sort) };
+        done = doneAnswer(s.binding, koreK, object, end, answer.finals.map((json) => ({ json })));
       } catch (e) {
         fail(1, e instanceof Error ? e.message : String(e));
       }

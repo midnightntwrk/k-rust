@@ -82,8 +82,8 @@ macro_rules! usage_line {
          [--no-confirm] [--no-filter]; MUTATIONS is a MUTATIONS.toml or a directory of \
          <topic>.toml files; PATTERNS.toml replaces the patterns FLOW.toml declares \
          ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--lock FILE \
-         [--locked]] [--jobs N] [--cache DIR] [--explain [--mutations MUTATIONS]] [--output \
-         json|text|verdicts] | kink-flow prune FLOW.toml \
+         [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain \
+         [--mutations MUTATIONS]] [--output json|text|verdicts] | kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
@@ -854,9 +854,16 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
          section",
     ),
     option(
-        "--jobs N",
-        "run up to N implementation runs at once (default: 1); each run's clock starts when it \
-         does, and the document, the records and the lock are those of one run at a time",
+        "--jobs N|auto",
+        "run up to N implementation runs at once (auto: the host's available parallelism; \
+         default: 1), each starting only when the host's memory holds its declared memory_mb \
+         beside the runs in flight and the reserve; each run's clock starts when it does, and \
+         the records and the lock are those of one run at a time",
+    ),
+    option(
+        "--memory-reserve GIB",
+        "with --jobs: the memory, in GiB (a positive decimal), kept free when admitting a run \
+         (default: a tenth of the host's total)",
     ),
     option(
         "--cache DIR",
@@ -1104,8 +1111,9 @@ impl Verb {
                  [--no-filter]"
             }
             Self::Compare => {
-                "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N] [--cache \
-                 DIR] [--explain [--mutations MUTATIONS]] [--output json|text|verdicts]"
+                "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N|auto \
+                 [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations MUTATIONS]] \
+                 [--output json|text|verdicts]"
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
@@ -2925,12 +2933,29 @@ fn compare_options(
             }
             "--locked" if !options.locked => options.locked = true,
             "--jobs" if options.jobs.is_none() => {
-                let value = args.next().ok_or("--jobs needs a positive integer")?;
-                options.jobs = Some(
-                    value
-                        .parse::<std::num::NonZeroUsize>()
-                        .map_err(|_| format!("--jobs {value:?}: expected a positive integer"))?,
-                );
+                let value = args
+                    .next()
+                    .ok_or("--jobs needs a positive integer or auto")?;
+                options.jobs = Some(if value == "auto" {
+                    std::thread::available_parallelism().map_err(|error| {
+                        format!(
+                            "--jobs auto: the host's available parallelism is unknown \
+                             ({error}): give --jobs N"
+                        )
+                    })?
+                } else {
+                    value.parse::<std::num::NonZeroUsize>().map_err(|_| {
+                        format!("--jobs {value:?}: expected a positive integer or auto")
+                    })?
+                });
+            }
+            "--memory-reserve" if options.memory_reserve_kib.is_none() => {
+                let value = args
+                    .next()
+                    .ok_or("--memory-reserve needs a positive number of GiB")?;
+                options.memory_reserve_kib = Some(gib_in_kib(value).ok_or_else(|| {
+                    format!("--memory-reserve {value:?}: expected a positive number of GiB")
+                })?);
             }
             "--explain" if !options.explain => options.explain = true,
             "--mutations" if options.mutations.is_none() => {
@@ -2959,7 +2984,36 @@ fn compare_options(
     if options.mutations.is_some() && !options.explain {
         return Err("--mutations names the list --explain reads: give --explain".to_owned());
     }
+    if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
+        return Err(
+            "--memory-reserve is the memory --jobs keeps free between runs: give --jobs".to_owned(),
+        );
+    }
     Ok((options, output.unwrap_or_default()))
+}
+
+/// A positive decimal number of GiB (`2`, `0.5`; at most nine fractional digits) in KiB,
+/// rounded up; `None` for anything else, zero included.
+fn gib_in_kib(text: &str) -> Option<u64> {
+    const KIB_PER_GIB: u64 = 1024 * 1024;
+    let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    if whole.is_empty()
+        || !digits(whole)
+        || !digits(fraction)
+        || fraction.len() > 9
+        || (text.contains('.') && fraction.is_empty())
+    {
+        return None;
+    }
+    let whole = whole.parse::<u64>().ok()?.checked_mul(KIB_PER_GIB)?;
+    let fraction = if fraction.is_empty() {
+        0
+    } else {
+        let scale = 10_u64.pow(u32::try_from(fraction.len()).ok()?);
+        (fraction.parse::<u64>().ok()? * KIB_PER_GIB).div_ceil(scale)
+    };
+    Some(whole.checked_add(fraction)?).filter(|kib| *kib > 0)
 }
 
 /// The `--output text` rendering of a document: a `compare` document's lines
@@ -4230,27 +4284,110 @@ mod tests {
             parse(&["--jobs", "3"]).unwrap().0.jobs,
             std::num::NonZeroUsize::new(3)
         );
+        // `auto` is the host's available parallelism, resolved once.
+        assert_eq!(
+            parse(&["--jobs", "auto"]).unwrap().0.jobs,
+            std::thread::available_parallelism().ok()
+        );
         for (args, refusal) in [
             (
                 &["--jobs", "0"][..],
-                "--jobs \"0\": expected a positive integer",
+                "--jobs \"0\": expected a positive integer or auto",
             ),
             (
                 &["--jobs", "two"][..],
-                "--jobs \"two\": expected a positive integer",
+                "--jobs \"two\": expected a positive integer or auto",
             ),
             (
                 &["--jobs", "1.5"][..],
-                "--jobs \"1.5\": expected a positive integer",
+                "--jobs \"1.5\": expected a positive integer or auto",
             ),
             (
                 &["--jobs", "-2"][..],
-                "--jobs \"-2\": expected a positive integer",
+                "--jobs \"-2\": expected a positive integer or auto",
             ),
-            (&["--jobs"][..], "--jobs needs a positive integer"),
+            (
+                &["--jobs", "Auto"][..],
+                "--jobs \"Auto\": expected a positive integer or auto",
+            ),
+            (&["--jobs"][..], "--jobs needs a positive integer or auto"),
             (
                 &["--jobs", "2", "--jobs", "3"][..],
                 "--jobs specified more than once",
+            ),
+        ] {
+            assert_eq!(parse(args).err().as_deref(), Some(refusal), "{args:?}");
+        }
+    }
+
+    /// `compare --memory-reserve GIB` takes a positive decimal number of GiB, given once and
+    /// with `--jobs`, read in KiB rounded up; without it the reserve is a tenth of the total.
+    #[test]
+    fn compare_memory_reserve_is_a_positive_number_of_gib_with_jobs() {
+        let parse = |args: &[&str]| {
+            compare_options(&args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>())
+        };
+        let reserve = |value: &str| {
+            parse(&["--jobs", "2", "--memory-reserve", value])
+                .unwrap()
+                .0
+                .memory_reserve_kib
+        };
+        assert_eq!(parse(&["--jobs", "2"]).unwrap().0.memory_reserve_kib, None);
+        assert_eq!(reserve("4"), Some(4 * 1024 * 1024));
+        assert_eq!(reserve("0.5"), Some(512 * 1024));
+        assert_eq!(reserve("1.25"), Some(1280 * 1024));
+        assert_eq!(reserve("0.000000001"), Some(1));
+        assert_eq!(
+            parse(&["--jobs", "auto", "--memory-reserve", "8"])
+                .unwrap()
+                .0
+                .memory_reserve_kib,
+            Some(8 * 1024 * 1024)
+        );
+        for value in [
+            "0",
+            "0.0",
+            "-1",
+            "",
+            ".5",
+            "5.",
+            "1e3",
+            "inf",
+            "NaN",
+            "2G",
+            "1.0000000001",
+        ] {
+            assert_eq!(
+                parse(&["--jobs", "2", "--memory-reserve", value])
+                    .err()
+                    .as_deref(),
+                Some(
+                    format!("--memory-reserve {value:?}: expected a positive number of GiB")
+                        .as_str()
+                ),
+                "{value:?}"
+            );
+        }
+        for (args, refusal) in [
+            (
+                &["--jobs", "2", "--memory-reserve"][..],
+                "--memory-reserve needs a positive number of GiB",
+            ),
+            (
+                &["--memory-reserve", "4"][..],
+                "--memory-reserve is the memory --jobs keeps free between runs: give --jobs",
+            ),
+            (
+                &[
+                    "--jobs",
+                    "2",
+                    "--memory-reserve",
+                    "4",
+                    "--memory-reserve",
+                    "5",
+                ][..],
+                "--memory-reserve specified more than once",
             ),
         ] {
             assert_eq!(parse(args).err().as_deref(), Some(refusal), "{args:?}");

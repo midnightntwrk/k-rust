@@ -1,0 +1,11 @@
+Producer: krust (k-rust) kcompile, release build of k-rust at e5188f125f (crates/k-rust, --no-default-features --features cli, with-z3-static-5.3.3)
+Entry: native/kore.k
+Command: krust kcompile kore.k --main-module KORE-NATIVE --syntax-module KORE-NATIVE-SYNTAX -w all -o kompiled   (default --backend rust)
+
+Source SHA-256 (krs/semantics/kore/native/ on main at 721dcf526bb36904e2daecad3974f51bffc09afd):
+15f2e4766acdead95325ec82afee3c045e797e34a92118ee9c72c97d7b552598  kore.k
+c15a59410633518679cb4bb85ae615cbcc439325b5a91acf0202ff246b2c4333  kore-syntax.k
+
+Compiled file: kompiled/definition.kore
+SHA-256: dd82c72ad170cdfb362351b0fd73fb3a6c6380a263fa97cdd30f964508afe1e6
+Bytes: 6440718
