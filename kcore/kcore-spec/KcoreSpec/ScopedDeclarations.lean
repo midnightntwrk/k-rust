@@ -64,6 +64,11 @@ Checking support does not select a reading. -/
 def declarationLawItems (text : Kore.Definition) : List Item :=
   Spec.functionBoundItems text ++ Spec.readings text .functionalAttr ++ Spec.readings text .ctorNoConfusion
 
+/-- The declaration fragment has no local hook implementations. Certify this on the same
+declarations that t405 consults, including attributes on plain symbol sentences. -/
+def declarationsHookless (text : Kore.Definition) : Bool :=
+  (Spec.symDecls text).all fun decl => (Spec.hookAttr? decl.attrs).isNone
+
 /-- The signature theory on precisely this text. A successful reader certifies the *whole*
 signature. A premise with an out-of-scope reference would refuse the read. -/
 structure DeclarationRead (text : Kore.Definition) where
@@ -73,6 +78,7 @@ structure DeclarationRead (text : Kore.Definition) where
   items_eq : items = (Theory.ofDefinition text).signature
   inScope : declarationsInScope names items = true
   lawsInScope : declarationsInScope names (declarationLawItems text) = true
+  hookless : declarationsHookless text = true
 
 namespace DeclarationRead
 

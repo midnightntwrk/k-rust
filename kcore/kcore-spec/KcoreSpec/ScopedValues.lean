@@ -54,6 +54,21 @@ private theorem declaration?_mem {d : DeclarationRead text} {f : KCore.Sym} {dec
   · cases h
   · exact List.mem_of_getElem? h
 
+/-- No selected declaration binds a hook implementation, even at an active own number. -/
+theorem hookOf?_none (d : DeclarationRead text) {decl : Spec.SymDecl} (h : decl ∈ Spec.symDecls text) :
+    Spec.hookOf? decl = none := by
+  have hh := Option.isNone_iff_eq_none.mp (List.all_eq_true.mp d.hookless decl h)
+  cases hp : decl.params.isEmpty <;> simp [Spec.hookOf?, hp, hh, guard] <;> rfl
+
+/-- t405's literal-tuple and SET.concat nilpotence sentences require a selected hook binding,
+including when a reading uses the foreign or cell-collection reach. -/
+theorem noHookSentences (d : DeclarationRead text) (reach : Spec.HookReach) (key : String)
+    (φ : KoreAML.P) : ¬ Spec.hookSentences text reach key φ := by
+  rintro ⟨decl, hd, hr, _⟩
+  unfold Spec.hookReach? at hr
+  rw [d.hookOf?_none hd] at hr
+  cases hr
+
 theorem lookupCtor?_iff {d : DeclarationRead text} {f : KCore.Sym} {k : CtorSig} :
     d.lookupCtor? f = some k ↔ ∃ decl, d.declaration? f = some decl ∧
       attr "constructor" ∈ decl.attrs ∧ d.arity? f decl = some k := by
@@ -182,6 +197,14 @@ def valueSort? (r : ReadResult k) (rs : List Spec.ReadingId) : GroundTerm → Op
   match r with
   | .declarations d => d.valueSort? rs
   | .configured d => d.sem.sortOf
+
+/-- Dispatch at a read head. A declaration read certifies the empty hook table
+(`DeclarationRead.hookOf?_none`), so even a registered hook number gives outer `none`.
+The configured dispatcher keeps its interpretation at silent points. -/
+def hookRes? (r : ReadResult k) (f : KCore.Sym) (args : List GroundTerm) : Option (Option GroundTerm) :=
+  match r with
+  | .declarations _ => none
+  | .configured d => d.sem.hookRes f args
 
 /-- KSEQ membership consumes the two declarations independently. A sort or a reserved symbol
 number alone cannot introduce the empty sequence or extend an existing sequence. -/

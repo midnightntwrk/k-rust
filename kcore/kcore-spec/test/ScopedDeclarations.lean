@@ -63,7 +63,8 @@ private def refusedAt (ss : List Kore.Sentence) (i : Nat) (reason : RefusalReaso
 #guard refusedAt [sortDecl "SortS", sortDecl "SortS"] 1 .duplicateDeclaration
 #guard refusedAt [sortDecl "SortInt"] 0 .registrySortName
 #guard refusedAt [sortDecl "SortS", symbolDecl "dotk" [] "S" []] 1 .registrySymbolName
-#guard refusedAt [sortDecl "SortS", symbolDecl "Lblf" [] "S" [⟨⟨⟨"function"⟩⟩, [], [.string "x"]⟩]] 1 .unaccounted
+#guard refusedAt [sortDecl "SortS", symbolDecl "Lblf" [] "S" [attrStr "function" "x"]] 1 .unaccounted
+#guard refusedAt [sortDecl "SortS", symbolDecl "Lblf" ["S", "S"] "S" [attrStr "hook" "INT.add"]] 1 .unaccounted
 
 private def values := singleton [sortDecl "SortS", sortDecl "SortT",
   symbolDecl "Lblz" [] "S" [attr "constructor", attr "functional"],
@@ -93,6 +94,8 @@ private def values := singleton [sortDecl "SortS", sortDecl "SortT",
       (r.lookupFn? f).isNone && (r.lookupCtor? f).isNone && (r.valueSort? rs (.ctor f [])).isNone) &&
       (r.valueSort? rs (int 0)).isNone && (r.valueSort? rs (.inj s Srt.kitem zv)).isNone &&
       (r.valueSort? rs (.list Srt.list [])).isNone do throw (IO.userError "inactive value form")
+  unless (r.hookRes? intAdd [int 2, int 3]).isNone && (r.hookRes? (z+4) []).isNone do
+    throw (IO.userError "hook dispatch without a selected binding")
   let text := selectedText values 0
   let [zero, succ, _, ctor, fn, one] := Spec.symDecls text | throw (IO.userError "declaration order")
   -- Only Lblz and Lblctor form a distinct pair. Lbls has another result sort.
@@ -114,6 +117,7 @@ private def values := singleton [sortDecl "SortS", sortDecl "SortT",
   let dk := GroundTerm.ctor dotk []
   unless r.valueSort? [] dk == some Srt.k && r.valueSort? [] (int 0) == some Srt.int &&
       r.lookupCtor? kseq == some ⟨kseq, [Srt.kitem, Srt.k], Srt.k⟩ &&
+      r.hookRes? intAdd [int 2, int 3] == some (some (int 5)) &&
       d.sem.allFns.all (fun fn => r.lookupFn? fn.label == some fn.sig) do
     throw (IO.userError "configured lookup or membership")
 
