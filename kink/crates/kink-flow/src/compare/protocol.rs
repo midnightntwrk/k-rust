@@ -558,7 +558,7 @@ pub const REGISTRY: &str = "registry";
 #[must_use]
 pub fn pick_clause(pick: &Pick) -> String {
     format!(
-        "kore.k names no value; krust picks {} ({})",
+        "the definition names no value; the answer picks {} ({})",
         pick.pick, pick.row
     )
 }

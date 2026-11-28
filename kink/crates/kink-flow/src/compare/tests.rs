@@ -3161,8 +3161,8 @@ fn a_gap_the_definition_leaves_names_the_answer_s_picks() {
     assert_eq!(
         rows[0]["detail"],
         json!(format!(
-            "{}; kore.k names no value; krust picks no-value (chrchar-surrogate-number); \
-             kore.k names no value; krust picks from-start (find-negative-index)",
+            "{}; the definition names no value; the answer picks no-value (chrchar-surrogate-number); \
+             the definition names no value; the answer picks from-start (find-negative-index)",
             gap["detail"].as_str().unwrap()
         ))
     );
