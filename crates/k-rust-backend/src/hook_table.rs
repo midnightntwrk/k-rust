@@ -67,7 +67,7 @@ use crate::{
 
 /// The namespaces whose hooks the backend evaluates itself: a table built by [`new_table`]
 /// refuses a provider serving one of them.
-pub const HOST_NAMESPACES: [&str; 12] = [
+pub const HOST_NAMESPACES: [&str; 13] = [
     "BOOL",
     "BYTES",
     "FLOAT",
@@ -77,6 +77,7 @@ pub const HOST_NAMESPACES: [&str; 12] = [
     "LIST",
     "MAP",
     "MINT",
+    "RANGEMAP",
     "SET",
     "STRING",
     "SUBSTITUTION",
