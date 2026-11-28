@@ -6443,11 +6443,13 @@ module KORE-NATIVE
   // bytes2hex (kk:t477-bytes2hex-letter-case, settled), whose value at a Bytes with no
   // hexadecimal letter digit is the host's BYTES.bytes2hex, which krust does not evaluate either
   // (KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-BYTES2HEX), and at one holding a letter digit is one String
-  // no sentence names (KK-WAVE0-S2-STR-UNNAMED); padLeft and padRight (no value at a negative
-  // length or a value off 0..255, t181's settled part; elsewhere t181's open point); bytes2string
-  // and string2bytes (t461's open point at every argument). The MInt variants (getMInt, lengthMInt,
-  // padLeftMInt, padRightMInt, replaceAtMInt, substrMInt, updateMInt) are not read: their
-  // signatures need MINT's sorts, sort-parametric (MInt{Width}), which kore.k does not read.
+  // no sentence names (KK-WAVE0-S2-STR-UNNAMED). padLeft and padRight (no value at a negative
+  // length or a value off 0..255, t181's settled part; elsewhere t181's decided fewest, the host's)
+  // and bytes2string and string2bytes (t461's decided latin1, the host's at code points at most
+  // 255) are host calls inside kore.k's own guards. The MInt variants (getMInt, lengthMInt,
+  // padLeftMInt, padRightMInt, replaceAtMInt, substrMInt, updateMInt) are not read: no hookSig row
+  // names them, and how an MInt index, length or value is read, and at which widths, no entry rules
+  // (HOOK-PLAN.md gap G15), so no value of theirs is stated for kore.k to take from the host.
   syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
                 | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its symbol attribute
   syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
@@ -6545,10 +6547,15 @@ module KORE-NATIVE
   rule hookValue("BYTES.memset", L)    => h2Value(memsetDom(L), "BYTES.memset", L)
   rule hookValue("BYTES.padLeft", L)   => h2Value(padDom(L), "BYTES.padLeft", L)
   rule hookValue("BYTES.padRight", L)  => h2Value(padDom(L), "BYTES.padRight", L)
-  // kk:t461-bytes-string-char-map (unsettled, no registry row): latin1 or rest, so no string and no
-  // Bytes is every reading's at any argument.
-  rule hookValue("BYTES.bytes2string", _) => hTicket(ticketBytesStringMap())
-  rule hookValue("BYTES.string2bytes", _) => hTicket(ticketBytesStringMap())
+  // kk:t461-bytes-string-char-map, decided default latin1 (bytes-string-char-map): a byte b is the
+  // code point b. Bytes2String is then the host's at every Bytes, each byte at most 255; String2Bytes
+  // the host's at a string each of whose code points is at most 255 (allBytes). Above 255 latin1
+  // names no Bytes, and the function is total: one Bytes no sentence names (KK-WAVE0-S2-BYTES-UNNAMED).
+  rule [t461-bytes2string-latin1]: hookValue("BYTES.bytes2string", ListItem(hBytes(B))) => hStr(Bytes2String(B))
+  rule [t461-string2bytes-latin1]: hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hBytes(String2Bytes(T))
+    requires allBytes(T, 0)
+  rule hookValue("BYTES.string2bytes", ListItem(hStr(T))) => hTicket(ticketBytesUnnamed())
+    requires notBool allBytes(T, 0)
   // Bytes2Hex (kk:t477-bytes2hex-letter-case, settled; domains.md:2091, 2095), total: each byte in
   // order as two hexadecimal digits, the more significant first. At a Bytes none of whose bytes
   // writes a digit a to f (both digits of every byte 0 to 9, .Bytes included) that is the value,
@@ -6655,23 +6662,37 @@ module KORE-NATIVE
   // kk:t179-memset-bounds, decided default no-value (memset-bounds): a run that leaves dest.
   rule [t179-memset-bounds]: msDom(L, I, C, _) => h2None
     requires C >Int 0 andBool (I +Int C >Int L orBool (I <Int 0 andBool (I +Int C <Int 0 orBool I +Int C >=Int L)))
-  // The empty run: inside dest at v in range, dest under every reading (kk:t478-memset-empty-in-range
-  // (2)); v outside it, t478's open point; off dest, kk:t459-memset-empty-off-range's (with v outside,
-  // t459's and t450's questions together, no entry); a negative count, kk:t460-memset-negative-count's.
-  // None of the three has a registry row. The first is kore.k's own rule, its value dest as it is.
+  // The empty run. Inside dest at v in range it is dest under every reading
+  // (kk:t478-memset-empty-in-range (2)), kore.k's own rule, its value dest as it is.
   rule msDom(L, I, C, V) => h2Dest requires C ==Int 0 andBool 0 <=Int I andBool I <Int L andBool msByte(V)
-  rule msDom(L, I, C, V) => h2Open(ticketMemsetEmptyValue())
+  // kk:t478-memset-empty-in-range, decided default letter (memset-empty-value-range): inside dest at
+  // v outside -128..127 the range sentence, read by its letter, leaves no value.
+  rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2None
     requires C ==Int 0 andBool 0 <=Int I andBool I <Int L andBool notBool msByte(V)
-  rule msDom(L, I, C, _) => h2Open(ticketMemsetEmptyOff()) requires C ==Int 0 andBool (I <Int 0 orBool I >=Int L)
-  rule msDom(_, _, C, _) => h2Open(ticketMemsetNegCount()) requires C <Int 0
+  // kk:t459-memset-empty-off-range, decided policy valid-end-else-none (memset-empty-off-range), at v
+  // in range (the entry's scope): at I = L the end I + 0 is at most the length and the pick is
+  // description, dest as it is; at I < 0 or I > L the pick is no-value. The two are apart by I ==Int L
+  // and its negation.
+  rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Dest
+    requires C ==Int 0 andBool I ==Int L andBool msByte(V)
+  rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2None
+    requires C ==Int 0 andBool notBool I ==Int L andBool (I <Int 0 orBool I >Int L) andBool msByte(V)
+  // Off dest (I < 0 or I >= L) with v outside -128..127: t459's and t450's questions together, which
+  // no entry rules (HOOK-PLAN.md 6.2 (b), gap G10; t459 (6) and t478 (5) each leave it): the ticket.
+  rule msDom(L, I, C, V) => h2Open(ticketMemsetEmptyOff())
+    requires C ==Int 0 andBool (I <Int 0 orBool I >=Int L) andBool notBool msByte(V)
+  // kk:t460-memset-negative-count, decided default no-value (memset-negative-count): at every index and v.
+  rule [t460-memset-negative-count]: msDom(_, _, C, _) => h2None requires C <Int 0
   syntax Bool ::= msByte(Int) [function, total, symbol(msByte)]
   rule msByte(V) => -128 <=Int V andBool V <=Int 127
   // padLeft and padRight (2172-2177): no value at a negative length or a value off 0..255 (the
-  // #False sentence, kk:t181-pad-at-least's settled part); elsewhere how many bytes are added is
-  // t181's open point (fewest, at-least, rest; no registry row).
+  // #False sentence, kk:t181-pad-at-least's settled part). Elsewhere how many bytes are added is
+  // t181's point, decided default fewest (bytes-pad-added-length): the fewest that reach the length,
+  // none where the input already has it, a result of max(length, the input's length) bytes, the
+  // host's padLeftBytes and padRightBytes (h2Value, below).
   rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2None
     requires N <Int 0 orBool V <Int 0 orBool V >Int 255
-  rule padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2Open(ticketPadAtLeast())
+  rule [t181-pad-fewest]: padDom(ListItem(hBytes(_)) ListItem(hInt(N)) ListItem(hInt(V))) => h2In
     requires N >=Int 0 andBool V >=Int 0 andBool V <=Int 255
 
   // The values inside the domains: the host's hook at h2In alone. memset's value there is the
@@ -6682,6 +6703,8 @@ module KORE-NATIVE
   rule h2Value(h2In, "BYTES.update", ListItem(hBytes(S:Bytes)) ListItem(hInt(I)) ListItem(hInt(V))) => hBytes(S[I:Int <- V:Int])
   rule h2Value(h2In, "BYTES.replaceAt", ListItem(hBytes(D)) ListItem(hInt(I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, I:Int, S))
   rule h2Value(h2In, "BYTES.memset", _) => hTicket(ticketMemsetHost())
+  rule h2Value(h2In, "BYTES.padLeft", ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => hBytes(padLeftBytes(B, N:Int, V:Int))
+  rule h2Value(h2In, "BYTES.padRight", ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => hBytes(padRightBytes(B, N:Int, V:Int))
 
   // The BYTES tickets (native/TICKETS.toml).
   syntax String ::= ticketBytesEnd()         [function, total, symbol(ticketBytesEnd)]

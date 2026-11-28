@@ -184,6 +184,17 @@ t447-rest-taken = ["defaults"]
 t450-description-taken = ["defaults"]
 t450-rest-taken = ["defaults"]
 t445-rest-taken = ["defaults"]
+# BYTES3: the decided points of rows memset-negative-count, memset-empty-value-range,
+# memset-empty-off-range, bytes-pad-added-length and bytes-string-char-map, each -taken mutant
+# editing a labelled default rule.
+t460-rest-taken = ["defaults"]
+t478-description-taken = ["defaults"]
+t478-rest-taken = ["defaults"]
+t459-end-no-value-taken = ["defaults"]
+t459-off-description-taken = ["defaults"]
+t459-rest-taken = ["defaults"]
+t181-rest-taken = ["defaults"]
+t461-rest-taken = ["defaults"]
 t143-abs-zero-rest-taken = ["defaults"]
 float-literal-exponent-unread = ["hooks"]
 t442-some-value-taken = ["defaults"]

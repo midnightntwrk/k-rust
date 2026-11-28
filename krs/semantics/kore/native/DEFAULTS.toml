@@ -220,6 +220,47 @@ parameter = "bytes-to-int-empty"
 reading = "kk:t445-bytes2int-empty#zero"
 labels = ["KORE-NATIVE.t445-bytes2int-zero"]
 
+# BYTES3. t460: alternative rest, t460-rest-taken (c540).
+[[default]]
+entry = "kk:t460-memset-negative-count"
+parameter = "memset-negative-count"
+reading = "kk:t460-memset-negative-count#no-value"
+labels = ["KORE-NATIVE.t460-memset-negative-count"]
+
+# t478: alternatives description, t478-description-taken; rest, t478-rest-taken (c541).
+[[default]]
+entry = "kk:t478-memset-empty-in-range"
+parameter = "memset-empty-value-range"
+reading = "kk:t478-memset-empty-in-range#letter"
+labels = ["KORE-NATIVE.t478-memset-empty-value-letter"]
+
+# t459, a policy at v within -128..127: alternatives t459-end-no-value-taken (c542),
+# t459-off-description-taken (c543), t459-rest-taken (both). Off dest with v outside the range no
+# entry rules: KK-WAVE0-S2-MEMSET-EMPTY-OFF.
+[[default]]
+entry = "kk:t459-memset-empty-off-range"
+parameter = "memset-empty-off-range"
+policy = "valid-end-else-none"
+picks = ["description", "no-value"]
+labels = ["KORE-NATIVE.t459-memset-empty-end-description", "KORE-NATIVE.t459-memset-empty-off-no-value"]
+[default.controls]
+description = ["c542-bytes3-t459-memset-empty-end"]
+no-value = ["c543-bytes3-t459-memset-empty-off"]
+
+# t181: alternatives at-least and rest, one edit, t181-rest-taken (c544).
+[[default]]
+entry = "kk:t181-pad-at-least"
+parameter = "bytes-pad-added-length"
+reading = "kk:t181-pad-at-least#fewest"
+labels = ["KORE-NATIVE.t181-pad-fewest"]
+
+# t461: alternative rest, t461-rest-taken (c545).
+[[default]]
+entry = "kk:t461-bytes-string-char-map"
+parameter = "bytes-string-char-map"
+reading = "kk:t461-bytes-string-char-map#latin1"
+labels = ["KORE-NATIVE.t461-bytes2string-latin1", "KORE-NATIVE.t461-string2bytes-latin1"]
+
 # kore.k, valued's choice nonExecInOrder. Alternative outside-order: t214-outside-order-taken
 # (c16-t214-nonexec).
 [[default]]
