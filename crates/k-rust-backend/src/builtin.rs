@@ -516,7 +516,10 @@ pub enum ChosenClass {
     /// answers without a mark (`member_order`); the class says why an evaluation outside an
     /// execution leaves the application unevaluated.
     Order,
-    /// The item `choice` gives of a map or set of two or more items: as for [`Self::Order`].
+    /// The item `choice` gives of a map or set of two or more items: as for [`Self::Order`]. Also
+    /// the key `choice` gives of a range map that binds two or more keys, the open point
+    /// rangemap-choice-which-key, which an execution answers at the evaluator
+    /// (`rangemap::chosen_key`).
     Item,
     /// The result format of a Float operation over a binary32 and a binary64 operand.
     FloatDestination,
@@ -725,7 +728,10 @@ impl<'a> HookOutcome<'a> {
 /// - `Item`: `choice(M)` and `choice(S)` of the same collections are some key (element) of them,
 ///   which the contract does not name: every item is the value some model gives, and k-rust's is
 ///   the item its listing puts first. It is read on the argument: a `choice` value is one item and
-///   carries no count.
+///   carries no count. `choice(M)` of a ground range map that binds two or more keys is likewise
+///   some key `M` binds, which the text does not select (rangemap-choice-which-key, decided
+///   `rest`), and k-rust's is the least (`rangemap::chooses_among_several_keys`); an execution
+///   answers it at the evaluator, recording krust's pick `least-first`, and notes no mark.
 ///
 ///   Both are the open point collection-member-order (kk:t451-collection-member-order,
 ///   kk:t206-collection-order-choice (3) and (5)): an execution answers them before this
@@ -806,6 +812,10 @@ pub fn chosen_value(
         "SET.set2list" => fires(ChosenClass::Order, set::lists_several_items(arguments)),
         "MAP.choice" => fires(ChosenClass::Item, map::lists_several_items(arguments)),
         "SET.choice" => fires(ChosenClass::Item, set::lists_several_items(arguments)),
+        "RANGEMAP.choice" => fires(
+            ChosenClass::Item,
+            rangemap::chooses_among_several_keys(arguments),
+        ),
         "STRING.base2string" => fires(
             ChosenClass::LetterCase,
             string::writes_a_letter_digit(arguments, value()?),
@@ -851,6 +861,11 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
         )
     };
     match chosen.class {
+        ChosenClass::Item if hook == "RANGEMAP.choice" => format!(
+            "{hook} of a range map binding two or more keys gives one of them, which domains.md \
+             does not select (the open point rangemap-choice-which-key), which only an execution \
+             reads"
+        ),
         ChosenClass::Order => several("lists them in an order"),
         ChosenClass::Item => several("gives one of them, which"),
         ChosenClass::FloatDestination => float::mixed_destination(hook, arguments)
@@ -1539,9 +1554,13 @@ fn evaluate_composed(
     let chosen = outcome.and_then(|outcome| chosen_value(hook, arguments, outcome, total));
     if let Some(chosen) = chosen {
         // An execution answers the member and the order of a collection of two or more items as
-        // the open point collection-member-order above: none of them is marked.
+        // the open point collection-member-order above, and the key `choice` gives of a range
+        // map of two or more keys at the open point rangemap-choice-which-key, in its evaluator
+        // (`rangemap::chosen_key`), which records the reading: none of them is marked.
+        let answered_at_its_row = hook == "RANGEMAP.choice";
         debug_assert!(
             mode != Some(EvaluationMode::Execution)
+                || answered_at_its_row
                 || !matches!(chosen.class, ChosenClass::Order | ChosenClass::Item),
             "{hook}: an execution's collection member or order reached the marks"
         );
@@ -1575,7 +1594,7 @@ fn evaluate_composed(
         }
         // The outcome is taken: the paths that read it are one model's (`crate::path_facts`).
         // Only an `Execution` gets here; the context-free evaluation (no mode) is no run's.
-        if mode.is_some() {
+        if mode.is_some() && !answered_at_its_row {
             crate::path_facts::note(crate::path_facts::PathFact::ChosenValue(chosen));
         }
     }
