@@ -66,8 +66,9 @@
   "call": "search",
   "reply": {
    "exit": 0,
-   "output": "\\bottom{SortS{}}()",
-   "stderr": ""
+   "output": "\\equals{SortS{}, SortS{}}(\n    X:SortS{},\n    Lblc{}(\n        /* InternalSet: */ Lblsconcat{}(\n            /* concrete element: */ Lblitem{}(\\dv{SortKItem{}}(\"k2\")),\n            /* concrete element: */ Lblitem{}(\\dv{SortKItem{}}(\"k1\"))\n        )\n    )\n)",
+   "stderr": "",
+   "bugReport": false
   }
  },
  {

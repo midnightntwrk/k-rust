@@ -26,7 +26,12 @@
 //                               rewrites) on the kompiled case: the search answers \bottom and
 //                               execute from the start answers `vacuous` at depth 0 (c10 records the
 //                               same replies), so the end has no final;
-//   c1-t409-alone               recorded live (kore-rpc, DEF after step 0's rewrites) on the native
+//   c1-t409-alone-marked, c703-rhs-bottom-blocks, c111
+//                               recorded live (kore-rpc, binding 26bfc65106, DEF after step 0's three
+//                               rewrites, 0c adding constructor, functional and injective): c1 now
+//                               final, c703 vacuous (its end {}), c111 as before;
+//   c1-t409-alone               recorded live before step 0c existed (kore-rpc, DEF after step 0's
+//                               two rewrites; kept as the backend's report on the unmarked text) on the native
 //                               control: kore-exec's report of an internal error (ErrorException,
 //                               Step.hs:241), could-not-apply backend-internal-error;
 //   c33-list-middle-frame       recorded live on the kompiled case (its committed definition): the
@@ -211,6 +216,29 @@ describe("a final answer", () => {
     expect(answer.assumes).toBeUndefined(); // a kompiled text: nothing marked
     // The end with no final, built by finals-answer.mts from no finals.
     expect(sameCell(cell(answer), doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), TOP, []).text)).toBe(true);
+  });
+
+  // Recorded with the binding at 26bfc65106, whose markFreeConstructors adds constructor, functional
+  // and injective: kore-exec now loads both texts (before it, both were "Expected function-like term").
+  const strictEnd = (id: string, module: string) => {
+    const c = control(id, module);
+    const end = Bun.TOML.parse(fs.readFileSync(path.resolve(native, "controls", id, "end.toml"), "utf8")) as { end: { finals: string[] }[] };
+    const sort = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
+    return { c, cell: doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module, sort }, end.end[0].finals.map((text) => ({ text }))).text };
+  };
+
+  test("c703, marked: r1's right side is \\bottom, so the start's step is vacuous and the end is the control's {}", async () => {
+    const { c, cell: want } = strictEnd("c703-rhs-bottom-blocks", "C703-RHS-BOTTOM-BLOCKS");
+    const { answer } = await replay("c703-rhs-bottom-blocks", c.def, c.pgm, c.module, formRewrites(binding, c.def) as Form);
+    expect(answer.assumes).toEqual([FREE_CONSTRUCTORS]);
+    expect(sameCell(cell(answer), want)).toBe(true);
+  });
+
+  test("c1-t409-alone, marked: the backend now answers final, the control's end", async () => {
+    const { c, cell: want } = strictEnd("c1-t409-alone", "C1-T409-ALONE");
+    const { answer } = await replay("c1-t409-alone-marked", c.def, c.pgm, c.module, formRewrites(binding, c.def) as Form);
+    expect(answer.assumes).toEqual([FREE_CONSTRUCTORS]);
+    expect(sameCell(cell(answer), want)).toBe(true);
   });
 
   test("only `vacuous` at depth 0 explains an empty search by no final; depth-bound, or vacuous past depth 0, still fails", async () => {
