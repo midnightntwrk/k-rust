@@ -213,6 +213,16 @@ impl Variable {
     }
 }
 
+/// How many values a step concludes every application of a symbol has wherever its arguments do
+/// (`SymbolAttributes::has_one_value`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OneValue {
+    /// Exactly one: the application is defined, and owes no definedness.
+    Exactly,
+    /// At most one: the application denotes no more than one element.
+    AtMost,
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum FunctionType {
     Partial,
@@ -453,6 +463,18 @@ pub struct SymbolAttributes {
     /// (`open_point::separates_overloaded`). Not part of the declaration: it is read from the
     /// definition's overload axioms once every symbol and sort is known.
     pub(crate) overload_family: Option<crate::definition::FamilyClosure>,
+    /// The symbol is declared `functional{}()` and nothing else gives it exactly one value at
+    /// every argument (`definition::functional_attribute_alone`: no written one-value sentence,
+    /// no constructed role, not `function{}()` beside `total{}()`), so that its one value is
+    /// the reading `functional-axiom` of kk:t397-functional-attribute-alone and nothing else.
+    /// Its attributes then state no one value ([`Self::exactly_one_value`] is false, so its
+    /// applications owe definedness, the weaker statement, which holds in every reading), and
+    /// the place that discharges an application's definedness asks the reading there
+    /// (`definedness::apply_ceil_equation`, `open_point::rests_on_functional_axiom`): a
+    /// default-mode run records it on the result that rests on it, a strict run stops there.
+    /// Not part of the declaration: it is read from the definition's sentences once every
+    /// symbol is known, so it is false until then.
+    pub(crate) functional_axiom_alone: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -519,6 +541,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             stated,
             cell_collection_instance: false,
             overload_family: None,
+            functional_axiom_alone: false,
         }
     }
 }
@@ -548,6 +571,7 @@ impl SymbolAttributes {
             stated: StatedSymbolFacts::default(),
             cell_collection_instance: false,
             overload_family: None,
+            functional_axiom_alone: false,
         }
     }
 
@@ -564,16 +588,27 @@ impl SymbolAttributes {
 
     /// Every application has exactly one value wherever its arguments do. A constructor's (the
     /// reading built in today, kk:t400-ctor-functional, `docs/compatibility.md` "Backend
-    /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`,
-    /// kk:t397-functional-attribute-alone's default reading) are attribute readings; a plain
-    /// symbol's is a written sentence, form F1, and nothing else.
+    /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
+    /// beside a written one-value sentence) are attribute readings; a plain symbol's is a
+    /// written sentence, form F1, and nothing else. Not a symbol whose one value rests on
+    /// `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]): that one value is
+    /// a reading of kk:t397-functional-attribute-alone, asked where a step uses it.
     #[must_use]
     pub fn exactly_one_value(&self) -> bool {
         match self.symbol_type {
-            SymbolType::Constructor | SymbolType::Function(FunctionType::Total) => true,
+            SymbolType::Constructor => true,
+            SymbolType::Function(FunctionType::Total) => !self.functional_axiom_alone,
             SymbolType::Function(FunctionType::Partial) => false,
             SymbolType::Plain => self.stated.one_value,
         }
+    }
+
+    /// The symbol's one value at every argument is the reading `functional-axiom` of
+    /// kk:t397-functional-attribute-alone and nothing else (the field `functional_axiom_alone`):
+    /// a step that uses it asks the reading (`open_point::rests_on_functional_axiom`).
+    #[must_use]
+    pub(crate) fn one_value_rests_on_functional_axiom(&self) -> bool {
+        self.functional_axiom_alone
     }
 
     /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
@@ -601,13 +636,56 @@ impl SymbolAttributes {
     /// Every application has at most one value. For a constructor or a function this is the
     /// convention of a `function{}()` symbol (kk:t244-eq-many-valued-no-functional), built in
     /// for every constructed or computed symbol; a plain symbol carries no `function{}()` to key
-    /// it on, so it has at most one value only where a sentence states exactly one (F1).
+    /// it on, so it has at most one value only where a sentence states exactly one (F1). Not a
+    /// symbol written `functional{}()` without `function{}()` whose one value rests on that
+    /// attribute alone: its at most one value is the same reading of kk:t397 as its one value
+    /// ([`Self::one_value_rests_on_functional_axiom`]), asked where a step uses it.
     #[must_use]
     pub fn at_most_one_value(&self) -> bool {
         match self.symbol_type {
-            SymbolType::Constructor | SymbolType::Function(_) => true,
+            SymbolType::Constructor => true,
+            SymbolType::Function(_) => !self.at_most_one_value_rests_on_functional_axiom(),
             SymbolType::Plain => self.stated.one_value,
         }
+    }
+
+    /// The symbol's at most one value at every argument is kk:t397's reading `functional-axiom`
+    /// and nothing else: its one value rests on `functional{}()` alone, and no `function{}()`
+    /// gives it at most one value by that attribute's convention.
+    fn at_most_one_value_rests_on_functional_axiom(&self) -> bool {
+        self.functional_axiom_alone && !self.declared_function
+    }
+
+    /// Whether a step may conclude that every application of the symbol has `count` values
+    /// wherever its arguments do: the one accessor every step that concludes something from a
+    /// symbol's value count asks (data heads and data terms, the critical-pair check,
+    /// coverage, matching and unification, simplification, rewriting, SMT encoding).
+    ///
+    /// Where the attributes state the count ([`Self::exactly_one_value`],
+    /// [`Self::at_most_one_value`]) it holds and nothing is recorded. Where it rests on
+    /// `functional{}()` alone (kk:t397-functional-attribute-alone,
+    /// [`Self::one_value_rests_on_functional_axiom`]; for at most one value, at a symbol written
+    /// without `function{}()`), the reading `functional-axiom` is asked where the step uses it
+    /// (`open_point::rests_on_functional_axiom`): a default-mode run takes it and records it on
+    /// the result that rests on it, a strict run stops there (`open(functional-attribute-meaning)`),
+    /// and work that must hold in every reading withholds, answering as if the count were
+    /// unknown. Elsewhere it does not hold.
+    ///
+    /// The attribute forms ([`Self::exactly_one_value`], [`Self::owes_definedness`],
+    /// [`Self::is_total_function`], ...) answer as the attributes state, asking nothing: they
+    /// serve classification that concludes nothing, and attributes stored with a term or a rule
+    /// (`ceil_free`, a rule's undefined symbols), whose obligation is discharged later by a step
+    /// that asks here.
+    #[must_use]
+    pub fn has_one_value(&self, count: OneValue) -> bool {
+        let (stated, rests) = match count {
+            OneValue::Exactly => (self.exactly_one_value(), self.functional_axiom_alone),
+            OneValue::AtMost => (
+                self.at_most_one_value(),
+                self.at_most_one_value_rests_on_functional_axiom(),
+            ),
+        };
+        stated || (rests && crate::open_point::rests_on_functional_axiom())
     }
 
     /// An equation may replace an application by another term: a function, a macro or alias,
@@ -789,10 +867,41 @@ impl SymbolAttributes {
     /// is ([`HeadRole::Plain`]): no refutation, no decomposition, no value claim. The root
     /// classifier (`term::head::classify`) consults this, as does every other reader of the
     /// role as rigidity.
+    ///
+    /// Rigidity derives from a one-value fact: a normal form is a value apart from the others
+    /// only where every application denotes exactly one element. At a head whose one value rests
+    /// on `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]) it is read
+    /// through the same accessor as that one value ([`Self::has_one_value`]): a default run
+    /// takes kk:t397's reading `functional-axiom` and records it on the step that rests on it, a
+    /// strict run halts there, and work that must hold in every reading (no scope, or a
+    /// withholding one) withholds, reading the head as not rigid. A fact stored with a term (the
+    /// value bit, `may_be_rigid`) keeps the form under that reading
+    /// ([`Self::rigid_normal_forms_under_functional_axiom`]), and its reader asks
+    /// ([`TermAttributes::value_claimed`]).
     #[inline]
     #[must_use]
     pub fn has_rigid_normal_forms(&self) -> bool {
+        self.rigid_normal_forms_under_functional_axiom()
+            && (!self.functional_axiom_alone || self.has_one_value(OneValue::Exactly))
+    }
+
+    /// [`Self::has_rigid_normal_forms`] under kk:t397's reading `functional-axiom`, asking
+    /// nothing: an equation head that is not plain. For a fact stored with a term whose reader
+    /// asks the reading ([`Self::rigidity_rests_on_functional_axiom`]), and for a prefilter whose
+    /// `true` claims nothing (`may_be_rigid`).
+    #[inline]
+    #[must_use]
+    pub(crate) fn rigid_normal_forms_under_functional_axiom(&self) -> bool {
         self.head_role() == HeadRole::EquationHead && !self.is_plain()
+    }
+
+    /// Whether this head's rigid normal forms rest on kk:t397's reading `functional-axiom` and
+    /// nothing else: under that reading it has them, and its one value rests on `functional{}()`
+    /// alone ([`Self::one_value_rests_on_functional_axiom`]).
+    #[inline]
+    #[must_use]
+    pub(crate) fn rigidity_rests_on_functional_axiom(&self) -> bool {
+        self.rigid_normal_forms_under_functional_axiom() && self.functional_axiom_alone
     }
 
     /// The declaration as written, every field including the flags [`Self::head_role`] folds:
@@ -819,6 +928,8 @@ impl SymbolAttributes {
             cell_collection_instance: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_family: _,
+            // Read from the definition's sentences, not declared by this symbol.
+            functional_axiom_alone: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -1073,6 +1184,11 @@ pub struct TermAttributes {
     /// See [`TermAttributes::holds_hookless_literal`]; set only by `Term::allocate`: from the
     /// kind for every node but a domain value, whose builder gives it.
     hookless_literal: bool,
+    /// Some application in this term has a head whose rigid normal forms rest on kk:t397's
+    /// reading `functional-axiom` ([`SymbolAttributes::rigidity_rests_on_functional_axiom`]), so
+    /// that a value claim the term carries rests on it too ([`TermAttributes::value_claimed`]).
+    /// Set only by `Term::allocate`, from the kind (`rigidity_reading`).
+    rigidity_reading: bool,
     /// See [`TermAttributes::k_cells`]; set only by `Term::allocate`, from the kind.
     k_cells: u8,
     /// See [`TermAttributes::may_be_rigid`]; set only by `Term::allocate`, from the kind.
@@ -1099,6 +1215,7 @@ impl Default for TermAttributes {
             ceil_free: false,
             has_macro_or_alias: false,
             hookless_literal: false,
+            rigidity_reading: false,
             k_cells: 0,
             may_be_rigid: false,
             shape: head::Shape::Variable,
@@ -1126,6 +1243,7 @@ impl fmt::Debug for TermAttributes {
             .field("ceil_free", &self.ceil_free)
             .field("has_macro_or_alias", &self.has_macro_or_alias)
             .field("hookless_literal", &self.hookless_literal)
+            .field("rigidity_reading", &self.rigidity_reading)
             .field("k_cells", &self.k_cells)
             .field("may_be_rigid", &self.may_be_rigid)
             .field("shape", &self.shape)
@@ -1154,8 +1272,16 @@ impl TermAttributes {
     /// The `evaluated` mark alone is the simplifier's cache, valid for every head. Implies
     /// `evaluated`; the readers of the mark as a value (`head::NormalEvidence::certified`,
     /// `head::certified_ground_normal_form`) read this instead.
+    ///
+    /// The stored bit is the claim under kk:t397's reading `functional-axiom`: a mark at a head
+    /// whose rigid normal forms rest on that reading certifies the value under it
+    /// (`Term::with_evaluated_cache`). Where some application of the term has such a head, the
+    /// claim rests on the reading, and this asks it in the reader's scope
+    /// (`SymbolAttributes::has_rigid_normal_forms`): a default run takes and records it, a
+    /// strict run halts, and work that must hold in every reading withholds the claim.
     pub fn value_claimed(&self) -> bool {
         self.value_claimed
+            && (!self.rigidity_reading || crate::open_point::rests_on_functional_axiom())
     }
 
     /// Whether `definedness::ceil_term` of this term is empty for every definition, by
@@ -2128,11 +2254,16 @@ impl Term {
         );
         // The mark caches that no equation applies, which is operational. It certifies a value
         // only at a head whose normal forms are rigid: a plain `anywhere` application to which
-        // no equation applies may still denote another normal form's value (`kk:t490`).
+        // no equation applies may still denote another normal form's value (`kk:t490`). The bit
+        // is stored under kk:t397's reading `functional-axiom` and asked where it is read
+        // (`TermAttributes::value_claimed`, the attribute `rigidity_reading`), so a term marked in
+        // one scope claims nothing in another that does not take the reading.
         let rigid = match self.kind() {
             TermKind::Application { symbol, .. } => {
                 symbol.attributes.head_role() != HeadRole::EquationHead
-                    || symbol.attributes.has_rigid_normal_forms()
+                    || symbol
+                        .attributes
+                        .rigid_normal_forms_under_functional_axiom()
             }
             _ => true,
         };
@@ -2450,7 +2581,9 @@ impl Term {
     /// equal there. Application is pointwise, so an argument with no value leaves the whole term
     /// with none, and the definedness of the pair the search finds apart says nothing about the
     /// enclosing terms; the definedness is asked of the two terms compared. With no definition
-    /// at hand it is the stored `ceil_free`, which the definedness walk owes nothing for.
+    /// at hand it is the stored `ceil_free`, which the definedness walk owes nothing for, or,
+    /// where the only obligations are one values resting on `functional{}()` alone, kk:t397's
+    /// reading `functional-axiom`, asked in the reader's scope ([`with_one_side_defined`]).
     #[must_use]
     pub(crate) fn structurally_distinct_with(
         &self,
@@ -2460,11 +2593,32 @@ impl Term {
         if !self.concrete_after_normalization() || !other.concrete_after_normalization() {
             return None;
         }
-        if !self.attributes().ceil_free() && !other.attributes().ceil_free() {
-            return None;
-        }
-        self.apart_with(other, injections)
+        with_one_side_defined(self, other, || self.apart_with(other, injections))
             .map(head::Distinct::of_concrete)
+    }
+
+    /// [`TermAttributes::ceil_free`] under kk:t397's reading `functional-axiom`, asking nothing:
+    /// the term is ceil-free, or it is an application or an injection every obligation below
+    /// which is the one value of a symbol whose one value rests on `functional{}()` alone
+    /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]), which that reading states.
+    /// Any other term that is not ceil-free (a conjunction, a collection, a set variable) is not
+    /// claimed, which holds in every reading. Only subterms that are not ceil-free are walked.
+    /// Its `true` claims nothing by itself: the reader asks the reading where it uses it
+    /// ([`with_one_side_defined`]).
+    #[must_use]
+    pub(crate) fn ceil_free_under_functional_axiom(&self) -> bool {
+        self.attributes().ceil_free()
+            || match self.kind() {
+                TermKind::Application {
+                    symbol, arguments, ..
+                } => {
+                    (!symbol.attributes.owes_definedness()
+                        || symbol.attributes.one_value_rests_on_functional_axiom())
+                        && arguments.iter().all(Self::ceil_free_under_functional_axiom)
+                }
+                TermKind::Injection { term, .. } => term.ceil_free_under_functional_axiom(),
+                _ => false,
+            }
     }
 
     /// A: no value of one term is a value of the other on any valuation.
@@ -2630,6 +2784,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.ceil_free = ceil_free(kind);
     attributes.has_macro_or_alias = has_macro_or_alias(kind);
     attributes.hookless_literal = holds_hookless_literal(kind);
+    attributes.rigidity_reading = rigidity_reading(kind);
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
@@ -2930,6 +3085,39 @@ fn has_macro_or_alias(kind: &TermKind) -> bool {
     })
 }
 
+/// The `rigidity_reading` attribute of a node with this kind: whether the node is an application
+/// of a head whose rigid normal forms rest on kk:t397's reading `functional-axiom`
+/// ([`SymbolAttributes::rigidity_rests_on_functional_axiom`]), or some child's, or some item's of
+/// a collection, holds.
+fn rigidity_reading(kind: &TermKind) -> bool {
+    if let TermKind::List { heads, rest, .. } = kind {
+        return heads.summary().extra.has_rigidity_reading()
+            || rest.as_ref().is_some_and(|(middle, tails)| {
+                middle.attributes().rigidity_reading || tails.summary().extra.has_rigidity_reading()
+            });
+    }
+    let items = match kind {
+        TermKind::Map { entries, rest, .. } => {
+            Some((entries.summary().extra.has_rigidity_reading(), rest))
+        }
+        TermKind::Set { elements, rest, .. } => {
+            Some((elements.summary().extra.has_rigidity_reading(), rest))
+        }
+        _ => None,
+    };
+    if let Some((items, rest)) = items {
+        return items
+            || rest
+                .as_ref()
+                .is_some_and(|rest| rest.attributes().rigidity_reading);
+    }
+    let own = matches!(kind, TermKind::Application { symbol, .. }
+        if symbol.attributes.rigidity_rests_on_functional_axiom());
+    fold_children(kind, own, |found, child| {
+        found || child.attributes().rigidity_reading
+    })
+}
+
 /// The `hookless_literal` attribute of a node with this kind, a domain value aside (its builder
 /// gives it): whether some child's, or some item's of a collection, holds.
 fn holds_hookless_literal(kind: &TermKind) -> bool {
@@ -2962,12 +3150,14 @@ fn holds_hookless_literal(kind: &TermKind) -> bool {
 
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
 /// injection, or an application of a symbol whose role is [`HeadRole::FreeConstructor`] or
-/// that is an equation head with rigid normal forms
-/// ([`SymbolAttributes::has_rigid_normal_forms`]), and every child's stored attribute holds. By
-/// induction over the term, the stored attribute is false exactly when some node of the term has
-/// another kind or role: a variable, a conjunction, a collection, or an application of a
-/// function, residual, uninterpreted or plain symbol, a plain `anywhere` one included, whose root
-/// the classifier never fixes as a value.
+/// that is an equation head with rigid normal forms under kk:t397's reading `functional-axiom`
+/// ([`SymbolAttributes::rigid_normal_forms_under_functional_axiom`]), and every child's stored
+/// attribute holds. By induction over the term, the stored attribute is false exactly when some
+/// node of the term has another kind or role: a variable, a conjunction, a collection, or an
+/// application of a function, residual, uninterpreted or plain symbol, a plain `anywhere` one
+/// included, whose root the classifier never fixes as a value. It asks no reading: a head whose
+/// rigidity rests on one is rigid in some scope, and `true` claims nothing; the walks ask the
+/// reader's scope where they classify the root (`head::NormalEvidence::fixes`).
 ///
 /// Those are the nodes at which the walks of [`rigid_apart_skeleton_hash`] and `has_key_header`
 /// stop with `None` and `false`: the root classification (`head::classify`) gives a variable
@@ -2985,7 +3175,9 @@ fn may_be_rigid(kind: &TermKind) -> bool {
             symbol, arguments, ..
         } => {
             (symbol.attributes.head_role() == HeadRole::FreeConstructor
-                || symbol.attributes.has_rigid_normal_forms())
+                || symbol
+                    .attributes
+                    .rigid_normal_forms_under_functional_axiom())
                 && arguments
                     .iter()
                     .all(|argument| argument.attributes().may_be_rigid)
@@ -3493,13 +3685,40 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
 /// definedness of the terms it compares (`Term::structurally_distinct_with`). The gate here keeps
 /// every other reader of [`Term::apart_with`] (the simplifier's `Apart::equality`, `KEQUAL`, key
 /// apartness) where it was before the stated sentence was read: two constants stated apart with
-/// no one value stay undecided.
+/// no one value stay undecided. A side whose only obligations are one values resting on
+/// `functional{}()` alone is defined under kk:t397's reading `functional-axiom`, asked in the
+/// reader's scope ([`with_one_side_defined`]).
 #[inline]
 fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
-    if !left.attributes().ceil_free() && !right.attributes().ceil_free() {
-        return ApartStep::Undecided;
+    with_one_side_defined(left, right, || head::Apart::of_stated_symbols(left, right))
+        .map_or(ApartStep::Undecided, ApartStep::Apart)
+}
+
+/// `decide`'s answer where one of `left` and `right` is defined on every valuation, and `None`
+/// elsewhere: R-eq's gate, which two apart denotations need before they refute their equality,
+/// since both are `\bottom` where neither side is defined.
+///
+/// A side is defined by construction where it is `ceil_free`, which asks nothing. Where neither
+/// is, but one is defined under kk:t397's reading `functional-axiom`
+/// ([`Term::ceil_free_under_functional_axiom`]), the reading is asked once `decide` has
+/// answered, so a run records it only on an answer that rests on it
+/// (`open_point::rests_on_functional_axiom`, as `SymbolAttributes::has_one_value` asks it): a
+/// default run takes and records it, a strict run halts, and work that must hold in every
+/// reading withholds.
+#[inline]
+fn with_one_side_defined<T>(
+    left: &Term,
+    right: &Term,
+    decide: impl FnOnce() -> Option<T>,
+) -> Option<T> {
+    if left.attributes().ceil_free() || right.attributes().ceil_free() {
+        return decide();
     }
-    head::Apart::of_stated_symbols(left, right).map_or(ApartStep::Undecided, ApartStep::Apart)
+    if !left.ceil_free_under_functional_axiom() && !right.ceil_free_under_functional_axiom() {
+        return None;
+    }
+    let decided = decide()?;
+    crate::open_point::rests_on_functional_axiom().then_some(decided)
 }
 
 /// One pair of [`Term::apart_with`]'s search, decided at its roots where they decide.
@@ -6066,11 +6285,31 @@ mod tests {
         assert!(!attributes.exactly_one_value());
         assert!(!attributes.has_rigid_normal_forms());
         // Contrast: with `functional{}()` or `constructor{}()` beside `anywhere{}()` the equation
-        // head's normal forms are rigid.
+        // head's normal forms are rigid. `wrap`'s rest on `functional{}()` alone (no sentence
+        // states its one value), so they are kk:t397's reading `functional-axiom`: outside every
+        // run they withhold, a default run takes and records the reading, a strict run stops at
+        // the point taking none; under the reading, asking nothing, the form holds.
+        let wrap = &definition.symbols()["wrap"].attributes;
+        assert!(wrap.rigidity_rests_on_functional_axiom());
+        assert!(wrap.rigid_normal_forms_under_functional_axiom());
+        assert!(!wrap.has_rigid_normal_forms());
+        {
+            let run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            assert!(wrap.has_rigid_normal_forms());
+            assert_eq!(run.readings(), [crate::open_point::FUNCTIONAL_AXIOM]);
+        }
+        {
+            let strict = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Strict);
+            assert!(!wrap.has_rigid_normal_forms());
+            assert_eq!(
+                strict.opened(),
+                Some(crate::open_point::OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            );
+        }
         assert!(
-            definition.symbols()["wrap"]
+            !definition.symbols()["anywhereConstructor"]
                 .attributes
-                .has_rigid_normal_forms()
+                .rigidity_rests_on_functional_axiom()
         );
         assert!(
             definition.symbols()["anywhereConstructor"]

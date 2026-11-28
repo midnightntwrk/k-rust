@@ -14,7 +14,7 @@
 
 use k_rust_backend::{
     data_term::Finding, definedness::application_owes_nothing, definition::BackendDefinition,
-    term::Term,
+    open_point::ParameterReading, term::Term,
 };
 use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
@@ -262,10 +262,29 @@ fn only_heads_whose_irreducible_applications_are_elements_are_data_heads() {
             "{declaration}"
         );
     }
+    // `functional{}()` alone gives `idx` its one value under kk:t397's reading `functional-axiom`
+    // only: the heads rest on it and list it, and `a[4]` is data under it, while the judgement
+    // of existence, which holds in every reading, does not show it defined.
     let total =
         with_idx("symbol idx{}(SortExp{}, SortInts{}) : SortExp{} [anywhere{}(), functional{}()]");
-    assert_eq!(heads(&total), ["idx"]);
-    assert_eq!(judged(&total, &at(A, &[4])), (true, true));
+    let total_heads = total.data_heads();
+    assert_eq!(
+        total_heads
+            .names()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>(),
+        ["idx"]
+    );
+    assert_eq!(
+        total_heads.readings(),
+        [ParameterReading {
+            parameter: "functional-attribute-meaning",
+            reading: "functional-axiom",
+        }]
+    );
+    let subject = term(&total, &at(A, &[4]));
+    assert!(total.is_data(&subject, &total_heads));
+    assert!(!total.ground_defined(&subject));
 }
 
 /// H3. A hooked head, and a head with a `simplification` lemma at its index, are no data heads.

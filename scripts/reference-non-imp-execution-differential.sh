@@ -302,8 +302,9 @@ for name in "${selected[@]}"; do
 
   # run_krust_program PROGRAM STEM [ARGUMENT...]
   #   Runs krust krun on PROGRAM as the gate does, in the gate's reading mode with ARGUMENT...
-  #   added (the strict run passes krust_gate_strict_reading_args), writing $work/STEM.kore and
-  #   $work/STEM.stderr, and sets krust_status to its exit status.
+  #   added (the strict run passes krust_gate_strict_reading_args), writing $work/STEM.kore,
+  #   $work/STEM.stderr and its readings report $work/STEM.readings.json (KRUST_REPORT_READINGS),
+  #   and sets krust_status to its exit status.
   run_krust_program() {
     local program=$1
     local stem=$2
@@ -311,6 +312,7 @@ for name in "${selected[@]}"; do
     set +e
     (
       ulimit -v "$rust_memory_kib"
+      export KRUST_REPORT_READINGS="$work/$stem.readings.json"
       "$krust_gate_binary" \
         krun "$source" \
         --main-module "$main_module" \
@@ -330,10 +332,11 @@ for name in "${selected[@]}"; do
   }
 
   # report_krust_readings LABEL STEM
-  #   Records the readings the default-mode krust run whose standard error is $work/STEM.stderr
-  #   took (reference_krust_readings) in $work/STEM.readings and prints them under LABEL.
+  #   Records the readings the default-mode krust run whose readings report is
+  #   $work/STEM.readings.json took (reference_krust_readings) in $work/STEM.readings and prints
+  #   them under LABEL.
   report_krust_readings() {
-    reference_krust_readings "$work/$2.stderr" >"$work/$2.readings"
+    reference_krust_readings "$work/$2.readings.json" >"$work/$2.readings"
     if [[ -s "$work/$2.readings" ]]; then
       echo "[$1] readings taken: $(paste -sd, "$work/$2.readings" | sed 's/ /=/g')"
     else
@@ -374,7 +377,7 @@ for name in "${selected[@]}"; do
     rust_status=$krust_status
     cat "$work/$name-$program_name.rust.stderr" >&2
     # Gates compare decided answers: the run is in default mode, and the readings it took are
-    # recorded from krust's warnings.
+    # recorded from its readings report.
     report_krust_readings "$name:$program_name" "$name-$program_name.rust"
 
     # A program at which krust stops at a step depending on an undecided parameter of KCore's
@@ -536,6 +539,7 @@ for name in "${selected[@]}"; do
     echo "[$name:$search_name] searching with krust krun"
     if ! (
       ulimit -v "$rust_memory_kib"
+      export KRUST_REPORT_READINGS="$work/$name-$search_name.rust.readings.json"
       "$krust_gate_binary" \
         krun "$source" \
         --main-module "$main_module" \
@@ -592,6 +596,7 @@ for name in "${selected[@]}"; do
     echo "[$name:$any_name] executing with krust krun (any strategy)"
     if ! (
       ulimit -v "$rust_memory_kib"
+      export KRUST_REPORT_READINGS="$work/$name-$any_name.rust.readings.json"
       "$krust_gate_binary" \
         krun "$source" \
         --main-module "$main_module" \

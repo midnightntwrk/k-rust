@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["STRING.replace"]
 reason = '''
 What is stated. replace replaces the first times occurrences (domains.md:1845); its two equations hold where Count > 0 and where Count >= 0 (1911-1916), and the comment before them says the function is undefined when Count < 0, which allows implementations their own behaviour without contradicting the semantics: #Bottom for one, an exception for another (1908-1910). replace is not total (1853).
 So the text states no value at a negative count and states that it gives none of its own: both a value and none are consistent with its sentences.'''

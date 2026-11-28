@@ -1246,6 +1246,17 @@ fn report_unprinted_claims(
     }
 }
 
+/// Record for the run's report (`super::readings`) the readings `diagnostics` hold, printing
+/// nothing: called on every leaf before a failure that returns before the leaves' warnings are
+/// printed, so that the report of a failed run lists what the run took up to there.
+fn record_readings<'a>(diagnostics: impl IntoIterator<Item = &'a BackendDiagnostic>) {
+    for diagnostic in diagnostics {
+        if let BackendDiagnostic::ParameterReading(reading) = diagnostic {
+            super::readings::take(*reading);
+        }
+    }
+}
+
 /// Print the warnings of `diagnostics`, one result's path, each once. A diagnostic about the
 /// initial configuration is on every result's path, and a mark of an open value names no result;
 /// `run_wide` keeps those already printed for another result of the run, so each is printed
@@ -1343,9 +1354,10 @@ fn report_diagnostics<'a>(
                 "warning: hook {hook} was left unevaluated on a path to the result at depth {depth} ({}); the result may not be fully simplified",
                 k_rust_backend::registry_rows::refusal_text(hook, reason)
             ),
-            // A reading names no result: once per run.
+            // A reading names no result: recorded for the run's report, and warned of once per
+            // run when it is not decided (`super::readings`).
             BackendDiagnostic::ParameterReading(reading) => {
-                if run_wide.insert(diagnostic) {
+                if run_wide.insert(diagnostic) && super::readings::take(*reading) {
                     eprintln!(
                         "warning: the run took the reading {} of the open parameter {}, its default; under another reading the results may differ (--strict-readings stops at a step depending on {}, taking no reading of it)",
                         reading.reading, reading.parameter, reading.parameter
@@ -1788,6 +1800,11 @@ fn run_backend_in_execution(
         if let Some(incomplete) = result.incomplete.iter().find(|incomplete| {
             search_incomplete_disposition(incomplete) == IncompleteDisposition::Failure
         }) {
+            record_readings(
+                result.matches.iter().flat_map(|matched| {
+                    matched.state.diagnostics.iter().chain(&matched.diagnostics)
+                }),
+            );
             return Err(io::Error::other(format!(
                 "in-process backend search was incomplete: {}",
                 incomplete
@@ -1901,6 +1918,7 @@ fn run_backend_in_execution(
             | HaltReason::WorkBound => false,
         })
     {
+        record_readings(execution.leaves.iter().flat_map(|leaf| &leaf.diagnostics));
         let sort = leaf.pattern.term.sort();
         let reason = leaf.halt_reason.at(&sort);
         return Err(io::Error::other(format!(

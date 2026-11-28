@@ -342,7 +342,8 @@ fn is_total_application(term: &Term) -> bool {
     matches!(
         term.kind(),
         TermKind::Application { symbol, .. }
-            if symbol.attributes.is_total_function()
+            if symbol.attributes.is_computed()
+                && symbol.attributes.has_one_value(crate::term::OneValue::Exactly)
     )
 }
 
@@ -825,7 +826,12 @@ fn occurs_under_total_context(term: &Term, subject: &Term) -> bool {
     match term.kind() {
         TermKind::Application {
             symbol, arguments, ..
-        } => !symbol.attributes.owes_definedness() && arguments.iter().any(occurs),
+        } => {
+            arguments.iter().any(occurs)
+                && symbol
+                    .attributes
+                    .has_one_value(crate::term::OneValue::Exactly)
+        }
         TermKind::Injection { term, .. } => occurs(term),
         TermKind::And(left, right) => occurs(left) || occurs(right),
         TermKind::Map { entries, rest, .. } => {
@@ -5039,7 +5045,10 @@ fn defers_uncomputed(
 ) -> bool {
     !definition.is_impure(&symbol.name)
         && !hook.starts_with("IO.")
-        && (symbol.attributes.is_total_function()
+        && ((symbol.attributes.is_computed()
+            && symbol
+                .attributes
+                .has_one_value(crate::term::OneValue::Exactly))
             || matches!(
                 reason,
                 UnsupportedHookReason::NotImplemented
@@ -5128,7 +5137,8 @@ fn uncomputed_refusal(
 fn uncomputed_ceil_holds(term: &Term, reason: &UnsupportedHookReason) -> bool {
     matches!(reason, UnsupportedHookReason::ResultTooLarge { .. })
         || matches!(term.kind(), TermKind::Application { symbol, .. }
-            if symbol.attributes.is_total_function())
+            if symbol.attributes.is_computed()
+                && symbol.attributes.has_one_value(crate::term::OneValue::Exactly))
 }
 
 /// What a run reads of a term that a condition or a state carries: its value, or only its
@@ -5248,7 +5258,8 @@ fn push_predicate_terms(
     match predicate {
         Predicate::Ceil(term) => {
             let total = matches!(term.kind(), TermKind::Application { symbol, .. }
-                if symbol.attributes.is_total_function());
+                if symbol.attributes.is_computed()
+                    && symbol.attributes.has_one_value(crate::term::OneValue::Exactly));
             if !total
                 && crate::builtin::evaluated_definedness(definition, term)?
                     .map_err(SimplificationError::of_builtin)?

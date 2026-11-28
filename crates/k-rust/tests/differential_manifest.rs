@@ -4498,7 +4498,9 @@ printf '%s|%s\n' "{label}" "$ghcrts_state" >>"$ENVIRONMENT_CALLS"
 /// comparator executable as a compiler artifact) succeed without building, the gate's krust
 /// (under the returned `KRUST_GATE_TARGET_DIR`) runs `krust_prologue`, and the comparator runs
 /// `comparator_prologue`. Each records `krust-<subcommand>`, `comparator` or `cargo-<subcommand>`
-/// with its GHCRTS state in `$ENVIRONMENT_CALLS`.
+/// with its GHCRTS state in `$ENVIRONMENT_CALLS`. Before its prologue the gate's krust writes, as
+/// the real one does, the readings report `KRUST_REPORT_READINGS` names at `krun`, `kore-exec`,
+/// `kore-simplify` and `kprove`: of no reading (`[]`), unless the prologue writes another.
 fn fake_gate_rust_toolchain(
     fixture: &Path,
     krust_prologue: &str,
@@ -4508,7 +4510,11 @@ fn fake_gate_rust_toolchain(
     let krust = target.join("release/krust");
     fs::create_dir_all(krust.parent().unwrap()).expect("create fake gate target directory");
     let comparator = fixture.join("comparator");
-    write_environment_probe(&krust, "krust-${1:-missing}", krust_prologue);
+    write_environment_probe(
+        &krust,
+        "krust-${1:-missing}",
+        &format!("{FAKE_KRUST_READINGS_REPORT}{krust_prologue}"),
+    );
     write_environment_probe(&comparator, "comparator", comparator_prologue);
     write_environment_probe(
         &fixture.join("cargo"),
@@ -4524,10 +4530,23 @@ fi
     target
 }
 
+/// The part of every fake gate `krust` that writes the readings report of no reading, as a real
+/// run that took none does (`k_rust::backend::readings`).
+const FAKE_KRUST_READINGS_REPORT: &str = r#"
+case ${1:-} in
+  krun | kore-exec | kore-simplify | kprove)
+    if [[ -n ${KRUST_REPORT_READINGS:-} ]]; then
+      printf '[]\n' >"$KRUST_REPORT_READINGS"
+    fi
+    ;;
+esac
+"#;
+
 /// A fake `krust` prologue: at a program the manifest's decided-readings table lists (the
 /// overlapping Set-cell programs of `star-cell-heating-set` and `star-cell-map-nested-set`), a
-/// default-mode run warns that it took the reading `hook-carries` of `hook-at-declared-sort` (or
-/// `FAKE_READING`), as the real krust does, and a `--strict-readings` run halts naming the point
+/// default-mode run reports in its readings report (`KRUST_REPORT_READINGS`) that it took the
+/// reading `hook-carries` of `hook-at-declared-sort` (or `FAKE_READING`), as the real krust does,
+/// and warns of nothing, since the reading is decided, and a `--strict-readings` run halts naming the point
 /// unless `FAKE_STRICT_HALT=0`. At the `star-cell-map-nested-set` programs, whose `<classes>` keys
 /// are Id tokens of a sort with no hook, the run also takes `distinct-elements` of
 /// `hookless-token-literal` at an earlier key comparison, and a strict run halts there, naming
@@ -4562,11 +4581,15 @@ if ((listed)); then
       fi
       exit 1
     fi
-  else
+  elif [[ -n ${KRUST_REPORT_READINGS:-} ]]; then
+    hook_row="{\"parameter\":\"hook-at-declared-sort\",\"reading\":\"${FAKE_READING:-hook-carries}\",\"entry\":\"kk:t207-hook-result-sort\"}"
     if ((hookless)); then
-      echo "warning: the run took the reading distinct-elements of the open parameter hookless-token-literal, its default; under another reading the results may differ (--strict-readings stops at a step depending on hookless-token-literal, taking no reading of it)" >&2
+      printf '[\n%s,\n%s\n]\n' "$hook_row" \
+        '{"parameter":"hookless-token-literal","reading":"distinct-elements","entry":"kk:t440-hookless-token-dv"}' \
+        >"$KRUST_REPORT_READINGS"
+    else
+      printf '[\n%s\n]\n' "$hook_row" >"$KRUST_REPORT_READINGS"
     fi
-    echo "warning: the run took the reading ${FAKE_READING:-hook-carries} of the open parameter hook-at-declared-sort, its default; under another reading the results may differ (--strict-readings stops at a step depending on hook-at-declared-sort, taking no reading of it)" >&2
   fi
 fi
 "#;

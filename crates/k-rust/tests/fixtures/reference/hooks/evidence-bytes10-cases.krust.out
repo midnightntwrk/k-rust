@@ -1,0 +1,438 @@
+=== 001 mint getM(b"abc",1p64) (exit 1) ===
+=== 002 mint getI(b"abc",1) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("98")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 003 mint putM(b"abc",1p64,90p64) (exit 1) ===
+=== 004 mint putI(b"abc",1,90) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("aZc")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 005 mint subM(b"abc",0p64,2p64) (exit 1) ===
+=== 006 mint subI(b"abc",0,2) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("ab")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 007 mint replM(b"abc",1p64,b"Z") (exit 1) ===
+=== 008 mint replI(b"abc",1,b"Z") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("aZc")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 009 mint leftM(b"ab",4p64,90p64) (exit 1) ===
+=== 010 mint leftI(b"ab",4,90) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("ZZab")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 011 mint rightM(b"ab",4p64,90p64) (exit 1) ===
+=== 012 mint rightI(b"ab",4,90) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("abZZ")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 013 mint getM(b"abc",9223372036854775808p64) (exit 1) ===
+=== 014 mint putM(b"abc",9223372036854775808p64,90p64) (exit 1) ===
+=== 015 mint putM(b"abc",1p64,9223372036854775808p64) (exit 1) ===
+=== 016 mint subM(b"abc",9223372036854775808p64,2p64) (exit 1) ===
+=== 017 mint subM(b"abc",0p64,9223372036854775808p64) (exit 1) ===
+=== 018 mint replM(b"abc",9223372036854775808p64,b"Z") (exit 1) ===
+=== 019 mint leftM(b"ab",9223372036854775808p64,256p64) (exit 1) ===
+=== 020 mint leftM(b"ab",4p64,9223372036854775808p64) (exit 1) ===
+=== 021 mint rightM(b"ab",9223372036854775808p64,256p64) (exit 1) ===
+=== 022 mint rightM(b"ab",4p64,9223372036854775808p64) (exit 1) ===
+=== 023 mint leftM(b"ab",2p64,9223372036854775808p64) (exit 1) ===
+=== 024 mint leftI(b"ab",2,9223372036854775808) (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 025 mint rightM(b"ab",2p64,9223372036854775808p64) (exit 1) ===
+=== 026 mint rightI(b"ab",2,9223372036854775808) (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 027 mint8 getM(b200,150p8) (exit 1) ===
+=== 028 mint8 getM(b200,255p8) (exit 1) ===
+=== 029 mint8 putM(b200,150p8,9p8) (exit 1) ===
+=== 030 mint8 putM(b"abc",1p8,200p8) (exit 1) ===
+=== 031 mint8 subM(b200,0p8,150p8) (exit 1) ===
+=== 032 mint8 subM(b200,150p8,180p8) (exit 1) ===
+=== 033 mint8 replM(b200,150p8,b"ab") (exit 1) ===
+=== 034 mint8 leftM(b"ab",200p8,0p8) (exit 1) ===
+=== 035 mint8 leftM(b"ab",4p8,200p8) (exit 1) ===
+=== 036 mint8 rightM(b"ab",200p8,0p8) (exit 1) ===
+=== 037 mint8 rightM(b"ab",4p8,200p8) (exit 1) ===
+=== 038 codec dec("UTF-8",b"\xff") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 039 codec dec("UTF-8",b"\xc3") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 040 codec dec("UTF-8",b"\xe2\x82") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 041 codec dec("UTF-8",b"\xc2AB") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 042 codec dec("UTF-8",b"\xe1\x80A") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 043 codec dec("UTF-8",b"\xf0\x80\x80A") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 044 codec dec("UTF-16LE",b"\x00\xd8A\x00") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 045 codec dec("UTF-16BE",b"\xd8\x00\x00A") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 046 codec dec("UTF-32BE",b"\x00\x11\x00\x00") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 047 codec dec("UTF-32LE",b"\x00\x00\x11\x00") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 048 codec dec("UTF-16LE",b"A") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 049 codec dec("UTF-16LE",b"A\x00A") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 050 codec dec("UTF-16BE",b"\x00A\x00") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 051 codec dec("UTF-32LE",b"A\x00\x00\x00A") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 052 codec dec("UTF-32BE",b"\x00\x00\x00A\x00") (exit 0) ===
+\bottom{SortGeneratedTopCell{}}()
+=== 053 codec dec("UTF-8",b"\xef\xbf\xbdA") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblobserved'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'KItem'Unds'Int'Unds'Points{}(
+        \dv{SortInt{}}("2"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("65533"),
+          Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+            \dv{SortInt{}}("65"),
+            LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 054 codec dec("UTF-16LE",b"\xfd\xffA\x00") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblobserved'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'KItem'Unds'Int'Unds'Points{}(
+        \dv{SortInt{}}("2"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("65533"),
+          Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+            \dv{SortInt{}}("65"),
+            LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 055 codec dec("UTF-16BE",b"\xff\xfd\x00A") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblobserved'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'KItem'Unds'Int'Unds'Points{}(
+        \dv{SortInt{}}("2"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("65533"),
+          Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+            \dv{SortInt{}}("65"),
+            LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 056 codec dec("UTF-32LE",b"\xfd\xff\x00\x00A\x00\x00\x00") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblobserved'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'KItem'Unds'Int'Unds'Points{}(
+        \dv{SortInt{}}("2"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("65533"),
+          Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+            \dv{SortInt{}}("65"),
+            LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 057 codec dec("UTF-32BE",b"\x00\x00\xff\xfd\x00\x00\x00A") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblobserved'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'KItem'Unds'Int'Unds'Points{}(
+        \dv{SortInt{}}("2"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("65533"),
+          Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+            \dv{SortInt{}}("65"),
+            LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 058 string literal("A") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblobserved'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'KItem'Unds'Int'Unds'Points{}(
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("65"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 059 string character(65) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblobserved'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'KItem'Unds'Int'Unds'Points{}(
+        \dv{SortInt{}}("1"),
+        Lblpoint'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'Int'Unds'Points{}(
+          \dv{SortInt{}}("65"),
+          LblendPoints'Unds'BYTES10-OBSERVE'Unds'Points{}()
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 060 string literal("\uD800") (exit 1) ===
+=== 061 string literal("A\uDC00") (exit 1) ===
+=== 062 string character(55296) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblobserved'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'KItem'Unds'Int'Unds'Points{}(
+        LbllengthString'LParUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String{}(
+          LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("55296"))
+        ),
+        Lblpoints'LParUndsCommUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'String'Unds'Int'Unds'Int{}(
+          LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("55296")),
+          \dv{SortInt{}}("0"),
+          LbllengthString'LParUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String{}(
+            LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(
+              \dv{SortInt{}}("55296")
+            )
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 063 string character(56320) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblobserved'LParUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'KItem'Unds'Int'Unds'Points{}(
+        LbllengthString'LParUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String{}(
+          LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("56320"))
+        ),
+        Lblpoints'LParUndsCommUndsCommUndsRParUnds'BYTES10-OBSERVE'Unds'Points'Unds'String'Unds'Int'Unds'Int{}(
+          LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("56320")),
+          \dv{SortInt{}}("0"),
+          LbllengthString'LParUndsRParUnds'STRING-COMMON'Unds'Int'Unds'String{}(
+            LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(
+              \dv{SortInt{}}("56320")
+            )
+          )
+        )
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 064 codec encChr("UTF-8",55296) (exit 0) ===
+\and{SortGeneratedTopCell{}}(
+  Lbl'-LT-'generatedTop'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(
+      kseq{}(
+        inj{SortBytes{}, SortKItem{}}(
+          LblencodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'Bytes'Unds'String'Unds'String{}(
+            \dv{SortString{}}("UTF-8"),
+            LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(
+              \dv{SortInt{}}("55296")
+            )
+          )
+        ),
+        dotk{}()
+      )
+    ),
+    Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+  ),
+  \ceil{SortString{}, SortGeneratedTopCell{}}(
+    LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("55296"))
+  )
+)
+=== 065 codec enc("UTF-8","\uD800") (exit 1) ===
+=== 066 codec enc("UTF-8","A") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("A")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 067 codec encChr("UTF-16LE",55296) (exit 0) ===
+\and{SortGeneratedTopCell{}}(
+  Lbl'-LT-'generatedTop'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(
+      kseq{}(
+        inj{SortBytes{}, SortKItem{}}(
+          LblencodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'Bytes'Unds'String'Unds'String{}(
+            \dv{SortString{}}("UTF-16LE"),
+            LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(
+              \dv{SortInt{}}("55296")
+            )
+          )
+        ),
+        dotk{}()
+      )
+    ),
+    Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+  ),
+  \ceil{SortString{}, SortGeneratedTopCell{}}(
+    LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("55296"))
+  )
+)
+=== 068 codec enc("UTF-16LE","\uD800") (exit 1) ===
+=== 069 codec enc("UTF-16LE","A") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("A\x00")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 070 codec encChr("UTF-16BE",55296) (exit 0) ===
+\and{SortGeneratedTopCell{}}(
+  Lbl'-LT-'generatedTop'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(
+      kseq{}(
+        inj{SortBytes{}, SortKItem{}}(
+          LblencodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'Bytes'Unds'String'Unds'String{}(
+            \dv{SortString{}}("UTF-16BE"),
+            LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(
+              \dv{SortInt{}}("55296")
+            )
+          )
+        ),
+        dotk{}()
+      )
+    ),
+    Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+  ),
+  \ceil{SortString{}, SortGeneratedTopCell{}}(
+    LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("55296"))
+  )
+)
+=== 071 codec enc("UTF-16BE","\uD800") (exit 1) ===
+=== 072 codec enc("UTF-16BE","A") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("\x00A")), dotk{}())),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 073 codec encChr("UTF-32LE",55296) (exit 0) ===
+\and{SortGeneratedTopCell{}}(
+  Lbl'-LT-'generatedTop'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(
+      kseq{}(
+        inj{SortBytes{}, SortKItem{}}(
+          LblencodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'Bytes'Unds'String'Unds'String{}(
+            \dv{SortString{}}("UTF-32LE"),
+            LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(
+              \dv{SortInt{}}("55296")
+            )
+          )
+        ),
+        dotk{}()
+      )
+    ),
+    Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+  ),
+  \ceil{SortString{}, SortGeneratedTopCell{}}(
+    LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("55296"))
+  )
+)
+=== 074 codec enc("UTF-32LE","\uD800") (exit 1) ===
+=== 075 codec enc("UTF-32LE","A") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("A\x00\x00\x00")), dotk{}())
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 076 codec encChr("UTF-32BE",55296) (exit 0) ===
+\and{SortGeneratedTopCell{}}(
+  Lbl'-LT-'generatedTop'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(
+      kseq{}(
+        inj{SortBytes{}, SortKItem{}}(
+          LblencodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'Bytes'Unds'String'Unds'String{}(
+            \dv{SortString{}}("UTF-32BE"),
+            LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(
+              \dv{SortInt{}}("55296")
+            )
+          )
+        ),
+        dotk{}()
+      )
+    ),
+    Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+  ),
+  \ceil{SortString{}, SortGeneratedTopCell{}}(
+    LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("55296"))
+  )
+)
+=== 077 codec enc("UTF-32BE","\uD800") (exit 1) ===
+=== 078 codec enc("UTF-32BE","A") (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(inj{SortBytes{}, SortKItem{}}(\dv{SortBytes{}}("\x00\x00\x00A")), dotk{}())
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 079 codec encAfterA("UTF-16LE",56320) (exit 0) ===
+\and{SortGeneratedTopCell{}}(
+  Lbl'-LT-'generatedTop'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(
+      kseq{}(
+        inj{SortBytes{}, SortKItem{}}(
+          LblencodeBytes'LParUndsCommUndsRParUnds'BYTES-STRING-ENCODE'Unds'Bytes'Unds'String'Unds'String{}(
+            \dv{SortString{}}("UTF-16LE"),
+            Lbl'UndsPlus'String'UndsUnds'STRING-COMMON'Unds'String'Unds'String'Unds'String{}(
+              \dv{SortString{}}("A"),
+              LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(
+                \dv{SortInt{}}("56320")
+              )
+            )
+          )
+        ),
+        dotk{}()
+      )
+    ),
+    Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+  ),
+  \ceil{SortString{}, SortGeneratedTopCell{}}(
+    LblchrChar'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int{}(\dv{SortInt{}}("56320"))
+  )
+)
+=== 080 codec enc("UTF-16LE","A\uDC00") (exit 1) ===

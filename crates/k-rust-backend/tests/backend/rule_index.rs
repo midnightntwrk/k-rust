@@ -243,6 +243,9 @@ fn indexes_the_injection_stripped_k_sequence_head() {
 
 #[test]
 fn functions_are_wildcards_and_anywhere_heads_are_rigid_only_in_rules() {
+    // The anywhere head's rigid normal forms rest on `functional{}()` alone: outside a run they
+    // withhold (krust-load-claims-carry-readings); a default run takes `functional-axiom`.
+    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = definition();
     let term = indexed(&definition, "f{}()");
     assert_eq!(
