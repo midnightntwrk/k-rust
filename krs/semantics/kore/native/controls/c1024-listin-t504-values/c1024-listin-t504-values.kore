@@ -1,0 +1,24 @@
+[]
+module C1024-LISTIN-T504-VALUES
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain and B Bool's by their sort hooks; L is List's domain by its sort hook, its element el at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-sort SortL{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("LIST.List"), unit{}(Lblnil{}())]
+  // q and k are constructors
+  symbol Lblq{}(SortB{}, SortB{}, SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // cat, el and nil are LIST.concat, LIST.element and LIST.unit by their hooks
+  hooked-symbol Lblcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblel{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  // li is LIST.in by its hook, declared function and total, as K's text declares it (domains.md:1026)
+  hooked-symbol Lblli{}(SortKItem{}, SortL{}) : SortB{} [function{}(), functional{}(), hook{}("LIST.in"), total{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblq{}(K0:SortB{}, K1:SortB{}, K2:SortB{}, K3:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblq{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}), Lblq{}(Y0:SortB{}, Y1:SortB{}, Y2:SortB{}, Y3:SortB{})), Lblq{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}), \and{SortB{}}(X1:SortB{}, Y1:SortB{}), \and{SortB{}}(X2:SortB{}, Y2:SortB{}), \and{SortB{}}(X3:SortB{}, Y3:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortB{}, \exists{SortS{}}(X1:SortB{}, \exists{SortS{}}(X2:SortB{}, \exists{SortS{}}(X3:SortB{}, Lblq{}(X0:SortB{}, X1:SortB{}, X2:SortB{}, X3:SortB{}))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
