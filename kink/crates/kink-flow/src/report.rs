@@ -254,6 +254,43 @@ pub fn cycle_cells_value(report: &Result<kink_campaign::CycleCells, String>) -> 
 /// ([`crate::observed::ResultProjection::slots`]), under `[observe]`.
 pub const OBSERVATION_SLOT: &str = "observations";
 
+/// The name of the determinacy slot of an executed entry's `slots`, after every other slot, under
+/// `[run] determinacy` (kink-campaign `RunOptions::determinacy`; kink `trust.md`, "What a
+/// determinacy kill trusts").
+pub const DETERMINACY_SLOT: &str = "determinacy";
+
+/// Every slot of a pair by name, in slot order: the end slots `ends`
+/// ([`crate::observed::ResultProjection::slots`]), then [`OBSERVATION_SLOT`] under `[observe]`
+/// (`observed`), then [`DETERMINACY_SLOT`] under `[run] determinacy` (`determinacy`), the order
+/// kink-campaign appends them in. A reader names a slot by this list, never by its index alone,
+/// since the slot after the end slots is the observation slot or the determinacy slot by what the
+/// flow declares.
+#[must_use]
+pub fn slot_names(ends: [&'static str; 2], observed: bool, determinacy: bool) -> Vec<&'static str> {
+    let mut names = ends.to_vec();
+    if observed {
+        names.push(OBSERVATION_SLOT);
+    }
+    if determinacy {
+        names.push(DETERMINACY_SLOT);
+    }
+    names
+}
+
+/// What a distinguishing determinacy slot's `subjects` say ([`slots_value`]): it distinguishes
+/// only where the baseline's complete run read no value the definition leaves open and the
+/// mutant's run reached one (kink-campaign `determinacy_outcome`).
+fn determinacy_subjects() -> Value {
+    json!({"baseline": "decided", "mutant": "open"})
+}
+
+/// The cause of a determinacy slot that is neither `agree` nor `distinguish`: one of the two runs
+/// is no evidence of whether only the mutant's reaches a value the definition leaves open.
+pub const DETERMINACY_UNKNOWN: &str = "whether only the mutant's run reaches a value the \
+     definition's decisions leave open is not decided: the baseline's run reads one, is excluded \
+     or is incomplete, or the mutant's run is excluded otherwise, is not ground, or is incomplete \
+     without reaching one";
+
 /// The observation slot's verdict of a run's notes (kink-campaign `RunNotes::observation`), when
 /// the pair judged it.
 #[must_use]
@@ -835,9 +872,10 @@ fn is_corpus_error(reason: &str) -> bool {
 /// The most characters of one final configuration's KORE text the report shows.
 pub const KORE_CAP: usize = 4000;
 
-/// An executed entry's `slots` (flow F-13): an object keyed by slot name (`slots`, the
-/// specification's, [`crate::observed::ResultProjection::slots`]), each `{outcome}`, and for a
-/// distinguishing slot `sides`: for
+/// An executed entry's `slots` (flow F-13): an object keyed by slot name (`slots`, every slot's,
+/// [`slot_names`]; a slot past the names is the observation slot), each `{outcome}`, and for a
+/// distinguishing slot `sides`: for the determinacy slot `{"baseline": "decided", "mutant":
+/// "open"}`, for
 /// `exit-stop` each side's exit-stop kinds (`{"baseline": ["stuck"], "mutant": []}`: an undefined
 /// step is no end and has no kind), for `whole-term` (or `cells`, the final term without the
 /// cells left out) each side's number of final configurations and,
@@ -864,10 +902,13 @@ pub fn slots_value(
     let names = slots;
     let mut slots = serde_json::Map::new();
     for (slot, outcome) in outcomes.iter().enumerate() {
-        // The observation slot follows the end slots (kink-campaign `RunOptions::observe`).
+        // The observation slot follows the end slots (kink-campaign `RunOptions::observe`), and
+        // the determinacy slot every other.
         let name = names.get(slot).copied().unwrap_or(OBSERVATION_SLOT);
         let mut value = json!({"outcome": slot_name(*outcome)});
-        if *outcome == OracleOutcome::Distinguish {
+        if *outcome == OracleOutcome::Distinguish && name == DETERMINACY_SLOT {
+            value["subjects"] = determinacy_subjects();
+        } else if *outcome == OracleOutcome::Distinguish {
             value["subjects"] =
                 match slot_sides(side(baseline, slot), side(mutant, slot), killer_terms) {
                     Value::Null => difference_sides(name, difference),
@@ -1216,8 +1257,9 @@ impl PollCut {
 /// The `cause` of an executed program's outcome on the mutant, from the runner's evidence for
 /// that run and, when the session recorded it, the leaf census of the mutant's run: `None` when
 /// the outcome is `agree` or `distinguish` (or the test was skipped). `slots` names the slots
-/// ([`slots_value`]); `observation` is the observation slot's verdict, under `[observe]`, whose
-/// cause is that slot's.
+/// ([`slots_value`], [`slot_names`]); `observation` is the observation slot's verdict, under
+/// `[observe]`, whose cause is that slot's; the determinacy slot's cause is
+/// [`DETERMINACY_UNKNOWN`].
 #[allow(clippy::too_many_arguments)]
 pub fn executed_cause(
     slots: &[&str],
@@ -1275,7 +1317,15 @@ pub fn executed_cause(
                     continue;
                 }
                 let name = slots.get(slot).copied().unwrap_or(OBSERVATION_SLOT);
-                if slot >= slots.len() {
+                if name == DETERMINACY_SLOT {
+                    let cause = DETERMINACY_UNKNOWN.to_owned();
+                    match groups.iter_mut().find(|(_, existing)| *existing == cause) {
+                        Some((names, _)) => names.push(name),
+                        None => groups.push((vec![name], cause)),
+                    }
+                    continue;
+                }
+                if name == OBSERVATION_SLOT {
                     // The observation slot: its verdict says why it is not decided.
                     let cause = observation
                         .and_then(|verdict| verdict.cause.clone())
@@ -2968,6 +3018,61 @@ mod tests {
     use super::*;
     use kink_campaign::{RunNotes, RunStop};
     use std::collections::BTreeMap;
+
+    /// Every slot is named by what it is, not by its index: under `[observe]` and `[run]
+    /// determinacy` the slot after the end slots is the observation slot and the last the
+    /// determinacy slot, under the key alone the slot after the end slots is the determinacy slot,
+    /// and a determinacy slot that distinguishes names its subjects; an `unknown` determinacy slot
+    /// has its own cause, not the observation slot's.
+    #[test]
+    fn the_determinacy_slot_is_named_by_what_it_is() {
+        let ends = crate::observed::WHOLE_TERM_SLOTS;
+        assert_eq!(slot_names(ends, false, false), ends);
+        assert_eq!(
+            slot_names(ends, false, true),
+            ["exit-stop", "whole-term", DETERMINACY_SLOT]
+        );
+        assert_eq!(
+            slot_names(ends, true, true),
+            ["exit-stop", "whole-term", OBSERVATION_SLOT, DETERMINACY_SLOT]
+        );
+        let unknown = OracleOutcome::Unknown;
+        let distinguish = OracleOutcome::Distinguish;
+        let both = slot_names(ends, true, true);
+        let slots = slots_value(
+            &both,
+            &[unknown, unknown, unknown, distinguish],
+            None,
+            None,
+            false,
+            &Value::Null,
+        );
+        assert_eq!(
+            slots,
+            json!({
+                "exit-stop": {"outcome": "unknown"},
+                "whole-term": {"outcome": "unknown"},
+                "observations": {"outcome": "unknown"},
+                "determinacy": {
+                    "outcome": "distinguish",
+                    "subjects": {"baseline": "decided", "mutant": "open"},
+                },
+            })
+        );
+        let agree = OracleOutcome::Agree;
+        let run = TestRun::Compared(vec![agree, agree, unknown]);
+        let cause = executed_cause(
+            &slot_names(ends, false, true),
+            &run,
+            None,
+            &[],
+            Budget::default(),
+            None,
+            None,
+            None,
+        );
+        assert_eq!(cause, Some(format!("determinacy: {DETERMINACY_UNKNOWN}")));
+    }
 
     /// `grammar_targets` lists the `survived` rows of judged grammar mutations, each with its
     /// grammar declarations and the stated malformed cases the mutant rejects too; it is absent

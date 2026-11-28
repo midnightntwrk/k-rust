@@ -1209,18 +1209,22 @@ pub(crate) fn tier1_store(
              ({e}); every mutation runs live"
         )
     })?;
-    Ok(OutcomeStore::new(
-        cache,
-        outcome_context(
-            build,
-            execution,
-            manifest.budget,
-            &spec.result,
-            manifest.stop_value().as_ref(),
-            evidence.as_ref(),
-            manifest.observe_value().as_ref(),
-        ),
-    ))
+    let mut context = outcome_context(
+        build,
+        execution,
+        manifest.budget,
+        &spec.result,
+        manifest.stop_value().as_ref(),
+        evidence.as_ref(),
+        manifest.observe_value().as_ref(),
+    );
+    // `[run] determinacy` gives every pair a slot more, so a record under it is no record of a
+    // context without it; absent when not set, so every context without the key keeps its bytes
+    // and digest, and every store its records.
+    if manifest.run_determinacy {
+        context["determinacy"] = serde_json::json!(true);
+    }
+    Ok(OutcomeStore::new(cache, context))
 }
 
 /// The mutant ends store of a command on `spec` ([`crate::mutant_ends`]), under the cache
