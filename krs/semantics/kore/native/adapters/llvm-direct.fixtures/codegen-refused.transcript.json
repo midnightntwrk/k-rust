@@ -1,0 +1,16 @@
+[
+ {
+  "call": "build",
+  "reply": {
+   "matching": {
+    "exit": 0,
+    "log": ""
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "terminate called after throwing an instance of 'std::out_of_range'\n  what():  map::at\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ }
+]
