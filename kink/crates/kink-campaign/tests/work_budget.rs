@@ -193,6 +193,7 @@ const fn calibrated(factor: u64, floor: u64) -> RunOptions {
         smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
         stop: kink_campaign::Stop::NONE,
         observe: kink_campaign::Observe::NONE,
+        determinacy: false,
     }
 }
 
@@ -338,6 +339,7 @@ mod kink_tier {
                 smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
                 stop: kink_campaign::Stop::NONE,
                 observe: kink_campaign::Observe::NONE,
+                determinacy: false,
             };
             for schedule in [ScheduleMode::Full, ScheduleMode::FirstKill] {
                 for options in [

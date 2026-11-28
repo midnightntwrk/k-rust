@@ -208,7 +208,7 @@ use kink_native::bridge::{
 use kink_native::consistency::{CompiledEquations, MutantFailure, UnjoinedEquations};
 use kink_native::coverage::{RuleAuthors, TestCoverage};
 use kink_native::data::{DataEnds, DataFacts, FreezerReadings, Freezers, data_ends};
-use kink_native::exclusion::{DefinitionExclusions, Exclusion};
+use kink_native::exclusion::{DefinitionExclusions, Determinacy, Exclusion};
 use kink_native::execution::{
     AdaptedExecution, AdaptedMark, DefinitionTables, ExecutionAdapter, ExecutionAdapterFailure,
     ExecutionBudget, HaltClass, MarkedExecution, RequestProbe, ResultModality, ResultRun,
@@ -515,6 +515,12 @@ pub struct RunNotes {
     /// there is the run without the bound (k-rust: a bound at least a run's count changes
     /// nothing in it). Decides nothing here.
     pub poll_bound: bool,
+    /// How the run stands toward the values its definition leaves open (kink-native
+    /// [`DefinitionExclusions::determinacy`]), read for every run whose bridge succeeded and
+    /// [`Determinacy::Unread`] for every other. Read only by the determinacy slot, which a pair
+    /// has only under [`RunOptions::determinacy`] ([`determinacy_outcome`]); not encoded in the
+    /// campaign report.
+    pub determinacy: Determinacy,
     /// On a mutant's run under an observation declaration: what its request found as far as it
     /// went ([`Outcome`]), the end slots, ends and channels a judgement that reads less than the
     /// run's own slots decides on. Its extent and, where the request went on past the run's first
@@ -654,6 +660,12 @@ pub struct RunOptions {
     /// ([`Observe`], [`crate::observation`]); [`Observe::NONE`] by default, under which every
     /// run, key and verdict is the one before observations existed.
     pub observe: Observe,
+    /// Whether every pair has a determinacy slot after its other slots ([`determinacy_outcome`];
+    /// kink `trust.md`, "What a determinacy kill trusts"): it distinguishes where the baseline's
+    /// complete run reads no value the definition leaves open and the mutant's run reaches one,
+    /// its only obstacle. `false` by default, under which every run, slot, key and verdict is the
+    /// one before the option existed.
+    pub determinacy: bool,
 }
 
 impl Default for RunOptions {
@@ -667,6 +679,7 @@ impl Default for RunOptions {
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: Stop::NONE,
             observe: Observe::NONE,
+            determinacy: false,
         }
     }
 }
@@ -685,7 +698,8 @@ impl RunOptions {
     /// `baseline_max_work` and `baseline_max_polls` each only when it is set, so the value of every option set without it, a
     /// kink-corpus index entry's included, is the value it had before the option existed, and
     /// absence means exactly `None`; `stop` likewise only with a stop ([`Stop::value`]), and
-    /// `observe` only with an observation declaration ([`Observe::value`]).
+    /// `observe` only with an observation declaration ([`Observe::value`]), and `determinacy`
+    /// only when it is set.
     /// `smt_resource_limit` is a member under the Z3 profile only: under the no-Z3 profile no
     /// backend reads it, so it decides nothing a store keeps, and the value is the one the options
     /// had before it existed. A store that records the options its runs were made with
@@ -704,6 +718,7 @@ impl RunOptions {
             smt_resource_limit,
             stop,
             observe,
+            determinacy,
         } = *self;
         let work = match work {
             WorkBudget::Unbounded => Value::Null,
@@ -730,6 +745,9 @@ impl RunOptions {
         }
         if let Some(observe) = observe.value() {
             value["observe"] = observe;
+        }
+        if determinacy {
+            value["determinacy"] = json!(true);
         }
         value
     }
@@ -4051,6 +4069,7 @@ fn ready_mutant_runtime(
     runtime.modality = options.run.result_modality;
     runtime.one_sided = options.run.one_sided;
     runtime.stop = options.run.stop;
+    runtime.determinacy = options.run.determinacy;
     // The stop names the observation on this side too: a name that labels no rewrite rule of the
     // claim-free mutant leaves it undefined there, and the mutant is not run without it.
     let failure = match resolve_stop(options.run.stop, &mut runtime.backend) {
@@ -4786,6 +4805,13 @@ fn run_tests_sharing(
                 _ => OracleOutcome::Unknown,
             }
         });
+        // The determinacy slot, after every other ([`determinacy_outcome`]), on the baseline's
+        // own run, before the pair judged its ends under the mutant's definition: whether it read
+        // an open value is a fact of its run alone.
+        let determinacy = sides
+            .runtime
+            .determinacy
+            .then(|| determinacy_outcome(baseline, &mutant));
         let run = compared_run(
             test,
             &paired_baseline,
@@ -4793,6 +4819,7 @@ fn run_tests_sharing(
             prefix,
             &one_sided,
             observed,
+            determinacy,
             diverged(&mutant, prefix),
         );
         complete_outcome(
@@ -4836,6 +4863,40 @@ fn diverged(evidence: &TestEvidence, prefix: bool) -> bool {
         )
 }
 
+/// The determinacy slot of a pair (kink `trust.md`, "What a determinacy kill trusts"): whether
+/// the baseline's run `baseline` and the mutant's `mutant` differ in reaching a value the
+/// definition leaves open.
+///
+/// - `Distinguish` where the baseline's run is judged, complete (every side a value or a crash,
+///   which only a run whose every path is complete gives) and decided ([`Determinacy::Decided`]:
+///   it read no open value and nothing excludes it), and the mutant's run is judged and open
+///   ([`Determinacy::Open`]: it is ground and reached one, and that is its only obstacle). The
+///   baseline's run reads no choice, so it is the same run in every model of the definition's
+///   decisions; the mutant's run up to its first open read reads none, so every model reaches
+///   that read. The observation "the run reaches a value the decision leaves open" is then false
+///   of the baseline and true of the mutant in every model.
+/// - `Agree` where both runs are judged, complete and decided.
+/// - `Unknown` otherwise: a baseline that reads an open value, is excluded or is incomplete, a
+///   mutant run with another exclusion, outside the determinism promise or not judged, or a
+///   decided mutant run that is incomplete, whose unexplored part could still reach one. So the
+///   slot never makes a test that agrees on its other slots anything but `Survived` or `Unknown`.
+fn determinacy_outcome(baseline: &TestEvidence, mutant: &TestEvidence) -> OracleOutcome {
+    let complete = |evidence: &TestEvidence| {
+        !evidence.notes.unjudged
+            && matches!(&evidence.run, SideRun::Sides { sides } if sides.iter().all(|side| {
+                matches!(side, OracleSide::Normal(_) | OracleSide::SemanticCrash(_))
+            }))
+    };
+    if baseline.notes.determinacy != Determinacy::Decided || !complete(baseline) {
+        return OracleOutcome::Unknown;
+    }
+    match mutant.notes.determinacy {
+        Determinacy::Open if !mutant.notes.unjudged => OracleOutcome::Distinguish,
+        Determinacy::Decided if complete(mutant) => OracleOutcome::Agree,
+        _ => OracleOutcome::Unknown,
+    }
+}
+
 /// The test run of a pair: the end slots of `test` compared on the paired sides `baseline` and
 /// `mutant`, followed by the observation slot's outcome `observation` under a declaration; or the
 /// failure that leaves the test uncompared. An end slot agrees where the baseline is a prefix
@@ -4843,7 +4904,10 @@ fn diverged(evidence: &TestEvidence, prefix: bool) -> bool {
 /// where the baseline's side is no value; a state slot of a mutant whose run is proven to have no
 /// end (`diverged`) compares the empty set of ends, the projection of no end, with the baseline's
 /// side; and a state slot that compared `Unknown` distinguishes where it does one-sidedly from the
-/// mutant run's kept terminals `one_sided` (re-pin L1-2).
+/// mutant run's kept terminals `one_sided` (re-pin L1-2). Under [`RunOptions::determinacy`] the
+/// determinacy slot's outcome `determinacy` ([`determinacy_outcome`]) follows every other slot,
+/// and a mutant run whose only obstacle is reaching an open value, which gives no side, is
+/// compared on it: its other slots are `Unknown`, and the determinacy slot distinguishes.
 ///
 /// A proven divergence is a fact of the run, which every instance of its initial state follows
 /// forever (`crate::observation`, "Cycles"): the run has no final configuration, so the set of
@@ -4858,12 +4922,27 @@ fn compared_run(
     prefix: bool,
     one_sided: &[ExecutionTerminal],
     observation: Option<OracleOutcome>,
+    determinacy: Option<OracleOutcome>,
     diverged: bool,
 ) -> TestRun {
     match (&baseline.run, &mutant.run) {
         // Admission keeps a baseline run that contradicts a claim: the test is unknown.
         (SideRun::Failed(ExecutionFailureKind::ContradictedClaim), _) => {
             TestRun::Failed(ExecutionFailureKind::ContradictedClaim)
+        }
+        // The mutant's run reached an open value, its only obstacle, where the baseline's read
+        // none: no end slot has a side, and the determinacy slot decides the test.
+        (SideRun::Sides { .. }, SideRun::Failed(_))
+            if determinacy == Some(OracleOutcome::Distinguish) =>
+        {
+            TestRun::Compared(
+                test.oracles
+                    .iter()
+                    .map(|_| OracleOutcome::Unknown)
+                    .chain(observation)
+                    .chain(determinacy)
+                    .collect(),
+            )
         }
         (_, SideRun::Failed(kind)) => TestRun::Failed(*kind),
         (
@@ -4909,6 +4988,7 @@ fn compared_run(
                     }
                 })
                 .chain(observation)
+                .chain(determinacy)
                 .collect(),
         ),
         // Admission refused every other failed baseline run.
@@ -4973,6 +5053,7 @@ fn complete_outcome(
             request,
             prefix,
             &one_sided,
+            None,
             None,
             outcome.diverged,
         ) {
@@ -5574,6 +5655,9 @@ struct Runtime {
     /// Where the side's result runs end besides their own end ([`RunOptions::stop`]), resolved on
     /// the side's definition before it runs anything ([`resolve_stop`]).
     stop: Stop,
+    /// Whether the side's pairs have a determinacy slot ([`RunOptions::determinacy`]; a mutant's
+    /// only).
+    determinacy: bool,
     /// The `max_work` of the side's result runs a [`BaselineSession`] makes
     /// ([`RunOptions::baseline_max_work`]; the baseline's only, a mutant's runs take
     /// [`WorkBudget`]).
@@ -5742,6 +5826,7 @@ impl Runtime {
             modality: ResultModality::default(),
             one_sided: OneSided::Off,
             stop: Stop::NONE,
+            determinacy: false,
             baseline_max_work: None,
             baseline_max_polls: None,
             exclusions,
@@ -6104,6 +6189,7 @@ impl Runtime {
                 polls: Some(execution.polls()),
                 max_polls: executed.cache.max_polls,
                 poll_bound: execution.poll_bound(),
+                determinacy: Determinacy::Unread,
                 outcome: None,
             },
             _ => RunNotes::default(),
@@ -6240,6 +6326,7 @@ impl Runtime {
                 // (re-pin R0b): an excluded run gives no side to any slot, on the baseline as on
                 // a mutant, live or reused from a baseline session.
                 Ok((Ok(bridged), state_exclusion, one_sided)) => {
+                    notes.determinacy = exclusions.determinacy(execution, state_exclusion);
                     match exclusions.run_exclusion(execution).or(state_exclusion) {
                         Some(exclusion) => SideRun::Failed(exclusion.into()),
                         None => {
@@ -8099,6 +8186,7 @@ mod tests {
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: Stop::NONE,
             observe: Observe::NONE,
+            determinacy: false,
         };
         assert_eq!(
             options.value(),
@@ -8219,6 +8307,21 @@ mod tests {
             json!({"before": ["CLOCK.frame"], "after": [], "count": 3})
         );
         assert!(RunOptions::default().value().get("stop").is_none());
+    }
+
+    /// The determinacy option is in the options' value only when it is set, so the value of every
+    /// option set without it, and every store keyed on it, is the one before it existed.
+    #[test]
+    fn determinacy_is_in_the_options_value_only_when_set() {
+        assert!(RunOptions::default().value().get("determinacy").is_none());
+        let options = RunOptions {
+            determinacy: true,
+            ..RunOptions::default()
+        };
+        assert_eq!(options.value()["determinacy"], json!(true));
+        let mut without = options.value();
+        without.as_object_mut().unwrap().remove("determinacy");
+        assert_eq!(without, RunOptions::default().value());
     }
 
     /// Re-pin L1-2 (decision 6, finding A-15): a run's one-sided evidence is read only on a side

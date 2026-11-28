@@ -22,11 +22,11 @@ use k_rust::kore::{
 use k_rust::names::KoreAttribute;
 use k_rust_backend::nesting::with_simplification_stack_budget;
 use kink_native::exclusion::{
-    BUILTIN_OPEN_HOOKS, CauseLink, CausePart, DOMAINS_OPEN_HOOKS, DefinitionExclusions, Exclusion,
-    IMPLEMENTATION_CHOSEN_HOOKS, K_RUST_CRYPTO_CONTRACT_HOOKS, K_RUST_IMPLEMENTATION_CHOSEN_HOOKS,
-    RUN_LIST_HOOKS, ReadingDependence, SHORT_CIRCUIT_HOOKS, SentenceLink, ShortCircuitCause,
-    ShortCircuitEffect, UNDOCUMENTED_EVALUATED_HOOKS, census_hook, provided_hook, provided_hooks,
-    state_references_implementation_chosen,
+    BUILTIN_OPEN_HOOKS, CauseLink, CausePart, DOMAINS_OPEN_HOOKS, DefinitionExclusions,
+    Determinacy, Exclusion, IMPLEMENTATION_CHOSEN_HOOKS, K_RUST_CRYPTO_CONTRACT_HOOKS,
+    K_RUST_IMPLEMENTATION_CHOSEN_HOOKS, RUN_LIST_HOOKS, ReadingDependence, SHORT_CIRCUIT_HOOKS,
+    SentenceLink, ShortCircuitCause, ShortCircuitEffect, UNDOCUMENTED_EVALUATED_HOOKS, census_hook,
+    determinacy_of, provided_hook, provided_hooks, state_references_implementation_chosen,
 };
 use kink_native::execution::{
     AdaptedExecution, ExecutionAdapter, ExecutionBudget, HaltClass, RunFacts, SolverProfile,
@@ -569,7 +569,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // The decided t143 rows: the hooks floatrows added left the classifier's set again.
     // (`FLOAT.div` and `FLOAT.sub`, whose rows floatrows widened, stay `BinaryOperation::of`'s.)
     for hook in K_RUST_FLOATROWS_HOOKS {
-        assert!(!hooks.contains(hook), "{hook}: a registry reading, no class");
+        assert!(
+            !hooks.contains(hook),
+            "{hook}: a registry reading, no class"
+        );
     }
     let k_rust = K_RUST_IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
@@ -3877,8 +3880,87 @@ fn a_base2string_rule_excludes_the_runs_that_read_a_letter_digit() {
                 marked.then_some(Exclusion::ImplementationChosenValue),
                 "start({argument})"
             );
+            // The open read is the run's only obstacle, so its determinacy is open; the run that
+            // reads a determined value is decided (kink `trust.md`, "What a determinacy kill
+            // trusts").
+            assert_eq!(
+                exclusions.determinacy(&execution, None),
+                if marked {
+                    Determinacy::Open
+                } else {
+                    Determinacy::Decided
+                },
+                "start({argument})"
+            );
         }
     });
+}
+
+/// A run's determinacy is open only where reading an open value is its one obstacle: an open
+/// value beside any other exclusion, which [`DefinitionExclusions::exclusion_of`] can mask by
+/// order (an allowance refusal, an unsupported hook, a passed stop come after it) or which masks
+/// it (a stack stop, a contradicted claim), or beside an excluded initial state, is no evidence of
+/// what every model computes; an open-point leaf alone is open; no obstacle is decided.
+#[test]
+fn a_runs_determinacy_is_open_only_where_an_open_value_is_its_one_obstacle() {
+    let open = Exclusion::ImplementationChosenValue;
+    assert_eq!(determinacy_of(&[], None, false), Determinacy::Decided);
+    assert_eq!(determinacy_of(&[], None, true), Determinacy::Open);
+    assert_eq!(determinacy_of(&[open], None, false), Determinacy::Open);
+    assert_eq!(determinacy_of(&[open], None, true), Determinacy::Open);
+    for other in [
+        Exclusion::StackStop,
+        Exclusion::LoadStackStop,
+        Exclusion::ContradictedClaim,
+        Exclusion::ImplementationChosenHook,
+        Exclusion::ShortCircuitReading,
+        Exclusion::AllowanceRefusal,
+        Exclusion::EqualsCondition,
+        Exclusion::UnsupportedHook,
+        Exclusion::PassedStop,
+    ] {
+        for exclusions in [vec![other], vec![open, other], vec![other, open]] {
+            for leaf in [false, true] {
+                assert_eq!(
+                    determinacy_of(&exclusions, None, leaf),
+                    Determinacy::Unread,
+                    "{exclusions:?}, open-point leaf {leaf}"
+                );
+            }
+        }
+        assert_eq!(
+            determinacy_of(&[open], Some(other), false),
+            Determinacy::Unread,
+            "state {other:?}"
+        );
+    }
+    // The set of exclusions starts with the one `exclusion_of` names: on facts with an open value
+    // and an unsupported hook, both are listed, the open value first.
+    let mut facts = RunFacts::default();
+    facts
+        .implementation_chosen_values
+        .push(k_rust::backend::ChosenValueOutput {
+            hook: "STRING.base2string".to_owned(),
+            class: "letter-case".to_owned(),
+            row: None,
+        });
+    facts
+        .unsupported_hooks
+        .push(k_rust::backend::UnevaluatedHookOutput {
+            hook: "X.y".to_owned(),
+            reason: "unsupported".to_owned(),
+            observed_in: k_rust::backend::ObservedInOutput::Run,
+        });
+    let exclusions = DefinitionExclusions::default();
+    assert_eq!(
+        exclusions.exclusions_of(&facts, 0, &[]),
+        [open, Exclusion::UnsupportedHook]
+    );
+    assert_eq!(exclusions.exclusion_of(&facts, 0, &[]), Some(open));
+    assert_eq!(
+        exclusions.exclusions_of(&facts, 1, &[]),
+        [Exclusion::StackStop, open, Exclusion::UnsupportedHook]
+    );
 }
 
 /// Decision 1, re-pinned by kink27 R3-CENSUS-RUNLEVEL: a rule that lists a map's keys excludes
