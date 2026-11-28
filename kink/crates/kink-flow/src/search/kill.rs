@@ -322,7 +322,7 @@ impl Search<'_, '_> {
                     executed.extend(executed_entries(
                         &live,
                         self.runner.end_reader(),
-                        self.spec.result.slots(),
+                        &self.slot_names(),
                         self.manifest.budget,
                         first_killer(&live),
                     ));
@@ -333,7 +333,7 @@ impl Search<'_, '_> {
                     let causes = entry_causes(
                         &live,
                         self.runner.end_reader(),
-                        self.spec.result.slots(),
+                        &self.slot_names(),
                         self.manifest.budget,
                     );
                     let open = entry_opens(&live);
@@ -397,7 +397,7 @@ impl Search<'_, '_> {
                         let entries = executed_entries(
                             &live,
                             self.runner.end_reader(),
-                            self.spec.result.slots(),
+                            &self.slot_names(),
                             self.manifest.budget,
                             live_killer,
                         );
@@ -411,7 +411,7 @@ impl Search<'_, '_> {
                         let causes = entry_causes(
                             &live,
                             self.runner.end_reader(),
-                            self.spec.result.slots(),
+                            &self.slot_names(),
                             self.manifest.budget,
                         );
                         let open = entry_opens(&live);
@@ -611,7 +611,7 @@ impl Search<'_, '_> {
                     executed.extend(self.indexed(executed_entries(
                         live,
                         self.runner.end_reader(),
-                        self.spec.result.slots(),
+                        &self.slot_names(),
                         self.manifest.budget,
                         None,
                     )));
@@ -643,7 +643,7 @@ impl Search<'_, '_> {
             let causes = entry_causes(
                 live,
                 self.runner.end_reader(),
-                self.spec.result.slots(),
+                &self.slot_names(),
                 self.manifest.budget,
             );
             let records = self.live_records(&live.mutant, &live.differences, &causes, &open);
@@ -683,7 +683,7 @@ impl Search<'_, '_> {
             executed.extend(self.indexed(executed_entries(
                 live,
                 self.runner.end_reader(),
-                self.spec.result.slots(),
+                &self.slot_names(),
                 self.manifest.budget,
                 live_killer,
             )));
@@ -839,7 +839,7 @@ impl Search<'_, '_> {
             let entries = executed_entries(
                 &one,
                 self.runner.end_reader(),
-                self.spec.result.slots(),
+                &self.slot_names(),
                 self.manifest.budget,
                 first_killer(&one),
             );
@@ -853,7 +853,7 @@ impl Search<'_, '_> {
             let causes = entry_causes(
                 &one,
                 self.runner.end_reader(),
-                self.spec.result.slots(),
+                &self.slot_names(),
                 self.manifest.budget,
             );
             let opens = entry_opens(&one);
@@ -883,14 +883,14 @@ impl Search<'_, '_> {
                     executed.extend(executed_entries(
                         &one,
                         self.runner.end_reader(),
-                        self.spec.result.slots(),
+                        &self.slot_names(),
                         self.manifest.budget,
                         None,
                     ));
                     let causes = entry_causes(
                         &one,
                         self.runner.end_reader(),
-                        self.spec.result.slots(),
+                        &self.slot_names(),
                         self.manifest.budget,
                     );
                     let opens = entry_opens(&one);

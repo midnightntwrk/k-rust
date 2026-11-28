@@ -75,8 +75,8 @@ zz_unknown = 1
 [[table]]
 file = "FLOW.toml"
 path = "run"
-meaning = "What run compares by: the projections it judges mutants under."
-keys = ["projections"]
+meaning = "What run compares by: the projections it judges mutants under, and whether a pair has a determinacy slot, which kills a mutant whose run reaches a value the decisions leave open where the baseline's reads none."
+keys = ["projections", "determinacy"]
 refused_at = "run.zz_unknown"
 probe = '''
 [spec]

@@ -71,6 +71,7 @@ compare = ["k", "regs"]       # compare only these cells; default: every observa
 
 [run]                         # optional
 projections = ["regs"]        # optional; default: every projection of the flow ("Kills under each projection")
+determinacy = true            # optional; default false: a determinacy slot ("Determinacy kills")
 
 [stop]                        # optional; every run ends where its paths end when absent
 after = ["CALC.frame-end"]    # and/or before = [...]: rewrite rules by exact K label
@@ -2446,6 +2447,18 @@ The status is k-rust's rule, the one every run's cycle watch applies (k-rust-bac
 Why a particular request found no return is not recorded: what the report says per flow is what a run's states are compared up to, and a run's own facts beyond it (states not compared because they are symbolic, the room full, the progress changing) would be a new member of the outcome record, whose store every corpus would then rebuild.
 
 **What time a definition can return with** (Foldiboy round 5, R5-1). A return is a state equal to an earlier one up to the blanked cells. A definition whose state holds a quantity that only grows therefore never returns, and a looping mutant of it runs to the work bound, leaving `unknown` every projection that needs its end. Such quantities include a step or cycle count since the start held in a cell, or a log whose length or contents a rule reads (`read` above). A definition returns where its time is relative to now: a count of steps until the next event, which stops changing once nothing is pending. A counter that wraps returns too, but only after a full period, so only where the work bound allows that many steps. The period need not fit `cycle_states`: a run keeps the first `cycle_states` states after its probe's progress last changed, and compares every later state with them, so a return to one of them is recognized however long the loop. What must fit is the path's entry into the loop: it must reach the loop before those states are all kept. `cycle_cells` reports a log that a rule reads, but an `Int`, `Map` or other cell that only grows is no candidate and is not reported. To check a loop by hand, take two configurations a pass of the loop apart (with `krs run --stop-before` and two stop counts, say): the run returns there where they differ only in cells `cycle_cells` reports `blanked`.
+
+### Determinacy kills
+
+`[run] determinacy = true` is for a corpus whose specification must never rest on a host's free choice: it gives every pair a slot more, `determinacy`, after every other (after `observations` under `[observe]`), which kills a mutant whose run reaches a value the definition's decisions leave open where the baseline's run reaches none (kink `trust.md`, "What a determinacy kill trusts", states what such a kill rests on).
+A run reaches one where k-rust's `implementationChosenValues` list of the run holds an entry, or a leaf of it stopped at an open point.
+The slot `distinguish`es where the baseline's run is complete (every side a value or a crash) and reads no open value and nothing else excludes it, and the mutant's run is ground (on a definition with no rule that introduces a variable), did not time out, reaches an open value, and has no other exclusion; it `agree`s where both runs are complete and read none, and is `unknown` otherwise.
+On a symbolic run the read could sit on a path no instance of the program takes, so only a ground run shows the read reached.
+A mutant whose run reached an open value gives no side to its end slots; under the key its program is compared on the slot (its end slots `unknown`), so a determinacy kill is a kill like any other: the executed entry's `slots` has `determinacy` `{outcome: "distinguish", subjects: {"baseline": "decided", "mutant": "open"}}`, its `difference` is null (the two runs' ends are not what differs), and first-kill order, `--full`, `--jobs` and tier 1 read it as any kill.
+A baseline that itself reads an open value keeps today's verdict: its program is not comparable.
+Without the key nothing changes: no pair has the slot, the program of a mutant whose run reached an open value is `unknown` with reason `implementation-chosen-value`, and every tier-1 context, record and verdict is the one before the key existed.
+The tier-1 context names the key (`determinacy: true`) only when it is set, so a record under it, which has one slot more, is never served to a command without it, nor the reverse.
+A projection judged per program ("Kills under each projection") reads only the slots its observation is a function of, never the determinacy slot, so a determinacy kill is `unknown` under it; a projection whose observation is the search's own has the row's status, the determinacy kill's included.
 
 ### The killer record, compile workers and memos
 

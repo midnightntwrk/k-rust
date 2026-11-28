@@ -22,11 +22,11 @@ use k_rust::kore::{
 use k_rust::names::KoreAttribute;
 use k_rust_backend::nesting::with_simplification_stack_budget;
 use kink_native::exclusion::{
-    BUILTIN_OPEN_HOOKS, CauseLink, CausePart, DOMAINS_OPEN_HOOKS, DefinitionExclusions, Exclusion,
-    IMPLEMENTATION_CHOSEN_HOOKS, K_RUST_CRYPTO_CONTRACT_HOOKS, K_RUST_IMPLEMENTATION_CHOSEN_HOOKS,
-    RUN_LIST_HOOKS, ReadingDependence, SHORT_CIRCUIT_HOOKS, SentenceLink, ShortCircuitCause,
-    ShortCircuitEffect, UNDOCUMENTED_EVALUATED_HOOKS, census_hook, provided_hook, provided_hooks,
-    state_references_implementation_chosen,
+    BUILTIN_OPEN_HOOKS, CauseLink, CausePart, DOMAINS_OPEN_HOOKS, DefinitionExclusions,
+    Determinacy, Exclusion, IMPLEMENTATION_CHOSEN_HOOKS, K_RUST_CRYPTO_CONTRACT_HOOKS,
+    K_RUST_IMPLEMENTATION_CHOSEN_HOOKS, RUN_LIST_HOOKS, ReadingDependence, SHORT_CIRCUIT_HOOKS,
+    SentenceLink, ShortCircuitCause, ShortCircuitEffect, UNDOCUMENTED_EVALUATED_HOOKS, census_hook,
+    determinacy_of, provided_hook, provided_hooks, state_references_implementation_chosen,
 };
 use kink_native::execution::{
     AdaptedExecution, ExecutionAdapter, ExecutionBudget, HaltClass, RunFacts, SolverProfile,
@@ -1175,7 +1175,10 @@ fn builtin_files_leave_these_hook_values_open() {
 /// Every hook k-rust 501f18b9's builtin dispatch evaluates: each hook literal written before a
 /// match arm's `=>` or `|` in k-rust-backend `src/builtin.rs` and `src/builtin/**/*.rs`, and
 /// (hook-modules HM-13) each name its default hook table serves, `hook_table::default_table_names`.
-const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
+/// k-rust `83dd8e9b0b` added the seven `BYTES` MInt variants (`getMInt` .. `updateMInt`), which
+/// `domains.md` documents and which answer through their Int operations' code, so their open
+/// points are the Int variants' and t538's `bytes-mint-argument-signedness`, judged per run.
+const K_RUST_EVALUATED_HOOKS: [&str; 204] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1192,15 +1195,22 @@ const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
     "BYTES.empty",
     "BYTES.encodeBytes",
     "BYTES.get",
+    "BYTES.getMInt",
     "BYTES.int2bytes",
     "BYTES.length",
+    "BYTES.lengthMInt",
     "BYTES.padLeft",
+    "BYTES.padLeftMInt",
     "BYTES.padRight",
+    "BYTES.padRightMInt",
     "BYTES.replaceAt",
+    "BYTES.replaceAtMInt",
     "BYTES.reverse",
     "BYTES.string2bytes",
     "BYTES.substr",
+    "BYTES.substrMInt",
     "BYTES.update",
+    "BYTES.updateMInt",
     "FLOAT.abs",
     "FLOAT.add",
     "FLOAT.ceil",
@@ -3880,8 +3890,87 @@ fn a_base2string_rule_excludes_the_runs_that_read_a_letter_digit() {
                 marked.then_some(Exclusion::ImplementationChosenValue),
                 "start({argument})"
             );
+            // The open read is the run's only obstacle, so its determinacy is open; the run that
+            // reads a determined value is decided (kink `trust.md`, "What a determinacy kill
+            // trusts").
+            assert_eq!(
+                exclusions.determinacy(&execution, None),
+                if marked {
+                    Determinacy::Open
+                } else {
+                    Determinacy::Decided
+                },
+                "start({argument})"
+            );
         }
     });
+}
+
+/// A run's determinacy is open only where reading an open value is its one obstacle: an open
+/// value beside any other exclusion, which [`DefinitionExclusions::exclusion_of`] can mask by
+/// order (an allowance refusal, an unsupported hook, a passed stop come after it) or which masks
+/// it (a stack stop, a contradicted claim), or beside an excluded initial state, is no evidence of
+/// what every model computes; an open-point leaf alone is open; no obstacle is decided.
+#[test]
+fn a_runs_determinacy_is_open_only_where_an_open_value_is_its_one_obstacle() {
+    let open = Exclusion::ImplementationChosenValue;
+    assert_eq!(determinacy_of(&[], None, false), Determinacy::Decided);
+    assert_eq!(determinacy_of(&[], None, true), Determinacy::Open);
+    assert_eq!(determinacy_of(&[open], None, false), Determinacy::Open);
+    assert_eq!(determinacy_of(&[open], None, true), Determinacy::Open);
+    for other in [
+        Exclusion::StackStop,
+        Exclusion::LoadStackStop,
+        Exclusion::ContradictedClaim,
+        Exclusion::ImplementationChosenHook,
+        Exclusion::ShortCircuitReading,
+        Exclusion::AllowanceRefusal,
+        Exclusion::EqualsCondition,
+        Exclusion::UnsupportedHook,
+        Exclusion::PassedStop,
+    ] {
+        for exclusions in [vec![other], vec![open, other], vec![other, open]] {
+            for leaf in [false, true] {
+                assert_eq!(
+                    determinacy_of(&exclusions, None, leaf),
+                    Determinacy::Unread,
+                    "{exclusions:?}, open-point leaf {leaf}"
+                );
+            }
+        }
+        assert_eq!(
+            determinacy_of(&[open], Some(other), false),
+            Determinacy::Unread,
+            "state {other:?}"
+        );
+    }
+    // The set of exclusions starts with the one `exclusion_of` names: on facts with an open value
+    // and an unsupported hook, both are listed, the open value first.
+    let mut facts = RunFacts::default();
+    facts
+        .implementation_chosen_values
+        .push(k_rust::backend::ChosenValueOutput {
+            hook: "STRING.base2string".to_owned(),
+            class: "letter-case".to_owned(),
+            row: None,
+        });
+    facts
+        .unsupported_hooks
+        .push(k_rust::backend::UnevaluatedHookOutput {
+            hook: "X.y".to_owned(),
+            reason: "unsupported".to_owned(),
+            observed_in: k_rust::backend::ObservedInOutput::Run,
+        });
+    let exclusions = DefinitionExclusions::default();
+    assert_eq!(
+        exclusions.exclusions_of(&facts, 0, &[]),
+        [open, Exclusion::UnsupportedHook]
+    );
+    assert_eq!(exclusions.exclusion_of(&facts, 0, &[]), Some(open));
+    assert_eq!(
+        exclusions.exclusions_of(&facts, 1, &[]),
+        [Exclusion::StackStop, open, Exclusion::UnsupportedHook]
+    );
 }
 
 /// Decision 1, re-pinned by kink27 R3-CENSUS-RUNLEVEL: a rule that lists a map's keys excludes
