@@ -73,6 +73,8 @@ mod plain_heads;
 mod properties;
 #[path = "backend/provided_hooks.rs"]
 mod provided_hooks;
+#[path = "backend/requires_readings.rs"]
+mod requires_readings;
 #[path = "backend/rewrite.rs"]
 mod rewrite;
 #[path = "backend/rule_blocks.rs"]
