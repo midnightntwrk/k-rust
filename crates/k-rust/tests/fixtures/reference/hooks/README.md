@@ -1006,3 +1006,82 @@ kore-exec llvm/definition.kore --module "$main" --pattern "$pattern" --disable-l
 [p13-heq]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L423-L432
 [p13-rslice]: ../../../../../k-rust-backend/src/builtin/string.rs#L181-L197
 [p13-rfind]: ../../../../../k-rust-backend/src/builtin/string.rs#L525-L561
+
+## PROBE15 · `lengthBytes` at result sort `MInt{W}`
+
+`BYTES.lengthMInt` is declared `function, total`.
+The BYTES text names widths 64 and 256 and leaves the result unspecified when the length reaches or exceeds 2^W.
+The LIST text for `sizeMInt` gives an explicit upper bound of 2^64 − 1.
+Catalogue items t538 (1) and t454 (6) discuss the result width. [BYTES declaration and text](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L2200-L2207) · [LIST bound](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1032-L1040) · [t538 (1)][p10-t538] · [t454 (6)](../../../../../../krs/semantics/kore/texts/t454-sort-parametric-hook-signature/entry.toml)
+
+Each width has its own main module in the same K file.
+`measure(B)` passes `lengthBytes(B)` to an observer whose argument sort fixes W.
+Its result pair is `(MInt2Unsigned(X), MInt2Signed(X))` for that one word X.
+`padded(N)` first pads the empty Bytes on the right to N bytes with the Int overload of `padRightBytes`. [K fixture](evidence-lengthbytes15-cases.k)
+
+| Case | W | Program | LLVM | Haskell | krust (default mode) |
+|---|---:|---|---|---|---|
+| 001 | 64 | `measure(b"")` | (0, 0) | Missing hook | (0, 0) |
+| 002 | 64 | `measure(b"a")` | (1, 1) | Missing hook | (1, 1) |
+| 003 | 64 | `measure(b"abc")` | (3, 3) | Missing hook | (3, 3) |
+| 004 | 8 | `padded(0)` | Compile failure | Missing hook | (0, 0) |
+| 005 | 8 | `padded(127)` | Compile failure | Missing hook | (127, 127) |
+| 006 | 8 | `padded(128)` | Compile failure | Missing hook | (128, −128) |
+| 007 | 8 | `padded(255)` | Compile failure | Missing hook | (255, −1) |
+| 008 | 8 | `padded(256)` | Compile failure | Missing hook | Unevaluated |
+| 009 | 8 | `padded(300)` | Compile failure | Missing hook | Unevaluated |
+| 010 | 256 | `measure(b"abc")` | (3, 3) | Missing hook | (3, 3) |
+
+**LLVM 0.1.140 (K 7.1.337).** Both conversions returned the byte count on all four controls.
+At each of widths 8, 16 and 32, code generation aborted with `BYTES.lengthMInt: unsupported size W` for that width.
+`llvm-kompile` exited 134 and `kompile` exited 113, before any input ran.
+Widths 64 and 256 were measured only below 2^W. [LLVM stdout](evidence-lengthbytes15-cases.llvm.out) · [LLVM stderr](evidence-lengthbytes15-cases.llvm.err)
+
+**Haskell 0.1.155 (K 7.1.337).** Widths 8, 64 and 256 compiled.
+Default `kore-exec` reported `Error: missing hook` naming `BYTES.lengthMInt` at the requested width on each of the ten inputs.
+Each `krun` exited 1 with empty stdout. [Haskell stdout](evidence-lengthbytes15-cases.haskell.out) · [Haskell stderr](evidence-lengthbytes15-cases.haskell.err)
+
+**krust 0.8.0 at `b0125d473b`.** The unsigned result equalled the byte count on all eight in-range inputs.
+At width 8 and lengths 256 and 300, krust exited 0 with the `lengthBytes` application still present under both conversions.
+It produced neither a wrapped nor a saturated word, and each run wrote `[]` to its readings report.
+The stdout labels include the report from each individual run.
+In `bytes.rs`, `length_mint` returns the length as a word when it fits. Its overflow branch returns `Unsupported(Unspecified)`, preserves definedness at defined arguments for the total hook, and sets `point: None`.
+No measured pair contradicted itself. [krust stdout and readings](evidence-lengthbytes15-cases.krust.out) · [krust stderr](evidence-lengthbytes15-cases.krust.err) · [length_mint](../../../../../k-rust-backend/src/builtin/bytes.rs#L687-L719)
+
+**Reproduction.** From the repository root, build krust once and select a width and its programs from the table.
+`kompile --backend` selects the reference backend and `krun -d` runs that compiled definition.
+Run each command separately to reproduce its exit status.
+
+```bash
+export PROBE15_ROOT=$PWD
+export K_KOMPILE="$PWD/k/result/bin/kompile" PATH="$PWD/k/result/bin:$PATH"
+scratch=$(mktemp -d)
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 CARGO_PROFILE_DEV_DEBUG=0 RUSTC_WRAPPER=
+cat > "$scratch/guard" <<'SH'
+set -eo pipefail
+source "$PROBE15_ROOT/scripts/reference-memory-guard.sh"
+reference_enter_whole_job "$@"
+free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok=($4 >= 20)} END {exit !ok}' || exit 125
+export K_OPTS="$reference_default_k_opts -XX:ActiveProcessorCount=2" KRUST_READING_MODE=default
+ulimit -c 0
+exec "$@"
+SH
+guard=(bash "$scratch/guard")
+"${guard[@]}" with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$CARGO_TARGET_DIR/debug/krust"
+fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-lengthbytes15-cases.k"
+cd "$scratch"
+width=8
+program='padded(256)'
+modules=(--main-module "LENGTHBYTES15-W$width" --syntax-module LENGTHBYTES15-SYNTAX)
+printf '%s\n' "$program" > INPUT
+
+backend=llvm  # Repeat with haskell.
+"${guard[@]}" "$K_KOMPILE" "$fixture" --backend "$backend" "${modules[@]}" -o "$backend-$width" &&
+  "${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d "$backend-$width" INPUT
+
+"${guard[@]}" "$krust" kcompile "$fixture" "${modules[@]}" -o "krust-$width" &&
+  KRUST_REPORT_READINGS="$scratch/readings.json" "${guard[@]}" "$krust" krun \
+    --definition "krust-$width" --sort Pgm --expression "$program"
+cat "$scratch/readings.json"
+```

@@ -864,6 +864,12 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow().fork(ids)
     }
 
+    /// Whether this runner's session stores a live baseline run of the program `id`, which a
+    /// fork for it holds (kink-campaign `BaselineSession::holds_baseline_run_of`).
+    pub(crate) fn holds_baseline_run_of(&self, id: &str) -> bool {
+        self.session.borrow().holds_baseline_run_of(id)
+    }
+
     /// The session of this runner, given back by a worker thread.
     pub(crate) fn into_session(self) -> BaselineSession<'a> {
         self.session.into_inner()

@@ -1904,7 +1904,8 @@ impl<'v> BaselineSession<'v> {
     /// The session, each mutant of its calls running at most `limit` tests of its order, the
     /// rest left skipped (a fork's lead call, kink-flow `run --jobs`: the first test of the
     /// caller's order, whose plan then names that order). A call made under a limit is no
-    /// mutant's verdict: only its kept runs and its order are read.
+    /// mutant's verdict: only its kept runs and its order are read, and its report is of the
+    /// tests it ran alone ([`limited_report`]), so that a lead that did not kill is read too.
     #[must_use]
     pub fn with_mutant_test_limit(mut self, limit: usize) -> Self {
         self.mutants.limit = Some(limit);
@@ -2110,6 +2111,14 @@ impl<'v> BaselineSession<'v> {
     #[must_use]
     pub const fn stored_runs(&self) -> usize {
         self.runs.len()
+    }
+
+    /// Whether the session stores a live baseline run of the test `test_id`: one a fork for the
+    /// test holds ([`Self::fork`]), so that a fork's call of the test whose request is the
+    /// stored run's runs no baseline of it live.
+    #[must_use]
+    pub fn holds_baseline_run_of(&self, test_id: &str) -> bool {
+        self.runs.iter().any(|stored| stored.key.test_id == test_id)
     }
 
     /// Takes `other`'s stored live runs after this session's, and its counts of live and reused
@@ -3095,8 +3104,11 @@ fn run_campaign_session(
             inconsistent_pairs: execution.inconsistent_pairs,
             selection: execution.selection,
         };
-        let report = derive_mutant_report(&plan, manifest, schedule)?;
-        if let Some(earlier) = same_as {
+        let report = match session.mutants.limit {
+            None => derive_mutant_report(&plan, manifest, schedule)?,
+            Some(_) => limited_report(&plan, manifest, schedule)?,
+        };
+        if let Some(earlier) = same_as.filter(|_| session.mutants.limit.is_none()) {
             assert_eq!(
                 report.status, runs[earlier.0].report.status,
                 "STOP: same_as statuses differ"
@@ -3127,6 +3139,56 @@ fn run_campaign_session(
             .all(CandidateGeneration::scored)
             .then(|| score(&statuses)),
     })
+}
+
+/// The report of a mutant of a call made under a mutant test limit
+/// ([`BaselineSession::with_mutant_test_limit`]), whose `plan` lists the tests past the limit as
+/// skipped although none of the tests before them may have killed. No schedule admits such a skip
+/// ([`derive_mutant_report`] refuses it as fabricated), and none should: those tests never ran,
+/// so the call is no mutant's verdict, and its caller reads only the plan's order, whether the
+/// mutant was refused and what the tests it ran gave. The report is the one of the tests that ran
+/// alone: the plan cut before its first skip, over the manifest's same tests in the plan's order,
+/// checked under `schedule` as every plan is. A plan with no skip, or whose skips follow a
+/// first-kill kill, is a plan the call could make with no limit, and is derived as such.
+fn limited_report(
+    plan: &MutantPlan,
+    manifest: &[ManifestTest],
+    schedule: ScheduleMode,
+) -> Result<MutantReport, CampaignFailure> {
+    let ran = plan
+        .tests
+        .iter()
+        .take_while(|test| test.run != TestRun::SkippedAfterKill)
+        .count();
+    let killed = plan.tests[..ran].iter().any(|test| test.run.kills());
+    if ran == plan.tests.len() || (schedule == ScheduleMode::FirstKill && killed) {
+        return derive_mutant_report(plan, manifest, schedule);
+    }
+    let tests = plan.tests[..ran].to_vec();
+    let cut = tests
+        .iter()
+        .map(|test| {
+            manifest
+                .iter()
+                .find(|declared| declared.test_id == test.test_id)
+                .cloned()
+                .ok_or_else(|| {
+                    CampaignFailure::new(
+                        CampaignFailureKind::InvalidManifest,
+                        "mutant tests differ from the selected-test manifest",
+                    )
+                })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    derive_mutant_report(
+        &MutantPlan {
+            selection: None,
+            tests,
+            ..plan.clone()
+        },
+        &cut,
+        schedule,
+    )
 }
 
 /// The campaign's observation declaration `observe` as every side's runs observe it, on the
@@ -4218,6 +4280,12 @@ fn prepare_mutant(
     let mut runtime = Runtime::from_loaded(campaign, &side, loaded, declarations)
         .map_err(|_| fail(MutantScopeFailure::Infrastructure))?;
     runtime.data = Some(data);
+    // A unit test can make the load read as one that met a stack stop
+    // (`tests::STACK_STOPPED_MUTANT_LOADS`).
+    #[cfg(test)]
+    if tests::STACK_STOPPED_MUTANT_LOADS.with(std::cell::Cell::get) {
+        runtime.exclusions.load_stack_stops += 1;
+    }
     Ok((
         MutantSides {
             runtime,
@@ -7409,6 +7477,10 @@ mod tests {
         /// backend's.
         pub(super) static STACK_STOP_JUDGEMENTS: std::cell::Cell<bool> =
             const { std::cell::Cell::new(false) };
+        /// Whether every mutant load prepared on this thread ([`prepare_mutant`]) reads as one
+        /// that met a stack stop (`load_stack_stops`), a definition-level exclusion.
+        pub(super) static STACK_STOPPED_MUTANT_LOADS: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
     }
 
     /// CF-33d: a judgement of a run the backend refuses leaves its slots unknown for a reason
@@ -9945,6 +10017,212 @@ mod tests {
                             ],
                             "candidate {n}"
                         );
+                    }
+                })
+                .unwrap()
+                .join()
+                .unwrap();
+        }
+
+        /// kink-flow `run --jobs`'s leads ([`BaselineSession::with_mutant_test_limit`],
+        /// [`BaselineSession::with_mutant_load_kept`]): under each schedule, a fork's call of one
+        /// mutant over two tests that runs only the first is read (its plan lists the second as
+        /// skipped although the first did not kill, [`limited_report`]) and keeps the mutant's load
+        /// and its run; the session that adopts them ([`BaselineSession::adopt_mutant_runs`]) runs
+        /// the call with no backend build and no consistency check of the mutant, taking the load,
+        /// and gives the run a fresh session gives. A load that met a stack stop
+        /// (`STACK_STOPPED_MUTANT_LOADS`, a definition-level exclusion) is refused by the worker's
+        /// own gate ([`MutantRuns::shareable`]): the fork keeps neither it nor its runs, and the
+        /// adopting call loads and checks the mutant itself.
+        #[test]
+        #[ignore = "kink"]
+        fn a_lead_keeps_its_mutant_load_for_the_call_that_adopts_it() {
+            use k_rust::{
+                definition::Sentence,
+                kast::{Sort, Term},
+            };
+            use kink_patch::{Discovery, Edit, SiteSelector, derive_sites, select};
+            use stage_log::Stage;
+            std::thread::Builder::new()
+                .stack_size(16 * 1024 * 1024)
+                .spawn(|| {
+                    let validator = NativeValidator::bind(
+                        input_test_support::load("counter.k"),
+                        k_rust::kompile::CompileOptions::default(),
+                    );
+                    let baseline = validator.baseline();
+                    let at = input_test_support::rule(baseline, "COUNTER.branch");
+                    let mut replacement = baseline.sentence(&at).unwrap().clone();
+                    let Sentence::Rule { requires, .. } = &mut replacement else {
+                        panic!("rule");
+                    };
+                    *requires = Term::Token {
+                        token: "false".into(),
+                        sort: Sort::new("Bool"),
+                    };
+                    let discovery = Discovery::empty(baseline, false, false)
+                        .union(
+                            &derive_sites(
+                                baseline,
+                                "site",
+                                &[
+                                    SiteSelector::RuleLabel("COUNTER.branch".into()),
+                                    SiteSelector::Path(vec![0]),
+                                ],
+                            )
+                            .unwrap(),
+                        )
+                        .unwrap();
+                    let generations = [select(&discovery, kink_patch::SelectionPolicy::Each, 1)
+                        .unwrap()
+                        .fold("requires-false", |_| {
+                            Patch::new(vec![Edit::ReplaceSentence {
+                                at: at.clone(),
+                                replacement: replacement.clone(),
+                            }])
+                            .unwrap()
+                        })
+                        .unwrap()];
+                    let z = |b: &str| Pattern::DomainValue {
+                        sort: k_rust::kompile::initial_configuration::kore_sort("SortBool"),
+                        value: b.into(),
+                    };
+                    let tests = ["true", "false"].map(|b| TestCase {
+                        id: format!("choose-{b}"),
+                        initial_state: input_test_support::initial_state(
+                            input_test_support::app("Lblchoose", vec![z(b)]),
+                            "SortControl",
+                        ),
+                        oracles: vec![
+                            OracleDeclaration::new(
+                                CrashPolicy::CompareIdentity,
+                                Projection::State(StateProjection::WholeTerm),
+                            )
+                            .unwrap(),
+                        ],
+                    });
+                    let ids = tests
+                        .iter()
+                        .map(|test| test.id.as_str())
+                        .collect::<Vec<_>>();
+                    let campaign = Campaign {
+                        validator: &validator,
+                        module: "COUNTER",
+                        observation: &[],
+                        classify: &|_| ExecutionTerminalKind::Normal,
+                        tests: &tests,
+                        budget: ExecutionBudget {
+                            time: std::time::Duration::from_secs(30),
+                            max_depth: Some(32),
+                            max_simplification_iterations: 1000,
+                            max_breadth: None,
+                        },
+                    };
+                    let address = std::ptr::from_ref(&campaign).addr();
+                    let thread = std::thread::current().id();
+                    // The stages of the mutant's turn of the calls since `start`.
+                    let mutant_stages = |start: usize| {
+                        let log = stage_log::LOG.lock().unwrap()[start..]
+                            .iter()
+                            .filter(|(at, _, on)| *at == address && *on == thread)
+                            .map(|(_, stage, _)| *stage)
+                            .collect::<Vec<_>>();
+                        let turn = log
+                            .iter()
+                            .position(|stage| *stage == Stage::Mutant(0))
+                            .expect("the mutant's turn");
+                        log[turn + 1..].to_vec()
+                    };
+                    for schedule in [ScheduleMode::Full, ScheduleMode::FirstKill] {
+                        let options = CampaignOptions {
+                            schedule,
+                            selection: SelectionPolicy::None,
+                            share_evidence: false,
+                            run: RunOptions::default(),
+                            compile_workers: 1,
+                        };
+                        let serial = run_campaign_multi_with(
+                            &campaign,
+                            &generations,
+                            &options,
+                            &mut BaselineSession::new(&validator),
+                        )
+                        .unwrap();
+                        let first = &serial.mutants[0].plan.tests[0];
+                        // Whether the call runs the second test once the first ran.
+                        let second = schedule == ScheduleMode::Full || !first.run.kills();
+                        for stopped in [false, true] {
+                            let case = format!("{schedule:?}, stack-stopped load {stopped}");
+                            let mut session = BaselineSession::new(&validator);
+                            let mut lead = session
+                                .fork(&ids)
+                                .with_mutant_test_limit(1)
+                                .with_mutant_load_kept();
+                            STACK_STOPPED_MUTANT_LOADS.with(|loads| loads.set(stopped));
+                            let led = run_campaign_multi_with(
+                                &campaign,
+                                &generations,
+                                &options,
+                                &mut lead,
+                            );
+                            STACK_STOPPED_MUTANT_LOADS.with(|loads| loads.set(false));
+                            let led = led.unwrap_or_else(|failure| {
+                                panic!("{case}: a lead's call is read: {failure:?}")
+                            });
+                            let plan = &led.mutants[0].plan;
+                            assert_eq!(plan.mutant_failure, None, "{case}");
+                            assert_eq!(
+                                plan.tests
+                                    .iter()
+                                    .map(|test| test.test_id.as_str())
+                                    .collect::<Vec<_>>(),
+                                ids,
+                                "{case}"
+                            );
+                            assert_eq!(plan.tests[1].run, TestRun::SkippedAfterKill, "{case}");
+                            if !stopped {
+                                assert_eq!(plan.tests[0].run, first.run, "{case}");
+                            }
+                            assert_eq!(lead.holds_mutant_load(), !stopped, "{case}");
+                            assert_eq!(
+                                lead.mutant_runs(),
+                                if stopped { vec![] } else { vec!["choose-true"] },
+                                "{case}"
+                            );
+                            assert_eq!(
+                                session.adopt_mutant_runs(lead, &|_| true),
+                                usize::from(!stopped),
+                                "{case}"
+                            );
+                            let start = stage_log::LOG.lock().unwrap().len();
+                            let run = run_campaign_multi_with(
+                                &campaign,
+                                &generations,
+                                &options,
+                                &mut session,
+                            )
+                            .unwrap();
+                            assert_eq!(
+                                session.mutant_loads_taken(),
+                                usize::from(!stopped),
+                                "{case}"
+                            );
+                            let mut made = if stopped {
+                                vec![Stage::Backend, Stage::Consistency, Stage::Execute]
+                            } else {
+                                Vec::new()
+                            };
+                            if second {
+                                made.push(Stage::Execute);
+                            }
+                            assert_eq!(
+                                mutant_stages(start),
+                                made,
+                                "{case}: the call loads, checks and runs only what it was not \
+                                 given"
+                            );
+                            assert_eq!(run, serial, "{case}");
+                        }
                     }
                 })
                 .unwrap()
