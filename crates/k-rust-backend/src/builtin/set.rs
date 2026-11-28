@@ -67,12 +67,12 @@ pub(super) fn evaluate(
                 ))
             });
         }
-        // A repeated element holding a hookless literal is `\bottom` only where the literal
-        // denotes at most one element (kk:t440-hookless-token-dv, sentence (b)).
+        // A repeated element is `\bottom` only where it denotes at most one element
+        // (`Term::at_most_one_element_read`: a hookless literal's sentence (b) of
+        // kk:t440-hookless-token-dv, a constructor's `one-value` of kk:t400).
         if repeat
             .repeated_set_element()
-            .is_some_and(Term::holds_hookless_literal)
-            && crate::hookless::decides().is_none()
+            .is_some_and(|element| !element.at_most_one_element_read())
         {
             return Ok(BuiltinResult::NotApplicable);
         }
@@ -207,6 +207,16 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
         return Ok(BuiltinResult::NotApplicable);
     }
     if united.summary().collision {
+        // The least element both hold, adjacent in the union, is shared only where it denotes
+        // at most one element (`Term::at_most_one_element_read`).
+        if united
+            .iter()
+            .zip(united.iter().skip(1))
+            .find(|(left, right)| left == right)
+            .is_some_and(|(shared, _)| !shared.at_most_one_element_read())
+        {
+            return Ok(BuiltinResult::NotApplicable);
+        }
         // At a sort where the overlap's value is the open point hook-at-declared-sort
         // (`SetSortKind`), the concatenation is the set holding the shared element twice, the
         // open term. Under the reading `hook-carries` the hook is the library's operation at
@@ -388,12 +398,23 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     let Some(into) = result.set(Some(definition)) else {
         return Ok(None);
     };
+    // An element both hold is removed, every element of it, only where it denotes at most one
+    // element (`Term::at_most_one_element_read`); a hookless literal's sentence (b) is asked
+    // above, so this asks a constructor's `one-value` only, at the first removed element that
+    // needs it.
+    let mut unread = false;
+    let mut removed = |element: &Term| {
+        unread = unread || !element.at_most_one_element_read();
+    };
     let kept = if right_elements.len() < left_elements.len() {
         right_elements
             .iter()
             .fold(left_elements.clone(), |kept, element| {
                 match kept.search(element) {
-                    Ok(index) => kept.remove_at(index).0,
+                    Ok(index) => {
+                        removed(element);
+                        kept.remove_at(index).0
+                    }
                     Err(_) => kept,
                 }
             })
@@ -401,11 +422,20 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
         Items::from_vec(
             left_elements
                 .iter()
-                .filter(|element| right_elements.search(element).is_err())
+                .filter(|element| {
+                    let found = right_elements.search(element).is_ok();
+                    if found {
+                        removed(element);
+                    }
+                    !found
+                })
                 .cloned()
                 .collect(),
         )
     };
+    if unread {
+        return Ok(None);
+    }
     Ok(into.build_from(kept, &definition.element_sort, None))
 }
 

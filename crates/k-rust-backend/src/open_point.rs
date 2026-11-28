@@ -2859,7 +2859,29 @@ pub(crate) fn rests_on_constructor_one_value(functional: bool) -> bool {
     } else {
         &[ONE_VALUE]
     };
-    answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, readings) == Answer::Read
+    let read = answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, readings) == Answer::Read;
+    if !read {
+        CONSTRUCTOR_UNREAD.set(CONSTRUCTOR_UNREAD.get().wrapping_add(1));
+    }
+    read
+}
+
+thread_local! {
+    /// How many times work on this thread took no reading where it asked
+    /// [`rests_on_constructor_one_value`]: it stopped there or withheld the decision.
+    static CONSTRUCTOR_UNREAD: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A mark of the unread answers of [`rests_on_constructor_one_value`] on this thread so far
+/// ([`constructor_unread_since`]).
+pub(crate) fn constructor_unread_mark() -> u64 {
+    CONSTRUCTOR_UNREAD.get()
+}
+
+/// Whether work on this thread took no reading of [`rests_on_constructor_one_value`] since
+/// `mark` ([`constructor_unread_mark`]): what it left undecided may be decided by that reading.
+pub(crate) fn constructor_unread_since(mark: u64) -> bool {
+    CONSTRUCTOR_UNREAD.get() != mark
 }
 
 /// A mark of the answers on this thread so far, and of how many of them rested on a reading of

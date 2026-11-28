@@ -2665,6 +2665,23 @@ impl Term {
         None
     }
 
+    /// Whether work that reads this term as at most one element (a key seen twice, a binding
+    /// replaced or removed in place, `KEQUAL`'s `true` on equal operands) takes the readings that
+    /// state it, asking each where the term needs it: kk:t440-hookless-token-dv's sentence (b)
+    /// at a hookless literal (`hookless::decides`), and kk:t400-ctor-functional's `one-value`
+    /// at a constructor no written sentence states one value of
+    /// ([`Self::constructor_resting_on_one_value`],
+    /// [`SymbolAttributes::constructor_one_value_read`]). False where one is not taken: the work
+    /// stopped there or withholds it, and the caller leaves its decision undecided, which holds
+    /// in every reading.
+    #[must_use]
+    pub(crate) fn at_most_one_element_read(&self) -> bool {
+        (!self.holds_hookless_literal() || crate::hookless::decides().is_some())
+            && self
+                .constructor_resting_on_one_value()
+                .is_none_or(|symbol| symbol.attributes.constructor_one_value_read())
+    }
+
     /// [`TermAttributes::ceil_free`] under kk:t397's reading `functional-axiom`, asking nothing:
     /// the term is ceil-free, or it is an application or an injection every obligation below
     /// which is the one value of a symbol whose one value rests on `functional{}()` alone

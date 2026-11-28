@@ -1279,6 +1279,7 @@ fn evaluate_with_context(
         return Ok(BuiltinResult::NotApplicable);
     };
     let unread = crate::hookless::unread_mark();
+    let constructor_unread = crate::open_point::constructor_unread_mark();
     let stops = crate::open_point::stops();
     let outcome = evaluate_composed(
         hook,
@@ -1313,10 +1314,14 @@ fn evaluate_with_context(
     })?;
     Ok(match outcome {
         // An evaluator that reduced nothing because its result rests on what a hookless
-        // literal denotes, and took no reading of it (`crate::hookless`), did not leave the
+        // literal denotes (`crate::hookless`), or on a constructor term's at most one value
+        // (`Term::at_most_one_element_read`), and took no reading of it, did not leave the
         // application unreduced for want of an evaluation: a strict run stops there, and work
         // that withholds the point leaves the value open, as the text does.
-        BuiltinResult::NotApplicable if crate::hookless::unread_since(unread) => {
+        BuiltinResult::NotApplicable
+            if crate::hookless::unread_since(unread)
+                || crate::open_point::constructor_unread_since(constructor_unread) =>
+        {
             if let Some(point) = crate::open_point::stopped_since(&stops) {
                 return Err(BuiltinError::OpenPoint {
                     point,
@@ -1324,18 +1329,20 @@ fn evaluate_with_context(
                 }
                 .into());
             }
+            let point = if crate::hookless::unread_since(unread) {
+                crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL
+            } else {
+                crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+            };
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                detail: format!(
-                    "the value rests on the open point {}, read by no reading",
-                    crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL
-                ),
+                detail: format!("the value rests on the open point {point}, read by no reading"),
                 // Whether a value exists at all may rest on the reading too (a `Map`
                 // concatenation whose keys differ only in hookless literals has one under
                 // `distinct-elements` and none where two of them name one element), so neither
                 // fact of `defined_at_defined_arguments` is shown.
                 defined: false,
                 defined_at_defined_arguments: false,
-                point: Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL),
+                point: Some(point),
             })
         }
         outcome => outcome,
@@ -3667,6 +3674,22 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
 /// fixed root too: different roots are different values, and two applications of one
 /// free symbol are equal exactly when their arguments are.
 fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
+    let equal = equality_by_shape(left, right, sort_graph)?;
+    // `true` reads the operands as one element each, which a term holding a constructor no
+    // written sentence states one value of is only under kk:t400-ctor-functional's `one-value`
+    // (`Term::constructor_resting_on_one_value`): asked here, where the answer rests on it;
+    // not read, the application is left unevaluated. A hookless literal's sentence (b) is
+    // asked where its pair is compared (`evaluate_hookless_equality`).
+    let one_value = || {
+        left.constructor_resting_on_one_value()
+            .or_else(|| right.constructor_resting_on_one_value())
+            .is_none_or(|symbol| symbol.attributes.constructor_one_value_read())
+    };
+    (!equal || one_value()).then_some(equal)
+}
+
+/// [`evaluate_equality`]'s answer before `true` asks what it reads of the operands' value count.
+fn equality_by_shape(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
     if left.holds_hookless_literal() || right.holds_hookless_literal() {
         return evaluate_hookless_equality(left, right, sort_graph);
     }
@@ -4474,6 +4497,44 @@ mod tests {
         assert_eq!(evaluate_equality(&left, &pair("B", 1), None), None);
         assert_eq!(evaluate_equality(&left, &left, None), Some(true));
         assert_eq!(evaluate_equality(&pair("B", 2), &left, None), Some(false));
+    }
+
+    /// `KEQUAL`'s `true` on two copies of a term holding a constructor no written sentence
+    /// states one value of reads each copy as one element, which kk:t400-ctor-functional's
+    /// `one-value` states: a default-mode scope takes it and records it, a strict one stops
+    /// there, and work outside a run leaves the equality undecided. `false` on different
+    /// constructor terms rests on no confusion, not on the count, and asks nothing; a constructor
+    /// whose one-value sentence (F1) is written asks nothing either.
+    #[test]
+    fn equality_of_identical_constructor_terms_reads_one_value() {
+        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+        let k = Sort::simple("SortK");
+        let dotk = Arc::new(Symbol::constructor("dotk", vec![], k));
+        let other = Arc::new(Symbol::constructor("other", vec![], k));
+        let term = |symbol: &Arc<Symbol>| Term::application(symbol.clone(), vec![], vec![]);
+        let (left, right) = (term(&dotk), term(&other));
+        assert_eq!(evaluate_equality(&left, &left, None), None);
+        assert_eq!(evaluate_equality(&left, &right, None), Some(false));
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(evaluate_equality(&left, &left, None), Some(true));
+            assert_eq!(scope.readings(), [ONE_VALUE]);
+        }
+        {
+            let stops = crate::open_point::stops();
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(evaluate_equality(&left, &left, None), None);
+            assert_eq!(
+                crate::open_point::stopped_since(&stops),
+                Some(crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            );
+        }
+        let mut stated = Symbol::constructor("unit", vec![], k);
+        stated.attributes = stated.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+        );
+        let stated = term(&Arc::new(stated));
+        assert_eq!(evaluate_equality(&stated, &stated, None), Some(true));
     }
 
     /// `KEQUAL` over operands 20,000 free-constructor applications deep, on a 256 KiB thread:
