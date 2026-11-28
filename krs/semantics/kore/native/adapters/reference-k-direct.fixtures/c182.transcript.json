@@ -1,0 +1,34 @@
+[
+ {
+  "call": "open",
+  "reply": {
+   "listening": true
+  }
+ },
+ {
+  "call": "simplify",
+  "reply": {
+   "result": {
+    "state": {
+     "format": "KORE",
+     "version": 1,
+     "term": {
+      "tag": "App",
+      "name": "Lbld",
+      "sorts": [],
+      "args": []
+     }
+    }
+   }
+  }
+ },
+ {
+  "call": "search",
+  "reply": {
+   "exit": 0,
+   "output": "\\and{SortS{}}(\n    \\ceil{SortS{}, SortS{}}(Lblf{}(Lblc{}())),\n    \\equals{SortS{}, SortS{}}(X:SortS{}, Lble{}(Lblf{}(Lblc{}())))\n)",
+   "stderr": "",
+   "bugReport": false
+  }
+ }
+]

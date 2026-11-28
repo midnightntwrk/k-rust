@@ -53,8 +53,15 @@
 //   3. A FINAL search from the start by kore-exec over DEF and MODULE, at DEPTH steps, for
 //      `\and{S}(X:S, \top{S}())`, S the start's sort (kore-exec reads a search pattern only as a
 //      conjunction, GlobalMain.hs mainParseSearchPattern). Its result is read by the binding
-//      (searchSolutionsNative): a solution under a predicate is a constrained final that `done`
-//      cannot hold as a configuration, and fails the run (exit 1) rather than being dropped.
+//      (searchSolutionsNative). A solution under a predicate is a constrained final that `done`
+//      cannot hold as a configuration: it is never dropped, and the answer is could-not-apply,
+//      `adapter-cannot-hold-constrained-final: ..`, a limit of this adapter's answer vocabulary
+//      and no refusal of the backend (c182, c246). Extending the answer protocol to constrained
+//      finals is the work ticket REFERENCE-K-DIRECT-CONSTRAINED-FINAL (TICKETS.toml).
+//      kore-exec's own report of an internal error (exit 1, its `Error (ErrorException)` entry and
+//      its bug-report archive; internalError, below) is could-not-apply,
+//      `backend-internal-error: kore-exec: <its stderr, scrubbed>`: e.g. `Expected function-like
+//      term` (Step.hs:241) on texts whose symbols are declared with no attribute (c1-t409-alone).
 //   4. No-successor check. A FINAL search's depth bound is silent: kore-exec's pickFinal takes every
 //      node of out-degree 0, and a node cut at the bound is one, so a cut leaf comes back as a
 //      solution with no warning. So each solution is given to the server's `execute` at
@@ -83,11 +90,14 @@
 //                        "metrics": {formMetrics..}};
 //   could-not-apply      {"end": "could-not-apply", "reason": ..}: the server refused to load
 //                        DEF (it exited before it listened, with no memory bound reached), an RPC
-//                        error on PGM, or a PGM or start that does not read against MODULE. The
-//                        backend's own message is the reason, kept raw: never read for meaning,
-//                        because only reading it could tell a refusal of an invalid text from
-//                        one of a form the backend does not take, and that would be a reading
-//                        of this adapter's own. could-not-apply splits nothing (landing 7);
+//                        error on PGM, a PGM or start that does not read against MODULE, or
+//                        kore-exec's report of an internal error. The backend's own message is
+//                        the reason, kept raw: never read for meaning, because only reading it
+//                        could tell a refusal of an invalid text from one of a form the backend
+//                        does not take, and that would be a reading of this adapter's own.
+//                        Also a constrained solution, whose reason (adapter-cannot-hold-
+//                        constrained-final) names the adapter's limit, described without KORE
+//                        text. could-not-apply splits nothing (landing 7);
 //   exhausted            {"end": "exhausted", "reason": ..}: a solution with a successor (the
 //                        search's DEPTH cut it), or the GHC heap bound (below): only bounds the
 //                        definition and the adapter's fixed limits decide, so the answer is a
@@ -102,9 +112,10 @@
 // The backend is given no reading of an open parameter.
 //
 // A run that gives no answer exits 1 with its reason on stderr, which kink reports as a failed run:
-// kore-exec exiting nonzero or outliving LIFETIME_S, an empty search result, a kill at the scope's
-// MemoryMax, an RPC error on a solution, the server ending during a request,
-// a constrained solution, a final that does not read against MODULE at the start's sort or whose
+// kore-exec exiting nonzero without its report of an internal error (any other exit status or
+// exception, e.g. an I/O error of the host) or outliving LIFETIME_S, an empty search result, a kill
+// at the scope's MemoryMax, an RPC error on a solution, the server ending during a request,
+// a final that does not read against MODULE at the start's sort or whose
 // end's normal form has no end's shape, a final kore.k's grammar does not read. A malformed request, or a request
 // of another protocol, exits 2; so does a K that is not the pin's.
 //
@@ -243,7 +254,8 @@ function recordForm(a: Answer, form: Form | undefined): Answer {
 export type Halt = { halt: "heap"; detail: string };
 // A JSON-RPC reply, `result` or `error`, as the server sent it.
 export type RpcReply = { result?: any; error?: any };
-export type SearchReply = { exit: number; output: string | null; stderr: string };
+// `stderr` scrubbed (scrubLog); `bugReport`: kore-exec wrote its bug-report archive.
+export type SearchReply = { exit: number; output: string | null; stderr: string; bugReport?: boolean };
 export type Opened = { listening: true } | { refused: string } | Halt;
 
 export interface Backend {
@@ -252,6 +264,34 @@ export interface Backend {
   execute(stateJson: string, maxDepth: number): Promise<RpcReply | Halt>;
   search(startKore: string, patternKore: string): Promise<SearchReply | Halt>;
   close(): Promise<void>;
+}
+
+// A reference process's log, made the same at every run and free of a host path: it names this
+// run's scratch directory and prefixes each line of its own log with its pid, and both differ
+// between runs, so they are replaced. Only that log prefix and the directory's literal text are
+// touched; the rest is kept as the process wrote it.
+export function scrubLog(log: string, dir: string, executable: "kore-rpc" | "kore-exec"): string {
+  return log.split(dir).join("<workdir>").replace(new RegExp(`^${executable}: \\[\\d+\\] `, "gm"), `${executable}: `);
+}
+
+// kore-exec's own report of an internal error (haskell-backend kore/src/Kore/BugReport.hs,
+// withBugReport): an exception other than an exit, an interrupt or a missing file is printed on
+// stderr, the bug-report archive `kore-exec.tar.gz` is written to the working directory (the
+// default --bug-report option writes it only then, and says `Created bug report:`), and the exit
+// status is 1. Of those exceptions only the backend's own internal-error entries in INTERNAL_ERRORS
+// are read as its limit: each is raised by the backend's own code on what it was given, so the same
+// text gives the same report at every run (c1-t409-alone and c33-list-middle-frame, each run twice:
+// the same report but for the pid). Any other exception (an I/O error of the host, ...) is no such
+// fact and fails the run.
+//   ErrorException               an `error` call (e.g. Step.hs:241 `Expected function-like term`,
+//                                Axiom.hs:304 on an owise equation with a priority);
+//   ErrorRewritesInstantiation   a rule's unification left its variables uncovered
+//                                (RewriteStep.hs:268 checkSubstitutionCoverage, `Error! Please
+//                                report this.`).
+const INTERNAL_ERRORS = ["ErrorException", "ErrorRewritesInstantiation"];
+export function internalError(r: SearchReply): boolean {
+  return r.exit === 1 && r.output === null && r.bugReport === true && r.stderr.includes("Created bug report:")
+    && INTERNAL_ERRORS.some((entry) => r.stderr.startsWith(`kore-exec: Error (${entry}):`));
 }
 
 // Only the heap bound is a halt; any other reply is read as the backend's own.
@@ -370,6 +410,8 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   }));
   const searched = await r.backend.search(startText, pattern);
   if (isHalt(searched)) return haltAnswer(searched, `kore-exec's FINAL search at depth ${DEPTH}`);
+  // kore-exec's report of an internal error is the backend's limit on this text, kept raw.
+  if (internalError(searched)) return couldNotApply(`backend-internal-error: kore-exec: ${searched.stderr}`);
   if (searched.exit !== 0 || searched.output === null) fail(1, `kore-exec's search exited ${searched.exit}:\n${String(searched.stderr ?? "").slice(-4000)}`);
   let solutions: { configuration: unknown; predicate: unknown }[];
   try {
@@ -377,9 +419,16 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
   } catch (e) {
     fail(1, `kore-exec's search result does not read as solutions for ${SEARCH_VARIABLE}: ${e instanceof Error ? e.message : e}`);
   }
-  solutions.forEach((s, i) => {
-    if (s.predicate !== null) fail(1, `kore-exec's solution ${i} is constrained (a predicate), which done(..) cannot hold as a configuration`);
-  });
+  // A solution under a predicate is a constrained final, which done(..) cannot hold: the limit is
+  // this adapter's answer vocabulary, not the backend's (ticket REFERENCE-K-DIRECT-CONSTRAINED-FINAL).
+  const constrained = solutions.flatMap((s, i) => (s.predicate !== null ? [i] : []));
+  if (constrained.length > 0) {
+    return couldNotApply(
+      `adapter-cannot-hold-constrained-final: kore-exec's FINAL search returned ${solutions.length} solution${solutions.length === 1 ? "" : "s"}, ` +
+        `of which ${constrained.length === 1 ? `solution ${constrained[0]} carries` : `solutions ${constrained.join(", ")} carry`} a predicate; ` +
+        `done(..) holds unconstrained configurations only`,
+    );
+  }
 
   // No solution would say the start has no final state at all, which no ground start lacks: the
   // start is a node of the search. kore-exec answers \bottom where the theory has no rewrite axiom
@@ -519,13 +568,8 @@ export class LiveBackend implements Backend {
         await exited(this.server);
         const halt = memoryHalt(this.dir, "server");
         if (halt) return halt;
-        // The server's log names this run's scratch directory and prefixes each line with its pid:
-        // both differ between runs, so they are replaced, keeping the recorded reason the same at
-        // every run (and free of a host path). Only that log prefix and the directory's literal
-        // text are touched; the rest of the message is kept as the server wrote it.
-        const log = `${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}`
-          .split(this.dir).join("<workdir>")
-          .replace(/^kore-rpc: \[\d+\] /gm, "kore-rpc: ");
+        // Scrubbed (scrubLog), so the recorded reason is the same at every run.
+        const log = scrubLog(`${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}`, this.dir, "kore-rpc");
         return { refused: log || `the server exited ${readIn(this.dir, "server.exit")?.trim()} before it listened` };
       }
       if (Date.now() - started > PORT_WAIT_MS) fail(1, `the reference server did not listen within ${PORT_WAIT_MS} ms`);
@@ -587,7 +631,11 @@ export class LiveBackend implements Backend {
     const halt = memoryHalt(this.dir, "exec");
     if (halt) return halt;
     if (Number(exit.trim()) === 124) fail(1, `kore-exec's search outlived its lifetime of ${LIFETIME_S} s`);
-    return { exit: Number(exit.trim()), output: readIn(this.dir, "final.kore"), stderr: readIn(this.dir, "exec.stderr") ?? "" };
+    return {
+      exit: Number(exit.trim()), output: readIn(this.dir, "final.kore"),
+      stderr: scrubLog(readIn(this.dir, "exec.stderr") ?? "", this.dir, "kore-exec"),
+      bugReport: fs.existsSync(path.join(this.dir, "kore-exec.tar.gz")),
+    };
   }
 
   async close(): Promise<void> {
