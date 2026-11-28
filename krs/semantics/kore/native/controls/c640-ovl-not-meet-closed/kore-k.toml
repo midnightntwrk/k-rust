@@ -19,14 +19,16 @@
 #   overload-uncovered-arguments) picks overload-equal-covered-only, under which nothing is stated of
 #   Q's terms at uncovered arguments: there are models where Q(a, a) is L(v, a) for some v (r applies,
 #   the end {c}) and models where it is no L-term (the end {Q(a, a)}). The decided default fixes no end.
-#   Under overload-equal the start would be apart from every L-term and the end {Q(a, a)}.
+#   Under overload-equal this shape has no model (c113-t407-not-meet-closed's argument, and the reason
+#   of t407's default): L and R are kept apart at their uncovered arguments while the restriction
+#   equates their terms at (inj(v), inj(w)) through Q.
 #   What kore.k computes. kore.k reads overload-equal's distinctness only where its meet test finds the
 #   family meet-closed (rule [t407-overload-equal-uncovered]); here it does not, and the answer is the
 #   ticket unsupported("KK-OVL-UNCOVERED") (native/TICKETS.toml). The end no reading of the default
 #   fixes is not given a form here: whether it is a default-mode refusal naming
 #   kk:t407-overload-uncovered (../SCHEMA.md 2.3, the last case of the refused row) is not ruled for
-#   this site. The control kills t407-meet-test-dropped, which reads every family as meet-closed and
-#   ends {Q(a, a)}.
+#   this site. The control kills t407-meet-test-dropped, which reads every family as meet-closed, finds
+#   the start apart from every L-term, and ends {Q(a, a)}.
 
 [inputs]
 DEF = { "$file" = "c640-ovl-not-meet-closed.kore" }

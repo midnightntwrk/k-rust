@@ -2113,8 +2113,18 @@ module KORE-NATIVE
   rule ovlMeetClosed(Fa, Q:KoreSymbolId, P:KoreSymbolId)
     => ovlAllMeet(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)),
                       ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
+       andBool ovlAllRead(Fa, keys_list(cxSyOf(Fa)))
     requires Q =/=K P
   rule ovlMeetClosed(_, _, _) => false [owise]
+  // A family's members are every argument of a symbol-overload{}() attribute (t407 [ruling.kore]
+  // (2)), whatever its axiom's form; ovlFamily sees only those section 3b's axioms link. So the
+  // test holds only where every symbol an overload attribute names is such a member: a member whose
+  // axiom is not read (a function production, a result-injected right side) leaves the ticket.
+  syntax Bool ::= ovlAllRead(Facts, List) [function, total, symbol(ovlAllRead)]
+  rule ovlAllRead(_, .List) => true
+  rule ovlAllRead(facts(Fu, Di, In, At, Sy), ListItem(X:KoreSymbolId) L)
+    => (notBool overloadNamed(X) in Fu orBool ovlMember(X) in Di) andBool ovlAllRead(facts(Fu, Di, In, At, Sy), L)
+  rule ovlAllRead(Fa, ListItem(_) L) => ovlAllRead(Fa, L) [owise]
   rule ovlFamily(_, .List, _, Fam) => Fam
   rule ovlFamily(Fa, ListItem(M:KoreSymbolId) Todo, Seen, Fam) => ovlScan(Fa, M, keys_list(cxSyOf(Fa)), Todo, Seen, Fam)
   rule ovlFamily(Fa, ListItem(_) Todo, Seen, Fam) => ovlFamily(Fa, Todo, Seen, Fam) [owise]
