@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c470-inj-same-sort-not-identity (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It is the probe mutant inj-same-sort-identity's control (MUTATIONS.toml).
+module = "C470-INJ-SAME-SORT-NOT-IDENTITY"
+argument = '''
+The text: one sort SortS{}, the injection inj{From, To}(From) : To with sortInjection{}(), a
+constant a of SortS{} stated to denote one element, and the one-value sentence of inj{SortS{},
+SortS{}}, the injection of SortS{} into itself; no subsort sentence and no rewrite axiom. The start
+is inj{SortS{}, SortS{}}(a).
+The end. inj applied at SortS{}, SortS{} is a well-sorted application of a declared parametric
+symbol with no subsort stated, and the theory is the text's written sentences
+(kk:t413-inj-no-subsort-pair). No sentence states that inj{SortS{}, SortS{}}(X) is X, and the
+conventions of kk:t399-inj-coherence-convention hold along the written subsort relation only
+([ruling] (3)), which has no pair here. The start denotes one element: a has one, and the written
+one-value sentence gives inj{SortS{}, SortS{}} of it one (so kk:t07-undefined-initial-term does
+not bear). No rewrite axiom is written, so the start has no successor (kk:t02-step-successors) and
+is final (kk:t06-final-configuration). The end is {inj{SortS{}, SortS{}}(Lbla{}())}, the start's
+term as written: an end is a pattern, and no sentence makes this one Lbla{}().
+'''
+
+[[end]]
+finals = ["inj{SortS{}, SortS{}}(Lbla{}())"]
