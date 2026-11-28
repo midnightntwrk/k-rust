@@ -12,13 +12,14 @@
 // `r(expFloat(...))`, an application of `FLOAT.exp`, which k-rust does not evaluate, so that path
 // halts `unsupported-hook` with the hook in its cause. One path follows `calm`.
 //
-// `which(N)` reads an implementation-chosen value of a different hook by the sign of N: the letter
-// case of a hexadecimal letter digit (`STRING.base2string`, class `letter-case`) for N > 0 (up to
-// 6), the value of `substrString` over an empty range strictly inside its string
-// (`STRING.substr`, class `outside-domain`) otherwise (down to -3). Both end with 2 in <out>,
-// marked. (Moved: they read the listing orders of `MAP.keys_list` and `SET.set2list`, whose mark
-// `order` became the open point collection-member-order, kk:t451-collection-member-order, which
-// marks nothing.)
+// `which(N)` reads an implementation-chosen value of a different hook by the sign of N: the
+// rounding of the tie `Float2Int(2.5)` (`FLOAT.float2int`, class `float-rounding`) for N > 0, the
+// sign of the NaN `signFloat(NaN)` (`FLOAT.sign`, class `nan-sign`) otherwise. Both end with 2 in
+// <out> whichever value the model gives, marked. (Moved: they read the letter case of
+// `Base2String`, now the open point base2string-letter-case, and `substrString` over an empty
+// range strictly inside its string, now the open point substr-empty-range-inside, both recorded
+// readings that mark nothing; before that the listing orders of `MAP.keys_list` and
+// `SET.set2list`, now the open point collection-member-order.)
 
 module HOOKNAME-SYNTAX
   imports INT-SYNTAX
@@ -34,6 +35,7 @@ module HOOKNAME
   imports BOOL
   imports FLOAT
   imports STRING
+  imports K-EQUAL
 
   configuration <k> $PGM:Pgm </k>
                 <out> 0 </out>
@@ -50,9 +52,9 @@ module HOOKNAME
   rule [exp]:  <k> exp(N) => r(expFloat(Int2Float(N, 53, 11))) ... </k>
 
   rule [which-case]:  <k> which(N) => .K ... </k>
-                      <out> _ => lengthString(Base2String(N +Int 9, 16)) +Int 1 </out>
+                      <out> _ => Float2Int(2.5) /Int 2 +Int 1 </out>
     requires N >Int 0
   rule [which-range]: <k> which(N) => .K ... </k>
-                      <out> _ => lengthString(substrString("abcde", 1 -Int N, 1 -Int N)) +Int 2 </out>
+                      <out> _ => (#if signFloat(NaN) #then 4 #else 5 #fi) /Int 2 </out>
     requires N <=Int 0
 endmodule

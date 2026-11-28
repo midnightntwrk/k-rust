@@ -679,19 +679,21 @@ fn a_committed_rule_on_a_run_that_never_ends_naturally_is_reached_unfinished() {
 }
 
 /// Design test 4 and its fuzz-level guard: a verdict that only execution mode gives is never a
-/// refutation. MERGE `go(5)`'s end against `<out> X </out> requires isUpperFF(X)`, whether
-/// `Base2String(X +Int 250, 16)` is `FF`, which at X = 5 rests on the letter case the definition
-/// leaves to the backend: execution mode refutes it (k-rust writes `ff`), proof mode does not
-/// decide it, so the configuration is `undecided-match` and the case `unsupported`, never
-/// `miss`. (The base's two-mode match judged it the same way.)
-/// Moved off the first key `keys_list` lists: an open point, which a match withholds in both modes.
+/// refutation. MERGE `go(5)`'s end against `<out> X </out> requires roundsHalfUp(X)`, whether
+/// `Float2Int(Int2Float(X, 53, 11) /Float 2.0)` is `(X +Int 1) /Int 2`, which at X = 5 rests on
+/// the rounding of the tie 2.5 the definition does not fix: execution mode refutes it (k-rust
+/// rounds to 2), proof mode does not decide it, so the configuration is `undecided-match` and the
+/// case `unsupported`, never `miss`. (The base's two-mode match judged it the same way.)
+/// Moved off `Base2String`'s letter case (`isUpperFF`), now the open point
+/// base2string-letter-case, and before that off the first key `keys_list` lists, the open point
+/// collection-member-order: open points, which a match withholds in both modes.
 #[test]
 fn a_verdict_only_execution_mode_gives_is_never_a_miss() {
     let report = run(fixture_spec(
         &MERGE,
         "merge/go.pgm",
         ("go(5)", "5", 5),
-        any_state("<k> .K </k> <out> X </out> requires isUpperFF(X)"),
+        any_state("<k> .K </k> <out> X </out> requires roundsHalfUp(X)"),
         all_paths(None, None),
     ));
     assert_eq!(
@@ -707,7 +709,7 @@ fn a_verdict_only_execution_mode_gives_is_never_a_miss() {
         serde_json::Value::Null
     );
     // The cause, as far as a report shows it (a state match notes no facts of its own work):
-    // `Base2String(255, 16)`, which `isUpperFF(5)` compares, is the `letter-case` mark where an
+    // `Float2Int(2.5)`, which `roundsHalfUp(5)` compares, is the `float-rounding` mark where an
     // execution reads it, on `mark(5)`'s `ed` branch, not an open point.
     let mark = run(fixture_spec(
         &MERGE,
@@ -719,7 +721,7 @@ fn a_verdict_only_execution_mode_gives_is_never_a_miss() {
     assert_eq!(
         totals(&mark)["unsupported-hooks"],
         serde_json::json!({"implementation-chosen-value": {
-            "hooks": [{"hook": "STRING.base2string", "class": "letter-case"}],
+            "hooks": [{"hook": "FLOAT.float2int", "class": "float-rounding"}],
             "cases": 1
         }})
     );
