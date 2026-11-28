@@ -908,3 +908,99 @@ done
 [p12-native]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-domain/src/float.rs#L157-L175
 [p12-rmax]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-backend/src/builtin/float.rs#L1030-L1046
 [p12-reg]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-backend/src/builtin/evaluated.rs#L86-L95
+
+## PROBE13 · STRING above U+00FF at the KORE level
+
+**For both K spellings of Ā, `kompile` wrote `\dv{SortString{}}("\u0100")` in `definition.kore`. Default `krun` passed `\dv{SortString{}}("\xc4\x80")` to both backends.**
+Cases 001–003 use the literal as a rule result in the definition and as the argument of `lengthOf` in a program.
+The definition captures contain the verbatim axiom lines selected by the binding's source spans. The `krun` captures are copies of the input files named by `--dry-run`. [K fixture](evidence-str13-cases.k) · [LLVM axioms](evidence-str13-cases.kore/definition.llvm.kore) · [Haskell axioms](evidence-str13-cases.kore/definition.haskell.kore) · [Frontend token conversion][p11-frontend] · [Escape selection][p11-escape]
+
+| Case | K source spelling | String literal in both kompiled definitions | String literal in both default `krun` inputs | Parsed code points, definition → input |
+|---|---|---|---|---|
+| 001 | `"\u0100"` | `"\u0100"` | `"\xc4\x80"` | [256] → [196, 128] |
+| 002 | `"Ā"` | `"\u0100"` | `"\xc4\x80"` | [256] → [196, 128] |
+| 003 | `"aĀb"` | `"a\u0100b"` | `"a\xc4\x80b"` | [97, 256, 98] → [97, 196, 128, 98] |
+
+In case 002, `kparse` and `krun --no-expand-macros --dry-run` on the LLVM definition both retained `"\u0100"`.
+Default `krun` invokes `kore-expand-macros` on the assembled configuration. That tool loads the pattern and prints it even with an empty macro list. Its printer writes each nonprintable byte as a separate hex escape. [Program parser output](evidence-str13-cases.kore/002-kparse.kore) · [Before expansion](evidence-str13-cases.kore/002-before-expand.kore) · [LLVM input](evidence-str13-cases.kore/002-krun-llvm.kore) · [Haskell input](evidence-str13-cases.kore/002-krun-haskell.kore) · [Driver][p11-driver] · [Expander][p13-expand] · [Printer][p11-printer]
+
+### What do the backends read from the same KORE pattern?
+
+Cases 004–013 bypass `krun`. All three runners use the LLVM kompilation's `definition.kore` and the same ten hand-written top-cell configurations.
+The binding read `"\u0100"` as [256], `"a\u0100b"` as [97, 256, 98] and the equality operand `"\xc4\x80"` as [196, 128] before execution. The KORE grammar spells non-ASCII characters with escapes. [Patterns](evidence-str13-cases.kore) · [Bun reader](evidence-str13-cases.inspect.ts) · [Binding output](evidence-str13-cases.binding.out) · [KORE string syntax][p13-syntax]
+
+K 7.1.337 (`4a46d12314`) supplied LLVM 0.1.140 and Haskell `kore-exec` 0.1.155. krust 0.8.0 (`dedcb6d2a8`) ran `kore-exec` in default reading mode.
+Within each cell, the first result is for `S = "Ā"` and the second for `S = "aĀb"`. Brackets give the slice's decimal ordinals. [LLVM stdout](evidence-str13-cases.llvm.out) · [Haskell stdout](evidence-str13-cases.haskell.out) · [krust stdout](evidence-str13-cases.krust.out)
+
+| Cases | Operation | LLVM (bytes) | Haskell (code points) | krust (code points) |
+|---|---|---|---|---|
+| 004 / 009 | `lengthString(S)` | 2 / 4 | 1 / 3 | 1 / 3 |
+| 005 / 010 | `ordChar(S)` | abort / abort | 256 / `⊥` | 256 / `⊥` |
+| 006 / 011 | `substrString(S,1,2)` | [128] / [196] | [] / [256] | [] / [256] |
+| 007 / 012 | `findString(S,"b",0)` | −1 / 3 | −1 / 2 | −1 / 2 |
+| 008 / 013 | `S ==String "\xc4\x80"` | true / false | false / false | false / false |
+
+The direct LLVM interpreter terminated with `SIGABRT` (shell status 134) at the length-one check in both ordinal cases. All other processes exited 0. In case 010 Haskell returned bottom with empty stderr and krust returned bottom with an undefined-result warning. [LLVM stderr](evidence-str13-cases.llvm.err) · [Haskell stderr](evidence-str13-cases.haskell.err) · [krust stderr](evidence-str13-cases.krust.err)
+
+**LLVM.** The scanner appends one byte for `\xhh` and UTF-8 bytes for `\uhhhh` or `\Uhhhhhhhh`. Its U+0100 branch produces `C4 80`.
+The parser puts the scanner's buffer in a string pattern. For a `\dv`, the configuration loader passes the buffer and its byte length to `get_token`, whose generated code stores the length and copies the bytes into `char data[]`. [Scanner][p13-scanner] · [UTF-8 conversion][p13-utf8] · [Parser][p13-parser] · [Loader][p13-loader] · [Copy][p13-copy] · [Layout][p11-layout]
+
+Length and substring call the BYTES hooks. Ordinal requires one byte and reads it as unsigned. Find returns a byte offset, and equality on these tokens compares lengths and bytes. [Length][p11-length] · [Ordinal][p11-chrord] · [Slice and find][p11-index] · [Equality][p13-eq]
+
+**Haskell.** The lexer decodes the token bytes as UTF-8, then reads each hex escape as one integer and applies `chr`. Thus `\u0100` contributes one character and `\xc4\x80` contributes two.
+The parser puts the token in a `StringLiteral` and the String verifier retains its `Text` as `internalStringValue`.
+The hooks use `Text.length`, `ord`, `Text.take` / `Text.drop`, a prefix test over `Text.tails` and `(==)`. [Lexer][p13-hlex] · [Unescape][p11-lexer] · [Parser][p13-hparse] · [Internal string][p13-hstring] · [Length, slice and find][p11-hindex] · [Ordinal][p11-hchrord] · [Equality][p13-heq]
+
+**krust.** Length and ordinal iterate Rust `char` values. Slice and find map code-point indices to UTF-8 offsets with `char_indices`. [Length][p11-rlength] · [Ordinal][p11-rchrord] · [Slice][p13-rslice] · [Find][p13-rfind]
+
+**Reproduction.** From the repository root, build the runners under a fresh worktree-local scratch directory. The successful `free -g` preflights reported 42 GiB available for LLVM and 43 GiB for Haskell.
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe13.XXXXXX")
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases"
+export PATH="$root/k/result/bin:$PATH" KRUST_READING_MODE=default
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=3 CARGO_PROFILE_DEV_DEBUG=0 RUSTC_WRAPPER=
+with-z3-static-5.3.3 cargo build --locked --no-default-features -p k-rust -p k-rust-napi --features k-rust/cli
+cd "$scratch"
+main=EVIDENCE-STR13-CASES
+for backend in llvm haskell; do
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok = ($NF >= 20)} END {exit !ok}' || exit 125
+  kompile "$fixture.k" --main-module "$main" --syntax-module "$main-SYNTAX" --backend "$backend" -o "$backend" || exit 1
+done
+ln "$CARGO_TARGET_DIR/debug/libk_rust_napi.so" probe.node
+export PROBE13_NAPI="$scratch/probe.node"
+# The host-linked addon and Nix Bun use the host loader for this run.
+bun_host=(/usr/lib/ld-linux-x86-64.so.2 --library-path /usr/lib "$(command -v bun)")
+for backend in llvm haskell; do
+  "${bun_host[@]}" "$fixture.inspect.ts" definition "$backend/definition.kore" "definition.$backend.kore"
+done
+"${bun_host[@]}" "$fixture.inspect.ts" patterns "$fixture.kore"/0*.kore
+```
+
+For case 002, put `lengthOf("Ā")` in `INPUT`. Run `krun --dry-run -d llvm INPUT` and copy the interpreter's first argument. For `-d haskell`, copy the file named by `--pattern`. Cases 001 and 003 use the other source spellings in the first table.
+For a direct case, select one of the numbered input files and run the following commands in the scratch directory.
+
+```bash
+pattern="$fixture.kore/004-lengthOf.kore"
+ulimit -c 0
+llvm/interpreter "$pattern" -1 /dev/stdout
+kore-exec llvm/definition.kore --module "$main" --pattern "$pattern" --disable-log-timestamps --no-bug-report
+"$CARGO_TARGET_DIR/debug/krust" kore-exec llvm/definition.kore --module "$main" --pattern "$pattern"
+```
+
+[p13-expand]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/tools/kore-expand-macros/main.cpp#L47-L67
+[p13-syntax]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/docs/kore-syntax.md#L17-L78
+[p13-scanner]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREScanner.l#L75-L91
+[p13-utf8]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREScanner.l#L132-L146
+[p13-parser]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/parser/KOREParser.cpp#L325-L329
+[p13-loader]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/util/ConfigurationParser.cpp#L138-L146
+[p13-copy]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/codegen/EmitConfigParser.cpp#L663-L674
+[p13-eq]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L48-L57
+[p13-hlex]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Parser/Lexer.x#L132-L141
+[p13-hparse]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Parser/Parser.y#L221-L225
+[p13-hstring]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L201-L217
+[p13-heq]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L423-L432
+[p13-rslice]: ../../../../../k-rust-backend/src/builtin/string.rs#L181-L197
+[p13-rfind]: ../../../../../k-rust-backend/src/builtin/string.rs#L525-L561
