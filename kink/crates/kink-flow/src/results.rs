@@ -743,6 +743,9 @@ pub struct BaselineRunner<'a> {
     /// `[observe]`: the observation channels every result run of the command is compared by
     /// (`FlowManifest::campaign_observe`).
     observe: kink_campaign::Observe,
+    /// `[run] determinacy`: whether every pair of the command has a determinacy slot
+    /// (`FlowManifest::run_determinacy`, kink-campaign `RunOptions::determinacy`).
+    determinacy: bool,
     authors: RuleAuthors,
     /// The command's session (every call uses the all-normal classifier; the session re-applies
     /// a call's classifier on every reused baseline run, flow F-16).
@@ -805,6 +808,7 @@ impl<'a> BaselineRunner<'a> {
             smt_resource_limit: manifest.budget.smt_resource_limit,
             stop: manifest.campaign_stop(),
             observe: manifest.campaign_observe(),
+            determinacy: manifest.run_determinacy,
             authors: RuleAuthors::of(&spec.compiled),
             session: RefCell::new(
                 BaselineSession::new(&spec.validator)
@@ -998,6 +1002,7 @@ impl<'a> BaselineRunner<'a> {
         options.run.smt_resource_limit = self.smt_resource_limit;
         options.run.stop = self.stop;
         options.run.observe = self.observe;
+        options.run.determinacy = self.determinacy;
         let options = &options;
         let campaign = Campaign {
             validator: &self.spec.validator,
@@ -1092,6 +1097,7 @@ impl<'a> BaselineRunner<'a> {
             .fold(self.observe, |observe, (test, channels)| {
                 observe.with_test_stops(test, channels.iter().cloned())
             });
+        options.run.determinacy = self.determinacy;
         let campaign = Campaign {
             validator: &self.spec.validator,
             module: &self.module,
@@ -1130,6 +1136,7 @@ impl<'a> BaselineRunner<'a> {
         options.run.smt_resource_limit = self.smt_resource_limit;
         options.run.stop = self.stop;
         options.run.observe = self.observe;
+        options.run.determinacy = self.determinacy;
         let campaign = Campaign {
             validator: &self.spec.validator,
             module: &self.module,

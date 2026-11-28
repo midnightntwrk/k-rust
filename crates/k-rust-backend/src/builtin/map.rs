@@ -56,9 +56,10 @@ pub(super) fn evaluate(
             .then(|| argument.repeated_map_key())
             .flatten()
     }) {
-        // A repeated key holding a hookless literal is `\bottom` only where the literal denotes
-        // at most one element (kk:t440-hookless-token-dv, sentence (b)).
-        if repeated.holds_hookless_literal() && crate::hookless::decides().is_none() {
+        // A repeated key is `\bottom` only where it denotes at most one element: a hookless
+        // literal under kk:t440-hookless-token-dv's sentence (b), a constructor with no
+        // one-value sentence under kk:t400's `one-value` (`Term::at_most_one_element_read`).
+        if !repeated.at_most_one_element_read() {
             return Ok(BuiltinResult::NotApplicable);
         }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
@@ -154,6 +155,16 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
         return Ok(BuiltinResult::NotApplicable);
     }
     if united.summary().collision {
+        // So the least key both bind, adjacent in the union, makes it `\bottom` only where it
+        // denotes at most one element (`Term::at_most_one_element_read`).
+        let shared = united
+            .iter()
+            .zip(united.iter().skip(1))
+            .find(|(left, right)| left.0 == right.0)
+            .map(|(left, _)| &left.0);
+        if shared.is_some_and(|key| !key.at_most_one_element_read()) {
+            return Ok(BuiltinResult::NotApplicable);
+        }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
     Ok(into
@@ -352,9 +363,10 @@ fn update(
     };
     match place {
         Ok(index) => {
-            // Replacing the binding of a key holding a hookless literal gives one binding only
-            // where the literal denotes at most one element (kk:t440-hookless-token-dv, (b)).
-            if key.holds_hookless_literal() && crate::hookless::decides().is_none() {
+            // Replacing the binding of a key gives one binding only where the key denotes at
+            // most one element (`Term::at_most_one_element_read`: a hookless literal's sentence
+            // (b), a constructor's `one-value`).
+            if !key.at_most_one_element_read() {
                 return Ok(None);
             }
             let updated = entries.replace_at(index, (key, new_value));
@@ -511,9 +523,10 @@ fn remove(
             .position(|(existing_key, _)| *existing_key == key)
     };
     if let Some(index) = index {
-        // Removing the binding of a key holding a hookless literal removes every binding of it
-        // only where the literal denotes at most one element (kk:t440-hookless-token-dv, (b)).
-        if key.holds_hookless_literal() && crate::hookless::decides().is_none() {
+        // Removing the binding of a key removes every binding of it only where the key denotes
+        // at most one element (`Term::at_most_one_element_read`: a hookless literal's sentence
+        // (b), a constructor's `one-value`).
+        if !key.at_most_one_element_read() {
             return Ok(None);
         }
         let (updated, _) = entries.remove_at(index);

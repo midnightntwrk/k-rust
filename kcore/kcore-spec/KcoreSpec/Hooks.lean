@@ -9,7 +9,7 @@
   `absFloat`, floor, ceil, trunc, `sqrtFloat`, `roundFloat`, `Int2Float`, the comparisons, `isNaN`,
   `isInfinite`, precision, exponent width, `maxValueFloat`, `minValueFloat`; STRING's operations on
   Strings (StringDomain.lean): `+String`, `lengthString`, `ordChar`, `substrString`, `findString`,
-  `rfindString`, `findChar`, `rfindChar`, `String2Bool`, `String2Int`, `String2Base`, `replace`,
+  `rfindString`, `findChar`, `rfindChar`, `String2Bool`, `String2Int`, `Base2String`, `String2Base`, `replace`,
   `replaceFirst`, `countAllOccurrences` and `replaceAll` (at a non-empty needle), the six comparisons, `chrChar`, `Int2String`, `Bool2String`; BYTES' operations on
   Bytes: `Bytes2Int`, `B[I]`, `B[I <- V]`, `substrBytes`, `replaceAtBytes`, `memsetBytes`,
   `padRightBytes`, `padLeftBytes`, `reverseBytes`, `lengthBytes`, `+Bytes`, `.Bytes`, `Int2Bytes`
@@ -19,7 +19,7 @@
   `size`, `<=RangeMap`, `keys`. Every other builtin hook
   is a parameter (Builtins.lean): `Set:choice` (an unspecified element), RANGEMAP's
   `keys_list`, `values` and `choice`, the K-IO hooks; STRING's and BYTES' where K's documentation leaves the
-  value open (`Float2String`, `String2Float`, `FloatFormat`, `Base2String`, `Bytes2String`, `String2Bytes`, `Bytes2Hex`,
+  value open (`Float2String`, `String2Float`, `FloatFormat`, `Bytes2String`, `String2Bytes`, `Bytes2Hex`,
   `decodeBytes`, `encodeBytes`, `Int2Bytes` without a length, the deprecated `categoryChar`,
   `directionalityChar`, `newUUID`); and FLOAT's where K's documentation
   leaves the value open (`Float2Int` at NaN and ∞, `signFloat` at NaN, `exponentFloat`, `minFloat`
@@ -643,7 +643,10 @@ def stringHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
    (stringGt, fun vs => str2 vs fun x y => KStr.lexLt y x), (stringGe, fun vs => str2 vs fun x y => !KStr.lexLt x y),
    (stringChr, fun vs => match vs with | [i] => (asInt i).bind fun x => (KStr.chr x).map strV | _ => none),
    (int2String, fun vs => match vs with | [i] => (asInt i).map fun x => strV (intRepr x).toList | _ => none),
-   (bool2String, fun vs => match vs with | [b] => (asBool b).map fun x => strV (boolRepr x).toList | _ => none)]
+   (bool2String, fun vs => match vs with | [b] => (asBool b).map fun x => strV (boolRepr x).toList | _ => none),
+   (base2String, fun vs => match vs with
+     | [i, b] => (asInt i).bind fun x => (asInt b).bind fun radix => (KStr.fromIntBase x radix).map strV
+     | _ => none)]
 
 /-- BYTES' interpreted symbols (StringDomain.lean). -/
 def bytesHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
@@ -909,8 +912,10 @@ Line numbers are domains.md's (K 7.1.337).
   index, or the last at a position at least it (kk:t245-rfind-direction); it is stated only where
   the two agree: −1 where the needle occurs nowhere, the index where its last occurrence is there
   (`KStr.rfind`); `rfindChar` is its equations over that (1893-1894, `KStr.rfindChar`).
-- `String2Int`, `String2Base`: INT's syntax (1820-1822), a radix 2 … 36 (1825-1829); other strings
-  and radixes are not described.
+- `String2Int` has no value off INT's syntax. A radix numeral needs at least one digit,
+  and every digit must belong to the radix (kk:t466-string-int-conversions-off-syntax (5), (8)).
+  `String2Base` reads an optional sign and has no value outside radixes 2 … 36
+  (kk:t173-string2base-sign (2)–(3)).
 - `replace` at a negative count: "undefined … This allows different backends to implement their own
   behavior" (1908-1910).
 - `String2Bool`: two equations, at `"true"` and `"false"` (1792-1794), and no `total`.
@@ -977,7 +982,7 @@ def silentTable : List (Sym × (List GroundTerm → Bool)) :=
    (stringOrd, fun _ => true), (stringChr, fun _ => true), (stringSubstr, fun _ => true),
    (stringFind, fun _ => true), (stringRfind, fun _ => true),
    (stringFindChar, fun _ => true), (stringRfindChar, fun _ => true),
-   (string2Int, fun _ => true), (string2Base, fun _ => true), (stringReplace, fun _ => true),
+   (stringReplace, fun _ => true),
    (string2Bool, fun _ => true),
    (stringCountAll, fun _ => true), (stringReplaceAll, fun _ => true),
    (bytesMemset, fun _ => true), (bytes2Int, fun _ => true), (int2Bytes, fun _ => true),
