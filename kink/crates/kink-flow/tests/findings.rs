@@ -163,6 +163,8 @@ fn search(dir: &Path) -> (Value, bool) {
         &manifest,
         &list,
         &RunOptions {
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,

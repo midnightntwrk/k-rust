@@ -71,8 +71,8 @@ macro_rules! usage_line {
          coverage FLOW.toml [--tier 1|2] [--depth N] [--verify] [--lock FILE [--locked]] \
          [--cache DIR] [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--verify] \
-         [--full] [--lock FILE [--locked]] [--compile-workers N] [--no-memo] [--progress] [--cache DIR] [--output \
-         json|verdicts] | kink-flow report \
+         [--full] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+         [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow report \
          FLOW.toml [--cache DIR] [--output json|verdicts] | kink-flow query FLOW.toml [PATTERNS.toml] \
          [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--no-explain] [--cache DIR] | kink-flow fuzz FLOW.toml \
          TEMPLATES.toml --template ID (--kill MUTATION --mutations MUTATIONS \
@@ -715,6 +715,19 @@ const RUN_OPTIONS: &[VerbOption] = &[
         "--compile-workers N",
         "compile mutants ahead of their turn on up to N threads (default: 4)",
     ),
+    option(
+        "--jobs N|auto",
+        "run up to N baseline result runs at once (auto: the host's available parallelism; \
+         default: 1), each on its own thread and starting only when the host's memory holds \
+         [budget] memory_mb beside the runs in flight and the reserve; a run that met a stack \
+         stop is made again alone, and the document, the records and the lock are those of one \
+         run at a time",
+    ),
+    option(
+        "--memory-reserve GIB",
+        "with --jobs: the memory, in GiB (a positive decimal), kept free when admitting a run \
+         (default: a tenth of the host's total)",
+    ),
     option("--no-memo", "read and write none of the warm path's memos"),
     option(
         "--progress",
@@ -1101,8 +1114,8 @@ impl Verb {
             }
             Self::Run => {
                 "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full] [--lock FILE \
-                 [--locked]] [--compile-workers N] [--no-memo] [--progress] [--cache DIR] [--output \
-                 json|verdicts]"
+                 [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+                 [--no-memo] [--progress] [--cache DIR] [--output json|verdicts]"
             }
             Self::Report => "report FLOW.toml [--cache DIR] [--output json|verdicts]",
             Self::Query => {
@@ -2837,11 +2850,20 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
+            "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
+            "--memory-reserve" if options.memory_reserve_kib.is_none() => {
+                options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
+            }
             _ => return Err(repeated(arg)),
         }
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
+        return Err(
+            "--memory-reserve is the memory --jobs keeps free between jobs: give --jobs".to_owned(),
+        );
     }
     Ok((options, mode, output.unwrap_or_default(), progress))
 }
@@ -2949,30 +2971,9 @@ fn compare_options(
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
-            "--jobs" if options.jobs.is_none() => {
-                let value = args
-                    .next()
-                    .ok_or("--jobs needs a positive integer or auto")?;
-                options.jobs = Some(if value == "auto" {
-                    std::thread::available_parallelism().map_err(|error| {
-                        format!(
-                            "--jobs auto: the host's available parallelism is unknown \
-                             ({error}): give --jobs N"
-                        )
-                    })?
-                } else {
-                    value.parse::<std::num::NonZeroUsize>().map_err(|_| {
-                        format!("--jobs {value:?}: expected a positive integer or auto")
-                    })?
-                });
-            }
+            "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
             "--memory-reserve" if options.memory_reserve_kib.is_none() => {
-                let value = args
-                    .next()
-                    .ok_or("--memory-reserve needs a positive number of GiB")?;
-                options.memory_reserve_kib = Some(gib_in_kib(value).ok_or_else(|| {
-                    format!("--memory-reserve {value:?}: expected a positive number of GiB")
-                })?);
+                options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
             }
             "--explain" if !options.explain => options.explain = true,
             "--mutations" if options.mutations.is_none() => {
@@ -3038,6 +3039,29 @@ fn compare_options(
         );
     }
     Ok((options, output.unwrap_or_default()))
+}
+
+/// `--jobs N|auto` (`compare`, `run`): a positive integer, or the host's available parallelism.
+fn jobs_value(value: Option<&String>) -> Result<std::num::NonZeroUsize, String> {
+    let value = value.ok_or("--jobs needs a positive integer or auto")?;
+    if value == "auto" {
+        std::thread::available_parallelism().map_err(|error| {
+            format!(
+                "--jobs auto: the host's available parallelism is unknown ({error}): give --jobs N"
+            )
+        })
+    } else {
+        value
+            .parse::<std::num::NonZeroUsize>()
+            .map_err(|_| format!("--jobs {value:?}: expected a positive integer or auto"))
+    }
+}
+
+/// `--memory-reserve GIB` (`compare`, `run`) in KiB ([`gib_in_kib`]).
+fn memory_reserve_value(value: Option<&String>) -> Result<u64, String> {
+    let value = value.ok_or("--memory-reserve needs a positive number of GiB")?;
+    gib_in_kib(value)
+        .ok_or_else(|| format!("--memory-reserve {value:?}: expected a positive number of GiB"))
 }
 
 /// A positive decimal number of GiB (`2`, `0.5`; at most nine fractional digits) in KiB,

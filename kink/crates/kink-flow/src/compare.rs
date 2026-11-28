@@ -155,7 +155,7 @@ pub mod claims;
 
 mod command;
 pub mod explain;
-mod jobs;
+pub(crate) mod jobs;
 mod protocol;
 mod report;
 mod rows;
@@ -185,7 +185,7 @@ use crate::manifest::{
 use crate::own_vocabulary::OwnVocabulary;
 use crate::results::{
     BaselineRunner, ProgramRow, ResultClass, cache_directory, current_record,
-    record_final_configuration, result_key, result_store, runner_refusal, update_results,
+    record_final_configuration, result_key, result_store, runner_refusal,
 };
 use crate::snapshot::{self, Judgement, SNAPSHOT_DIFFERENCE_FORMAT, SnapshotKind};
 use k_rust::kore::{ast::Pattern, parser::parse_pattern};

@@ -644,6 +644,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::string reads rest at rfindString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::RFIND_BELOW_ZERO, string::rest_at); rfindChar reaches it through its domains.md equations",
     ),
     row(
+        "float-infinity-token-order",
+        "follows",
+        "builtin::float compare reads ends at <Float, <=Float, >Float, >=Float and ==Float with an infinite operand and no NaN, but < and > of one token with itself, gives the extended order's truth and records it, and so at isNaN of the token (false) (OpenPoint::FLOAT_INFINITY_TOKEN_ORDER, float::at_an_infinity_token, float::is_nan); a strict run stops there, work in no scope withholds; an infinity a hook computes is the same token and is read alike",
+    ),
+    row(
         "float-arith-mixed-formats",
         "weaker",
         "at operands of two formats an execution takes a value (some-value's answer) at +Float, -Float, *Float and /Float and marks the leaf ImplementationChosenValue of class float-destination (builtin::chosen_value, float::mixed_destination; float.rs:592-593), whose row chosen_row names is the pending row float-destination, not this one; every other route leaves the application unevaluated",
@@ -652,6 +657,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "float-rem-quotient-tie",
         "weaker",
         "FLOAT.rem has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names float-rem-off-domain, not this row, so no value is taken at a tie",
+    ),
+    row(
+        "float-isinfinite-at-infinity-tokens",
+        "follows",
+        "isInfinite has no hook: its equation's >Float and <Float at an infinity token are builtin::float compare's point, which reads ends of float-infinity-token-order, the coupled row whose readings these are, and records that row (OpenPoint::FLOAT_INFINITY_TOKEN_ORDER); a strict run stops there",
     ),
     row(
         "list-mint-variants-off-range",
@@ -920,14 +930,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     // KK-REG releases 1-3 and 5: rows newly shared that expose behaviour already on main, a
     // reading taken silently, in the registry's order.
-    BlockedRow {
-        row: "float-infinity-token-order",
-        problem: "ends, the default, but silent and in every reading mode: KFloat::parse reads the tokens Infinity and -Infinity as the IEEE infinities and KFloat::compare orders them below and above every other value by f64's order (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
-    },
-    BlockedRow {
-        row: "float-isinfinite-at-infinity-tokens",
-        problem: "ends, the default, but silent and in every reading mode: isInfinite's equations reach FLOAT's comparisons, which KFloat::compare answers at the IEEE infinities the tokens parse to (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
-    },
     BlockedRow {
         row: "float-zero-literal-sign",
         problem: "written-sign, the default, but silent and in every reading mode: KFloat::parse keeps a literal's written sign, so -0.0 is negative zero (builtin/float.rs:437-454, parse_f32 and parse_f64), and no open point records it (ticket krust-float-zero-literal-sign)",
