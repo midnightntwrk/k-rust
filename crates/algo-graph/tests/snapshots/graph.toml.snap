@@ -2766,6 +2766,11 @@ symbol = "float_canonical_bits_estimate"
 [[node.sites]]
 crate = "k-rust-domain"
 file = "crates/k-rust-domain/src/float/canonical.rs"
+symbol = "binary_above_range_text"
+
+[[node.sites]]
+crate = "k-rust-domain"
+file = "crates/k-rust-domain/src/float/canonical.rs"
 symbol = "Literal::parse"
 
 [[node.sites]]
@@ -2796,6 +2801,11 @@ symbol = "Plan::text"
 [[node.sites]]
 crate = "k-rust-domain"
 file = "crates/k-rust-domain/src/float/canonical.rs"
+symbol = "Plan::named"
+
+[[node.sites]]
+crate = "k-rust-domain"
+file = "crates/k-rust-domain/src/float/canonical.rs"
 symbol = "dyadic"
 
 [[node.sites]]
@@ -2808,9 +2818,19 @@ crate = "k-rust-domain"
 file = "crates/k-rust-domain/src/float/canonical.rs"
 symbol = "exact_decimal"
 
+[[node.sites]]
+crate = "k-rust-domain"
+file = "crates/k-rust-domain/src/float/canonical.rs"
+symbol = "kore_k_float_text"
+
+[[node.sites]]
+crate = "k-rust-domain"
+file = "crates/k-rust-domain/src/float/canonical.rs"
+symbol = "kore_k_text"
+
 [[node.cost]]
 mode = "binary32 or binary64"
-bound = "lexical/suffix parsing plus Rust's correctly rounded native float parser and canonical formatter; input cost depends on B, even though the result format is fixed"
+bound = "lexical/suffix parsing plus Rust's correctly rounded native float parser and canonical formatter; input cost depends on B, even though the result format is fixed. A literal the native parser reads as the largest finite value or an infinity is classified against the above-range boundary by the other-format plan (Other::plan, round), whose operands near that boundary are O(B + 2^M) bits"
 
 [[node.cost]]
 mode = "other format admitted by the size estimate"

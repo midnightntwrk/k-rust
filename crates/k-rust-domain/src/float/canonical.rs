@@ -205,12 +205,24 @@ impl std::error::Error for KoreKFloatRefusal {}
 ///
 /// So `1500.0`, `1.5e3` and `1.5000000000000000e+03p53x11` all give `1500.0p53x11`, and `0.1f`
 /// gives `0.100000001490116119384765625p24x8`. This is the form kore.k's writer (`floatDv`)
-/// writes; the value is read as [`canonical_float_text`] reads it, which differs from kore.k's
-/// reader at a literal midway between two values (rounded to the even one here; kore.k's reader
-/// gives no value), at formats other than binary32 and binary64 (computed here; kore.k's reader
-/// gives no value), at a signed mantissa with no integer part, `+.5` and `-.5` (outside
-/// FLOAT-SYNTAX here, so unreadable; kore.k's reader reads them by t90's prose form), and at a
-/// literal beyond [`MAX_FLOAT_CANONICAL_BITS`] (declined here as unreadable).
+/// writes.
+///
+/// It is meant for normalising a backend's Float finals, which are texts of values in binary32
+/// or binary64, into kore.k's spelling so that two ends compare by value. It is not a decision of
+/// what a literal names. The value is read as [`canonical_float_text`] reads it, which is not
+/// kore.k's reading at four kinds of literal (ticket `krust-float-reader-kore-k-differences`):
+/// - a literal midway between two values: rounded here to the even one; kore.k's reader gives no
+///   value (its ticket FLOAT-ROUND);
+/// - a signed mantissa with no integer part, `+.5` and `-.5`: outside FLOAT-SYNTAX here, so
+///   refused as unreadable; kore.k's reader reads them by t90's prose form;
+/// - a format other than binary32 and binary64: computed here; kore.k's reader tickets it;
+/// - a literal beyond [`MAX_FLOAT_CANONICAL_BITS`]: refused here as unreadable, where kore.k's
+///   reader has no such limit.
+///
+/// A backend's finals avoid the last three by construction (standard formats, at most 17
+/// significant digits). The first does not arise either: a final is the value's decimal rounded to
+/// 17 digits, strictly closer to that value than half the gap to either neighbour, so it is no
+/// midpoint.
 ///
 /// # Errors
 ///
