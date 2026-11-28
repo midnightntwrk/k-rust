@@ -8,6 +8,9 @@ rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-confi
 files = ["def.k", "pgm"]
 kompile = "accepts"
 
+[rules]
+hook = ["LIST.size"]
+
 [ruling]
 status = "settled"
 finals = ["p(ListItem(1) ListItem(2), ListItem(2) ListItem(1))", "assoc(ListItem(1) ListItem(2) ListItem(1))", "n(3)"]

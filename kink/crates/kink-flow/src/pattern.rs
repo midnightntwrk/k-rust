@@ -2913,8 +2913,22 @@ fn defined_state_with(
             definition
                 .verify_standalone_pattern(pattern, &[])
                 .and_then(|admitted| admitted.internalize_term())
-                .map(|term| definition.ground_defined(&term))
+                // Asked under the decided readings, as kink's runs read (`ground_defined_in_scope`
+                // in a default-mode request): `ground_defined` takes no reading, so it leaves owed
+                // a definedness that rests on one (a `functional`-alone symbol's one value,
+                // kk:t397's `functional-axiom`).
+                .map(|term| {
+                    kink_native::execution::under_decided_readings(definition, || {
+                        definition.ground_defined_in_scope(&term)
+                    })
+                })
                 .map_err(|e| format!("it does not internalize on the searched definition ({e})"))
+                .and_then(|decided| {
+                    decided.ok_or_else(|| {
+                        "k-rust shows its definedness only under a reading that is not decided"
+                            .to_owned()
+                    })
+                })
         })
     };
     let free = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))

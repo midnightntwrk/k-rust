@@ -336,6 +336,15 @@ fn evaluated(definition: &BackendDefinition, term: &Term) -> Result<Option<Term>
 /// A tuple where the builtin takes no step (`Unspecified`, a result beyond a size bound) has no
 /// peak to cover.
 fn failures(definition: &BackendDefinition, hook: &str) -> (usize, Vec<String>) {
+    failures_where(definition, hook, |_| true)
+}
+
+/// [`failures`] on the tuples `judged` keeps.
+fn failures_where(
+    definition: &BackendDefinition,
+    hook: &str,
+    judged: impl Fn(&[Val]) -> bool,
+) -> (usize, Vec<String>) {
     let rules = written(definition, hook);
     let mut tuples = vec![Vec::<Val>::new()];
     for choices in domains(hook) {
@@ -351,7 +360,7 @@ fn failures(definition: &BackendDefinition, hook: &str) -> (usize, Vec<String>) 
             .collect();
     }
     let (mut checked, mut failures) = (0, Vec::new());
-    for tuple in tuples {
+    for tuple in tuples.into_iter().filter(|tuple| judged(tuple)) {
         let kore = tuple.iter().map(Val::kore).collect::<Vec<_>>();
         let subject = term(definition, &application(definition, hook, &kore));
         let expected = match evaluate_in_definition(&subject, definition) {
@@ -467,10 +476,33 @@ meaning_test!(
 meaning_test!(the_meaning_of_string_le_is_the_order, "STRING.le");
 meaning_test!(the_meaning_of_string_gt_is_the_order, "STRING.gt");
 meaning_test!(the_meaning_of_string_ge_is_the_order, "STRING.ge");
-meaning_test!(
-    the_meaning_of_string_count_all_occurrences_counts_from_the_left,
-    "STRING.countAllOccurrences"
-);
+/// [`failures`] in a default-mode run's scope. A written meaning by `findString`,
+/// `substrString` and `lengthString` meets string-code-point-above-255 at a haystack holding a
+/// code point above U+00FF (`"日a日"`) even where the builtin's own answer is the same in both
+/// senses; the meanings are equations of the code-point sense, krust's pick there, which a
+/// default-mode run takes and records as `code-points`, and work outside a run withholds.
+///
+/// The empty needle (the second argument `""`) is not judged: there `countAllOccurrences` and
+/// `replaceAll` are the rows count-empty-needle and replace-empty-needle, decided `rest`, where
+/// the written equations give no value (`count = 1 + count`), and a default-mode run's value is
+/// krust's own pick, no consequence of the meaning. Outside a run (`meaning_test!`) the builtin
+/// takes no step there, so the same tuples are skipped there too.
+fn failures_by_default(definition: &BackendDefinition, hook: &str) -> (usize, Vec<String>) {
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    failures_where(definition, hook, |tuple| {
+        !matches!(tuple.get(1), Some(Val::Str(needle)) if needle.is_empty())
+    })
+}
+
+/// Moved: outside a run's scope (cause: KCore's row string-code-point-above-255, decided rest,
+/// where the meaning's `findString` rests on it): in a default-mode run's scope.
+#[test]
+fn the_meaning_of_string_count_all_occurrences_counts_from_the_left() {
+    let definition = prelude();
+    let (checked, failures) = failures_by_default(&definition, "STRING.countAllOccurrences");
+    assert!(checked > 0);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
 meaning_test!(
     the_meaning_of_string_replace_all_replaces_each_occurrence,
     "STRING.replaceAll"
@@ -478,13 +510,15 @@ meaning_test!(
 meaning_test!(the_meaning_of_set_union_is_union, "SET.union");
 
 /// `replaceAll`'s meaning where no `replace` qualifies for the lemma: its two cases written by
-/// `findString`, `substrString`, `lengthString` and `+String`, against the builtin.
+/// `findString`, `substrString`, `lengthString` and `+String`, against the builtin, in a
+/// default-mode run's scope (moved, as at
+/// [`the_meaning_of_string_count_all_occurrences_counts_from_the_left`]).
 #[test]
 fn the_meaning_of_string_replace_all_without_the_lemma_is_its_two_cases() {
     let definition = prelude();
     let (checked, failures) = hooks::without_replace_lemma(|| {
         assert_eq!(written(&definition, "STRING.replaceAll").len(), 2);
-        failures(&definition, "STRING.replaceAll")
+        failures_by_default(&definition, "STRING.replaceAll")
     });
     assert!(checked > 0);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
@@ -588,9 +622,12 @@ fn every_builtin_step_on_variables_is_an_instance_of_a_written_meaning() {
 /// `replace` read by domains.md's two equations. The left side is evaluated by the builtin, the
 /// right side through the prelude's `replace` equations (domains.md's rows, priority 50 and
 /// `owise`), on the edge values of `replaceAll`'s tests: multibyte strings and self-overlapping
-/// patterns (`"aaa"` with `"aa"`).
+/// patterns (`"aaa"` with `"aa"`). In a default-mode run's scope (moved, as at
+/// [`the_meaning_of_string_count_all_occurrences_counts_from_the_left`]: the rows' `findString`
+/// rests on string-code-point-above-255 at a multibyte source).
 #[test]
 fn the_replace_all_lemma_agrees_with_the_builtin_through_the_replace_rows() {
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let definition = prelude();
     let named = |hook: &str| {
         definition

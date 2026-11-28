@@ -8,6 +8,9 @@ rests_on = ["kk:t405-hook-attribute"]
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1834 (K 7.1.337)", quote = "syntax Int    ::= String2Int   ( String )             [function, hook(STRING.string2int)]" }
 kompile = "not-run"
 
+[rules]
+hook = ["STRING.int2string"]
+
 [ruling]
 status = "unsettled"
 hook = ["STRING.string2int", "STRING.base2string", "STRING.string2base"]

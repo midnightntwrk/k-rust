@@ -1,11 +1,12 @@
 # N1's own kompiled builds (README.md beside this file), kept out of the catalogue's index
-# (../kompiled.toml holds catalogue entries only). One row: the universe text, n1/universe.k, by K
-# k-7.1.337-4a46d1231473. Its definition.kore is <root>/<pin>/<key>/definition.kore (not committed),
+# (../kompiled.toml holds catalogue entries only). Two rows: the universe text, n1/universe.k, and the
+# concrete universe text, n1/universe-concrete.k (README.md, "The universe texts"), by K
+# k-7.1.337-4a46d1231473. Each row's definition.kore is <root>/<pin>/<key>/definition.kore (not committed),
 # <root> being N1's cache root: KK_KOMPILED_N1, by default the directory kk-kompiled-n1 beside the
 # catalogue's cache root, apart from it. The fields and the key rule are ../kompiled.toml's (key = sha256 of the command line
 # followed by the sha256 of each file, one per line); it was kompiled as that header says a row is,
 # in the fixed run directory named after its id, holding only its one file, with -o out.
-# n1/n1.ts checks universe.k against file_sha256 and the key, and the cached text against
+# n1/n1.ts checks each text against file_sha256 and the key, and the cached text against
 # definition_kore_sha256.
 pin = "k-7.1.337-4a46d1231473"
 
@@ -19,3 +20,17 @@ exit = 0
 definition_kore_sha256 = "3a4008b014375fda14995f0919f96554a8dc4014d5e85e6a8a9b7cf9f69b36b9"
 wall_s = 3.4
 peak_kib = 995596
+
+# The [concrete] modules the haskell compile above leaves out (universe-concrete.k's header), by the
+# llvm backend, a concrete one; kompiled the same way, in the fixed run directory
+# /tmp/kk-kompile/universe-concrete/, under a 16 GiB user scope at nice 19 (2026-11-28).
+[[entry]]
+id = "universe-concrete"
+key = "b43a176c3dfb839502520bddc8fcf5fc68a56dc35ec7a23ef11d8b8e378dabfa"
+command = "kompile --backend llvm universe-concrete.k -o out"
+backend = "llvm"
+files = ["universe-concrete.k"]
+file_sha256 = ["d4266c8d223921e516e4fbb167eff2becf281ff8b87097393796e53d54034cf8"]
+exit = 0
+definition_kore_sha256 = "30a44bb08ba7e68b36bea1c3ed0c9dd76409516c8c2151f19178622057f467f7"
+wall_s = 12

@@ -8,6 +8,10 @@ rests_on = ["kk:t02-step-successors", "kk:t31-int-division", "kk:t34-collection-
 declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1266 (K 7.1.337)", quote = '''                 Int "+Int" Int                 [function, total, symbol(_+Int_), left, comm, smt-hook(+), hook(INT.add)]''' }
 kompile = "not-run"
 
+[rules]
+hook = ["INT.Int", "BOOL.Bool", "STRING.String", "FLOAT.Float", "BYTES.Bytes"]
+grammar = ['\t', '\n', '\f', '\r', '\"', '\\', '\xhh', '\uhhhh', '\Uhhhhhhhh']
+
 [ruling]
 status = "settled"
 form = "means"

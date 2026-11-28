@@ -33,6 +33,14 @@
 //!   `parse_f32` and `parse_f64`; ticket krust-float-literal-above-range.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
+//! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
+//!   krust-string-code-point-term-layer:
+//!   - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
+//!     only rfind-direction's `at-or-before` (there a strict run stops, at rfind-direction);
+//!   - the term layer (`==K`, matching, unification, apartness), which separates two `String`
+//!     values whose byte spellings agree (`"Ā"`, `"\xc4\x80"`);
+//!   - `String2Token` at a `Bytes`-kind sort of a `String` holding a code point above U+00FF,
+//!     which names no element, where the byte sense names the token of its UTF-8 bytes.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};

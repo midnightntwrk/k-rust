@@ -93,6 +93,7 @@ reason = "Why the result is not the ruling, or no reading."
 | `retro` | top | no | row ids of the retrospective |
 | `rests_on` | top | no | the entries (`kk:<id>`) whose readings the reason uses |
 | `origin` | top | no | text entry: the fixture its K text was copied from |
+| `hook`, `grammar`, `attribute`, `sort` | `[rules]` | no | the constructs the entry rules, each a list of strings spelled as section 2.5 states. Outside the ruling hash (section 6) |
 | `files` or `declaration` | `[text]` | exactly one | the entry's K text, or a quoted declaration with `source`, `locator`, `quote` |
 | `kompile` | `[text]` | yes | `accepts`, `rejects`, or `not-run` |
 | `frontend`, `frontend_difference` | `[text]` | no | `as-ruled`, `differs` or `manual-silent`: how the sentences kompile writes stand against the manual; `differs` needs `frontend_difference`, a sentence saying where |
@@ -324,6 +325,32 @@ reason     = "<KCore's reason>"
 - **Where a default differs from another implementation**, `kore.k`'s case documents record the difference, not the entry.
 - **`interpreter` and the end are independent.** `interpreter = "unsupported"` records a coverage gap of one implementation, `kore.k`, and never contradicts `[ruling.kore].end` or `[ruling.kore.default_end]`, which state what the written KORE gives whatever any implementation computes; kk:c131-set-overlap-library-and-cell is the first case to carry both.
 
+### 2.5 What an entry rules, `[rules]`
+
+The universe ledger (`n1/README.md`) counts a KORE construct as covered only when an entry rules it: a sentence of the entry's ruling states what the construct means, or what a text holding it is (owner and k-rust-a8, 2026-11-28).
+An entry names those constructs in a top-level `[rules]` table, one list of strings per kind of construct; a kind the entry rules none of is left out.
+
+```toml
+[rules]
+hook = ["INT.Int", "STRING.String"]
+grammar = ['\iff', '\t', '<string-literal>']
+attribute = ["priority"]
+sort = ["SortK"]
+```
+
+Each value is spelled exactly as the ledger row's key is, so the ledger joins it by whole-value equality and translates nothing. The spelling is KORE's throughout:
+- `hook`: the hook's name as a `hook{}("H")` attribute writes it, `"INT.add"`.
+- `grammar`: the construct as `kore-syntax.md` (K 7.1.337) spells it. That is the keyword of a form that has one (`'\iff'`, `'\dv'`, `'claim'`, `'hooked-sort'`, an escape sequence as its table writes it, `'\xhh'`, a comment's opening, `'//'` or `'/*'`), else the nonterminal the form is (`'<element-variable>'`, `'<application-pattern>'`, `'<string-literal>'`, `'<attributes>'`, `'<definition>'`, `'<module>'`, `'<char>'` for the class of a string literal's characters), and `'sort constructor'` for a sort constructor applied to its parameters (`kore-syntax.md:142`). Each grammar row's `name` in `n1/ROWS.toml` is the list of values. A literal string (single quotes) keeps a backslash as written.
+- `attribute`: the attribute key as the compiled KORE writes it, `"priority"`, `"freshGenerator"`.
+- `sort`: the sort's KORE name, `"SortInt"`, `"SortKItem"`.
+
+A hook-value entry's `[ruling].hook` (section 3) names the hooks it rules already, and the ledger reads it as it reads `[rules].hook`: such an entry does not repeat them in `[rules]`. An entry that rules a sort's hook rules the sort's declaration with it, so `sort` is needed only where the sort has no sort hook or the entry rules the declaration apart from its hook.
+
+**A claim needs a ruling sentence.** A name goes in `[rules]` only where a sentence of the entry's `[ruling]` or `[ruling.kore]` states the construct's meaning or what a text holding it is: a construct the entry uses as a premise, or one its text merely holds, is not named. An entry may rule several constructs (one entry for the propositional connectives), and a construct may be ruled by several entries. Where no sentence of an existing entry backs a claim, the claim is not added; a candidate change of the ruling goes to the entry's owner instead.
+
+`[rules]` states which constructs the entry's ruling is about and changes nothing the ruling states, so it is outside the ruling hash (section 6) and the answer hash (section 4).
+The ledger checks each claim two ways: a name that is no row's key is listed (`claimsWithNoRow`), and a claim of an entry with a text of its own that the text does not exercise is listed (`claimsNotExercised`). The second check is skipped for a construct no computed fact can see (an escape, a comment, a sort with no sort hook).
+
 ## 3. The ruling of a text entry
 
 A settled text entry has `statement`, in prose, and `form`:
@@ -413,4 +440,4 @@ A reader of the catalogue that rests on an entry (a `rows.toml` row of kcore-spe
 {"reading": <the [[reading]] blocks, in order, or []>, "ruling": <the [ruling] table, with its [ruling.kore], [[ruling.basis]] and [[ruling.external_quote]], each [[ruling.external_quote]] table without its `verified`>}
 ```
 
-Each `[[reading]]` is hashed whole, its `points`, its `value` and its `[reading.kore.end]` included (section 2.4, "Several points"; section 2.3, "The end under a reading"), and an alias's `same_as` too: the alias is part of what the entry rules, so retargeting it moves the hash, while a change of the target's reading moves the target's hash only (section 2.4, "A reading alias"). The dispositions, notes, `[[observe]]` pointers, `subject`, `family`, `rests_on`, `[text]`, `[default]` (or `[[default]]`) and each external quote's `verified` are outside it: a change of those leaves a citing row current, and a change of the ruling, of a quoted sentence, of an external quote (its `text`, `locator` or `pin`) or of a reading marks it stale. `verified` records whether a tool has checked the quote against its pin (section 2.2, "External quotes"), not what the entry rules, so it is left out only inside `[[ruling.external_quote]]`; a key of that name anywhere else is hashed as written. A default is execution's choice and no part of the ruling (section 2.4), so setting or changing one moves no ruling hash. `[ruling.kore.default_end]` is inside it: it states what the written KORE gives under the named readings, so a change of its end or of its readings moves the hash, as a change of any statement does (section 2.3). `[ruling].refuses` is inside it too: whether the entry rules a request to have no answer is part of its ruling (section 3).
+Each `[[reading]]` is hashed whole, its `points`, its `value` and its `[reading.kore.end]` included (section 2.4, "Several points"; section 2.3, "The end under a reading"), and an alias's `same_as` too: the alias is part of what the entry rules, so retargeting it moves the hash, while a change of the target's reading moves the target's hash only (section 2.4, "A reading alias"). The dispositions, notes, `[[observe]]` pointers, `subject`, `family`, `rests_on`, `[text]`, `[rules]` (section 2.5; a hook-value entry's `[ruling].hook` is in `[ruling]`, so inside it), `[default]` (or `[[default]]`) and each external quote's `verified` are outside it: a change of those leaves a citing row current, and a change of the ruling, of a quoted sentence, of an external quote (its `text`, `locator` or `pin`) or of a reading marks it stale. `verified` records whether a tool has checked the quote against its pin (section 2.2, "External quotes"), not what the entry rules, so it is left out only inside `[[ruling.external_quote]]`; a key of that name anywhere else is hashed as written. A default is execution's choice and no part of the ruling (section 2.4), so setting or changing one moves no ruling hash. `[ruling.kore.default_end]` is inside it: it states what the written KORE gives under the named readings, so a change of its end or of its readings moves the hash, as a change of any statement does (section 2.3). `[ruling].refuses` is inside it too: whether the entry rules a request to have no answer is part of its ruling (section 3).

@@ -1060,7 +1060,10 @@ impl RelationDecider for BackendRelations<'_> {
                 let [left, right, predicate, sides @ ..] = read else {
                     unreachable!("the read patterns begin with the pair and the path predicate")
                 };
-                self.relate_here(predicate, assumed, sides, left, right)
+                self.under_decided_readings(
+                    || self.relate_here(predicate, assumed, sides, left, right),
+                    RelationDecision::Indeterminate,
+                )
             },
             RelationDecision::Indeterminate,
         )
@@ -1081,7 +1084,10 @@ impl RelationDecider for BackendRelations<'_> {
                 let [predicate, sides @ ..] = read else {
                     unreachable!("the read patterns begin with the path predicate")
                 };
-                self.feasible_here(path, predicate, sides)
+                self.under_decided_readings(
+                    || self.feasible_here(path, predicate, sides),
+                    Feasibility::Unknown,
+                )
             },
             Feasibility::Unknown,
         )
@@ -1096,6 +1102,18 @@ fn relation_patterns(relations: &[TermRelation]) -> impl Iterator<Item = &Patter
 }
 
 impl BackendRelations<'_> {
+    /// `work`'s answer under the decided readings ([`crate::execution::under_decided_readings`]),
+    /// `open` where it rests on another or met a point it takes no reading of. kink's runs are
+    /// default-mode runs and its verdicts hold under the decided readings (`trust.md`, "What every
+    /// verdict holds under"), so a relation decided under them is one of those verdicts' premises;
+    /// a krust pick or an undecided reading never decides one. Without a scope k-rust keeps undone
+    /// every step that reads a parameter (a binding to a constructor no sentence states one value
+    /// of keeps its equation, kk:t400-ctor-functional's `one-value`), losing clashes the decided
+    /// reading proves.
+    fn under_decided_readings<T>(&self, work: impl FnOnce() -> T, open: T) -> T {
+        crate::execution::under_decided_readings(self.definition, work).unwrap_or(open)
+    }
+
     /// [`RelationDecider::relate`], on a stack that holds its recursion over the terms it reads:
     /// `left`, `right`, the path predicate `predicate` and the sides of `assumed` (`sides`, as
     /// [`relation_patterns`] lists them) with their builtin collections associated
@@ -2290,13 +2308,16 @@ mod tests {
     /// remains untrusted.
     /// Trust-base change (VI-03F, D-A): row 6 is Unequal in both profiles because
     /// constructor+function is HeadRole::FreeConstructor under k-rust's freeness contract.
-    /// Rows 7 and 8 (`tag`, an `anywhere` head) are Indeterminate: an `anywhere` equation can
-    /// rewrite one application of the head into another (`collapse-tag`), so two applications
-    /// are not equal or unequal by their arguments, and k-rust's unifier keeps their equation as
-    /// a constraint rather than decomposing it. They were Unequal and `EqualIf(X = Y)` while
-    /// that unifier decomposed the head on its `injective` attribute, with this test arguing
-    /// the tag equation cannot reach `tag(s(s(X)))`; no decision here rests on that finer
-    /// argument now, and Indeterminate is never a kill.
+    /// Rows 7 and 8 (`tag`, an `anywhere` head) decide by the decided reading
+    /// `functional-attribute-meaning` = `functional-axiom`, which the decider takes in its
+    /// default-mode request ([`BackendRelations::under_decided_readings`]): `collapse-tag` rewrites
+    /// only `tag(s(z))`, which no instance of `tag(s(s(X)))`, `tag(s(s(Y)))` or `tag(z)` is, so
+    /// k-rust's unifier finds both applications of each pair normal on every instance and
+    /// decomposes them, `Unequal` by the clash `s(s(X))` against `z` and `EqualIf(X = Y)`. Outside a
+    /// reading scope k-rust takes no reading and keeps their equation (Indeterminate), which is how
+    /// these rows read for a while before the decider entered a scope; the last assertion's clash
+    /// `X = z`, `X = s(Y)` likewise rests on the binding `X := z`, which reads the decided
+    /// `constructor-term-value-count` = `one-value`.
     #[test]
     fn non_free_injective_symbols_leave_relations_undecided() {
         let definition =
@@ -2331,8 +2352,8 @@ mod tests {
                 Unequal,
                 EqualIf(vec![relation(x.clone(), y.clone())]),
                 Unequal,
-                Indeterminate,
-                Indeterminate,
+                Unequal,
+                EqualIf(vec![relation(x.clone(), y.clone())]),
                 Indeterminate,
             ]
         );
