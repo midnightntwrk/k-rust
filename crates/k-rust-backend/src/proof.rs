@@ -2772,6 +2772,7 @@ fn apply_claim_noting_instance(
             effects: Vec::new(),
             simplifications: Vec::new(),
             indeterminate: None,
+            written: Vec::new(),
             diagnostics: Vec::new(),
             observations: Vec::new(),
         }
@@ -3480,6 +3481,7 @@ fn uncovered_remainder(
         effects: Vec::new(),
         simplifications: Vec::new(),
         indeterminate: None,
+        written: Vec::new(),
         diagnostics: Vec::new(),
         observations: Vec::new(),
     }))

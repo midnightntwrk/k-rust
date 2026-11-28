@@ -303,12 +303,26 @@ fn apply_priority_group<'r>(
             &mut remainder_pattern.constraints,
             remainder.iter().cloned(),
         );
+        // What each application knows of the instances its undecided match did not take
+        // (`crate::end_writer`, W1). A trivial entry's remainder records nothing, so where the
+        // group has one, its negated applicability keeps the backend's spelling.
+        let mut written = Vec::new();
+        for record in applied
+            .iter()
+            .flat_map(|application| &application.applied.written)
+            .filter(|record| !record.is_taken())
+        {
+            if !written.contains(record) {
+                written.push(Arc::clone(record));
+            }
+        }
         Some(RemainderBranch {
             pattern: remainder_pattern,
             rule_ids,
             effects: Vec::new(),
             simplifications: Vec::new(),
             indeterminate: None,
+            written,
             diagnostics: {
                 // The attempts all precede the remainder's simplification.
                 let mut diagnostics = in_emission_order([remainder_work.as_slice()]);
@@ -1202,6 +1216,7 @@ fn with_set_variable_alternative(
             effects: Vec::new(),
             simplifications: Vec::new(),
             indeterminate: Some(UndecidedStep::Incomplete(open)),
+            written: Vec::new(),
             diagnostics: vec![reading.clone()],
             observations: Vec::new(),
         },
@@ -1273,6 +1288,7 @@ fn with_instance_alternative(
             effects: Vec::new(),
             simplifications: Vec::new(),
             indeterminate: Some(UndecidedStep::Incomplete(open)),
+            written: Vec::new(),
             diagnostics: Vec::new(),
             observations: Vec::new(),
         },
@@ -2708,6 +2724,7 @@ fn rewrite_step_any_ranked(
         effects: Vec::new(),
         simplifications: Vec::new(),
         indeterminate: None,
+        written: Vec::new(),
         diagnostics: remaining_diagnostics,
         observations: Vec::new(),
     });

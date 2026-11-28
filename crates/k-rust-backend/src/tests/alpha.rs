@@ -850,6 +850,8 @@ impl AlphaComparable for AppliedRule {
             substitution: Arc::new(rename_substitution(&self.substitution, context)),
             rule_substitution: Arc::new(rename_substitution(&self.rule_substitution, context)),
             rule_predicates: rename_predicates(&self.rule_predicates, context),
+            // As for a remainder: the record of what the step knew is not compared.
+            written: Vec::new(),
             effects: self.effects.clone(),
             remainder_simplifications: self.remainder_simplifications.rename_alpha(context)?,
             io: self.io.clone(),
@@ -886,6 +888,9 @@ impl AlphaComparable for RemainderBranch {
             effects: self.effects.clone(),
             simplifications: self.simplifications.rename_alpha(context)?,
             indeterminate: self.indeterminate.rename_alpha(context)?,
+            // A record of what the step knew is no part of the remainder's meaning, which alpha
+            // equality compares; a renamed remainder records nothing.
+            written: Vec::new(),
             diagnostics: self.diagnostics.rename_alpha(context)?,
             observations: self.observations.rename_alpha(context)?,
         })
@@ -1675,6 +1680,7 @@ fn alpha_equality_accepts_identity() {
         effects: Vec::new(),
         simplifications: Vec::new(),
         indeterminate: None,
+        written: Vec::new(),
         diagnostics: Vec::new(),
         observations: Vec::new(),
     }];
@@ -1692,6 +1698,7 @@ fn alpha_equality_accepts_one_global_injective_renaming() {
         effects: vec![],
         simplifications: vec![],
         indeterminate: None,
+        written: Vec::new(),
         diagnostics: Vec::new(),
         observations: Vec::new(),
     }];
@@ -1704,6 +1711,7 @@ fn alpha_equality_accepts_one_global_injective_renaming() {
         effects: vec![],
         simplifications: vec![],
         indeterminate: None,
+        written: Vec::new(),
         diagnostics: Vec::new(),
         observations: Vec::new(),
     }];

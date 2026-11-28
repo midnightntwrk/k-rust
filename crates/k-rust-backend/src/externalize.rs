@@ -770,7 +770,7 @@ pub fn sort(value: &Sort) -> kore::Sort {
     }
 }
 
-fn variable_pattern(variable: &Variable) -> kore::Variable {
+pub(crate) fn variable_pattern(variable: &Variable) -> kore::Variable {
     kore::Variable {
         kind: match variable.kind {
             crate::term::VariableKind::Element => kore::VariableKind::Element,

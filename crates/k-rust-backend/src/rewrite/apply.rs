@@ -1043,7 +1043,14 @@ fn apply_rule_phases(
     fresh_counter: &mut FreshCounter,
     matched: Option<PartialRuleMatch>,
 ) -> Phase<RuleAttempt> {
+    let split = matched.is_some();
     let (matching, mut inherited_conditions) = initial_match(context, matched);
+    // Whether the step's match conditions are exactly the residual of the left side's own match
+    // on the whole subject, no split of an earlier attempt among them: only then do they state
+    // that the subject meets the left side, which `crate::end_writer` records.
+    let residual_match = !split
+        && inherited_conditions.is_empty()
+        && matches!(matching, MatchResult::Indeterminate { .. });
     if !matches!(matching, MatchResult::Failed(_)) {
         // The left-hand side matched the subject, or its match is undecided: whatever the later
         // phases decide, before or after the `requires`, the rule competed at this subject
@@ -1116,6 +1123,7 @@ fn apply_rule_phases(
         match_knowledge,
         unclear_requires,
         applicability,
+        residual_match,
     )
 }
 
@@ -2315,6 +2323,7 @@ fn instantiate(
     match_knowledge: Vec<Predicate>,
     unclear_requires: Vec<Predicate>,
     applicability: Applicability,
+    residual_match: bool,
 ) -> Phase<RuleAttempt> {
     let rule = context.rule;
     let pattern = context.pattern;
@@ -2440,7 +2449,7 @@ fn instantiate(
                         &substitution,
                         &existential_substitution,
                         &condition_knowledge,
-                        &match_conditions,
+                        (&match_conditions, residual_match),
                         &unclear_requires,
                         &applicability,
                         context.simplification_options,
@@ -2688,7 +2697,7 @@ fn apply_rhs_alternative(
     substitution: &Arc<Substitution>,
     existential_substitution: &Substitution,
     condition_knowledge: &[Predicate],
-    match_conditions: &[Predicate],
+    (match_conditions, residual_match): (&[Predicate], bool),
     unclear_requires: &[Predicate],
     applicability: &Applicability,
     simplification_options: SimplificationOptions,
@@ -2915,6 +2924,23 @@ fn apply_rhs_alternative(
                 .collect(),
         )
     };
+    // What the step knows of a match it left undecided, beside the residual it reasons with
+    // (`crate::end_writer`): its successor is where the subject meets the bound left side, its
+    // remainder the subject outside every instance of the left side.
+    let remainder = applicability.remainder();
+    let written = if !residual_match || match_conditions.is_empty() {
+        Vec::new()
+    } else {
+        crate::end_writer::WrittenCondition::of_undecided_match(
+            rule,
+            !alias_variables.is_empty(),
+            &pattern.term,
+            &substitute(&rule.lhs, substitution),
+            match_conditions,
+            unclear_requires,
+            remainder.as_predicate(),
+        )
+    };
     let mut rule_predicates = Vec::new();
     extend_unique(&mut rule_predicates, match_conditions.iter().cloned());
     extend_unique(&mut rule_predicates, unclear_requires.iter().cloned());
@@ -2985,6 +3011,7 @@ fn apply_rhs_alternative(
             substitution: Arc::clone(substitution),
             rule_substitution,
             rule_predicates,
+            written,
             effects,
             remainder_simplifications: Vec::new(),
             io: io_evaluation.map(|execution| execution.commit()),
@@ -2996,7 +3023,7 @@ fn apply_rhs_alternative(
             // (`mark_instance`).
             instance_head: None,
         },
-        remainder: applicability.remainder(),
+        remainder,
         defined,
         carried,
         right_side_carried,

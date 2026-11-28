@@ -1679,8 +1679,14 @@ fn search_state_output<K: WireKore>(
 ) -> Result<SearchStateOutput<K>, BackendError> {
     let result_sort = state.pattern.term.sort();
     let (diagnostics, readings) = diagnostics_output(state.diagnostics, &result_sort)?;
+    // A reported state is an end: its conditions are spelled by the writing convention where its
+    // path's steps recorded what they knew (`k_rust_backend::end_writer`).
+    let written = k_rust_backend::end_writer::written_end(&state.pattern, &state.written);
     Ok(SearchStateOutput {
-        state: encode_constrained(&state.pattern)?,
+        state: match &written {
+            Some(written) => encode_pattern_source(written)?,
+            None => encode_constrained(&state.pattern)?,
+        },
         diagnostics,
         readings,
         depth: state.depth,
@@ -3615,6 +3621,7 @@ mod tests {
             rule_ids: vec!["r".into()],
             effects: Vec::new(),
             simplifications: Vec::new(),
+            written: Vec::new(),
             indeterminate: None,
             diagnostics: vec![BackendDiagnostic::SimplificationBudgetExhausted {
                 limit: 3,
@@ -4484,6 +4491,7 @@ endmodule []"#;
             branch: Vec::new(),
             observations: Vec::new(),
             diagnostics: Vec::new(),
+            written: Vec::new(),
         };
         let cause = StopCause::SolverPrelude(k_rust_backend::stop::PreludeFailure::Inconsistent);
         let error = stopped_search_output::<KorePattern>(state, cause.clone()).unwrap_err();

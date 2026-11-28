@@ -103,6 +103,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet, HashMap, VecDeque, btree_map::Entry},
     rc::Rc,
+    sync::Arc,
 };
 
 use k_rust_kore::measure::{self, Algorithm, Counter};
@@ -251,6 +252,12 @@ pub struct SearchState {
     /// its path was left undecided; a caller collecting with `diagnostic::collect` around the
     /// search still receives every diagnostic.
     pub diagnostics: Vec<BackendDiagnostic>,
+    /// What the steps of the path knew of the matches they left undecided, beside the residuals
+    /// `pattern` holds for them, oldest first: the taken matches of the steps that produced the
+    /// path's states, and the untaken matches of the remainders it went through
+    /// (`crate::end_writer`). A reported state is written by them
+    /// ([`crate::end_writer::written_end`]) where they still apply.
+    pub written: Vec<Arc<crate::end_writer::WrittenCondition>>,
 }
 
 impl SearchState {
@@ -1088,6 +1095,7 @@ fn search_graph_collecting(
                 branch: Vec::new(),
                 observations: Vec::new(),
                 diagnostics: Vec::new(),
+                written: Vec::new(),
             },
             trace: PathTrace::default(),
             observation: None,
@@ -1595,6 +1603,7 @@ fn search_graph_collecting(
                         options.retain_trace,
                         observation_head,
                         diagnostics,
+                        state.written,
                         applied,
                         &mut observation_log,
                         observation,
@@ -1624,6 +1633,7 @@ fn search_graph_collecting(
                             options.retain_trace,
                             observation_head,
                             diagnostics.clone(),
+                            state.written.clone(),
                             applied,
                             &mut observation_log,
                             observation,
@@ -1643,6 +1653,7 @@ fn search_graph_collecting(
                         options.retain_trace,
                         observation_head,
                         diagnostics,
+                        state.written,
                         state.pattern,
                         remainder,
                         &mut observation_log,
@@ -2216,6 +2227,7 @@ fn next_search_work_state(
     retain_trace: bool,
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
+    written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     applied: AppliedRule,
     observation_log: &mut ObservationLog,
     observation_options: Option<&ObservationOptions>,
@@ -2238,6 +2250,7 @@ fn next_search_work_state(
     let state = next_state(
         depth,
         &mut RetainedTrace::new(&mut trace, retain_trace),
+        written,
         applied,
     );
     SearchWorkState {
@@ -2259,6 +2272,7 @@ fn remaining_search_work_state(
     retain_trace: bool,
     observation: ObservationHead,
     mut diagnostics: PathDiagnostics,
+    written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     before: Pattern,
     remainder: RemainderBranch,
     observation_log: &mut ObservationLog,
@@ -2276,6 +2290,7 @@ fn remaining_search_work_state(
     let state = remaining_state(
         depth,
         &mut RetainedTrace::new(&mut trace, retain_trace),
+        written,
         remainder,
     );
     SearchWorkState {
@@ -2427,6 +2442,7 @@ fn search_paths_collecting(
             branch: Vec::new(),
             observations: Vec::new(),
             diagnostics: Vec::new(),
+            written: Vec::new(),
         },
         trace: PathTrace::default(),
         id: PathIds::default(),
@@ -2936,7 +2952,8 @@ fn next_path_state(
     path.observation =
         observation_log.append_applied(path.observation, &applied, observation_options);
     path.rule = Some(applied.observing_rule());
-    path.state = next_state(path.state.depth, &mut path.trace, applied);
+    let written = std::mem::take(&mut path.state.written);
+    path.state = next_state(path.state.depth, &mut path.trace, written, applied);
     path.kind = QueuedStateKind::Rewritable;
     path
 }
@@ -2962,7 +2979,8 @@ fn remaining_path_state(
         observation_options,
     );
     path.observation = observation;
-    path.state = remaining_state(path.state.depth, &mut path.trace, remainder);
+    let written = std::mem::take(&mut path.state.written);
+    path.state = remaining_state(path.state.depth, &mut path.trace, written, remainder);
     path.kind = kind;
     path.rule = None;
     path
@@ -3470,6 +3488,8 @@ fn witness_search_state(witness: PathWitness) -> SearchState {
         branch: witness.id,
         observations: witness.observations,
         diagnostics: witness.diagnostics,
+        // A path search's witness keeps the backend's spelling of its conditions.
+        written: Vec::new(),
     }
 }
 
@@ -4135,11 +4155,21 @@ fn record_applied_effects(
     record_effects(recorded, applied.effects.iter().cloned(), observe);
 }
 
+/// The successor state `applied` gives a state of depth `depth` whose path knew `written`
+/// (`SearchState::written`): its path knows that too, and what the step knew of the match it took.
 fn next_state(
     depth: u64,
     trace: &mut impl Extend<TraceEntry>,
+    mut written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     applied: AppliedRule,
 ) -> SearchState {
+    written.extend(
+        applied
+            .written
+            .iter()
+            .filter(|record| record.is_taken())
+            .cloned(),
+    );
     for simplification in &applied.remainder_simplifications {
         trace.extend(
             simplification
@@ -4167,14 +4197,18 @@ fn next_state(
         branch: Vec::new(),
         observations: Vec::new(),
         diagnostics: Vec::new(),
+        written,
     }
 }
 
+/// The remainder state of a step of a state whose path knew `written`, as [`next_state`].
 fn remaining_state(
     depth: u64,
     trace: &mut impl Extend<TraceEntry>,
+    mut written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     remainder: RemainderBranch,
 ) -> SearchState {
+    written.extend(remainder.written.iter().cloned());
     trace.extend(std::iter::once(TraceEntry {
         depth,
         kind: TraceKind::Remainder,
@@ -4202,6 +4236,7 @@ fn remaining_state(
         branch: Vec::new(),
         observations: Vec::new(),
         diagnostics: Vec::new(),
+        written,
     }
 }
 
@@ -4696,6 +4731,7 @@ mod tests {
             branch: Vec::new(),
             observations: Vec::new(),
             diagnostics: Vec::new(),
+            written: Vec::new(),
         };
         let unknown = || SmtError::Unknown("timeout".into());
         let failure = SimplificationError::Builtin(BuiltinError::WrongArity {
@@ -4766,6 +4802,7 @@ mod tests {
                 branch: Vec::new(),
                 observations: Vec::new(),
                 diagnostics: path,
+                written: Vec::new(),
             },
             diagnostics: matching,
         };
@@ -5986,6 +6023,7 @@ mod tests {
                 branch: Vec::new(),
                 observations: Vec::new(),
                 diagnostics: Vec::new(),
+                written: Vec::new(),
             },
             trace: PathTrace::default(),
             observation: None,

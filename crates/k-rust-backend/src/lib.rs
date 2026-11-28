@@ -24,6 +24,7 @@ pub mod definedness;
 pub mod definition;
 pub mod describe;
 pub mod diagnostic;
+pub mod end_writer;
 pub mod evaluation;
 pub mod externalize;
 pub mod fresh;

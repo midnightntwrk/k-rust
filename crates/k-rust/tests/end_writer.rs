@@ -1,0 +1,200 @@
+//! The writing convention of a conditioned end (`krs/semantics/kore/SCHEMA.md` 2.3, "The writing
+//! convention", W1 to W3), as a `final` search writes its finals (`k_rust_backend::end_writer`):
+//! the finals of each run, in the normal form of a conditioned end, are the end the convention
+//! writes, in its normal form. The catalogue's t423 and the controls c13 and c24 are read from
+//! the catalogue; the others are small hand-written texts.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use k_rust::{
+    backend::{
+        Backend, BackendOptions, KoreSearchResponse, ReadingModeArg, SearchRequest, SearchTypeArg,
+    },
+    k_rust_backend::{definition::BackendDefinition, session::BackendSession},
+    kore::{
+        ast::{Pattern, Sort},
+        canonical::CollectionLaws,
+        end_form::normalize_end,
+        parser::{parse_definition, parse_pattern},
+        printer::Printer,
+    },
+};
+
+const MAX_DEPTH: u64 = 20;
+
+fn catalogue() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
+}
+
+/// The finals of a default-mode `final` search of `start` in `module` of `text`, below the depth
+/// bound (a state cut at the bound is no final), in the normal form of a conditioned end, beside
+/// `written`'s normal form.
+fn ends(text: &str, module: &str, start: &str, written: &[&str]) -> (Vec<String>, Vec<String>) {
+    let definition = parse_definition(text).expect("the text parses");
+    let laws = CollectionLaws::of(&definition);
+    let loaded = BackendDefinition::internalize(&definition, module).expect("the text loads");
+    let mut backend = Backend::from_session(
+        BackendSession::with_definition(loaded),
+        BackendOptions::DEFAULT,
+        None,
+    )
+    .expect("a backend");
+    let request = SearchRequest {
+        search_type: SearchTypeArg::Final,
+        max_depth: Some(MAX_DEPTH),
+        max_breadth: Some(100),
+        reading_mode: ReadingModeArg::Default,
+        ..SearchRequest::new(parse_pattern(start).expect("the start parses"))
+    };
+    let response: KoreSearchResponse = backend.search_kore(request).expect("the search runs");
+    let finals: Vec<Pattern> = response
+        .states
+        .iter()
+        .filter(|state| state.depth < MAX_DEPTH)
+        .map(|state| state.state.clone())
+        .collect();
+    let written: Vec<Pattern> = written
+        .iter()
+        .map(|pattern| parse_pattern(pattern).expect("the written end parses"))
+        .collect();
+    let sort = sort_of(&written[0]);
+    let print = |patterns: Vec<Pattern>| -> Vec<String> {
+        let mut printed: Vec<String> = patterns
+            .iter()
+            .map(|pattern| Printer::compact().print_pattern(pattern))
+            .collect();
+        printed.sort();
+        printed
+    };
+    (
+        print(normalize_end(&sort, &finals, &laws)),
+        print(normalize_end(&sort, &written, &laws)),
+    )
+}
+
+fn sort_of(pattern: &Pattern) -> Sort {
+    match pattern {
+        Pattern::And { sort, .. } => sort.clone(),
+        Pattern::Application { .. } => Sort::Application {
+            name: "SortS".into(),
+            arguments: Vec::new(),
+        },
+        other => panic!("no written final of this form here: {other:?}"),
+    }
+}
+
+fn file(path: &Path) -> String {
+    fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+/// The written finals of a control's `end.toml` (its one `[[end]]` block) and its module.
+fn control(name: &str) -> (String, String, String, Vec<String>) {
+    let directory = catalogue().join("native/controls").join(name);
+    let end: toml::Table = file(&directory.join("end.toml")).parse().unwrap();
+    let module = end["module"].as_str().unwrap().to_owned();
+    let finals = end["end"].as_array().unwrap()[0]["finals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|final_| final_.as_str().unwrap().to_owned())
+        .collect();
+    (
+        file(&directory.join(format!("{name}.kore"))),
+        module,
+        file(&directory.join("start.kore")),
+        finals,
+    )
+}
+
+/// W1, the controls c13 and c24: the state a residual function application, the rule's left side
+/// `d` a constant it may or may not be. The match is not taken on the residual's instances outside
+/// `d`, so the final is the residual cut by `d`, `\and(f(c), \not(d))`, not by the stronger
+/// `\not(\equals(d, f(c)))`; its definedness is not written.
+#[test]
+fn an_untaken_match_cuts_the_state_by_the_left_side() {
+    for name in ["c13-t13-uncovered", "c24-self-equation"] {
+        let (text, module, start, finals) = control(name);
+        let finals = finals.iter().map(String::as_str).collect::<Vec<_>>();
+        let (krust, written) = ends(&text, &module, &start, &finals);
+        assert_eq!(krust, written, "{name}");
+    }
+}
+
+/// W1 and W2, t423: the start b beside the one rule a => c, the theory deciding neither that a and
+/// b denote one element nor that they denote two. The untaken match leaves b cut by a; the taken
+/// one gives c under `\ceil(\and(a, b))`, that the start meets a, never `\equals(a, b)`. c's own
+/// step meets a again, which only the stated apartness of a and c decides (a later change), so
+/// here c's final also carries that step's W1 cut, `\not(a)`.
+#[test]
+fn a_taken_match_holds_where_the_start_meets_the_left_side() {
+    let directory = catalogue().join("texts/t423-unstated-fact-conditional-end");
+    let text = file(&directory.join("t423-unstated-fact-conditional-end.kore"));
+    let start = file(&directory.join("start.kore"));
+    let (krust, written) = ends(
+        &text,
+        "T423-UNSTATED-FACT-CONDITIONAL-END",
+        &start,
+        &[
+            r"\and{SortS{}}(Lblb{}(), \not{SortS{}}(Lbla{}()))",
+            r"\and{SortS{}}(Lblc{}(), \not{SortS{}}(Lbla{}()), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())))",
+        ],
+    );
+    assert_eq!(krust, written);
+}
+
+/// W1 and W2 where the left side has a variable: the untaken match cuts the state by every
+/// instance of the left side, its variable bound by `\exists` inside the `\not`; the taken match
+/// holds where the start meets the left side under the match's binding.
+const PAIR: &str = r"
+[]
+module M
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} [functional{}()]
+  symbol Lblb{}() : SortS{} [functional{}()]
+  symbol Lblc{}() : SortS{} [constructor{}()]
+  symbol Lblg{}(SortS{}, SortS{}) : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblg{}(X:SortS{}, Lbla{}()), \top{SortS{}}()), Lblc{}()) []
+endmodule []
+";
+
+#[test]
+fn an_untaken_match_binds_the_variables_of_the_left_side() {
+    let (krust, written) = ends(
+        PAIR,
+        "M",
+        r"Lblg{}(Lblb{}(), Lblb{}())",
+        &[
+            r"\and{SortS{}}(Lblg{}(Lblb{}(), Lblb{}()), \not{SortS{}}(\exists{SortS{}}(X:SortS{}, Lblg{}(X:SortS{}, Lbla{}()))))",
+            r"\and{SortS{}}(Lblc{}(), \ceil{SortS{}, SortS{}}(\and{SortS{}}(Lblg{}(Lblb{}(), Lbla{}()), Lblg{}(Lblb{}(), Lblb{}()))))",
+        ],
+    );
+    assert_eq!(krust, written);
+}
+
+/// W3: a `requires` the theory leaves undecided is written as the axiom's own predicate,
+/// instantiated, at the end's sort, and its `\not`.
+const GUARDED: &str = r#"
+[]
+module M
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  sort SortS{} []
+  symbol Lblf{}(SortBool{}) : SortS{} [constructor{}()]
+  symbol Lblb{}() : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblf{}(B:SortBool{}), \equals{SortBool{}, SortS{}}(B:SortBool{}, \dv{SortBool{}}("true"))), Lblb{}()) []
+endmodule []
+"#;
+
+#[test]
+fn an_undecided_guard_is_the_axioms_own_predicate() {
+    let (krust, written) = ends(
+        GUARDED,
+        "M",
+        r"Lblf{}(X:SortBool{})",
+        &[
+            r#"\and{SortS{}}(Lblf{}(X:SortBool{}), \not{SortS{}}(\equals{SortBool{}, SortS{}}(X:SortBool{}, \dv{SortBool{}}("true"))))"#,
+            r#"\and{SortS{}}(Lblb{}(), \equals{SortBool{}, SortS{}}(X:SortBool{}, \dv{SortBool{}}("true")))"#,
+        ],
+    );
+    assert_eq!(krust, written);
+}

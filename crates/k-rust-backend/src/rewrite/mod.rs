@@ -200,6 +200,11 @@ pub struct AppliedRule {
     /// Conditions introduced by this rule application, before they are merged with the incoming
     /// path constraints. RPC diagnostics use this provenance to report `rule-predicate` exactly.
     pub rule_predicates: Vec<Predicate>,
+    /// What the step knows of the match it left undecided, beside the residual among
+    /// `rule_predicates` (`crate::end_writer`): the taken match's record, which the successor's
+    /// path carries, and the remainder's, which the step's remainder carries. Empty where the
+    /// match was decided or the convention does not apply.
+    pub(crate) written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     pub effects: Vec<BuiltinEffect>,
     /// Simplifications of a higher-priority remainder that precede this lower-priority rewrite.
     pub(crate) remainder_simplifications: Vec<RemainderSimplification>,
@@ -298,6 +303,9 @@ pub struct RemainderBranch {
     /// A lower priority group that could not be decided. Earlier branches remain valid, while
     /// this remainder alone is reported as undecided.
     pub indeterminate: Option<UndecidedStep>,
+    /// What the step knows of the matches it left undecided and did not take, beside their
+    /// negated applicabilities among `pattern`'s constraints (`crate::end_writer`, W1).
+    pub written: Vec<Arc<crate::end_writer::WrittenCondition>>,
     /// The backend diagnostics of the work this remainder's path went through in the step: the
     /// simplification of its conditions and term, the lower-priority attempts on it, and the
     /// step work shared by every candidate. Each distinct diagnostic once, in emission order.
