@@ -1,0 +1,62 @@
+id = "t528-string2token"
+kind = "text"
+family = "tokens"
+subject = "STRING.string2token (String2Id, and a production of the text's own declared with the hook, StringToBar(String)) at a token sort with no hook: what K's text states of its value, here String2Id(\"x\") and StringToBar(\"The sun rises in the west.\"), at a string the sort's productions parse and at one they do not."
+rests_on = ["kk:t405-hook-attribute", "kk:t19-token-sort-pred", "kk:t296-total-silent-hook"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2296 (K 7.1.337)", quote = "  syntax Id ::= String2Id (String) [function, total, hook(STRING.string2token)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.string2token"]
+statement = "At a token sort with no hook, STRING.string2token is total, and its value at a String s is the token of the sort whose text is s, at every s, whether or not a production of the sort parses s: String2Id(\"x\") is the Id whose text is x, and StringToBar(\"The sun rises in the west.\") the Bar whose text is that string. Two different strings give two different tokens. At a sort with a hook, as Int, the entry states nothing (kk:t529-string2token-hooked-sort)."
+points = [
+  { at = "String2Id(\"x\")", value = "the Id whose text is x" },
+  { at = "StringToBar(\"The sun rises in the west.\")", value = "the Bar whose text is The sun rises in the west." },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The declaration. String2Id takes a String and has sort Id, declared function and total with the hook STRING.string2token (2296): exactly one value at every argument (user_manual.md:546-551; kk:t296-total-silent-hook (1)). Id is declared syntax Id [token] with no hook (2287-2289).
+(2) The value. The section's list says String2Id converts "a `String` to an `Id` with the specified name" (2275): the token of Id whose text is the string. The manual says the same of a production of the text's own: "the hook `STRING.string2Token` allows the inverse" of token2string's conversion of a token to a string, of StringToBar(String) declared with the hook at a sort Bar of the text's own (user_manual.md:628-631; kk:t527-token2string). By kk:t405-hook-attribute (A) the hook gives that production the operation K's text states, at any token sort.
+(3) At every string. "This sort of conversion does *NOT* do any sort of parsing or validation. Thus, we can create arbitary tokens of any sort", and the manual's instance is StringToBar("The sun rises in the west.") (user_manual.md:634-638), a string with spaces and a full stop. So the value at s is the token of the sort whose text is s at every s, not only at the strings the sort's token productions parse. The text of a declaration that holds no such conversion is another point, kk:t443-hookless-token-beyond-regex's, of the term #token(t, S); this entry rules the conversion, of which the sentence speaks.
+(4) Different strings, different tokens. A token of a sort with no hook is given by its sort and its text, and two tokens of one such sort with different texts are different elements (kk:t19-token-sort-pred (4)). So string2token at two different strings gives two different elements of the sort, and the token it gives at s is converted back to s by token2string (kk:t527-token2string), which the manual's composition of the two (user_manual.md:641) relies on.
+(5) A KORE text: the entry has no [ruling.kore]. Coverage: read domains.md 2262-2302 (program identifiers) and user_manual.md 608-649 (the token attribute and the conversions between token sorts).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2275 (K 7.1.337)"
+quote = "* `String2Id` - Convert a `String` to an `Id` with the specified name"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2296 (K 7.1.337)"
+quote = "  syntax Id ::= String2Id (String) [function, total, hook(STRING.string2token)]"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:628-631 (K 7.1.337)"
+quote = '''Similarly, the hook `STRING.string2Token` allows the inverse:
+
+```k
+syntax Bar ::= StringToBar(String) [function, total, hook(STRING.string2token)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:634-638 (K 7.1.337)"
+quote = '''WARNING: This sort of conversion does *NOT* do any sort of parsing or validation.
+Thus, we can create arbitary tokens of any sort:
+
+```
+StringToBar("The sun rises in the west.")'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k reads STRING.string2token into a sort declared with hasDomainValues{}() and no hook{}() (TOKENSLICE, hookSig and hookValue at STRING.string2token): the value is written as the \\dv of the sort at the string's decoded text, at every string (native/controls/c362-tokslice-token-hooks)."

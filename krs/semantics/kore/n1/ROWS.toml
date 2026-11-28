@@ -945,3 +945,51 @@ hooks = ["STRING.floatFormat"]
 [[hookValue]]
 entry = "t468-rand-uuid-results"
 hooks = ["INT.rand", "INT.srand", "STRING.uuid"]
+
+[[hookValue]]
+entry = "t530-string-category-directionality"
+hooks = ["STRING.category", "STRING.directionality"]
+
+[[hookValue]]
+entry = "t531-float-log-tan-asin-acos"
+hooks = ["FLOAT.log", "FLOAT.tan", "FLOAT.asin", "FLOAT.acos"]
+
+[[hookValue]]
+entry = "t532-float-atan2"
+hooks = ["FLOAT.atan2"]
+
+[[hookValue]]
+entry = "t560-mint-min-max"
+hooks = ["MINT.smax", "MINT.smin", "MINT.umax", "MINT.umin"]
+
+[[hookValue]]
+entry = "t561-mint-pow"
+hooks = ["MINT.pow"]
+
+[[hookValue]]
+entry = "t562-mint-round"
+hooks = ["MINT.round"]
+
+[[hookValue]]
+entry = "t563-mint-sext"
+hooks = ["MINT.sext"]
+
+[[hookValue]]
+entry = "t564-list-push"
+hooks = ["LIST.push"]
+
+[[hookValue]]
+entry = "t565-rangemap-lookup-update"
+hooks = ["RANGEMAP.lookup", "RANGEMAP.find_range", "RANGEMAP.updateRng"]
+
+[[hookValue]]
+entry = "t566-rangemap-keys-list-values"
+hooks = ["RANGEMAP.keys_list", "RANGEMAP.values"]
+
+[[hookValue]]
+entry = "t456-list-mint-variants-off-range"
+hooks = ["LIST.getMInt", "LIST.updateMInt", "LIST.sizeMInt"]
+
+[[hookValue]]
+entry = "t469-rangemap-element-choice-writings"
+hooks = ["RANGEMAP.choice"]

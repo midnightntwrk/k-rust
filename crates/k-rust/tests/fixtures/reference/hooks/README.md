@@ -324,3 +324,60 @@ printf '%s\n' "$program" > INPUT
 "${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d llvm INPUT
 KRUST_READING_MODE=default debug/krust krun --definition krust --sort Pgm --expression "$program"
 ```
+
+## PROBE7 · Which operand is which at atan2Float and ^Float?
+
+K 7.1.337 (`4a46d12314`) and krust 0.8.0 (`e387c5c523`, default reading mode) compiled the same definition.
+Each input is binary64. The raw result, the comparison `result ==Float 0.0` (angles only) and `Float2Int(result *Float 1000000.0)` were requested in separate runs.
+The scaled column gives the observed integer. LLVM's conversion calls `mpfr_get_z(result, a->f, MPFR_RNDN)`, which rounds to nearest. [LLVM conversion](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L105-L112)
+
+**Which argument is the ordinate?** The declaration is `atan2Float(Float, Float)` at line 1621 of `domains.md`. The catalogue records both readings of its two unnamed arguments. [Declaration](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1621) · [t532](../../../../../../krs/semantics/kore/texts/t532-float-atan2/entry.toml)
+
+| Arguments | LLVM angle (radians) | LLVM ==Float 0.0 | LLVM scaled | krust |
+|---|---|---|---|---|
+| (0.0, 1.0) | [0](evidence-order7-cases.llvm.out#L3) | [true](evidence-order7-cases.llvm.out#L7) | [0](evidence-order7-cases.llvm.out#L11) | [unsupported](evidence-order7-cases.krust.err#L2) |
+| (1.0, 0.0) | [1.5707963267948966](evidence-order7-cases.llvm.out#L15) | [false](evidence-order7-cases.llvm.out#L19) | [1570796](evidence-order7-cases.llvm.out#L23) | [unsupported](evidence-order7-cases.krust.err#L20) |
+| (1.0, 1.0) | [0.78539816339744828](evidence-order7-cases.llvm.out#L27) | [false](evidence-order7-cases.llvm.out#L31) | [785398](evidence-order7-cases.llvm.out#L35) | [unsupported](evidence-order7-cases.krust.err#L38) |
+| (0.0, 0.0) | [0](evidence-order7-cases.llvm.out#L39) | [true](evidence-order7-cases.llvm.out#L43) | [0](evidence-order7-cases.llvm.out#L47) | [unsupported](evidence-order7-cases.krust.err#L56) |
+| (1.0, 2.0) | [0.46364760900080609](evidence-order7-cases.llvm.out#L51) | [false](evidence-order7-cases.llvm.out#L55) | [463648](evidence-order7-cases.llvm.out#L59) | [unsupported](evidence-order7-cases.krust.err#L74) |
+| (2.0, 1.0) | [1.1071487177940904](evidence-order7-cases.llvm.out#L63) | [false](evidence-order7-cases.llvm.out#L67) | [1107149](evidence-order7-cases.llvm.out#L71) | [unsupported](evidence-order7-cases.krust.err#L92) |
+
+LLVM takes the ordinate first. The axis swap changes 0 to π/2, and the off-axis swap changes the angle from about 0.464 to 1.107 radians. The hook calls `mpfr_atan2(result->f, a->f, b->f, MPFR_RNDN)`. [LLVM runtime line 208](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L205-L211)
+
+**Which operand is the base?** Line 1563 of `domains.md` declares `Float "^Float" Float` with hook `FLOAT.pow`. [Declaration](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1563)
+
+| Expression | LLVM power | LLVM scaled | krust |
+|---|---|---|---|
+| 2.0 ^Float 3.0 | [8](evidence-order7-cases.llvm.out#L75) | [8000000](evidence-order7-cases.llvm.out#L79) | [unsupported](evidence-order7-cases.krust.err#L110) |
+| 3.0 ^Float 2.0 | [9](evidence-order7-cases.llvm.out#L83) | [9000000](evidence-order7-cases.llvm.out#L87) | [unsupported](evidence-order7-cases.krust.err#L122) |
+| 2.0 ^Float 0.5 | [1.4142135623730951](evidence-order7-cases.llvm.out#L91) | [1414214](evidence-order7-cases.llvm.out#L95) | [unsupported](evidence-order7-cases.krust.err#L134) |
+
+LLVM takes the left operand as the base. Swapping 2 and 3 changes 8 to 9, and the exponent 0.5 gives the binary64 approximation to √2. The hook calls `mpfr_pow(result->f, a->f, b->f, MPFR_RNDN)`. [LLVM runtime line 429](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L426-L432)
+
+**krust** reported an unsupported hook in all 18 angle runs and all six power runs (exit 1), leaving both operand orders undetermined on this backend. [FLOAT.atan2](evidence-order7-cases.krust.err#L2) · [FLOAT.pow](evidence-order7-cases.krust.err#L110)
+
+**Haskell** was skipped for both operations. The pinned `kore-exec` evaluator registry has no FLOAT entry, consistent with PROBE5's missing-hook diagnostics. [Evaluator registry](https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin.hs#L91-L104) · [PROBE5 Haskell stderr](evidence-float5-cases.haskell.err#L7)
+
+**Reproduction.** From the repository root, choose a fresh scratch directory under the worktree.
+Each stdout label gives the program and exit status for one run. Set `program` to the expression in that label and repeat the two run commands. [Definition](evidence-order7-cases.k) · [LLVM stdout](evidence-order7-cases.llvm.out) · [LLVM stderr](evidence-order7-cases.llvm.err) · [krust stdout](evidence-order7-cases.krust.out) · [krust stderr](evidence-order7-cases.krust.err)
+
+```bash
+target=$(mktemp -d "$PWD/.probe7.XXXXXX")
+export PATH="$PWD/k/result/bin:$PATH"
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+fixture="$PWD/crates/k-rust/tests/fixtures/reference/hooks/evidence-order7-cases.k"
+main=EVIDENCE-ORDER7-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+guard=(systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0)
+require_memory() { free -g | awk '{print} /^Mem:/ {enough = ($NF >= 20)} END {exit !enough}'; }
+require_memory || exit 1
+CARGO_TARGET_DIR="$target/target" RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+cd "$target"
+require_memory || exit 1
+"${guard[@]}" kompile "$fixture" --backend llvm "${modules[@]}" -o llvm
+krust="$target/target/debug/krust"
+"$krust" kcompile "$fixture" "${modules[@]}" -o krust
+printf '%s\n' "$program" > INPUT
+"${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d llvm INPUT
+KRUST_READING_MODE=default "${guard[@]}" "$krust" krun --definition krust --sort Pgm --expression "$program"
+```
