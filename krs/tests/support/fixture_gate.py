@@ -19,7 +19,11 @@ Outcomes are normalized. A parse is `accepted` or `rejected`; a run is the final
 computation cell, or `undefined` when the result is undefined: an LLVM
 partial-function abort (krun exit 113 with an unevaluated function in the
 computation) and a native `#Bottom` both normalize to `undefined`. A native run
-that ends in several leaves is `branches:` followed by their sorted reasons.
+that ends in several leaves is `branches:` followed by their sorted reasons. A native
+run whose one leaf is not `stuck` stopped short of its end (a stop, an undecided or
+failed step, a bound) and has no final computation cell: it is `stopped:` followed by
+the leaf's reason and, when krs-gate reports one, the kind of its cause
+(`stopped: indeterminate (open-point)`).
 
 Each program the native route runs also pins, as `implementation_chosen.<package>.<program>`,
 the sorted open values (`<hook> <class>`) k-rust marked in its runs and searches
@@ -754,6 +758,9 @@ def _native_outcome(session: krs_gate.Session, program: Program) -> dict[str, An
         # A branching run has no single final computation cell.
         reasons = sorted(str(leaf.get("reason", "")) for leaf in leaves)
         return {"parse": ACCEPTED, "run": "branches: " + ", ".join(reasons)}
+    stop = _stopped(leaves[0])
+    if stop is not None:
+        return {"parse": ACCEPTED, "run": "stopped: " + stop}
     session.execute(pattern, keep=program.name)
     try:
         if program.run == ".K" or program.whole:
@@ -773,6 +780,26 @@ def _native_outcome(session: krs_gate.Session, program: Program) -> dict[str, An
     if program.search is not None:
         outcome["search"] = _native_search(session, program, pattern)
     return outcome
+
+
+def _stopped(leaf: Mapping[str, Any]) -> str | None:
+    """How a run's one leaf stopped short of its end, or `None` when the leaf is the run's end.
+
+    Only a `stuck` leaf is a final state: no rule gives it a successor, so its computation cell is
+    the run's result. Every other halt of a lone leaf ends the path at a state that is not the
+    run's answer: a stop (`cancelled`, `poll-bound`, `timeout`), a step left undecided or failed
+    (`indeterminate`, `simplification-error`, `unsupported-hook`, whose structured `cause` krs-gate
+    reports), or a bound. Its cell is the state as it stood when the run stopped, so it is named,
+    by its reason and its cause's kind, instead of being read as a result. `detail` and the rest
+    of the cause are not part of the outcome.
+    """
+
+    reason = str(leaf.get("reason", ""))
+    if reason == "stuck":
+        return None
+    cause = leaf.get("cause")
+    kind = cause.get("kind") if isinstance(cause, Mapping) else None
+    return f"{reason} ({kind})" if isinstance(kind, str) else reason
 
 
 def _native_search(session: krs_gate.Session, program: Program, pattern: str) -> list[str]:
