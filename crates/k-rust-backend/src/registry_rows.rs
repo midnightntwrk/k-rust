@@ -798,6 +798,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "follows",
         "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
     ),
+    row(
+        "constructor-cycle-through-injection",
+        "weaker",
+        "term::head::rigid_occurrence, occurs_rigidly and occurs_rigidly_below_k_sequence take an injection as no path of a cycle (head.rs:1146, :1186, :1117), so the unifier's bind keeps X = c(inj(X)) and X = inj(c(X)) as an equation (unification.rs:462-468) and the matcher's binding defers the pair to its caller (matching/mod.rs:3533-3536), in every reading mode, recording nothing: krust refutes no cycle through an injection, where injection-inclusion refutes those along written subsort pairs, so it answers fewer, contradicting none (ticket krust-injection-cycle-at-subsort-pairs, which folds into krust-constructor-attribute-sites)",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
