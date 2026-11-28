@@ -1,0 +1,159 @@
+id = "t711-ctor-cycle-through-inj"
+kind = "text"
+family = "sorts"
+subject = "A sort A with the constructor productions z and c(B), and a sort B whose one production is the subsort production syntax B ::= A: whether an element e of A may be c(inj{A,B}(e)), so that the equation X = c(inj{A,B}(X)), a cycle through an injection at a free constructor, has a solution; whether the settled sentences on injections and constructors exclude it, or kk:t710-ctor-terms-finite's readings, or neither."
+rests_on = ["kk:t710-ctor-terms-finite", "kk:t396-ctor-attribute-alone", "kk:t298-inj-triangle-chains", "kk:t399-inj-coherence-convention", "kk:t401-inj-ctor-distinct"]
+
+[text]
+files = ["t711-ctor-cycle-through-inj.k"]
+kompile = "accepts"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The point. An application pattern agrees with its symbol's declaration in its sorts (kore-syntax.md:323-327), so a cycle X = c(inj{A,B}(X)) has X of sort A, c a symbol from B to A, and inj{A,B} an injection along A < B. The text is the least one of that shape: A has the constructor productions z and c(B), and B has only the subsort production of A. The question is whether some model of the text's theory has an element e of A that is c(inj{A,B}(e)). More generally, it is whether X = c(..., t, ...) has a solution, at a constructor c of a family, where X occurs in t below constructors and at least one injection.
+(2) What the settled sentences state here. They are of three kinds.
+  - Constructors. c is injective and apart from z, and each of c(b) and z has at least one element (kk:t396-ctor-attribute-alone (4), (5)). This text also writes those laws as sentences, with c's and z's functional axioms ([ruling.kore] (1)).
+  - The injection. It gives each element of A one element of B, and different elements different ones (kk:t399-inj-coherence-convention [ruling] (3); kk:t298-inj-triangle-chains (1)). It is coherent along A < B < KItem (kk:t399-inj-coherence-convention). It is apart from a constructor of the supersort, and from an injection from a sort with no common lower sort (kk:t401-inj-ctor-distinct [ruling] (1), (2)).
+  - No junk. The written sentences state the one-step no junk of A and of B: every element of A is z or a c(b), and every element of B is an inj{A,B}(a) ([ruling.kore] (1)).
+  Each of these is a no-confusion law, a count of elements, or a one-step no junk. kk:t710-ctor-terms-finite (3) shows that such sentences state neither finiteness nor acyclicity, and the model of (3) below satisfies all of them with e = c(inj{A,B}(e)). So the settled sentences do not exclude the cycle. That inj is one-to-one adds nothing: one-to-one is a no confusion of the injection with itself, and acyclicity is no part of no confusion.
+(3) The model. Take kk:t710-ctor-terms-finite (3)'s model with s split into c after the injection.
+  - The carriers. A is the natural numbers with one more element e. B is a copy of A: an element b_n for each n, and b_e. inj{A,B} sends n to b_n and e to b_e. z is 0; c(b_n) is n + 1 and c(b_e) is e.
+  - Each law of (2) holds. c is one-to-one, since its values n + 1 and e are pairwise different. z is no value of c. Each of z, c(b) and inj{A,B}(a) is one element. inj{A,B} is one-to-one. Every element of A is z or a c(b), since e is c(b_e). Every element of B is an inj{A,B}(a). A is below both A and B, so kk:t401-inj-ctor-distinct (2) states no apartness between the injections of A and of B into KItem. B has no constructor, so kk:t401-inj-ctor-distinct (1) adds nothing at A < B.
+  - The other sorts. Extend them by the elements the new ones make: one KItem, inj{B,KItem}(b_e), which is inj{A,KItem}(e) by coherence (kk:t399-inj-coherence-convention), apart from every other KItem; and the sequences that hold it. The sentences of [ruling.kore] (1) that range over these elements hold there as at any injected element ([ruling.kore] (3)).
+  - So X = c(inj{A,B}(X)) is satisfied at X = e. Elements e_k for every integer k, with c(inj{A,B}(e_k)) the element e_{k+1}, give a model where no element is a finite term and none lies on a cycle, as at kk:t710-ctor-terms-finite (3).
+(4) kk:t710-ctor-terms-finite's readings, as worded. Under one-step, (3)'s model is a model, and the cycle has a solution. Under generated, the family of A is z and c, with the constructors of those sorts c's arguments range over that have constructors (kk:t710-ctor-terms-finite (1)). B has none. Its one production is the subsort production, whose term is an injection and not a constructor's (kk:t401-inj-ctor-distinct [ruling] (1)). The injection carries sortInjection and not constructor (prelude.kore:50; kk:t396-ctor-attribute-alone (6)). The text declares no symbol of result sort B. So B is outside the family, and its elements are the leaves of the family's terms (kk:t710-ctor-terms-finite (1)). In (3)'s model every element of A is z or c(b) with b a leaf: e is c(b_e), a term of depth one. So generated, as kk:t710-ctor-terms-finite words it, holds in (3)'s model and does not reach through the injection. That entry's (7) leaves the shape out for this reason.
+  - Its wording speaks of constructors and leaves only. It does not say what an injected element is in a sort of a family. Take a sort B' with a constructor of its own beside a subsort production of A. B' is then in the family, and inj{A,B'}(a) is neither a finite term of the family's constructors nor an element of a sort outside the family.
+  - So generated needs a completion wherever a family meets an injection, and the completion decides the cycle. The completion is this entry's point.
+(5) The two senses at the injection. Each is read from a sentence.
+  - Leaf. A model gives each sort its own carrier, and interprets each symbol, the injection among them, as a function from its argument sorts' carriers to sets of elements of its result sort (introduction-to-matching-logic.tex:704-710). So inj{A,B}(e) is an element of B's carrier, not of A's. The gloss "built with constructors" (introduction-to-matching-logic.tex:991-993) names the symbols that the patterns are stated for (:995-998). The injection is none of the family's constructors. So an injected element is built by no constructor of the family, and stands where it occurs as an element of a sort outside the family does: a leaf. Under this sense (3)'s model satisfies generated, and the cycle has a solution.
+  - Inclusion. K's text says that a subsort production injects one sort into another, and that any S2 is also an S (11_casts/README.md:163-168). kk:t298-inj-triangle-chains (1) derives that the injection is the inclusion of the subsort, written as a symbol. Read with that inclusion, inj{A,B}(e) is e taken as an element of B, and e = c(inj{A,B}(e)) says that e is c of itself. Generated's own sense of "built" is "an element that is s of itself is built by no such construction" (kk:t710-ctor-terms-finite (4)). So the construction passes through the injection: an injected element of a sort of the family is built as that element is built, and the injection adds no step and makes no leaf. Under this sense no element of A is c(inj{A,B}(e)) of itself, and X = c(inj{A,B}(X)) has no solution.
+  - Neither sense rules out the other. kk:t298-inj-triangle-chains's inclusion is settled at the K level, and it gives the injection's one-to-one and its coherence. It does not say whether "built" is judged of the element of a carrier or of the element that K's text calls an S2 that is also an S. The first sense reads that element from the model's carriers and kk:t710-ctor-terms-finite (1)'s leaves. The second reads it from K's sentence of inclusion. Neither is read from the other sentences' silence.
+(6) Where the point bears. It bears only where kk:t710-ctor-terms-finite's generated holds of the family. In the catalogue that is under kk:t396-ctor-attribute-alone's constructors-for-sort, which gives the attribute constructor{}() of z and c the constructors property (kk:t710-ctor-terms-finite (5)). Under one-step, or under kk:t396-ctor-attribute-alone's other two readings, both readings of this entry leave (3)'s model a model, and the cycle has a solution. So the open set of the text is this entry with those two ([ruling.kore] (4)).
+(7) Reach.
+  - The readings speak of a cycle that holds at least one constructor of a family, the c of X = c(..., t, ...), whatever injections and further constructors lie between c and X in t. Through the K sequence the cycle meets kseq, a symbol that carries constructor{}() (kk:t396-ctor-attribute-alone (4)). Whether K's sequences are finite at the K level stays kk:t104-kseq-attributes's point (c).
+  - A cycle that holds no constructor is outside the point. The equation X = inj{S,S}(X) at a pair the text writes no subsort for is one, and kk:t413-inj-no-subsort-pair's text states inj{SortA{},SortA{}}(a()) = a() there.
+  - A cycle that passes below a function, a collection or a connective is outside it too. An occurrence there may vanish when that root is evaluated.
+(8) K's own text. Sentences checked (2026-11-28), none of which says whether an injected element is built from the element it injects in the sense of a finite construction:
+  - the tutorial's account of subsorts and projection casts (11_casts/README.md:159-192);
+  - the implicit subsort into KItem (13_rewrite_rules/README.md:58-69);
+  - the manual's projection and casts (user_manual.md:1360-1377, 1681-1684).
+  The passages of introduction-to-matching-logic.tex on a subsort relation (from :2198) are commented out of the source, so they are no text of it.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323-327 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions: 1.  In any application pattern, a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/11_casts/README.md:163-170 (K 7.1.337)"
+quote = '''itself, which **injects** one sort into another. Remember from above that such a production looks like `syntax S ::= S2`. This type of production, called a **subsort production**, can be thought of as a type of inheritance involving constructors. If we have the above production in our grammar, we say that `S2` is a subsort of `S`, or that any `S2` is also an `S`. K implicitly maintains a symbol at runtime which keeps track of where such subsortings occur; this symbol is called an **injection**.'''
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:50 (K 7.1.337)"
+quote = "symbol inj{From, To}(From) : To [sortInjection{}()]"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-710 (K 7.1.337)"
+quote = '''A \emph{matching logic $(S,\Sigma)$-model} $M$ consists of: An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$, called the \emph{carrier of sort $s$ of $M$}, is assumed non-empty; and a function $\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$ for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the \emph{interpretation} of $\sigma$ in $M$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:991-998 (K 7.1.337)"
+quote = '''The main characterizing properties of constructors are ``no junk'' (i.e., all elements are built with constructors) and ``no confusion'' (i.e., all elements are built in a unique way using constructors), which can both be defined axiomatically in matching logic. Specifically, let us fix a sort $s$ and suppose that we want to state that the finite set of symbols $\{c_i \in \Sigma_{s_i^1...s_i^{m_i},s} \ \mid \ 1 \leq i \leq n\}$ are constructors for $s$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1002-1009 (K 7.1.337)"
+quote = '''\item[No junk:] We require that $A$ contain, or entail, the following pattern $$ \bigvee_{i=1}^n \exists x_i^1:s_i^1\dots\exists x_i^{m_i}:s_i^{m_i}\ .\ c_i(x_i^1,\dots,x_i^{m_i}) $$ This states that any element of sort $s$ is in the image of at least one of the constructors.'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/13_rewrite_rules/README.md:58-69 (K 7.1.337)"
+quote = '''For every sort `S` declared in a definition (with the exception of `K` and `KItem`), K will implicitly insert the following production: ``` syntax KItem ::= S ``` In other words, every sort is a subsort of the sort `KItem`, and thus a term of any sort can be injected as an element of a term of sort `K`, also called a **K sequence**.'''
+
+[ruling.kore]
+statement = '''(1) The written sentences. The text declares c and z with constructor{}(), functional{}() and injective{}() (kore.txt:6, 16). It writes:
+  - their functional sentences (kore.txt:24, 34);
+  - c's no confusion with itself, and of c with z (kore.txt:26, 28);
+  - A's no junk, an \or of c's image and z (kore.txt:36);
+  - B's no junk, the image of inj{SortA{}, SortB{}} alone (kore.txt:38);
+  - the subsort axioms of A < B, A < KItem and B < KItem (kore.txt:22, 18, 20);
+  - KItem's no junk, with both injections among its disjuncts (kore.txt:40);
+  - the equations of isA, isB, project:A and project:B (kore.txt:42-184).
+  No sentence is a pattern with \mu or \nu. No symbol of result sort SortB{} is declared, so none carries constructor{}(). B's no-junk axiom carries constructor{}() as an attribute of the axiom. The readings of kk:t396-ctor-attribute-alone are of the attribute as a declaration carries it ([ruling.kore] (4) there), and a sentence states what its pattern states (kk:t396-ctor-attribute-alone (3)). So the axiom states B's one-step no junk, every element of B an inj{SortA{}, SortB{}}(a), and makes the injection no constructor.
+(2) The conventions. kk:t399-inj-coherence-convention adds the triangle at A < B < KItem and the injectivity of the three injections. kk:t401-inj-ctor-distinct (1) adds nothing at A < B: no symbol of result sort SortB{} passes its scope test. At A < KItem and B < KItem it adds whatever apartness the scope test selects from the constructors of SortKItem{}. kk:t401-inj-ctor-distinct (2) adds apartness between inj{SortB{}, SortKItem{}} and an injection into KItem from a sort with no lower sort in common with B. It adds none between the injections from A and from B, A being below both.
+(3) The model. Reason (3)'s model satisfies every sentence of (1) and (2).
+  - The sentences on c, z and the injections hold as reason (3) checks them.
+  - KItem's no junk holds at the one new KItem, an injection of b_e, which is apart from every other element.
+  - The equations of isA, isB, project:A and project:B speak of A's and B's elements through a variable of A or B, inside a K sequence of one item. At the new sequence they give true, true, e and b_e, as they do at any element.
+  So the written text with its conventions has a model where c(inj{SortA{}, SortB{}}(e)) is e. The text states no finiteness or acyclicity under any reading of kk:t710-ctor-terms-finite that adds only the written patterns, which are of the one-step form (kk:t710-ctor-terms-finite [ruling.kore] (2)).
+(4) The open set. The theory excludes the cycle only where every one of these holds:
+  - kk:t396-ctor-attribute-alone's constructors-for-sort gives c and z the constructors property;
+  - kk:t710-ctor-terms-finite's generated reads that property as finite construction;
+  - this entry's injection-inclusion carries the finite construction through inj{SortA{}, SortB{}}.
+  Under that combination A is z, c(inj(z)), c(inj(c(inj(z)))), ..., and X = c(inj{SortA{}, SortB{}}(X)) has no solution in A. Under this entry's injection-leaf, or under any other reading of the two entries, the theory has reason (3)'s model, and the equation has the solution e. So the readings of the three entries, kk:t711-ctor-cycle-through-inj, kk:t710-ctor-terms-finite and kk:t396-ctor-attribute-alone, part what the written text means: the open set.'''
+open = ["kk:t711-ctor-cycle-through-inj", "kk:t710-ctor-terms-finite", "kk:t396-ctor-attribute-alone"]
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:6"
+quote = '''symbol Lblc{}(SortB{}) : SortA{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("c")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:22"
+quote = '''axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, inj{SortA{}, SortB{}} (From:SortA{}))) [subsort{SortA{}, SortB{}}()] // subsort'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:26"
+quote = '''axiom{}\implies{SortA{}} (\and{SortA{}} (Lblc{}(X0:SortB{}), Lblc{}(Y0:SortB{})), Lblc{}(\and{SortB{}} (X0:SortB{}, Y0:SortB{}))) [constructor{}()] // no confusion same constructor'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:36"
+quote = '''axiom{} \or{SortA{}} (\exists{SortA{}} (X0:SortB{}, Lblc{}(X0:SortB{})), Lblz{}(), \bottom{SortA{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:38"
+quote = '''axiom{} \or{SortB{}} (\exists{SortB{}} (Val:SortA{}, inj{SortA{}, SortB{}} (Val:SortA{})), \bottom{SortB{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:198-200 (K 7.1.337)"
+quote = '''// Fixpoints | "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'''
+
+[[reading]]
+name = "injection-leaf"
+statement = "Under kk:t710-ctor-terms-finite's generated, the finite construction of a family's elements stops at an injection. An injected element inj{S',S}(v) is an element of the carrier of S (introduction-to-matching-logic.tex:704-710). No constructor of the family builds it, since the injection carries sortInjection and not constructor. Where it occurs it stands as a leaf, as an element of an argument sort outside the family does (kk:t710-ctor-terms-finite (1)). So the family's finiteness, and the acyclicity it gives, do not reach an occurrence below an injection."
+answer = "A may hold an element e that is c(inj{A,B}(e)), beside z, c(inj(z)), and so on. X = c(inj{A,B}(X)) may have a solution under every reading of kk:t710-ctor-terms-finite and kk:t396-ctor-attribute-alone: reason (3)'s model is a model of each."
+consequence = "An occurs check that refutes X = c(..., t, ...) where X occurs in t below an injection is not sound. One that stops at an injection is sound where kk:t710-ctor-terms-finite's generated holds: it refutes only cycles that pass through the family's constructors alone."
+value = "not-a-value"
+
+[[reading]]
+name = "injection-inclusion"
+statement = "Under kk:t710-ctor-terms-finite's generated, the finite construction passes through an injection. inj{S',S}(v) is v taken as an element of S (11_casts/README.md:163-168; kk:t298-inj-triangle-chains (1), the inclusion of the subsort), so it is built as v is built: the injection adds no step and makes no leaf. Every element of a family's sorts is then a finite term of the family's constructors and of the injections between its sorts and their subsorts. With no confusion, no element is a constructor term over itself through injections (kk:t710-ctor-terms-finite (4): an element that is c of itself is built by no construction)."
+answer = "Where kk:t710-ctor-terms-finite's generated and kk:t396-ctor-attribute-alone's constructors-for-sort hold, A is z, c(inj(z)), c(inj(c(inj(z)))), and so on. No element e is c(inj{A,B}(e)), and X = c(inj{A,B}(X)) has no solution. Under kk:t710-ctor-terms-finite's one-step it may have one, as under injection-leaf."
+consequence = "Where generated holds, an equation X = c(..., t, ...) has no solution when c is a constructor of the family and X occurs in t below constructors and injections only, and an occurs check that passes through injections may refute it. A cycle that holds no constructor (reason (7)) is outside this point."
+value = "not-a-value"
+
+[[observe]]
+file = "kore.txt"
+contains = "axiom{} \\or{SortB{}} (\\exists{SortB{}} (Val:SortA{}, inj{SortA{}, SortB{}} (Val:SortA{})), \\bottom{SortB{}}()) [constructor{}()] // no junk"
+
+[[note]]
+implementation = "krust"
+text = "krust's occurs check, rigid_occurrence and occurs_rigidly (crates/k-rust-backend/src/term/head.rs:1064-1110, read 2026-11-28), counts an injection as a root that builds a value strictly larger than its argument, as it counts a free constructor. So it refutes X = c(inj(X)), which is the consequence of injection-inclusion under kk:t710-ctor-terms-finite's generated. Under injection-leaf, or under one-step, the refutation is unsound: reason (3)'s model satisfies X = c(inj{A,B}(X)) at e. Its doc comment justifies the check by finiteness ('no finite value equals a value built around itself'). It also takes Shape::Injection as a root of its own, so X = inj(X) with no constructor on the cycle is refuted too. That case is outside this entry (reason (7)), and at kk:t413-inj-no-subsort-pair's unwritten pair inj{SortA{},SortA{}}(a()) is a(). This is behaviour, read from the source and not run; it is no source of the ruling (relayed by e1, 2026-11-28)."
+
+[[note]]
+implementation = "haskell"
+text = "The backend's old design document on unification (haskell-backend/docs/2018-11-12-Unification.md:38-39) assumes that infinite constructor-based recursion cannot exist, `[x = C(x)]` being bottom, at a constructor. Its cases on injections (:160-184) treat distinct injections and a constructor against an injection, which are kk:t401-inj-ctor-distinct's apartness and not acyclicity. Whether the assumption is meant through an injection, and whether the current unifier refutes x = C(inj(x)), was not read or run here. KCore's PROBE8 is to measure it."
+
+[[note]]
+implementation = "kcore"
+text = "KCore's registry has no row for this point, and none for kk:t710-ctor-terms-finite either. A row for this point would pair with kk:t710-ctor-terms-finite's, since this entry's readings part the meaning only under that entry's generated. The registry's reason for constructor-attribute-meaning (the row of kk:t396-ctor-attribute-alone), that the ground constructor terms are the model at that sort up to isomorphism, needs generated together with injection-inclusion at a sort reached through an injection: under injection-leaf, reason (3)'s model satisfies generated and is not the ground terms of A. PROBE8 is to measure the backends on X = c(inj(X))."
