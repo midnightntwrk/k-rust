@@ -16,9 +16,9 @@
 //!   the attribute states.
 //!
 //! [`prepend_sentences`] is the mechanics of a third: it writes given sentences at the start of a
-//! one-module text, refusing a text that already declares a name they would declare. Whether the
+//! one-module text, refusing a text that already declares a name its caller reserves. Whether the
 //! sentences keep the text's meaning is its caller's argument (`k_rust::llvm_wrap::add_k_prelude`
-//! adds only new names and a `simplification` axiom).
+//! writes only declarations of names the text does not declare and a `simplification` axiom).
 //!
 //! Each edits the text by inserting bytes at offsets the crate's parser and lexer give, and never
 //! reprint a sentence. The text written is checked rather than assumed: it is parsed again and
@@ -93,14 +93,16 @@ pub struct DomainValuesAdded {
     pub sort: String,
 }
 
-/// One sentence [`prepend_sentences`] wrote.
+/// One sentence [`prepend_sentences`] wrote; or, with kind `reused`, a sentence of the text that
+/// `k_rust::llvm_wrap::add_k_prelude` found equal to one it would have written, and did not write.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SentenceAdded {
-    /// The module it was written into.
+    /// The module it was written into, or that holds it.
     pub module: String,
     /// Its position among the module's sentences in the text written, from 0, every kind counted.
     pub sentence: usize,
-    /// `sort`, `symbol`, `alias`, `axiom`, `claim` or `import`.
+    /// `sort`, `symbol`, `alias`, `axiom`, `claim` or `import` for a sentence written; `reused`
+    /// for one the text already held.
     pub kind: &'static str,
     /// The name it declares (a sort's, a symbol's, an alias's, an import's module), `None` for an
     /// axiom or a claim.

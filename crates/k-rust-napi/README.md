@@ -356,8 +356,11 @@ Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wra
 `SortKItem` and `inj` (`sortInjection{}()`) and `inj`'s `simplification` axiom, taken from the KORE
 prelude krust emits, written at the start of the case's one module; each report gives the
 `sentence` index in the text written, its `kind` and the `name` it declares (`null` for the axiom).
-Only new names are added, so every later sentence moves four places. A text with other than one
-module, or declaring `inj`, `kseq`, `dotk`, `SortK` or `SortKItem`, throws, naming each.
+A sentence the case already holds, equal as a KORE sentence (attributes in the same order), is not
+written again and is reported with kind `reused` at its index in the text written; when nothing is
+written the text comes back unchanged. A text with other than one module, or declaring `inj`,
+`kseq`, `dotk`, `SortK` or `SortKItem` other than by one sentence equal to the prelude's, throws,
+naming each.
 `statedFactAxioms(definitionText)` lists each axiom holding no `\rewrites` as
 `{module, sentence, fact, erratum, silence}`: `fact` is what `kore::stated_facts::stated_fact`
 recognises it as (`{form, symbols}`, `form` one of `one-value`, `apart`, `one-way`) or `null`;

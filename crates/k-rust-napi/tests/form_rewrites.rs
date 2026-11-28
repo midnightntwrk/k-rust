@@ -210,10 +210,16 @@ fn the_k_prelude_opens_c320_and_its_own_sentences_follow_unchanged() {
     );
     let prelude = k_rust::llvm_wrap::k_prelude_sentences();
     assert_eq!(after.modules[0].sentences[..4], prelude[..]);
-    // A second run is refused: the text now declares the prelude's names.
-    let error = form_rewrites::add_k_prelude(text_of(&added)).expect_err("refused");
-    assert!(
-        error.starts_with("the text is refused: it already declares SortK (sentence 0 of module"),
-        "{error}"
+    // A second run writes nothing: the text now holds each prelude sentence, as the prelude has it.
+    let again = call(form_rewrites::add_k_prelude, text_of(&added));
+    assert_eq!(text_of(&again), text_of(&added));
+    assert_eq!(
+        again["applied"],
+        json!([
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 0, "kind": "reused", "name": "SortK" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 1, "kind": "reused", "name": "SortKItem" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 2, "kind": "reused", "name": "inj" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 3, "kind": "reused", "name": null },
+        ])
     );
 }

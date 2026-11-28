@@ -1540,9 +1540,11 @@ pub fn add_has_domain_values_native(definition_text: String) -> Result<String> {
 
 /// The one-module KORE definition `definition_text` with the emitted prelude's declarations of
 /// `SortK`, `SortKItem` and `inj` and `inj`'s `simplification` axiom written at the start of its
-/// module, and every other byte unchanged; as JSON `{ text, applied }`, one `applied` entry per
-/// sentence written (`form_rewrites::add_k_prelude`). A text declaring `inj`, `kseq`, `dotk`,
-/// `SortK` or `SortKItem`, or with other than one module, is refused.
+/// module, except those it already holds identically, and every other byte unchanged; as JSON
+/// `{ text, applied }`, one `applied` entry per sentence written and one, kind `reused`, per
+/// sentence held (`form_rewrites::add_k_prelude`). A text declaring `inj`, `kseq`, `dotk`, `SortK`
+/// or `SortKItem` other than by one sentence equal to the prelude's, or with other than one module,
+/// is refused.
 #[napi]
 pub fn add_k_prelude_native(definition_text: String) -> Result<String> {
     form_rewrites::add_k_prelude(&definition_text).map_err(napi_error)

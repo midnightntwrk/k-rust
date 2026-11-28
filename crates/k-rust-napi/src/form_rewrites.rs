@@ -6,7 +6,8 @@
 //! - `addHasDomainValues`: `hasDomainValues{}()` is added to each sort declaration that carries a
 //!   `hook` attribute and lacks it; a hookless sort is never touched.
 //! - `addKPrelude`: the emitted prelude's `SortK`, `SortKItem` and `inj` declarations and `inj`'s
-//!   `simplification` axiom open a one-module case (`k_rust::llvm_wrap::add_k_prelude`).
+//!   `simplification` axiom open a one-module case (`k_rust::llvm_wrap::add_k_prelude`), except
+//!   those the case already holds identically, which are reported `reused`.
 //!
 //! Every byte outside the change is kept, and the text written is parsed again and checked.
 //!
@@ -47,15 +48,16 @@ pub fn add_has_domain_values(text: &str) -> Result<String, String> {
 }
 
 /// [`k_rust::llvm_wrap::add_k_prelude`] as JSON: `text`, and `applied`, one object per sentence
-/// written, in the order written: `module`, `sentence` (its index among the module's sentences in
-/// the text written), `kind` (`sort`, `symbol` or `axiom`) and `name` (the name it declares, or
-/// `null` for the axiom).
+/// written, in the order written, then one per sentence of the case equal to one it would have
+/// written, in sentence order: `module`, `sentence` (its index among the module's sentences in
+/// the text written), `kind` (`sort`, `symbol` or `axiom` for a sentence written, `reused` for one
+/// the case held) and `name` (the name it declares, or `null` for the axiom).
 ///
 /// # Errors
 ///
 /// A text that does not parse; one with other than one module; one declaring `inj`, `kseq`,
-/// `dotk`, `SortK` or `SortKItem`, refused naming each with its sentence; and a text written that
-/// does not read back as asked.
+/// `dotk`, `SortK` or `SortKItem` other than by one sentence equal to the prelude's, refused
+/// naming each with its sentences; and a text written that does not read back as asked.
 pub fn add_k_prelude(text: &str) -> Result<String, String> {
     let rewritten = k_rust::llvm_wrap::add_k_prelude(text).map_err(|error| error.to_string())?;
     let applied: Vec<Value> = rewritten.applied.iter().map(sentence_json).collect();
