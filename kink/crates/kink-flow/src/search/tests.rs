@@ -508,3 +508,257 @@ fn tier_one_follows_the_record() {
         decided(Some(0), &[0, 1, 2])
     );
 }
+
+/// `run --jobs` ([`crate::jobs`], `results::update_results_with`): the outputs of the serial run,
+/// whatever runs on a worker thread.
+mod jobs {
+    use super::*;
+    use crate::compare::jobs::{Memory, TEST_MEMORY};
+    use crate::results::{ADOPTED_MUTANT_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS};
+    use std::fs;
+
+    /// A host whose memory holds every job, so that the jobs overlap.
+    #[allow(clippy::unnecessary_wraps)]
+    const fn ample_memory() -> Option<Memory> {
+        Some(Memory {
+            available_kib: u64::MAX / 4,
+            total_kib: 1 << 30,
+        })
+    }
+
+    fn copy_dir(from: &Path, to: &Path) {
+        fs::create_dir_all(to).unwrap();
+        for entry in fs::read_dir(from).unwrap() {
+            let entry = entry.unwrap();
+            let name = entry.file_name();
+            if name == crate::results::CACHE_DIRECTORY {
+                continue;
+            }
+            if entry.file_type().unwrap().is_dir() {
+                copy_dir(&entry.path(), &to.join(&name));
+            } else {
+                fs::copy(entry.path(), to.join(&name)).unwrap();
+            }
+        }
+    }
+
+    /// A private copy of the calc fixture (four programs; its list has killed and surviving
+    /// mutations): its `FLOW.toml`.
+    fn calc(test: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("kink-flow-run-jobs-{test}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        copy_dir(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/flow/calc"),
+            &dir,
+        );
+        dir.join("FLOW.toml")
+    }
+
+    /// `value` with every wall-clock member null: the only members `--jobs` may change.
+    fn untimed(value: &mut Value) {
+        match value {
+            Value::Object(object) => {
+                for (key, member) in object.iter_mut() {
+                    if matches!(key.as_str(), "wall_ms" | "baseline_ms" | "call_wall_ms") {
+                        *member = Value::Null;
+                    } else {
+                        untimed(member);
+                    }
+                }
+            }
+            Value::Array(items) => items.iter_mut().for_each(untimed),
+            _ => {}
+        }
+    }
+
+    /// Every file of the cache but the report (the document, compared apart), by path, each
+    /// JSON file untimed.
+    fn cache_files(directory: &Path) -> BTreeMap<PathBuf, Value> {
+        fn walk(root: &Path, directory: &Path, files: &mut BTreeMap<PathBuf, Value>) {
+            for entry in fs::read_dir(directory).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    walk(root, &path, files);
+                    continue;
+                }
+                let relative = path.strip_prefix(root).unwrap().to_path_buf();
+                if relative == Path::new(REPORT_FILE) {
+                    continue;
+                }
+                let text = fs::read_to_string(&path).unwrap();
+                let mut value = serde_json::from_str(&text).unwrap_or(Value::String(text));
+                untimed(&mut value);
+                files.insert(relative, value);
+            }
+        }
+        let mut files = BTreeMap::new();
+        walk(directory, directory, &mut files);
+        files
+    }
+
+    /// A cold `run` of calc's list with `--jobs jobs` and a lock: the document (untimed, its
+    /// `admitted_on_reserve` taken out), the cache's files and the lock's text. The cache and the
+    /// lock are removed first, so that every run is cold.
+    fn cold(manifest: &Path, jobs: usize) -> (Value, BTreeMap<PathBuf, Value>, String) {
+        let lock = manifest.parent().unwrap().join("kink.lock");
+        let _ = fs::remove_file(&lock);
+        cold_with(manifest, jobs, ScheduleMode::FirstKill)
+    }
+
+    /// [`cold`] under `schedule`, the lock left as it is (a lock a run before wrote names each
+    /// killed mutation's recorded killer).
+    fn cold_with(
+        manifest: &Path,
+        jobs: usize,
+        schedule: ScheduleMode,
+    ) -> (Value, BTreeMap<PathBuf, Value>, String) {
+        let directory = manifest.parent().unwrap();
+        let cache = directory.join(crate::results::CACHE_DIRECTORY);
+        let lock = directory.join("kink.lock");
+        let _ = fs::remove_dir_all(&cache);
+        let flow = FlowManifest::read(manifest).unwrap();
+        let list = MutationList::read(&directory.join("MUTATIONS.toml")).unwrap();
+        let options = RunOptions {
+            jobs: std::num::NonZeroUsize::new(jobs),
+            lock: Some(lock.clone()),
+            schedule,
+            ..RunOptions::default()
+        };
+        let (mut document, ok) = run(&flow, &list, &options);
+        assert!(ok, "{document:#}");
+        assert_eq!(
+            document.get(crate::compare::ADMITTED_ON_RESERVE),
+            (jobs > 1).then_some(&json!(true)),
+            "no [budget] memory_mb: admitted on the reserve alone, said only with --jobs above 1"
+        );
+        document
+            .as_object_mut()
+            .unwrap()
+            .remove(crate::compare::ADMITTED_ON_RESERVE);
+        untimed(&mut document);
+        (
+            document,
+            cache_files(&cache),
+            fs::read_to_string(&lock).unwrap(),
+        )
+    }
+
+    /// The serial run and `--jobs 4` give the same document but its wall-clock members, the same
+    /// records (result, outcome and memo) and the same lock, over a corpus with killed and
+    /// surviving mutations; the workers' live baseline runs are the command's, reused by the
+    /// kill search as the serial run's are (the document's `baseline_runs`).
+    #[test]
+    fn run_jobs_gives_the_serial_runs_outputs() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("same");
+        let (serial, serial_files, serial_lock) = cold(&manifest, 1);
+        let statuses = serial["mutations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["status"].as_str().unwrap().to_owned())
+            .collect::<BTreeSet<_>>();
+        assert!(
+            statuses.contains("killed") && statuses.contains("survived"),
+            "{statuses:?}"
+        );
+        assert!(serial_files.keys().any(|path| path.starts_with("results")));
+        RUN_AGAIN.with(|ids| ids.borrow_mut().clear());
+        let (parallel, parallel_files, parallel_lock) = cold(&manifest, 4);
+        assert_eq!(
+            RUN_AGAIN.with(|ids| ids.borrow().clone()),
+            Vec::<String>::new()
+        );
+        assert_eq!(parallel, serial);
+        assert_eq!(parallel_files, serial_files);
+        assert_eq!(parallel_lock, serial_lock);
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// The mutants' runs: under first-kill and `--full`, cold and then with the lock the cold run
+    /// wrote (each killed mutation's recorded killer runs alone first), the serial run and
+    /// `--jobs 4` give the same document, records and lock, and the parallel runs took mutant
+    /// runs made on worker threads. A run a worker made past the call's first kill is never taken:
+    /// it leaves no record, row or count, which the equal documents (their `outcome_cache`
+    /// counts included) and records show.
+    #[test]
+    fn run_jobs_gives_the_serial_runs_outputs_for_the_mutants() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("mutants");
+        let lock = manifest.parent().unwrap().join("kink.lock");
+        for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+            for locked in [false, true] {
+                if !locked {
+                    let _ = fs::remove_file(&lock);
+                }
+                let serial = cold_with(&manifest, 1, schedule);
+                let statuses = serial.0["mutations"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|row| row["status"].as_str().unwrap().to_owned())
+                    .collect::<BTreeSet<_>>();
+                assert!(
+                    statuses.contains("killed") && statuses.contains("survived"),
+                    "{statuses:?}"
+                );
+                if !locked {
+                    let _ = fs::remove_file(&lock);
+                }
+                ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow_mut().clear());
+                let parallel = cold_with(&manifest, 4, schedule);
+                if !locked {
+                    assert!(
+                        !ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow().is_empty()),
+                        "a cold {schedule:?} run calls over several programs"
+                    );
+                }
+                assert_eq!(parallel.0, serial.0, "{schedule:?}, locked {locked}");
+                assert_eq!(parallel.1, serial.1, "{schedule:?}, locked {locked}");
+                assert_eq!(parallel.2, serial.2, "{schedule:?}, locked {locked}");
+            }
+        }
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// A worker's mutant run outside k-rust's promise (read so for `nested`) is not taken: each
+    /// call makes it on the calling thread at its turn, and every output is the serial run's.
+    #[test]
+    fn a_stack_stopped_mutant_run_is_made_on_the_calling_thread() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("mutant-again");
+        for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+            let lock = manifest.parent().unwrap().join("kink.lock");
+            let _ = fs::remove_file(&lock);
+            let serial = cold_with(&manifest, 1, schedule);
+            let _ = fs::remove_file(&lock);
+            STACK_STOPPED_ANSWERS.with(|ids| ids.borrow_mut().insert("nested".to_owned()));
+            ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow_mut().clear());
+            let parallel = cold_with(&manifest, 4, schedule);
+            STACK_STOPPED_ANSWERS.with(|ids| ids.borrow_mut().clear());
+            let adopted = ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow().clone());
+            assert!(!adopted.is_empty(), "{schedule:?}");
+            assert!(!adopted.iter().any(|id| id == "nested"), "{adopted:?}");
+            assert_eq!(parallel, serial, "{schedule:?}");
+        }
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// A worker's answer outside k-rust's promise (here read so for `nested`, as an answer whose
+    /// run met a stack stop is read) is not used: the calling thread runs that program again
+    /// after the pool, and every output is the serial run's.
+    #[test]
+    fn a_stack_stopped_job_is_run_again_on_the_calling_thread() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("again");
+        let serial = cold(&manifest, 1);
+        STACK_STOPPED_ANSWERS.with(|ids| ids.borrow_mut().insert("nested".to_owned()));
+        RUN_AGAIN.with(|ids| ids.borrow_mut().clear());
+        let parallel = cold(&manifest, 4);
+        STACK_STOPPED_ANSWERS.with(|ids| ids.borrow_mut().clear());
+        assert_eq!(RUN_AGAIN.with(|ids| ids.borrow().clone()), ["nested"]);
+        assert_eq!(parallel, serial);
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+}

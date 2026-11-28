@@ -1,0 +1,27 @@
+# The end the native kore.k must give the control c504-floatslice-literal-underflow (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C504-FLOATSLICE-LITERAL-UNDERFLOW"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+\dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+L holds 1.0e-50f, of both of kk:t90-float-literal-forms's readings' forms, in binary32 (the suffix
+f, domains.md:1484). Its rational value is 10^-50. binary32's least positive datum is 2^-149, about
+1.4 * 10^-45, so 10^-50 is below half of it and nearer the value 0 than any other datum of the
+format: by t90 (2), the literal sentence's "rounded to the nearest possible value" (1481-1483), its
+value is 0. That is no point of out-of-range-literal, which is above the largest value (the
+registry row float-literal-above-range: "Below the smallest subnormal the text gives 0"). Which
+zero the literal names is kk:t290-float-literal-neg-zero's point, decided written-sign (parameter
+float-zero-literal-sign): no sign is written, so it is the positive zero of binary32.
+abs at a zero is kk:t143-float-special-operands's point abs-zero, decided abs-positive-zero
+(parameter float-abs-zero): binary32's positive zero, written 0.0p24x8. So the end is
+{c(0.0p24x8)}.
+What this control tells. A reader that answers every magnitude below the least datum as past the
+range gives KK-WAVE0-S2-FLOAT-RANGE (mutation float-literal-underflow-range-taken).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("0.0p24x8"))']

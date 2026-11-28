@@ -710,6 +710,15 @@ pub struct Budget {
     /// this budget and the Z3 build, never of the host's load, so it enters every key a stored
     /// answer has (`results::budget_value`). Default: [`kink_native::SMT_RESOURCE_LIMIT`].
     pub smt_resource_limit: std::num::NonZeroU32,
+    /// `memory_mb`: the declared peak memory, in MiB, of one job `run --jobs` runs beside others
+    /// (one program's baseline result run, or one mutation's loads, checks and runs), which
+    /// admits the job only when the host's memory holds it beside the jobs in flight and the
+    /// reserve (`compare::jobs::admits`), as an implementation's `memory_mb` admits its runs
+    /// under `compare --jobs`. A declaration, never measured, and no bound of any run: no key,
+    /// digest, record or lock names it (`results::budget_value` does not), so it changes when a
+    /// job starts and never what it gives. Absent (the default): `run --jobs` admits every job on
+    /// the reserve alone and its document says so (`admitted_on_reserve`).
+    pub memory_mb: Option<u64>,
 }
 
 impl Default for Budget {
@@ -721,6 +730,7 @@ impl Default for Budget {
             baseline_max_work: None,
             baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
+            memory_mb: None,
         }
     }
 }
@@ -2368,6 +2378,7 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
             "baseline_max_work",
             "baseline_max_polls",
             "smt_resource_limit",
+            "memory_mb",
         ],
     )?;
     let smt_resource_limit = positive(
@@ -2407,6 +2418,10 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
             .then(|| positive(budget, "budget", "baseline_max_polls", 1))
             .transpose()?,
         smt_resource_limit,
+        memory_mb: budget
+            .contains_key("memory_mb")
+            .then(|| positive(budget, "budget", "memory_mb", 1))
+            .transpose()?,
     })
 }
 

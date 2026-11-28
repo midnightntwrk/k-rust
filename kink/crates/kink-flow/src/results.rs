@@ -723,6 +723,9 @@ pub fn record_final_configuration(record: &Value) -> Option<Vec<&str>> {
 /// in-memory baseline session, so each program's baseline runs live at most once per command.
 pub struct BaselineRunner<'a> {
     spec: &'a AdmittedSpec,
+    /// The manifest the runner was built for, so that a worker thread builds its like
+    /// ([`Self::parts`]).
+    manifest: &'a FlowManifest,
     main_module: &'a str,
     module: String,
     generations: Vec<CandidateGeneration<'a>>,
@@ -792,6 +795,7 @@ impl<'a> BaselineRunner<'a> {
         assert!(generation.candidates().is_empty());
         Ok(Self {
             spec,
+            manifest,
             main_module: &manifest.spec.main_module,
             module: k_rust::kast::identifier::encode(&manifest.spec.main_module),
             generations: vec![generation],
@@ -820,6 +824,69 @@ impl<'a> BaselineRunner<'a> {
     /// The depth up to which the command's baseline runs collect rule windows and syntax paths.
     pub const fn depth(&self) -> std::num::NonZeroUsize {
         self.depth
+    }
+
+    /// What builds a runner like this one ([`Self::with_depth`] of these), on another thread:
+    /// the runner itself is not shared between threads, since its session is the calling
+    /// thread's (`run --jobs`, [`update_results_with`]).
+    pub(crate) fn parts(&self) -> (&'a AdmittedSpec, &'a FlowManifest, std::num::NonZeroU64) {
+        let depth = std::num::NonZeroU64::try_from(self.depth).expect("a depth fits in 64 bits");
+        (self.spec, self.manifest, depth)
+    }
+
+    /// Takes the live runs `other` (a runner of [`Self::parts`], on a worker thread) made and
+    /// its counts of live, reused and diagnostic runs, as if they had been made through this
+    /// runner (kink-campaign `BaselineSession::adopt`), so that the command's later calls reuse
+    /// them and its `baseline_runs` counts them. The caller adopts only a runner whose runs are
+    /// inside k-rust's promise ([`BaselineAnswer::inside_promise`]).
+    fn adopt(&self, other: Self) {
+        self.diagnostic
+            .set(self.diagnostic.get() + other.diagnostic.get());
+        self.session.borrow_mut().adopt(other.session.into_inner());
+    }
+
+    /// A runner like this one ([`Self::parts`]) whose session is `session`, a fork of this
+    /// runner's ([`Self::fork_session`]), for a worker thread's mutant runs (`run --jobs`,
+    /// `Search::run_ahead`).
+    pub(crate) fn with_session(self, session: BaselineSession<'a>) -> Self {
+        *self.session.borrow_mut() = session;
+        self
+    }
+
+    /// A fork of this runner's session for a worker thread (kink-campaign
+    /// `BaselineSession::fork`): its stored baseline runs of the programs `ids`, keeping the
+    /// mutant runs its calls make.
+    pub(crate) fn fork_session(&self, ids: &[&str]) -> BaselineSession<'a> {
+        self.session.borrow().fork(ids)
+    }
+
+    /// The session of this runner, given back by a worker thread.
+    pub(crate) fn into_session(self) -> BaselineSession<'a> {
+        self.session.into_inner()
+    }
+
+    /// Takes the mutant runs `session` (a fork, [`Self::fork_session`]) kept for which `inside`
+    /// holds into this runner's session, so that its next calls take them in place of making
+    /// them (kink-campaign `BaselineSession::adopt_mutant_runs`).
+    pub(crate) fn adopt_mutant_runs(
+        &self,
+        session: BaselineSession<'a>,
+        inside: &dyn Fn(&kink_campaign::TestEvidence) -> bool,
+    ) -> usize {
+        self.session.borrow_mut().adopt_mutant_runs(session, inside)
+    }
+
+    /// Drops every mutant run this runner's session was given; returns the programs they were
+    /// of, in the order they were taken.
+    pub(crate) fn clear_mutant_runs(&self) -> Vec<String> {
+        let mut session = self.session.borrow_mut();
+        let ids = session
+            .mutant_runs()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        session.clear_mutant_runs();
+        ids
     }
 
     /// What the last campaign call of this command ran: wall times, leaf censuses and baseline
@@ -1182,7 +1249,21 @@ impl<'a> BaselineRunner<'a> {
     /// Run one admitted program (its oracles are replaced by the specification's,
     /// [`crate::observed::ResultProjection::oracles`]). Its baseline runs live unless this
     /// command already ran the same program live.
-    pub fn run(&self, mut test: TestCase) -> ProgramResult {
+    pub fn run(&self, test: TestCase) -> ProgramResult {
+        self.run_noted(test).0
+    }
+
+    /// [`Self::run`], and whether a judgement kink made of the baseline run outside it was
+    /// left undecided for a reason that need not be the run's (kink-campaign
+    /// `RunNotes::unjudged`: a refused operation, or a stack stop inside it), which the result
+    /// does not otherwise carry: a comparable run's slots can then rest on the thread's stack.
+    pub(crate) fn run_noted(&self, test: TestCase) -> (ProgramResult, bool) {
+        let mut unjudged = false;
+        let result = self.run_judged(test, &mut unjudged);
+        (result, unjudged)
+    }
+
+    fn run_judged(&self, mut test: TestCase, unjudged: &mut bool) -> ProgramResult {
         test.oracles = self.spec.result.oracles();
         let options = CampaignOptions {
             schedule: ScheduleMode::FirstKill,
@@ -1200,6 +1281,7 @@ impl<'a> BaselineRunner<'a> {
             Ok(run) => {
                 assert!(run.mutants.is_empty() && run.baseline.len() == 1);
                 let evidence = &run.baseline[0];
+                *unjudged = evidence.notes.unjudged;
                 // The campaign admits a baseline run that contradicts a trusted claim and makes
                 // only its own test unknown (re-pin decision 2, per test): such a program is
                 // never comparable.
@@ -2688,12 +2770,101 @@ pub fn update_results(
     verify: bool,
     progress: Option<&(dyn Fn(&str) + Sync)>,
 ) -> ResultsUpdate {
+    update_results_with(
+        spec, manifest, inputs, runner, cache, verify, progress, None,
+    )
+}
+
+/// [`update_results`], with `jobs` (`run --jobs` above one, [`crate::jobs`]) the programs'
+/// live baseline runs made on worker threads before any row is judged; `None` is
+/// [`update_results`] exactly.
+///
+/// Two passes, as `compare --jobs` makes them. The first, on the calling thread in corpus
+/// order, reads each program's inputs and its stored record and builds the test of each program
+/// whose baseline runs live ([`queued_test`]), and the pool runs each such test on a worker
+/// thread with a runner of its own ([`BaselineRunner::parts`]); every job ends before the second
+/// pass begins. The second pass is the serial one: each row is judged in corpus order on the
+/// calling thread, and where its program's live run is due it takes the worker's answer when
+/// that answer is of the very test the row builds and inside k-rust's promise
+/// ([`BaselineAnswer::inside_promise`]), adopting the worker's live run into the command's runner
+/// in that order ([`BaselineRunner::adopt`]), and otherwise runs the program there, alone, as the
+/// serial run does. So every row, record and count is the serial run's wherever that is a
+/// function of its inputs, and every input read, record written and progress line of a row is
+/// made on the calling thread in corpus order, as with one job: two jobs never write a record.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn update_results_with<'r>(
+    spec: &AdmittedSpec,
+    manifest: &FlowManifest,
+    inputs: &mut InputSession<'_>,
+    runner: &BaselineRunner<'r>,
+    cache: &Path,
+    verify: bool,
+    progress: Option<&(dyn Fn(&str) + Sync)>,
+    jobs: Option<&crate::jobs::Jobs>,
+) -> ResultsUpdate {
     let spec_digest = spec_digest(manifest, &spec.loaded.files);
     let execution = execution_digest(manifest, spec);
     let store = Store::new(cache);
     let directory = cache.join("results").join(execution.digest.to_string());
     let build = kink_campaign::kink_build().ok();
     let mut mismatches = Vec::new();
+    let context = ProgramContext {
+        spec_digest,
+        execution,
+        build,
+        store: result_store(manifest.budget.backend_options()),
+        directory: &directory,
+        cache,
+        writer: &store,
+        verify,
+    };
+    let mut answers = manifest
+        .programs
+        .iter()
+        .map(|_| None)
+        .collect::<Vec<Option<BaselineAnswer<'r>>>>();
+    if let Some(jobs) = jobs {
+        let queued = manifest
+            .programs
+            .iter()
+            .enumerate()
+            .filter_map(|(index, program)| {
+                queued_test(manifest, inputs, runner, &context, program).map(|test| (index, test))
+            })
+            .collect::<Vec<_>>();
+        if let Some(progress) = progress {
+            progress(&format!(
+                "run: {} to run live, up to {} at once",
+                crate::search::plural(queued.len(), "baseline"),
+                jobs.ceiling
+            ));
+        }
+        let (spec_of, manifest_of, depth) = runner.parts();
+        let ran = crate::jobs::run_all(jobs, queued, &|(index, test): (usize, TestCase)| {
+            let answer = BaselineRunner::with_depth(spec_of, manifest_of, depth)
+                .ok()
+                .map(|worker| {
+                    let (result, unjudged) = worker.run_noted(test.clone());
+                    BaselineAnswer {
+                        test,
+                        result,
+                        unjudged,
+                        runner: worker,
+                    }
+                });
+            // In the order the jobs end; the rows' lines follow in corpus order.
+            if let Some(progress) = progress {
+                progress(&format!(
+                    "run: baseline of `{}` ran on a job thread",
+                    manifest.programs[index].id
+                ));
+            }
+            (index, answer)
+        });
+        for (index, answer) in ran {
+            answers[index] = answer;
+        }
+    }
     let rows = manifest
         .programs
         .iter()
@@ -2704,18 +2875,10 @@ pub fn update_results(
                 manifest,
                 inputs,
                 runner,
-                &ProgramContext {
-                    spec_digest,
-                    execution,
-                    build,
-                    store: result_store(manifest.budget.backend_options()),
-                    directory: &directory,
-                    cache,
-                    writer: &store,
-                    verify,
-                },
+                &context,
                 program,
                 &mut mismatches,
+                answers[position].take(),
             );
             if let Some(progress) = progress {
                 progress(&format!(
@@ -2785,14 +2948,139 @@ struct ProgramContext<'a> {
     verify: bool,
 }
 
-fn program_row(
-    spec: &AdmittedSpec,
+/// A worker thread's baseline run of one program (`run --jobs`, [`update_results_with`]): the
+/// test it ran, its result, whether a judgement of it was left unjudged
+/// ([`BaselineRunner::run_noted`]), and the worker's runner, which holds the live run.
+pub(crate) struct BaselineAnswer<'r> {
+    test: TestCase,
+    result: ProgramResult,
+    unjudged: bool,
+    runner: BaselineRunner<'r>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's programs (by id) whose worker answer the calling thread reads as outside
+    /// k-rust's promise, as an answer whose run met a stack stop is read
+    /// ([`BaselineAnswer::inside_promise`]).
+    pub(crate) static STACK_STOPPED_ANSWERS: std::cell::RefCell<BTreeSet<String>> =
+        const { std::cell::RefCell::new(BTreeSet::new()) };
+    /// The programs (by id) whose baseline the calling thread ran again after the pool, in the
+    /// order it ran them.
+    pub(crate) static RUN_AGAIN: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The programs (by id) of every worker's mutant run the command's session held for a
+    /// campaign call of the kill search (`run --jobs`), which the call took where it reached that
+    /// program, call after call.
+    pub(crate) static ADOPTED_MUTANT_RUNS: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+impl<'r> BaselineAnswer<'r> {
+    /// Whether the answer is inside k-rust's promise that an execute result is the same on any
+    /// thread and on a fresh or a used backend (`docs/compatibility.md`, "Determinism and
+    /// concurrency"), read where kink already reads what falls outside it: the result is a
+    /// function of its key ([`ProgramResult::host`] is `None`), and no judgement of the run was
+    /// left unjudged. A host dependence names a stack stop of the run or of its load or of the
+    /// diagnostic run (`stack-stop`, `load-stack-stop`), the process's memory allowance, which
+    /// every thread shares (`allowance-refusal`), a failure, which can be a refused stack segment
+    /// (`StackSegmentRefused`), or an undecided stop condition: each may come from the thread or
+    /// the threads beside it, so such an answer is made again alone. A timeout (the watchdog at
+    /// `time_ms`) is the one host dependence kept: it depends on the clock wherever it is made,
+    /// so no run, serial or not, gives it as a function of its inputs, and making it again
+    /// would only spend `time_ms` once more.
+    fn inside_promise(&self) -> bool {
+        #[cfg(test)]
+        if STACK_STOPPED_ANSWERS.with(|ids| ids.borrow().contains(&self.test.id)) {
+            return false;
+        }
+        !self.unjudged && matches!(self.result.host, None | Some(HostDependence::Time))
+    }
+
+    /// The result of `test` this answer gives where it is of `test` and inside the promise,
+    /// with its live run adopted into `runner`; `None` otherwise, and the caller runs `test`.
+    fn take(self, test: &TestCase, runner: &BaselineRunner<'r>) -> Option<ProgramResult> {
+        if self.test != *test {
+            return None;
+        }
+        if !self.inside_promise() {
+            #[cfg(test)]
+            RUN_AGAIN.with(|ids| ids.borrow_mut().push(test.id.clone()));
+            return None;
+        }
+        runner.adopt(self.runner);
+        Some(self.result)
+    }
+}
+
+/// The record key of `program`, whose inputs have the digest `digest`, the path of its record,
+/// and the stored record that answers this command, if one does.
+fn stored_record(
+    manifest: &FlowManifest,
+    runner: &BaselineRunner<'_>,
+    context: &ProgramContext<'_>,
+    program: &Program,
+    digest: Sha256Digest,
+) -> (Value, PathBuf, Option<Value>) {
+    let key = result_key(
+        context.execution,
+        digest,
+        manifest.budget,
+        context.build,
+        manifest.program_stop(program),
+        manifest
+            .syntax
+            .as_ref()
+            .map(crate::manifest::SyntaxSelection::key_value),
+        manifest.observe_value(),
+    );
+    let path = context.directory.join(format!("{digest}.json"));
+    // Where the store is off (no build identity, an unnamed Z3 build or a solver the clock
+    // bounds: `result_store`), no record is honoured (packet CACHE-ID-fix-1).
+    // A record collected at a smaller window depth than the command's does not answer: the
+    // program runs again and its record is replaced.
+    let stored = context
+        .store
+        .ok()
+        .and_then(|_| read_record(&path, &key))
+        .flatten()
+        .filter(|record| record_answers(record, runner.depth()));
+    (key, path, stored)
+}
+
+/// The test [`program_row`] runs live for `program`, read as it reads it: none for a program
+/// that states a rejection, whose inputs are refused, or whose stored record answers outside
+/// `--verify`. The judging pass takes a worker's answer only for the test it builds itself, so
+/// this decides what runs ahead, never what a row is.
+fn queued_test(
     manifest: &FlowManifest,
     inputs: &mut InputSession<'_>,
     runner: &BaselineRunner<'_>,
     context: &ProgramContext<'_>,
     program: &Program,
+) -> Option<TestCase> {
+    if program.rejected.is_some() {
+        return None;
+    }
+    let case = inputs.read(program).ok()?;
+    let digest = program_digest(program, &case);
+    let (_, _, stored) = stored_record(manifest, runner, context, program, digest);
+    if stored.is_some() && !context.verify {
+        return None;
+    }
+    inputs.test_case(program, &case).ok()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn program_row<'r>(
+    spec: &AdmittedSpec,
+    manifest: &FlowManifest,
+    inputs: &mut InputSession<'_>,
+    runner: &BaselineRunner<'r>,
+    context: &ProgramContext<'_>,
+    program: &Program,
     mismatches: &mut Vec<Value>,
+    answer: Option<BaselineAnswer<'r>>,
 ) -> ProgramRow {
     // `wall_ms`: the wall time of the program's live baseline run, from the record (outside
     // the key and the run digest; flow F-13).
@@ -2943,29 +3231,7 @@ fn program_row(
         Err(refusal) => return refused(None, refusal),
     };
     let digest = program_digest(program, &case);
-    let key = result_key(
-        context.execution,
-        digest,
-        manifest.budget,
-        context.build,
-        manifest.program_stop(program),
-        manifest
-            .syntax
-            .as_ref()
-            .map(crate::manifest::SyntaxSelection::key_value),
-        manifest.observe_value(),
-    );
-    let path = context.directory.join(format!("{digest}.json"));
-    // Where the store is off (no build identity, an unnamed Z3 build or a solver the clock
-    // bounds: `result_store`), no record is honoured (packet CACHE-ID-fix-1).
-    // A record collected at a smaller window depth than the command's does not answer: the
-    // program runs again and its record is replaced.
-    let stored = context
-        .store
-        .ok()
-        .and_then(|_| read_record(&path, &key))
-        .flatten()
-        .filter(|record| record_answers(record, runner.depth()));
+    let (key, path, stored) = stored_record(manifest, runner, context, program, digest);
     let stop = manifest.stop.as_ref();
     if let (Some(record), false) = (&stored, context.verify) {
         return ProgramRow {
@@ -3000,7 +3266,10 @@ fn program_row(
         Ok(test) => test,
         Err(refusal) => return refused(Some(digest), refusal),
     };
-    let result = runner.run(test.clone());
+    // A worker's answer of this very test, inside the promise (`run --jobs`), else the run here.
+    let result = answer
+        .and_then(|answer| answer.take(&test, runner))
+        .unwrap_or_else(|| runner.run(test.clone()));
     if let Some(record) = stored {
         let differences = verify_record(&record, &result);
         let relative = path

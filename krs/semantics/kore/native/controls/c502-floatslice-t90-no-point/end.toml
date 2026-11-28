@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c502-floatslice-t90-no-point (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C502-FLOATSLICE-T90-NO-POINT"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+\dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+L holds 1e3: a mantissa of digits with no decimal point, and an exponent. This is a string where
+kk:t90-float-literal-forms's readings part at its point literal-forms: the first production admits
+it (domains.md:1495), and the prose's form, which has a decimal point (1469-1476), does not. The
+registry decides the point by policy (parameter float-literal-forms, either-form-value, picks
+productions and prose-form): at a string of one form only, the reading under which it has a stated
+value, here productions. Its value is the mantissa 1 times 10 to the exponent 3 (1478-1483), 1000,
+a datum of binary64 (no suffix, 1485-1486), so L is 1000 in binary64 and abs(L) is 1000 there
+(1578: the absolute value of a number not zero).
+The value is written in its one spelling (its exact decimal expansion and pNxM, which both readings
+read as that datum): 1000.0p53x11. So the end is {c(1000.0p53x11)}.
+What this control tells. Under prose-form alone 1e3 is no literal, and the run answers
+KK-WAVE0-S2-HOOK-LIT (mutation t90-literal-forms-prose-form-taken).
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("1000.0p53x11"))']

@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c503-floatslice-t90-signed-fraction.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+#   sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+#   axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+#   \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   L holds -.5: a sign before a mantissa with no integer part. This is a string where
+#   kk:t90-float-literal-forms's readings part at its point literal-forms: the prose's form admits it
+#   (domains.md:1469-1476), and the productions (1495-1497) do not (t90, "Where the readings part":
+#   a sign before a mantissa with no integer part). The registry decides the point by policy (parameter float-literal-forms,
+#   either-form-value, picks productions and prose-form): at a string of one form only, the reading
+#   under which it has a stated value, here prose-form. Its value is -1/2 (1478-1483), a datum of
+#   binary64 (no suffix, 1485-1486), and abs(L) is 1/2 there (1578: the absolute value of a number not
+#   zero).
+#   The value is written in its one spelling (its exact decimal expansion and pNxM): 0.5p53x11. So the
+#   end is {c(0.5p53x11)}.
+#   What this control tells. Under productions alone -.5 is no literal, and the run answers
+#   KK-WAVE0-S2-HOOK-LIT (mutation t90-literal-forms-productions-taken).
+
+[inputs]
+DEF = { "$file" = "c503-floatslice-t90-signed-fraction.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C503-FLOATSLICE-T90-SIGNED-FRACTION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.5p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

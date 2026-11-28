@@ -1,0 +1,64 @@
+=== 001 string literal("\u0100") (exit 0) ===
+<k>
+  result ( "\xc4\x80" , 2 , point ( 196 , point ( 128 , endPoints ) ) ) ~> .K
+</k>
+=== 002 string literal("Ā") (exit 0) ===
+<k>
+  result ( "\xc4\x80" , 2 , point ( 196 , point ( 128 , endPoints ) ) ) ~> .K
+</k>
+=== 003 string literal("\u00FF") (exit 0) ===
+<k>
+  result ( "\xc3\xbf" , 2 , point ( 195 , point ( 191 , endPoints ) ) ) ~> .K
+</k>
+=== 004 string literal("ÿ") (exit 0) ===
+<k>
+  result ( "\xff" , 1 , point ( 255 , endPoints ) ) ~> .K
+</k>
+=== 005 string literal("\u4E2D") (exit 0) ===
+<k>
+  result ( "\xe4\xb8\xad" , 3 , point ( 228 , point ( 184 , point ( 173 , endPoints ) ) ) ) ~> .K
+</k>
+=== 006 string literal("中") (exit 0) ===
+<k>
+  result ( "\xe4\xb8\xad" , 3 , point ( 228 , point ( 184 , point ( 173 , endPoints ) ) ) ) ~> .K
+</k>
+=== 007 string literal("\U0001F600") (exit 0) ===
+<k>
+  result ( "\xf0\x9f\x98\x80" , 4 , point ( 240 , point ( 159 , point ( 152 , point ( 128 , endPoints ) ) ) ) ) ~> .K
+</k>
+=== 008 string literal("😀") (exit 0) ===
+<k>
+  result ( "\xf0\x9f\x98\x80" , 4 , point ( 240 , point ( 159 , point ( 152 , point ( 128 , endPoints ) ) ) ) ) ~> .K
+</k>
+=== 009 string ordinal("Ā") (exit 255) ===
+=== 010 string ordinal("\U0001F600") (exit 255) ===
+=== 011 string character(255) (exit 0) ===
+<k>
+  result ( "\xff" , 1 , point ( 255 , endPoints ) ) ~> .K
+</k>
+=== 012 string character(256) (exit 255) ===
+=== 013 string character(19968) (exit 255) ===
+=== 014 string character(128512) (exit 255) ===
+=== 015 string character(1114111) (exit 255) ===
+=== 016 string character(1114112) (exit 255) ===
+=== 017 string roundTrip("Ā") (exit 255) ===
+=== 018 string joined("Ā","a") (exit 0) ===
+<k>
+  result ( "\xc4\x80a" , 3 , point ( 196 , point ( 128 , point ( 97 , endPoints ) ) ) ) ~> .K
+</k>
+=== 019 string slice("aĀb",1,2) (exit 0) ===
+<k>
+  result ( "\xc4" , 1 , point ( 196 , endPoints ) ) ~> .K
+</k>
+=== 020 string search("aĀb","b",0) (exit 0) ===
+<k>
+  3 ~> .K
+</k>
+=== 021 string asBytes("Ā") (exit 0) ===
+<k>
+  b"\xc4\x80" ~> .K
+</k>
+=== 022 string literal("\xFF") (exit 0) ===
+<k>
+  result ( "\xff" , 1 , point ( 255 , endPoints ) ) ~> .K
+</k>

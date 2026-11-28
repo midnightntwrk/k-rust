@@ -4314,6 +4314,43 @@ elab "oracle_readings%" : term => do
 
 private def oracleReadings : List String := oracle_readings%
 
+/-- The scoped oracle reports the selected value reading and the declaration that justifies
+a start. The returned pattern is the supplied closed tree whose denotation Final.sound proves. -/
+private def scopedOracle {k : Kore.Definition} (d : Parse.DeclarationRead (Parse.selectedText k 0))
+    (p : Kore.Pattern) : List (String × Lean.Json) := Id.run do
+  let rs := [Spec.ReadingId.functionalAttr].filter fun r => oracleReadings.contains r.key
+  let profile := [("readings", jsonStrs (rs.map Spec.ReadingId.key))]
+  let refusal := fun (kind ticket why : String) =>
+    [("oracle", Lean.Json.bool false), ("refusal_kind", .str kind), ("refusal", .str ticket),
+     ("reason", .str why), ("ticket", .str (Kore.Printer.strLit ticket))] ++ profile
+  let unsupported := fun ticket why => ("verdict", Lean.Json.str "unsupported") :: refusal "unsupported" ticket why
+  match d.declaredStart rs p with
+  | .error (.invalidPattern fault) =>
+    let ticket := "kk:t463-start-not-valid-pattern"
+    let detail := (Parse.validityRefusal (Parse.selectedText k 0) ⟨0, none, fault⟩).detail
+    return refusal (if fault.noMeaning then "no-meaning" else "invalid") ticket s!"{ticket}: invalid start: {detail}"
+  | .error (.valueHead f) =>
+    return unsupported "kcore:scoped-start-value"
+      s!"the start head {f} needs constructor and functional on its declaration and the functional-axiom reading"
+  | .error (.sortDomain s) =>
+    return unsupported "kcore:scoped-sort-inhabitants"
+      s!"the declarations do not enumerate the inhabitants of {Kore.Printer.sort s} for this start"
+  | .error .patternForm =>
+    return unsupported "kcore:scoped-start-pattern" "the start is outside the closed constructor fragment"
+  | .error .argumentSorts =>
+    return unsupported "kcore:scoped-start-sort" "the constructor value does not have the requested declared sort"
+  | .error .closure =>
+    return unsupported "kcore:scoped-step-closure" "the scoped tie could not establish the empty rule closure"
+  | .error .schema =>
+    return unsupported "kcore:scoped-value-schema" "the scoped constructor domain could not be certified"
+  | .ok f =>
+    let start := Kore.Printer.pattern p
+    let row := Lean.Json.mkObj [("config", .str start), ("kind", .str "N"), ("successors", .arr #[])]
+    return [("oracle", .bool true), ("reason", .str ""), ("execReady", .bool true),
+      ("exact", .str "DeclarationRead.Final.sound"), ("start_sort", .str f.sort), ("input_value", .bool true),
+      ("reached", .num 1), ("configurations", .arr #[row]), ("N", jsonStrs [start]),
+      ("U", .arr #[]), ("vs_expected", .str "none")] ++ profile
+
 /-- One oracle verdict, as a JSON object: KCore's own successors of every configuration reachable
 from the input, the sets N (no rule applies) and U (a rule applies, no successor), whether
 `CExec.execReady` holds and whether `CoherentAll` is decided (`coherentVerdict`); `oracle` is true
@@ -4342,9 +4379,14 @@ def oracleOne (path : String) (readInput : IO (Option String)) (expected : Optio
       | _ => []
     return [("oracle", .bool false), ("reason", .str s!"the text is refused by the reader ({r.toText})"),
       ("refusal", .str r.reason.name), ("refusal_kind", .str kind.name), ("detail", .str r.detail)] ++ ticket
-  | .ok (.declarations _) =>
-    return [("oracle", .bool false), ("execReady", .bool false), ("verdict", .str "unsupported"),
-      ("reason", .str "the scoped declarations were read; execution at a declared start sort is unsupported")]
+  | .ok (.declarations d) =>
+    unless nativeRequest.isSome do
+      return [("oracle", .bool false), ("verdict", .str "unsupported"),
+        ("reason", .str "a declaration-only text takes its start through oracle --native")]
+    let input ← try readInput catch e => return ← fail s!"cannot read the start: {e}"
+    let some input := input | return ← fail "missing native start"
+    let .ok p := Kore.parsePattern input | return ← fail "the start is not KORE pattern syntax"
+    return scopedOracle d p
   | .ok (.configured d) =>
     let c := d.sem
     let .ok ready := CExec.ready? c | return [("oracle", Lean.Json.bool false), ("execReady", Lean.Json.bool false),
@@ -4402,7 +4444,8 @@ does not compare with a backend, except `vs_expected` where a case carries an ex
 def oracle (args : List String) : IO UInt32 := do
   let readings := jsonStrs oracleReadings
   let output (fields : List (String × Lean.Json)) :=
-    IO.println (Lean.Json.compress (Lean.Json.mkObj (("readings", readings) :: fields)))
+    let fields := if (fields.lookup "readings").isSome then fields else ("readings", readings) :: fields
+    IO.println (Lean.Json.mkObj fields).compress
   let unsupported (fs : List (String × Lean.Json)) := fs.lookup "verdict" == some (.str "unsupported")
   let mut hasUnsupported := false
   match args with

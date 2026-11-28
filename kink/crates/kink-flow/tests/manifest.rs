@@ -39,6 +39,7 @@ fn a_minimal_manifest_takes_every_default() {
     assert_eq!(
         manifest.budget,
         Budget {
+            memory_mb: None,
             time_ms: 10_000,
             max_depth: 100_000,
             work_factor: 5,
@@ -115,6 +116,7 @@ text = "1 + 2"
     assert_eq!(
         manifest.budget,
         Budget {
+            memory_mb: None,
             time_ms: 250,
             max_depth: 7,
             work_factor: 3,
