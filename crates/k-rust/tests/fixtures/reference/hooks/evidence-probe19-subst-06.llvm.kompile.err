@@ -1,0 +1,7 @@
+ld.lld: error: undefined symbol: hook_SUBSTITUTION_substMany
+>>> referenced by tmp.2IGmdDNAot.o:(evaluate_function_symbol)
+>>> referenced by tmp.2IGmdDNAot.o:(apply_rule_160)
+>>> referenced by tmp.2IGmdDNAot.o:(apply_rule_160_search)
+clang++: error: linker command failed with exit code 1 (use -v to see invocation)
+[Error] Critical: llvm-kompile returned nonzero exit code: 1
+Examine output to see errors.

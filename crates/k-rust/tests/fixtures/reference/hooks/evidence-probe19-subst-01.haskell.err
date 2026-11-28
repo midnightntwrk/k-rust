@@ -1,0 +1,25 @@
+kore-exec: Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsLSqBUndsSlshUndsRSqBUnds'SUBSTITUTION'Unds'Sort'Unds'Sort'Unds'KItem'Unds'KItem{SortExp{}}
+    declared with attribute
+        hook{}("SUBSTITUTION.substOne")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsLSqBUndsSlshUndsRSqBUnds'SUBSTITUTION'Unds'Sort'Unds'Sort'Unds'KItem'Unds'KItem{SortExp{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsLSqBUndsSlshUndsRSqBUnds'SUBSTITUTION'Unds'Sort'Unds'Sort'Unds'KItem'Unds'KItem{SortExp{}}
+declared with attribute
+    hook{}("SUBSTITUTION.substOne")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsLSqBUndsSlshUndsRSqBUnds'SUBSTITUTION'Unds'Sort'Unds'Sort'Unds'KItem'Unds'KItem{SortExp{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
