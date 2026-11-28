@@ -32,11 +32,13 @@
 
 use std::{cell::RefCell, collections::BTreeSet, marker::PhantomData};
 
-/// A place where a step depends on one of KCore's named parameters ([`PARAMETERS`]).
+/// A place where a step depends on one of KCore's named parameters ([`PARAMETERS`]). Its one
+/// constructor is [`OpenPoint::at`], which checks the row, so every point names a registry row.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct OpenPoint {
-    /// The parameter's registry name ([`Parameter::name`]).
-    pub parameter: &'static str,
+    /// The parameter's registry name ([`Parameter::name`], read by
+    /// [`OpenPoint::parameter_name`]); private, so that no point bypasses [`OpenPoint::at`].
+    parameter: &'static str,
 }
 
 /// Defines the point constants, each through [`OpenPoint::at`], and names each in a free constant
@@ -502,13 +504,18 @@ open_points! {
 impl OpenPoint {
     /// The registry's parameter this point names.
     ///
-    /// Every point krust's code makes is one of the constants above or comes from
-    /// [`OpenPoint::at`], whose compile-time check finds the row, so the `expect` is unreachable
-    /// for those. It is not unreachable by construction: the field is public, and a literal
-    /// `OpenPoint { parameter }` would bypass the check (none is written in the workspace; making
-    /// the field private behind an accessor would close that, at the cost of moving its readers).
+    /// The `expect` is unreachable by construction: the name is private, and every point is made
+    /// by [`OpenPoint::at`] (no literal is written, in this module either), which returns a point
+    /// only for a row of [`PARAMETERS`]: in a constant a missing row fails the build, and called at
+    /// run time (the point of a [`ParameterReading`]'s name) it panics itself.
     pub fn parameter(self) -> &'static Parameter {
         Parameter::named(self.parameter).expect("an open point names a registry parameter")
+    }
+
+    /// The registry name of the parameter this point names ([`Parameter::name`]).
+    #[must_use]
+    pub const fn parameter_name(self) -> &'static str {
+        self.parameter
     }
 }
 
@@ -524,6 +531,8 @@ impl OpenPoint {
     /// drops or renames a row krust's code names fails the build there), and its choice is no
     /// policy this build does not know ([`KNOWN_POLICIES`]), since a step at the point reads the
     /// choice. A failure is one line naming the row, its entry file and the policy ([`Check`]).
+    /// It is the one constructor of a point; called at run time (the point of a
+    /// [`ParameterReading`]'s name) it checks the same and panics with that line.
     pub const fn at(parameter: &'static str) -> Self {
         let row = row(parameter);
         if let Choice::Policy { name, .. } = &row.choice
@@ -1575,9 +1584,7 @@ pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<Parameter
         };
         let mut taken = Vec::new();
         for reading in readings {
-            let point = OpenPoint {
-                parameter: reading.parameter,
-            };
+            let point = OpenPoint::at(reading.parameter);
             let takes = match record.mode {
                 ReadingMode::Default => {
                     record.answers_open
@@ -1666,9 +1673,7 @@ pub(crate) fn rests_on_load_reading(reading: ParameterReading) -> bool {
         !load_reading_withholds_only(reading),
         "{reading:?} withholds only: no work rests on it"
     );
-    let point = OpenPoint {
-        parameter: reading.parameter,
-    };
+    let point = OpenPoint::at(reading.parameter);
     let scope = SCOPE.with_borrow(|scope| {
         scope
             .as_ref()
@@ -2326,9 +2331,7 @@ fn answers_by_load_reading_apart(reading: ParameterReading) -> Option<bool> {
         !load_reading_withholds_only(reading),
         "{reading:?} withholds only: no work rests on it"
     );
-    let point = OpenPoint {
-        parameter: reading.parameter,
-    };
+    let point = OpenPoint::at(reading.parameter);
     let scope = SCOPE.with_borrow(|scope| {
         scope
             .as_ref()

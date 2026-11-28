@@ -178,7 +178,7 @@ fn a_set_element_failing_under_an_element_bound_as_written_does_not_refute_the_s
     assert_eq!(
         scope.readings(),
         [k_rust_backend::open_point::ParameterReading {
-            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter_name(),
             reading: "hook-carries",
         }]
     );

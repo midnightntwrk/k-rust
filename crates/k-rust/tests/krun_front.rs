@@ -833,7 +833,7 @@ fn depth_zero(
             match &leaf.halt_reason {
                 HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
                 | HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-                    Some(point.parameter)
+                    Some(point.parameter_name())
                 }
                 _ => None,
             },

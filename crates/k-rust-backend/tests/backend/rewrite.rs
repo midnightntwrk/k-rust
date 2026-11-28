@@ -2228,7 +2228,7 @@ fn a_trivial_rule_shadows_lower_priority_rules() {
     ));
     drop(scope);
     let applied_blocks = k_rust_backend::open_point::ParameterReading {
-        parameter: point.parameter,
+        parameter: point.parameter_name(),
         reading: "applied-blocks",
     };
     assert!(matches!(
@@ -14355,7 +14355,7 @@ fn taking_hook_carries<T>(step: impl FnOnce() -> T) -> T {
     assert_eq!(
         scope.readings(),
         [k_rust_backend::open_point::ParameterReading {
-            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter_name(),
             reading: "hook-carries",
         }]
     );
@@ -14559,7 +14559,7 @@ fn branches_for_set_elements_while_preserving_an_open_subject_frame() {
     assert_eq!(
         scope.readings(),
         [k_rust_backend::open_point::ParameterReading {
-            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter_name(),
             reading: "hook-carries",
         }]
     );

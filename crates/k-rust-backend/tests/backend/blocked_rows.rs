@@ -144,7 +144,7 @@ fn names_set_variable_row(reason: &IndeterminateReason) -> bool {
         reason,
         IndeterminateReason::OpenPoint { point, .. }
             if *point == OpenPoint::REWRITE_FREE_SET_VARIABLE
-            && point.parameter == "rewrite-free-set-variable"
+            && point.parameter_name() == "rewrite-free-set-variable"
     )
 }
 
@@ -463,7 +463,7 @@ fn names_overload_row(reason: &IndeterminateReason) -> bool {
         reason,
         IndeterminateReason::OpenPoint { point, .. }
             if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
-            && point.parameter == "overload-uncovered-arguments"
+            && point.parameter_name() == "overload-uncovered-arguments"
     )
 }
 
@@ -1339,7 +1339,7 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
         Some((
             vec![
                 ParameterReading {
-                    parameter: point.parameter,
+                    parameter: point.parameter_name(),
                     reading: "overload-equal"
                 },
                 FUNCTIONAL_AXIOM

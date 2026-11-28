@@ -1280,7 +1280,7 @@ fn an_item_between_two_list_parts_of_an_empty_hookless_list_has_no_branch_and_re
         assert_eq!(
             scope.readings(),
             vec![ParameterReading {
-                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter_name(),
                 reading: DISTINCT_ELEMENTS,
             }]
         );

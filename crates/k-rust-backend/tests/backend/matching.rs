@@ -2244,7 +2244,7 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
     assert_eq!(
         scope.readings(),
         [ParameterReading {
-            parameter: OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+            parameter: OpenPoint::HOOK_AT_DECLARED_SORT.parameter_name(),
             reading: "hook-carries",
         }]
     );
@@ -2272,7 +2272,7 @@ fn other_set_definition() -> Arc<k_rust_backend::term::SetDefinition> {
 /// The reading `hook-carries` of hook-at-declared-sort, as a scope records it.
 fn carries() -> k_rust_backend::open_point::ParameterReading {
     k_rust_backend::open_point::ParameterReading {
-        parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
+        parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter_name(),
         reading: "hook-carries",
     }
 }

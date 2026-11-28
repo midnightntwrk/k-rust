@@ -853,7 +853,7 @@ mod tests {
         let path = |reading: &'static str| {
             let mut path = PathDiagnostics::new_request();
             path.extend(&[BackendDiagnostic::ParameterReading(ParameterReading {
-                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter_name(),
                 reading,
             })]);
             path
@@ -934,7 +934,7 @@ mod tests {
         };
         let path = PathDiagnostics::new_request();
         let distinct = ParameterReading {
-            parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+            parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter_name(),
             reading: DISTINCT_ELEMENTS,
         };
 
