@@ -691,18 +691,28 @@ function generate(b: Native): Obj {
   }
   for (const p of programs) for (const id of p.cites) if (!entryById.has(id)) p.cites.delete(id)
 
-  // kore.k's answer on a program. kink records a program's answers in native/kink.lock's [compare]
-  // rows (the reference leg's verdicts); a program with none has no recorded answer. Its
-  // expectation is the end its document states: `unsupported` is a ticket, and so is a program
-  // FLOW.toml's [[waiver]] check = "expectation" excuses (kore.k reaches a ticket there); `open`
-  // with no decided default in it (a control's `defaults`, an entry's `default_end`) is undecided.
-  const lock = readToml<{ compare?: { verdict?: { program?: string }[] } }>(join(PACKAGE, 'native', 'kink.lock'))
-  const recorded = new Set((lock.compare?.verdict ?? []).map(v => v.program).filter((p): p is string => typeof p === 'string'))
+  // kore.k's answer on a program. native/kink.lock's [compare] rows of view `answer` are the
+  // recorded runs of kore.k (its answer by the reference leg against krust's kcompile of kore.k);
+  // a program with none has no recorded answer. By the key of the program's expected end:
+  // `unsupported` is a ticket, and so is a program FLOW.toml's [[waiver]] check = "expectation"
+  // excuses, or one whose answer verdict is `agree-incomplete` (both legs end at the declared
+  // incomplete end, a ticket); `open` with no decided default in it (a control's `defaults`, an
+  // entry's `default_end`) is undecided; `decided` needs the verdict `equal`. Whether kore.k's end
+  // meets the expectation is kink's `expectation` member of its run documents, which the lock does
+  // not keep: `decided` says the expectation is a decision and kore.k's answer is recorded.
+  type Verdict = { program?: string; view?: string; verdict?: string }
+  const lock = readToml<{ compare?: { verdict?: Verdict[] } }>(join(PACKAGE, 'native', 'kink.lock'))
+  const verdictOf = new Map<string, string>()
+  for (const v of lock.compare?.verdict ?? []) {
+    if (v.view !== 'answer' || typeof v.program !== 'string' || typeof v.verdict !== 'string') continue
+    if (verdictOf.has(v.program) && verdictOf.get(v.program) !== v.verdict) throw new Error(`native/kink.lock: two answer verdicts for ${v.program}`)
+    verdictOf.set(v.program, v.verdict)
+  }
   const waived = new Set((flow.waiver ?? []).filter(w => w.check === 'expectation').map(w => w.program))
-  const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' =>
-    p.end.key === 'unsupported' || waived.has(p.path) ? 'ticket'
+  const answerOf = (p: Program): 'ticket' | 'open' | 'no-record' | 'decided' | 'differs' =>
+    p.end.key === 'unsupported' || waived.has(p.path) || verdictOf.get(p.path) === 'agree-incomplete' ? 'ticket'
       : p.end.key === 'open' && !p.end.decided ? 'open'
-        : !recorded.has(p.path) ? 'no-record' : 'decided'
+        : !verdictOf.has(p.path) ? 'no-record' : verdictOf.get(p.path) === 'equal' ? 'decided' : 'differs'
 
   // Mutants: an entry's reading ids and their status in native/READINGS-BASELINE.toml (written by
   // tools/check.py --readings-baseline); a reading id kk:<entry>#<r> or kk:<entry>/<p>#<r> names
@@ -719,13 +729,15 @@ function generate(b: Native): Obj {
   }
 
   // The reference implementations: an entry's evidence.json `implementations.haskell` and `.llvm`
-  // rows with `finals` (tools/case.py). Recorded only: whether they agree with the ruling is
-  // tools/check.py's per-case standing, which it prints and does not write.
+  // rows (tools/case.py), each `finals` or `error` (the implementation failed: a recorded answer
+  // too). Recorded only: whether they agree with the ruling is tools/check.py's per-case standing,
+  // which it prints and does not write.
+  type Recorded = 'finals' | 'error' | null
   const referenceOf = new Map(entries.map(e => {
     const file = join(PACKAGE, e.dir, 'evidence.json')
     const impl = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Obj).implementations : undefined
-    const has = (k: string) => isObj(impl) && isObj(impl[k]) && Array.isArray(impl[k].finals)
-    return [e.id, { haskell: has('haskell'), llvm: has('llvm') }]
+    const row = (k: string): Recorded => !isObj(impl) || !isObj(impl[k]) ? null : Array.isArray(impl[k].finals) ? 'finals' : impl[k].error !== undefined ? 'error' : null
+    return [e.id, { haskell: row('haskell'), llvm: row('llvm') }]
   }))
 
   const handById = new Map(hand.row.map(r => [r.id, r]))
@@ -734,19 +746,22 @@ function generate(b: Native): Obj {
     if (uncomputed.has(r.id)) return null
     if (r.group === 'grammar' || r.group === 'validity') { const h = handById.get(r.id)!; return f => exercisedOf(h, { facts: f } as Entry) }
     if (r.group === 'attribute-key') return f => f.attributeKeys.has(r.id.slice(2))
+    // A sort's hook is held where a sort declares it; a symbol's only where a sentence applies it.
     const hook = r.group === 'hook' ? r.construct : (r.detail as Obj).hook as string
-    return f => f.hooksDeclared.has(hook) || f.hooksApplied.has(hook)
+    const sortHook = (declarationsOf.get(hook) ?? []).some(d => d.kind === 'Sort')
+    return f => f.hooksApplied.has(hook) || (sortHook && f.hooksDeclared.has(hook))
   }
+  const heldUncited: string[] = []
   for (const r of ledger) {
     const ex = holds(r)
     const cases = programs.filter(p => r.entries.some(id => p.cites.has(id)) && (ex === null || (p.facts !== null && ex(p.facts))))
-    const answers: Record<string, string[]> = { decided: [], ticket: [], open: [], 'no-record': [] }
+    const answers: Record<string, string[]> = { decided: [], differs: [], ticket: [], open: [], 'no-record': [] }
     for (const p of cases) answers[answerOf(p)].push(p.path)
     const owed = r.entries.filter(id => (entryToml.get(id)!.reading ?? []).length > 0)
     const ids = owed.flatMap(id => readingsOf.get(id) ?? [])
     const noRecord = owed.filter(id => !readingsOf.has(id))
     const uncovered = ids.filter(x => !COVERED.has(x.status)).map(x => x.id)
-    const withRef = (k: 'haskell' | 'llvm') => cases.filter(p => p.entry !== undefined && referenceOf.get(p.entry.id)![k]).map(p => p.path)
+    const withRef = (k: 'haskell' | 'llvm', want: Recorded) => cases.filter(p => p.entry !== undefined && referenceOf.get(p.entry.id)![k] === want).map(p => p.path)
     Object.assign(r.done, {
       case: { programs: cases.map(p => p.path), byCitationOnly: ex === null },
       koreK: answers,
@@ -754,8 +769,9 @@ function generate(b: Native): Obj {
         state: r.entries.length === 0 ? 'no entry' : owed.length === 0 ? 'none owed' : uncovered.length > 0 ? 'uncovered' : noRecord.length > 0 ? 'no record' : 'covered',
         readings: ids.length, uncovered, noRecord,
       },
-      reference: { haskell: withRef('haskell'), llvm: withRef('llvm') },
+      reference: { haskell: withRef('haskell', 'finals'), llvm: withRef('llvm', 'finals'), haskellError: withRef('haskell', 'error'), llvmError: withRef('llvm', 'error') },
     })
+    if (ex !== null && cases.length === 0 && programs.some(p => p.facts !== null && ex(p.facts))) heldUncited.push(r.id)
   }
   const tally = (xs: string[]) => {
     const m: Record<string, number> = {}
@@ -769,12 +785,17 @@ function generate(b: Native): Obj {
     case: col(d => listed(d, 'case', 'programs')),
     caseByCitationOnly: col(d => listed(d, 'case', 'programs') && (d.case as Obj).byCitationOnly === true),
     koreKDecided: col(d => listed(d, 'koreK', 'decided')),
+    koreKDiffers: col(d => listed(d, 'koreK', 'differs')),
     koreKTicketOnly: col(d => !listed(d, 'koreK', 'decided') && listed(d, 'koreK', 'ticket')),
     koreKNoRecordOnly: col(d => !listed(d, 'koreK', 'decided') && !listed(d, 'koreK', 'ticket') && listed(d, 'koreK', 'no-record')),
     mutants: tally(ledger.filter(r => r.entries.length > 0).map(r => String((r.done.mutants as Obj).state))),
-    referenceHaskell: col(d => listed(d, 'reference', 'haskell')),
-    referenceLlvm: col(d => listed(d, 'reference', 'llvm')),
-    complete: col(d => listed(d, 'koreK', 'decided') && ['none owed', 'covered'].includes(String((d.mutants as Obj).state)) && listed(d, 'reference', 'haskell') && listed(d, 'reference', 'llvm')),
+    caseHeldUncited: heldUncited.filter(id => ledgerRow.get(id)!.entries.length > 0).length,
+    referenceHaskell: col(d => listed(d, 'reference', 'haskell') || listed(d, 'reference', 'haskellError')),
+    referenceHaskellError: col(d => !listed(d, 'reference', 'haskell') && listed(d, 'reference', 'haskellError')),
+    referenceLlvm: col(d => listed(d, 'reference', 'llvm') || listed(d, 'reference', 'llvmError')),
+    referenceLlvmError: col(d => !listed(d, 'reference', 'llvm') && listed(d, 'reference', 'llvmError')),
+    complete: col(d => listed(d, 'koreK', 'decided') && ['none owed', 'covered'].includes(String((d.mutants as Obj).state))
+      && (listed(d, 'reference', 'haskell') || listed(d, 'reference', 'haskellError')) && (listed(d, 'reference', 'llvm') || listed(d, 'reference', 'llvmError'))),
   }
   const programCounts = {
     programs: programs.length,
@@ -865,6 +886,7 @@ function generate(b: Native): Obj {
       notSeparated,
       censusHooksWithNoRow,
       programsCitingNothing: programCounts.citingNothing,
+      rowsHeldUncited: heldUncited.filter(id => ledgerRow.get(id)!.entries.length > 0),
       programsUnparsed: programCounts.unparsed,
     },
     rows: ledger as unknown as Json,

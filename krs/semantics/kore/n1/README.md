@@ -100,6 +100,8 @@ Until 2026-11-28 the two were one tie, and "tied" counted 339 rows. 146 of those
 
 ### State
 
+Superseded by the corpus columns (below): a row's `state` is the hand state of slice 1, kept as it was, and the columns are the measure.
+
 A row's state is one of: case, ruled refusal, "stated, not executed", open.
 - **The rule (a8, citing NORTH-STAR:64):** an answer of unsupported never marks a row, family or entry covered; it counts as open. A row whose only tie is an unsupported end is open. Kills from programs that end unsupported stand as kills and move no coverage.
 - Whether a case's expected end is unsupported is written only in K text (`case.toml`'s `ends`, `entry.toml`'s `interpreter`), which no script here may read. So slice 1 credits no row with "case" from its case ties: every computed row is open, with its case and text ties counted.
@@ -117,19 +119,20 @@ The owner's definition of done (DECISIONS.md, "When the corpus is done", 2026-11
 | `ruled` | the number of entries that rule the row | the entries' claims ("Ties") |
 | `case.programs` | the row's cases: kink's programs (strict documents) that cite an entry ruling the row and whose text holds the row's construct by the census's facts | below |
 | `case.byCitationOnly` | true at a row no computed fact can exercise (`uncomputed`: escapes, comments, hookless sorts): its cases are taken by citation alone | |
-| `koreK` | the row's cases split by kore.k's answer: `decided`, `ticket`, `open`, `no-record` | below |
+| `koreK` | the row's cases split by kore.k's answer: `decided`, `differs`, `ticket`, `open`, `no-record` | below |
 | `mutants` | `state` (`none owed`, `covered`, `uncovered`, `no record`), the number of reading ids, the uncovered ids, the entries with readings but no baseline row | `native/READINGS-BASELINE.toml` |
-| `reference.haskell`, `reference.llvm` | the row's cases whose entry's `evidence.json` records that implementation's finals | `evidence.json` (`tools/case.py`) |
+| `reference.haskell`, `reference.llvm` | the row's cases whose entry's `evidence.json` records that implementation's finals; `haskellError`, `llvmError` those where it records an `error` (a recorded answer too) | `evidence.json` (`tools/case.py`) |
 
 - **Programs.** The four patterns of `native/FLOW.toml` (checked present), the strict document `kore-k.toml` of each:
   - `texts/<id>/` and `cases/<id>/`: cite the entry, and a case also each id of its `rests_on`; the text is the entry's (its census facts).
   - `malformed/<n>/`: cite the full ids its `end.toml` end names; the text is `<n>.kore`, read by the binding.
   - `native/controls/<c>/`: cite each entry whose full id `kk:<id>` its `end.toml` `argument` holds whole (the next character is none of an id's), and the ids its strict end names; the text is `<c>.kore`. The strict block is the `[[end]]` with no `readings`.
   - A program's start is not read: a construct only its start applies does not make it a case.
-- **kore.k's answer**, by the key of the program's end, never its K text: `unsupported`, or a program a `[[waiver]] check = "expectation"` of FLOW.toml excuses, is `ticket`; `open` with no decided default in it (a control's `defaults`, an entry's `default_end`) is `open`; otherwise a program with no row in `native/kink.lock`'s `[compare]` is `no-record`, and one with rows is `decided` (kink checks at its record step that kore.k meets the document's expectation).
+  - A hook row's construct is held where a sentence applies the hook, or, for a sort's hook, where a sort declares it; a symbol hook declared and never applied is not held.
+- **kore.k's answer**, by the key of the program's end, never its K text, and by `native/kink.lock`'s `[compare]` verdict of view `answer` (kore.k's recorded run: the reference leg against krust's kcompile of kore.k): `unsupported`, a program a `[[waiver]] check = "expectation"` of FLOW.toml excuses, or a verdict `agree-incomplete` (both legs end at the declared incomplete end) is `ticket`; `open` with no decided default in it (a control's `defaults`, an entry's `default_end`) is `open`; otherwise no verdict is `no-record`, `equal` is `decided`, and any other verdict `differs`. Whether kore.k's end meets the document's expectation is kink's `expectation` member of its run documents (kink-flow's README, "Expectations"), which the lock does not keep: `decided` says the expectation is a decision and kore.k's answer is recorded and agrees across the two legs.
 - **Mutants** are the reading mutants only: an entry's reading ids (`kk:<entry>#<r>`, `kk:<entry>/<p>#<r>`, the entry before the first `#` or `/`) with their baseline status; covered is `covered-by-default`, `covered-by-mutant`, `covered-with-recorded`, `recorded-no-mutation`, `equivalent` and `distinguishing-control`. A settled entry owes none. The construct mutants of `native/MUTATIONS.toml` (`validity-unchecked`, the hook mutants) carry no row: `native/PREMISES.toml` names premises, not rows, so no row sees them.
 - **Reference** is recorded, not agreed: whether the finals agree with the ruling is `tools/check.py`'s per-case standing, which it prints and does not write. `reference-k-kore-k` (reference K running kore.k) is kore.k's provenance, not a reference column, and `reference-k-direct` has no committed answers.
-- `counts.columns` counts the ruled rows per column (`koreKTicketOnly` and `koreKNoRecordOnly`: rows with no decided case whose cases are tickets, or have no record), and `complete` the rows with a decided case, mutants `none owed` or `covered`, and both references recorded. `counts.programs` counts the programs by answer; `uncovered.programsCitingNothing` lists a program that cites no entry.
+- `counts.columns` counts the ruled rows per column (`koreKTicketOnly` and `koreKNoRecordOnly`: rows with no decided case whose cases are tickets, or have no record; `referenceHaskellError`, `referenceLlvmError`: rows whose only recorded answer of that implementation is an error), and `complete` the rows with a decided case, mutants `none owed` or `covered`, and both references recorded. `caseHeldUncited` counts the ruled rows with no case whose construct some program's text holds: a citation is missing there, not a program (`uncovered.rowsHeldUncited` lists them). `counts.programs` counts the programs by answer; `uncovered.programsCitingNothing` lists a program that cites no entry.
 - `--check` now reads `native/kink.lock`, `native/FLOW.toml`, `native/READINGS-BASELINE.toml`, every control's and malformed program's `end.toml` and text, and the entries' `evidence.json`: a change to any of them needs N1.json regenerated.
 
 ### Hook rows and declaration rows
