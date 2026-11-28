@@ -64,64 +64,101 @@ impl Jobs {
     }
 }
 
-/// The jobs waiting, how many are in flight and the sum of their declared peaks.
-struct Waiting<T> {
-    jobs: VecDeque<(usize, T)>,
-    in_flight: usize,
-    in_flight_kib: u64,
+/// How many jobs of one command are in flight, and the sum of their declared peaks, wherever
+/// they were queued ([`Admission`]).
+#[derive(Default)]
+struct InFlight {
+    count: usize,
+    kib: u64,
+}
+
+/// The admission of every job of one command (`run --jobs`): the per-call pool
+/// ([`run_admitted`]) and the leads made ahead across mutations (`crate::search`) ask the same
+/// one, so that at most `ceiling` jobs of the command are in flight at once, and the memory holds
+/// the declared peak of each beside the reserve, whichever pool queued them. A job asks again
+/// only when another ends ([`Entered`] dropped), never on a timer; with no job in flight the next
+/// starts whatever the memory, so every job is made.
+pub struct Admission {
+    jobs: Jobs,
+    memory: MemoryReader,
+    in_flight: Mutex<InFlight>,
+    changed: Condvar,
 }
 
 /// A job in flight: once dropped (its job ended, or panicked) it is in flight no more, and every
-/// waiting slot asks again.
-struct Ended<'q, T> {
-    queue: &'q (Mutex<Waiting<T>>, Condvar),
+/// job waiting for admission asks again.
+pub struct Entered<'q> {
+    admission: &'q Admission,
     peak_kib: u64,
 }
 
-impl<T> Drop for Ended<'_, T> {
+impl Drop for Entered<'_> {
     fn drop(&mut self) {
-        let (lock, ready) = self.queue;
-        let mut waiting = lock.lock().unwrap_or_else(PoisonError::into_inner);
-        waiting.in_flight = waiting.in_flight.saturating_sub(1);
-        waiting.in_flight_kib = waiting.in_flight_kib.saturating_sub(self.peak_kib);
-        ready.notify_all();
+        let mut in_flight = self
+            .admission
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        in_flight.count = in_flight.count.saturating_sub(1);
+        in_flight.kib = in_flight.kib.saturating_sub(self.peak_kib);
+        self.admission.changed.notify_all();
     }
 }
 
-/// The next job a slot makes, once admitted, counted in flight from then; jobs start in the
-/// order given. `None` once none waits.
-fn next<'q, T>(
-    queue: &'q (Mutex<Waiting<T>>, Condvar),
-    jobs: &Jobs,
-    memory: MemoryReader,
-) -> Option<((usize, T), Ended<'q, T>)> {
-    let peak_kib = peak_kib(jobs.memory_mb);
-    let (lock, ready) = queue;
-    let mut waiting = lock.lock().unwrap_or_else(PoisonError::into_inner);
-    loop {
-        if waiting.jobs.is_empty() {
-            return None;
+impl Admission {
+    /// The admission of `jobs`, reading the memory as the calling thread reads it (a test sets
+    /// its memory there).
+    #[must_use]
+    pub fn new(jobs: Jobs) -> Self {
+        Self {
+            jobs,
+            memory: memory_reader(),
+            in_flight: Mutex::new(InFlight::default()),
+            changed: Condvar::new(),
         }
-        // With nothing in flight the memory is not read: the job starts.
-        let admitted = waiting.in_flight == 0 || {
-            let read: Option<Memory> = memory();
-            admits(
-                read.map(|memory| memory.available_kib),
-                read.map_or(0, |memory| reserve_of(jobs.reserve_kib, memory)),
-                peak_kib,
-                waiting.in_flight_kib,
-                waiting.in_flight,
-                jobs.ceiling.get(),
-            )
-        };
-        if admitted {
-            let job = waiting.jobs.pop_front().expect("a job waits");
-            waiting.in_flight += 1;
-            waiting.in_flight_kib = waiting.in_flight_kib.saturating_add(peak_kib);
-            return Some((job, Ended { queue, peak_kib }));
+    }
+
+    /// The jobs this admission admits.
+    #[must_use]
+    pub const fn jobs(&self) -> &Jobs {
+        &self.jobs
+    }
+
+    /// Waits until the next job is admitted, and counts it in flight from then until the answer
+    /// is dropped.
+    pub fn enter(&self) -> Entered<'_> {
+        let peak_kib = peak_kib(self.jobs.memory_mb);
+        let mut in_flight = self
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        loop {
+            // With nothing in flight the memory is not read: the job starts.
+            let admitted = in_flight.count == 0 || {
+                let read: Option<Memory> = (self.memory)();
+                admits(
+                    read.map(|memory| memory.available_kib),
+                    read.map_or(0, |memory| reserve_of(self.jobs.reserve_kib, memory)),
+                    peak_kib,
+                    in_flight.kib,
+                    in_flight.count,
+                    self.jobs.ceiling.get(),
+                )
+            };
+            if admitted {
+                in_flight.count += 1;
+                in_flight.kib = in_flight.kib.saturating_add(peak_kib);
+                return Entered {
+                    admission: self,
+                    peak_kib,
+                };
+            }
+            // Woken when a job ends, the one event that changes the answer.
+            in_flight = self
+                .changed
+                .wait(in_flight)
+                .unwrap_or_else(PoisonError::into_inner);
         }
-        // Woken when a job ends, the one event that changes the answer.
-        waiting = ready.wait(waiting).unwrap_or_else(PoisonError::into_inner);
     }
 }
 
@@ -134,27 +171,45 @@ pub fn run_all<T: Send, R: Send>(
     inputs: Vec<T>,
     work: &(dyn Fn(T) -> R + Sync),
 ) -> Vec<R> {
+    run_admitted(&Admission::new(*jobs), inputs, work)
+}
+
+/// [`run_all`], every job admitted by `admission`, which other pools of the command may share:
+/// a job is in flight here or there, never counted twice. Jobs start in the order given.
+pub fn run_admitted<T: Send, R: Send>(
+    admission: &Admission,
+    inputs: Vec<T>,
+    work: &(dyn Fn(T) -> R + Sync),
+) -> Vec<R> {
     let count = inputs.len();
-    // The reader is the calling thread's: a test sets its memory there.
-    let memory = memory_reader();
-    let queue = (
-        Mutex::new(Waiting {
-            jobs: inputs.into_iter().enumerate().collect(),
-            in_flight: 0,
-            in_flight_kib: 0,
-        }),
-        Condvar::new(),
-    );
+    let queue = Mutex::new(inputs.into_iter().enumerate().collect::<VecDeque<_>>());
     let answers = Mutex::new((0..count).map(|_| None).collect::<Vec<Option<R>>>());
+    let take = || {
+        queue
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop_front()
+    };
+    let waits = || {
+        !queue
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty()
+    };
     let slot = || {
-        while let Some(((index, input), ended)) = next(&queue, jobs, memory) {
+        while waits() {
+            let entered = admission.enter();
+            // Another slot may have taken the last job meanwhile: the entry is given back.
+            let Some((index, input)) = take() else {
+                break;
+            };
             let answer = work(input);
-            drop(ended);
+            drop(entered);
             answers.lock().unwrap_or_else(PoisonError::into_inner)[index] = Some(answer);
         }
     };
     std::thread::scope(|scope| {
-        let workers = (0..jobs.ceiling.get().min(count))
+        let workers = (0..admission.jobs.ceiling.get().min(count))
             .filter_map(|position| {
                 std::thread::Builder::new()
                     .name(format!("kink-flow-job-{position}"))

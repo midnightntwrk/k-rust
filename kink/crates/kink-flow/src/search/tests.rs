@@ -514,7 +514,7 @@ fn tier_one_follows_the_record() {
 mod jobs {
     use super::*;
     use crate::compare::jobs::{Memory, TEST_MEMORY};
-    use crate::results::{ADOPTED_MUTANT_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS};
+    use crate::results::{ADOPTED_LEADS, ADOPTED_MUTANT_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS};
     use std::fs;
 
     /// A host whose memory holds every job, so that the jobs overlap.
@@ -613,12 +613,22 @@ mod jobs {
         jobs: usize,
         schedule: ScheduleMode,
     ) -> (Value, BTreeMap<PathBuf, Value>, String) {
+        cold_listed(manifest, jobs, schedule, "MUTATIONS.toml")
+    }
+
+    /// [`cold_with`] over the mutation list `list` of the flow's directory.
+    fn cold_listed(
+        manifest: &Path,
+        jobs: usize,
+        schedule: ScheduleMode,
+        list: &str,
+    ) -> (Value, BTreeMap<PathBuf, Value>, String) {
         let directory = manifest.parent().unwrap();
         let cache = directory.join(crate::results::CACHE_DIRECTORY);
         let lock = directory.join("kink.lock");
         let _ = fs::remove_dir_all(&cache);
         let flow = FlowManifest::read(manifest).unwrap();
-        let list = MutationList::read(&directory.join("MUTATIONS.toml")).unwrap();
+        let list = MutationList::read(&directory.join(list)).unwrap();
         let options = RunOptions {
             jobs: std::num::NonZeroUsize::new(jobs),
             lock: Some(lock.clone()),
@@ -677,46 +687,68 @@ mod jobs {
     }
 
     /// The mutants' runs: under first-kill and `--full`, cold and then with the lock the cold run
-    /// wrote (each killed mutation's recorded killer runs alone first), the serial run and
-    /// `--jobs 4` give the same document, records and lock, and the parallel runs took mutant
-    /// runs made on worker threads. A run a worker made past the call's first kill is never taken:
-    /// it leaves no record, row or count, which the equal documents (their `outcome_cache`
-    /// counts included) and records show.
+    /// wrote (each killed mutation's recorded killer runs alone first), over calc's list (killed
+    /// and surviving mutants) and its statuses list (invalid, equivalent and refused mutants
+    /// beside killed ones), the serial run and `--jobs 4` give the same document, records and
+    /// lock, and the parallel runs took mutant runs made on worker threads: within a call, and
+    /// leads made ahead across mutations, while the mutations before them ran. A run a worker
+    /// made past the call's first kill, and a lead of a guess the search did not follow, are
+    /// never taken: they leave no record, row or count, which the equal documents (their
+    /// `outcome_cache` counts included) and records show.
     #[test]
     fn run_jobs_gives_the_serial_runs_outputs_for_the_mutants() {
         TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
         let manifest = calc("mutants");
         let lock = manifest.parent().unwrap().join("kink.lock");
-        for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
-            for locked in [false, true] {
-                if !locked {
-                    let _ = fs::remove_file(&lock);
+        for list in ["MUTATIONS.toml", "MUTATIONS-statuses.toml"] {
+            for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+                for locked in [false, true] {
+                    if !locked {
+                        let _ = fs::remove_file(&lock);
+                    }
+                    let serial = cold_listed(&manifest, 1, schedule, list);
+                    let statuses = serial.0["mutations"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .map(|row| row["status"].as_str().unwrap().to_owned())
+                        .collect::<BTreeSet<_>>();
+                    assert!(statuses.contains("killed"), "{list}: {statuses:?}");
+                    if list == "MUTATIONS.toml" {
+                        assert!(statuses.contains("survived"), "{statuses:?}");
+                    } else {
+                        assert!(statuses.len() > 1, "{statuses:?}");
+                    }
+                    if !locked {
+                        let _ = fs::remove_file(&lock);
+                    }
+                    ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow_mut().clear());
+                    ADOPTED_LEADS.with(|leads| leads.set(0));
+                    let parallel = cold_listed(&manifest, 4, schedule, list);
+                    let leads = ADOPTED_LEADS.with(std::cell::Cell::get);
+                    if list == "MUTATIONS.toml" {
+                        if !locked {
+                            assert!(
+                                !ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow().is_empty()),
+                                "a cold {schedule:?} run calls over several programs"
+                            );
+                        }
+                        // A lead is made only over tests already built: under first-kill with
+                        // the lock, each killed mutation's killer runs alone, so only the
+                        // killers' tests are built before the list's survivors run.
+                        if !locked || schedule == ScheduleMode::Full {
+                            assert!(
+                                leads > 0,
+                                "{schedule:?}, locked {locked}: the mutations after the second \
+                                 take leads made ahead"
+                            );
+                        }
+                    }
+                    let case = format!("{list}, {schedule:?}, locked {locked}");
+                    assert_eq!(parallel.0, serial.0, "{case}");
+                    assert_eq!(parallel.1, serial.1, "{case}");
+                    assert_eq!(parallel.2, serial.2, "{case}");
                 }
-                let serial = cold_with(&manifest, 1, schedule);
-                let statuses = serial.0["mutations"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|row| row["status"].as_str().unwrap().to_owned())
-                    .collect::<BTreeSet<_>>();
-                assert!(
-                    statuses.contains("killed") && statuses.contains("survived"),
-                    "{statuses:?}"
-                );
-                if !locked {
-                    let _ = fs::remove_file(&lock);
-                }
-                ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow_mut().clear());
-                let parallel = cold_with(&manifest, 4, schedule);
-                if !locked {
-                    assert!(
-                        !ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow().is_empty()),
-                        "a cold {schedule:?} run calls over several programs"
-                    );
-                }
-                assert_eq!(parallel.0, serial.0, "{schedule:?}, locked {locked}");
-                assert_eq!(parallel.1, serial.1, "{schedule:?}, locked {locked}");
-                assert_eq!(parallel.2, serial.2, "{schedule:?}, locked {locked}");
             }
         }
         let _ = fs::remove_dir_all(manifest.parent().unwrap());

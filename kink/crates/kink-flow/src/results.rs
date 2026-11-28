@@ -2974,6 +2974,9 @@ thread_local! {
     /// program, call after call.
     pub(crate) static ADOPTED_MUTANT_RUNS: std::cell::RefCell<Vec<String>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// How many leads made ahead across mutations (`run --jobs`, `search::ahead::Leads`) a call
+    /// of the kill search adopted a run of.
+    pub(crate) static ADOPTED_LEADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 impl<'r> BaselineAnswer<'r> {

@@ -201,6 +201,20 @@
 //! `--jobs` are the serial run exactly. The compile workers compose with it: they compile ahead
 //! within the kill search, after the baseline pool has drained.
 //!
+//! Leads are made across mutations too ([`ahead::Leads`]). While the calling thread runs one
+//! mutation, the first program of the first call of each of the next N mutations (N the
+//! ceiling) is run on a worker, on a fork of the command's session, for each that would make a
+//! live call given the stores then (`Search::lead_job`: a rule mutation, tier 1 on and not
+//! deciding it, every program of the call with its test already built, since building a test is
+//! the call's own step and its refusal the call's corpus error): the recorded killer alone where
+//! the lock names one with no valid record (first-kill, tier 2), else the first of the call's own
+//! order over every program of O with no valid record. At the mutation's turn its lead is taken
+//! (one still waiting is dropped, one in flight waited for), and only the call over exactly the
+//! lead's programs takes it, as its own lead: its run under the rule above, its reading of the
+//! call (refused, killed) for queueing the rest. A guess the search then does not follow, and a
+//! lead of a mutation the run never reaches, are dropped unread, so they change no output. The
+//! leads and the calls' own jobs share one admission ([`crate::jobs::Admission`]).
+//!
 //! `run --verify` ([`RunMode::Verify`]) decides nothing from tier 1: it runs step 4 with tier 1
 //! off for every mutation (under first-kill k alone when k is in O, then the cold call over O
 //! unless k killed), then one call per valid record whose program those calls did not execute,
@@ -236,6 +250,7 @@
 //! judges it on that one case: a program of O, or a stated program judged by its run alone
 //! ([`Search::within_case`]).
 
+mod ahead;
 mod calls;
 mod decisions;
 mod document;
@@ -486,6 +501,7 @@ pub enum RunMode {
 }
 
 /// One comparable program: a possible killer.
+#[derive(Clone)]
 struct Candidate<'r> {
     /// The manifest's program index.
     index: usize,
@@ -647,7 +663,10 @@ struct Search<'a, 's> {
     /// `run --jobs` above one ([`crate::jobs`]): the mutant runs of a call over several programs
     /// are made ahead on worker threads ([`Search::run_ahead`]); `None`: every run is made by the
     /// call itself, on the calling thread.
-    jobs: Option<crate::jobs::Jobs>,
+    jobs: Option<std::sync::Arc<crate::jobs::Admission>>,
+    /// The lead made ahead for the mutation now searched (`run --jobs`, [`ahead::Leads`]), until
+    /// the call it was made for takes it; `None` otherwise.
+    lead: Option<ahead::Lead<'a>>,
     /// The start of each program's mutant side, by program id, while a grammar mutation's search
     /// runs ([`Search::search_grammar`]): the mutant's own term of each program its grammar
     /// parses to another configuration. Empty otherwise, so every rule mutant runs the
