@@ -9,6 +9,9 @@
 //   `unsupportedHooks` holds it. It read `countAllOccurrences("a", "")` until k-rust's decided
 //   String rows made the empty needle the point `count-empty-needle`, which a run of a total
 //   symbol leaves unevaluated with no unsupported hook.
+//   If k-rust comes to evaluate `STRING.category`, move the probe to another hook it leaves
+//   unevaluated: a hook outside the backend's namespaces will not do, since it is read through
+//   its equations like an unhooked function.
 module REFUSALS-SYNTAX
   imports INT-SYNTAX
   syntax Prog ::= run(Int) [symbol(run)]
