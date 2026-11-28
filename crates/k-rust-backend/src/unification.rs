@@ -718,7 +718,8 @@ mod tests {
     /// of its own parts is withheld pending KRS's catalogue entry on it, and no registry
     /// parameter covers it, so default, strict and no-scope work alike keep the equation,
     /// reading nothing and opening nothing. `X = g(X)`, through a free constructor only, stays
-    /// refuted in all three.
+    /// refuted in all three, as does `X = p(X, kseq(inj(X), a))` without reading
+    /// `k-sequence-freeness`.
     #[test]
     fn keeps_a_cycle_through_an_injection_as_an_equation() {
         use crate::open_point::{ReadingMode, ReadingScope};
@@ -756,12 +757,53 @@ mod tests {
                 result.constraints,
                 [Predicate::Equals(x.clone(), cycle.clone())]
             );
+            // Rooted at the injection: `Y = inj(c'(Y))` is kept as well.
+            let y = Term::variable(variable("Y"));
+            let rooted = Term::injection(
+                sub,
+                sort(),
+                Term::application(
+                    Arc::new(Symbol::constructor("c'", vec![sort()], sub)),
+                    Vec::new(),
+                    vec![y.clone()],
+                ),
+            );
+            let UnificationResult::Unified(result) = unify_term_pairs(
+                &subsorted,
+                Substitution::new(),
+                [(y.clone(), rooted.clone())],
+            ) else {
+                panic!("Y = inj(c'(Y)) is not refuted");
+            };
+            assert!(result.substitution.is_empty(), "{result:?}");
+            assert_eq!(result.constraints, [Predicate::Equals(y, rooted)]);
             assert!(matches!(
                 unify_term_pairs(
                     &definition(),
                     Substitution::new(),
                     [(var("X"), constructor("g", vec![var("X")]))],
                 ),
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            ));
+            // `X = p(X, kseq(inj(X), a))` is a cycle through `p` alone; the occurrence below
+            // `kseq` lies under an injection, so it is no path of the cycle and the refutation
+            // reads nothing of `k-sequence-freeness`.
+            let beside_kseq = Term::application(
+                Arc::new(Symbol::constructor("p", vec![sub, sort()], sub)),
+                Vec::new(),
+                vec![
+                    x.clone(),
+                    constructor(
+                        "kseq",
+                        vec![
+                            Term::injection(sub, sort(), x.clone()),
+                            constructor("a", Vec::new()),
+                        ],
+                    ),
+                ],
+            );
+            assert!(matches!(
+                unify_term_pairs(&subsorted, Substitution::new(), [(x.clone(), beside_kseq)]),
                 UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
             ));
         };
