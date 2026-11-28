@@ -1955,28 +1955,12 @@ fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
     assert_read(LITERALS, "eq(1)", true);
     assert_read(LITERALS, "miss(2p8)", true);
     assert_read(LITERALS, "feq(1)", false);
-    // float-literal-above-range re-pin: `1.0e400` is above range (IEEE 754 overflows there), the
-    // open point float-literal-above-range, decided `rest`, under which the literal names no
-    // value the text states: whether `fmiss(1.0e400)` matches `fmiss(2.0)` rests on it, so a
-    // default-mode run records `rest` and the step is undecided, its leaf indeterminate, and the
-    // `owise` rule does not apply. The follow-up converting an above-range literal to krust's pick
-    // in a default-mode run moves this again.
-    let (kore, initial) = compile(LITERALS, "fmiss(2.0)");
-    for modality in MODALITIES {
-        let result = execute(&kore, &initial, modality);
-        let context = format!("fmiss(2.0) under {modality:?}: {result:#}");
-        assert!(!leaves(&result).is_empty(), "{context}");
-        for leaf in leaves(&result) {
-            assert_eq!(
-                readings(leaf),
-                [("float-literal-above-range".to_owned(), "rest".to_owned())],
-                "{context}"
-            );
-            assert_eq!(leaf["reason"], "indeterminate", "{context}");
-            assert!(marks(leaf).is_empty(), "{context}");
-        }
-        assert!(run_marks(&result).is_empty(), "{context}");
-    }
+    // float-literal-above-range re-pin (krust's pick): `1.0e400` is above range (IEEE 754
+    // overflows there), the open point float-literal-above-range, decided `rest`. Whether
+    // `fmiss(1.0e400)` matches `fmiss(2.0)` rests on it; a default-mode run takes krust's pick
+    // `overflow-to-infinity`, under which the literal is +Infinity, apart from 2.0, and records it:
+    // the match fails and the `owise` rule applies (`done(1)`).
+    assert_above_range_pick(LITERALS, "fmiss(2.0)", "\\dv{SortInt{}}(\"1\")");
     let (kore, initial) = compile(LITERALS, "wide(1)");
     let strict = execute_edited(
         &kore,
@@ -1993,6 +1977,96 @@ fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
         "{strict:#}"
     );
     assert!(readings(leaf).is_empty(), "{strict:#}");
+}
+
+/// krust's pick at float-literal-above-range: every leaf of a default-mode run of `program`, in
+/// both modalities, records `overflow-to-infinity` and nothing else, holds `needle` and is
+/// unmarked; a strict run stops at the row.
+fn assert_above_range_pick(source: &str, program: &str, needle: &str) {
+    let (kore, initial) = compile(source, program);
+    for modality in MODALITIES {
+        let result = execute(&kore, &initial, modality);
+        let context = format!("{program} under {modality:?}: {result:#}");
+        assert!(!leaves(&result).is_empty(), "{context}");
+        for leaf in leaves(&result) {
+            assert_eq!(
+                readings(leaf),
+                [(
+                    "float-literal-above-range".to_owned(),
+                    "overflow-to-infinity".to_owned()
+                )],
+                "{context}"
+            );
+            assert!(printed(leaf).contains(needle), "{context}");
+            assert_ne!(leaf["reason"], "indeterminate", "{context}");
+            assert!(marks(leaf).is_empty(), "{context}");
+        }
+        assert!(run_marks(&result).is_empty(), "{context}");
+        let strict = execute_edited(
+            &kore,
+            &initial,
+            modality,
+            ExecutionStrategy::All,
+            |request| request.reading_mode = ReadingModeArg::Strict,
+        );
+        let context = format!("{program} strict under {modality:?}: {strict:#}");
+        assert!(!leaves(&strict).is_empty(), "{context}");
+        for leaf in leaves(&strict) {
+            assert_eq!(leaf["cause"]["kind"], "open-point", "{context}");
+            assert_eq!(
+                leaf["cause"]["parameter"], "float-literal-above-range",
+                "{context}"
+            );
+            assert!(readings(leaf).is_empty(), "{context}");
+        }
+    }
+}
+
+/// krust's pick at float-literal-above-range at a run's start: the initial configuration's
+/// `1.0e400 *Float 0.5` is evaluated in the run's reading scope, which takes the pick, gives
+/// +Infinity and records it on every leaf; a strict run stops at the row there.
+#[test]
+fn the_start_takes_and_records_krusts_pick_at_an_above_range_literal() {
+    assert_above_range_pick(LITERALS, "id(1.0e400 *Float 0.5)", "Infinity");
+}
+
+/// Two Float literals of one stored text are one term and read nothing: `fmiss(1.0e400)` matches
+/// `fmiss(1.0e400)` (and `10.0e399`, the same exact rational) in every mode. A subject that
+/// krust's pick reads as the same infinity, `Infinity`, is no separate value under the pick,
+/// which the term layer does not identify with the literal, so that step stays undecided.
+#[test]
+fn an_above_range_left_hand_side_matches_its_own_literal_without_a_reading() {
+    for program in ["fmiss(1.0e400)", "fmiss(10.0e399)"] {
+        let (kore, initial) = compile(LITERALS, program);
+        for strict in [false, true] {
+            let result = execute_edited(
+                &kore,
+                &initial,
+                ResultModalityOutput::PathSet,
+                ExecutionStrategy::All,
+                |request| {
+                    if strict {
+                        request.reading_mode = ReadingModeArg::Strict;
+                    }
+                },
+            );
+            let context = format!("{program} strict={strict}: {result:#}");
+            assert!(!leaves(&result).is_empty(), "{context}");
+            for leaf in leaves(&result) {
+                assert!(readings(leaf).is_empty(), "{context}");
+                assert!(
+                    printed(leaf).contains("\\dv{SortInt{}}(\"0\")"),
+                    "{context}"
+                );
+            }
+        }
+    }
+    let (kore, initial) = compile(LITERALS, "fmiss(Infinity)");
+    let result = execute(&kore, &initial, ResultModalityOutput::PathSet);
+    assert!(!leaves(&result).is_empty(), "{result:#}");
+    for leaf in leaves(&result) {
+        assert_eq!(leaf["reason"], "indeterminate", "{result:#}");
+    }
 }
 
 /// The ceil equations of `^Int` and `^%Int` the backend reads as k-rust's own, a reading of an
@@ -2373,10 +2447,10 @@ endmodule
 /// GAP K3: the `<k>` cell key of a rule holding an open literal does not read the literal's
 /// value, so the rule is attempted on a configuration whose head is `255p8`, which the literal
 /// `256p8` names in another model, and the stuck leaf records the reading `residue`. GAP A2:
-/// `1.0e400` names the
-/// infinity in every model (AM-8), so a rule holding it (`KEYED_FLOAT`, the definition K3 wrote
-/// here) is keyed by that value, never attempted on the largest finite value, and the leaf is
-/// unmarked.
+/// `1.0e400` is above range (float-literal-above-range, decided `rest`), so a rule holding it
+/// (`KEYED_FLOAT`, the definition K3 wrote here) keys no value and is attempted on the largest
+/// finite value too; a default-mode run's match reads the literal as +Infinity, krust's pick,
+/// apart from that value, so the leaf is stuck at it, records the pick, and is unmarked.
 const KEYED_LITERAL: &str = r#"
 module MAIN
   imports INT
@@ -2405,6 +2479,7 @@ endmodule
 fn a_rule_keyed_by_an_open_literal_is_attempted_whatever_the_head() {
     assert_read(KEYED_LITERAL, "go(1)", true);
     assert_marked(KEYED_FLOAT, "go(1)", &[]);
+    assert_above_range_pick(KEYED_FLOAT, "go(1)", "1.7976931348623157e+308");
 }
 
 /// Every leaf of a strict run of `program` stopped at a step depending on

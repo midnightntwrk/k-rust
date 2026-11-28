@@ -782,6 +782,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "k-rust-domain float.rs is_float_syntax accepts the productions' forms (1e3 included) and refuses a sign before a bare point, +.5 and -.5, prose-form's value (InvalidFloatToken at a step, NotALiteral at load), naming no row: krust answers fewer literals than the policy, contradicting none",
     ),
     row(
+        "float-literal-above-range",
+        "follows",
+        "decided rest: a literal above range is classified on its exact rational when it is read and kept as its own term (k-rust-domain float/canonical.rs, the above-range text); at each step that reads its value a default-mode run takes krust's own pick overflow-to-infinity, the infinity of its format and sign, and records it by name (not decided): every FLOAT hook over it (builtin/float.rs evaluate, overflowed_arguments), and the term layer's pair route where it is compared or matched with a value of another text (term::head::ReadingPair::FloatAboveRange: KEQUAL, the matcher, the unifier's predicate, apartness, the rule walk in rewrite/step.rs clash_of_domain_values), which separates two values the pick reads as different; a pair the pick reads as one infinity (1.0e400 and Infinity) is left undecided (ReadingPair::FloatAboveRangeOneInfinity); a strict run stops there; work in no scope withholds",
+    ),
+    row(
         "float-inexact-arithmetic-rounding",
         "follows",
         "nearest-even at every inexact result of one format's +Float, -Float, *Float and /Float, native f32 and f64 arithmetic (builtin/float.rs:566-603); no reading is recorded; operands of two formats are marked float-destination",
@@ -1015,10 +1020,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "requires-predicate-at-bool",
         problem: "can-evaluate-to-true, the default, but silent at an equation's requires (rule.rs internalize_requires) and a claim's (ConditionSlot::First): PredicateReading::Slot reads \\equals(P, true), P a predicate at Bool, as P, and no open point records it there; a rewrite rule's requires records it (rule::RequiresReads, OpenPoint::REQUIRES_PREDICATE_AT_BOOL) (ticket krust-equation-requires-readings)",
-    },
-    BlockedRow {
-        row: "float-literal-above-range",
-        problem: "overflow-to-infinity, a value where the default is rest, silent and in every reading mode: k-rust-domain float.rs parse_f32 and parse_f64 read a decimal above the format's range by str::parse, which gives the infinity of its sign, and no open point records it (ticket krust-float-literal-above-range)",
     },
     // KK-REG release 12: the same, exposed by a row newly shared.
     BlockedRow {
