@@ -28,7 +28,11 @@ test('marking free constructors changes exactly the reported declarations and na
     assert.ok(module)
     const sentence = module.sentences[mark.sentence]
     assert.ok(sentence.tag === 'Symbol' && sentence.name === mark.symbol)
-    sentence.attributes.push({ tag: 'App', name: 'constructor', sorts: [], args: [] })
+    const lacking = (['constructor', 'functional', 'injective'] as const).filter(
+      (name) => !sentence.attributes.some((attribute) => attribute.tag === 'App' && attribute.name === name),
+    )
+    assert.deepEqual(mark.marks, lacking)
+    for (const name of lacking) sentence.attributes.push({ tag: 'App', name, sorts: [], args: [] })
   }
   assert.deepEqual(KoreDefinition.parse(marked.text).toJson(), expected)
 
