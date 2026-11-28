@@ -9788,9 +9788,11 @@ module KORE-NATIVE
   rule fArithQ(Op, X, Y, fq(Z, D, E)) => fArithCls(fClassFq(fq(Z, D, E), precisionFloat(X), exponentBitsFloat(X)), Op, X, Y)
     requires Z =/=Int 0
   rule fArithZero(true, N, M, _, _, _) => hPosZero(N, M)
-  rule fArithZero(false, N, M, Op, X, Y) => fSumZero(fNegZero(X) andBool #if Op ==K fSub #then fPosZero(Y) #else fNegZero(Y) #fi, N, M, Op, X, Y)
-    requires Op ==K fAdd orBool Op ==K fSub
-  rule fArithZero(false, _, _, Op, _, _) => hTicket(ticketFloatUnnamed()) requires Op ==K fMul orBool Op ==K fDiv
+  // One rule per operation, by its constructor (FOp's four), so no two of them overlap.
+  rule fArithZero(false, N, M, fAdd, X, Y) => fSumZero(fNegZero(X) andBool fNegZero(Y), N, M, fAdd, X, Y)
+  rule fArithZero(false, N, M, fSub, X, Y) => fSumZero(fNegZero(X) andBool fPosZero(Y), N, M, fSub, X, Y)
+  rule fArithZero(false, _, _, fMul, _, _) => hTicket(ticketFloatUnnamed())
+  rule fArithZero(false, _, _, fDiv, _, _) => hTicket(ticketFloatUnnamed())
   // An exact zero sum or difference: kk:t143-float-special-operands's point zero-result-sign,
   // decided per case (parameter float-zero-result-sign, measured; policy per-case, picks
   // signed-limits and nan-and-negative-zero). Where both addends are negative zeros (X +Float Y at
