@@ -9191,6 +9191,70 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
+/// `Float2Int` of NaN is the open point float-to-int-non-finite, decided `rest`; the hook is
+/// `total`, so its value there is an integer no reading names. A default-mode run leaves the
+/// application unevaluated, krust's answer, and records it by name as krust's pick
+/// `unspecified` (never as `rest`); a strict run stops there. Moved: the run recorded nothing
+/// and a strict one did not stop (cause: the leaf was returned directly, not through the
+/// open-point route).
+#[test]
+fn krun_records_krusts_pick_unspecified_at_float_to_int_of_nan() {
+    const SOURCE: &str = r#"
+module NONFINITE
+  imports DOMAINS
+  imports FLOAT
+  configuration <k> $PGM:Pgm </k>
+  syntax Pgm ::= "nan"
+  syntax KItem ::= r(Int)
+  syntax Float ::= f(Float) [function, total]
+  rule f(F) => F
+  rule <k> nan => r(Float2Int(f(NaN))) </k>
+endmodule
+"#;
+    let (root, definition) = fixture();
+    fs::write(&definition, SOURCE).unwrap();
+    let input = root.join("nan.nonfinite");
+    fs::write(&input, "nan").unwrap();
+    let run = |extra: &[&str]| {
+        output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args([
+                    "krun",
+                    definition.to_str().unwrap(),
+                    "--main-module",
+                    "NONFINITE",
+                    "--syntax-module",
+                    "NONFINITE",
+                    "--sort",
+                    "Pgm",
+                    input.to_str().unwrap(),
+                    "--io",
+                    "off",
+                ])
+                .args(extra)
+                .stdin(Stdio::null()),
+        )
+    };
+    let (output, readings) = run(&[]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{output:?}");
+    assert!(stdout.contains("LblFloat2Int"), "{stdout}");
+    assert_eq!(
+        readings,
+        ["float-to-int-non-finite=unspecified"],
+        "{stdout}"
+    );
+    let (strict, strict_readings) = run(&["--strict-readings"]);
+    let strict_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&strict.stdout),
+        String::from_utf8_lossy(&strict.stderr)
+    );
+    assert!(strict_text.contains("float-to-int-non-finite"), "{strict_text}");
+    assert!(strict_readings.is_empty(), "{strict_readings:?}");
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// `countAllOccurrences(S, "")` has no value the definition gives (its `domains.md` equations
 /// state `count = 1 + count` for an empty needle): the open points count-empty-needle and, at
 /// `replaceAll(S, "", R)`, replace-empty-needle, both decided `rest` and coupled to

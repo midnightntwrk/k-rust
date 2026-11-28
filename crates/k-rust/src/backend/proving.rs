@@ -1380,6 +1380,10 @@ mod tests {
             ("replaceat-empty-off-range", "letter"),
             ("chrchar-surrogate-number", "no-value"),
             ("replace-empty-needle", "description-past-length"),
+            // krust's answer at a `total` symbol, the value the declaration gives, none named.
+            ("replaceat-empty-off-range", "unspecified"),
+            ("chrchar-surrogate-number", "unspecified"),
+            ("float-to-int-non-finite", "unspecified"),
         ] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.krust_pick(pick), "{parameter} {pick}");
