@@ -380,7 +380,9 @@ pub(crate) fn status(document: &Value) -> u8 {
 /// unreadable.
 #[must_use]
 pub fn record_lines(document: &Value) -> Vec<String> {
-    if document["schema"] != crate::compare::COMPARE_SCHEMA {
+    if document["schema"] != crate::compare::COMPARE_SCHEMA
+        && document["schema"] != crate::compare::fill::FILL_SCHEMA
+    {
         return Vec::new();
     }
     let records = &document["records"];

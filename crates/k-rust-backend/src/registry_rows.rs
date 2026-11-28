@@ -31,8 +31,6 @@ pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
 pub const RADIX_CONVERSION_OFF_DOMAIN: &str = "radix-conversion-off-domain";
 /// `STRING.string2token` of a text that names no element of the sort.
 pub const STRING_TO_TOKEN_NO_ELEMENT: &str = "string-to-token-no-element";
-/// `STRING.chr` at a surrogate code point.
-pub const CHR_SURROGATE: &str = "chr-surrogate";
 /// `BYTES.decodeBytes` of a byte sequence its encoding does not decode.
 pub const DECODE_BYTES_UNDECODABLE: &str = "decode-bytes-undecodable";
 /// `BYTES.string2bytes` of a string holding a code point above 255.
@@ -112,10 +110,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: STRING_TO_TOKEN_NO_ELEMENT,
         point: "String2Token of a text that names no element of the sort",
-    },
-    PendingRow {
-        name: CHR_SURROGATE,
-        point: "chrChar at a surrogate code point U+D800..U+DFFF",
     },
     PendingRow {
         name: DECODE_BYTES_UNDECODABLE,
@@ -818,6 +812,16 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "follows",
         "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
     ),
+    row(
+        "string-surrogate-code-points",
+        "follows",
+        "a String value is a Rust str, UTF-8 text of scalar values (string::read_string), so none holds a surrogate: a \\dv String whose literal escapes a surrogate is rejected as no String (k_rust_kore kore::string read_code_point, invalid Unicode scalar value), as is a K literal (outer::parser, names no Unicode scalar value), and no hook makes one (chrChar at a surrogate's number is left unevaluated, string.rs chr; decodeBytes gives none at a lone surrogate unit, bytes.rs decode_bytes; Bytes2String gives U+0000..U+00FF); no answer rests on a surrogate character, so no reading is recorded",
+    ),
+    row(
+        "chrchar-surrogate-number",
+        "weaker",
+        "builtin::string chr leaves chrChar at 0xD800..0xDFFF unevaluated, Unspecified with its definedness unknown and point None (string.rs:682-702), on every route and in every mode, computing no value and no bottom, rest's answer; but the leaf names no row, so a run records no rest and strict mode does not stop there, and the application is noted as an unsupported hook (as at float-to-int-non-finite; replaceat-empty-off-range is the recorded shape)",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
@@ -859,11 +863,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         STRING_TO_TOKEN_NO_ELEMENT,
         "weaker",
         "an execution takes the evaluator's bottom (Undescribed) and marks it outside-domain naming this row; withheld elsewhere, and on every route at a total symbol",
-    ),
-    row(
-        CHR_SURROGATE,
-        "weaker",
-        "withheld on every route: left unevaluated, Unspecified (string.rs, the surrogate check)",
     ),
     row(
         DECODE_BYTES_UNDECODABLE,
@@ -998,13 +997,15 @@ pub const BLOCKED: &[BlockedRow] = &[
         row: "claim-unmentioned-counter",
         problem: "counter-any, the default, but silent: a claim that does not mention the generated counter gets <generatedCounter> _GenN => ?_GenM, an existential on the right side (k-rust kompile/passes/resolve_fresh_constants.rs:385-395), and no reading is recorded (ticket krust-claim-unmentioned-counter)",
     },
+    // A rewrite rule's requires reads the two rows and records them (rule::RequiresReads,
+    // rewrite::apply requires_reading_answer); the rows stay here for the other slots.
     BlockedRow {
         row: "requires-of-several-values-or",
-        problem: "can-evaluate-to-true, the default, but silent and in every reading mode: a requires the solver finds contingent (ImplicationIndeterminate) is added to the branch's applicability and the rule applies (rewrite/apply.rs:2180-2190, 2244-2247), and no open point records it (ticket krust-requires-of-several-values-or)",
+        problem: "can-evaluate-to-true, the default, but silent at an equation's requires (rule.rs internalize_requires) and a claim's (ConditionSlot::First): PredicateReading::Slot reads \\equals(P, true), P a connective over terms that may denote several values, as P, and no open point records it there; a rewrite rule's requires records it (rule::RequiresReads, OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR) (ticket krust-equation-requires-readings)",
     },
     BlockedRow {
         row: "requires-predicate-at-bool",
-        problem: "can-evaluate-to-true, the default, but silent and in every reading mode: the requires {true #Equals P} is read as the term equality or as P (rule.rs:3912-3926), and where the solver finds it contingent it is added to the branch's applicability and the rule applies (rewrite/apply.rs:2180-2190, 2244-2247), and no open point records it (ticket krust-requires-predicate-at-bool)",
+        problem: "can-evaluate-to-true, the default, but silent at an equation's requires (rule.rs internalize_requires) and a claim's (ConditionSlot::First): PredicateReading::Slot reads \\equals(P, true), P a predicate at Bool, as P, and no open point records it there; a rewrite rule's requires records it (rule::RequiresReads, OpenPoint::REQUIRES_PREDICATE_AT_BOOL) (ticket krust-equation-requires-readings)",
     },
     BlockedRow {
         row: "float-literal-above-range",

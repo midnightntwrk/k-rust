@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c504-floatslice-literal-underflow.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+#   sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+#   axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(L)), L a
+#   \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   L holds 1.0e-50f, of both of kk:t90-float-literal-forms's readings' forms, in binary32 (the suffix
+#   f, domains.md:1484). Its rational value is 10^-50. binary32's least positive datum is 2^-149, about
+#   1.4 * 10^-45, so 10^-50 is below half of it and nearer the value 0 than any other datum of the
+#   format: by t90 (2), the literal sentence's "rounded to the nearest possible value" (1481-1483), its
+#   value is 0. That is no point of out-of-range-literal, which is above the largest value (the
+#   registry row float-literal-above-range: "Below the smallest subnormal the text gives 0"). Which
+#   zero the literal names is kk:t290-float-literal-neg-zero's point, decided written-sign (parameter
+#   float-zero-literal-sign): no sign is written, so it is the positive zero of binary32.
+#   abs at a zero is kk:t143-float-special-operands's point abs-zero, decided abs-positive-zero
+#   (parameter float-abs-zero): binary32's positive zero, written 0.0p24x8. So the end is
+#   {c(0.0p24x8)}.
+#   What this control tells. A reader that answers every magnitude below the least datum as past the
+#   range gives KK-WAVE0-S2-FLOAT-RANGE (mutation float-literal-underflow-range-taken).
+
+[inputs]
+DEF = { "$file" = "c504-floatslice-literal-underflow.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C504-FLOATSLICE-LITERAL-UNDERFLOW"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

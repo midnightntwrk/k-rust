@@ -517,6 +517,54 @@ fn set_variable_answer(
     }))
 }
 
+/// The readings a step through a rule whose `requires` reads the rows of `reads` takes
+/// ([`crate::rule::RequiresReads`]): each row's default, `can-evaluate-to-true` (a `requires`
+/// holds where `true` is among the values it denotes), which is what the condition slot's
+/// reading of `\equals{Bool, S}(P, true)` as "`P` holds" gives.
+fn requires_readings(
+    reads: crate::rule::RequiresReads,
+) -> Vec<crate::open_point::ParameterReading> {
+    use crate::open_point::{CAN_EVALUATE_TO_TRUE, OpenPoint, ParameterReading};
+    let mut readings = Vec::new();
+    if reads.several_values {
+        readings.push(ParameterReading::of(
+            OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR,
+            CAN_EVALUATE_TO_TRUE,
+        ));
+    }
+    if reads.predicate_at_bool {
+        readings.push(ParameterReading::of(
+            OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
+            CAN_EVALUATE_TO_TRUE,
+        ));
+    }
+    readings
+}
+
+/// How an attempt of `rule` answers the registry rows its `requires` reads
+/// ([`crate::rule::RequiresReads`]), asked where what the attempt gives rests on them: where the
+/// rule applies by the condition slot's reading (every right-hand-side alternative it builds,
+/// `apply_rhs_alternative`), or, for an encoding in a position that is not positive, wherever
+/// the matched rule's `requires` is decided (`apply_rule_phases`). `None` where the rule reads
+/// none, or where the attempt takes `can-evaluate-to-true` (default mode, which records it on the
+/// scope and on the paths of what the attempt then gives, `open_point::takes_readings`); the open
+/// point otherwise, at which the attempt stops taking no reading (strict mode, a withholding
+/// scope, no scope, or an Explore scope that does not assign the reading).
+fn requires_reading_answer(rule: &RewriteRule) -> Option<IndeterminateReason> {
+    let readings = requires_readings(rule.computed_attributes.requires_reads);
+    let first = readings.first()?;
+    let point = crate::open_point::OpenPoint {
+        parameter: first.parameter,
+    };
+    if crate::open_point::takes_readings(point, &readings) {
+        return None;
+    }
+    Some(IndeterminateReason::OpenPoint {
+        rule_id: rule.attributes.unique_id.clone(),
+        point,
+    })
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn apply_rule(
     definition: &BackendDefinition,
@@ -1101,6 +1149,14 @@ fn apply_rule_phases(
         &mut match_conditions,
     )?;
     narrowing_sat(context, &match_conditions)?;
+    // A `requires` whose condition slot reads a row in a position that is not positive may hold
+    // under the row's other reading where the slot's reading refutes it, so whatever the attempt
+    // decides of it rests on the row (`crate::rule::RequiresReads::negative`).
+    if context.rule.computed_attributes.requires_reads.negative
+        && let Some(reason) = requires_reading_answer(context.rule)
+    {
+        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(reason)));
+    }
     let (requires, match_knowledge, guard) = requires(
         context,
         fresh_counter,
@@ -2384,6 +2440,14 @@ fn instantiate(
             .collect(),
         RuleRhs::Top => return Err(PhaseExit::Attempt(RuleAttempt::NotApplicable)),
         RuleRhs::Bottom => {
+            // The rule applies here, building no term, by its condition slot's reading, as an
+            // alternative does (`apply_rhs_alternative`): that it applies, and so that the rules
+            // of a later priority group are not tried, rests on `can-evaluate-to-true`.
+            if !rule.computed_attributes.requires_reads.negative
+                && let Some(reason) = requires_reading_answer(rule)
+            {
+                return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(reason)));
+            }
             // A declared `preserves-definedness` claims the result defined where the match and
             // the `requires` hold, and a `#Bottom` right-hand side is defined nowhere: the step
             // applies, so the claim is refuted at this instance. The right-hand side builds no
@@ -2713,6 +2777,16 @@ fn apply_rhs_alternative(
     // held and its result is built (`ComputedRuleAttributes::discharged_by`): a refuted or
     // undecided `requires` builds nothing, and decides none of them.
     crate::coverage::replay(&rule.computed_attributes.discharged_by);
+    // The rule applies here by its condition slot's reading of `\equals{Bool, S}(P, true)` as
+    // "`P` holds", where the written equality may not hold (`crate::rule::RequiresReads`): what
+    // this alternative builds rests on `can-evaluate-to-true`, recorded on its unit's paths, and
+    // a strict run stops here. An encoding in a position that is not positive was answered
+    // before the `requires` was decided (`apply_rule_phases`).
+    if !rule.computed_attributes.requires_reads.negative
+        && let Some(reason) = requires_reading_answer(rule)
+    {
+        return Ok(RhsAlternativeAttempt::Indeterminate(reason));
+    }
     // Where that discharge rested on kk:t491-anywhere-production-value#is-value, so does this
     // construction: a strict run stops here, and the attempt names the parameter
     // (`apply_rule_reporting`); an Explore run that does not assign it needs it; a default run
