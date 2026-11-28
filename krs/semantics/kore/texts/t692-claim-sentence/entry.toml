@@ -1,0 +1,40 @@
+id = "t692-claim-sentence"
+kind = "text"
+family = "validity"
+subject = "The claim sentence of a KORE module, claim{S1, ...} P [attributes]: whether the text gives it a meaning, whether it is a sentence of the theory the way an axiom is, and what the validity conditions say of it."
+
+[text]
+declaration = { source = "kore-syntax", locator = "haskell-backend/docs/kore-syntax.md:276-277 (K 7.1.337)", quote = '<sentence-claim> ::= "claim" "{" <sort-variables> "}" <pattern> "[" <attributes> "]"' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text column is settled on the form of a claim and on the validity conditions that reach it, and records that it states no meaning for it (no readings are named: nothing in the text carries one).
+(1) Stated. A claim is a sentence of the form claim{sort-variables} pattern [attributes], the same form as an axiom (kore-syntax.md:273-277), a sentence inside a module (kore-syntax.md:241-253). The condition on sentences (kore-syntax.md:303-305) holds of it as of any sentence: its sort variables are distinct and every sort variable it uses is in the list. Its pattern is a pattern, so the conditions on patterns (kore-syntax.md:323-331) hold of it.
+(2) Not stated. No sentence of kore-syntax.md says what a claim means: not whether it is an axiom of the theory, whether it is a statement to be proved from the theory, whether it is an obligation of the definition, or whether it adds nothing to the theory. The sentence on attributes says that all semantic information contained in attributes should correspond to axioms declared explicitly (kore-syntax.md:225-226), and the attributes of a claim are hints of the same kind (which of them a claim carries, the text does not say). The text-column entries about claims (kk:t230's registry rows) are of K claims, not of the KORE sentence; this entry did not read K's manual or tutorial on claims for a sentence that states the KORE claim's meaning, so it records kore-syntax.md's silence only, and a reviewer should read those texts before the point is closed.
+(3) What follows for the theory a text defines. The entry does not decide whether a claim is in the theory: a run of the written KORE that rewrites by a theory's axioms does not meet a claim unless some sentence says it does, and none does. A statement that the claim is out of the theory, or in it, would be a reading, and the text carries neither.'''
+reason = '''(1) The grammar and the validity conditions are the whole of what the text says of a claim (kore-syntax.md:253, 276-277, 303-305, 323-331). They name claim among the sentences and give its form, which is an axiom's.
+(2) That the text gives an axiom's form to a claim does not say it has an axiom's meaning: nothing in the text equates them, and the one place that speaks of meaning in KORE sentences, the attributes sentence, is about attributes. A meaning for a claim would be a reading with no sentence behind it.
+(3) The same text states that a valid definition is one that conforms to the grammar and the conditions (kore-syntax.md:301): a text with a claim is valid by them, with no condition on what the claim says.
+(4) The entry is recorded so that the claim row of the grammar has a ruling on what is stated, and an open point on what is not.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:276-277 (K 7.1.337)"
+quote = '''<sentence-claim> ::= "claim" "{" <sort-variables> "}" <pattern> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:273-274 (K 7.1.337)"
+quote = '''<sentence-axiom> ::= "axiom" "{" <sort-variables> "}" <pattern> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301-305 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions: 1. In any sentence, a. every sort variable used in the sentence appears in the sort variable list; b. the sort variable list contains only distinct sort variable names (without duplicates)."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
