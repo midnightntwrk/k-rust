@@ -415,13 +415,33 @@ fn names_overload_row(reason: &IndeterminateReason) -> bool {
 }
 
 /// Whether `leaves` is the one leaf `term`, an `Indeterminate` halt naming
-/// overload-uncovered-arguments, with no reading recorded.
+/// overload-uncovered-arguments, with no reading recorded, as a strict run's leaf is
+/// ([`default_open_at_overload_row`] for a default run's).
 fn open_at_overload_row(leaves: &[ExecutionLeaf], term: &k_rust_backend::term::Term) -> bool {
+    open_at_overload_row_reading(leaves, term, &[])
+}
+
+/// [`open_at_overload_row`] for a default run over a definition of the overload family: its
+/// constructors overload constructors, so its load records
+/// overload-covered-arguments#overload-equal ([`COVERED_OVERLOAD_EQUAL`]), which every default
+/// run over it lists, open leaves included.
+fn default_open_at_overload_row(
+    leaves: &[ExecutionLeaf],
+    term: &k_rust_backend::term::Term,
+) -> bool {
+    open_at_overload_row_reading(leaves, term, &[COVERED_OVERLOAD_EQUAL])
+}
+
+fn open_at_overload_row_reading(
+    leaves: &[ExecutionLeaf],
+    term: &k_rust_backend::term::Term,
+    readings: &[ParameterReading],
+) -> bool {
     matches!(
         leaves,
         [leaf] if leaf.pattern.term == *term
             && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason) if names_overload_row(reason))
-            && leaf.readings().is_empty()
+            && leaf.readings() == readings
     )
 }
 
@@ -432,7 +452,10 @@ fn open_at_overload_row(leaves: &[ExecutionLeaf], term: &k_rust_backend::term::T
 /// arguments `(c(), one())`, which no more specific production covers: overload-equal's
 /// distinctness. With `m(Int, Int)` the family is closed under meets, so a default run takes
 /// overload-equal and refutes the rule: `r(c(), one())` is stuck, recording the reading; a strict
-/// run stops at the point, taking none. Without it the policy picks overload-equal-covered-only,
+/// run stops at the point, taking none. (Every default run over the family also lists
+/// overload-covered-arguments#overload-equal, which its load records, its constructors
+/// overloading constructors: `BackendDefinition::load_readings`.) Without it the policy picks
+/// overload-equal-covered-only,
 /// which states nothing there: the rule's match neither refutes nor matches and names the point
 /// in both modes, taking no reading. (The run itself is not asserted there: `l` and `r` are then
 /// free constructors, which readers of constructor freeness outside the matcher and the unifier
@@ -464,7 +487,7 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
             refuted.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [OVERLOAD_EQUAL]
+                && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
         ),
         "{refuted:#?}"
     );
@@ -578,13 +601,14 @@ fn an_overload_family_refutation_follows_the_family_closure() {
 /// the run records overload-equal or names the point either. In the closed family the run does
 /// take the reading, elsewhere: simplifying the subject's `r(c(), one())` tries `r`'s overload
 /// equation over `m`, `r(inj(X), Y) = m(X, Y)`, which does not apply there only by `r`'s
-/// distinctness at the uncovered arguments `(c(), one())`. A default run records overload-equal
-/// for that; a strict one stops there, at the subject.
+/// distinctness at the uncovered arguments `(c(), one())` (site (i)). A default run records
+/// overload-equal for that, beside overload-covered-arguments#overload-equal, which its load
+/// records; a strict one stops there, at the subject.
 /// Contrast: in the same text the rule `go(l(X, E)) => done()` at `go(r(c(), one()))`, where
 /// the clash refutes the rule, still takes the reading in the closed family
 /// ([`a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`]).
 #[test]
-fn an_overload_separation_under_an_instance_of_a_non_free_head_takes_no_reading() {
+fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simplifier_does() {
     const WRAPPED: &str = r#"
   symbol hold{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
   symbol k{}(SortExp{}) : SortExp{} [functional{}(), injective{}()]
@@ -627,7 +651,10 @@ fn an_overload_separation_under_an_instance_of_a_non_free_head_takes_no_reading(
     let held = internal_term(&closed, HELD);
     let leaves = run(&closed, HELD, ReadingMode::Default);
     assert!(
-        !leaves.is_empty() && leaves.iter().all(|leaf| leaf.readings() == [OVERLOAD_EQUAL]),
+        !leaves.is_empty()
+            && leaves
+                .iter()
+                .all(|leaf| leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]),
         "{leaves:#?}"
     );
     let strict = run(&closed, HELD, ReadingMode::Strict);
@@ -640,7 +667,7 @@ fn an_overload_separation_under_an_instance_of_a_non_free_head_takes_no_reading(
             refuted.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [OVERLOAD_EQUAL]
+                && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
         ),
         "{refuted:#?}"
     );
@@ -699,13 +726,13 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     const UNCOVERED: &str = "go{}(r{}(c{}(), one{}()))";
     let open = overload_family_text(false);
     let subject = internal_term(&open, UNCOVERED);
-    for mode in [ReadingMode::Default, ReadingMode::Strict] {
-        let leaves = run(&open, UNCOVERED, mode);
-        assert!(
-            open_at_overload_row(&leaves, &subject),
-            "{mode:?}: {leaves:#?}"
-        );
-    }
+    let leaves = run(&open, UNCOVERED, ReadingMode::Default);
+    assert!(
+        default_open_at_overload_row(&leaves, &subject),
+        "{leaves:#?}"
+    );
+    let leaves = run(&open, UNCOVERED, ReadingMode::Strict);
+    assert!(open_at_overload_row(&leaves, &subject), "{leaves:#?}");
 }
 
 /// kk:t332-ovl-fun-lhs-int's shape: the constructor `dblExp(Exp)` overloading the function

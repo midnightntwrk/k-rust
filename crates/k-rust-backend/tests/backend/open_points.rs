@@ -895,10 +895,6 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
     assert_eq!(
         blocked,
         [
-            // Read at most separating sites, not yet at three (the matcher's same-symbol
-            // decomposition, the overload sort lowering, the instance-normal scan's root test);
-            // branch krust-blocked-overload.
-            "overload-uncovered-arguments",
             // Recorded nowhere on main; ticket krust-ctor-value-count-load-reading.
             "constructor-term-value-count",
             // Recorded nowhere on main, found by the follows audit; the first two share ticket
@@ -919,10 +915,6 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "k-sequence-freeness",
             // Ticket krust-hookless-dv-reading.
             "hookless-token-beyond-regex",
-            // Ticket krust-overload-resolve; the last row's default is rest.
-            "overload-covered-arguments",
-            "constructor-overloading-function",
-            "overloading-constructor-in-left-side",
             // Ticket krust-bytes-pad-fewest.
             "bytes-pad-added-length",
             // Recorded nowhere on main, exposed by KK-REG releases 6, 7 and 8; each its own

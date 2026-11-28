@@ -1843,9 +1843,7 @@ impl<'a> Matcher<'a> {
         // A success compared lifted terms through overload equations at covered arguments,
         // which `distinct` denies of a constructor production (kk:t197-overload-ctor,
         // kk:t330-ovl-fun-ctor): it stands only where their reading `overload-equal` is taken.
-        if self.indeterminate.is_empty()
-            && !crate::open_point::takes_overload_equations(&self.overload_lifts)
-        {
+        if self.indeterminate.is_empty() && !self.takes_overload_equations(&self.overload_lifts) {
             return tentative();
         }
         if self.indeterminate.is_empty() {
@@ -2658,7 +2656,7 @@ impl<'a> Matcher<'a> {
                 .filter_map(|(name, _)| definition.symbols().get(name))
                 .filter_map(|lesser| crate::open_point::covered_overload_point(symbol, lesser))
                 .collect::<Vec<_>>();
-            if !crate::open_point::takes_overload_equations(&covered) {
+            if !self.takes_overload_equations(&covered) {
                 return OverloadLowering::Indeterminate;
             }
             return OverloadLowering::Lowered(first.clone());
@@ -2702,10 +2700,21 @@ impl<'a> Matcher<'a> {
             Some(meet_closed) => crate::open_point::separates_overload_family(meet_closed),
             None if !self.overloads_function(term) => true,
             None if self.tentative_arguments => false,
-            None => crate::open_point::takes_overload_equations(&[
+            None => self.takes_overload_equations(&[
                 crate::open_point::OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION,
             ]),
         }
+    }
+
+    /// [`crate::open_point::takes_overload_equations`] over this matcher's definition: outside
+    /// a run's own scope it answers by a reading the definition's load records
+    /// ([`crate::definition::BackendDefinition::load_readings`]).
+    fn takes_overload_equations(&self, points: &[crate::open_point::OpenPoint]) -> bool {
+        crate::open_point::takes_overload_equations(
+            points,
+            self.definition
+                .map_or(&[], |definition| definition.load_readings()),
+        )
     }
 
     /// Lift a pair of distinct heads of one overload family to their least common production.
@@ -2845,7 +2854,7 @@ impl<'a> Matcher<'a> {
         if pattern_side {
             crate::open_point::separates_overloading_constructor_pattern()
         } else {
-            crate::open_point::takes_overload_equations(&[
+            self.takes_overload_equations(&[
                 crate::open_point::OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION,
             ])
         }

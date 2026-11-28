@@ -1391,10 +1391,26 @@ pub struct DischargeCounts {
 ///
 /// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
 /// and no run stops at it.
+///
+/// Last, `kk:t197-overload-ctor#overload-equal` (`open_point::OVERLOAD_COVERED_EQUAL`, the
+/// registry's decided default of `overload-covered-arguments`) where some constructor production
+/// overloads a lesser constructor production in `overloads`, neither declared a function
+/// (`open_point::covered_overload_point`): lifting a term to a greater production of such a
+/// family, or lowering one to a lesser constructor, through the overload equation is that
+/// reading, and the load's verdicts and a client's analyses outside a run
+/// (`BackendDefinition::data_heads`) take it there (`open_point::takes_overload_equations`).
+/// It is listed at every such definition, whether or not any verdict of the load in fact rests on
+/// it: telling those apart would take a second full critical-pair check without the reading at
+/// every load. An over-listed decided reading is sound; it says the answers hold under it. A run's
+/// own scope asks the reading at each lift and lowering as at any other point, so a strict run
+/// stops there and a default run records it there too. This is interim (orchestrator ruling a8,
+/// 2026-11-28); ticket krust-load-claims-carry-readings replaces it with readings carried by
+/// each load claim and asked again in the run's scope.
 fn load_readings(
     value_productions: &BTreeSet<Name>,
     totals: &BTreeSet<Name>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
+    overloads: &OverloadGraph,
 ) -> Vec<crate::open_point::ParameterReading> {
     let owes_definedness = |name: &Name| {
         symbols
@@ -1416,6 +1432,20 @@ fn load_readings(
             && !symbol.attributes.exactly_one_value()
     }) {
         readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
+    }
+    let covered_constructor_overload = overloads.greater_than.iter().any(|(greater, lessers)| {
+        symbols.get(greater).is_some_and(|greater| {
+            lessers
+                .iter()
+                .filter_map(|lesser| symbols.get(lesser))
+                .any(|lesser| {
+                    crate::open_point::covered_overload_point(greater, lesser)
+                        == Some(crate::open_point::OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
+                })
+        })
+    });
+    if covered_constructor_overload {
+        readings.push(crate::open_point::OVERLOAD_COVERED_EQUAL);
     }
     readings.sort();
     readings
@@ -3833,6 +3863,7 @@ impl BackendDefinition {
             &value_productions,
             &declared_with(KoreAttribute::Total),
             &symbols,
+            &overloads,
         );
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
@@ -4167,6 +4198,17 @@ impl BackendDefinition {
     /// a functional axiom, which is a translation mutant of kompile's (KK-ANYWHERE-VALUE), not
     /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text
     /// and is recorded nowhere.
+    ///
+    /// And `overload-equal` of `overload-covered-arguments` (kk:t197-overload-ctor#overload-equal,
+    /// the row's decided default), recorded at every definition where a constructor production
+    /// overloads a constructor production (`load_readings`): the load's critical-pair check and
+    /// a client's [`Self::data_heads`] lift and lower through those overload equations under it
+    /// (`open_point::takes_overload_equations`). It is listed whether or not a verdict in fact
+    /// rests on it; an over-listed decided reading is sound. A strict run takes it nowhere and
+    /// stops at each lift or lowering of its own steps that rests on it; a verdict of the load
+    /// that rested on it (a value claim it admitted) is not yet marked, and is read by a strict
+    /// run as by any other until ticket krust-load-claims-carry-readings carries readings on
+    /// each load claim.
     pub fn load_readings(&self) -> &[crate::open_point::ParameterReading] {
         &self.load_readings
     }
