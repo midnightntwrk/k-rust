@@ -1120,7 +1120,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// Every hook k-rust 501f18b9's builtin dispatch evaluates: each hook literal written before a
 /// match arm's `=>` or `|` in k-rust-backend `src/builtin.rs` and `src/builtin/**/*.rs`, and
 /// (hook-modules HM-13) each name its default hook table serves, `hook_table::default_table_names`.
-const K_RUST_EVALUATED_HOOKS: [&str; 196] = [
+const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1163,6 +1163,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 196] = [
     "FLOAT.max",
     "FLOAT.maxValue",
     "FLOAT.min",
+    "FLOAT.minValue",
     "FLOAT.mul",
     "FLOAT.neg",
     "FLOAT.precision",

@@ -505,6 +505,7 @@ import KcoreSpec.TieInstArity
 import KcoreSpec.InertEvBool
 import KcoreSpec.DetachedBHooks
 import KcoreSpec.NameCodesReg
+import KcoreSpec.GenEqsNodirChecks
 import KcoreSpec.TieTotals
 import KcoreSpec.FallbackGuard
 import KcoreSpec.SpecTransfer
