@@ -778,6 +778,21 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "weaker",
         "BYTES.getMInt, BYTES.updateMInt, BYTES.substrMInt, BYTES.replaceAtMInt, BYTES.padLeftMInt and BYTES.padRightMInt have no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no MInt argument is read as any integer (ticket krust-bytes-mint-hooks)",
     ),
+    row(
+        "decodebytes-ill-formed-input",
+        "weaker",
+        "builtin::bytes decode_bytes gives an undescribed bottom at whole code units its encoding does not decode (std::str::from_utf8, String::from_utf16, char::from_u32; bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+    ),
+    row(
+        "decodebytes-partial-code-unit",
+        "weaker",
+        "builtin::bytes decode_utf16 and decode_utf32 give none at a nonempty remainder (bytes.rs:675-713), and decode_bytes makes that an undecodable bottom (bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+    ),
+    row(
+        "encodebytes-surrogate",
+        "follows",
+        "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
