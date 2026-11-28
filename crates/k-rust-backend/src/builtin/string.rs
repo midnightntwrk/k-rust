@@ -625,6 +625,9 @@ const BOUND_AT_OR_BEFORE: &str = "bound-at-or-before";
 /// search-at-length's krust pick (a mutant id of its text column): `""` occurs at the length,
 /// so `findString(S, "", n) = n` and `rfindString(S, "", I) = n` at `I >= n`.
 const OCCURS_AT_LENGTH: &str = "occurs-at-length";
+/// string-code-point-above-255's krust pick (the mutant id of its text, haskell and krust
+/// columns): a String is a sequence of code points, and a hook answers on them.
+const CODE_POINTS: &str = "code-points";
 
 /// The application at `point`, whose parameter is decided `rest`, beside the parameters of
 /// `also`, whose readings the outcome rests on as well (`at` the argument holding the point). A
@@ -811,34 +814,34 @@ fn byte_search(
 /// row's mutant `utf8-bytes` ([`byte_spelling`]). Where it does not rest, the answer is the
 /// same in both senses and nothing is read. Where it does (`at` the argument holding the
 /// point):
-/// - a default-mode run takes krust's own value, the code-point answer (the row's krust column,
-///   mutant `code-points`). It is not recorded yet: a row decided `rest` admits no reading but
-///   `rest`, and recording krust's own pick by its column's mutant id is
-///   `Parameter::krust_pick`'s (branch krust-rest-rows-krust-picks), which replaces this branch
-///   with a recorded `code-points`. The point still counts as answered
-///   (`open_point::holds_in_every_reading` is called for that count alone), so that no cache
-///   keeps the value and serves it to a strict run or to work outside one;
+/// - a default-mode run takes krust's own pick, the code-point answer (the row's krust column,
+///   mutant `code-points`, [`CODE_POINTS`]), records it by that name, never as `rest`, and
+///   gives it (`crate::open_point::chosen_or_picked`; the pick is no registry decision);
 /// - a strict run stops there, and work that must hold in every reading (no scope, a
 ///   withholding one) leaves the application unevaluated, as at any `rest`
-///   (`super::at_open_point`); an Explore run takes the assigned `rest`, computing no value, or
-///   stops where the parameter is unassigned.
+///   (`super::at_open_point`); an Explore run takes the assigned `rest`, computing no value and
+///   recording `rest`, or stops where the parameter is unassigned.
 fn above_255(
     rests: bool,
     at: &Term,
     answer: impl FnOnce() -> HookResult<BuiltinResult>,
 ) -> HookResult<BuiltinResult> {
-    use crate::open_point::{OpenPoint, REST, ReadingMode, chosen_reading, current};
+    use crate::open_point::{OpenPoint, REST, chosen_or_picked, is_krust_pick};
     if !rests {
         return answer();
     }
-    if current() == Some(ReadingMode::Default) {
-        crate::open_point::holds_in_every_reading();
-        return answer();
-    }
     let point = OpenPoint::STRING_CODE_POINT_ABOVE_255;
-    let reading = chosen_reading(point, false);
-    super::at_open_point(point, &[reading], at, || {
-        (reading? == REST).then_some(Stated::Nothing)
+    let reading = chosen_or_picked(point, false, CODE_POINTS);
+    // Only krust's pick computes the code-point answer; every caller's `answer` is a value
+    // already computed, so taking it first reads no other point.
+    let picked = if is_krust_pick(point, reading) {
+        Some(answer()?)
+    } else {
+        None
+    };
+    super::at_open_point(point, &[reading], at, || match reading? {
+        REST => Some(Stated::Nothing),
+        _ => picked.map(Stated::Answer),
     })
 }
 
@@ -1206,7 +1209,7 @@ mod tests {
     }
 
     /// [`evaluate`] in a default-mode run's scope, which takes krust's code-point answer where
-    /// it rests on string-code-point-above-255 (unrecorded until `Parameter::krust_pick` lands),
+    /// it rests on string-code-point-above-255 and records it as krust's pick `code-points`,
     /// and records nothing else.
     fn evaluate_by_default(hook: &str, arguments: Vec<Term>) -> BuiltinResult {
         let (result, readings) = crate::builtin::open_point_scopes::in_mode(
@@ -1214,7 +1217,14 @@ mod tests {
             || super::evaluate(hook, &arguments, declared(None)),
         )
         .expect("a default-mode run does not stop");
-        assert_eq!(readings, Vec::new(), "{hook} {arguments:?}");
+        let picked = crate::open_point::ParameterReading::of(
+            crate::open_point::OpenPoint::STRING_CODE_POINT_ABOVE_255,
+            CODE_POINTS,
+        );
+        assert!(
+            readings.iter().all(|reading| *reading == picked),
+            "{hook} {arguments:?}: {readings:?}"
+        );
         result
     }
 
@@ -1486,8 +1496,9 @@ mod tests {
     /// measured values: lengths 2 and 4, `substrString` [196], `findString` 3, `==String` true at
     /// `"\xc4\x80"`), a strict run stops at the row, work outside a run's scope leaves the
     /// application unevaluated, and a default-mode run gives the code-point answer, krust's own
-    /// pick, with no reading recorded. That last pin moves when `Parameter::krust_pick` lands
-    /// (branch krust-rest-rows-krust-picks): the run then records `code-points`.
+    /// pick, and records it by name, `code-points`, not `rest`. Moved: the default-mode run
+    /// recorded nothing here before krust's picks at the rows decided `rest` were recordable
+    /// (`Parameter::krust_pick`).
     #[test]
     fn an_answer_that_turns_on_a_code_point_above_255_rests_on_the_row() {
         use crate::builtin::open_point_scopes::in_mode;
@@ -1551,7 +1562,10 @@ mod tests {
             let evaluation = || super::evaluate(hook, &arguments, declared(None));
             assert_eq!(
                 in_mode(ReadingMode::Default, evaluation),
-                Ok((expected, Vec::new())),
+                Ok((
+                    expected,
+                    vec![crate::open_point::ParameterReading::of(point, CODE_POINTS)]
+                )),
                 "{hook} {arguments:?}: default"
             );
             assert_eq!(

@@ -1132,8 +1132,9 @@ fn an_empty_range_inside_a_string_is_the_point_substr_empty_range_inside() {
 /// kk:t713-string-code-point-above-255, decided `rest`: `findString("aĀb", "b", 0)` is 2
 /// by code points and 3 under the mutant `utf8-bytes`, `ordChar("Ā")` 256 and no value,
 /// `chrChar(256)` the string of U+0100 and no value. A strict run stops before the step at the
-/// row; a default-mode run gives krust's own pick, the code-point answer, with no reading
-/// recorded (moves to a recorded `code-points` when `Parameter::krust_pick` lands). The runs
+/// row; a default-mode run gives krust's own pick, the code-point answer, and records it by
+/// name, `code-points` (moved: it recorded nothing before krust's picks at the rows decided
+/// `rest` were recordable, `Parameter::krust_pick`). The runs
 /// alternate on one thread and one definition, so no result a default run computed is served to
 /// the strict run that follows it.
 #[test]
@@ -1163,12 +1164,90 @@ fn an_answer_on_code_points_above_255_stops_strict_and_is_krusts_pick_by_default
         ] {
             let expected = match mode {
                 ReadingMode::Strict => (start.clone(), vec![], Some(point)),
-                _ => (end.clone(), vec![], None),
+                _ => (end.clone(), vec![(point.parameter, "code-points")], None),
             };
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
                 [expected],
                 "{application}: {mode:?}"
+            );
+        }
+    }
+}
+
+/// krust's pick at string-code-point-above-255, at one site, `lengthString("aĀb")`: 3 by code
+/// points, 4 under the mutant `utf8-bytes`. A default-mode run takes the code-point answer and
+/// records it by name, `code-points`, never `rest`, inside the run's reading scope: at a step
+/// (`go()`) and in the simplification of the starting state (`init()`, whose one equation gives
+/// `doneI(lengthString("aĀb"))`). A strict run stops at the row from either start. Work outside
+/// a run, which must hold in every reading, takes no pick: the application stays unevaluated.
+/// Below U+0100 (`"a\xffb"`, one byte per code point in both senses) nothing is read: 3 in every
+/// mode, recording nothing.
+#[test]
+fn a_length_above_255_records_krusts_pick_code_points_by_default() {
+    let point = OpenPoint::STRING_CODE_POINT_ABOVE_255;
+    assert!(point.parameter().krust_pick("code-points"));
+    assert!(!point.parameter().krust_pick("rest"));
+    const LENGTH: &str = r#"
+  hooked-symbol lengthString{}(SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.length")]
+"#;
+    let init = |application: &str| {
+        format!(
+            r#"symbol init{{}}() : SortC{{}} [function{{}}()]
+  axiom{{R}} \implies{{R}}(\and{{R}}(\top{{R}}(), \top{{R}}()),
+    \equals{{SortC{{}}, R}}(init{{}}(), \and{{SortC{{}}}}(doneI{{}}({application}), \top{{SortC{{}}}}())))
+    [label{{}}("init")]"#
+        )
+    };
+    let wide = format!("lengthString{{}}({})", text("a\\u0100b"));
+    let above = definition(&format!(
+        "{STRINGS}\n{LENGTH}\n{}\n{}",
+        init(&wide),
+        go("go{}()", "doneI", &wide)
+    ));
+    let printed = |source: &str| format!("{:?}", internal_term(&above, source));
+    let end = printed(&format!("doneI{{}}({})", int(3)));
+    for start in ["go{}()", "init{}()"] {
+        assert_eq!(
+            leaves(&execution(&above, start, ReadingMode::Default)),
+            [(end.clone(), vec![(point.parameter, "code-points")], None)],
+            "{start}: default"
+        );
+        // `lengthString` is `total`: the stop comes when the step's result is simplified.
+        let strict = strict_leaves(&execution(&above, start, ReadingMode::Strict));
+        assert!(
+            strict.len() == 1 && strict[0].1.is_empty() && strict[0].2 == Some(point),
+            "{start}: strict: {strict:?}"
+        );
+    }
+    let outside = crate::support::unstopped::simplify(
+        &above,
+        &internal_term(&above, &wide),
+        k_rust_backend::simplify::SimplificationOptions::default(),
+    )
+    .expect("simplification outside a run");
+    assert_eq!(
+        format!("{:?}", outside.term),
+        printed(&wide),
+        "outside a run: unevaluated"
+    );
+    let narrow = format!("lengthString{{}}({})", text("a\\xffb"));
+    let below = definition(&format!(
+        "{STRINGS}\n{LENGTH}\n{}\n{}",
+        init(&narrow),
+        go("go{}()", "doneI", &narrow)
+    ));
+    let end = format!(
+        "{:?}",
+        internal_term(&below, &format!("doneI{{}}({})", int(3)))
+    );
+    for start in ["go{}()", "init{}()"] {
+        for mode in MODES {
+            assert_eq!(
+                leaves(&execution(&below, start, mode)),
+                [(end.clone(), vec![], None)],
+                "{start}: {mode:?}: below U+0100"
             );
         }
     }

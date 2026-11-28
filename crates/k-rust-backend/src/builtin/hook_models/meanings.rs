@@ -336,6 +336,15 @@ fn evaluated(definition: &BackendDefinition, term: &Term) -> Result<Option<Term>
 /// A tuple where the builtin takes no step (`Unspecified`, a result beyond a size bound) has no
 /// peak to cover.
 fn failures(definition: &BackendDefinition, hook: &str) -> (usize, Vec<String>) {
+    failures_where(definition, hook, |_| true)
+}
+
+/// [`failures`] on the tuples `judged` keeps.
+fn failures_where(
+    definition: &BackendDefinition,
+    hook: &str,
+    judged: impl Fn(&[Val]) -> bool,
+) -> (usize, Vec<String>) {
     let rules = written(definition, hook);
     let mut tuples = vec![Vec::<Val>::new()];
     for choices in domains(hook) {
@@ -351,7 +360,7 @@ fn failures(definition: &BackendDefinition, hook: &str) -> (usize, Vec<String>) 
             .collect();
     }
     let (mut checked, mut failures) = (0, Vec::new());
-    for tuple in tuples {
+    for tuple in tuples.into_iter().filter(|tuple| judged(tuple)) {
         let kore = tuple.iter().map(Val::kore).collect::<Vec<_>>();
         let subject = term(definition, &application(definition, hook, &kore));
         let expected = match evaluate_in_definition(&subject, definition) {
@@ -471,11 +480,18 @@ meaning_test!(the_meaning_of_string_ge_is_the_order, "STRING.ge");
 /// `substrString` and `lengthString` meets string-code-point-above-255 at a haystack holding a
 /// code point above U+00FF (`"日a日"`) even where the builtin's own answer is the same in both
 /// senses; the meanings are equations of the code-point sense, krust's pick there, which a
-/// default-mode run takes (unrecorded until `Parameter::krust_pick` lands) and work outside a
-/// run withholds.
+/// default-mode run takes and records as `code-points`, and work outside a run withholds.
+///
+/// The empty needle (the second argument `""`) is not judged: there `countAllOccurrences` and
+/// `replaceAll` are the rows count-empty-needle and replace-empty-needle, decided `rest`, where
+/// the written equations give no value (`count = 1 + count`), and a default-mode run's value is
+/// krust's own pick, no consequence of the meaning. Outside a run (`meaning_test!`) the builtin
+/// takes no step there, so the same tuples are skipped there too.
 fn failures_by_default(definition: &BackendDefinition, hook: &str) -> (usize, Vec<String>) {
     let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
-    failures(definition, hook)
+    failures_where(definition, hook, |tuple| {
+        !matches!(tuple.get(1), Some(Val::Str(needle)) if needle.is_empty())
+    })
 }
 
 /// Moved: outside a run's scope (cause: KCore's row string-code-point-above-255, decided rest,
