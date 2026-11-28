@@ -18,10 +18,14 @@
 //       wrapRewriteSidesNative, as reference-k-direct.mts step 0 argues: neither changes a model).
 //   0b. The prelude's SortK, SortKItem, inj (sortInjection{}()) and inj's simplification axiom
 //       written before the module's first sentence (addKPreludeNative): new names, and the axiom is
-//       a claim (kk:t217-simp-ens), so every model of the text extends to one of the result. The
-//       binding refuses a text that is not one module or already declares inj, kseq, dotk, SortK or
-//       SortKItem; that is could-not-apply with the binding's reason. Every sentence moves four
-//       places later, so the stated-fact positions of 0c are read from the text after this step.
+//       a claim (kk:t217-simp-ens), so every model of the text extends to one of the result. A
+//       case's own declaration of SortK, SortKItem, inj, kseq or dotk, or its own inj axiom, that is
+//       identical to the prelude's single one is reused, not written again (`applied` lists it as
+//       `kind: "reused"` after the written ones; nothing left to write, the text is unchanged). The
+//       binding refuses a text that is not one module or declares one of those names otherwise
+//       than the prelude does; that is could-not-apply, adapter-refused, with the binding's reason.
+//       Every sentence moves as many places later as the prelude wrote sentences, so the
+//       stated-fact positions of 0c are read from the text after this step.
 //   0c. The skip attribute. Each axiom of the text that holds no \rewrites and that the binding's
 //       stated-fact reader recognises as a stated fact (statedFactAxiomsNative: `fact` not null,
 //       its form one-value, apart or one-way) gets non-executable{}() appended to its attribute
@@ -40,11 +44,12 @@
 //   at every argument. Its answers therefore hold under that hypothesis, named here: EVERY
 //   NON-FUNCTION SYMBOL IS A FREE CONSTRUCTOR. Where a text states those facts, the hypothesis
 //   agrees with the text; where a text leaves them unstated, a split between this leg and the
-//   others is read as the hypothesis, not as a defect of kore.k. The protocol carries a hypothesis
-//   only as a catalogue reading id (`kk:<entry>#<reading>`, kink-flow compare/protocol.rs
-//   read_readings), and no catalogue entry has a reading that states this one, so HYPOTHESIS below
-//   is empty until the catalogue names it; every answer from step 0c on lists it, and the count of
-//   skipped axioms is the metric `llvm-stated-facts-skipped`.
+//   others is read as the hypothesis, not as a defect of kore.k. It is the decided hypothesis of
+//   every answer this leg gives, so every answer but `unavailable` lists it as
+//   `assumes: ["free-constructors"]` (ASSUMES; the name agreed with kink, whose protocol carries
+//   `assumes` beside the catalogue reading ids of `readings`). No catalogue reading states it, so
+//   HYPOTHESIS, the readings it would add, stays empty. The count of skipped axioms is the metric
+//   `llvm-stated-facts-skipped`.
 //
 // The run:
 //   1. PGM is read by the binding and against DEF's MODULE (could-not-apply where it does not read).
@@ -55,9 +60,9 @@
 //      read as acceptance (kink's bisection: matching exits 0 on texts codegen then refuses).
 //      A codegen that fails with one of the signatures CODEGEN_REFUSALS names (each observed in the
 //      bisection: an uncaught C++ exception, an abort, a segmentation fault of the compiler on the
-//      text it was given, deterministic in the text) is could-not-apply, `llvm-codegen-refused:
-//      <its log, scrubbed>`, where the matching step exited 0 and the log names no std::bad_alloc
-//      (codegenRefused). Any other failure gives no answer (exit 1).
+//      text it was given, deterministic in the text) is could-not-apply, `backend-refused:
+//      llvm-kompile: <its log, scrubbed>`, where the matching step exited 0 and the log names no
+//      std::bad_alloc (codegenRefused). Any other failure gives no answer (exit 1).
 //   3. The run: the interpreter on the start (PGM as the binding prints it) at depth -1, which the
 //      search reads as no bound (llvm-backend runtime/util/search.cpp take_search_steps: a finite
 //      depth counts states taken from the queue and drops the queue silently where it reaches 0,
@@ -65,22 +70,33 @@
 //      file holds exactly one pattern (runtime/util/ConfigurationPrinter.cpp print_configurations:
 //      `\or{SortGeneratedTopCell{}}(..)` of the finals, `\bottom{SortGeneratedTopCell{}}()` for none),
 //      so nothing is cut from it. A run that does not end is kink's time_ms (LIFETIME_S here kills
-//      the process), never an answer.
-//   4. The end, read by the binding (normalizeLlvmEndNative over the text run): the finals it
-//      denotes, each once, each Float domain value in its canonical text; then finals-answer.mts
+//      the process), never an answer. An interpreter that dies with the C++ runtime's report of an
+//      uncaught exception that is no std::bad_alloc (runCrashed) is could-not-apply,
+//      `backend-internal-error: <its exit and log>`; a death that leaves only an exit status gives
+//      no answer (exit 1).
+//   4. The end, read by the binding (normalizeLlvmEndKoreSpellingNative over the text run; a8's
+//      ruling (d)): the finals it denotes, each once, each Float domain value at a FLOAT.Float-
+//      hooked sort written in kore.k's spelling of its value, a NaN or an infinity kept as written.
+//      Where the binding refuses to respell one (above range, unreadable), the end is read by
+//      normalizeLlvmEndNative instead, keeping that Float as the backend wrote it, and the refusal
+//      is the evidence line's `float_spelling_refused` (with `floats` and the raw end); then finals-answer.mts
 //      reads each against MODULE at the start's sort, takes the end's normal form and builds
 //      `done(..)`. A search with no bound always ends with at least one final, so an end with none
 //      is no answer (exit 1), as is a final that does not read.
 //
 // The answer:
 //   final            {"end": "final", "cells": {"answer": done(..)}, "readings": [..], "metrics"}
-//   could-not-apply  DEF or PGM that does not read, a form step the binding refuses (0a, 0b), or
-//                    codegen's refusal (2), each with the reason as given, kept raw.
+//   could-not-apply  the reason starts with exactly one prefix of REASON_PREFIXES: `adapter-refused:`
+//                    DEF or PGM that does not read, or a form step the binding refuses (0a, 0b);
+//                    `backend-refused:` codegen's refusal (2); `backend-internal-error:` the
+//                    interpreter's crash on the start (3); after it the reason as given, kept raw.
+// `assumes`: ["free-constructors"] on every answer but `unavailable` (header, "The hypothesis").
 // `readings`: HYPOTHESIS on every answer from step 0c on, and START_READING
 // (`kk:t439-kompiled-start#initializer-value`, as reference-k-direct lists it) on every answer
 // that rests on the start (the run's).
 // `metrics` of a final: the form counts (form-has-domain-values-added, form-rewrite-sides-wrapped,
-// form-rewrite-sides-already-wrapped, llvm-prelude-sentences-added, llvm-stated-facts-skipped)
+// form-rewrite-sides-already-wrapped, llvm-prelude-sentences-added, llvm-prelude-sentences-reused,
+// llvm-stated-facts-skipped)
 // and llvm-floats-canonicalised (Float domain values the backend wrote in another text than the
 // canonical one); no view compares them. Every other answer's reason ends with the form counts.
 //
@@ -158,12 +174,16 @@ export interface Binding extends FinalsBinding {
   statedFactAxiomsNative(text: string): string;
   replaceKoreAttributesNative(text: string, edits: { module?: string; index?: number; attributes: string }[]): string;
   normalizeLlvmEndNative(definitionText: string, endText: string): string;
+  normalizeLlvmEndKoreSpellingNative(definitionText: string, endText: string): string;
 }
+
+// A Float domain value of the end as the backend wrote it and as written in kore.k's spelling.
+export type FloatSpelled = { sort: string; written: string; canonical: string };
 
 const REQUIRED = [
   "parseKoreNative", "printKoreNative", "parseKoreDefinitionNative", "openRunnableDefinitionNative",
   "addHasDomainValuesNative", "wrapRewriteSidesNative", "addKPreludeNative", "statedFactAxiomsNative",
-  "replaceKoreAttributesNative", "normalizeLlvmEndNative",
+  "replaceKoreAttributesNative", "normalizeLlvmEndNative", "normalizeLlvmEndKoreSpellingNative",
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -192,7 +212,8 @@ export function formMetrics(form: Form): Record<string, number> {
     "form-has-domain-values-added": form.domainValues.length,
     "form-rewrite-sides-wrapped": sides.filter((s) => s === "wrapped").length,
     "form-rewrite-sides-already-wrapped": sides.filter((s) => s === "already-wrapped").length,
-    "llvm-prelude-sentences-added": form.prelude.length,
+    "llvm-prelude-sentences-added": form.prelude.filter((s) => s.kind !== "reused").length,
+    "llvm-prelude-sentences-reused": form.prelude.filter((s) => s.kind === "reused").length,
     "llvm-stated-facts-skipped": form.skipped.length,
   };
 }
@@ -205,26 +226,28 @@ export function formRewrites(binding: Binding, defText: string): Form | Answer {
   try {
     added = JSON.parse(binding.addHasDomainValuesNative(defText));
   } catch (e) {
-    return couldNotApply(`DEF's form: hasDomainValues at its hooked sorts could not be added: ${message(e)}`, []);
+    return couldNotApply(`${ADAPTER_REFUSED} DEF's form: hasDomainValues at its hooked sorts could not be added: ${message(e)}`, []);
   }
   let wrapped: { text: string; applied: SideWrap[] };
   try {
     wrapped = JSON.parse(binding.wrapRewriteSidesNative(added.text));
   } catch (e) {
-    return couldNotApply(`DEF's form: its rewrite sides could not be written \\and{S}(\\top{S}(), _): ${message(e)}`, []);
+    return couldNotApply(`${ADAPTER_REFUSED} DEF's form: its rewrite sides could not be written \\and{S}(\\top{S}(), _): ${message(e)}`, []);
   }
   let prelude: { text: string; applied: SentenceAdded[] };
   try {
     prelude = JSON.parse(binding.addKPreludeNative(wrapped.text));
   } catch (e) {
-    return couldNotApply(`DEF's form: the prelude's SortK, SortKItem and inj could not be added: ${message(e)}`, []);
+    return couldNotApply(`${ADAPTER_REFUSED} DEF's form: the prelude's SortK, SortKItem and inj could not be added: ${message(e)}`, []);
   }
   const marked = markSkips(binding, prelude.text, prelude.applied);
   return { text: marked.text, domainValues: added.applied, sides: wrapped.applied, prelude: prelude.applied, skipped: marked.skipped, unmarked: marked.unmarked };
 }
 
 // Step 0c: the skip attribute on each stated fact of the case (positions read from `text`, the
-// text after 0b), never on a sentence the prelude wrote.
+// text after 0b), never on a sentence the prelude wrote or reused (a case's declaration or inj
+// axiom identical to the prelude's, `kind: "reused"`: the prelude's own sentence, kept where the
+// case wrote it; of those only a reused inj axiom is an axiom, a claim and no stated fact).
 export function markSkips(binding: Binding, text: string, prelude: SentenceAdded[]): { text: string; skipped: Skipped[]; unmarked: FactAxiom[] } {
   const place = (module: string, sentence: number) => JSON.stringify([module, sentence]);
   const written = new Set(prelude.map((s) => place(s.module, s.sentence)));
@@ -282,10 +305,27 @@ export function fail(code: number, msg: string): never {
 }
 
 export type Answer =
-  | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number> }
-  | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[] };
+  | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number>; assumes?: string[] }
+  | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[]; assumes?: string[] };
 
-const couldNotApply = (reason: string, readings: readonly string[]): Answer => ({ end: "could-not-apply", reason, readings: [...readings] });
+// Every answer of this leg but `unavailable` lists the hypothesis its free-constructor reading
+// takes (header, "The hypothesis"), as `assumes`, by the name agreed with kink.
+export const FREE_CONSTRUCTORS = "free-constructors";
+export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
+
+// The prefix of every could-not-apply reason, exactly one, chosen by the phase that stopped the
+// run, never by reading a message (as reference-k-direct.mts's REASON_PREFIXES):
+//   backend-refused:        codegen refuses the text (step 2, codegenRefused);
+//   backend-internal-error: the built interpreter dies on the start with the C++ runtime's report
+//                           of an uncaught exception other than an allocation failure (step 3,
+//                           runCrashed);
+//   adapter-refused:        DEF or PGM that does not read, or a form step the binding refuses (0a, 0b).
+export const BACKEND_REFUSED = "backend-refused:";
+export const BACKEND_INTERNAL_ERROR = "backend-internal-error:";
+export const ADAPTER_REFUSED = "adapter-refused:";
+export const REASON_PREFIXES = [BACKEND_REFUSED, BACKEND_INTERNAL_ERROR, ADAPTER_REFUSED] as const;
+
+const couldNotApply = (reason: string, readings: readonly string[]): Answer => ({ end: "could-not-apply", reason, readings: [...readings], assumes: [...ASSUMES] });
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 
 // Codegen's refusal of the text: it failed with a CODEGEN_REFUSALS signature after the matching
@@ -297,6 +337,18 @@ export function codegenRefused(b: BuildReply): boolean {
     && CODEGEN_REFUSALS.some((s) => b.codegen.log.includes(s));
 }
 
+// The interpreter's death on the start (step 3), read as the backend's internal error on the text:
+// it exited nonzero with the C++ runtime's report of an uncaught exception (RUNTIME_CRASHES), and
+// the log names no allocation failure (std::bad_alloc is a fact of the host's memory under the
+// RLIMIT_AS fallback, never of the text: that run gives no answer). It reads no exit status alone:
+// a segmentation fault or a kill leaves only a status, which a host's stack or memory limit gives
+// as well, so such a run gives no answer (exit 1). A kill at the scope's MemoryMax and a stop at
+// LIFETIME_S have already failed the run (guarded). This keeps codegenRefused's logic for the run.
+export const RUNTIME_CRASHES = ["terminate called after throwing an instance of"];
+export function runCrashed(r: RunReply): boolean {
+  return r.exit !== 0 && !r.log.includes("bad_alloc") && RUNTIME_CRASHES.some((s) => r.log.includes(s));
+}
+
 export interface Run {
   binding: Binding;
   object: ObjectDefinition; // DEF read by the binding
@@ -305,7 +357,8 @@ export interface Run {
   koreK: () => KoreKDefinition;
   backend: Backend;
   form: Form;
-  floats?: (f: { sort: string; written: string; canonical: string }[]) => void;
+  // The end's Floats as respelled, the binding's refusal to respell (null where none), the raw end.
+  floats?: (f: FloatSpelled[], refused: string | null, rawEnd: string) => void;
 }
 
 // A pattern read against MODULE: its sort, or the could-not-apply answer where it does not read.
@@ -314,9 +367,9 @@ function readAgainst(r: Run, json: string, what: string): { sort?: unknown; answ
   try {
     reading = JSON.parse(r.object.patternViolation(r.module, json));
   } catch (e) {
-    return { answer: couldNotApply(`${what} cannot be read against module ${r.module} of DEF: ${message(e)}`, []) };
+    return { answer: couldNotApply(`${ADAPTER_REFUSED} ${what} cannot be read against module ${r.module} of DEF: ${message(e)}`, []) };
   }
-  if (reading.violation !== null) return { answer: couldNotApply(`${what} does not read against module ${r.module} of DEF: ${JSON.stringify(reading.violation)}`, []) };
+  if (reading.violation !== null) return { answer: couldNotApply(`${ADAPTER_REFUSED} ${what} does not read against module ${r.module} of DEF: ${JSON.stringify(reading.violation)}`, []) };
   return { sort: reading.sort };
 }
 
@@ -341,28 +394,37 @@ async function runOnForm(r: Run): Promise<Answer> {
   const built = await r.backend.build();
   if (!built.built) {
     const logs = `llvm-kompile-matching exited ${built.matching.exit}${built.matching.log ? `: ${built.matching.log}` : ""}; llvm-kompile exited ${built.codegen.exit}: ${built.codegen.log}`;
-    if (codegenRefused(built)) return couldNotApply(`llvm-codegen-refused: ${logs}`, HYPOTHESIS);
+    if (codegenRefused(built)) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile: ${logs}`, HYPOTHESIS);
     fail(1, `codegen failed with no known refusal: ${logs}`);
   }
 
   // Step 3: the search from the start, no bound.
   const ran = await r.backend.run(r.binding.printKoreNative(init.json));
+  if (runCrashed(ran)) return couldNotApply(`${BACKEND_INTERNAL_ERROR} the search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`, [...HYPOTHESIS, START_READING]);
   if (ran.exit !== 0 || ran.output === null) fail(1, `the search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`);
 
-  // Step 4: the end, through the binding, then done(..).
-  let end: { finals: string[]; floats: { sort: string; written: string; canonical: string }[] };
+  // Step 4: the end, through the binding, each Float in kore.k's spelling, then done(..). Where the
+  // binding refuses to respell a Float (above range or unreadable), the end is read by the plain
+  // reader, that Float kept as the backend wrote it, and the refusal goes to the evidence line.
+  let end: { finals: string[]; floats: FloatSpelled[] };
+  let spellingRefused: string | null = null;
   try {
-    end = JSON.parse(r.binding.normalizeLlvmEndNative(r.form.text, ran.output));
+    end = JSON.parse(r.binding.normalizeLlvmEndKoreSpellingNative(r.form.text, ran.output));
   } catch (e) {
-    fail(1, `the interpreter's end does not read: ${message(e)}`);
+    spellingRefused = message(e);
+    try {
+      end = JSON.parse(r.binding.normalizeLlvmEndNative(r.form.text, ran.output));
+    } catch (e2) {
+      fail(1, `the interpreter's end does not read: ${message(e2)}`);
+    }
   }
-  r.floats?.(end.floats);
+  r.floats?.(end.floats, spellingRefused, ran.output);
   if (end.finals.length === 0) fail(1, "the search with no bound ended with no final");
   try {
     const done = doneAnswer(r.binding, r.koreK(), r.object, { module: r.module, sort }, end.finals.map((json) => ({ json })));
     return {
       end: "final", cells: { answer: done.text }, readings: [...HYPOTHESIS, START_READING],
-      metrics: { "llvm-floats-canonicalised": end.floats.length },
+      metrics: { "llvm-floats-canonicalised": end.floats.length }, assumes: [...ASSUMES],
     };
   } catch (e) {
     if (e instanceof FinalUnread) fail(1, e.message);
@@ -532,7 +594,7 @@ async function respond(stdin: string): Promise<Answer> {
     try {
       object = binding.parseKoreDefinitionNative(defText);
     } catch (e) {
-      return couldNotApply(`DEF does not read as a KORE definition: ${message(e)}`, []);
+      return couldNotApply(`${ADAPTER_REFUSED} DEF does not read as a KORE definition: ${message(e)}`, []);
     }
     const rewritten = formRewrites(binding, defText);
     if ("end" in rewritten) return rewritten;
@@ -548,11 +610,13 @@ async function respond(stdin: string): Promise<Answer> {
   const backend = process.env.LLVM_DIRECT_RECORD ? new RecordingBackend(live) : live;
   let answer: Answer | undefined;
   let floats: unknown = null;
+  let spellingRefused: string | null = null;
+  let rawEnd: string | null = null;
   try {
     answer = await runLeg({
       binding, object, module: inputs.get("MODULE")!, pgm: inputs.get("PGM")!, backend, form,
       koreK: () => binding.openRunnableDefinitionNative(process.env.KORE_K_KRUST_DEFINITION!),
-      floats: (f) => (floats = f),
+      floats: (f, refused, raw) => ((floats = f), (spellingRefused = refused), (rawEnd = raw)),
     });
     return answer;
   } finally {
@@ -563,7 +627,7 @@ async function respond(stdin: string): Promise<Answer> {
         definition_sha256: sha256(Buffer.from(defText, "utf8")), module: inputs.get("MODULE"),
         run_definition_sha256: sha256(Buffer.from(form.text, "utf8")),
         form: { domain_values: form.domainValues, sides: form.sides, prelude: form.prelude, skipped: form.skipped, unmarked: form.unmarked },
-        floats, guard: guardKind, end: answer?.end ?? "failed",
+        floats, float_spelling_refused: spellingRefused, raw_end: rawEnd, guard: guardKind, end: answer?.end ?? "failed",
       };
       fs.appendFileSync(evidence, JSON.stringify(line) + "\n");
     }

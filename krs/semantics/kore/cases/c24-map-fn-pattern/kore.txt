@@ -2,14 +2,14 @@
   sort SortS{} []
 //@ 84
   symbol Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(SortMap{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
-//@ 102
+//@ 85
+  symbol LblhasBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Bool'Unds'Map{}(SortMap{}) : SortBool{} [function{}()]
+//@ 103
   symbol LblisS{}(SortK{}) : SortBool{} [function{}(), functional{}(), total{}()]
-//@ 105
-  symbol LblkeyOfBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(SortMap{}) : SortInt{} [function{}()]
 //@ 127
   symbol Lblproject'Coln'S{}(SortK{}) : SortS{} [function{}()]
 //@ 130
-  symbol Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(SortInt{}, SortInt{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(SortInt{}, SortBool{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
 //@ 139
   symbol Lbltotal'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(SortMap{}) : SortInt{} [function{}()]
 //@ 154
@@ -67,7 +67,7 @@
 //@ 220
   axiom{}\implies{SortS{}} (\and{SortS{}} (Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(X0:SortMap{}), Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(Y0:SortMap{})), Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(\and{SortMap{}} (X0:SortMap{}, Y0:SortMap{}))) [constructor{}()] // no confusion same constructor
 //@ 221
-  axiom{}\not{SortS{}} (\and{SortS{}} (Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(X0:SortMap{}), Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(Y0:SortInt{}, Y1:SortInt{}))) [constructor{}()] // no confusion different constructors
+  axiom{}\not{SortS{}} (\and{SortS{}} (Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(X0:SortMap{}), Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(Y0:SortInt{}, Y1:SortBool{}))) [constructor{}()] // no confusion different constructors
 //@ 237
   axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblisS{}(K0:SortK{}))) [functional{}()] // functional
 //@ 239
@@ -79,25 +79,85 @@
 //@ 245
   axiom{R} \exists{R} (Val:SortBool{}, \equals{SortBool{}, R} (Val:SortBool{}, LblnotBool'Unds'{}(K0:SortBool{}))) [functional{}()] // functional
 //@ 247
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()] // functional
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(K0:SortInt{}, K1:SortBool{}))) [functional{}()] // functional
 //@ 248
-  axiom{}\implies{SortS{}} (\and{SortS{}} (Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(X0:SortInt{}, X1:SortInt{}), Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(Y0:SortInt{}, Y1:SortInt{})), Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}), \and{SortInt{}} (X1:SortInt{}, Y1:SortInt{}))) [constructor{}()] // no confusion same constructor
+  axiom{}\implies{SortS{}} (\and{SortS{}} (Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(X0:SortInt{}, X1:SortBool{}), Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(Y0:SortInt{}, Y1:SortBool{})), Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(\and{SortInt{}} (X0:SortInt{}, Y0:SortInt{}), \and{SortBool{}} (X1:SortBool{}, Y1:SortBool{}))) [constructor{}()] // no confusion same constructor
 //@ 254
   axiom{R} \exists{R} (Val:SortInt{}, \equals{SortInt{}, R} (Val:SortInt{}, Lbl'Tild'Int'Unds'{}(K0:SortInt{}))) [functional{}()] // functional
 //@ 264
   axiom{} \or{SortKItem{}} (\exists{SortKItem{}} (Val:SortBool{}, inj{SortBool{}, SortKItem{}} (Val:SortBool{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCell{}, inj{SortGeneratedCounterCell{}, SortKItem{}} (Val:SortGeneratedCounterCell{})), \exists{SortKItem{}} (Val:SortGeneratedCounterCellOpt{}, inj{SortGeneratedCounterCellOpt{}, SortKItem{}} (Val:SortGeneratedCounterCellOpt{})), \exists{SortKItem{}} (Val:SortGeneratedTopCell{}, inj{SortGeneratedTopCell{}, SortKItem{}} (Val:SortGeneratedTopCell{})), \exists{SortKItem{}} (Val:SortGeneratedTopCellFragment{}, inj{SortGeneratedTopCellFragment{}, SortKItem{}} (Val:SortGeneratedTopCellFragment{})), \exists{SortKItem{}} (Val:SortInt{}, inj{SortInt{}, SortKItem{}} (Val:SortInt{})), \exists{SortKItem{}} (Val:SortKCell{}, inj{SortKCell{}, SortKItem{}} (Val:SortKCell{})), \exists{SortKItem{}} (Val:SortKCellOpt{}, inj{SortKCellOpt{}, SortKItem{}} (Val:SortKCellOpt{})), \exists{SortKItem{}} (Val:SortKConfigVar{}, inj{SortKConfigVar{}, SortKItem{}} (Val:SortKConfigVar{})), \exists{SortKItem{}} (Val:SortList{}, inj{SortList{}, SortKItem{}} (Val:SortList{})), \exists{SortKItem{}} (Val:SortMap{}, inj{SortMap{}, SortKItem{}} (Val:SortMap{})), \exists{SortKItem{}} (Val:SortS{}, inj{SortS{}, SortKItem{}} (Val:SortS{})), \exists{SortKItem{}} (Val:SortSet{}, inj{SortSet{}, SortKItem{}} (Val:SortSet{})), \bottom{SortKItem{}}()) [constructor{}()] // no junk
 //@ 265
-  axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortMap{}, Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(X0:SortMap{})), \exists{SortS{}} (X0:SortInt{}, \exists{SortS{}} (X1:SortInt{}, Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(X0:SortInt{}, X1:SortInt{}))), \bottom{SortS{}}()) [constructor{}()] // no junk
+  axiom{} \or{SortS{}} (\exists{SortS{}} (X0:SortMap{}, Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(X0:SortMap{})), \exists{SortS{}} (X0:SortInt{}, \exists{SortS{}} (X1:SortBool{}, Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(X0:SortInt{}, X1:SortBool{}))), \bottom{SortS{}}()) [constructor{}()] // no junk
 //@ 295
-// rule `<generatedTop>`(`<k>`(inj{S,KItem}(`go(_)_CASE-SYNTAX_S_Map`(M))),_DotVar0)=>`<generatedTop>`(`<k>`(inj{S,KItem}(`r(_,_)_CASE-SYNTAX_S_Int_Int`(`total(_)_CASE-SYNTAX_Int_Map`(M),`keyOfBig(_)_CASE-SYNTAX_Int_Map`(M)))),_DotVar0) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(88f94a9925c84ed29dac53351b8eff821341e85c93ef4fdadea101874a7ac78f), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)])]
+// rule `<generatedTop>`(`<k>`(inj{S,KItem}(`go(_)_CASE-SYNTAX_S_Map`(M))),_DotVar0)=>`<generatedTop>`(`<k>`(inj{S,KItem}(`r(_,_)_CASE-SYNTAX_S_Int_Bool`(`total(_)_CASE-SYNTAX_Int_Map`(M),`hasBig(_)_CASE-SYNTAX_Bool_Map`(M)))),_DotVar0) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(7d55917f5bb62f817462bf345420ac0e1a150d7b6d7002f19095b5aff6ef4ae8), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)])]
   axiom{} \rewrites{SortGeneratedTopCell{}} (
       \and{SortGeneratedTopCell{}} (
         Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map{}(VarM:SortMap{})),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}),
         \top{SortGeneratedTopCell{}}()),
       \and{SortGeneratedTopCell{}} (
-      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int{}(Lbltotal'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(VarM:SortMap{}),LblkeyOfBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(VarM:SortMap{}))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
-  [UNIQUE'Unds'ID{}("88f94a9925c84ed29dac53351b8eff821341e85c93ef4fdadea101874a7ac78f")]
-//@ 353
+      Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool{}(Lbltotal'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(VarM:SortMap{}),LblhasBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Bool'Unds'Map{}(VarM:SortMap{}))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))
+  [UNIQUE'Unds'ID{}("7d55917f5bb62f817462bf345420ac0e1a150d7b6d7002f19095b5aff6ef4ae8")]
+//@ 351
+// rule `hasBig(_)_CASE-SYNTAX_Bool_Map`(_Gen0)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(c0dc9dbc098230fc37955b499575010c132f32f57e179a29f6c03b2f793b221e), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)]), owise]
+  axiom{R} \implies{R} (
+    \and{R} (
+      \not{R} (
+        \or{R} (
+          \exists{R} (Var'Unds'Gen0:SortInt{},
+          \exists{R} (Var'Unds'Gen1:SortInt{},
+          \exists{R} (Var'Unds'Gen2:SortMap{},
+            \and{R} (
+              \equals{SortBool{},R}(
+        Lbl'Unds-GT-'Int'Unds'{}(Var'Unds'Gen1:SortInt{},\dv{SortInt{}}("15")),
+        \dv{SortBool{}}("true")),
+              \and{R} (
+                \in{SortMap{}, R} (
+                  X0:SortMap{},
+                  Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(Var'Unds'Gen0:SortInt{}),inj{SortInt{}, SortKItem{}}(Var'Unds'Gen1:SortInt{})),Var'Unds'Gen2:SortMap{})
+                ),
+                \top{R} ()
+              )
+          )))),
+          \bottom{R}()
+        )
+      ),
+      \and{R}(
+        \top{R}(),
+        \and{R} (
+          \in{SortMap{}, R} (
+            X0:SortMap{},
+            Var'Unds'Gen3:SortMap{}
+          ),
+          \top{R} ()
+        )
+    )),
+    \equals{SortBool{},R} (
+      LblhasBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Bool'Unds'Map{}(X0:SortMap{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("false"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("c0dc9dbc098230fc37955b499575010c132f32f57e179a29f6c03b2f793b221e"), owise{}()]
+//@ 352
+// rule `hasBig(_)_CASE-SYNTAX_Bool_Map`(`_Map_`(`_|->_`(inj{Int,KItem}(_Gen0),inj{Int,KItem}(V)),_Gen1))=>#token("true","Bool") requires `_>Int_`(V,#token("15","Int")) ensures #token("true","Bool") [UNIQUE_ID(87a8e57c40b779f760f696bce8ca90b556f67a18a59ef977000b7187c7316558), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody "requires" Bool [symbol(#ruleRequires)])]
+  axiom{R} \implies{R} (
+    \and{R}(
+      \equals{SortBool{},R}(
+        Lbl'Unds-GT-'Int'Unds'{}(VarV:SortInt{},\dv{SortInt{}}("15")),
+        \dv{SortBool{}}("true")),
+      \and{R} (
+          \in{SortMap{}, R} (
+            X0:SortMap{},
+            Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(Var'Unds'Gen0:SortInt{}),inj{SortInt{}, SortKItem{}}(VarV:SortInt{})),Var'Unds'Gen1:SortMap{})
+          ),
+          \top{R} ()
+        )),
+    \equals{SortBool{},R} (
+      LblhasBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Bool'Unds'Map{}(X0:SortMap{}),
+     \and{SortBool{}} (
+       \dv{SortBool{}}("true"),
+        \top{SortBool{}}())))
+  [UNIQUE'Unds'ID{}("87a8e57c40b779f760f696bce8ca90b556f67a18a59ef977000b7187c7316558")]
+//@ 355
 // rule initKCell(Init)=>`<k>`(inj{S,KItem}(`project:S`(`Map:lookup`(Init,inj{KConfigVar,KItem}(#token("$PGM","KConfigVar")))))) requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(b606ebc909cd58fc0a9282f2d38d68a8b8061f67ad57630a36feba6469791628), initializer]
   axiom{R} \implies{R} (
     \and{R}(
@@ -115,7 +175,7 @@
        Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblproject'Coln'S{}(kseq{}(LblMap'Coln'lookup{}(VarInit:SortMap{},inj{SortKConfigVar{}, SortKItem{}}(\dv{SortKConfigVar{}}("$PGM"))),dotk{}()))),dotk{}())),
         \top{SortKCell{}}())))
   [UNIQUE'Unds'ID{}("b606ebc909cd58fc0a9282f2d38d68a8b8061f67ad57630a36feba6469791628")]
-//@ 379
+//@ 381
 // rule isS(K)=>#token("false","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(339597adb45840fb2474351fa61eff289b43cae465f29c1c8cd39a39e33810bf), owise]
   axiom{R} \implies{R} (
     \and{R} (
@@ -151,7 +211,7 @@
        \dv{SortBool{}}("false"),
         \top{SortBool{}}())))
   [UNIQUE'Unds'ID{}("339597adb45840fb2474351fa61eff289b43cae465f29c1c8cd39a39e33810bf"), owise{}()]
-//@ 380
+//@ 382
 // rule isS(inj{S,KItem}(S))=>#token("true","Bool") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(5e40b2e5f58c66c937ce9330c1d3dabc618df014edc131b5bf7f417ebf857a7a)]
   axiom{R} \implies{R} (
     \and{R}(
@@ -169,66 +229,6 @@
        \dv{SortBool{}}("true"),
         \top{SortBool{}}())))
   [UNIQUE'Unds'ID{}("5e40b2e5f58c66c937ce9330c1d3dabc618df014edc131b5bf7f417ebf857a7a")]
-//@ 385
-// rule `keyOfBig(_)_CASE-SYNTAX_Int_Map`(_Gen0)=>#token("0","Int") requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(de86c21bebd7be87ed9dfd4856748d75c4454938a57779bd6777f19d77629e47), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody [symbol(#ruleNoConditions)]), owise]
-  axiom{R} \implies{R} (
-    \and{R} (
-      \not{R} (
-        \or{R} (
-          \exists{R} (Var'Unds'Gen0:SortInt{},
-          \exists{R} (Var'Unds'Gen1:SortInt{},
-          \exists{R} (Var'Unds'Gen2:SortMap{},
-            \and{R} (
-              \equals{SortBool{},R}(
-        Lbl'Unds-GT-'Int'Unds'{}(Var'Unds'Gen1:SortInt{},\dv{SortInt{}}("15")),
-        \dv{SortBool{}}("true")),
-              \and{R} (
-                \in{SortMap{}, R} (
-                  X0:SortMap{},
-                  Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(Var'Unds'Gen0:SortInt{}),inj{SortInt{}, SortKItem{}}(Var'Unds'Gen1:SortInt{})),Var'Unds'Gen2:SortMap{})
-                ),
-                \top{R} ()
-              )
-          )))),
-          \bottom{R}()
-        )
-      ),
-      \and{R}(
-        \top{R}(),
-        \and{R} (
-          \in{SortMap{}, R} (
-            X0:SortMap{},
-            Var'Unds'Gen3:SortMap{}
-          ),
-          \top{R} ()
-        )
-    )),
-    \equals{SortInt{},R} (
-      LblkeyOfBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(X0:SortMap{}),
-     \and{SortInt{}} (
-       \dv{SortInt{}}("0"),
-        \top{SortInt{}}())))
-  [UNIQUE'Unds'ID{}("de86c21bebd7be87ed9dfd4856748d75c4454938a57779bd6777f19d77629e47"), owise{}()]
-//@ 386
-// rule `keyOfBig(_)_CASE-SYNTAX_Int_Map`(`_Map_`(`_|->_`(inj{Int,KItem}(K),inj{Int,KItem}(V)),_Gen0))=>K requires `_>Int_`(V,#token("15","Int")) ensures #token("true","Bool") [UNIQUE_ID(71db2fff245ceb7c1029d28e8e5ce336bbec3e97ee97ecd8552b4183ba0f8ef4), org.kframework.definition.Production(syntax #RuleContent ::= #RuleBody "requires" Bool [symbol(#ruleRequires)])]
-  axiom{R} \implies{R} (
-    \and{R}(
-      \equals{SortBool{},R}(
-        Lbl'Unds-GT-'Int'Unds'{}(VarV:SortInt{},\dv{SortInt{}}("15")),
-        \dv{SortBool{}}("true")),
-      \and{R} (
-          \in{SortMap{}, R} (
-            X0:SortMap{},
-            Lbl'Unds'Map'Unds'{}(Lbl'UndsPipe'-'-GT-Unds'{}(inj{SortInt{}, SortKItem{}}(VarK:SortInt{}),inj{SortInt{}, SortKItem{}}(VarV:SortInt{})),Var'Unds'Gen0:SortMap{})
-          ),
-          \top{R} ()
-        )),
-    \equals{SortInt{},R} (
-      LblkeyOfBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map{}(X0:SortMap{}),
-     \and{SortInt{}} (
-       VarK:SortInt{},
-        \top{SortInt{}}())))
-  [UNIQUE'Unds'ID{}("71db2fff245ceb7c1029d28e8e5ce336bbec3e97ee97ecd8552b4183ba0f8ef4")]
 //@ 403
 // rule `project:S`(inj{S,KItem}(K))=>K requires #token("true","Bool") ensures #token("true","Bool") [UNIQUE_ID(6b18df72f5f0af53453111271577dd5ec06985f2d239fe52dc61fb1afde41e4c), projection]
   axiom{R} \implies{R} (

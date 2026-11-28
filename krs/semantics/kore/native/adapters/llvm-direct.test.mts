@@ -24,8 +24,9 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  codegenRefused, Failure, formMetrics, formRewrites, HYPOTHESIS, ReplayBackend, runLeg, scrubLog, SKIP_ATTRIBUTE,
-  START_READING, type Answer, type Binding, type BuildReply, type Form, type Transcript,
+  ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, Failure, formMetrics, formRewrites,
+  HYPOTHESIS, ReplayBackend, runCrashed, runLeg, scrubLog, SKIP_ATTRIBUTE, START_READING,
+  type Answer, type Binding, type BuildReply, type Form, type Transcript,
 } from "./llvm-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -60,25 +61,27 @@ async function replay(c: ReturnType<typeof control>, t: Transcript): Promise<Ans
 // Two answer cells are one term: each K text read back by the binding, compared as KAST.
 const sameCell = (left: string, right: string) =>
   binding.kastFirstDifferenceNative(binding.parseKastNative(left).json, binding.parseKastNative(right).json) === null;
-// The control's written end as an answer cell; with `canonical`, each Float \dv first put in its
-// canonical text by the binding (normalizeLlvmEndNative reads a final as an end of one final).
-const written = (c: ReturnType<typeof control>, canonical: boolean) => {
-  const finals = c.finals.map((text) => (canonical ? { json: JSON.parse(binding.normalizeLlvmEndNative(c.def, text)).finals[0] as string } : { text }));
-  return doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module: c.module, sort: S }, finals).text;
-};
+// The control's written end as an answer cell, as written: a control's end spells each Float as
+// kore.k does, which the leg now writes too (normalizeLlvmEndKoreSpellingNative), so no side is
+// respelled. `koreSpelled` checks that claim: the binding respells none of the written Floats.
+const written = (c: ReturnType<typeof control>) =>
+  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(c.def), { module: c.module, sort: S }, c.finals.map((text) => ({ text }))).text;
+const koreSpelled = (c: ReturnType<typeof control>) =>
+  c.finals.every((text) => (JSON.parse(binding.normalizeLlvmEndKoreSpellingNative(c.def, text)).floats as unknown[]).length === 0);
 const cell = (a: Answer) => {
   if (a.end !== "final") throw new Error(`the answer is ${JSON.stringify(a)}, not final`);
   return a.cells.answer;
 };
 
 describe("a final answer", () => {
-  test("c320: the bisection's case answers final; its Floats are the written end's in canonical text", async () => {
+  test("c320: the bisection's case answers final; its Floats are the written end's, in kore.k's spelling", async () => {
     const answer = await replay(c320, transcript("c320"));
     expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
-    expect(sameCell(cell(answer), written(c320, true))).toBe(true);
-    // The written end spells 1500.0p53x11; the leg writes the canonical text, so the two cells
-    // are one term only once both sides are canonical.
-    expect(sameCell(cell(answer), written(c320, false))).toBe(false);
+    expect(answer.assumes).toEqual(["free-constructors"]);
+    // The written end spells 1500.0p53x11, kore.k's spelling; the backend wrote another text of
+    // each of the three values, which the leg respells (the metric counts them).
+    expect(koreSpelled(c320)).toBe(true);
+    expect(sameCell(cell(answer), written(c320))).toBe(true);
     if (answer.end !== "final") return;
     expect(answer.metrics).toEqual({ ...formMetrics(formRewrites(binding, c320.def) as Form), "llvm-floats-canonicalised": 3 });
     expect(answer.metrics?.["llvm-stated-facts-skipped"]).toBe(3);
@@ -86,12 +89,25 @@ describe("a final answer", () => {
 
   test("c7: function equations are compiled, not skipped: d steps to f(a), which is b", async () => {
     const answer = await replay(c7, transcript("c7"));
-    expect(sameCell(cell(answer), written(c7, false))).toBe(true);
+    expect(sameCell(cell(answer), written(c7))).toBe(true);
   });
 
-  test("c321: Float zeros of two formats and a negative number, canonical on both sides", async () => {
+  test("where the binding refuses to respell, the end is read plain, its Floats as the backend wrote them, and the refusal is noted", async () => {
+    const refusing = { ...binding, normalizeLlvmEndKoreSpellingNative: () => { throw new Error("above-range Float"); } } as typeof binding;
+    let noted: string | null = null;
+    const answer = await runLeg({
+      binding: refusing, object: binding.parseKoreDefinitionNative(c320.def), module: c320.module, pgm: c320.pgm, koreK,
+      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form, floats: (_f, refused) => (noted = refused),
+    });
+    expect(noted).toBe("above-range Float");
+    expect(answer.end).toBe("final");
+    expect(sameCell(cell(answer), written(c320))).toBe(false); // the backend's own spelling kept
+  });
+
+  test("c321: Float zeros of two formats and a negative number, in kore.k's spelling on both sides", async () => {
     const answer = await replay(c321, transcript("c321"));
-    expect(sameCell(cell(answer), written(c321, true))).toBe(true);
+    expect(koreSpelled(c321)).toBe(true);
+    expect(sameCell(cell(answer), written(c321))).toBe(true);
   });
 
   test("acceptance is never the matching step's exit status: codegen built the interpreter", async () => {
@@ -113,8 +129,14 @@ describe("step 0: the text's form", () => {
     const sentences = json.definition.modules[0].sentences as { tag: string; attributes: { name?: string }[] }[];
     const marked = sentences.flatMap((s, i) => (s.attributes.some((a) => a.name === SKIP_ATTRIBUTE) ? [i] : []));
     expect(marked).toEqual([15, 16, 17]);
-    // The text run declares inj now, so a second pass is refused at the prelude step.
-    expect("end" in formRewrites(binding, form.text)).toBe(true);
+    // The text run declares the prelude's sentences now, each identical to the prelude's own, so a
+    // second pass reuses all four and writes nothing.
+    const again = formRewrites(binding, form.text) as Form;
+    expect("end" in again).toBe(false);
+    expect(again.prelude.map((s) => [s.sentence, s.kind, s.name])).toEqual([[0, "reused", "SortK"], [1, "reused", "SortKItem"], [2, "reused", "inj"], [3, "reused", null]]);
+    expect(formMetrics(again)["llvm-prelude-sentences-added"]).toBe(0);
+    expect(formMetrics(again)["llvm-prelude-sentences-reused"]).toBe(4);
+    expect(again.text).toBe(form.text);
   });
 
   test("c7: ten facts skipped, the two equations left for the backend", () => {
@@ -123,22 +145,41 @@ describe("step 0: the text's form", () => {
     expect(form.unmarked.map((a) => [a.sentence, a.fact, a.erratum, a.silence])).toEqual([[20, null, null, null], [21, null, null, null]]);
   });
 
-  test("c111: a text that declares SortKItem is could-not-apply with the binding's reason, before any run", () => {
+  test("c111: a text that declares SortKItem otherwise than the prelude is could-not-apply adapter-refused with the binding's reason, before any run", () => {
+    // c111's own SortKItem declaration differs from the prelude's (measured with the binding at
+    // b4d808381d), so it is not reused.
     const answer = formRewrites(binding, c111.def) as Answer;
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([]);
+    expect(answer.assumes).toEqual([...ASSUMES]);
+    if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
     if (answer.end === "could-not-apply") expect(answer.reason).toContain("already declares SortKItem");
   });
 });
 
 describe("codegen's refusal and no answer", () => {
-  test("codegen's crash on the text (bisection v1) is could-not-apply llvm-codegen-refused, under the hypothesis", async () => {
+  test("codegen's crash on the text (bisection v1) is could-not-apply backend-refused, under the hypothesis", async () => {
     const t = transcript("codegen-refused");
     expect(codegenRefused(t[0].reply as BuildReply)).toBe(true);
     const answer = await replay(c320, t);
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([...HYPOTHESIS]);
-    if (answer.end === "could-not-apply") expect(answer.reason.startsWith("llvm-codegen-refused: ")).toBe(true);
+    expect(answer.assumes).toEqual([...ASSUMES]);
+    if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${BACKEND_REFUSED} llvm-kompile: `)).toBe(true);
+  });
+
+  test("the interpreter's death with the runtime's report of an uncaught exception is could-not-apply backend-internal-error; bad_alloc or a bare status gives no answer", async () => {
+    // Hand-written in the C++ runtime's form of the report; no run of this corpus has shown one yet.
+    const report = "terminate called after throwing an instance of 'std::invalid_argument'\n  what():  Division by zero\n";
+    const reply = { exit: 134, output: null, log: report };
+    expect(runCrashed(reply)).toBe(true);
+    const answer = await replay(c320, [transcript("c320")[0], { call: "run", reply }]);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
+    if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} `)).toBe(true);
+    expect(runCrashed({ ...reply, log: report.replace("std::invalid_argument", "std::bad_alloc") })).toBe(false);
+    expect(runCrashed({ ...reply, exit: 139, log: "" })).toBe(false);
+    expect(runCrashed({ ...reply, exit: 0 })).toBe(false);
   });
 
   test("no refusal where the log names std::bad_alloc (the host's memory) or the matching step did not end", () => {

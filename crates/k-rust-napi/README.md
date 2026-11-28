@@ -245,6 +245,12 @@ definition and taken apart, each as KORE JSON v1:
   E1 and absorption, bottom-up; then an `\or` at `sort` is split into finals, `\bottom` at `sort`
   dropped, each final's variables renamed on its own (`VarAlpha0`, ...), duplicate finals merged
   and the list put in one order. Two ends agree where their normal forms are equal lists.
+- `definition.normalizeEndKoreSpelling(sort, finals)` gives `{ finals, floats }`: `normalizeEnd`
+  of the finals after each `\dv` at a sort hooked to `FLOAT.Float` is written in kore.k's
+  spelling of its value, as `normalizeLlvmEndKoreSpelling` writes the LLVM leg's (below), a NaN
+  or an infinity kept as written and every other `\dv` untouched; `floats` lists each value
+  respelled as `normalizeLlvmEndKoreSpelling`'s does. An above-range or unreadable Float, or a
+  `\dv` at an undeclared sort, throws, naming it.
 - `definition.isNormalEnd(sort, finals)` tests that a written end is in normal form up to the
   names of its variables (a8, 2026-11-28): `normalizeEnd` of it is the written finals each
   renamed on its own with no law applied, the list's order not counted. A final written with `X`
@@ -353,10 +359,13 @@ text written again, which must read as the definition with exactly the reported 
 
 `markFreeConstructors(definitionText)` is a third rewrite of another kind: it does not keep the
 text's meaning but takes a named hypothesis, `FREE_CONSTRUCTOR_HYPOTHESIS`
-(`every-non-function-symbol-is-a-free-constructor`). It appends `constructor{}()` to each symbol
-declaration marked neither `function` nor `constructor` whose own marks show no evaluation, and
-returns `{ text, hypothesis, applied, left }`: `applied` lists each declaration marked
-(`module`, `sentence`, `symbol`, `hypothesis`); `hypothesis` is the hypothesis's name exactly when
+(`every-non-function-symbol-is-a-free-constructor`). It appends those of `constructor{}()`,
+`functional{}()` and `injective{}()` it lacks, in that order, to each symbol declaration marked
+neither `function` nor `constructor` whose own marks show no evaluation: a free constructor's
+application denotes exactly one element and distinct argument tuples give distinct elements, so
+all three state the one hypothesis. It returns `{ text, hypothesis, applied, left }`: `applied`
+lists each declaration marked (`module`, `sentence`, `symbol`, `marks`, the attributes added in
+order, and `hypothesis`); `hypothesis` is the hypothesis's name exactly when
 `applied` is not empty, so an answer on `text` is recorded as holding under it, and `null` when
 `text` is the input. `left` lists each unmarked declaration it left (`mark`: `hooked-symbol`, or
 the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
@@ -365,6 +374,21 @@ with an attribute it does not classify, and where a symbol it would mark heads a
 `\equals` on an axiom's spine, since the text then equates that symbol's applications; an
 equation whose other operand is headed by a `function` symbol, or one left, states that symbol's
 value and refuses nothing.
+
+`kompileShape(definitionText)` is a conversion, not a rewrite: it writes a new control, the one
+kompile writes for the same declarations as far as their constructors go, and returns
+`{ text, applied, skipped }`. Each constructor (a symbol marked `constructor`, or one
+`markFreeConstructors` would mark) gets the marks it lacks of `constructor{}()`, `functional{}()`
+and `injective{}()`, and after the module's last sentence come kompile's axioms in its order:
+per constructor its functional axiom, for arity above 0 its injectivity axiom, and a no-confusion
+axiom with each later constructor of its sort; then per sort a no-junk axiom. The text written
+states these itself, so it takes no hypothesis; `applied` lists every mark and axiom added
+(`module`, `sentence`, `symbol`, `other`, `sort`, `added`). An axiom the text already states is
+given kompile's attribute (`functional-attribute`, `constructor-attribute`) instead of being
+written twice, so a second run adds nothing. A sort that may hold other elements (domain values,
+a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. It throws, naming the
+sentence, for a text of other than one module, a symbol of another class (hooked, injection,
+collection laws, `anywhere`, macros), and an axiom equating a constructor's applications.
 
 Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wrap`).
 `addKPrelude(definitionText)` returns `{ text, applied }` with the declarations of `SortK`,

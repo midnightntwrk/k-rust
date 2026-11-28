@@ -41,6 +41,7 @@ import {
   addHasDomainValuesNative,
   addKPreludeNative,
   markFreeConstructorsNative,
+  kompileShapeNative,
   statedFactAxiomsNative,
   normalizeLlvmEndNative,
   normalizeLlvmEndKoreSpellingNative,
@@ -3193,6 +3194,32 @@ export class KoreDefinition {
   }
 
   /**
+   * `normalizeEnd(sort, finals)` after each Float `\dv` is written in kore.k's spelling of its
+   * value (`koreKFloatText`, `1500.0p53x11`), as `normalizeLlvmEndKoreSpelling` writes the LLVM
+   * leg's finals, so both legs' finals are read alike. Only a `\dv` at a sort this definition
+   * declares with `hook{}("FLOAT.Float")` changes; every other `\dv` is kept as written, and so is
+   * a NaN or an infinity (one NaN text would erase a computed NaN's sign, the open point
+   * float-nan-sign-after-negation, decided rest). The respelling comes first, so finals told apart
+   * only by two spellings of one Float value are merged by the normal form. `floats` lists each
+   * value respelled, `{sort, written, canonical}` with `canonical` kore.k's spelling, once per sort
+   * and text, as `LlvmEnd.floats` does. Throws, naming why, where a final is no pattern or `sort`
+   * no sort, a `\dv` is at a sort the definition does not declare or at a sort variable, or a Float
+   * `\dv` is above range or unreadable (naming the literal).
+   */
+  normalizeEndKoreSpelling(
+    sort: KoreSort,
+    finals: Kore[],
+  ): { finals: Kore[]; floats: LlvmEnd['floats'] } {
+    const end = JSON.parse(
+      this.native.normalizeEndKoreSpelling(
+        JSON.stringify(sort),
+        finals.map((pattern) => JSON.stringify(pattern)),
+      ),
+    ) as { finals: string[]; floats: LlvmEnd['floats'] }
+    return { finals: end.finals.map((json) => JSON.parse(json) as Kore), floats: end.floats }
+  }
+
+  /**
    * Whether the written end `finals` at the end's sort `sort` is in normal form up to the names of
    * its variables (a8, 2026-11-28): `normalizeEnd(sort, finals)` is the written finals each with
    * its variables renamed on its own (the canonical form's alpha-normalisation, no law), the
@@ -3940,14 +3967,19 @@ export function addKPrelude(definitionText: string): KoreFormRewrite<KoreSentenc
 /** The name of the hypothesis `markFreeConstructors` takes. */
 export const FREE_CONSTRUCTOR_HYPOTHESIS = 'every-non-function-symbol-is-a-free-constructor'
 
-/** One symbol declaration `markFreeConstructors` gave `constructor{}()`. */
+/** One symbol declaration `markFreeConstructors` marked a free constructor. */
 export interface KoreConstructorMarked {
   module: string
   /** The declaration's index among the module's sentences, from 0, every kind counted. */
   sentence: number
   /** The symbol's name. */
   symbol: string
-  /** The hypothesis the mark takes. */
+  /**
+   * The attributes added, in the order written: those of `constructor`, `functional` and
+   * `injective` the declaration lacked, `constructor` always first.
+   */
+  marks: Array<'constructor' | 'functional' | 'injective'>
+  /** The hypothesis the marks take. */
   hypothesis: typeof FREE_CONSTRUCTOR_HYPOTHESIS
 }
 
@@ -3982,11 +4014,14 @@ export interface KoreHypothesisRewrite {
 }
 
 /**
- * The KORE definition `definitionText` with `constructor{}()` added at the end of the attribute
+ * The KORE definition `definitionText` with `constructor{}()`, `functional{}()` and
+ * `injective{}()`, those of them it lacks and in that order, added at the end of the attribute
  * list of each symbol declaration that carries neither `function{}()` nor `constructor{}()` and
  * whose own marks show no evaluation. This does NOT keep the text's meaning: it takes the named
  * hypothesis "every non-function symbol is a free constructor" (`FREE_CONSTRUCTOR_HYPOTHESIS`),
- * and the result names it. A declaration with the `hooked-symbol` keyword, or an attribute
+ * and the result names it. The three marks state that one hypothesis: a free constructor's
+ * application denotes exactly one element (`functional`), and distinct argument tuples give
+ * distinct elements (`injective`). A declaration with the `hooked-symbol` keyword, or an attribute
  * `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`,
  * `alias` or `alias-rec`, is left and listed in `left`; one whose attributes are all `total`,
  * `functional`, `injective` or marks of how it is written is marked. A second run marks nothing
@@ -3999,6 +4034,74 @@ export interface KoreHypothesisRewrite {
  */
 export function markFreeConstructors(definitionText: string): KoreHypothesisRewrite {
   return JSON.parse(markFreeConstructorsNative(definitionText)) as KoreHypothesisRewrite
+}
+
+/** One mark or axiom `kompileShape` added. */
+export interface KoreShapeAdded {
+  module: string
+  /**
+   * The index, among the module's sentences in the text written, of the sentence it is in (a mark
+   * or attribute, at a sentence of the input, which keeps its index) or is (a new axiom, after the
+   * module's last sentence).
+   */
+  sentence: number
+  /** The constructor it is about; `null` for a no-junk axiom, which is about a sort. */
+  symbol: string | null
+  /** The other constructor of a no-confusion axiom; otherwise `null`. */
+  other: string | null
+  /** The constructor's sort, or the no-junk axiom's, as KORE writes it. */
+  sort: string
+  added:
+    | 'constructor-mark'
+    | 'functional-mark'
+    | 'injective-mark'
+    | 'functional-axiom'
+    | 'injectivity-axiom'
+    | 'no-confusion-axiom'
+    | 'no-junk-axiom'
+    | 'functional-attribute'
+    | 'constructor-attribute'
+}
+
+/** A sort with constructors that `kompileShape` gave no no-junk axiom, and why. */
+export interface KoreNoJunkSkipped {
+  module: string
+  sort: string
+  /**
+   * `domain-values`: a `hooked-sort`, or one carrying `hook`, `hasDomainValues` or `token`;
+   * `dv-in-text`: the text writes a domain value of it; `not-declared`: the module does not
+   * declare it. Its elements need not all be constructor applications.
+   */
+  reason: 'domain-values' | 'dv-in-text' | 'not-declared'
+}
+
+/** What `kompileShape` wrote: a new control, and every mark and axiom it states beyond the input. */
+export interface KoreShapeConversion {
+  text: string
+  applied: KoreShapeAdded[]
+  skipped: KoreNoJunkSkipped[]
+}
+
+/**
+ * The one-module KORE definition `definitionText` converted into the control kompile writes for
+ * the same declarations, as far as their constructors go. This is a conversion, not a rewrite
+ * keeping the input's meaning: the text written is a new control that itself states each
+ * constructor's marks (`constructor{}()`, `functional{}()`, `injective{}()`) and kompile's
+ * functional, injectivity, no-confusion and no-junk axioms for it, so no hypothesis is taken;
+ * `applied` lists every mark and axiom added. A constructor is a symbol marked `constructor`, or
+ * marked neither function nor constructor and carrying only attributes a free constructor is
+ * consistent with. Every input byte is kept; new axioms follow the module's last sentence, and an
+ * axiom the text already states (same parameters and pattern) is given kompile's attribute rather
+ * than written again, so a second run adds nothing. A sort that may hold other elements gets no
+ * no-junk axiom and is listed in `skipped`. Throws, naming the sentence, where the text has other
+ * than one module, declares a symbol of another class (`hooked-symbol`, `hook`, `sortInjection`,
+ * `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `alias` ...), an attribute the
+ * classification does not know or a constructor with sort parameters, or equates a constructor's
+ * applications in an axiom's `\equals` (which the added axioms would contradict). Run it before
+ * `addKPrelude`, whose `inj` is a `sortInjection`.
+ */
+export function kompileShape(definitionText: string): KoreShapeConversion {
+  return JSON.parse(kompileShapeNative(definitionText)) as KoreShapeConversion
 }
 
 /** A fact k-rust-kore's stated-fact reader recognises an axiom as (`statedFactAxioms`). */

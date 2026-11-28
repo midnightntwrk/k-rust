@@ -16,8 +16,8 @@
  },
  "symbols": {
   "Lblgo'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Map": 1,
-  "LblkeyOfBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map": 3,
-  "Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int": 4,
+  "LblhasBig'LParUndsRParUnds'CASE-SYNTAX'Unds'Bool'Unds'Map": 3,
+  "Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool": 4,
   "Lbltotal'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Map": 2
  }
 }

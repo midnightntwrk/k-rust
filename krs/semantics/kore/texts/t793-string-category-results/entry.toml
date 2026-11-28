@@ -1,0 +1,76 @@
+id = "t793-string-category-results"
+kind = "text"
+family = "strings"
+subject = '''Whether categoryChar(String) and directionalityChar(String) (STRING.category, STRING.directionality, function and not total, String results) have a value at an argument; here categoryChar("A"), directionalityChar("A") and categoryChar(""). That K's text states no value of either at any argument is kk:t530-string-category-directionality's, which leaves this point unruled (its (5)).'''
+rests_on = ["kk:t405-hook-attribute", "kk:t468-rand-uuid-results", "kk:t530-string-category-directionality"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1882-1883 (K 7.1.337)", quote = '''  syntax String ::= categoryChar(String)       [function, hook(STRING.category)]
+                  | directionalityChar(String) [function, hook(STRING.directionality)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. A bare line number is a line of domains.md.
+(1) What kk:t530-string-category-directionality settles. K's text states no value of categoryChar or of directionalityChar at any argument, and no argument at which either has no value (its statement): the declarations give a String argument and a String result, function and no total (1882-1883), and the one sentence that speaks of the two calls their hooks deprecated and supported only on certain outdated evaluators of K (1877-1879), which states no value and no absence of one (its (4)). function states at most one value (user_manual.md:540-544); total is absent, so neither declaration states that a value exists (user_manual.md:546-548). So in each model each application is one string or nothing, the same at every occurrence at one argument.
+(2) What t530 leaves. Whether the two have a value at any argument (its (5)). The hook attribute states a production's value only where K's text states the hooked operation's value (kk:t405-hook-attribute A), and where K's text says nothing it states nothing (B), a hook K's text states nothing of adding nothing at the written text (its [ruling.kore] (2)). So nothing beyond (1) bears on the point.
+What the text does not determine.
+(3) So at every argument categoryChar and directionalityChar are applications of hooked functions, not total, at which no sentence states a value and no sentence states one value. Whether such an application has a value is kk:t468-rand-uuid-results's point, which it rules for randInt, srandInt and newUUID, and kk:t741-kreflection-unparsekore and kk:t792-kreflection-sort-getsymbol take at further hooks; here it is the same point at two more, not one of their own, and is decided with t468's. Its readings are taken over: closure-none, no value at any argument; any-member, one string at each argument, the same at every occurrence, unnamed; rest, either per interpretation. Under none of them is a string named.
+(4) The step most open to reversal is t530's (4), that the deprecation sentence states no absence of a value. Were it held to state that the two have no value at a current evaluator, the text would state closure-none's answer by a sentence, and this entry would be settled at none.
+(5) The entry has no [ruling.kore]. Read: domains.md 1875-1919 (Implementation of Strings), as t530 reads it.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1877-1879 (K 7.1.337)"
+quote = '''What follows is a few String hooks which are deprecated and only are supported
+on certain outdated backends of K, as well as an implementation of several
+of the above operations in K.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1882-1883 (K 7.1.337)"
+quote = '''  syntax String ::= categoryChar(String)       [function, hook(STRING.category)]
+                  | directionalityChar(String) [function, hook(STRING.directionality)]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = '''The `function`
+attribute tells K that a given symbol should be simplified immediately when it
+appears anywhere in the configuration. Semantically, it means that evaluation
+of that symbol will result in at most one return value (that is, the symbol is
+a *partial function*).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
+
+[[reading]]
+name = "closure-none"
+statement = "categoryChar and directionalityChar have no value at any argument, as kk:t468-rand-uuid-results's closure-none takes of randInt, srandInt and newUUID."
+answer = "categoryChar(\"A\"), directionalityChar(\"A\") and categoryChar(\"\") denote nothing."
+consequence = "A rule whose right side applies either gives no successor there."
+value = "none"
+
+[[reading]]
+name = "any-member"
+statement = "categoryChar(S) and directionalityChar(S) have one String each at each argument S, the same at every occurrence, which the text does not name."
+answer = "categoryChar(\"A\"), directionalityChar(\"A\") and categoryChar(\"\") are each some string, none named; whether two of them are equal is not stated."
+consequence = "A rule whose right side applies either has a successor holding a string the text does not determine."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation categoryChar(S) and directionalityChar(S) have no value or one String at each S, the same at every occurrence, as that interpretation gives."
+answer = "categoryChar(\"A\") is, per interpretation, nothing or one string; and so directionalityChar(\"A\") and categoryChar(\"\")."
+consequence = "Only what holds under closure-none and every choice of any-member is a consequence of the text: no string is ever named."
+value = "some-or-none"
+
+[[note]]
+implementation = "kcore"
+text = "This entry's point is kk:t468-rand-uuid-results's at two further hooks, as kk:t741-kreflection-unparsekore's is at printKORE, so it is decided by t468's registry row, random-and-uuid-results, and adds no row of its own. Neither hook is impure or depends on a world."
+
+[rules]
+hook = ["STRING.category", "STRING.directionality"]

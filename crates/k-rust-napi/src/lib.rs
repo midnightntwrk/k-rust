@@ -1551,9 +1551,10 @@ pub fn add_k_prelude_native(definition_text: String) -> Result<String> {
     form_rewrites::add_k_prelude(&definition_text).map_err(napi_error)
 }
 
-/// The KORE definition `definition_text` with `constructor{}()` added to each symbol declaration
-/// marked neither `function` nor `constructor` whose own marks show no evaluation, and every
-/// other byte unchanged; as JSON `{ text, hypothesis, applied, left }`
+/// The KORE definition `definition_text` with those of `constructor{}()`, `functional{}()` and
+/// `injective{}()` it lacks, in that order, added to each symbol declaration marked neither
+/// `function` nor `constructor` whose own marks show no evaluation, and every other byte
+/// unchanged; as JSON `{ text, hypothesis, applied, left }`
 /// (`form_rewrites::mark_free_constructors`). This takes the named hypothesis
 /// "every-non-function-symbol-is-a-free-constructor": `hypothesis` names it exactly when a symbol
 /// was marked. A text that does not parse, an unmarked declaration with an attribute the
@@ -1562,6 +1563,18 @@ pub fn add_k_prelude_native(definition_text: String) -> Result<String> {
 #[napi]
 pub fn mark_free_constructors_native(definition_text: String) -> Result<String> {
     form_rewrites::mark_free_constructors(&definition_text).map_err(napi_error)
+}
+
+/// The one-module KORE definition `definition_text` converted into the control kompile writes
+/// for the same declarations as far as their constructors go: each constructor's missing marks,
+/// and its functional, injectivity, no-confusion and no-junk axioms, every input byte kept; as
+/// JSON `{ text, applied, skipped }` (`form_rewrites::kompile_shape`). The text written states
+/// what was added, so no hypothesis is taken; `applied` lists every mark and axiom added. A text
+/// of other than one module, a symbol of another class than function or constructor, and an
+/// axiom equating a constructor's applications, are errors.
+#[napi]
+pub fn kompile_shape_native(definition_text: String) -> Result<String> {
+    form_rewrites::kompile_shape(&definition_text).map_err(napi_error)
 }
 
 /// Each axiom holding no `\rewrites` of the KORE definition `definition_text`, with what the

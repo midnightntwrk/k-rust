@@ -268,17 +268,36 @@ pub fn normalize_llvm_end_spelled(
         .map_err(|error| LlvmEndRefusal(format!("the definition is not KORE: {error}")))?;
     let end = parse_pattern(end_text)
         .map_err(|error| LlvmEndRefusal(format!("the end is not a KORE pattern: {error}")))?;
-    let sorts = SortHooks::of(&definition);
     let mut written = Vec::new();
     disjuncts(&end, &mut written);
-    let mut floats = Vec::new();
-    let mut finals = written
-        .into_iter()
-        .map(|pattern| respell_floats(pattern, &sorts, spelling, &mut floats))
-        .collect::<Result<Vec<_>, _>>()?;
+    let (mut finals, floats) = respell_float_dvs(&definition, written, spelling)?;
     finals.sort();
     finals.dedup();
     Ok(LlvmEnd { finals, floats })
+}
+
+/// Each of `patterns` with every `\dv` at a sort `definition` declares with
+/// `hook{}("FLOAT.Float")` written in `spelling` ([`normalize_llvm_end`]'s step 2), in the given
+/// order, and each Float value written in another text than that one, once per sort and text, in
+/// the order the patterns first write it. Every other `\dv` is kept as written, as is a NaN or an
+/// infinity under [`FloatSpelling::KoreK`].
+///
+/// # Errors
+///
+/// A `\dv` at a sort `definition` does not declare, or at a sort variable; a Float `\dv` whose
+/// text is not UTF-8 or that `spelling` refuses. The refusal's text names the `\dv` and why.
+pub fn respell_float_dvs<'p>(
+    definition: &Definition,
+    patterns: impl IntoIterator<Item = &'p Pattern>,
+    spelling: FloatSpelling,
+) -> Result<(Vec<Pattern>, Vec<FloatRespelled>), LlvmEndRefusal> {
+    let sorts = SortHooks::of(definition);
+    let mut floats = Vec::new();
+    let respelled = patterns
+        .into_iter()
+        .map(|pattern| respell_floats(pattern, &sorts, spelling, &mut floats))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((respelled, floats))
 }
 
 /// The sorts a definition declares, and which of them carry `hook{}("FLOAT.Float")`.
