@@ -1641,3 +1641,11 @@ misunderstanding = "A left side's conjunction \\and{S}(P1, P2) of two patterns i
   file = "kore.k"
   find = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), match(Fa, P2, T))'''
   replace = '''addMatch(Fa, addMatch(Fa, acc(.Map, false, false, noWhy), match(Fa, P1, T)), matched(.Map))'''
+
+[[mutation]]
+id = "inj-same-sort-identity"
+misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort into itself, is read as x. No sentence of a text states it and no implementation reads it (under \"Readings need evidence\" it is no reading of an entry): kk:t413-inj-no-subsort-pair rules inj applied at any sort parameters, S and S among them, a well-sorted application of a declared symbol whose theory is the written sentences, and kk:t399-inj-coherence-convention's conventions hold along the written subsort relation only. The edit is at the one site where kore.k gives an injection application its value (injWrap, kore.k section 16, reached by evParam for the start and every right side): at sort arguments S, S the argument's value is returned in place of inj{S,S} of it. Matching a left side inj{S,S}(P) is not edited, so the probe is the value reading alone. native/controls/c470-inj-same-sort-not-identity kills it (the start inj{SortS{}, SortS{}}(a) with no rewrite axiom is final, {inj{SortS{}, SortS{}}(a)}; taken, {a})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''
+  replace = '''  rule injWrap(`kore'App`(_:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(A, .KoreSorts)), _:KorePatterns), V:KorePattern) => V [priority(40)]  rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only'''

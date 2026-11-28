@@ -219,6 +219,19 @@ wall_s = 8.6
 peak_kib = 457996
 
 [[entry]]
+id = "c132-key-admitted"
+dir = "cases/c132-key-admitted"
+key = "93092d05ccf7c1a4675e32acd8fda06def70d522f88344765fbe63180e65269d"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+backend = "haskell"
+files = ["def.k", "pgm"]
+file_sha256 = ["b9f57e07334db24dd906cdb0b8e92256369441ebcc4dd5b27dd5b914e75e7984", "4725d3c16e0671d09894398eec37e72fb1e4a267eabc79b4e6991fe59a170b32"]
+exit = 0
+definition_kore_sha256 = "e89f9f8b8ef32bba35b40ac27218c3af30ae4c98073be2a570ab056f796ad271"
+wall_s = 8.92
+peak_kib = 281912
+
+[[entry]]
 id = "c14-fn-undef-requires"
 dir = "cases/c14-fn-undef-requires"
 key = "637f100e06a3f154a4a6bf77d1f4fbbd09484d2b3e2935a7cb23604884d0298a"
