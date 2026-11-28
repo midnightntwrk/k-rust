@@ -2107,6 +2107,14 @@ pub const PARAMETERS: &[Parameter] = &[
         kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
     },
+    Parameter {
+        name: "atan2-argument-order",
+        entry: "kk:t532-float-atan2",
+        point: None,
+        readings: &["ordinate-first", "abscissa-first"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("ordinate-first"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).

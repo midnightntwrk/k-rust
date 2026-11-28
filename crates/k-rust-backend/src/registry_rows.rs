@@ -753,6 +753,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "follows",
         "builtin::float reads no-value at minValueFloat(1, 1) and records it (OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN, float::minimum_value, absent_at_open_point); a strict run stops there",
     ),
+    row(
+        "atan2-argument-order",
+        "weaker",
+        "FLOAT.atan2 has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken under either argument order",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
