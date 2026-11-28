@@ -482,6 +482,16 @@ impl OpenPoint {
         parameter: "string-code-point-above-255",
     };
 
+    /// kk:t785-replace-overlap: `replaceAll(S, N, R)` at a nonempty `N` two of whose occurrences
+    /// in `S` share a code point, where taking the occurrences from the left without overlap and
+    /// sizing the result from every occurrence give different Strings (`builtin::string`'s
+    /// `replace_all`). A departure decided `rest`: a default-mode run takes krust's own value,
+    /// the disjoint matches (the mutant `consume-disjoint-matches`), and records it; a strict run
+    /// stops there, and work that must hold in every reading withholds.
+    pub const STRING_REPLACE_OVERLAPPING_OCCURRENCES: Self = Self {
+        parameter: "string-replace-overlapping-occurrences",
+    };
+
     /// kk:t183-substr-negative-start: `substrString(S, START, END)` at `START < 0` and
     /// `START < END`, whatever `END` is (`builtin::string`). Its pairs and
     /// [`Self::SUBSTR_END_PAST_LENGTH`]'s are disjoint, so an instance meets one of the two.
@@ -2788,6 +2798,102 @@ pub const PARAMETERS: &[Parameter] = &[
                     ),
                     mutant: Some("code-points"),
                 },
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "string-replace-large-count",
+        entry: "kk:t534-replace-ordinary",
+        point: None,
+        // The entry is settled and has no reading: the row departs from its answer to `rest`,
+        // the decision's reserved outcome.
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "\"b\" at replace(\"a\",\"a\",\"b\",2^64)",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t534-replace-ordinary/entry.toml:15"),
+                    mutant: Some("replace-through-last-match"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "no value at count 2^64, error in gs [measured]",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.llvm.err:5",
+                    ),
+                    mutant: Some("reject-large-count"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "\"b\" at count 2^64 [measured]",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.haskell.out:8",
+                    ),
+                    mutant: Some("replace-through-last-match"),
+                },
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
+            ],
+        },
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "hookless-token-sort-inhabitants",
+        entry: "kk:t766-token-sort-only-tokens",
+        point: None,
+        readings: &["inhabited-includes-dvs", "only-dvs"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("inhabited-includes-dvs"),
+    },
+    Parameter {
+        name: "io-result-sort-membership",
+        entry: "kk:t770-io-result-error-sorts",
+        point: None,
+        readings: &["inclusive", "exhaustive"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("inclusive"),
+    },
+    Parameter {
+        name: "string-replace-overlapping-occurrences",
+        entry: "kk:t785-replace-overlap",
+        point: None,
+        // The entry is settled and has no reading: the row departs from its answer to `rest`,
+        // the decision's reserved outcome.
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "\"ba\" at replaceAll(\"aaa\",\"aa\",\"b\") and replace(\"aaa\",\"aa\",\"b\",2)",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t785-replace-overlap/entry.toml:15"),
+                    mutant: Some("consume-disjoint-matches"),
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "\"b\" at both calls [measured]",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.llvm.out:5",
+                    ),
+                    mutant: Some("size-from-overlapping-matches"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "\"ba\" at both calls [measured]",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.haskell.out:5",
+                    ),
+                    mutant: Some("consume-disjoint-matches"),
+                },
+                Column::unmeasured("kompile"),
+                Column::unmeasured("krust"),
             ],
         },
         choice: Choice::Default("rest"),

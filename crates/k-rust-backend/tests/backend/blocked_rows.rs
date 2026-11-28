@@ -44,6 +44,13 @@
 //!     values whose byte spellings agree (`"Ā"`, `"\xc4\x80"`);
 //!   - `String2Token` at a `Bytes`-kind sort of a `String` holding a code point above U+00FF,
 //!     which names no element, where the byte sense names the token of its UTF-8 bytes.
+//! - `string-replace-large-count` and `string-replace-overlapping-occurrences`: at
+//!   `replace(S, N, R, K)`, which has no evaluator, the definition's `domains.md` equations give
+//!   the value, replacing through the last match at a count of 2^64 or more
+//!   (`replace-through-last-match`) and consuming each match where two occurrences share a code
+//!   point (`consume-disjoint-matches`); no step records either and a strict run does not stop.
+//!   `replaceAll` records the latter (`builtin::string`'s `replace_all`); ticket
+//!   krust-replace-equation-rows.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
