@@ -837,3 +837,23 @@ hooks = ["JSON.json2string", "JSON.string2json"]
 [[hookValue]]
 entry = "t477-bytes2hex-letter-case"
 hooks = ["BYTES.bytes2hex"]
+
+[[hookValue]]
+entry = "t496-mint-bitwidth"
+hooks = ["MINT.bitwidth"]
+
+[[hookValue]]
+entry = "t497-mint-bitwise"
+hooks = ["MINT.not", "MINT.and", "MINT.xor", "MINT.or"]
+
+[[hookValue]]
+entry = "t498-mint-comparisons"
+hooks = ["MINT.slt", "MINT.ult", "MINT.sle", "MINT.ule", "MINT.sgt", "MINT.ugt", "MINT.sge", "MINT.uge", "MINT.eq", "MINT.ne"]
+
+[[hookValue]]
+entry = "t499-mint-result-outside-width"
+hooks = ["MINT.add", "MINT.sub", "MINT.mul", "MINT.neg", "MINT.shl"]
+
+[[hookValue]]
+entry = "t500-mint-right-shifts"
+hooks = ["MINT.ashr", "MINT.lshr"]
