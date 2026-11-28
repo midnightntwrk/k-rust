@@ -9,4 +9,4 @@ PGM = { "$file" = "kore.pgm" }
 
 # The ruling is settled: kore.k's end is done(Fs), Fs its finals.
 [expect]
-ends = ["<k> done(ij(10, 11, ap(4, iv(30) ; iv(2) ; .Ts)) ; .Ts) </k>"]
+ends = ["<k> done(ij(10, 11, ap(4, iv(30) ; bv(true) ; .Ts)) ; .Ts) </k>"]

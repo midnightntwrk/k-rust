@@ -364,15 +364,15 @@ peak_kib = 512504
 [[entry]]
 id = "c24-map-fn-pattern"
 dir = "cases/c24-map-fn-pattern"
-key = "c478308ce53a80104cc79ad86a94bae1eba955c4b5a38ecf360451b89fdaa08d"
+key = "ce44e5af220710ff60be6a717be5286b527f6a4eb90e5b80bd296a463b47e805"
 command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
 backend = "haskell"
 files = ["def.k", "pgm"]
-file_sha256 = ["d9fbef975e03a7027e8e666bfef0f95a87e3cc393577230960d9937ed5427198", "7162167889ea3775de43f6f3e196e0d4e79ac124034ba3a4a531e3a3065e1f63"]
+file_sha256 = ["e8afbc7fa26dec67a67ccb5c2781e415a4103abe4fd87ab08c50d09db824d240", "7162167889ea3775de43f6f3e196e0d4e79ac124034ba3a4a531e3a3065e1f63"]
 exit = 0
-definition_kore_sha256 = "6446564ff5682a29eb01f765b7fc52ad15ed2c3381cd0e16fd9b4d5d33f14c02"
-wall_s = 9.1
-peak_kib = 406196
+definition_kore_sha256 = "e437c359f1138f0e39d79cd6eb2dfc6f875d84bc9964b9bb5bcbc3efdf74b30a"
+wall_s = 5.6
+peak_kib = 275368
 
 [[entry]]
 id = "c25-map-equal"
