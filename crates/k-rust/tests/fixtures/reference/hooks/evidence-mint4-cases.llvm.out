@@ -1,0 +1,80 @@
+## 01 add8(255p8,1p8) (exit 0)
+<k>
+  result8 ( 0p8 , 0 , 0 ) ~> .K
+</k>
+## 02 add8(64p8,64p8) (exit 0)
+<k>
+  result8 ( 128p8 , 128 , -128 ) ~> .K
+</k>
+## 03 sub8(2p8,7p8) (exit 0)
+<k>
+  result8 ( 251p8 , 251 , -5 ) ~> .K
+</k>
+## 04 mul8(16p8,16p8) (exit 0)
+<k>
+  result8 ( 0p8 , 0 , 0 ) ~> .K
+</k>
+## 05 neg8(1p8) (exit 0)
+<k>
+  result8 ( 255p8 , 255 , -1 ) ~> .K
+</k>
+## 06 shl8(1p8,8p8) (exit 0)
+<k>
+  result8 ( 0p8 , 0 , 0 ) ~> .K
+</k>
+## 07 shl8(1p8,9p8) (exit 0)
+<k>
+  result8 ( 0p8 , 0 , 0 ) ~> .K
+</k>
+## 08 shl8(128p8,1p8) (exit 0)
+<k>
+  result8 ( 0p8 , 0 , 0 ) ~> .K
+</k>
+## 09 add8(2p8,3p8) (exit 0)
+<k>
+  result8 ( 5p8 , 5 , 5 ) ~> .K
+</k>
+## 10 sub8(7p8,2p8) (exit 0)
+<k>
+  result8 ( 5p8 , 5 , 5 ) ~> .K
+</k>
+## 11 mul8(3p8,5p8) (exit 0)
+<k>
+  result8 ( 15p8 , 15 , 15 ) ~> .K
+</k>
+## 12 neg8(0p8) (exit 0)
+<k>
+  result8 ( 0p8 , 0 , 0 ) ~> .K
+</k>
+## 13 shl8(3p8,2p8) (exit 0)
+<k>
+  result8 ( 12p8 , 12 , 12 ) ~> .K
+</k>
+## 14 add64(18446744073709551615p64,1p64) (exit 0)
+<k>
+  result64 ( 0p64 , 0 , 0 ) ~> .K
+</k>
+## 15 sub64(0p64,1p64) (exit 0)
+<k>
+  result64 ( 18446744073709551615p64 , 18446744073709551615 , -1 ) ~> .K
+</k>
+## 16 shl64(1p64,64p64) (exit 0)
+<k>
+  result64 ( 1p64 , 1 , 1 ) ~> .K
+</k>
+## 17 literalShift() (exit 0)
+<k>
+  result64 ( 1p64 , 1 , 1 ) ~> .K
+</k>
+## 18 [-O2] shl64(1p64,64p64) (exit 0)
+<k>
+  result64 ( 1p64 , 1 , 1 ) ~> .K
+</k>
+## 19 [-O2] literalShift() (exit 0)
+<k>
+  result64 ( 94012435387464p64 , 94012435387464 , 94012435387464 ) ~> .K
+</k>
+## 20 [-O2] literalShift() (exit 0)
+<k>
+  result64 ( 94877822297160p64 , 94877822297160 , 94877822297160 ) ~> .K
+</k>

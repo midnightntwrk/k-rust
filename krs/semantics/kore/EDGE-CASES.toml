@@ -315,11 +315,11 @@ trigger = "kore.k gaining RANGEMAP's concatenation with an end for overlapping m
 
 [[edge]]
 id = "k1b-x86-rangemap-remove-absent"
-subject = "M [ R <- undef ] and removeAll(M, S) at a range no part of which is in the map: the map unchanged, no value, or the interpretation's choice."
+subject = "M [ R <- undef ] and removeAll(M, S) at a range no part of which is in the map: the map unchanged, as the entry is settled (2026-11-28)."
 found = "K1b decisions X86 (k-semantics-core findings/work/k1b-decisions.md; TICKETS-2026-11-11.toml:430, F2)"
 ruling = "kk:t359-rangemap-remove-absent"
 reason = "A hook entry with no K text of its own; a text applying either removal is refused by the encoder at the hook, RANGEMAP.removeRng and RANGEMAP.removeAll being outside its list (tools/korek.py:182-187, 379-380), and kore.k has no RANGEMAP hook."
-trigger = "kore.k gaining RANGEMAP's removals with an end at an absent range, and the encoder listing the hooks; then an unsettled case whose readings unchanged and no-value give different finals."
+trigger = "kore.k gaining RANGEMAP's removals with an end at an absent range, and the encoder listing the hooks; then a settled case whose end is the map unchanged, which also kills the probe mutant no-value (the entry's kore.k note)."
 
 [[edge]]
 id = "k1b-x132-list-off-range"
@@ -379,11 +379,11 @@ trigger = "The encoder reading Bytes values and kore.k gaining BYTES.memset with
 
 [[edge]]
 id = "t451-collection-member-order"
-subject = "The member Set:choice and Map:choice give at a collection of two or more, the order of Set2List, keys_list and values, and whether values lists a value two keys share once or once per key, as choice(SetItem(1) SetItem(2)), Set2List(SetItem(1) SetItem(2)) and values((1 |-> 5) (2 |-> 5)): the text states membership, the stability of choice per collection, Set2List's set and its equality at equal sets, and names no order and no count."
+subject = "The member Set:choice and Map:choice give at a collection of two or more and the order of Set2List, keys_list and values, as choice(SetItem(1) SetItem(2)) and Set2List(SetItem(1) SetItem(2)): the text states membership, the stability of choice per collection, Set2List's set and its equality at equal sets, and one entry per key in keys_list and values (values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5); values-once and values-per-key struck 2026-11-28), and names no order."
 found = "k-rust-a8 and KCore's request, ticket T451 (2026-11-26): kk:t206-collection-order-choice's open points (3) and (5) carved into an entry of their own, so that each open point carries one default"
 ruling = "kk:t451-collection-member-order"
 reason = "A declaration entry with no K text of its own. A text applying one of the five hooks is refused by the encoder: SET.choice, MAP.choice, SET.set2list, MAP.keys_list and MAP.values are outside its hook list (tools/korek.py:182-187, refused at 368)."
-trigger = "The encoder listing the five hooks and kore.k gaining them with an end at a collection of two or more (a refusal naming the open point in strict mode); then an unsettled case at Set2List(SetItem(1) SetItem(2)) and values((1 |-> 5) (2 |-> 5)), whose readings least-first (ListItem(1) ListItem(2)), greatest-first (ListItem(2) ListItem(1)), values-per-key (ListItem(5) ListItem(5)) and values-once (ListItem(5)) give different ends, value-order and rest being compared as reading:value-order and reading:rest, their answers prose."
+trigger = "The encoder listing the five hooks and kore.k gaining them with an end at a collection of two or more (a refusal naming the open point in strict mode); then an unsettled case at Set2List(SetItem(1) SetItem(2)), whose readings least-first (ListItem(1) ListItem(2)) and greatest-first (ListItem(2) ListItem(1)) give different ends, and a settled one at values((1 |-> 5) (2 |-> 5)) (ListItem(5) ListItem(5)), value-order and rest being compared as reading:value-order and reading:rest, their answers prose."
 
 [[edge]]
 id = "t452-int-bitwise-twos-complement"
@@ -451,11 +451,11 @@ trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md s
 
 [[edge]]
 id = "t470-string2float-off-syntax"
-subject = "String2Float (not total) at a string of Float's syntax under neither of t90's readings, as String2Float(\"abc\"), String2Float(\"+NaN\"), String2Float(\"1.0p24\") and String2Float(\"inf\"): the sentence says which syntax its strings are in and names no Float elsewhere, and writes no #False; readings no-value and rest. Strings in one of t90's syntaxes only (\"+.5\", \"1e3\") are t90's."
+subject = "String2Float (not total) at a string of Float's syntax under neither of t90's readings, as String2Float(\"abc\"), String2Float(\"+NaN\"), String2Float(\"1.0p24\") and String2Float(\"inf\"): the sentence states the strings String2Float converts, a domain the strings fall outside, so 14-15's \"not defined\" speaks: settled on no value (2026-11-28, as kk:t466-string-int-conversions-off-syntax (5)). Strings in one of t90's syntaxes only (\"+.5\", \"1e3\") are t90's."
 found = "Ticket GGAP-6 (2026-11-27): native/HOOK-PLAN.md section 9's gap G6, its String2Float point"
 ruling = "kk:t470-string2float-off-syntax"
 reason = "A declaration entry with no K text of its own. A text applying the hook is refused by the encoder: STRING.string2float is outside its hook list (tools/korek.py:182-187, HOOKS), as are the STRING conversions. The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k gaining FLOAT and STRING.string2float (native/HOOK-PLAN.md 6.2, E4); then a native control at String2Float(\"abc\"), whose readings no-value (no successor) and rest are compared by acceptance and as reading:rest, beside String2Float(\"1.5\") ending in 3/2 at binary64 under every reading."
+trigger = "Native kore.k gaining FLOAT and STRING.string2float (native/HOOK-PLAN.md 6.2, E4); then a native control at String2Float(\"abc\"), ending with no successor (no value), beside String2Float(\"1.5\") ending in 3/2 at binary64 under every reading."
 
 [[edge]]
 id = "t471-float2string-spelling"
@@ -491,11 +491,11 @@ trigger = "Native kore.k reading BUFFER with STRING (native/HOOK-PLAN.md 6.3 (e)
 
 [[edge]]
 id = "t475-json-string-conversions"
-subject = "JSON2String and String2JSON (function, neither total), which json.md says convert to and from \"the actual syntax of JSON\": JSON2String at each term of the unextended JSON sort one string no sentence names (t14's shape; \"can be converted\" read as stating a value, the step most open to reversal; no round trip stated); String2JSON at a string not written in valid JSON open (no-value, rest). Which strings are valid JSON is settled for RFC 8259 and ECMA-404's 2nd edition where both state it (\"null\" valid; \"\" and \"NaN\" not); neither names the term a valid string gives, so String2JSON there is one term no sentence names (\"you can convert it\" read as stating a value, the second step most open to reversal); whether every term has a string of JSON's syntax (an infinite Float, \"k\" : true alone) is not ruled, nor is a text extending the JSON sort."
+subject = "JSON2String and String2JSON (function, neither total), which json.md says convert to and from \"the actual syntax of JSON\": JSON2String at each term of the unextended JSON sort one string no sentence names (t14's shape; \"can be converted\" read as stating a value, the step most open to reversal; no round trip stated); String2JSON at a string not written in valid JSON settled on no value (2026-11-28: 34-35 state a domain, so 14-15's \"not defined\" speaks, as kk:t466-string-int-conversions-off-syntax (5)). Which strings are valid JSON is settled for RFC 8259 and ECMA-404's 2nd edition where both state it (\"null\" valid; \"\" and \"NaN\" not); neither names the term a valid string gives, so String2JSON there is one term no sentence names (\"you can convert it\" read as stating a value, the second step most open to reversal); whether every term has a string of JSON's syntax (an infinite Float, \"k\" : true alone) is not ruled, nor is a text extending the JSON sort."
 found = "Ticket GGAP-9 (2026-11-27): native/HOOK-PLAN.md section 9's gap G12; written by GGAP-12"
 ruling = "kk:t475-json-string-conversions"
 reason = "A declaration entry with no K text of its own. A text applying a JSON hook is refused by the encoder: JSON.json2string and JSON.string2json are outside its hook list (tools/korek.py, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k reading JSON (native/HOOK-PLAN.md section 7), until which every control here answers open in strict mode; then a native control at JSON2String(null) ==String JSON2String(null), ending in true under every hypothesis of the string (unstated if t475 (5)'s reading of 35-37 is reversed); no control fixes JSON2String's string, and one at String2JSON(\"\") or String2JSON(\"NaN\"), strings not written in valid JSON for RFC 8259 and ECMA-404's 2nd edition, answers open in strict mode (no-value, rest). No control is filled from what an implementation prints."
+trigger = "Native kore.k reading JSON (native/HOOK-PLAN.md section 7), until which every control here answers open in strict mode; then a native control at JSON2String(null) ==String JSON2String(null), ending in true under every hypothesis of the string (unstated if t475 (5)'s reading of 35-37 is reversed); no control fixes JSON2String's string, and one at String2JSON(\"\") or String2JSON(\"NaN\"), strings not written in valid JSON for RFC 8259 and ECMA-404's 2nd edition, ends with no successor (no value). No control is filled from what an implementation prints."
 
 [[edge]]
 id = "t453-k-kitem-sort-hooks"

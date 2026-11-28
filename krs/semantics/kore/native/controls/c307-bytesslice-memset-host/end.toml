@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c307-bytesslice-memset-host (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C307-BYTESSLICE-MEMSET-HOST"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
+G with LE, BE and Us declared with the symbol attributes of K's LE, BE and Unsigned (domains.md:2044,
+2054); i2b, b2i and mset declared with the hooks BYTES.int2bytes, bytes2int and memset at the sorts
+K's text states them at, mset function{}() and no total{}(); the one-value axioms of go, every c-term,
+LE, BE and Us; go and c apart; and the one rewrite axiom go => c(b2i(mset(i2b(3, 0, LE), 1, 2, -1),
+BE, Us)). The run starts at go.
+The value. dest is three zero bytes (kk:t180-int2bytes-length (2)). The run of count 2 at 1 ends at
+the length, 1 + 2 = 3, which is no valid index (kk:t177-bytes-valid-index); kk:t449-memset-end-bound
+(settled) gives the description's value there: dest with the bytes at 1 and 2 replaced by
+Int2Bytes(1, -1, _), the byte 0xff, -1 being within -128..127 (domains.md:2158-2164). So mset(..) is
+[0x00, 0xff, 0xff], b2i of it, BE unsigned, is 0xffff = 65535, and go steps to c(65535), which no
+rule rewrites (kk:t06-final-configuration): the end is {c(65535)}.
+What kore.k reaches. That value is the host's BYTES.memset inside its domain (HOOK-PLAN.md section
+1, rule 5). krust, kore.k's host, does not evaluate BYTES.memset (its run halts at the application),
+so kore.k does not apply it and answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET; the expectation is waived in
+FLOW.toml until krust evaluates it.
+What this control tells. Once the waiver goes, a memset that took the run's end at the length as
+off the range (t449's no-value) ends {}, and a byte other than Int2Bytes(1, -1, _) moves the 65535.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("65535"))']

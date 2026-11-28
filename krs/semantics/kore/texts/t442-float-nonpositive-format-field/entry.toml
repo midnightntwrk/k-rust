@@ -10,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["FLOAT.round", "FLOAT.int2float", "FLOAT.maxValue", "FLOAT.minValue"]
 reason = '''
 What is stated, under every reading. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) The sites. Four operations of the FLOAT section (1461-1676) take a precision and an exponent range as Int arguments. roundFloat rounds a float to a specified precision and exponent range, and its result yields those values at precisionFloat and exponentBitsFloat (1579-1582, 1609). maxValueFloat and minValueFloat compute the largest finite and the smallest positive finite value expressible in a specified precision and exponent range (1601-1604, 1625-1626). Int2Float converts an integer to a floating-point number with the specified precision and exponent range (1653-1654, 1661). No other operation of the section takes one: rootFloat's Int is a degree (1577, 1607), and the equation of isInfinite applies maxValueFloat at precisionFloat(F) and exponentBitsFloat(F) of a Float F (1673), the fields of F's own format. None of the four is declared total: at most one value at each argument (manual:540-544), and at least one is not stated.

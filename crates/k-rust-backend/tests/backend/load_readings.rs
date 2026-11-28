@@ -7,8 +7,10 @@
 //!
 //! Two of them only withhold: `kk:t464-total-attribute-alone#states-nothing` and
 //! `kk:t493-injective-attribute-alone#attribute-only`, the weakest readings krust takes of
-//! `total{}()` read alone and of `injective{}()` on a symbol nothing else gives exactly one value
-//! (a partial function included). They are recorded and folded into default runs,
+//! `total{}()` read alone and of `injective{}()` on a symbol nothing else gives exactly one value,
+//! in the row's scope: a symbol written without `function{}()`, or with `anywhere{}()` (a partial
+//! anywhere function included; ruling a8, 2026-11-28). They are recorded and folded into default
+//! runs,
 //! and no run stops at them (orchestrator ruling 2026-11-27); the tests at the end cover them.
 //!
 //! One is a row's default that no step stops at: `kk:t397-functional-attribute-alone#functional-axiom`,
@@ -617,21 +619,34 @@ fn an_attribute_read_alone_is_recorded_on_the_load_and_its_contrast_is_not() {
 }
 
 /// `kk:t493-injective-attribute-alone`'s default `unique-output` reads `injective{}()` as the
-/// functional pattern: exactly one value at every argument. The load records `attribute-only`
-/// wherever an injective symbol is not otherwise known to have exactly one value, so an injective
-/// partial function (`function{}()` without `total{}()`), which has at most one value but owes
-/// definedness, records it. `function{}()` beside `total{}()`, and `functional{}()`, give exactly
-/// one value, so beside either `injective{}()` records nothing. `t` is a total function in every
-/// row, so only `j` can record.
+/// functional pattern, exactly one value at every argument, at a symbol written without
+/// `function{}()` or with `anywhere{}()` (ruling a8, 2026-11-28). The load records
+/// `attribute-only` wherever such a symbol is not otherwise known to have exactly one value: an
+/// injective plain symbol, with or without `anywhere{}()`, and an injective partial function
+/// written with `anywhere{}()`, which has at most one value but owes definedness.
+/// `function{}()` beside `total{}()`, and `functional{}()`, give exactly one value, so beside
+/// either `injective{}()` records nothing, `anywhere{}()` or not. `t` is a total function in
+/// every row, so only `j` can record.
 #[test]
-fn an_injective_symbol_records_attribute_only_unless_it_has_exactly_one_value() {
+fn an_injective_symbol_in_the_row_scope_records_attribute_only_unless_it_has_one_value() {
     let t = "function{}(), total{}()";
-    let partial = attribute_definition(t, "function{}(), injective{}()");
-    assert_eq!(partial.load_readings(), [ATTRIBUTE_ONLY]);
+    let plain = attribute_definition(t, "injective{}()");
+    assert_eq!(plain.load_readings(), [ATTRIBUTE_ONLY]);
+    let anywhere_plain = attribute_definition(t, "anywhere{}(), injective{}()");
+    assert_eq!(anywhere_plain.load_readings(), [ATTRIBUTE_ONLY]);
+    let anywhere_partial = attribute_definition(t, "function{}(), anywhere{}(), injective{}()");
+    assert_eq!(anywhere_partial.load_readings(), [ATTRIBUTE_ONLY]);
     assert_eq!(
-        partial.load_readings().iter().map(id).collect::<Vec<_>>(),
+        anywhere_partial
+            .load_readings()
+            .iter()
+            .map(id)
+            .collect::<Vec<_>>(),
         ["kk:t493-injective-attribute-alone#attribute-only"]
     );
+    let anywhere_total =
+        attribute_definition(t, "function{}(), total{}(), anywhere{}(), injective{}()");
+    assert_eq!(anywhere_total.load_readings(), []);
     let total = attribute_definition(t, "function{}(), total{}(), injective{}()");
     assert_eq!(total.load_readings(), []);
     // `functional{}()` gives the one value, so `injective{}()` records nothing; that one value
@@ -709,6 +724,26 @@ fn every_default_run_over_a_functional_alone_definition_carries_its_default() {
     let contrast = run_from(&written, "qj{}()", ReadingMode::Default);
     assert_eq!(trace(&contrast), ["ask-j"], "{contrast:#?}");
     assert_eq!(contrast.readings(), [], "{contrast:#?}");
+}
+
+/// At a symbol written with `function{}()` and without `anywhere{}()` the row
+/// `injective-attribute-meaning` does not reach `injective{}()` (ruling a8, 2026-11-28): its
+/// default `unique-output` would add totality to a function the text declares partial. krust
+/// reads nothing from the attribute there, so the load of a definition whose one injective
+/// symbol is such a partial function records nothing of the row, and its default-mode runs
+/// carry no reading of it. Before the ruling this definition recorded `attribute-only`.
+#[test]
+fn an_injective_partial_function_without_anywhere_records_nothing_of_the_row() {
+    let partial = attribute_definition("function{}(), total{}()", "function{}(), injective{}()");
+    assert_eq!(partial.load_readings(), []);
+    let leaves = leaves_from(&partial, "qj{}()", ReadingMode::Default);
+    assert!(
+        !leaves.is_empty()
+            && leaves
+                .iter()
+                .all(|leaf| !leaf.readings().contains(&ATTRIBUTE_ONLY)),
+        "{leaves:#?}"
+    );
 }
 
 /// The definedness question `\ceil(head(z))` in a strict request over `definition`.

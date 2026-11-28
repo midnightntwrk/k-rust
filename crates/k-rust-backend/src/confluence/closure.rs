@@ -493,9 +493,10 @@ impl SortReach {
 
 /// Test switch `collapse_every_total`: revision 2's reading (3.13 (l)), which keeps an edge only
 /// for constructors and equation heads. Revision 2 also kept one for a declared total injective
-/// function into a sort that is not a builtin carrier; that rests on the injectivity-axiom
-/// reading of kk:t493, which krust does not take (unique-output states one value per
-/// application), so such a function collapses like any other total one.
+/// function into a sort that is not a builtin carrier; that rests on reading `injective` as
+/// injectivity, which krust does nowhere (kk:t493 does not reach a function without
+/// `anywhere`, and beside `anywhere` its unique-output states one value per application), so
+/// such a function collapses like any other total one.
 fn revision_two_reading(symbol: &Symbol) -> OnNewArguments {
     if matches!(
         symbol.attributes.head_role(),

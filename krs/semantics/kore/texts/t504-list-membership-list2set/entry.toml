@@ -1,0 +1,70 @@
+id = "t504-list-membership-list2set"
+kind = "text"
+family = "collections"
+subject = "KItem in List (LIST.in, total) and List2Set (SET.list2set, total), which the section on list membership ties (\"For repeated comparisons, it is much better to first convert to a set using List2Set\"): what K's text states of their values, here at a list with a repeated item, at the empty list and at an element the list does not hold."
+rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values", "kk:t32-keq-ite"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1070 (K 7.1.337)", quote = "syntax Set ::= List2Set(List) [function, total, hook(SET.list2set)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["LIST.in", "SET.list2set"]
+statement = "E in L is true where E is an item of the list L and false otherwise: 2 in ListItem(1) ListItem(2) is true, 3 in ListItem(1) ListItem(2) is false, and E in .List is false for every E. List2Set(L) is the set of the items of L, each once, whatever their order and however often they occur in L: List2Set(ListItem(1) ListItem(2) ListItem(1)) = SetItem(1) SetItem(2) = List2Set(ListItem(2) ListItem(1)), and List2Set(.List) = .Set. So E in L and E in List2Set(L) have one value. Each has a value at every argument."
+points = [
+  { at = "2 in ListItem(1) ListItem(2), 1 in ListItem(1) ListItem(1)", value = "true, true" },
+  { at = "3 in ListItem(1) ListItem(2)", value = "false" },
+  { at = "E in .List, for any E", value = "false" },
+  { at = "List2Set(ListItem(1) ListItem(2) ListItem(1)), List2Set(ListItem(2) ListItem(1))", value = "SetItem(1) SetItem(2), SetItem(1) SetItem(2)" },
+  { at = "List2Set(.List)", value = ".Set" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What the text says of the two symbols. The section List membership: "You can compute whether an element is in a list in O(N) time. For repeated comparisons, it is much better to first convert to a set using `List2Set`." (1020-1023). The section Collection Conversions: "It is possible to convert from a `List` to a `Set` or from a `Set` to a list. Converting from a `List` to a `Set` and back will not provide the same list; duplicates will have been removed and the list may be reordered. Converting from a `Set` to a `List` and back will generate the same set." (1050-1053). The declarations carry the hooks LIST.in and SET.list2set and are function and total (1026, 1070): exactly one value at every argument (user_manual.md:546-551). The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). The time clause speaks of time. A list is a finite sequence of items in which an item may repeat, and a set a finite set of items (kk:t34-collection-values (2), (3); 919, 705); the same item is the same element, however written, since an operation receives the elements its arguments denote (kk:t32-keq-ite (2)).
+(2) in. "whether an element is in a list", a Bool: true where the element is an item of the list, at one place or several, and false where it is at none. 2 in ListItem(1) ListItem(2) and 1 in ListItem(1) ListItem(1) are true, 3 in ListItem(1) ListItem(2) is false, and E in .List is false, the list with zero elements (935) holding no item.
+(3) List2Set. "convert from a `List` to a `Set`" names the set of the list's items. The round-trip sentence says what the conversion keeps: back as a list, "duplicates will have been removed and the list may be reordered", and nothing else differs, so no item of L is lost and none is added: the members of List2Set(L) are exactly the items of L, a repeated item once, a set holding no item twice and no order (705). List2Set(ListItem(1) ListItem(2) ListItem(1)) = SetItem(1) SetItem(2), the same set as List2Set(ListItem(2) ListItem(1)), and List2Set(.List) = .Set. How the round-trip sentence is read: its first clause, "will not provide the same list", is not read as saying that no list comes back the same. At L = Set2List(S) for a set S (Set2List total, 1069), the last sentence gives List2Set(L) = S, and converting back gives Set2List(S) = L, the same list. The clause says that the same list is not guaranteed, and the clause after the semicolon says how the list may differ, "may" marking the reordering as possible, not certain. No value of List2Set turns on that reading; the order in which a set comes back as a list is Set2List's, which this entry does not rule.
+(4) The two together. 1022-1023 advises converting a list to a set with List2Set before repeated membership tests, which presupposes that the set answers each such test as the list does. By (2) and (3) it does: E in L is true exactly where E is an item of L, exactly where E is a member of List2Set(L). This agrees with (2) and (3) and is not their ground.
+(5) Coverage. Read: domains.md 899-1073 (LIST whole and COLLECTIONS). LIST and COLLECTIONS hold no rule of in or List2Set. Among the builtin files, docs/ and the tutorial only domains.md names List2Set or _inList_ (located by file name only). Set2List's order is not ruled here. This entry states the operations at K's text and has no [ruling.kore].'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1020-1023 (K 7.1.337)"
+quote = "### List membership You can compute whether an element is in a list in O(N) time. For repeated comparisons, it is much better to first convert to a set using `List2Set`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1026 (K 7.1.337)"
+quote = '''syntax Bool ::= KItem "in" List             [function, total, hook(LIST.in), symbol(_inList_)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1050-1053 (K 7.1.337)"
+quote = "It is possible to convert from a `List` to a `Set` or from a `Set` to a list. Converting from a `List` to a `Set` and back will not provide the same list; duplicates will have been removed and the list may be reordered. Converting from a `Set` to a `List` and back will generate the same set."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1069-1070 (K 7.1.337)"
+quote = '''syntax List ::= Set2List(Set) [function, total, hook(SET.set2list)]
+  syntax Set ::= List2Set(List) [function, total, hook(SET.list2set)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:919 (K 7.1.337)"
+quote = "The `List` sort is an ordered collection that may contain duplicate elements."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:935 (K 7.1.337)"
+quote = "The list with zero elements is represented by `.List`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:705 (K 7.1.337)"
+quote = "The `Set` sort represents a mathematical set (A collection of unique items)."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."

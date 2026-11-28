@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c323-floatslice-host-format (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C323-FLOATSLICE-HOST-FORMAT"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
+sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
+axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go =>
+c(abs(1.5p20x8)), the literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+to (3)).
+The literal is of both of kk:t90-float-literal-forms's readings' forms, its suffix p20x8 naming 20
+bits of precision and 8 of exponent (domains.md:1484-1490), and 3/2 is a datum of that format, so
+the text states its value, and abs's (3/2; domains.md:1578). That is no point of the text but of
+kore.k's host: krust computes FLOAT at binary32 and binary64 alone, and kore.k calls it at no other
+format. The run answers the host gap's ticket, KK-WAVE0-S2-FLOAT-FORMAT, which a host that computes
+the format retires (the end then the c-term of 3/2 in p20x8, in its one spelling).
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-FLOAT-FORMAT"

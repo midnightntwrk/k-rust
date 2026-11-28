@@ -61,11 +61,20 @@ pub(super) fn evaluate(
             let reading = crate::open_point::chosen_reading(point, false);
             // `dedup` gives the argument the set of its elements once each, which krust does
             // not compute here (`None`, a gap under Explore).
-            return super::answered_at_open_point(point, &[reading], repeat, || {
+            return super::answered_at_open_point(point, &[(point, reading)], repeat, || {
                 (reading? == crate::open_point::HOOK_CARRIES).then_some(super::Stated::Answer(
                     BuiltinResult::Bottom(Undefinedness::Stated),
                 ))
             });
+        }
+        // A repeated element holding a hookless literal is `\bottom` only where the literal
+        // denotes at most one element (kk:t440-hookless-token-dv, sentence (b)).
+        if repeat
+            .repeated_set_element()
+            .is_some_and(Term::holds_hookless_literal)
+            && crate::hookless::decides().is_none()
+        {
+            return Ok(BuiltinResult::NotApplicable);
         }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
@@ -188,6 +197,15 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
     // records (`collision`): the check costs the union, `O(m log(n/m + 1))` nodes for operands
     // of `n` and `m` elements, rather than a pass over both.
     let united = left_elements.union(right_elements);
+    // Elements of the two operands that differ only at hookless literals are apart only under
+    // kk:t440-hookless-token-dv's sentence (a), and an element both hold makes the union
+    // `\bottom` only where its literal denotes at most one element (sentence (b)).
+    if left_elements.summary().extra.holds_hookless_key()
+        && right_elements.summary().extra.holds_hookless_key()
+        && crate::hookless::decides().is_none()
+    {
+        return Ok(BuiltinResult::NotApplicable);
+    }
     if united.summary().collision {
         // At a sort where the overlap's value is the open point hook-at-declared-sort
         // (`SetSortKind`), the concatenation is the set holding the shared element twice, the
@@ -322,8 +340,13 @@ fn absent(
         compared_with_an_element();
         values_differ(sorts, element, existing)
     };
+    // A constructor-like element holding a hookless literal may differ from a constructor-like
+    // element of the set only there, where the two are apart only under
+    // kk:t440-hookless-token-dv's sentence (a): it is compared with every element.
     rest.is_none()
-        && if element.attributes().constructor_like {
+        && if element.attributes().constructor_like
+            && !(element.holds_hookless_literal() && elements.summary().extra.holds_hookless_key())
+        {
             elements.symbolic_keyed().all(differs)
         } else {
             elements.iter().all(differs)
@@ -351,6 +374,15 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
         return Ok(None);
     };
     if definition != right_definition {
+        return Ok(None);
+    }
+    // Elements that differ only at hookless literals are different values only under
+    // kk:t440-hookless-token-dv's sentence (a), and removing an equal one removes all of its
+    // elements only under (b).
+    if left_elements.summary().extra.holds_hookless_key()
+        && right_elements.summary().extra.holds_hookless_key()
+        && crate::hookless::decides().is_none()
+    {
         return Ok(None);
     }
     let Some(into) = result.set(Some(definition)) else {

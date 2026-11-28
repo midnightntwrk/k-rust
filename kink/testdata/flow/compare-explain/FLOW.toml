@@ -1,0 +1,30 @@
+# kink-flow corpus of the compare --explain fixture (KN-COMPARE; crates/kink-flow/README.md,
+# "Explaining a difference"). The leg `seven` answers <out> 7 on every program (leg.sh reads
+# nothing of its request). It differs from the specification on `three` and on `five`:
+# - on `three` (`print 3 ;`) the mutant `adds-four` ends with 3 + 4 = 7, so it explains the
+#   difference, and `doubles` (6) does not;
+# - on `five` (`print 5 ;`) neither mutant ends with 7 (`adds-four` 9, `doubles` 10), so after
+#   `run --full` the difference is unexplained;
+# - on `seven` (`print 7 ;`) the leg agrees, and nothing is explained.
+[spec]
+entry = "explain.k"
+main_module = "COMPARE-EXPLAIN"
+syntax_module = "COMPARE-EXPLAIN-SYNTAX"
+
+[[program]]
+id = "three"
+text = "print 3 ;"
+
+[[program]]
+id = "five"
+text = "print 5 ;"
+
+[[program]]
+id = "seven"
+text = "print 7 ;"
+
+[[implementation]]
+name = "seven"
+command = ["sh", "leg.sh"]
+given = "inputs"
+views = [{ name = "out", compare = ["out"], required = true }]

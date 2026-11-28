@@ -314,6 +314,7 @@ mod tests {
     fn result(leaves: Vec<LeafReport>, hooks: RunHooks) -> CaseResult {
         CaseResult {
             leaves,
+            readings: Vec::new(),
             work: 1,
             coverage: None,
             stack_stops: 0,

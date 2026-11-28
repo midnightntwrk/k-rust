@@ -1,0 +1,458 @@
+# The retirement trigger's case list (../README.md, "Retired", item 1; a8's ruling Q2, 2026-11-28):
+# every case with a kore.pgm (the 61 legacy cases, c01 to c61) and every malformed program with one
+# (the four encoded ones, n16, n18, n19 twice), each either carried by a native program, named, or
+# dropped, each with its reason. Written by hand; a8 signs it off. It is the deleting lane's input,
+# kept beside the native corpus; ../RETIRE-INVENTORY.toml is not changed by it.
+#
+# status:
+#   carried    the end is carried by the native program `program` (its case document, written by
+#              native/tools/expect.ts from the entry's ruling, or an entry's or control's document).
+#   carrying   to be carried by `program`, which is not written yet: `waits` names what it waits for.
+#              Not yet carried: the trigger does not hold for such a row.
+#   proposed   a carrying program named for a8 to confirm; not carried until confirmed.
+#   remaining  not carried yet and not dropped: `lane` names the lane that states its native end.
+#   dropped    no native program carries it; `reason` says why.
+#
+# A legacy case's native program (tools/expect.ts, CASE_TEXTS): DEF its kompiled text as
+# krs-gate kore-canonicalize --source-root writes it (../SCHEMA.md 1), cases/<id>/
+# definition.kompile-7.1.337-haskell.kore (and -llvm.kore once kompiled, its document
+# kore-k-llvm.toml); PGM start.kore, t439's ground start <generatedTop>(<k>(kseq(inj{S,KItem}(P),
+# dotk)), C), C the value the text's own initGeneratedCounterCell equation states, built by k-rust's
+# start builder through the binding (a8's Q1); MODULE CASE; READINGS readings{}(). Its end is
+# [ruling.kore.default_end] where the case states one, else [ruling.kore].end (a8's Q3,
+# expect.ts's CASE_DEFAULT_END).
+#
+# Malformed programs (a8's Q2): one is dropped only where its malformation cannot be stated as a KORE
+# text file because it lives only in the old harness's encoding; where it can be stated, it is
+# carried by a program whose answer is native kore.k's refusal and its reason.
+
+[[malformed]]
+id = "n16-map-two-frames"
+status = "remaining"
+statable = true
+reason = "statable: a rewrite axiom whose left side is a Map concatenation of an element pattern and two frame variables is a KORE text, and a valid one (no validity condition of kore-syntax.md bears on how many variables a concatenation holds). colFrames was the retired kore.k's limit of representation (../README.md, the well-formedness list: two frames would match a union of two maps, which it does not represent), not a refusal of the text. So the refusal to carry is native kore.k's own answer on that text, which is no catalogue entry's refusal (no entry rules such a text invalid, so `refused` has no kk: id to name); the end is native kore.k's answer there (finals over every split, or an unsupported ticket), known only from a run. Owed to a8: carry it as a control with that end, or state the end by an entry"
+
+[[malformed]]
+id = "n18-hook-code"
+status = "dropped"
+statable = false
+reason = "encoding-only: its malformation is the operation code 999, a number of the retired encoder's numbering of hooks (hookOp), which names no hook. A KORE text names a hook by its hook attribute's string, never by a code, so no KORE text states a code of no hook. The nearest KORE statement, a hook attribute naming no hook of K's, is another question (a name, not a code), for which native/controls/c34-h0b-hook-no-name is the native program of a hooked symbol without a name"
+
+[[malformed]]
+id = "n19-inj-no-subsort"
+status = "proposed"
+statable = true
+program = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+reason = "statable: inj{A,B}(P) with no subsort axiom relating A and B is a KORE text. Its native program is t413-inj-no-subsort-pair, a settled entry whose [ruling.kore].end is finals, not a refusal: the text is valid and gives an end. injSubsort was the retired kore.k's check that a program is an encoding of what kompile writes (kompile writes an injection only along a stated subsort), a K-level fact, not a condition of KORE. So it is carried by t413 with t413's end, not as a refusal; a8 to confirm that the refusal is not wanted at the KORE level"
+
+[[malformed]]
+id = "n19-inj-same-sort"
+status = "proposed"
+statable = true
+program = "texts/t413-inj-no-subsort-pair/kore-k.toml"
+reason = "statable: inj{S,S}(P), an injection of a sort into itself, is a KORE text (inj is parametric in its two sorts, and no validity condition of kore-syntax.md asks them to differ). t413-inj-no-subsort-pair's text applies inj at SortA{}, SortA{} as well as at SortA{}, SortB{}, with no subsort sentence for either (its subject), and the entry is settled with a finals end: a well-sorted application of a declared symbol, not a refusal. injSubsort rested on kompile writing no such injection, a K-level fact. So it is carried by t413 with t413's end, as n19-inj-no-subsort is; a8 to confirm"
+
+[[case]]
+id = "c01-fn-prio"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c02-rule-prio"
+status = "carrying"
+program = "cases/c02-rule-prio/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c03-nondet"
+status = "carrying"
+program = "cases/c03-nondet/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c04-subsort"
+status = "carrying"
+program = "cases/c04-subsort/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c05-hooks"
+status = "carrying"
+program = "cases/c05-hooks/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c06-nonlinear"
+status = "carrying"
+program = "cases/c06-nonlinear/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c07-strict-args"
+status = "carrying"
+program = "cases/c07-strict-args/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c08-undef-rhs-blocks"
+status = "carrying"
+program = "cases/c08-undef-rhs-blocks/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c09-undef-requires"
+status = "carrying"
+program = "cases/c09-undef-requires/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c10-strict-ite"
+status = "carrying"
+program = "cases/c10-strict-ite/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c11-fn-no-equation"
+status = "carrying"
+program = "cases/c11-fn-no-equation/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t13-fn-no-equation, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a open end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c12-undef-init"
+status = "carrying"
+program = "cases/c12-undef-init/kore-k.toml"
+reason = "strict end finals (0 finals), stated as it is (no default_end); DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c13-inj-bool"
+status = "carrying"
+program = "cases/c13-inj-bool/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c14-fn-undef-requires"
+status = "carrying"
+program = "cases/c14-fn-undef-requires/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c15-nonlinear-rule"
+status = "carrying"
+program = "cases/c15-nonlinear-rule/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c16-bool-pattern"
+status = "carrying"
+program = "cases/c16-bool-pattern/kore-k.toml"
+reason = "strict end open on kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c17-init-function"
+status = "carrying"
+program = "cases/c17-init-function/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c18-div-signs"
+status = "carrying"
+program = "cases/c18-div-signs/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c19-map-choice"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c20-map-key-fixed"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c21-map-concat"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c22-map-hooks"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c23-map-lookup-missing"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c24-map-fn-pattern"
+status = "carrying"
+program = "cases/c24-map-fn-pattern/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c25-map-equal"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c26-map-strict"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c27-set-choice"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c28-set-overlap"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c29-set-hooks"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c30-list-positions"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c31-list-concat"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c32-elem-strict"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c33-list-middle-frame"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c34-cells-several"
+status = "carrying"
+program = "cases/c34-cells-several/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c35-cell-map"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c36-cell-key-twice"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status unsettled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c37-keq"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c38-keq-strict"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c39-tokens-preds"
+status = "carrying"
+program = "cases/c39-tokens-preds/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start, kk:t440-hookless-token-dv; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, hookless-token-literal = distinct-elements, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c40-as-patterns"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c41-total-requires"
+status = "carrying"
+program = "cases/c41-total-requires/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c42-total-no-equation"
+status = "carrying"
+program = "cases/c42-total-no-equation/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "CONDITIONED_END_WAITS as well as start.kore: its default_end has a finals pattern that is no term (a condition), so expect.ts leaves its document unwritten until the end normaliser (e1's k-rust-kore op, ../SCHEMA.md 2.3 CONDNF) is in the binding, whatever start.kore gives"
+
+[[case]]
+id = "c43-ensures"
+status = "carrying"
+program = "cases/c43-ensures/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c44-ensures-priority"
+status = "carrying"
+program = "cases/c44-ensures-priority/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c45-fn-owise-recursion"
+status = "carrying"
+program = "cases/c45-fn-owise-recursion/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c46-prio-nonterm-requires"
+status = "carrying"
+program = "cases/c46-prio-nonterm-requires/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c47-undef-rhs-same-prio"
+status = "carrying"
+program = "cases/c47-undef-rhs-same-prio/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c48-fn-undef-requires-larger"
+status = "carrying"
+program = "cases/c48-fn-undef-requires-larger/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c49-string-bool-eq"
+status = "carrying"
+program = "cases/c49-string-bool-eq/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c50-fn-ensures"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status unsettled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c51-fn-ensures-owise"
+status = "remaining"
+lane = "RETIRE-2B"
+reason = "no [ruling.kore].end: its ruling states K-level finals only (status unsettled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+
+[[case]]
+id = "c52-subsort-one-entry"
+status = "carrying"
+program = "cases/c52-subsort-one-entry/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c53-eq-several-owise"
+status = "carrying"
+program = "cases/c53-eq-several-owise/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c54-eq-owise-prio200"
+status = "carrying"
+program = "cases/c54-eq-owise-prio200/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c55-eq-prio200-no-owise"
+status = "carrying"
+program = "cases/c55-eq-prio200-no-owise/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c56-rule-owise-prio200-only"
+status = "carrying"
+program = "cases/c56-rule-owise-prio200-only/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c57-string-lt-prefix"
+status = "carrying"
+program = "cases/c57-string-lt-prefix/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c58-ctor-library-name"
+status = "carrying"
+program = "cases/c58-ctor-library-name/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c59-eq-owise-prio40"
+status = "carrying"
+program = "cases/c59-eq-owise-prio40/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c60-eq-owise-prio250"
+status = "carrying"
+program = "cases/c60-eq-owise-prio250/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"
+
+[[case]]
+id = "c61-rule-owise-prio40-only"
+status = "carrying"
+program = "cases/c61-rule-owise-prio40-only/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text, MODULE CASE, READINGS readings{}()"
+waits = "start.kore: the kompiled start (Q1) is built by the binding's start builder, which the binding does not expose yet; expect.ts names the case waiting (START_FROM_THE_BINDING) until start.kore is committed"

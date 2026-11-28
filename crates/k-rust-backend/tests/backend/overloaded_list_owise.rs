@@ -11,6 +11,16 @@ use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 
 use crate::support::unstopped::{rewrite_step, simplify};
 
+/// A default-mode reading scope. The nil and cons families are chains, closed under meets, so
+/// separating two of a family's productions, or one from another root, is overload-equal's
+/// distinctness (overload-uncovered-arguments), which work takes only in such a scope; outside
+/// every scope it withholds and the pairs stay undecided.
+fn default_reading() -> k_rust_backend::open_point::ReadingScope {
+    k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    )
+}
+
 /// FUN's `Bottoms < Vals < Exps` list family with the frontend's symbol attributes, the two
 /// total matching functions with `owise` equations, and the two case-selection rules.
 fn nil_cons_definition() -> BackendDefinition {
@@ -51,6 +61,7 @@ fn evaluate(definition: &BackendDefinition, pattern: &str, subject: &str) -> Mat
 #[test]
 fn nil_pattern_refutes_a_concrete_cons_subject() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     assert!(
         matches!(
             evaluate(&definition, "dotVals{}()", ONE_VALS),
@@ -65,6 +76,7 @@ fn nil_pattern_refutes_a_concrete_cons_subject() {
 #[test]
 fn nil_pattern_refutes_a_concrete_cons_subject_of_the_greater_sort() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     let subject = "exps{}(fun{}(), inj{SortBottoms{}, SortExps{}}(dotBottoms{}()))";
     assert!(
         matches!(
@@ -81,6 +93,7 @@ fn nil_pattern_refutes_a_concrete_cons_subject_of_the_greater_sort() {
 #[test]
 fn cons_pattern_refutes_an_injected_nil_subject() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     for (pattern, subject) in [
         ("exps{}(E:SortExp{}, Es:SortExps{})", EMPTY_EXPS),
         ("vals{}(V:SortVal{}, Vs:SortVals{})", EMPTY_VALS),
@@ -101,6 +114,7 @@ fn cons_pattern_refutes_an_injected_nil_subject() {
 #[test]
 fn overload_list_shapes_stay_distinct_through_injections() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     for (pattern, subject) in [
         (
             "dotExps{}()",
@@ -143,6 +157,7 @@ fn overload_list_shapes_stay_distinct_through_injections() {
 #[test]
 fn list_pattern_refutes_a_concrete_anywhere_head() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     assert!(
         matches!(
             evaluate(&definition, "listExp{}(Es:SortExps{})", PIPE_EXP),
@@ -157,6 +172,7 @@ fn list_pattern_refutes_a_concrete_anywhere_head() {
 #[test]
 fn injected_name_pattern_refutes_a_concrete_anywhere_head() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     let pattern = "inj{SortName{}, SortExp{}}(N:SortName{})";
     assert!(
         matches!(
@@ -173,6 +189,7 @@ fn injected_name_pattern_refutes_a_concrete_anywhere_head() {
 #[test]
 fn nil_pattern_defers_a_genuinely_symbolic_subject() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     for subject in [
         "ordinaryVals{}(inj{SortBottoms{}, SortVals{}}(dotBottoms{}()))",
         "Vs:SortVals{}",
@@ -196,6 +213,7 @@ fn nil_pattern_defers_a_genuinely_symbolic_subject() {
 #[test]
 fn nil_against_a_concrete_cons_evaluates_to_the_owise_result() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     let input = term(
         &definition,
         &format!("getMatchingAux{{}}({EMPTY_EXPS}, {ONE_VALS})"),
@@ -211,6 +229,7 @@ fn nil_against_a_concrete_cons_evaluates_to_the_owise_result() {
 #[test]
 fn bare_cons_against_the_empty_value_list_evaluates_to_the_owise_result() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     let cons_exps = "exps{}(fun{}(), inj{SortBottoms{}, SortExps{}}(dotBottoms{}()))";
     let input = term(
         &definition,
@@ -226,6 +245,7 @@ fn bare_cons_against_the_empty_value_list_evaluates_to_the_owise_result() {
 #[test]
 fn decided_list_shapes_evaluate() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     let cons_exps = "exps{}(fun{}(), inj{SortBottoms{}, SortExps{}}(dotBottoms{}()))";
     let injected_cons_exps = "inj{SortVals{}, SortExps{}}(vals{}(one{}(), inj{SortBottoms{}, SortVals{}}(dotBottoms{}())))";
     for (input, expected) in [
@@ -253,6 +273,7 @@ fn decided_list_shapes_evaluate() {
 #[test]
 fn pipe_pattern_against_the_empty_value_list_evaluates_to_the_owise_result() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     let input = term(
         &definition,
         &format!("getMatching{{}}({PIPE_EXP}, listVal{{}}({EMPTY_VALS}))"),
@@ -266,6 +287,7 @@ fn pipe_pattern_against_the_empty_value_list_evaluates_to_the_owise_result() {
 #[test]
 fn symbolic_arguments_keep_the_function_unevaluated() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     for input in [
         format!("getMatchingAux{{}}(Es:SortExps{{}}, {ONE_VALS})"),
         format!(
@@ -305,6 +327,7 @@ fn assert_one_failed_successor(definition: &BackendDefinition, result: RewriteRe
 #[test]
 fn blocked_total_function_does_not_narrow_a_ground_configuration() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     let subject = ground_case_configuration(&definition);
     assert_one_failed_successor(
         &definition,
@@ -321,6 +344,7 @@ fn blocked_total_function_does_not_narrow_a_ground_configuration() {
 #[test]
 fn blocked_total_function_does_not_narrow_a_ground_configuration_with_z3() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     let subject = ground_case_configuration(&definition);
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).unwrap();
     assert_one_failed_successor(
@@ -342,6 +366,7 @@ fn blocked_total_function_does_not_narrow_a_ground_configuration_with_z3() {
 #[test]
 fn every_executable_equation_has_a_name_of_its_own() {
     let definition = nil_cons_definition();
+    let _reading = default_reading();
     let mut axioms_by_name = std::collections::BTreeMap::<String, Vec<_>>::new();
     for rule in definition
         .function_theory()

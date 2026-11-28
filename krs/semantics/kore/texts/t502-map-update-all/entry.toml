@@ -1,0 +1,57 @@
+id = "t502-map-update-all"
+kind = "text"
+family = "collections"
+subject = "updateMap(Map, Map) (MAP.updateAll, total), stated beside map concatenation: what K's text states of its value, here at maps that share a key, at maps of disjoint keys and at the empty map."
+rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values", "kk:t32-keq-ite"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:324 (K 7.1.337)", quote = '''syntax Map ::= updateMap(Map, Map)            [function, total, hook(MAP.updateAll)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["MAP.updateAll"]
+statement = "updateMap(M1, M2) is the map that holds every pair of M2 and every pair of M1 whose key M2 does not bind: at a key both bind, the value is M2's. updateMap((1 |-> 2) (3 |-> 4), (3 |-> 5) (6 |-> 7)) = (1 |-> 2) (3 |-> 5) (6 |-> 7); at maps of disjoint keys it is their union, updateMap(1 |-> 2, 3 |-> 4) = (1 |-> 2) (3 |-> 4); updateMap(M, .Map) = M and updateMap(.Map, M) = M. It has a value at every two maps."
+points = [
+  { at = "updateMap((1 |-> 2) (3 |-> 4), (3 |-> 5) (6 |-> 7))", value = "(1 |-> 2) (3 |-> 5) (6 |-> 7)" },
+  { at = "updateMap(1 |-> 2, 1 |-> 2)", value = "1 |-> 2" },
+  { at = "updateMap(1 |-> 2, 3 |-> 4)", value = "(1 |-> 2) (3 |-> 4)" },
+  { at = "updateMap(M, .Map), updateMap(.Map, M), for any map M", value = "M, M" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What the module says of the symbol. The section Multiple map update: "You can update a map by adding all the key/value pairs in the second map ... If any keys are present in both maps, the value from the second map overwrites the value in the first. This function is total, which is distinct from map concatenation, a partial function only defined on maps with disjoint keys." (314-321). The declaration carries the hook MAP.updateAll and is function and total (324): exactly one value at every two maps (user_manual.md:546-551), which the paragraph says again. The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). The time clause speaks of time. A map is a finite set of key and value pairs with at most one pair for each key (kk:t34-collection-values (1); 223-225); the same key or value is the same element, however written (kk:t32-keq-ite (2)).
+(2) The value. "update a map by adding all the key/value pairs in the second map": the map updated is the first, M1, and every pair of M2 is added to it. A key M1 does not bind gets M2's pair. A key both bind cannot hold two values, a map having at most one binding for each key (223-225), and the paragraph says which value it holds: "the value from the second map overwrites the value in the first". A key M2 does not bind is not touched by the adding, so M1's pair stays. So updateMap(M1, M2) is the map of every pair of M2 and every pair of M1 whose key M2 does not bind: updateMap((1 |-> 2) (3 |-> 4), (3 |-> 5) (6 |-> 7)) = (1 |-> 2) (3 |-> 5) (6 |-> 7); at one pair in both, updateMap(1 |-> 2, 1 |-> 2) = 1 |-> 2, the value 2 overwriting 2.
+(3) Beside concatenation. The last sentence sets updateMap apart from concatenation only in where each has a value: concatenation is "only defined on maps with disjoint keys" (also 227-229), updateMap at every two maps. At maps of disjoint keys no value is overwritten and every pair of both is kept, so updateMap(M1, M2) there is the map of the pairs of both, the map M1 M2 is (kk:t34-collection-values (1)): updateMap(1 |-> 2, 3 |-> 4) = (1 |-> 2) (3 |-> 4). With .Map, which has no pair (245): updateMap(M, .Map) = M, nothing being added, and updateMap(.Map, M) = M.
+(4) Coverage. Read: domains.md 200-466 (MAP whole, MAP-KORE-SYMBOLIC, MAP-SYMBOLIC). MAP-KORE-SYMBOLIC (406-461) holds no rule of updateMap. Among the builtin files, docs/ and the tutorial only domains.md names updateMap (located by file name only). RANGEMAP's updateRangeMap (605) is another operation. This entry states the operation at K's text and has no [ruling.kore].'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:314-321 (K 7.1.337)"
+quote = "### Multiple map update You can update a map by adding all the key/value pairs in the second map in O(N*log(M)) time (where M is the size of the first map and N is the size of the second map), or effectively linear. If any keys are present in both maps, the value from the second map overwrites the value in the first. This function is total, which is distinct from map concatenation, a partial function only defined on maps with disjoint keys."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:324 (K 7.1.337)"
+quote = '''syntax Map ::= updateMap(Map, Map)            [function, total, hook(MAP.updateAll)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:223-225 (K 7.1.337)"
+quote = "The `Map` sort represents a generalized associative array. Each key can be paired with an arbitrary value, and can be used to reference its associated value. Multiple bindings for the same key are not allowed."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:227-229 (K 7.1.337)"
+quote = "You can construct a new Map consisting of key/value pairs of two Maps. The result is `#False` if the maps have keys in common (in particular, this will yield an exception during concrete execution)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:245 (K 7.1.337)"
+quote = "The map with zero elements is represented by `.Map`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
