@@ -1328,12 +1328,11 @@ misunderstanding = "the registry row replace-empty-needle's departing column not
 
 [[mutation]]
 id = "t245-direction-at-or-after-taken"
-misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the decided default at-or-before, KCore's staged row rfind-direction: the last at a position at most the index). L is the last position in the haystack, so the last at or after I is L where L >= I, else none. One rule serves rfindString and rfindChar, at every index from 0, past the length included, but the empty needle's I >= n. At the empty needle and 0 <= I < n, L is the length point's answer (rfindAtLength at n): n or n - 1 under its readings, and under its decided rest a residual, which the edit carries (the second rule). native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends {c(2)}; taken, {c(-1)}. c263 (rfnd(\"abc\", \"c\", 5), {c(2)}), c270 (rfch(\"ab\", \"b\", 3), {c(1)}) and c275 (rfch(\"ab\", \"b\", 2), {c(1)}) kill it the same way, each taken {c(-1)}. native/controls/c272-strslice-rfind-empty-needle kills it too: rfnd(\"ab\", \"\", 1) ends {c(1)}; taken, the residual {c(rfnd(\"ab\", \"\", 1))}"
+misunderstanding = "kk:t245-rfind-direction's reading at-or-after is taken at its point direction: the last occurrence, starting at the index, is the last at a position at least the index, -1 where there is none (against the decided default at-or-before, KCore's staged row rfind-direction: the last at a position at most the index). L is the last position in the haystack, so the last at or after I is L where L >= I, else none. One rule serves rfindString and rfindChar, at every index from 0, past the length included, but the empty needle's I >= n. At the empty needle and 0 <= I < n, L is the length point's answer (rfindAtLength at n): n or n - 1 under its readings, and under its decided rest a residual, which the edit carries. The edit stays the one rule t245-direction-at-or-before, at its arguments L, B (the last at most I) and I: L is h2Val(B) exactly where L is at most I (the last overall is then the last at most I, -1 where there is none), and there the last at or after I is B where B is I, else -1; elsewhere L is after I, or the residual, and is the answer. native/controls/c260-strslice-t245-rfind-direction kills it: go => c(rfnd(\"abab\", \"ab\", 3)) ends {c(2)}; taken, {c(-1)}. c263 (rfnd(\"abc\", \"c\", 5), {c(2)}), c270 (rfch(\"ab\", \"b\", 3), {c(1)}) and c275 (rfch(\"ab\", \"b\", 2), {c(1)}) kill it the same way, each taken {c(-1)}. native/controls/c272-strslice-rfind-empty-needle kills it too: rfnd(\"ab\", \"\", 1) ends {c(1)}; taken, the residual {c(rfnd(\"ab\", \"\", 1))}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)'''
-  replace = '''rule [t245-direction-at-or-before]: rfindDir(h2Val(L), _, I) => h2Val(#if L >=Int I #then L #else -1 #fi)
-  rule rfindDir(L, _, _) => L [owise]'''
+  replace = '''rule [t245-direction-at-or-before]: rfindDir(L, B, I) => #if L ==K h2Val(B) #then h2Val(#if B ==Int I #then B #else -1 #fi) #else L #fi'''
 
 [[mutation]]
 id = "t184-from-start-taken"
@@ -2038,10 +2037,10 @@ id = "nd-choice-injection-unread"
 misunderstanding = "choice at two or more members places no injection, as before lane KDCOLL4: an injection inj{A,B}(V) of a named value V of sort A is taken to be no named value even where A < B in the closed subsort relation, no sort lies below A and B carries no hook. There two such patterns are two elements exactly where they differ (kk:t399-inj-coherence-convention [ruling.kore] (3), kk:t401-inj-ctor-distinct (2)) and each is apart from a named constructor term at B (t401 (1)), so the order of patterns is an order of elements on them, and value-order computes the least. The edit is nvIs's rule for an injection (kore.k section 12b), which answers false. native/controls/c780-nd-t451-choice-int-injections kills it (10 under the default; taken, unsupported(KK-NDHOOKS-CHOICE-UNNAMED))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule nvIs(Sy, At, Fu, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
+  find = '''rule nvIs(Sy, At, Fu, `kore'App`(I:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(V:KorePattern, .KorePatterns)))
     => nvInj(Sy, At, Fu, A, B, V)
     requires injSym(Sy, At, I)'''
-  replace = '''  rule nvIs(Sy, At, _, `kore'App`(I:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
+  replace = '''rule nvIs(Sy, At, _, `kore'App`(I:KoreSymbolId, `kore'Sorts`(_:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(_:KorePattern, .KorePatterns)))
     => false
     requires injSym(Sy, At, I)'''
 
@@ -2210,12 +2209,8 @@ id = "t399-closure-unread"
 misunderstanding = "kk:t399-inj-coherence-convention's conventions are read at the written subsort sentences alone, not along their closure, and an injection's fact no written sentence gives answers the injection's ticket (kore.k before COREB). Against t399 [ruling.kore] (3)-(5): the convention adds, at every chain of the written subsort pairs closed under transitivity, the triangle instance, and along that relation the injectivity of each injection, so inj{A, C}(x) at a pair of the closure is the one element inj{B, C}(inj{A, B}(x)); and against kk:t413-inj-no-subsort-pair [ruling] (2)-(4), off the relation the injection's facts are its written sentences, so an unwritten one is the missing fact's. The edit makes rule t399-closure-facts never apply, so injItems adds no item (no oneInj, no injValued). native/controls/c700-inj-closure-pair kills it (S < T and T < U written, S < U not; the start inj{S,U}(b) steps by r to inj{S,U}(a); taken, the run answers KK-WAVE0-S2-INJ), and so does c442-param-inj-unwritten-pair (no pair written; the ruled missing fact KK-WAVE0-L3-UNSTATED; taken, KK-WAVE0-S2-INJ)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''
-    requires injSym(Sy, At, F)
-  rule injItems(_, _, _, _, _) => .Set [owise]'''
-  replace = '''
-    requires false andBool injSym(Sy, At, F)
-  rule injItems(_, _, _, _, _) => .Set [owise]'''
+  find = '''requires injSym(Sy, At, F)'''
+  replace = '''requires false andBool injSym(Sy, At, F)'''
 
 [[mutation]]
 id = "t413-off-relation-as-written-pair"
@@ -2247,16 +2242,16 @@ id = "rhs-empty-axiom-alone"
 misunderstanding = "A rewrite axiom whose right side has no value at a configuration its left side matches is read as its sentence alone: it holds only where its left side has no element, so the theory has no model in which that configuration is an element. kk:t127-rule-rhs-bottom reason (3) and [ruling.kore] state this reading of the written axiom, and reject it: the result restriction (kk:t02-step-successors [ruling.kore] (3)) keeps exactly the instances whose result has a value, so the axiom asks nothing there and the configuration is kept, with no successor by the rule (t127 [ruling], (2); kk:t308-rule-rhs-bottom-inside [ruling] (3)). The edit is the step's fold of an empty right side into the results of the least number (stepAdd, kore.k section 5), which ends with no model. native/controls/c703-rhs-bottom-blocks kills it (go => \\bottom beside go => done [priority(60)]: under the decided default applied-blocks the end is {}; taken, no model), and so does c704-rhs-bottom-inside (go(X) => pair(X, \\bottom): {}; taken, no model)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule stepAdd(stepEmpty, vals(.List)) => stepEmpty'''
-  replace = '''  rule stepAdd(stepEmpty, vals(.List)) => stepStop(evNoModel)'''
+  find = '''rule stepAdd(stepEmpty, vals(.List)) => stepEmpty'''
+  replace = '''rule stepAdd(stepEmpty, vals(.List)) => stepStop(evNoModel)'''
 
 [[mutation]]
 id = "lhs-top-matches-nothing"
 misunderstanding = "A probe, no reading: \\top at a term position of a left side is read as holding no element, so a left side under which it stands matches no configuration. No sentence states it and no implementation reads it; against kk:t124-rule-lhs-top [ruling] and reason (2): \\top is \\exists x. x and denotes the whole carrier of its sort (introduction-to-matching-logic.tex:679, 737-741), so c(\\top) holds c(x) for every x. The edit is match's \\top rule (rule t124-lhs-top-match, kore.k section 4), which answers apart. native/controls/c705-lhs-top-step kills it (c(\\top) => r at c(b): {r}; taken, c(b) is final, {c(b)}). c706-lhs-top-and-apart does not: its conjunction is apart either way"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)'''
-  replace = '''  rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => apart'''
+  find = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)'''
+  replace = '''rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => apart'''
 
 # --- KEQUAL.ite at an instance (KEQSLICE, kore.k section 16)
 
@@ -2265,36 +2260,40 @@ id = "ite-branches-swapped"
 misunderstanding = "A probe, no reading: #if C #then X #else Y #fi is Y where C is true and X where C is false. No sentence states it and no implementation reads it; it is the value rules' own probe, against kk:t32-keq-ite's points (#if true #then 1 #else 2 #fi is 1, #if false #then 1 #else 2 #fi is 2) and domains.md:2314-2316. The edit swaps the two rules that choose the branch (t32-ite-then, t32-ite-else; iteVal, kore.k section 16). native/controls/c620-keqite-values kills it (c(ite{N}(true, 1, 2), ite{N}(false, 1, 2)) ends {c(1, 2)}; taken, {c(2, 1)})"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t32-ite-then]: iteVal(hargs(ListItem(hBool(true))), EX, _) => EX
-  rule [t32-ite-else]: iteVal(hargs(ListItem(hBool(false))), _, EY) => EY'''
-  replace = '''  rule [t32-ite-then]: iteVal(hargs(ListItem(hBool(true))), _, EY) => EY
-  rule [t32-ite-else]: iteVal(hargs(ListItem(hBool(false))), EX, _) => EX'''
+  find = '''rule [t32-ite-then]: iteVal(hargs(ListItem(hBool(true))), EX, _) => EX'''
+  replace = '''rule [t32-ite-then]: iteVal(hargs(ListItem(hBool(true))), _, EY) => EY'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t32-ite-else]: iteVal(hargs(ListItem(hBool(false))), _, EY) => EY'''
+  replace = '''rule [t32-ite-else]: iteVal(hargs(ListItem(hBool(false))), EX, _) => EX'''
 
 [[mutation]]
 id = "ite-unchosen-branch-unevaluated"
-misunderstanding = "#if C #then X #else Y #fi has the chosen branch's value whatever the other branch denotes: domains.md:2314-2317's 'if the first argument evaluates to true, the second argument is returned' (and its remark that #if does not short-circuit on symbolic execution) read as a statement of the value, so the branch not taken is not evaluated. Against kk:t30-hooks-strict (settled: an application of a hooked symbol to an argument that denotes nothing denotes nothing, 'of each argument of #if'; its reason (3): the sentence states the order of evaluation, not the value) and kk:t32-keq-ite's point #if true #then 1 #else 1 /Int 0 #fi, no value. The edit adds, before rule t30-ite-strict (iteBy, kore.k section 16), a rule that chooses the branch at the condition's value and returns that branch's evaluation as it is. native/controls/c621-keqite-else-undefined kills it (go => c(ite{N}(true, 1, tdiv(1, 0))) ends {} under the registry's applied-blocks; taken, {c(1)})"
+misunderstanding = "#if C #then X #else Y #fi has the chosen branch's value whatever the other branch denotes: domains.md:2314-2317's 'if the first argument evaluates to true, the second argument is returned' (and its remark that #if does not short-circuit on symbolic execution) read as a statement of the value, so the branch not taken is not evaluated. Against kk:t30-hooks-strict (settled: an application of a hooked symbol to an argument that denotes nothing denotes nothing, 'of each argument of #if'; its reason (3): the sentence states the order of evaluation, not the value) and kk:t32-keq-ite's point #if true #then 1 #else 1 /Int 0 #fi, no value. The edit, each rule still one rule (kore.k section 16), sends iteAt's application, where the hook is plain and the condition has one value, to iteBy, whose rule t30-ite-strict now chooses the branch at that value and returns that branch's evaluation as it is; every other application goes to the strict combination (iteStrict) as before. native/controls/c621-keqite-else-undefined kills it (go => c(ite{N}(true, 1, tdiv(1, 0))) ends {} under the registry's applied-blocks; taken, {c(1)})"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t30-ite-strict]: iteBy('''
-  replace = '''  rule iteBy(true, At, vals(ListItem(C:KorePattern)), EX, EY) => iteVal(argOf(At, C, hargs(.List)), EX, EY) [priority(40)]
-  rule [t30-ite-strict]: iteBy('''
+  find = '''=> iteBy(plainHook(Cx, F), cxAt(Cx), ev(Cx, Sg, Stk, Th, C), ev(Cx, Sg, Stk, Th, X), ev(Cx, Sg, Stk, Th, Y))'''
+  replace = '''=> #if plainHook(Cx, F) andBool sizeOfVals(ev(Cx, Sg, Stk, Th, C)) ==Int 1 #then iteBy(true, cxAt(Cx), ev(Cx, Sg, Stk, Th, C), ev(Cx, Sg, Stk, Th, X), ev(Cx, Sg, Stk, Th, Y)) #else iteStrict(plainHook(Cx, F), cxAt(Cx), consArg(ev(Cx, Sg, Stk, Th, C), consArg(ev(Cx, Sg, Stk, Th, X), consArg(ev(Cx, Sg, Stk, Th, Y), argVals(.KorePatterns))))) #fi'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t30-ite-strict]: iteBy(Pl, At, EC, EX, EY) => iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns)))))'''
+  replace = '''rule [t30-ite-strict]: iteBy(true, At, vals(ListItem(C:KorePattern)), EX, EY) => iteVal(argOf(At, C, hargs(.List)), EX, EY)'''
 
 [[mutation]]
 id = "ite-undefined-condition-else"
-misunderstanding = "#if C #then X #else Y #fi is Y wherever C is not true, an undefined C among them: domains.md:2314-2316's 'otherwise, the third argument is returned' read at a condition that denotes nothing. Against kk:t30-hooks-strict (settled: each argument of #if, the condition among them; an application at an argument with no value has none, its reason (1)) and kk:t32-keq-ite's statement (Y where C is false, no value where an argument has none). The edit adds, before rule t30-ite-strict (iteBy, kore.k section 16), a rule that gives the third argument's evaluation where the condition has no value. native/controls/c622-keqite-cond-undefined kills it (go => c(ite{N}(le(tdiv(1, 0), 1), 1, 2)) ends {} under the registry's applied-blocks; taken, {c(2)})"
+misunderstanding = "#if C #then X #else Y #fi is Y wherever C is not true, an undefined C among them: domains.md:2314-2316's 'otherwise, the third argument is returned' read at a condition that denotes nothing. Against kk:t30-hooks-strict (settled: each argument of #if, the condition among them; an application at an argument with no value has none, its reason (1)) and kk:t32-keq-ite's statement (Y where C is false, no value where an argument has none). The edit makes rule t30-ite-strict (iteBy, kore.k section 16), still one rule, give the third argument's evaluation where the hook is plain and the condition has no value, and the strict combination elsewhere. native/controls/c622-keqite-cond-undefined kills it (go => c(ite{N}(le(tdiv(1, 0), 1), 1, 2)) ends {} under the registry's applied-blocks; taken, {c(2)})"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule [t30-ite-strict]: iteBy('''
-  replace = '''  rule iteBy(true, _, vals(.List), _, EY) => EY [priority(40)]
-  rule [t30-ite-strict]: iteBy('''
+  find = '''rule [t30-ite-strict]: iteBy(Pl, At, EC, EX, EY) => iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns)))))'''
+  replace = '''rule [t30-ite-strict]: iteBy(Pl, At, EC, EX, EY) => #if Pl andBool EC ==K vals(.List) #then EY #else iteStrict(Pl, At, consArg(EC, consArg(EX, consArg(EY, argVals(.KorePatterns))))) #fi'''
 
 [[mutation]]
 id = "ite-signature-by-declaration"
 misunderstanding = "A probe, no reading: a symbol hooked KEQUAL.ite passes kk:t405-hook-attribute [ruling.kore] (2)'s test by its declaration's signature, read with its sort variables as written: the declaration must itself be of the library's form, Bool at the first position and one sort variable at the other three. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2) (settled): the test is passed or failed per instance, by whether the instance's sorts are an instance of the library declaration's signature, and it names {S1, S2}(SortBool{}, S1, S2) : S1 as passing where S1 and S2 are one sort. The edit tests iteSorts at the declaration's sorts, not substituted by the instance's (iteInst, kore.k section 16). native/controls/c623-keqite-instance-two-params kills it (pick{SortX, SortY}(B, SortX, SortY) : SortX hooked KEQUAL.ite, applied at (N, N): {c(2)}; taken, its branches' two sort variables differ and kore.k answers KK-WAVE0-S2-PARAM). c620 to c622 do not: their declaration has the library's form"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''  rule iteInst(At, theta(Th), As:KoreSorts, R:KoreSort) => iteSorts(At, substSorts(Th, As), substSort(Th, R))'''
-  replace = '''  rule iteInst(At, theta(_), As:KoreSorts, R:KoreSort) => iteSorts(At, As, R)'''
+  find = '''rule iteInst(At, theta(Th), As:KoreSorts, R:KoreSort) => iteSorts(At, substSorts(Th, As), substSort(Th, R))'''
+  replace = '''rule iteInst(At, theta(_), As:KoreSorts, R:KoreSort) => iteSorts(At, As, R)'''
 
 # --- a rule's requires, judged at its match's valuation (KDREQ, KDREQ2; kore.k section 5)
 
