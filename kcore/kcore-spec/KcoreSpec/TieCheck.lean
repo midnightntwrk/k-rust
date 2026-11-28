@@ -613,6 +613,7 @@ inductive Checker where
   | consEntailed
   | collAxEntailed
   | iteArity
+  | functionInstArity
   | owiseEntailed
   | rhsEntailed
   | ruleEntailed
@@ -626,6 +627,7 @@ def Checker.name : Checker → String
   | .consEntailed => "consEntailed"
   | .collAxEntailed => "collAxEntailed"
   | .iteArity => "iteArity"
+  | .functionInstArity => "functionInstArity"
   | .rhsEntailed => "rhsEntailed"
   | .ruleEntailed => "ruleEntailed"
   | .owiseEntailed => "owiseEntailed"
@@ -1071,6 +1073,23 @@ def competingWitnessWith (find : KP → Option (String × Checker)) (k : Kore.De
   (RuleEntail.competingPremises k it).findSome? fun p =>
     (find (kp p)).map fun (source, _) => if source == "conv" then source else "conv+" ++ source
 
+/-- A definition's function or unimplemented parameter at concrete sort arguments.
+The instantiated arity must match the written declaration at sorts declared by the text.
+This certifies only the arity. The function's equations have their own witnesses. -/
+def functionInstArity (k : Kore.Definition) (c : Semantics) (it : KoreAML.Item) : Bool :=
+  let atInstance := fun (s : CtorSig) =>
+    (instDecode? (c.symName s.name)).isSome && (symArityItem c s).pat == it.pat
+  it.rule == "G-arity" &&
+    (c.fns.any (fun f => atInstance f.sig) ||
+      c.params.any (fun p => p.impl.isNone && atInstance p.sig)) &&
+    KoreAML.instItem k it
+
+/-- The written signature entails each certified instance at its declared argument and result sorts. -/
+theorem functionInstArity_sound {k : Kore.Definition} {c : Semantics} {it : KoreAML.Item}
+    (h : functionInstArity k c it = true) :
+    KoreAML.itemsPremises (KoreAML.Theory.ofDefinition k).signature ⊧ it.pat :=
+  KoreAML.instItem_sound (Bool.and_eq_true_iff.mp h).2
+
 private def witnessItemWith (find : KP → Option (String × Checker))
     (ctor coll : KoreAML.Item → Option String) (k : Kore.Definition) (c : Semantics)
     (it : KoreAML.Item) : Option (String × Checker) :=
@@ -1080,6 +1099,7 @@ private def witnessItemWith (find : KP → Option (String × Checker))
     match ctor it with
     | some s => some (s, .consEntailed)
     | none => if iteArity k c it then some ("KEQUAL.ite", .iteArity)
+      else if functionInstArity k c it then some ("spec", .functionInstArity)
       else if owiseEntailed k it then
         some ((if OwiseEntail.vacuousEquation it then "spec" else "conv"), .owiseEntailed)
       else if rhsEntailed k it then some ("conv", .rhsEntailed)
@@ -1104,7 +1124,7 @@ theorem witnessItemIdx_eq (G : List (String × List KP)) (X : ConsIndex) (k : Ko
   rfl
 
 /-- An item's witness: family 1's (`witness`), else `consEntailed`'s, with the sources its
-premises read, else the sorted conditional's arity, an entailed equation or rewrite, or the collection axioms. -/
+premises read, else an instantiated arity, an entailed equation or rewrite, or the collection axioms. -/
 def witnessItem (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) (c : Semantics) :=
   witnessItemIdx (index G) X k c
 
@@ -1113,7 +1133,8 @@ theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (k : K
     (c : Semantics) (it : KoreAML.Item) :
     (witnessItem G X k c it).isSome =
       (certifyG G (kp it.pat) || consEntailed G X it || collAxEntailed G k c it || iteArity k c it ||
-       owiseEntailed k it || rhsEntailed k it || ruleEntailed k it || InfinityLiteral.ruleMatch k it ||
+       functionInstArity k c it || owiseEntailed k it || rhsEntailed k it || ruleEntailed k it ||
+       InfinityLiteral.ruleMatch k it ||
        (competingWitnessWith (witness G) k it).isSome) := by
   rw [← witness_isSome]
   rw [witnessItem, witnessItemIdx_eq]
@@ -1121,6 +1142,7 @@ theorem witnessItem_isSome (G : List (String × List KP)) (X : ConsIndex) (k : K
   cases witness G (kp it.pat) <;> simp
   cases consWitness G X it <;> simp
   cases iteArity k c it <;> simp
+  cases functionInstArity k c it <;> simp
   cases owiseEntailed k it <;> simp
   cases rhsEntailed k it <;> simp
   cases ruleEntailed k it <;> simp
@@ -1218,13 +1240,13 @@ def SchemaFallback (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
 def itemOKIdx (I : TieIndex) (X : ConsIndex) (k : Kore.Definition) (c : Semantics)
     (isOwn : KoreAML.P → Bool) (it : KoreAML.Item) : Bool :=
   !isOwn it.pat || (certifyGIdx I (kp it.pat) || (consWitnessIdx I X it).isSome ||
-    (collAxWitnessIdx I k c it).isSome || iteArity k c it || owiseEntailed k it || rhsEntailed k it || ruleEntailed k it ||
-    InfinityLiteral.ruleMatch k it ||
+    (collAxWitnessIdx I k c it).isSome || iteArity k c it || functionInstArity k c it ||
+    owiseEntailed k it || rhsEntailed k it || ruleEntailed k it || InfinityLiteral.ruleMatch k it ||
     (competingWitnessWith (witnessIdx I) k it).isSome)
 
 /-- An item passes: it names a detached name (it is not `Γown`'s), or family 1 certifies it, or
 it is a constructor item whose premises family 1 certifies (`consEntailed`), or a collection axiom
-item t34's sentences entail (`collAxEntailed`), the verified arity of a conditional instance,
+item t34's sentences entail (`collAxEntailed`), the verified arity of a conditional or written function instance,
 or a guarded equation entailed by its settled sentence or by its impossible antecedent
 (`owiseEntailed` or `rhsEntailed`), or a rewrite entailed by the specification and the selected
 readings (`ruleEntailed`). -/
@@ -1235,8 +1257,8 @@ def itemOK (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition) 
 theorem itemOK_eq_scan (G : List (String × List KP)) (X : ConsIndex) (k : Kore.Definition)
     (c : Semantics) (it : KoreAML.Item) :
     itemOK G X k c it = (!own k c it.pat || (certifyG G (kp it.pat) ||
-      consEntailed G X it || collAxEntailed G k c it || iteArity k c it || owiseEntailed k it ||
-      rhsEntailed k it || ruleEntailed k it || InfinityLiteral.ruleMatch k it ||
+      consEntailed G X it || collAxEntailed G k c it || iteArity k c it || functionInstArity k c it ||
+      owiseEntailed k it || rhsEntailed k it || ruleEntailed k it || InfinityLiteral.ruleMatch k it ||
       (competingWitnessWith (witness G) k it).isSome)) := by
   simp only [itemOK, itemOKIdx, certifyGIdx_eq, consWitnessIdx_eq, collAxWitnessIdx_eq,
     consEntailed, collAxEntailed, funext (witnessIdx_eq G)]
@@ -1398,16 +1420,18 @@ theorem sat_itemOK {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
   have hG : ∀ φ, certifyG (kgroups (groups Rs Cs k)) (kp φ) = true → I ⊧ᴵ φ := fun φ hφ => by
     rw [certifyG_kgroups] at hφ
     exact certify1_sound hφ (sat_textSentences hI)
+  have hsig : I ⊧ᴵP KoreAML.itemsPremises (KoreAML.Theory.ofDefinition k).signature := by
+    rintro φ (⟨ψ, hm, rfl⟩ | ⟨x, rfl⟩)
+    · exact hI _ (theory_signature hm)
+    · exact sat_definedness hI x
   simp only [itemOK_eq_scan, Bool.or_eq_true, Bool.not_eq_true'] at h
-  rcases h with h | (((((((h | h) | h) | h) | h) | h) | h) | h) | h
+  rcases h with h | ((((((((h | h) | h) | h) | h) | h) | h) | h) | h) | h
   · rw [own_of_clean hcl] at h; cases h
   · exact hG _ h
   · exact consEntailed_sound h (KoreAML.defOK_of (sat_definedness hI)) hG
   · exact collAxEntailed_sound h (KoreAML.defOK_of (sat_definedness hI)) (fun φ hφ => hI φ (Or.inl hφ)) hG
-  · apply iteArity_sound h
-    rintro φ (⟨ψ, hm, rfl⟩ | ⟨x, rfl⟩)
-    · exact hI _ (.inl (specFull_of_mem (List.mem_append_left _ (List.mem_append_left _ hm))))
-    · exact sat_definedness hI x
+  · exact iteArity_sound h hsig
+  · exact functionInstArity_sound h hsig
   · exact owiseEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))
   · exact rhsEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))
   · exact ruleEntailed_sound h (fun φ hφ => hI φ (Or.inl hφ))

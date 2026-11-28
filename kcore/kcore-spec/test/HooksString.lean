@@ -1,6 +1,6 @@
 /-
-  The supported hook rows of STRING (23) of test/constructs/rows.toml (`hook:STRING.*` with status
-  `supported`): the sort row `STRING.String` and the twenty-two operations of `rows`. Each has its three
+  The supported hook rows of STRING (24) of test/constructs/rows.toml (`hook:STRING.*` with status
+  `supported`): the sort row `STRING.String` and the twenty-three operations of `rows`. Each has its three
   statements (DONE-0 C2, evidence of a `supported` hook): one in-domain value; for each region the
   builtin prose leaves unstated, that Γ over all interpretations entails neither ⊥ nor a value at a
   point of it; and that the hook's silent predicate in `silentTable` is that region, or why the prose
@@ -15,10 +15,10 @@
   invoke such a function on an undefined input, the behavior is undefined". STRING's prose writes no
   `#False`, and `#Bottom` once (DOM 1910), as one behaviour a backend may choose for `replace` at a
   negative count ("a symbolic backend can return #Bottom for that case, while a concrete backend can
-  throw an exception"), not as the value: no row has a point where the prose states that there is
-  no value.
+  throw an exception"). The conversion domain sentences and their no-value readings are tested in
+  `test/SilentPoints.lean` (`bots_entailed`).
 
-  The ten rows with no unstated region (none is a key of `silentTable`, `plain_no_key`; each has a
+  The ten everywhere-valued rows (none is a key of `silentTable`, `plain_no_key`; each has a
   value at every argument list of its sorts under every interpretation, `plain_covered`):
 
   | row | prose |
@@ -30,10 +30,9 @@
   | `STRING.int2string` | DOM 1820-1823; `total` 1835 |
   | `STRING.replaceFirst` | DOM 1842-1845; `total` 1854; equations 1901-1905 |
 
-  The twelve rows with an unstated region, each a key of `silentTable` whose predicate is true at every
-  argument list (`keys_silent`), so that its silent points are the argument lists where `hook` gives
-  no value: the region of the `*_none` theorem, at every argument list of literals (every argument
-  list of the signature is one, `str_only` and `shape_int`, under `shapesOK`).
+  The thirteen rows below have points where `hook` gives no value. For ten of them every such
+  point is silent (`keys_silent`). The three conversions have no silent points
+  (`string2Int_no_key`, `string2Base_no_key`, `base2String_no_key`).
 
   | row | prose | region where `hook` gives no value (`*_none`) |
   |---|---|---|
@@ -44,6 +43,7 @@
   | `STRING.findChar`, `STRING.rfindChar` | DOM 1774-1776; equations 1891-1894; 1779, 1780, no `total` | the same, where the search string is not empty (1892, 1894 give -1 at the empty one); `rfindChar` through 1893 over `rfindString` (`rfindChar_cons`) |
   | `STRING.string2int` | DOM 1820-1822 "a nonempty sequence of digits optionally prefixed by a sign"; 1834, no `total` | a string off that syntax |
   | `STRING.string2base` | DOM 1825-1829 radix 2 … 36 and its digits; 1837, no `total` | radix < 2, radix > 36, a string off the radix's syntax |
+  | `STRING.base2string` | DOM 1825-1829 radix 2 … 36; 1836, no `total` | radix < 2 or radix > 36 |
   | `STRING.replace` | DOM 1845; 1908-1910 "undefined when Count < 0. This allows different backends to implement their own behavior"; 1853, no `total` | count < 0 |
   | `STRING.countAllOccurrences` | DOM 1848-1849 "count the number of times a string occurs within another string"; equations 1896-1899; `total` 1855 | the empty needle (finding 4) |
   | `STRING.replaceAll` | DOM 1847 "`replaceAll` replaces every occurrence"; equation 1917; `total` 1852 | the empty needle (finding 4) |
@@ -56,7 +56,8 @@
     `ne_at`, `le_at`, `gt_at`, `ge_at`); `replaceFirst` against its equation 1901-1902 (`rule1901`).
   - **(2)** `pts`: one point of each part of each region; Γ over all interpretations entails neither
     ⊥ nor a value there (`pts_undetermined`).
-  - **(3)** `keys_silent` with the twelve `*_none` theorems; `plain_no_key`, `plain_covered`.
+  - **(3)** `keys_silent`, `string2Int_no_key`, `string2Base_no_key` and `base2String_no_key` with the thirteen `*_none`
+    theorems; `plain_no_key`, `plain_covered`.
     `String2Bool` (DOM 1792-1794), a key of `silentTable` that no registry hook names (the row
     `symbol:STRING-COMMON:…String2Bool…`, not among `rows`): `string2Bool_silent` with
     `string2Bool_none`, no value exactly off `"true"` and `"false"`.
@@ -443,37 +444,38 @@ theorem string2Bool_none (t : String) : hook string2Bool [sv t] = some none ↔
 
 /-! ## The rows -/
 
-/-- The twenty-two supported operation rows: the symbol and its `hook` attribute in the prose's
+/-- The twenty-three supported operation rows: the symbol and its `hook` attribute in the prose's
 productions (DOM 1725 `STRING.concat`, 1733 `length`, 1742 `chr`, 1743 `ord`, 1758 `substr`, 1768
-`find`, 1769 `rfind`, 1779 `findChar`, 1780 `rfindChar`, 1834 `string2int`, 1835 `int2string`, 1837
+`find`, 1769 `rfind`, 1779 `findChar`, 1780 `rfindChar`, 1834 `string2int`, 1835 `int2string`, 1836 `base2string`, 1837
 `string2base`, 1853 `replace`, 1854 `replaceFirst`, 1865 `eq`, 1866 `ne`, 1869 `lt`, 1870 `le`, 1871
-`gt`, 1872 `ge`, 1855 `countAllOccurrences`, 1852 `replaceAll`). The twenty-third row is the sort (`STRING.String`, DOM 1707). -/
+`gt`, 1872 `ge`, 1855 `countAllOccurrences`, 1852 `replaceAll`). The twenty-fourth row is the sort (`STRING.String`, DOM 1707). -/
 def rows : List (Sym × String) :=
   [(stringConcat, "STRING.concat"), (stringLength, "STRING.length"), (stringChr, "STRING.chr"),
    (stringOrd, "STRING.ord"), (stringSubstr, "STRING.substr"), (stringFind, "STRING.find"),
    (stringRfind, "STRING.rfind"), (stringFindChar, "STRING.findChar"), (stringRfindChar, "STRING.rfindChar"),
    (string2Int, "STRING.string2int"), (int2String, "STRING.int2string"), (string2Base, "STRING.string2base"),
+   (base2String, "STRING.base2string"),
    (stringReplace, "STRING.replace"), (stringReplaceFirst, "STRING.replaceFirst"),
    (stringEq, "STRING.eq"), (stringNe, "STRING.ne"), (stringLt, "STRING.lt"), (stringLe, "STRING.le"),
    (stringGt, "STRING.gt"), (stringGe, "STRING.ge"),
    (stringCountAll, "STRING.countAllOccurrences"), (stringReplaceAll, "STRING.replaceAll")]
 
-/-- The ten rows with no unstated region. -/
+/-- The ten everywhere-valued rows. -/
 def plain : List Sym :=
   [stringConcat, stringLength, int2String, stringReplaceFirst, stringEq, stringNe, stringLt, stringLe,
    stringGt, stringGe]
 
-/-- The twelve rows with an unstated region. -/
+/-- The ten rows with a silent point. -/
 def keys : List Sym :=
   [stringChr, stringOrd, stringSubstr, stringFind, stringRfind, stringFindChar, stringRfindChar,
-   string2Int, string2Base, stringReplace, stringCountAll, stringReplaceAll]
+   stringReplace, stringCountAll, stringReplaceAll]
 
-/-- The rows are the registry's entries with a `STRING.` hook, and `plain` and `keys` part them. -/
+/-- The STRING hooks partition into the everywhere-valued rows, the partial conversions and the silent keys. -/
 theorem rows_registry :
     ((regHookNames.filter (fun e => e.2.toList.take 7 == "STRING.".toList)).all rows.contains &&
     rows.all regHookNames.contains &&
-    rows.all (fun r => plain.contains r.1 != keys.contains r.1) &&
-    (plain ++ keys).all (fun f => rows.any (·.1 == f)) &&
+    rows.all (fun r => (string2Int :: string2Base :: base2String :: plain).contains r.1 != keys.contains r.1) &&
+    (string2Int :: string2Base :: base2String :: plain ++ keys).all (fun f => rows.any (·.1 == f)) &&
     rows.all (fun r => decide (sig r.1 ∈ hookSigs) && (sig r.1).name == r.1)) = true := by
   decide +kernel
 
@@ -496,12 +498,27 @@ theorem plain_covered (c : Semantics) (H : HookParams) (hs : (c.withHooks H).sha
   rw [hname] at hv
   exact ⟨v, Semantics.hookRes_of_value hv⟩
 
-/-- **Each of the twelve keys is a key of `silentTable` whose predicate is true at every argument
-list**: its silent points are the argument lists where `hook` gives no value. -/
+/-- Every STRING key admits fallback whenever the hook gives no value. -/
 theorem keys_silent : ∀ f ∈ keys, ∀ vs : List GroundTerm, silent f vs = true := by
   intro f hf vs
   simp only [keys, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+
+/-- String2Int has no value off INT's syntax (kk:t466-string-int-conversions-off-syntax (5)) and admits no fallback. -/
+theorem string2Int_no_key : silentKey string2Int = false := by decide +kernel
+
+/-- The empty string and a lone sign have no digits (kk:t466-string-int-conversions-off-syntax (8b)).
+The hook's entire no-value domain (`string2Base_none`) is independent of the interpretation. -/
+theorem string2Base_no_key : silentKey string2Base = false := by decide +kernel
+
+theorem base2String_no_key : silentKey base2String = false := by decide +kernel
+
+theorem base2String_none (i b : Int) : hook base2String [int i, int b] = some none ↔ b < 2 ∨ 36 < b := by
+  rw [hook_at (h := fun vs => match vs with
+    | [x, r] => (asInt x).bind fun n => (asInt r).bind fun radix => (KStr.fromIntBase n radix).map strV
+    | _ => none) rfl]
+  simp only [asInt_int, Option.bind_some, Option.some.injEq, KStr.fromIntBase]
+  split <;> simp_all <;> omega
 
 /-- The plain rows at every argument list of literals, by their sentence: the concatenation (DOM
 1721), the length (1730), equality (1860), `=/=String` as `notBool (S1 ==String S2)` (1867),
@@ -618,6 +635,9 @@ structure Pt where
   negative").
 - `String2Base` (1825-1829): in radix 16, `f` is the sixth letter, 15; `ff` is 15 · 16 + 15 = 255,
   and `FF` the same ("Both uppercase and lowercase letters are supported"); in radix 2, `101` is 5.
+- `Base2String(-5, 2) = "-101"` uses the sign in kk:t466-string-int-conversions-off-syntax (7).
+  `Base2String(255, 16) = "ff"` distinguishes the default from
+  `kk:t466-string-int-conversions-off-syntax#uppercase` at `base2string-letter-case`.
 - `replace` (1845): the first 2 occurrences of `a` in `"aaa"` by `b`: `"bba"`; 0 occurrences:
   `"aaa"` (1915-1916). `replaceFirst` (1844-1845): `"baa"`; no occurrence of `x`: `"aaa"` (1904-1905).
 - `countAllOccurrences` (1848-1849, 1896-1899): `"aa"` occurs in `"aaa"` at 0, and after it `"a"`
@@ -641,6 +661,9 @@ def vals : List Pt :=
    ⟨int2String, [int (-12)], s "-12"⟩, ⟨int2String, [int 12], s "12"⟩,
    ⟨string2Base, [s "ff", int 16], int 255⟩, ⟨string2Base, [s "FF", int 16], int 255⟩,
    ⟨string2Base, [s "101", int 2], int 5⟩,
+   ⟨string2Base, [s "-10", int 2], int (-2)⟩, ⟨string2Base, [s "+10", int 2], int 2⟩,
+   ⟨base2String, [int (-5), int 2], s "-101"⟩, ⟨base2String, [int 255, int 16], s "ff"⟩,
+   ⟨base2String, [int 0, int 36], s "0"⟩, ⟨base2String, [int 71, int 36], s "1z"⟩,
    ⟨stringReplace, [s "aaa", s "a", s "b", int 2], s "bba"⟩,
    ⟨stringReplace, [s "aaa", s "a", s "b", int 0], s "aaa"⟩,
    ⟨stringReplaceFirst, [s "aaa", s "a", s "b"], s "baa"⟩,
@@ -731,9 +754,8 @@ theorem beyond_latin1 : ∀ p ∈ beyond, ∀ H : HookParams,
 `substrString("abc", …)` at start < 0, end < start, end > length and an empty range strictly inside;
 the four searches in `"abc"` at index -1 and at index 4; `rfindString("abc", "b", 3)`,
 `rfindString("abab", "ab", 3)` and `rfindChar("abc", "ab", 2)`, where the two readings of the
-direction part (finding 5); `String2Int` at a letter, at the empty
-string and at a sign alone; `String2Base` at radix 1 and 37, at a digit off radix 16 and at the
-empty string; `replace` at count -1; `countAllOccurrences` and `replaceAll` at the empty needle. The
+direction part (finding 5);
+`replace` at count -1; `countAllOccurrences` and `replaceAll` at the empty needle. The
 value `v` has the result sort. -/
 def pts : List Pt :=
   [⟨stringOrd, [s ""], int 0⟩, ⟨stringOrd, [s "ab"], int 0⟩,
@@ -746,9 +768,6 @@ def pts : List Pt :=
    ⟨stringFindChar, [s "abc", s "b", int (-1)], int 0⟩, ⟨stringFindChar, [s "abc", s "b", int 4], int 0⟩,
    ⟨stringRfindChar, [s "abc", s "b", int (-1)], int 0⟩, ⟨stringRfindChar, [s "abc", s "b", int 4], int 0⟩,
    ⟨stringRfindChar, [s "abc", s "ab", int 2], int 0⟩,
-   ⟨string2Int, [s "x"], int 0⟩, ⟨string2Int, [s ""], int 0⟩, ⟨string2Int, [s "-"], int 0⟩,
-   ⟨string2Base, [s "10", int 1], int 0⟩, ⟨string2Base, [s "10", int 37], int 0⟩,
-   ⟨string2Base, [s "g", int 16], int 0⟩, ⟨string2Base, [s "", int 16], int 0⟩,
    ⟨stringReplace, [s "a", s "a", s "b", int (-1)], s ""⟩,
    ⟨stringCountAll, [s "a", s ""], int 0⟩, ⟨stringReplaceAll, [s "a", s "", s "b"], s ""⟩]
 

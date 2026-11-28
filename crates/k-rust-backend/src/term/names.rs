@@ -449,6 +449,7 @@ impl<'a> HookName<'a> {
             "MINT" => HookNamespace::MInt,
             "STRING" => HookNamespace::String,
             "SUBSTITUTION" => HookNamespace::Substitution,
+            "RANGEMAP" => HookNamespace::RangeMap,
             namespace
                 if crate::hook_table::default_table_namespaces()
                     .any(|served| served == namespace) =>
@@ -476,6 +477,7 @@ pub enum HookNamespace {
     MInt,
     String,
     Substitution,
+    RangeMap,
     /// A namespace a provider of the default hook table serves
     /// ([`crate::hook_table::default_table_namespaces`]): `KRYPTO`, `HASH` and `SECP256K1` under
     /// the feature `krypto`, none without it. The classification is context-free: a namespace
@@ -503,6 +505,7 @@ impl HookNamespace {
             Self::MInt => Some("MINT"),
             Self::String => Some("STRING"),
             Self::Substitution => Some("SUBSTITUTION"),
+            Self::RangeMap => Some("RANGEMAP"),
             Self::Plugin | Self::Other => None,
         }
     }
@@ -780,6 +783,7 @@ mod tests {
             HookNamespace::MInt,
             HookNamespace::String,
             HookNamespace::Substitution,
+            HookNamespace::RangeMap,
         ] {
             let spelling = namespace.as_str().expect("named namespace");
             let hook = format!("{spelling}.op");

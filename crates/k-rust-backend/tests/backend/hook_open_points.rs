@@ -1,11 +1,12 @@
 //! The hooks whose applications off their described arguments K's text leaves silent.
 //!
 //! A hook with no evaluator (`LIST.fill`, `STRING.replace`, `BYTES.memset`, the `RANGEMAP`
-//! hooks) is a partial function with no equation: a step whose result holds one of its
-//! applications on a symbolic operand takes its successor under `⌈f(a)⌉` and keeps a trivial
-//! leaf under `¬⌈f(a)⌉`, assuming neither (the parameters kk:t356-list-off-range for `fillList`,
-//! kk:t175-replace-negative-count, kk:t179-memset-bounds and kk:t355-rangemap-off-domain are
-//! never read there). On values the application is a term whose value and definedness the
+//! hooks that build a range map) is a partial function with no equation: a step whose result
+//! holds one of its applications on a symbolic operand takes its successor under `⌈f(a)⌉` and
+//! keeps a trivial leaf under `¬⌈f(a)⌉`, assuming neither (the parameters kk:t356-list-off-range
+//! for `fillList`, kk:t175-replace-negative-count, kk:t179-memset-bounds and
+//! kk:t355-rangemap-off-domain are never read there; `rangeLookup` of a symbolic map is left
+//! unevaluated as such a hook is). On values the application is a term whose value and definedness the
 //! backend does not compute: that split would rest on its unknown `⌈f(a)⌉`, so the step is the
 //! unsupported-hook refusal instead.
 
@@ -64,10 +65,26 @@ const PRELUDE: &str = r#"
     [function{}(), total{}(), hook{}("RANGEMAP.unit")]
   hooked-symbol Lbl'Unds'RangeMap'Unds'{}(SortRangeMap{}, SortRangeMap{}) : SortRangeMap{}
     [function{}(), hook{}("RANGEMAP.concat"), assoc{}(), comm{}()]
-  hooked-symbol Lbl'Unds'r'PipeDash-GT-Unds'{}(SortKItem{}, SortKItem{}) : SortRangeMap{}
-    [function{}(), hook{}("RANGEMAP.elementRng")]
+  sort SortRange{} []
+  symbol rng{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}()]
+  hooked-symbol Lbl'Unds'r'PipeDash-GT-Unds'{}(SortRange{}, SortKItem{}) : SortRangeMap{}
+    [function{}(), hook{}("RANGEMAP.elementRng"), injective{}()]
   hooked-symbol rangeLookup{}(SortRangeMap{}, SortKItem{}) : SortKItem{}
     [function{}(), hook{}("RANGEMAP.lookup")]
+  hooked-symbol rangeLookupOrDefault{}(SortRangeMap{}, SortKItem{}, SortKItem{}) : SortKItem{}
+    [function{}(), total{}(), hook{}("RANGEMAP.lookupOrDefault")]
+  hooked-symbol rangeInKeys{}(SortKItem{}, SortRangeMap{}) : SortBool{}
+    [function{}(), total{}(), hook{}("RANGEMAP.in_keys")]
+  hooked-symbol findRange{}(SortRangeMap{}, SortKItem{}) : SortRange{}
+    [function{}(), hook{}("RANGEMAP.find_range")]
+  hooked-symbol rangeSize{}(SortRangeMap{}) : SortInt{}
+    [function{}(), total{}(), hook{}("RANGEMAP.size")]
+  hooked-symbol rangeIncluded{}(SortRangeMap{}, SortRangeMap{}) : SortBool{}
+    [function{}(), total{}(), hook{}("RANGEMAP.inclusion")]
+  hooked-symbol rangeChoice{}(SortRangeMap{}) : SortKItem{}
+    [function{}(), hook{}("RANGEMAP.choice")]
+  hooked-symbol rangeUpdate{}(SortRangeMap{}, SortRange{}, SortKItem{}) : SortRangeMap{}
+    [function{}(), hook{}("RANGEMAP.updateRng")]
 
   hooked-symbol pow{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), hook{}("INT.pow")]
   hooked-symbol powmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
@@ -105,6 +122,8 @@ const PRELUDE: &str = r#"
   symbol doneS{}(SortString{}) : SortC{} [constructor{}()]
   symbol doneB{}(SortBytes{}) : SortC{} [constructor{}()]
   symbol doneK{}(SortKItem{}) : SortC{} [constructor{}()]
+  symbol doneR{}(SortRange{}) : SortC{} [constructor{}()]
+  symbol doneZ{}(SortBool{}) : SortC{} [constructor{}()]
 "#;
 
 fn definition(axioms: &str) -> BackendDefinition {
@@ -320,6 +339,253 @@ fn range_lookup(map: &str) -> String {
     format!("rangeLookup{{}}({map}, {})", item(1))
 }
 
+const RANGE_UNIT: &str = "Lbl'Stop'RangeMap{}()";
+
+/// The range `[low, high)`.
+fn range(low: i64, high: i64) -> String {
+    format!("rng{{}}({}, {})", item(low), item(high))
+}
+
+/// `[low, high) r|-> value`.
+fn range_element(low: i64, high: i64, value: i64) -> String {
+    format!(
+        "Lbl'Unds'r'PipeDash-GT-Unds'{{}}({}, {})",
+        range(low, high),
+        item(value)
+    )
+}
+
+/// The concatenation `left right`.
+fn range_concat(left: &str, right: &str) -> String {
+    format!("Lbl'Unds'RangeMap'Unds'{{}}({left}, {right})")
+}
+
+/// `map [ [low, high) <- 1 ]`.
+fn range_update(map: &str, low: i64, high: i64) -> String {
+    format!("rangeUpdate{{}}({map}, {}, {})", range(low, high), item(1))
+}
+
+/// The value the run of `go() => wrap(application)` gives in both reading modes, taking no
+/// reading: the RANGEMAP hooks whose answers rest on no open point.
+fn assert_range_value(wrap: &str, application: &str, value: &str) {
+    let definition = definition(&go("go{}()", wrap, application));
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    for mode in MODES {
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", mode)),
+            [(printed(&format!("{wrap}{{}}({value})")), vec![], None)],
+            "{application} {mode:?}"
+        );
+    }
+}
+
+/// The RANGEMAP hooks on ground range maps with Int bounds (domains.md, "Range Maps"), where no
+/// open point is read: `[A, B)` holds the keys `A <= K < B`, the concatenation binds both maps'
+/// keys, and lookup, membership, the default lookup and inclusion (kk:t467-rangemap-inclusion)
+/// read keys and values only, whatever the writing.
+#[test]
+fn range_map_hooks_on_ground_maps_read_keys_and_values() {
+    let map = range_concat(&range_element(0, 2, 1), &range_element(5, 7, 2));
+    let split = range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1));
+    let lookup = |map: &str, key: i64| format!("rangeLookup{{}}({map}, {})", item(key));
+    assert_range_value("doneK", &lookup(&map, 0), &item(1));
+    assert_range_value("doneK", &lookup(&map, 1), &item(1));
+    assert_range_value("doneK", &lookup(&map, 6), &item(2));
+    // A split writing of one value binds its keys as one range does.
+    assert_range_value("doneK", &lookup(&split, 1), &item(1));
+    let or_default = |key: i64| {
+        format!(
+            "rangeLookupOrDefault{{}}({map}, {}, {})",
+            item(key),
+            item(9)
+        )
+    };
+    assert_range_value("doneK", &or_default(5), &item(2));
+    assert_range_value("doneK", &or_default(2), &item(9));
+    assert_range_value("doneK", &or_default(7), &item(9));
+    let in_keys = |key: i64| format!("rangeInKeys{{}}({}, {map})", item(key));
+    let truth = |value: bool| format!(r#"\dv{{SortBool{{}}}}("{value}")"#);
+    assert_range_value("doneZ", &in_keys(1), &truth(true));
+    assert_range_value("doneZ", &in_keys(2), &truth(false));
+    assert_range_value("doneZ", &in_keys(-1), &truth(false));
+    assert_range_value(
+        "doneZ",
+        &format!("rangeInKeys{{}}({}, {RANGE_UNIT})", item(0)),
+        &truth(false),
+    );
+    // find_range and size of a writing that fuses nothing read no writing.
+    assert_range_value(
+        "doneR",
+        &format!("findRange{{}}({map}, {})", item(6)),
+        &range(5, 7),
+    );
+    assert_range_value("doneI", &format!("rangeSize{{}}({map})"), &int(2));
+    assert_range_value("doneI", &format!("rangeSize{{}}({RANGE_UNIT})"), &int(0));
+    // Contiguous ranges of different values are two ranges.
+    let two_values = range_concat(&range_element(0, 1, 1), &range_element(1, 2, 2));
+    assert_range_value("doneI", &format!("rangeSize{{}}({two_values})"), &int(2));
+    // kk:t467-rangemap-inclusion's points.
+    let included = |left: &str, right: &str| format!("rangeIncluded{{}}({left}, {right})");
+    for (left, right, value) in [
+        (range_element(0, 2, 1), range_element(0, 5, 1), true),
+        (range_element(0, 5, 1), range_element(0, 2, 1), false),
+        (range_element(0, 2, 1), range_element(1, 3, 1), false),
+        (range_element(0, 2, 1), range_element(0, 2, 2), false),
+        (range_element(0, 2, 1), split.clone(), true),
+        (split.clone(), range_element(0, 2, 1), true),
+        (map.clone(), map.clone(), true),
+        (RANGE_UNIT.to_owned(), map.clone(), true),
+        (map.clone(), RANGE_UNIT.to_owned(), false),
+    ] {
+        assert_range_value("doneZ", &included(&left, &right), &truth(value));
+    }
+    // choice of a map binding one key gives the key under choice-key, recorded.
+    assert_reads(
+        "doneK",
+        &format!("rangeChoice{{}}({})", range_element(3, 4, 1)),
+        OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE,
+        "choice-key",
+        Pick::Value(item(3)),
+    );
+}
+
+/// kk:t355-rangemap-off-domain: `M [ K ]` and `find_range(M, K)` at a key `M` does not bind,
+/// and the concatenation of two maps whose ranges overlap, of different values or of one
+/// (t355 (5)), have no value under the row's `no-value`: a strict run stops at the point, a
+/// default run records the reading and has no successor.
+#[test]
+fn range_map_lookup_and_find_range_off_the_map_read_no_value() {
+    let point = OpenPoint::RANGEMAP_OFF_DOMAIN;
+    let map = range_element(0, 2, 1);
+    for (wrap, application) in [
+        ("doneK", format!("rangeLookup{{}}({map}, {})", item(5))),
+        ("doneK", format!("rangeLookup{{}}({map}, {})", item(2))),
+        ("doneK", range_lookup(RANGE_UNIT)),
+        ("doneR", format!("findRange{{}}({map}, {})", item(5))),
+        (
+            "goR",
+            range_concat(&range_element(0, 2, 1), &range_element(1, 3, 2)),
+        ),
+        (
+            "goR",
+            range_concat(&range_element(0, 2, 1), &range_element(1, 3, 1)),
+        ),
+    ] {
+        assert_reads(wrap, &application, point, "no-value", Pick::NoValue);
+    }
+}
+
+/// kk:t469-rangemap-element-choice-writings (3): `R r|-> V` at a range that holds no key, empty
+/// or reversed, has no value under rangemap-empty-range-element's `empty-range-no-value`,
+/// recorded at the element itself, also where a hook reads the map it is part of.
+#[test]
+fn range_map_element_at_an_empty_range_has_no_value() {
+    let point = OpenPoint::RANGEMAP_EMPTY_RANGE_ELEMENT;
+    for (wrap, application) in [
+        ("goR", range_element(3, 3, 1)),
+        ("goR", range_element(5, 3, 1)),
+        ("doneI", format!("rangeSize{{}}({})", range_element(3, 3, 1))),
+        ("doneK", range_lookup(&range_element(5, 3, 1))),
+    ] {
+        assert_reads(
+            wrap,
+            &application,
+            point,
+            "empty-range-no-value",
+            Pick::NoValue,
+        );
+    }
+}
+
+/// kk:t469-rangemap-element-choice-writings (4): `choice(.RangeMap)` has no value under
+/// rangemap-choice-empty's `empty-no-value`; at a map binding two or more keys `choice-key`
+/// leaves which key as `rest` leaves it, so the application stays unevaluated, the reading
+/// recorded, and a strict run stops at the point.
+#[test]
+fn range_map_choice_reads_its_rows() {
+    assert_reads(
+        "doneK",
+        &format!("rangeChoice{{}}({RANGE_UNIT})"),
+        OpenPoint::RANGEMAP_CHOICE_EMPTY,
+        "empty-no-value",
+        Pick::NoValue,
+    );
+    let point = OpenPoint::RANGEMAP_CHOICE_KEY_OR_RANGE;
+    let application = format!("rangeChoice{{}}({})", range_element(0, 2, 1));
+    let definition = definition(&go("go{}()", "doneK", &application));
+    let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+    assert_eq!(
+        leaves(&run(&definition, "go{}()", ReadingMode::Strict)),
+        [(printed("go{}()"), vec![], Some(point))]
+    );
+    let result = run(&definition, "go{}()", ReadingMode::Default);
+    let [leaf] = result.leaves.as_slice() else {
+        panic!("{:#?}", result.leaves);
+    };
+    assert!(
+        leaf.readings()
+            .iter()
+            .any(|reading| (reading.parameter, reading.reading)
+                == (point.parameter, "choice-key")),
+        "{leaf:#?}"
+    );
+    // The successor holds the unevaluated choice of a range map, which a run does not end on.
+    assert!(
+        matches!(
+            &leaf.halt_reason,
+            HaltReason::Simplification(SimplificationError::UnsupportedHook { hook, .. })
+                if hook.starts_with("RANGEMAP.")
+        ),
+        "{leaf:#?}"
+    );
+}
+
+/// kk:t469-rangemap-element-choice-writings (5): `size` and `find_range` of
+/// `([0, 1) r|-> 1) ([1, 2) r|-> 1)` rest on rangemap-contiguous-split-writing, whose `merged`
+/// gives one range, `[0, 2)`.
+#[test]
+fn range_map_split_writing_reads_merged() {
+    let point = OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING;
+    let split = range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1));
+    assert_reads(
+        "doneI",
+        &format!("rangeSize{{}}({split})"),
+        point,
+        "merged",
+        Pick::Value(int(1)),
+    );
+    assert_reads(
+        "doneR",
+        &format!("findRange{{}}({split}, {})", item(0)),
+        point,
+        "merged",
+        Pick::Value(range(0, 2)),
+    );
+}
+
+/// Outside an execution no reading is taken: the applications at the rows' points are left
+/// unevaluated.
+#[test]
+fn range_map_points_withhold_outside_an_execution() {
+    let definition = definition("");
+    let split = range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1));
+    for source in [
+        format!("rangeLookup{{}}({}, {})", range_element(0, 2, 1), item(5)),
+        format!("rangeSize{{}}({split})"),
+        format!("rangeChoice{{}}({RANGE_UNIT})"),
+        range_element(3, 3, 1),
+    ] {
+        let term = internal_term(&definition, &source);
+        let simplified = crate::support::unstopped::simplify(
+            &definition,
+            &term,
+            k_rust_backend::simplify::SimplificationOptions::default(),
+        )
+        .unwrap_or_else(|error| panic!("{source}: {error:?}"));
+        assert_eq!(simplified.term, term, "{source}");
+    }
+}
+
 /// On values each of these hooks is refused, in both modes, before any step: no successor, no
 /// `⌈f(a)⌉` split and no reading. So a strict run at `fillList(L, -1, 1, 0)` (t356's band (4))
 /// gives this refusal, not `open(list-off-range)`, and a default run no value and no reading.
@@ -342,12 +608,11 @@ fn the_unevaluated_hooks_are_refused_on_values_off_their_described_arguments() {
         &memset(r#"\dv{SortBytes{}}("ab")"#),
         "BYTES.memset",
     );
-    // kk:t355-rangemap-off-domain.
-    assert_refused(
-        "doneK",
-        &range_lookup("Lbl'Stop'RangeMap{}()"),
-        "RANGEMAP.unit",
-    );
+    // A RANGEMAP hook still without an evaluator (rangemap-improper-range's updateRng), whose
+    // map, `.RangeMap`, is itself the unit left unevaluated, refused first. The lookup off the
+    // map that was here, kk:t355-rangemap-off-domain's point, has an evaluator now
+    // (`range_map_lookup_and_find_range_off_the_map_read_no_value`).
+    assert_refused("goR", &range_update(RANGE_UNIT, 0, 2), "RANGEMAP.unit");
 }
 
 /// The message of the leaf of `go() => wrap(application)` in default mode, the refusal's or
@@ -378,7 +643,7 @@ fn halt_message(wrap: &str, application: &str) -> (u64, Option<String>) {
 #[test]
 fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
     let pair = list(&[1, 2]);
-    let rangemap_rows = "registry row rangemap-off-domain, rangemap-improper-range";
+    let rangemap_rows = "registry row rangemap-improper-range";
     for (wrap, application, rows) in [
         (
             "doneL",
@@ -395,22 +660,9 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
             memset(r#"\dv{SortBytes{}}("ab")"#),
             "registry row memset-bounds, memset-value-range, bytes-negative-start",
         ),
-        // A lookup off the empty map, refused at the map's own hook.
-        (
-            "doneK",
-            range_lookup("Lbl'Stop'RangeMap{}()"),
-            rangemap_rows,
-        ),
-        // An element whose range is improper, [5, 3).
-        (
-            "doneK",
-            range_lookup(&format!(
-                "Lbl'Unds'r'PipeDash-GT-Unds'{{}}({}, {})",
-                item(5),
-                item(3)
-            )),
-            rangemap_rows,
-        ),
+        // An update of the empty map, and one at an improper range, [5, 3).
+        ("goR", range_update(RANGE_UNIT, 0, 2), rangemap_rows),
+        ("goR", range_update(RANGE_UNIT, 5, 3), rangemap_rows),
     ] {
         let (depth, message) = halt_message(wrap, &application);
         let message = message.unwrap_or_else(|| panic!("{application}: expected the refusal"));
@@ -418,6 +670,15 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
         assert!(message.contains("unsupported hook"), "{message}");
         assert!(message.contains(rows), "{application}: {message}");
     }
+    // A range map in a final state: the step is taken, and the successor, whose element is left
+    // as the defined application that denotes the range map, is refused there, naming no row.
+    let (depth, message) = halt_message("goR", &range_element(0, 2, 1));
+    let message = message.expect("the refusal of the final state");
+    assert_eq!(depth, 1, "{message}");
+    assert!(
+        message.contains("unsupported hook 'RANGEMAP.elementRng'") && !message.contains("row"),
+        "{message}"
+    );
     // In range, with an evaluator: the step is taken, no refusal, no row.
     assert_eq!(
         halt_message(
