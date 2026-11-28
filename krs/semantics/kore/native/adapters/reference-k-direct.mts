@@ -421,7 +421,14 @@ export class LiveBackend implements Backend {
         await exited(this.server);
         const halt = memoryHalt(this.dir, "server");
         if (halt) return halt;
-        return { refused: `${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}` || `the server exited ${readIn(this.dir, "server.exit")?.trim()} before it listened` };
+        // The server's log names this run's scratch directory and prefixes each line with its pid:
+        // both differ between runs, so they are replaced, keeping the recorded reason the same at
+        // every run (and free of a host path). Only that log prefix and the directory's literal
+        // text are touched; the rest of the message is kept as the server wrote it.
+        const log = `${readIn(this.dir, "server.stdout") ?? ""}${readIn(this.dir, "server.stderr") ?? ""}`
+          .split(this.dir).join("<workdir>")
+          .replace(/^kore-rpc: \[\d+\] /gm, "kore-rpc: ");
+        return { refused: log || `the server exited ${readIn(this.dir, "server.exit")?.trim()} before it listened` };
       }
       if (Date.now() - started > PORT_WAIT_MS) fail(1, `the reference server did not listen within ${PORT_WAIT_MS} ms`);
       const probe = spawnSync("bash", ["-c", `source "${repository}/scripts/reference-server-port.sh"; reference_server_port ${this.server.pid}`], { encoding: "utf8" });
