@@ -3103,6 +3103,93 @@ export class KoreDefinition {
       ),
     ) as KorePatternReading
   }
+
+  /**
+   * The start of a run of this kompiled text (a `definition.kore` a kompile writes for the haskell
+   * or llvm backend), loaded at the module `module`, at the program `pgmKore`, a KORE pattern text
+   * `P` of the sort `S` of `$PGM`'s cast (kk:t439-kompiled-start). The text is read as written:
+   * where a module holds an import after another of its sentences, it throws with cause
+   * `import-order` (kk:t415-import-order, which `validity()` reports on the same text), naming the
+   * module, before anything is built; the imports are never moved first. The start is the
+   * constructor pattern the initializers' equations give at the map binding `$PGM` to
+   * `inj{S,KItem}(P)`, admitted in strict mode (never the initializer application in its place).
+   * One equation more is applied, only on the path from the root of the right side of the
+   * initializer equation that looks `$PGM` up (the `<k>` cell's) down to `P`, and only for a
+   * symbol the definition states as a projection: kompiled texts carry no `projection` attribute,
+   * so that is a function symbol with no hook, no sort parameter and one argument whose one
+   * equation is `f(X0) = V` under `\in(X0, L)`, `V` a variable of `L` (as `project:S`'s is). Such
+   * an application is replaced by what `V` matches in its argument, so `<k>` holds
+   * `kseq(inj{S,KItem}(P), dotk)`; an application of the same form inside `P` or in a cell
+   * written without `$PGM` stays as written, and one on that path whose argument is no instance
+   * of `L` throws with cause `unreduced`, naming the symbol. `<generatedCounter>` holds the
+   * content the text's `initGeneratedCounterCell` equation states. `start` is its KORE text as
+   * `printKore` prints it
+   * at its default width; `readings` are the registry readings the start takes, each named exactly
+   * as the registry names it (`{ parameter: 'start-counter', reading: 'initializer-value' }`).
+   * Throws a `KompiledStartError` naming the cause where no start is built.
+   */
+  kompiledStart(module: string, pgmKore: string): KompiledStart {
+    const answer = JSON.parse(this.native.kompiledStart(module, pgmKore)) as
+      | KompiledStart
+      | { error: KompiledStartRefusal }
+    if ('error' in answer) {
+      throw new KompiledStartError(answer.error)
+    }
+    return answer
+  }
+}
+
+/** A start of a run of a kompiled text at a program (`KoreDefinition.kompiledStart`). */
+export interface KompiledStart {
+  /** The start pattern's KORE text, as `printKore` prints it at its default width. */
+  start: string
+  /** The registry readings the start takes, in the order of their positions. */
+  readings: KompiledStartReading[]
+}
+
+/** A registry reading a start takes: the parameter's and the reading's registry names, as written. */
+export interface KompiledStartReading {
+  parameter: string
+  reading: string
+}
+
+/**
+ * Why `KoreDefinition.kompiledStart` built no start, by `cause`: the program text is no pattern
+ * (`program-text`); a module of the text imports `import` after another of its sentences
+ * (`import-order`, `entry` the registry entry `kk:t415-import-order`); the definition does not
+ * load at the module (`definition`); the program is no pattern of its signature (`program`) or is
+ * of sort `K` (`program-sort`); an initializer looks up variables the program alone does not bind
+ * (`missing`, each name with its `$`); a projection the `$PGM` initializer's equation applies
+ * above the program stays applied at an argument outside its equation's form (`unreduced`); or
+ * the constructor start cannot be built from the initializers, one cause per refusal.
+ */
+export type KompiledStartRefusal = { message: string } & (
+  | { cause: 'program-text' | 'definition' | 'program' }
+  | { cause: 'import-order'; entry: string; module: string; import: string }
+  | { cause: 'program-sort'; sort: string }
+  | { cause: 'missing'; names: string[] }
+  | { cause: 'unreduced'; symbol: string }
+  | { cause: 'no-top-cell-initializer' | 'not-an-initializer-application' }
+  | { cause: 'other-top-cell-initializer'; named: string; applied: string }
+  | { cause: 'initializer-equations'; symbol: string; equations: number }
+  | {
+      cause:
+        | 'initializer-condition'
+        | 'recursive-initializer'
+        | 'map-passed-whole'
+        | 'lookup-key'
+        | 'map-under-connective'
+        | 'sort-parameters'
+      symbol: string
+    }
+)
+
+/** The error `KoreDefinition.kompiledStart` throws: `refusal` names the cause; branch on `refusal.cause`. */
+export class KompiledStartError extends Error {
+  constructor(readonly refusal: KompiledStartRefusal) {
+    super(refusal.message)
+    this.name = 'KompiledStartError'
+  }
 }
 
 // Reading a reference start and a reference search result.
