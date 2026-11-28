@@ -5915,7 +5915,8 @@ module KORE-NATIVE
   // \\ (escLetter); every other character U+0020 to U+007E as itself; every other code point as
   // \xhh at or below U+00FF, \uhhhh at or below U+FFFF, \Uhhhhhhhh above, the hex digits lowercase
   // and of that fixed width. It is built from kore.k's own digits (hexN), never from Base2String
-  // (whose letter case is kk:t466-string-int-conversions-off-syntax's open point). Any spelling of
+  // (whose letter case is a point of its own, registry row base2string-letter-case, which its
+  // mutant moves; the escape's spelling is the canonical form's and moves with no mutant). Any spelling of
   // one string is a literal of the same value (t405 (3)).
   //
   // The hooks (hookSig, hookValue; HOOK-PLAN 6.1 (b)): concat, length and the six comparisons, total
