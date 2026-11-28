@@ -83,8 +83,9 @@ type Native = {
   koreSentencesEqualNative(left: string, right: string, dropAttributes?: string[] | null): boolean
   decodeKoreLabelNative(symbol: string): string
   hookPartsNative(hook: string): { namespace: string; name: string; dispatched: boolean } | null | undefined
+  parseKoreNative(source: string, width?: number | null): { text: string; json: string }
 }
-const N1_FUNCTIONS = ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'koreSentencesEqualNative', 'decodeKoreLabelNative', 'hookPartsNative']
+const N1_FUNCTIONS = ['parseKoreDefinitionNative', 'koreSentenceAttributeStringNative', 'koreSentencesEqualNative', 'decodeKoreLabelNative', 'hookPartsNative', 'parseKoreNative']
 
 type Row = {
   id: string; dir?: string; key: string; command: string; files: string[]; file_sha256: string[]
@@ -643,10 +644,18 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       const kore = entryToml.get(e.id)!.ruling?.kore ?? {}
       return { path, cites: new Set([e.id, ...more]), facts: e.facts, end: endForm(kore.end, kore.default_end !== undefined, path), entry: e }
     }
-    const handFacts = (file: string): Facts | null => {
+    // A control's start (start.kore, a pattern of its text) is part of the program: a hook its start
+    // applies is applied by the program, as one its axioms apply. Only applied hooks are read from it.
+    const handFacts = (file: string, start?: string): Facts | null => {
       let p: Parsed
       try { p = parse(b, readFileSync(file, 'utf8')) } catch { return null }
-      const f = factsOf(p.located, hookTable(p.located))
+      const hookOf = hookTable(p.located)
+      const f = factsOf(p.located, hookOf)
+      if (start !== undefined && existsSync(start)) {
+        const applied = new Set<string>()
+        try { heads(JSON.parse(b.parseKoreNative(readFileSync(start, 'utf8')).json), applied) } catch { return null }
+        for (const n of applied) { const h = hookOf.get(n); if (h !== undefined) f.hooksApplied.add(h) }
+      }
       for (const k of outerKeys(p.json)) f.attributeKeys.add(k)
       if (f.attributeKeys.size > 0) f.structure.add('attributes')
       f.structure.add('definition')
@@ -692,7 +701,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
       const blocks = (Array.isArray(t.end) ? t.end : [t.end]).filter(isObj)
       const strict = blocks.find(x => x.readings === undefined) ?? blocks[0]
       const end = endForm(strict, strict?.defaults !== undefined, `native/controls/${c}/end.toml`)
-      programs.push({ path: `native/controls/${c}/kore-k.toml`, cites: new Set([...citedIn(t.argument ?? ''), ...end.ids]), facts: handFacts(join(dir, `${c}.kore`)), end })
+      programs.push({ path: `native/controls/${c}/kore-k.toml`, cites: new Set([...citedIn(t.argument ?? ''), ...end.ids]), facts: handFacts(join(dir, `${c}.kore`), join(dir, 'start.kore')), end })
     }
     for (const p of programs) for (const id of p.cites) if (!entryById.has(id)) p.cites.delete(id)
 

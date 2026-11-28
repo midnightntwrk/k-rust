@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use k_rust::{
-    backend::{ReadingModeArg, SearchResponse},
+    backend::{PickOutput, ReadingModeArg, SearchResponse},
     builtin::embedded,
     direct_answer::{
         Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
@@ -877,15 +877,85 @@ fn a_default_run_records_its_readings_and_a_strict_run_none() {
 }
 
 /// A record document must state `readings`: one without it does not read, and the same document
-/// with the member reads.
+/// with the member reads. `picks` is optional on reading, a record of none.
 #[test]
 fn a_record_without_readings_does_not_read() {
     let with = json!({"answer": "exhausted", "cause": "the depth bound", "readings": []});
     let document = RecordDocument::from_json(&with.to_string()).unwrap();
     assert!(document.readings.is_empty());
+    assert!(document.picks.is_empty());
     let without = json!({"answer": "exhausted", "cause": "the depth bound"});
     let error = RecordDocument::from_json(&without.to_string()).unwrap_err();
     assert!(error.to_string().contains("readings"), "{error}");
+    let picked = json!({"answer": "exhausted", "cause": "the depth bound", "readings": [],
+        "picks": [{"row": "chrchar-surrogate-number", "pick": "no-value"}]});
+    let document = RecordDocument::from_json(&picked.to_string()).unwrap();
+    assert_eq!(document.picks, [pick("chrchar-surrogate-number", "no-value")]);
+}
+
+const PICKS: &str = r#"
+module MAIN
+  imports DOMAINS
+  imports FLOAT
+  syntax Pgm ::= chr(Int) | tchr(Int) | "nan" | find(Int) | done(String) | doneI(Int)
+  syntax String ::= totalChr(Int) [function, total, hook(STRING.chr)]
+  syntax Float ::= f(Float) [function, total]
+  rule f(F) => F
+  configuration <k> $PGM:Pgm </k>
+  rule chr(N) => done(chrChar(N))
+  rule tchr(N) => done(totalChr(N))
+  rule nan => doneI(Float2Int(f(NaN)))
+  rule find(I) => doneI(findString("hello", "h", I))
+endmodule
+"#;
+
+fn pick(row: &str, pick: &str) -> PickOutput {
+    PickOutput {
+        row: row.to_owned(),
+        pick: pick.to_owned(),
+    }
+}
+
+/// A default run's record names, beside its readings, krust's own picks at rows whose choice
+/// gives `rest`, by row and pick: `no-value` at chrChar of a surrogate's number
+/// (chrchar-surrogate-number), `unspecified` at a `total` symbol hooked to chrChar there and at
+/// `Float2Int` of NaN (float-to-int-non-finite, the hook declared `total`), and `from-start` at
+/// a find from a negative index (find-negative-index). A run reading only a decided row
+/// (chr-ord-off-range's `no-value` at chrChar(-1), the same name as a pick elsewhere) and a
+/// strict run record none, and the document writes `picks` as `[]`.
+#[test]
+fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
+    for (program, row, name) in [
+        ("chr(55296)", "chrchar-surrogate-number", "no-value"),
+        ("tchr(55296)", "chrchar-surrogate-number", "unspecified"),
+        ("nan", "float-to-int-non-finite", "unspecified"),
+        ("find(-1)", "find-negative-index", "from-start"),
+    ] {
+        let (definition, start) = compile(PICKS, program);
+        let record =
+            direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
+        assert_eq!(record.picks, [pick(row, name)], "{program}: {record:?}");
+        let id = k_rust_backend::open_point::Parameter::named(row)
+            .unwrap()
+            .reading_id(name);
+        assert!(record.readings.contains(&id), "{program}: {record:?}");
+        let document = serde_json::to_value(record.document().unwrap()).unwrap();
+        assert_eq!(
+            document["picks"],
+            json!([{"row": row, "pick": name}]),
+            "{program}"
+        );
+        let strict =
+            direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Strict).unwrap();
+        assert!(strict.picks.is_empty(), "{program}: {strict:?}");
+    }
+    let (definition, start) = compile(PICKS, "chr(-1)");
+    let decided =
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
+    assert_eq!(decided.readings, ["kk:t174-chr-off-range#no-value"], "{decided:?}");
+    assert!(decided.picks.is_empty(), "{decided:?}");
+    let document = serde_json::to_value(decided.document().unwrap()).unwrap();
+    assert_eq!(document["picks"], json!([]));
 }
 
 /// Every ticket is a whole name of the tickets' alphabet (`^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$`,

@@ -1191,6 +1191,20 @@ pub(crate) fn is_krust_pick(point: OpenPoint, reading: Option<&'static str>) -> 
     reading.is_some_and(|reading| point.parameter().krust_pick(reading))
 }
 
+/// Whether `reading` of the row named `parameter`, recorded by work whose reading scope was in
+/// `mode`, is krust's own pick ([`Parameter::krust_pick`]) rather than a reading the registry's
+/// choice gives: what a readings report marks as a pick, by the row's name and the pick's. A row
+/// the registry does not name has no pick.
+///
+/// Only a default-mode scope takes a pick ([`chosen_or_picked`]), so [`is_krust_pick`] at the
+/// point reduces to [`Parameter::krust_pick`] of the recorded pair: at a row whose choice gives
+/// `rest`, a name the choice does not admit, so a decided reading of the same name at another row
+/// (`no-value` at int-pow-negative) is never one. A strict scope records no pick.
+pub fn is_recorded_krust_pick(mode: ReadingMode, parameter: &str, reading: &str) -> bool {
+    mode == ReadingMode::Default
+        && Parameter::named(parameter).is_some_and(|parameter| parameter.krust_pick(reading))
+}
+
 /// The reading a step at `point` reads where the instance's case names `pick` under a `per-case`
 /// policy: `pick` where the parameter's choice is `per-case` with `pick` among its picks, and
 /// otherwise what [`chosen_reading`] gives (a default, or `None`, which no step reads).
@@ -4762,5 +4776,46 @@ mod tests {
         assert!(!decided.krust_pick("at-or-after"));
         let policy = Parameter::named("replace-empty-needle").expect("a registry row");
         assert!(!policy.krust_pick(DESCRIPTION));
+    }
+
+    /// A readings report marks a recorded reading as a pick exactly where a default-mode scope
+    /// took krust's own value: a pick's name at its row, never a decided reading of the same
+    /// name at another row, `rest`, a load reading, or anything a strict scope recorded.
+    #[test]
+    fn a_recorded_reading_is_a_pick_only_where_a_default_scope_took_krusts_value() {
+        let reading = |parameter, reading| ParameterReading { parameter, reading };
+        let default = ReadingMode::Default;
+        for pick in [
+            reading("find-negative-index", "from-start"),
+            reading("chrchar-surrogate-number", NO_VALUE),
+            reading("chrchar-surrogate-number", UNSPECIFIED),
+            reading("float-to-int-non-finite", UNSPECIFIED),
+            reading("replaceat-empty-off-range", "letter"),
+        ] {
+            let ParameterReading { parameter, reading } = pick;
+            assert!(is_recorded_krust_pick(default, parameter, reading), "{pick:?}");
+            assert!(
+                !is_recorded_krust_pick(ReadingMode::Strict, parameter, reading),
+                "{pick:?}"
+            );
+        }
+        for decided in [
+            reading("int-pow-negative", NO_VALUE),
+            reading("replaceat-empty-off-range", REST),
+            reading("chrchar-surrogate-number", REST),
+            reading("mint-literal-out-of-range", "residue"),
+            TOTAL_ALONE_STATES_NOTHING,
+            INJECTIVE_ALONE_ATTRIBUTE_ONLY,
+            reading(
+                OpenPoint::ANYWHERE_PRODUCTION_VALUE.parameter,
+                IS_VALUE,
+            ),
+            reading("no-such-row", NO_VALUE),
+        ] {
+            assert!(
+                !is_recorded_krust_pick(default, decided.parameter, decided.reading),
+                "{decided:?}"
+            );
+        }
     }
 }
