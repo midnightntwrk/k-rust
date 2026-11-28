@@ -60,3 +60,10 @@ roots = ["KcoreTests.GenEqsNodirRdrConfigDeepData"]
 srcDir = "test"
 needs = ["nodirDeepText"]
 moreLeanArgs = ["-j1"]
+
+# The registry reader embeds decisions from open-points.toml during elaboration.
+[[lean_lib]]
+name = "RegistryRestGraphs"
+roots = ["KcoreSpec.RegistryRest", "KcoreSpec.SilentFallbackGraphs"]
+needs = ["oracleRegistry"]
+moreLeanArgs = ["-j1"]

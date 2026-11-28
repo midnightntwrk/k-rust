@@ -2748,7 +2748,8 @@ mod value_claim_finding_tests {
     /// GAP K3: `f(c(256p8)) = 1` (`open`), an equation holding a literal whose element the
     /// definition leaves open, beside the equation head `c` (`c(255p8) = m(255p8)`, `anywhere`),
     /// and `big() = 256p8`, which no claim rests on. GAP A2: the literal is a machine integer's
-    /// (K3 wrote `1.0e400`, which names the infinity in every model by AM-8).
+    /// (K3 wrote `1.0e400`, which is no open literal: above range, it names no value,
+    /// float-literal-above-range).
     const OPEN_LITERAL_EQUATIONS: &str = r#"[] module MAIN
         hooked-sort SortMInt{S} [hook{}("MINT.MInt"), hasDomainValues{}()]
         hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]

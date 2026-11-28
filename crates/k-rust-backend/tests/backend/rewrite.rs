@@ -125,6 +125,10 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         | "functional_axiom_alone: false,"
                         | "discharge_rests_on_functional_axiom: false,"
                         | "rigidity_reading: false,"
+                        // `TermAttributes`' `reading_float`, added later: whether a term holds
+                        // a Float domain value whose identity rests on a reading (a zero token or
+                        // an above-range literal); these pins' definitions have no Float value.
+                        | "reading_float: false,"
                 )
         })
         .collect::<Vec<_>>()

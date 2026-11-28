@@ -94,14 +94,14 @@ const LIGHT: &[&str] = &[
 /// deliverable 2's domains.md additions flag no testdata or example definition. Re-pin
 /// R0c-fix-1's builtin-file additions, prelude rewrite rules and short-circuit reading flag none
 /// either.
-const IMPLEMENTATION_CHOSEN: &[&str] = &[
-    "testdata/k/t12probe.k",
-    // fz26 KINK-CENSUS-RUNLIST: the String2Bytes/Bytes2String pair, which k-rust evaluates with
-    // no run-level record, stays in the definition-level census by design, so these fixtures are
-    // excluded (iop.k applies the pair in a rule, lhs.k in a left-hand-side map key).
-    "testdata/k/runlist/iop.k",
-    "testdata/k/runlist/lhs.k",
-];
+///
+/// definition-exclusion v11: the `String2Bytes`/`Bytes2String` pair left the census. KCore's
+/// registry decides its map (row `bytes-string-char-map`, `latin1`) and k-rust evaluates exactly
+/// it, so a run that evaluates the pair reads the decided value or, above code point 255, none,
+/// which its `unsupportedHooks` list names. `t12probe`, `runlist/iop` and `runlist/lhs`, flagged
+/// for the pair alone, are no longer flagged, and no hook is left that the census reads: the list
+/// is empty.
+const IMPLEMENTATION_CHOSEN: &[&str] = &[];
 
 /// Snapshot of tracked fixture/module pairs at TB-03's start; new t12 fixtures deliberately
 /// exercise refusal and are tested separately. Support and alternate main modules included.

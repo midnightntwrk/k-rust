@@ -6577,6 +6577,7 @@ fn match_predicate(
             UndecidedReason::Subsorting(_)
             | UndecidedReason::OpenSorts(..)
             | UndecidedReason::HooklessLiteral
+            | UndecidedReason::ReadingPair(_)
             | UndecidedReason::UnstatedFact(_),
         )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,
@@ -7303,13 +7304,15 @@ fn set_membership_equations(
     };
     // `Term::set` keeps the elements in the order of `Term`, under which equal means identical.
     let identical = elements.search_by(|existing| existing.cmp(element)).is_ok();
-    // A constructor-like element holding a hookless literal may be one of the set's
-    // constructor-like elements under a reading of kk:t440-hookless-token-dv that does not state
-    // its sentence (a): every element is a candidate then, and the equations decide it.
+    // A constructor-like element holding a domain value whose separation rests on a reading
+    // (`head::ReadingPair`: a hookless literal under sentence (a) of kk:t440-hookless-token-dv,
+    // a Float zero token under `written-sign`) may be one of the set's constructor-like elements
+    // under another reading: every element is a candidate then, and the equations decide it.
     let candidates: Vec<&Term> = if identical {
         vec![element]
     } else if element.attributes().constructor_like
-        && !(element.holds_hookless_literal() && elements.summary().extra.holds_hookless_key())
+        && !(element.holds_reading_pair_value()
+            && elements.summary().extra.holds_reading_pair_key())
     {
         elements.symbolic_keyed().collect()
     } else {

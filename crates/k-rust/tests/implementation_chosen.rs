@@ -452,12 +452,11 @@ module MAIN
   imports STRING
   imports SUBSTITUTION
   syntax Exp ::= KVar | lam(KVar, Exp) [binder] | app(Exp, Exp) | Int
-  syntax Pgm ::= mixed(Float) | nan(Float) | neg(Float) | b2s(Int) | mz(Float)
-               | sub(Exp, Exp, KVar) | done(KItem)
+  syntax Pgm ::= mixed(Float) | nan(Float) | b2s(Int) | mz(Float) | sub(Exp, Exp, KVar)
+               | done(KItem)
   configuration <k> $PGM:Pgm </k>
   rule mixed(F) => done(F +Float 2.0)
   rule nan(F) => done(signFloat(F /Float F))
-  rule neg(F) => done(--Float F)
   rule b2s(I) => done(Base2String(I, 16))
   rule mz(F) => done(minFloat(F, --Float F))
   rule sub(T, V, X) => done(T[V / X])
@@ -471,18 +470,10 @@ fn float_and_substitution_values_computed_at_run_time_are_marked() {
         "mixed(0.1f)",
         &[mark("FLOAT.add", "float-destination")],
     );
-    // `0.0 /Float 0.0` is t143 float-zero-divisor: rest, marked (outside-domain) where the run
-    // computes the NaN, before `signFloat` of that NaN is marked.
-    assert_marked(
-        VALUES,
-        "nan(0.0)",
-        &[
-            mark("FLOAT.div", "outside-domain"),
-            mark("FLOAT.sign", "nan-sign"),
-        ],
-    );
-    assert_marked(VALUES, "neg(NaN)", &[mark("FLOAT.neg", "nan-sign")]);
-    assert_marked(VALUES, "neg(1.0)", &[]);
+    // `0.0 /Float 0.0` is t143 float-zero-divisor, whose per-case pick at a zero dividend,
+    // nan-and-negative-zero, gives the NaN as a recorded reading, no mark; `signFloat` of that
+    // NaN is marked.
+    assert_marked(VALUES, "nan(0.0)", &[mark("FLOAT.sign", "nan-sign")]);
     assert_marked(VALUES, "mz(0.0)", &[mark("FLOAT.min", "signed-zero")]);
     assert_marked(
         VALUES,
@@ -558,10 +549,9 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
             .collect::<Vec<_>>()
     };
     for (program, row) in [
-        // The class nan-sign names its own row but at `absFloat` and `--Float`, whose rows are
-        // kk:t143-float-special-operands' (registry_rows::chosen_row): `--Float NaN` names
-        // float-neg-nan.
-        ("neg(NaN)", "float-neg-nan"),
+        // `signFloat` of the NaN `0.0 /Float 0.0` gives is the class nan-sign, whose row is
+        // nan-sign; the division's NaN is a recorded reading, no mark and so no row.
+        ("nan(0.0)", "nan-sign"),
         ("mixed(0.1f)", "float-destination"),
     ] {
         let (kore, initial) = compile(VALUES, program);
@@ -583,7 +573,7 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
             .collect::<Vec<_>>();
         assert_eq!(rows(listed), [row], "{program}: {result:#}");
     }
-    let (kore, initial) = compile(VALUES, "neg(1.0)");
+    let (kore, initial) = compile(VALUES, "b2s(9)");
     let unmarked = execute(&kore, &initial, ResultModalityOutput::PathSet);
     assert!(!leaves(&unmarked).is_empty(), "{unmarked:#}");
     for leaf in leaves(&unmarked) {
@@ -1926,8 +1916,9 @@ fn a_two_name_rule_compiles_without_an_attribute_for_its_association() {
 /// function equation (`lim`), and in a left-hand side whose match fails (`miss` on `2p8`).
 ///
 /// GAP A2: every Float literal names one element (`docs/amendments.md`, AM-8), so the Float
-/// literals K3 marked are determined beside the others: past half an ulp beyond the largest
-/// finite value (`big`, the infinity), at a tie of "nearest" (`tie`, 2^53 + 1, to the even
+/// literals K3 marked are determined beside the others (but `big`, `1.0e400`, past half an ulp
+/// beyond the largest finite value: since float-literal-above-range it is that open point, decided
+/// `rest`, whose literal is a term of its own, which a rewrite moves without reading it), at a tie of "nearest" (`tie`, 2^53 + 1, to the even
 /// 2^53), a nonzero literal rounding to a zero (`tiny`, the zero of its sign) and an `Infinity`
 /// lexeme (`inf`), beside a unique nearest value (`plain`), a zero's written sign (`negzero`), the
 /// one NaN (`nan`), a value between the largest finite one and the overflow threshold (`near`,
@@ -2023,7 +2014,28 @@ fn every_attempt_of_a_sentence_holding_an_open_literal_records_the_reading() {
     assert_read(LITERALS, "eq(1)", true);
     assert_read(LITERALS, "miss(2p8)", true);
     assert_read(LITERALS, "feq(1)", false);
-    assert_read(LITERALS, "fmiss(2.0)", false);
+    // float-literal-above-range re-pin: `1.0e400` is above range (IEEE 754 overflows there), the
+    // open point float-literal-above-range, decided `rest`, under which the literal names no
+    // value the text states: whether `fmiss(1.0e400)` matches `fmiss(2.0)` rests on it, so a
+    // default-mode run records `rest` and the step is undecided, its leaf indeterminate, and the
+    // `owise` rule does not apply. The follow-up converting an above-range literal to krust's pick
+    // in a default-mode run moves this again.
+    let (kore, initial) = compile(LITERALS, "fmiss(2.0)");
+    for modality in MODALITIES {
+        let result = execute(&kore, &initial, modality);
+        let context = format!("fmiss(2.0) under {modality:?}: {result:#}");
+        assert!(!leaves(&result).is_empty(), "{context}");
+        for leaf in leaves(&result) {
+            assert_eq!(
+                readings(leaf),
+                [("float-literal-above-range".to_owned(), "rest".to_owned())],
+                "{context}"
+            );
+            assert_eq!(leaf["reason"], "indeterminate", "{context}");
+            assert!(marks(leaf).is_empty(), "{context}");
+        }
+        assert!(run_marks(&result).is_empty(), "{context}");
+    }
     let (kore, initial) = compile(LITERALS, "wide(1)");
     let strict = execute_edited(
         &kore,
