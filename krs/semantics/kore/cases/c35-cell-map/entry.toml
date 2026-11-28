@@ -2,7 +2,7 @@ id = "c35-cell-map"
 kind = "case"
 family = "collections"
 subject = "A cell collection (multiplicity=\"*\", type=\"Map\", keyed by the child cell <id>): a rule adds an instance beside the others, a rule removes the instance of a key, and a rule rewrites a child of the one instance of a key among three; the instances are created in an order other than that of their keys."
-rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t38-collection-patterns", "kk:t39-cell-collection-map", "kk:t405-hook-attribute", "kk:t244-eq-many-valued-no-functional", "kk:t260-cell-collection-subsort", "kk:t397-functional-attribute-alone", "kk:t399-inj-coherence-convention", "kk:t439-kompiled-start", "kk:t446-cell-collection-nojunk-erratum"]
+rests_on = ["kk:t02-step-successors", "kk:t06-final-configuration", "kk:t34-collection-values", "kk:t36-map-concat", "kk:t38-collection-patterns", "kk:t39-cell-collection-map", "kk:t405-hook-attribute", "kk:t244-eq-many-valued-no-functional", "kk:t260-cell-collection-subsort", "kk:t397-functional-attribute-alone", "kk:t398-hooked-algebraic-attribute", "kk:t399-inj-coherence-convention", "kk:t439-kompiled-start", "kk:t446-cell-collection-nojunk-erratum"]
 
 [text]
 files = ["def.k", "pgm"]

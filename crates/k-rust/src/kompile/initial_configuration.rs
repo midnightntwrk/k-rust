@@ -1212,20 +1212,15 @@ impl KompiledStart {
     /// start, and the run takes and records the registry default of each point the evaluation
     /// meets (kk:t440-hookless-token-dv's `distinct-elements`). In strict mode it is refused: the
     /// application names the start only under readings of a point the run takes none of
-    /// (kk:t439-kompiled-start [ruling.kore] (4)). In an Explore mode it is the admitted start
-    /// where the assignment reads the point `distinct-elements`, and is refused otherwise: where
-    /// it assigns another reading, which the evaluation does not compute, the refusal is a gap;
-    /// where it assigns none, the point is needed. The admission asks the point in a scope of
-    /// `mode` (`open_point::takes_reading_in`), so an enclosing scope records the reading, the
-    /// gap, or the point needed.
+    /// (kk:t439-kompiled-start [ruling.kore] (4)). The admission asks the point in a scope of
+    /// `mode` (`open_point::takes_reading_in`), so an enclosing scope records the reading.
     ///
     /// # Errors
     ///
     /// [`ConfigurationError::Missing`] in both modes where an initializer looks up a variable the
     /// start does not bind, naming each such variable (kk:t265-config-variable-input,
     /// kk:t439-kompiled-start [ruling.kore] (7)); [`ConfigurationError::StartUnsupported`] in
-    /// strict mode, and in an Explore mode whose assignment does not read the point
-    /// `distinct-elements`, where the constructor start cannot be built.
+    /// strict mode, where the constructor start cannot be built.
     pub fn admit(
         &self,
         definition: &BackendDefinition,
@@ -1250,9 +1245,7 @@ impl KompiledStart {
                 // The application is the start only where the run reads the evaluation of its
                 // map's keys, which compares domain values of the hookless sort `KConfigVar`
                 // under hookless-token-literal's `distinct-elements`, the one reading the
-                // evaluation computes: default mode takes it, strict mode stops, and an Explore
-                // run takes it where assigned, notes a gap where another reading is assigned,
-                // and records the point as needed where none is.
+                // evaluation computes: default mode takes it and strict mode stops.
                 let reads_keys = k_rust_backend::open_point::takes_reading_in(
                     mode,
                     k_rust_backend::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL,

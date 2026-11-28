@@ -13,7 +13,7 @@
 #   is String's domain and N Int's by their sort hooks, and each symbol passes t405 (2)'s test at the
 #   sorts K's text states its hook at, (String, String, Int) : Int (domains.md:1769, 1779-1780).
 #   The values, each one every reading of the entries gives.
-#   - fch("abc", "cb", 0) = 1. By findChar's equation (domains.md:1891) it is findString("abc", "c", 0)
+#   - fch("abc", "cb", 0) = 1. By findChar's equation (domains.md:1891; kk:t533-findchar-ordinary) it is findString("abc", "c", 0)
 #     = 2 and findChar("abc", "b", 0) combined, both found, so their least; findChar("abc", "b", 0) is
 #     findString("abc", "b", 0) = 1 and findChar("abc", "", 0) = -1 (1892), so 1. Each findString is at
 #     index 0 of "abc", inside kk:t172-find-out-of-range's stated domain (1763-1765).

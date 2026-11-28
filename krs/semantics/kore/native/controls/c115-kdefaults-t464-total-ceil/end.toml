@@ -14,7 +14,7 @@ The point. Whether \ceil(f(a)) holds is whether total{}() on f states anything: 
 which the registry decides at its default at-least-one (parameter total-attribute-meaning). Under
 at-least-one the attribute states \ceil(f(X)) at every element X ("as though written", the
 reading's statement), so f(a) is not empty, a being one element: the premise holds (\ceil holds iff
-its operand's set is not empty, introduction-to-matching-logic.tex:840-845). Under states-nothing
+its operand's set is not empty, introduction-to-matching-logic.tex:840-845; kk:t746-definedness-equality-membership). Under states-nothing
 f(a) is any subset of S's carrier, the empty set included, and the premise holds in some models and
 fails in others.
 The strict run. kore.k computes the decided default in every run (KDEFAULTS): g()'s equation applies
