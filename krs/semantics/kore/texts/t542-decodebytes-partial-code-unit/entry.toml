@@ -98,3 +98,9 @@ statement = "The text does not choose: in each interpretation decodeBytes(E, B) 
 answer = 'decodeBytes("UTF-16LE", <41>), decodeBytes("UTF-16BE", <00 41 00>) and decodeBytes("UTF-32LE", <41 00 00 00 41>) are each what the interpretation gives: a String, or none.'
 consequence = "A consumer may not compute it: at such Bytes a value it computes is one interpretation's, not the text's."
 value = "some-or-none"
+
+[default]
+parameter = "decodebytes-partial-code-unit"
+reading = "no-value"
+decided_by = "KCore"
+reason = '''At Bytes whose length is no whole number of the named UTF-16 or UTF-32 scheme's code units the text states nothing: the encodings K's sentence refers to give no String there, decodeBytes is not total, and no sentence writes no value (kk:t542-decodebytes-partial-code-unit (4)), so the text's column is rest. The evaluating backends agree on no value. Haskell gives #Bottom at all five inputs, including <41 00 41> at UTF-16LE, where a complete U+0041 comes before the trailing byte [measured: PROBE10 cases 48-52, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:82-91], by its exception-to-bottom handler (haskell-backend kore/src/Kore/Builtin/InternalBytes.hs:283-293) [source]. krust gives bottom at the same five (decode-bytes-undecodable), since its decoders refuse a nonempty remainder. LLVM cannot compile decodeBytes ([symbolic] module), so it is no evidence. kore.k departs from the text's rest to the value both backends give, as at float-inexact-arithmetic-rounding (a8, 2026-11-28). The same no value as at row decodebytes-ill-formed-input, where no-value is a text reading, keeps decodeBytes uniform at every input that decodes to no String. Default no-value. rest, the text's answer, is the mutant, killed by decodeBytes("UTF-16LE", <41>): no value under the default, left to the interpretation under rest. A default names a hypothesis; it discharges nothing.'''
