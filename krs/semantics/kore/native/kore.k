@@ -6932,6 +6932,91 @@ module KORE-NATIVE
   rule bMIntHost("BYTES.padRightMInt")  => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADRIGHTMINT"
   rule bMIntHost(_) => "" [owise]
 
+  // KDBYTES5: encodeBytes and decodeBytes (domains.md:2012-2016), function and neither total.
+  //   - An encoding String none of "UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE" (codecName):
+  //     no value, whatever the other argument (kk:t540-bytes-encoding-unlisted-name, settled).
+  //   - encodeBytes at a listed name: the host's encodeBytes (kk:t539-bytes-encode-decode-wellformed,
+  //     settled, at a String of scalar values). A String holding a surrogate code point,
+  //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: the
+  //     registry row string-surrogate-code-points decides that no String holds one (scalar-values-only,
+  //     t405 (12)), chrChar at a surrogate answers KK-WAVE0-S2-STR-SURROGATE before any String is made,
+  //     and the host's String holds scalar values only. So t543's point has no instance here and no rule.
+  //   - decodeBytes at a listed name (decDom): .Bytes is "" (t539), the host's. A length that is no
+  //     whole number of the scheme's code units (cuSize) is kk:t542-decodebytes-partial-code-unit's
+  //     point, decided default no-value (decodebytes-partial-code-unit). At whole code units, a
+  //     sequence that is ill-formed in the encoding form is kk:t541-decodebytes-ill-formed's point,
+  //     decided default no-value (decodebytes-ill-formed-input), and a well-formed one is t539's value,
+  //     the host's decodeBytes. kore.k decides which, before any call, by a test of the code units'
+  //     values alone that computes no character (decUnits), from the standard's passages the entries
+  //     quote: at UTF-32 a code unit in D800..DFFF or above 10FFFF is ill-formed (t541 external_quote[3])
+  //     and every other one is the scalar value of its own number (t539's D90); at UTF-16 a code unit
+  //     outside D800..DFFF is the scalar value of its own number (t539's D91) and an isolated one in
+  //     D800..DFFF, no neighbour of it in that range, is ill-formed (t541 external_quote[4]). Which
+  //     adjacent units in D800..DFFF form a surrogate pair is Table 3-5's, and which UTF-8 byte
+  //     sequences are well-formed Table 3-7's rows; no entry quotes either (t539 quotes Table 3-7 with
+  //     its rows elided), so there kore.k answers a ticket and never the host's choice.
+  // Code unit values are the host's Bytes2Int of each unit's bytes in the scheme's order, unsigned.
+  rule hookSig("BYTES.decodeBytes") => hsig(ListItem("STRING.String") ListItem("BYTES.Bytes"), "STRING.String")
+  rule hookSig("BYTES.encodeBytes") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BYTES.Bytes")
+  rule hookValue("BYTES.encodeBytes", ListItem(hStr(E)) ListItem(hStr(_))) => hNoValue requires notBool codecName(E)
+  rule hookValue("BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(_))) => hNoValue requires notBool codecName(E)
+  rule hookValue("BYTES.encodeBytes", ListItem(hStr(E)) ListItem(hStr(T))) => hBytes(encodeBytes(E, T)) requires codecName(E)
+  rule hookValue("BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(B))) => h2Value(decDom(E, B), "BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(B)))
+    requires codecName(E)
+  rule h2Value(h2In, "BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(B))) => hStr(decodeBytes(E, B))
+  syntax Bool ::= codecName(String) [function, total, symbol(codecName)]
+  rule codecName(E) => E ==String "UTF-8" orBool E ==String "UTF-16LE" orBool E ==String "UTF-16BE"
+                       orBool E ==String "UTF-32LE" orBool E ==String "UTF-32BE"
+  syntax Int ::= cuSize(String) [function, total, symbol(cuSize)]   // the bytes of one code unit
+  rule cuSize(E) => 2 requires E ==String "UTF-16LE" orBool E ==String "UTF-16BE"
+  rule cuSize(E) => 4 requires E ==String "UTF-32LE" orBool E ==String "UTF-32BE"
+  rule cuSize(_) => 1 [owise]
+  syntax Endianness ::= cuEnd(String) [function, total, symbol(cuEnd)]
+  rule cuEnd(E) => LE requires E ==String "UTF-16LE" orBool E ==String "UTF-32LE"
+  rule cuEnd(_) => BE [owise]
+  syntax HDom ::= decDom(String, Bytes)   [function, total, symbol(decDom)]
+                | decUnits(String, Bytes) [function, total, symbol(decUnits)]
+  rule decDom(_, B) => h2In requires lengthBytes(B) ==Int 0
+  // kk:t542-decodebytes-partial-code-unit, decided default no-value (decodebytes-partial-code-unit).
+  rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2None
+    requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) =/=Int 0
+  rule decDom(E, B) => decUnits(E, B) requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) ==Int 0
+  rule decUnits(E, _) => h2Open(ticketDecodeUtf8Form()) requires cuSize(E) ==Int 1
+  rule decUnits(E, B) => h2In requires cuSize(E) ==Int 4 andBool cuAll32(B, cuEnd(E), 0)
+  rule decUnits(E, B) => h2In requires cuSize(E) ==Int 2 andBool notBool cuAnySur(B, cuEnd(E), 0)
+  // kk:t541-decodebytes-ill-formed, decided default no-value (decodebytes-ill-formed-input).
+  rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None
+    requires (cuSize(E) ==Int 4 andBool notBool cuAll32(B, cuEnd(E), 0)) orBool (cuSize(E) ==Int 2 andBool cuAnyIso(B, cuEnd(E), 0))
+  rule decUnits(E, B) => h2Open(ticketDecodeUtf16Pair())
+    requires cuSize(E) ==Int 2 andBool cuAnySur(B, cuEnd(E), 0) andBool notBool cuAnyIso(B, cuEnd(E), 0)
+  // The code unit J of K bytes, by the host's Bytes2Int; -1 at an index off the units, so that every
+  // neighbour test is defined.
+  syntax Int ::= cuAt(Bytes, Endianness, Int, Int) [function, total, symbol(cuAt)]   // the Bytes, the order, K, J
+  rule cuAt(B, En, K, J) => Bytes2Int(substrBytes(B, J *Int K, J *Int K +Int K), En, Unsigned)
+    requires 0 <=Int J andBool J *Int K +Int K <=Int lengthBytes(B)
+  rule cuAt(B, _, K, J) => -1 requires J <Int 0 orBool J *Int K +Int K >Int lengthBytes(B)
+  syntax Bool ::= cuAll32(Bytes, Endianness, Int)  [function, total, symbol(cuAll32)]    // every unit from J a scalar value
+                | cuAnySur(Bytes, Endianness, Int) [function, total, symbol(cuAnySur)]   // some 16-bit unit from J in D800..DFFF
+                | cuAnyIso(Bytes, Endianness, Int) [function, total, symbol(cuAnyIso)]   // some such unit from J with no neighbour in it
+                | cuScalar(Int) [function, total, symbol(cuScalar)]
+                | cuSur(Int)    [function, total, symbol(cuSur)]
+  rule cuAll32(B, _, J) => true requires J *Int 4 >=Int lengthBytes(B)
+  rule cuAll32(B, En, J) => cuScalar(cuAt(B, En, 4, J)) andBool cuAll32(B, En, J +Int 1) requires J *Int 4 <Int lengthBytes(B)
+  rule cuAnySur(B, _, J) => false requires J *Int 2 >=Int lengthBytes(B)
+  rule cuAnySur(B, En, J) => cuSur(cuAt(B, En, 2, J)) orBool cuAnySur(B, En, J +Int 1) requires J *Int 2 <Int lengthBytes(B)
+  rule cuAnyIso(B, _, J) => false requires J *Int 2 >=Int lengthBytes(B)
+  rule cuAnyIso(B, En, J) => (cuSur(cuAt(B, En, 2, J)) andBool notBool cuSur(cuAt(B, En, 2, J -Int 1)) andBool notBool cuSur(cuAt(B, En, 2, J +Int 1)))
+                             orBool cuAnyIso(B, En, J +Int 1) requires J *Int 2 <Int lengthBytes(B)
+  // 0..D7FF and E000..10FFFF; D800..DFFF.
+  rule cuScalar(V) => (0 <=Int V andBool V <=Int 55295) orBool (57344 <=Int V andBool V <=Int 1114111)
+  rule cuSur(V) => 55296 <=Int V andBool V <=Int 57343
+  syntax String ::= ticketDecodeUtf8Form()  [function, total, symbol(ticketDecodeUtf8Form)]
+                  | ticketDecodeUtf16Pair() [function, total, symbol(ticketDecodeUtf16Pair)]
+                  | ticketDecodeSubst()     [function, total, symbol(ticketDecodeSubst)]   // only under t541-maximal-subparts-taken
+  rule ticketDecodeUtf8Form()  => "KK-WAVE0-S2-DECODEBYTES-UTF8-FORM"
+  rule ticketDecodeUtf16Pair() => "KK-WAVE0-S2-DECODEBYTES-UTF16-PAIR"
+  rule ticketDecodeSubst()     => "KK-WAVE0-S2-DECODEBYTES-SUBST"
+
   // The BYTES tickets (native/TICKETS.toml).
   syntax String ::= ticketBytesEnd()         [function, total, symbol(ticketBytesEnd)]
                   | ticketBytesEnum()        [function, total, symbol(ticketBytesEnum)]

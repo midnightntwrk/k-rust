@@ -2154,3 +2154,27 @@ misunderstanding = "kk:t538-bytes-mint-signedness's point (the integer an MInt i
   file = "kore.k"
   find = '''rule [t538-bytes-mint-unsigned]: mintArg(_, U) => U'''
   replace = '''rule [t538-bytes-mint-unsigned]: mintArg(N, U) => #if U >=Int 2 ^Int (N -Int 1) #then U -Int 2 ^Int N #else U #fi'''
+
+[[mutation]]
+id = "t541-maximal-subparts-taken"
+misunderstanding = "kk:t541-decodebytes-ill-formed's point (decodeBytes at whole code units ill-formed in the named encoding form) is taken at its text reading maximal-subparts, a String with one U+FFFD per maximal subpart, against the registry's decided default no-value (kcore/open-points.toml decodebytes-ill-formed-input). kore.k computes no substitution: the edit answers the ticket KK-WAVE0-S2-DECODEBYTES-SUBST, standing for the String that reading names, at the labelled rule t541-decodebytes-ill-formed-no-value (kore.k BYTESSLICE, KDBYTES5). native/controls/c751-kdbytes5-t541-decode-ill-formed kills it: {} under the default (UTF-16LE <00 D8 41 00>, an isolated D800); the ticket under the edit"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None'''
+  replace = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2Open(ticketDecodeSubst())'''
+
+[[mutation]]
+id = "t541-rest-taken"
+misunderstanding = "kk:t541-decodebytes-ill-formed's point is read by rest, a String or none per interpretation, so the application stays a residual (h2Rest), against the registry's decided default no-value (decodebytes-ill-formed-input). The edit is at the labelled rule t541-decodebytes-ill-formed-no-value (kore.k BYTESSLICE, KDBYTES5). native/controls/c751-kdbytes5-t541-decode-ill-formed kills it: {} under the default; under rest the residual is lengthString's argument, KK-WAVE0-S2-HOOK-ARG"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None'''
+  replace = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2Rest'''
+
+[[mutation]]
+id = "t542-rest-taken"
+misunderstanding = "kk:t542-decodebytes-partial-code-unit's point (decodeBytes at a UTF-16 or UTF-32 name and a length that is no whole number of code units) is read by rest, the text's column, so the application stays a residual (h2Rest), against the registry's decided departure no-value (decodebytes-partial-code-unit). The edit is at the labelled rule t542-decodebytes-partial-no-value (kore.k BYTESSLICE, KDBYTES5). native/controls/c752-kdbytes5-t542-decode-partial kills it: {} under the default (UTF-16LE <41>); under rest KK-WAVE0-S2-HOOK-ARG"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2None'''
+  replace = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2Rest'''

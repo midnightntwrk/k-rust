@@ -826,6 +826,27 @@ function = "bMIntHost (bMIntAt at h2In)"
 prose = "Open. As KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADLEFTMINT, for BYTES.padRightMInt, the padding on the right. Closes when krust evaluates BYTES.padRightMInt."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-DECODEBYTES-UTF8-FORM"
+family = "KK-WAVE0-S2"
+construct = "decodeBytes(\"UTF-8\", B) at a non-empty B"
+function = "ticketDecodeUtf8Form (decUnits at a code unit of one byte)"
+prose = "Open. Whether B is well-formed UTF-8 (kk:t539-bytes-encode-decode-wellformed's value, the host's decodeBytes) or ill-formed (kk:t541-decodebytes-ill-formed's point, decided no-value) is Table 3-7's, which no entry quotes with its rows (t539's external quote elides them), so kore.k has no ground to tell the two apart and answers this ticket rather than take the host's choice. Closes when an entry quotes Table 3-7's rows (and Table 3-6's), from which decUnits' test at UTF-8 is written, testing byte ranges only and computing no character."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-DECODEBYTES-UTF16-PAIR"
+family = "KK-WAVE0-S2"
+construct = "decodeBytes at UTF-16LE or UTF-16BE, whole code units, no isolated unit in D800..DFFF and some two adjacent units in it"
+function = "ticketDecodeUtf16Pair (decUnits at a code unit of two bytes)"
+prose = "Open. A unit outside D800..DFFF is the scalar value of its own number (D91, quoted in kk:t539-bytes-encode-decode-wellformed) and an isolated unit in D800..DFFF is ill-formed (t541 external_quote[4]); which two adjacent units in that range form a surrogate pair is Table 3-5's, which no entry quotes. So kore.k answers this ticket there rather than take the host's choice. Closes when an entry quotes Table 3-5 (the high and low ranges)."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-DECODEBYTES-SUBST"
+family = "KK-WAVE0-S2"
+construct = "decodeBytes at whole code units ill-formed in the named form, under t541's maximal-subparts"
+function = "ticketDecodeSubst (only under the mutation t541-maximal-subparts-taken)"
+prose = "No unmutated run answers it: the registry decides kk:t541-decodebytes-ill-formed (no-value), which kore.k computes (rule t541-decodebytes-ill-formed-no-value). It stands for the String the maximal-subparts reading names, which kore.k does not compute (native/MUTATIONS.toml, killed by c751)."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-REPLACEAT-END"
 family = "KK-WAVE0-S2"
 construct = "replaceAtBytes at index + N equal to the length, under t178's rest"
