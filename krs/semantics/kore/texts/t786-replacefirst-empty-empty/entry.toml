@@ -12,7 +12,7 @@ kompile = "not-run"
 status = "settled"
 form = "hook-value"
 hook = ["STRING.replaceFirst", "STRING.substr"]
-statement = '''replaceFirst("", "", R) is R: the empty string occurs in the empty string once, at 0, and replaceFirst replaces that occurrence by R. Its equation then states that substrString("", 0, 0) +String R +String substrString("", 0, 0) is R, so substrString("", 0, 0) is the empty string. The value rests on findString("", "", 0) = 0, kk:t245-rfind-direction (5)'s value at the length of the haystack.'''
+statement = '''replaceFirst("", "", R) is R: the empty string occurs in the empty string once, at 0, and replaceFirst replaces that occurrence by R. Its equation then states that substrString("", 0, 0) +String R +String substrString("", 0, 0) is R, so substrString("", 0, 0) is the empty string. The value is the text's: it takes findString("", "", 0) = 0, the value K's sentences give at the length of the haystack (kk:t245-rfind-direction (5)), and whatever is decided at kk:t245-rfind-direction's point length, which groups this application, is decided here too.'''
 points = [
   { at = 'replaceFirst("", "", "x"), replaceFirst("", "", "")', value = '"x", ""' },
   { at = 'substrString("", 0, 0)', value = '""' },
