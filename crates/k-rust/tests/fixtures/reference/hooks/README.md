@@ -1209,7 +1209,7 @@ All seven signs were false in default reading mode. Each sign case emitted a war
 ### Non-NaN spelling controls
 
 Cases 028–051 repeat the three operations on same-format pairs of finite ones and positive infinities.
-The finite literals in each pair denote the value 1 in the same format under t90 entry (2), including the mantissas `1.0` and `1.00`. [Float literal formats](../../../../builtin/domains.md#L1478-L1490) · [t90 entry](../../../../../../krs/semantics/kore/texts/t90-float-literal-forms/entry.toml)
+The finite literals in each pair denote the value 1 in the same format under t90 entry (2), including the mantissas `1.0` and `1.00`. [Float literal formats](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1478-L1490) · [t90 entry](../../../../../../krs/semantics/kore/texts/t90-float-literal-forms/entry.toml)
 
 The napi binding checked both Float domain-value strings in each labeled equality axiom against the spellings in the table. All eight pairs survived verbatim in the LLVM, Haskell and krust definitions.
 All 72 control executions exited 0 with empty stderr. The reference toolchain was K 7.1.337, and krust ran in default mode at `bf90823e0a`. [Binding output](evidence-nan14b-cases.binding.out)
