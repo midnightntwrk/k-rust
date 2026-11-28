@@ -63,6 +63,11 @@ fn the_fun_list_family_is_accepted_and_its_values_keep_their_claims() {
         definition.instance_normal(&subject).is_some(),
         "{value} gets no token"
     );
+    // The simplification runs in a default-mode scope, as a run's or a request's does: deciding
+    // that no overload equation of `vals` applies at `(one, .Bottoms)` reads the meet-closed
+    // family's distinctness at uncovered arguments (overload-uncovered-arguments), which work
+    // outside every scope withholds.
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
     let simplified = simplify(&definition, &subject, SimplificationOptions::default())
         .expect("no stop is armed")
         .expect("the value simplifies");

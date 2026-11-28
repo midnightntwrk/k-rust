@@ -6,14 +6,14 @@
   - The table against the builtin text (native): an interpreted symbol is a key of `silentTable`
     whose declaration in the library's text carries `total` (or `functional`) exactly when it is in
     `totalSilentKeys`; the symbols the text declares `total` that are neither off `partialHooks` nor
-    in `totalSilentKeys` are exactly `isNaN`, `precisionFloat` and `exponentBitsFloat` (`floatLitTotal`), which
+    in `totalSilentKeys` are exactly `--Float`, `isNaN`, `precisionFloat` and `exponentBitsFloat` (`floatLitTotal`), which
     `total_hook_value` covers where every Float value is a Float literal (`floatShapeOK`): every
     interpreted symbol the text declares `total` is in one of its three cases.
   - Non-vacuity: `HookParams.totals` meets `silentTotal` in every semantics (`silentTotal_totals`,
     kernel); `HookParams.none` does not (`none_not_silentTotal`).
   - Both directions at one point per key, in the semantics of `f2-examples/strbytes.kompile.kore`:
     `substrString("abc", 2, 1)`, `Int2Bytes(-1, 0, BE)`, `countAllOccurrences("a", "")`,
-    `replaceAll("a", "", "b")`, `isInfinite` at `0.0p1x1`, and `--Float`, `absFloat`, `floorFloat`,
+    `replaceAll("a", "", "b")`, `isInfinite` at `0.0p1x1`, and `absFloat` at zero and `floorFloat`,
     `ceilFloat`, `truncFloat` at `NaNp1x1`: under `HookParams.none` Γ states the application ⊥ (the
     text's `functional` sentence fails there), under `HookParams.totals` it states a value
     (`both_ways`), and the result has a value (`total_hook_value`'s conclusion, `totals_value`).
@@ -88,7 +88,7 @@ def be : GroundTerm := .ctor bigEndianBytes []
 def t12 : GroundTerm := .dv Srt.float (.float 1 2 1)
 /-- `0.0p1x1` and `NaNp1x1` (codes 0 and 4): the format with a precision of 1 and an exponent width
 of 1, whose finite data are the two zeros, so that `maxValueFloat(1, 1)` and with it `isInfinite`
-have no value there (`thinAt`, `tflInf`); `--Float` and the roundings to an integer have none at a
+have no value there (`thinAt`, `tflInf`); the roundings to an integer have none at a
 NaN. -/
 def z11 : GroundTerm := .dv Srt.float (.float 1 1 0)
 def n11 : GroundTerm := .dv Srt.float (.float 1 1 4)
@@ -122,7 +122,7 @@ def pts : List Pt :=
   [⟨stringSubstr, [s "abc", int 2, int 1], s ""⟩,
    ⟨int2Bytes, [int (-1), int 0, be], b ""⟩,
    ⟨floatIsInfinite, [z11], bool false⟩,
-   ⟨floatNeg, [n11], n11⟩, ⟨floatAbs, [n11], n11⟩, ⟨floatFloor, [n11], n11⟩,
+   ⟨floatAbs, [z11], z11⟩, ⟨floatFloor, [n11], n11⟩,
    ⟨floatCeil, [n11], n11⟩, ⟨floatTrunc, [n11], n11⟩,
    ⟨stringCountAll, [s "a", s ""], int 0⟩, ⟨stringReplaceAll, [s "a", s "", s "b"], s ""⟩]
 
