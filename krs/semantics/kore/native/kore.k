@@ -7780,7 +7780,9 @@ module KORE-NATIVE
                | fMinE(Int, Int)                 [function, total, symbol(fMinE)]
                | fLog2Q(Int, Int)                [function, total, symbol(fLog2Q)]
                | fLog2By(Int, Int, Int)          [function, total, symbol(fLog2By)]
+               | fLog2At(Int, Bool)              [function, total, symbol(fLog2At)]   // E, whether A / B >= 2^E
   syntax Bool ::= fIntQ(Int, Int, Int)           [function, total, symbol(fIntQ)]     // A / B * 2^K an integer
+                | fGeQ2(Int, Int, Int)           [function, total, symbol(fGeQ2)]     // A / B >= 2^E, B > 0
   rule fClass(D, X, _, _) => fcRange
     requires X +Int lengthString(Int2String(D)) >Int 400 orBool X +Int lengthString(Int2String(D)) <Int 0 -Int 400
   rule fClass(D, X, N, M) => fClassQ(D *Int (10 ^Int X), 1, N, M)
@@ -7800,11 +7802,15 @@ module KORE-NATIVE
   rule fIntQ(A, B, K) => (A *Int (2 ^Int K)) %Int B ==Int 0 requires K >=Int 0
   rule fIntQ(A, B, K) => A %Int (B *Int (2 ^Int (0 -Int K))) ==Int 0 requires K <Int 0
   // floor(log2(A / B)): log2Int(A) - log2Int(B), or one less (A in [2^a, 2^(a+1)), B in [2^b, 2^(b+1))).
+  // E itself where A / B >= 2^E, else E - 1. The comparison is of integers on either side of E's
+  // sign (fGeQ2), each case stating it by the one condition on E, so no comparison is read with a
+  // power 2^E of a negative E, which ^Int leaves undefined.
   rule fLog2Q(A, B) => fLog2By(A, B, log2Int(A) -Int log2Int(B))
-  rule fLog2By(A, B, E) => E requires E >=Int 0 andBool A >=Int B *Int (2 ^Int E)
-  rule fLog2By(A, B, E) => E -Int 1 requires E >=Int 0 andBool A <Int B *Int (2 ^Int E)
-  rule fLog2By(A, B, E) => E requires E <Int 0 andBool A *Int (2 ^Int (0 -Int E)) >=Int B
-  rule fLog2By(A, B, E) => E -Int 1 requires E <Int 0 andBool A *Int (2 ^Int (0 -Int E)) <Int B
+  rule fLog2By(A, B, E) => fLog2At(E, fGeQ2(A, B, E))
+  rule fLog2At(E, true) => E
+  rule fLog2At(E, false) => E -Int 1
+  rule fGeQ2(A, B, E) => A >=Int B *Int (2 ^Int E) requires E >=Int 0
+  rule fGeQ2(A, B, E) => A *Int (2 ^Int (0 -Int E)) >=Int B requires E <Int 0
 
   // The writer. A number is written as its datum's exact decimal expansion (a dyadic rational has a
   // finite one): an integer part, a point, a fractional part, then pNxM, which both of t90's readings
