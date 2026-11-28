@@ -122,8 +122,12 @@ fn hook_of(term: &Term) -> Option<(&str, &[Term])> {
 }
 
 /// An Int key or bound written as a `KItem`: the injection of an `Int` domain value, or the
-/// domain value itself.
+/// domain value itself. A literal of an `Int`-named sort that carries no hook (a hookless
+/// literal, kk:t440-hookless-token-dv) is no `Int` value, and is not read.
 fn int_key(term: &Term) -> Option<BigInt> {
+    if term.attributes().holds_hookless_literal() {
+        return None;
+    }
     match term.kind() {
         TermKind::Injection { term: inner, .. } => read_int(inner),
         _ => read_int(term),
