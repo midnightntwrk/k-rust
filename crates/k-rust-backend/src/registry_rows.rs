@@ -687,13 +687,13 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         "floatformat-exponent-digits",
-        "follows",
-        "undecided, and no reading is taken: STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED), so on values the step is the unsupported-hook refusal and no exponent digit count is chosen",
+        "weaker",
+        "decided rest, and no value is taken: STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED), so on values the step is the unsupported-hook refusal, naming no row, rather than a recorded rest",
     ),
     row(
         "floatformat-negative-zero-sign",
-        "follows",
-        "undecided, and no reading is taken: STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED), so on values the step is the unsupported-hook refusal and no sign of a zero is chosen",
+        "weaker",
+        "decided rest, and no value is taken: STRING.floatFormat has no evaluator (builtin/evaluated.rs NOT_EVALUATED), so on values the step is the unsupported-hook refusal, naming no row, rather than a recorded rest",
     ),
     row(
         "substitution-uncovered-argument",

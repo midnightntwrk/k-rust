@@ -679,7 +679,8 @@ pub struct Budget {
     /// never a kill and never a survivor: the budget decides how many outcomes are decided, never
     /// which way one goes. The count is a function of the request and the definition, so a cut is
     /// decided, cached and locked like any outcome, unlike a run `time_ms` stops. The budget never
-    /// applies to a baseline run, which [`Budget::baseline_max_work`] bounds instead.
+    /// applies to a baseline run, which [`Budget::baseline_max_work`] and
+    /// [`Budget::baseline_max_polls`] bound instead.
     pub work_factor: u64,
     /// `baseline_max_work`: the most states one baseline result run of a program may visit
     /// across all its paths (k-rust `max_work`). A bound only stops a run, deterministically: a
@@ -688,6 +689,19 @@ pub struct Budget {
     /// Absent (the default): baselines are bounded by `time_ms` and `max_depth` only, so no class
     /// a corpus has without it changes.
     pub baseline_max_work: Option<u64>,
+    /// `baseline_max_polls`: the most polls one baseline result run of a program may count
+    /// (k-rust `max_polls`: the backend's interruption points, every stop check inside a step
+    /// included, each solver query once), so it bounds the work inside a step too, which
+    /// [`Self::baseline_max_work`], a count of states, does not see: a step whose equations loop
+    /// visits no new state. The count is a function of the request and the definition, the same
+    /// on every host and on a fresh or a used backend, so the bound stops a run at the same poll
+    /// everywhere. A bound only stops a run: a run it does not stop is the run without it, and a
+    /// run it stops (its last leaf `poll-bound`) is class `unknown`, which, unlike a timeout, is a
+    /// function of the result key and is cached with the bound in the key. Such a run is
+    /// incomplete, so its polls are no program's `P` and never the corpus's `P_max`
+    /// ([`Self::work_factor`]). Absent (the default): no baseline is bounded by polls, so no class
+    /// a corpus has without it changes.
+    pub baseline_max_polls: Option<u64>,
     /// `smt_resource_limit`: the Z3 resource units of the first attempt of every solver query
     /// of the corpus's runs, each of the fixed retries at twice the previous units, and no clock
     /// ([`Self::backend_options`]). Whether a query is decided is then a function of the query,
@@ -703,6 +717,7 @@ impl Default for Budget {
             max_depth: DEFAULT_MAX_DEPTH,
             work_factor: DEFAULT_WORK_FACTOR,
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
         }
     }
@@ -2349,6 +2364,7 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
             "max_depth",
             "work_factor",
             "baseline_max_work",
+            "baseline_max_polls",
             "smt_resource_limit",
         ],
     )?;
@@ -2383,6 +2399,10 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
         baseline_max_work: budget
             .contains_key("baseline_max_work")
             .then(|| positive(budget, "budget", "baseline_max_work", 1))
+            .transpose()?,
+        baseline_max_polls: budget
+            .contains_key("baseline_max_polls")
+            .then(|| positive(budget, "budget", "baseline_max_polls", 1))
             .transpose()?,
         smt_resource_limit,
     })

@@ -846,17 +846,33 @@ lean = "Weaker than the default: Float2String at a format is a parameter whose v
 name = "floatformat-exponent-digits"
 entry = "kk:t472-floatformat-mpfr-precision"
 point = "exponent-digits"
-reason = "Undecided. two-digit (printf's normative sentence, N1570 and N3220) and minimal (MPFR's instance '8e+1') each have a text behind them, and an example that contradicts a normative sentence makes the point open (krs/semantics/kore/SCHEMA.md 2.2, the reference chain). No backend computes Float2String at a format: LLVM's STRING.floatFormat throws 'not implemented' (llvm-backend runtime/strings/strings.cpp:395-396) and the Haskell backend has no evaluator [source]. A backend that implements the hook, measured at Float2String(85.0, \"%.0RNe\"), would decide it. A default names a hypothesis; it discharges nothing."
-status = "undecided"
-lean = "Float2String at a format is a parameter (Hooks.lean:22): no exponent digit count is stated."
+default = "rest"
+reason = '''The text leaves a choice: two-digit (printf's normative sentence, N1570 and N3220) and minimal (MPFR's instance '8e+1') are the point's two readings, and an example that contradicts a normative sentence makes the point open (kk:t472-floatformat-mpfr-precision (5)(d); krs/semantics/kore/SCHEMA.md 2.2, the reference chain). No backend evaluates Float2String at a format, so no backend's sense can choose: LLVM's STRING.floatFormat aborts with "not implemented: STRING.floatFormat" [measured: crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.llvm.err:3], krust has no evaluator [measured: crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.krust.err:40], and the Haskell backend has none [source]; a stub or a missing evaluator is no evidence. The two readings share no value (Float2String(85.0, "%.0RNe") is "8e+01" under two-digit and "8e+1" under minimal), so the decision is rest. A backend that implements the hook, measured at Float2String(85.0, "%.0RNe"), is new evidence that reopens the row. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Float2String at a format is a parameter (Hooks.lean:22): no exponent digit count is stated, which is rest."
+kind = "depart"
+columns = [
+  { source = "text", relation = "departs", outcome = "two readings that share no value: two-digit writes Float2String(85.0, \"%.0RNe\") as 8e+01, minimal as 8e+1; both are mutants", mutant = "two-digit", evidence = "krs/semantics/kore/texts/t472-floatformat-mpfr-precision/entry.toml:285" },
+  { source = "haskell", outcome = "unmeasured" },
+  { source = "llvm", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
 
 [[parameter]]
 name = "floatformat-negative-zero-sign"
 entry = "kk:t472-floatformat-mpfr-precision"
 point = "zero-sign"
-reason = "Undecided. negative-sign (N3220, and N1570 read with its note) and negative-value (N1570 read alone) each have a text behind them, an edition point. No backend computes Float2String at a format: LLVM's STRING.floatFormat throws 'not implemented' (llvm-backend runtime/strings/strings.cpp:395-396) and the Haskell backend has no evaluator [source]. A backend that implements the hook, measured at Float2String(--Float 0.0, \"%.1Rf\"), would decide it. A default names a hypothesis; it discharges nothing."
-status = "undecided"
-lean = "Float2String at a format is a parameter (Hooks.lean:22): the sign of a zero is not stated."
+default = "rest"
+reason = '''The text leaves a choice: negative-sign (N3220, and N1570 read with its note 276) and negative-value (N1570 read alone) are the point's two readings, an edition point (kk:t472-floatformat-mpfr-precision (5)(e)). No backend evaluates Float2String at a format, so no backend's sense can choose: LLVM's STRING.floatFormat aborts with "not implemented: STRING.floatFormat" [measured: crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.llvm.err:3], krust has no evaluator [measured: crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.krust.err:40], and the Haskell backend has none [source]; a stub or a missing evaluator is no evidence. The two readings share no value (Float2String(--Float 0.0, "%.1Rf") is "-0.0" under negative-sign and "0.0" under negative-value), so the decision is rest. A backend that implements the hook, measured at Float2String(--Float 0.0, "%.1Rf"), is new evidence that reopens the row. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Float2String at a format is a parameter (Hooks.lean:22): the sign of a zero is not stated, which is rest."
+kind = "depart"
+columns = [
+  { source = "text", relation = "departs", outcome = "two readings that share no value: negative-sign writes Float2String(--Float 0.0, \"%.1Rf\") as -0.0, negative-value as 0.0; both are mutants", mutant = "negative-sign", evidence = "krs/semantics/kore/texts/t472-floatformat-mpfr-precision/entry.toml:301" },
+  { source = "haskell", outcome = "unmeasured" },
+  { source = "llvm", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
 
 [[parameter]]
 name = "substitution-variable-position"
