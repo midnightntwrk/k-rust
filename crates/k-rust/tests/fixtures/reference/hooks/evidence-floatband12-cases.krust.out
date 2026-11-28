@@ -1,0 +1,321 @@
+=== 001 compare(literal(3.4028235e38f),24,8,Infinityf) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 002 integer(literal(3.4028235e38f)) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("340282346638528859811704183484516925440")),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 003 spell(literal(3.4028235e38f)) (exit 1) ===
+=== 004 compare(parsed("3.4028235e38f"),24,8,Infinityf) (exit 1) ===
+=== 005 integer(parsed("3.4028235e38f")) (exit 1) ===
+=== 006 spell(parsed("3.4028235e38f")) (exit 1) ===
+=== 007 compare(literal(3.40282347e38f),24,8,Infinityf) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 008 integer(literal(3.40282347e38f)) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("340282346638528859811704183484516925440")),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 009 spell(literal(3.40282347e38f)) (exit 1) ===
+=== 010 compare(parsed("3.40282347e38f"),24,8,Infinityf) (exit 1) ===
+=== 011 integer(parsed("3.40282347e38f")) (exit 1) ===
+=== 012 spell(parsed("3.40282347e38f")) (exit 1) ===
+=== 013 compare(literal(3.4028235677973366e38f),24,8,Infinityf) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 014 integer(literal(3.4028235677973366e38f)) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("340282346638528859811704183484516925440")),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 015 spell(literal(3.4028235677973366e38f)) (exit 1) ===
+=== 016 compare(parsed("3.4028235677973366e38f"),24,8,Infinityf) (exit 1) ===
+=== 017 integer(parsed("3.4028235677973366e38f")) (exit 1) ===
+=== 018 spell(parsed("3.4028235677973366e38f")) (exit 1) ===
+=== 019 compare(literal(340282356779733661637539395458142568448.0f),24,8,Infinityf) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 021 spell(literal(340282356779733661637539395458142568448.0f)) (exit 1) ===
+=== 022 compare(parsed("340282356779733661637539395458142568448.0f"),24,8,Infinityf) (exit 1) ===
+=== 023 integer(parsed("340282356779733661637539395458142568448.0f")) (exit 1) ===
+=== 024 spell(parsed("340282356779733661637539395458142568448.0f")) (exit 1) ===
+=== 025 compare(literal(3.40282357e38f),24,8,Infinityf) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 027 spell(literal(3.40282357e38f)) (exit 1) ===
+=== 028 compare(parsed("3.40282357e38f"),24,8,Infinityf) (exit 1) ===
+=== 029 integer(parsed("3.40282357e38f")) (exit 1) ===
+=== 030 spell(parsed("3.40282357e38f")) (exit 1) ===
+=== 031 compare(literal(340282346638528859811704183484516925440.0f),24,8,Infinityf) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 032 integer(literal(340282346638528859811704183484516925440.0f)) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("340282346638528859811704183484516925440")),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 033 spell(literal(340282346638528859811704183484516925440.0f)) (exit 1) ===
+=== 034 compare(parsed("340282346638528859811704183484516925440.0f"),24,8,Infinityf) (exit 1) ===
+=== 035 integer(parsed("340282346638528859811704183484516925440.0f")) (exit 1) ===
+=== 036 spell(parsed("340282346638528859811704183484516925440.0f")) (exit 1) ===
+=== 037 compare(literal(1.7976931348623157e308),53,11,Infinity) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 038 integer(literal(1.7976931348623157e308)) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(
+        \dv{SortInt{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 039 spell(literal(1.7976931348623157e308)) (exit 1) ===
+=== 040 compare(parsed("1.7976931348623157e308"),53,11,Infinity) (exit 1) ===
+=== 041 integer(parsed("1.7976931348623157e308")) (exit 1) ===
+=== 042 spell(parsed("1.7976931348623157e308")) (exit 1) ===
+=== 043 compare(literal(1.7976931348623158e308),53,11,Infinity) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 044 integer(literal(1.7976931348623158e308)) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(
+        \dv{SortInt{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 045 spell(literal(1.7976931348623158e308)) (exit 1) ===
+=== 046 compare(parsed("1.7976931348623158e308"),53,11,Infinity) (exit 1) ===
+=== 047 integer(parsed("1.7976931348623158e308")) (exit 1) ===
+=== 048 spell(parsed("1.7976931348623158e308")) (exit 1) ===
+=== 049 compare(literal(179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0),53,11,Infinity) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 051 spell(literal(179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0)) (exit 1) ===
+=== 052 compare(parsed("179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0"),53,11,Infinity) (exit 1) ===
+=== 053 integer(parsed("179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0")) (exit 1) ===
+=== 054 spell(parsed("179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792.0")) (exit 1) ===
+=== 055 compare(literal(1.797693134862315808e308),53,11,Infinity) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 057 spell(literal(1.797693134862315808e308)) (exit 1) ===
+=== 058 compare(parsed("1.797693134862315808e308"),53,11,Infinity) (exit 1) ===
+=== 059 integer(parsed("1.797693134862315808e308")) (exit 1) ===
+=== 060 spell(parsed("1.797693134862315808e308")) (exit 1) ===
+=== 061 compare(literal(179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0),53,11,Infinity) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      Lblflags'LParUndsCommUndsCommUndsCommUndsRParUnds'EVIDENCE-FLOATBAND12-CASES'Unds'KItem'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("true"),
+        \dv{SortBool{}}("false"),
+        \dv{SortBool{}}("false")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 062 integer(literal(179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0)) (exit 0) ===
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortInt{}, SortKItem{}}(
+        \dv{SortInt{}}("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368")
+      ),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
+=== 063 spell(literal(179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0)) (exit 1) ===
+=== 064 compare(parsed("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0"),53,11,Infinity) (exit 1) ===
+=== 065 integer(parsed("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0")) (exit 1) ===
+=== 066 spell(parsed("179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.0")) (exit 1) ===
+=== 067 compare(literal(1.2p2x1),2,1,Infinityp2x1) (exit 1) ===
+=== 068 integer(literal(1.2p2x1)) (exit 1) ===
+=== 069 spell(literal(1.2p2x1)) (exit 1) ===
+=== 070 compare(parsed("1.2p2x1"),2,1,Infinityp2x1) (exit 1) ===
+=== 071 integer(parsed("1.2p2x1")) (exit 1) ===
+=== 072 spell(parsed("1.2p2x1")) (exit 1) ===
+=== 073 compare(literal(1.24p2x1),2,1,Infinityp2x1) (exit 1) ===
+=== 074 integer(literal(1.24p2x1)) (exit 1) ===
+=== 075 spell(literal(1.24p2x1)) (exit 1) ===
+=== 076 compare(parsed("1.24p2x1"),2,1,Infinityp2x1) (exit 1) ===
+=== 077 integer(parsed("1.24p2x1")) (exit 1) ===
+=== 078 spell(parsed("1.24p2x1")) (exit 1) ===
+=== 079 compare(literal(1.25p2x1),2,1,Infinityp2x1) (exit 1) ===
+=== 080 integer(literal(1.25p2x1)) (exit 1) ===
+=== 081 spell(literal(1.25p2x1)) (exit 1) ===
+=== 082 compare(parsed("1.25p2x1"),2,1,Infinityp2x1) (exit 1) ===
+=== 083 integer(parsed("1.25p2x1")) (exit 1) ===
+=== 084 spell(parsed("1.25p2x1")) (exit 1) ===
+=== 085 compare(literal(1.3p2x1),2,1,Infinityp2x1) (exit 1) ===
+=== 086 integer(literal(1.3p2x1)) (exit 1) ===
+=== 087 spell(literal(1.3p2x1)) (exit 1) ===
+=== 088 compare(parsed("1.3p2x1"),2,1,Infinityp2x1) (exit 1) ===
+=== 089 integer(parsed("1.3p2x1")) (exit 1) ===
+=== 090 spell(parsed("1.3p2x1")) (exit 1) ===
+=== 091 compare(literal(1.0p2x1),2,1,Infinityp2x1) (exit 1) ===
+=== 092 integer(literal(1.0p2x1)) (exit 1) ===
+=== 093 spell(literal(1.0p2x1)) (exit 1) ===
+=== 094 compare(parsed("1.0p2x1"),2,1,Infinityp2x1) (exit 1) ===
+=== 095 integer(parsed("1.0p2x1")) (exit 1) ===
+=== 096 spell(parsed("1.0p2x1")) (exit 1) ===
+=== 097 spell(hi(24,8)) (exit 1) ===
+=== 098 readBack(hi(24,8)) (exit 1) ===
+=== 099 spell(hi(53,11)) (exit 1) ===
+=== 100 readBack(hi(53,11)) (exit 1) ===
+=== 101 spell(hi(2,1)) (exit 1) ===
+=== 102 readBack(hi(2,1)) (exit 1) ===

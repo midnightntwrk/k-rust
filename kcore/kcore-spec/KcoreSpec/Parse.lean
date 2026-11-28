@@ -9833,7 +9833,10 @@ private def declarationAttrProblem (c : AttrClassE2) (unknown : AttrRefusalE2)
     let key := a.head.ident.name
     match attrVerdictOf c unknown key with
     | .inert _ => none
-    | .read => some (.unaccounted, s!"the scoped declaration reader has no reading for {key}")
+    | .read =>
+      if c == .symbol && ["constructor", "functional", "function"].contains key &&
+          a.sorts.isEmpty && a.args.isEmpty then none
+      else some (.unaccounted, s!"the scoped declaration reader has no reading for {key} at this shape")
     | .refused r detail => some (r.reason, s!"{key}: {detail}")
 
 /-- A bare symbol contributes its signature even when the text gives no functionality or

@@ -171,7 +171,8 @@ pub(super) struct Definition {
     /// interpretation of a function, not of an equation head).
     pub(super) hooked_heads: Vec<String>,
     /// The equation heads written `anywhere{}(), functional{}()` ([`Definition::rigid_head`]):
-    /// `functional{}()` gives every application exactly one value, so the head is no plain
+    /// `functional{}()`, with the one-value sentence kompile writes beside it, gives every
+    /// application exactly one value, so the head is no plain
     /// symbol and its normal forms are rigid. Only the contrasts of the tests that need a rigid
     /// head declare one; the random generation path never does.
     pub(super) rigid_heads: Vec<String>,
@@ -801,11 +802,13 @@ impl Definition {
                 sort_kore(&symbol.result)
             )
             .unwrap();
-            if let Kind::Head { total: true, .. } = symbol.kind
-                && !self.rigid_heads.contains(&symbol.name)
-            {
-                // Every application of a total head has exactly one value: the one-value
-                // sentence at the head's sorts (a rigid head's `functional{}()` states it).
+            if matches!(symbol.kind, Kind::Head { total: true, .. } | Kind::Functional) {
+                // Every application of a total head, and of a `functional{}()` symbol, has
+                // exactly one value: the one-value sentence at the symbol's sorts. A rigid head
+                // or a functional symbol gets it beside `functional{}()`, as kompile writes it
+                // for a `functional` production: with the attribute alone the one value would
+                // rest on kk:t397's reading `functional-axiom`, which the oracle's model does
+                // not distinguish and these checks, outside every run, do not take.
                 let result = sort_kore(&symbol.result);
                 writeln!(
                     source,

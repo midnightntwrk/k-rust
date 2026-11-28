@@ -691,7 +691,9 @@ pub struct Budget {
     pub baseline_max_work: Option<u64>,
     /// `baseline_max_polls`: the most polls one baseline result run of a program may count
     /// (k-rust `max_polls`: the backend's interruption points, every stop check inside a step
-    /// included, each solver query once), so it bounds the work inside a step too, which
+    /// included, each solver query once), and so `query`'s stopped run of a program, which is
+    /// that run matching its states (`crate::pattern`, the stopped route; a chain's run has its
+    /// own bound of polls, `work_factor`'s), so it bounds the work inside a step too, which
     /// [`Self::baseline_max_work`], a count of states, does not see: a step whose equations loop
     /// visits no new state. The count is a function of the request and the definition, the same
     /// on every host and on a fresh or a used backend, so the bound stops a run at the same poll
@@ -708,6 +710,15 @@ pub struct Budget {
     /// this budget and the Z3 build, never of the host's load, so it enters every key a stored
     /// answer has (`results::budget_value`). Default: [`kink_native::SMT_RESOURCE_LIMIT`].
     pub smt_resource_limit: std::num::NonZeroU32,
+    /// `memory_mb`: the declared peak memory, in MiB, of one job `run --jobs` runs beside others
+    /// (one program's baseline result run, or one mutation's loads, checks and runs), which
+    /// admits the job only when the host's memory holds it beside the jobs in flight and the
+    /// reserve (`compare::jobs::admits`), as an implementation's `memory_mb` admits its runs
+    /// under `compare --jobs`. A declaration, never measured, and no bound of any run: no key,
+    /// digest, record or lock names it (`results::budget_value` does not), so it changes when a
+    /// job starts and never what it gives. Absent (the default): `run --jobs` admits every job on
+    /// the reserve alone and its document says so (`admitted_on_reserve`).
+    pub memory_mb: Option<u64>,
 }
 
 impl Default for Budget {
@@ -719,6 +730,7 @@ impl Default for Budget {
             baseline_max_work: None,
             baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
+            memory_mb: None,
         }
     }
 }
@@ -2366,6 +2378,7 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
             "baseline_max_work",
             "baseline_max_polls",
             "smt_resource_limit",
+            "memory_mb",
         ],
     )?;
     let smt_resource_limit = positive(
@@ -2405,6 +2418,10 @@ fn budget(value: &Value) -> Result<Budget, ManifestError> {
             .then(|| positive(budget, "budget", "baseline_max_polls", 1))
             .transpose()?,
         smt_resource_limit,
+        memory_mb: budget
+            .contains_key("memory_mb")
+            .then(|| positive(budget, "budget", "memory_mb", 1))
+            .transpose()?,
     })
 }
 

@@ -384,6 +384,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::set reads hook-carries at an overlap and records it (OpenPoint::HOOK_AT_DECLARED_SORT)",
     ),
     row(
+        "functional-attribute-meaning",
+        "follows",
+        "where a symbol's one value rests on functional{}() alone (definition::functional_attribute_alone: no written one-value sentence, no constructed role, not function{}() beside total{}()) its attributes state no one value (SymbolAttributes::one_value_rests_on_functional_axiom), and the step that discharges such an application's definedness asks functional-axiom there (definedness::apply_ceil_equation, open_point::rests_on_functional_axiom; a rule whose load discharge rested on it asks at each step by it, rewrite::apply): a default-mode run records it on that step's results, a strict run halts there (open(functional-attribute-meaning)); the load records nothing of it (a8 ruling 2026-11-28)",
+    ),
+    row(
         "rule-with-two-priorities",
         "follows",
         "rule_order reads priority-smaller and records it (OpenPoint::RULE_WITH_TWO_PRIORITIES)",
@@ -539,6 +544,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "BackendDefinition::irreducible_application_is_defined reads is-value, load_readings records it, and a strict run halts where a step rests on it (OpenPoint::ANYWHERE_PRODUCTION_VALUE)",
     ),
     row(
+        "k-sequence-freeness",
+        "follows",
+        "what rests on (c), every sequence finite, is the refutation of X = t by a rigid cycle through kseq (term::head::RigidCycle::refutes, read by the matcher's and the unifier's bind): it takes free-sequences and records it in default mode, a strict run stops, and work no run answers with keeps the pair (OpenPoint::K_SEQUENCE_FREENESS); kseq's and dotk's clash and componentwise comparison in compare_roots are (b), which constructor{}() states under every reading of kk:t396 where no sentence equates their terms (constructor-attribute-meaning's otherwise), and their one value is functional-attribute-meaning's",
+    ),
+    row(
         FLOAT_ABS_ZERO,
         "follows",
         "builtin::float reads abs-positive-zero at absFloat of either zero of binary32 and binary64 and records it (OpenPoint::FLOAT_ABS_ZERO); another format is the ArgumentOutOfRange refusal",
@@ -634,6 +644,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::string reads rest at rfindString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::RFIND_BELOW_ZERO, string::rest_at); rfindChar reaches it through its domains.md equations",
     ),
     row(
+        "float-infinity-token-order",
+        "follows",
+        "builtin::float compare reads ends at <Float, <=Float, >Float, >=Float and ==Float with an infinite operand and no NaN, but < and > of one token with itself, gives the extended order's truth and records it, and so at isNaN of the token (false) (OpenPoint::FLOAT_INFINITY_TOKEN_ORDER, float::at_an_infinity_token, float::is_nan); a strict run stops there, work in no scope withholds; an infinity a hook computes is the same token and is read alike",
+    ),
+    row(
         "float-arith-mixed-formats",
         "weaker",
         "at operands of two formats an execution takes a value (some-value's answer) at +Float, -Float, *Float and /Float and marks the leaf ImplementationChosenValue of class float-destination (builtin::chosen_value, float::mixed_destination; float.rs:592-593), whose row chosen_row names is the pending row float-destination, not this one; every other route leaves the application unevaluated",
@@ -642,6 +657,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "float-rem-quotient-tie",
         "weaker",
         "FLOAT.rem has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names float-rem-off-domain, not this row, so no value is taken at a tie",
+    ),
+    row(
+        "float-isinfinite-at-infinity-tokens",
+        "follows",
+        "isInfinite has no hook: its equation's >Float and <Float at an infinity token are builtin::float compare's point, which reads ends of float-infinity-token-order, the coupled row whose readings these are, and records that row (OpenPoint::FLOAT_INFINITY_TOKEN_ORDER); a strict run stops there",
     ),
     row(
         "list-mint-variants-off-range",
@@ -752,6 +772,31 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "float-min-value-off-domain",
         "follows",
         "builtin::float reads no-value at minValueFloat(1, 1) and records it (OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN, float::minimum_value, absent_at_open_point); a strict run stops there",
+    ),
+    row(
+        "atan2-argument-order",
+        "weaker",
+        "FLOAT.atan2 has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken under either argument order",
+    ),
+    row(
+        "bytes-mint-argument-signedness",
+        "weaker",
+        "BYTES.getMInt, BYTES.updateMInt, BYTES.substrMInt, BYTES.replaceAtMInt, BYTES.padLeftMInt and BYTES.padRightMInt have no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no MInt argument is read as any integer (ticket krust-bytes-mint-hooks)",
+    ),
+    row(
+        "decodebytes-ill-formed-input",
+        "weaker",
+        "builtin::bytes decode_bytes gives an undescribed bottom at whole code units its encoding does not decode (std::str::from_utf8, String::from_utf16, char::from_u32; bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+    ),
+    row(
+        "decodebytes-partial-code-unit",
+        "weaker",
+        "builtin::bytes decode_utf16 and decode_utf32 give none at a nonempty remainder (bytes.rs:675-713), and decode_bytes makes that an undecodable bottom (bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+    ),
+    row(
+        "encodebytes-surrogate",
+        "follows",
+        "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
     ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
@@ -898,14 +943,11 @@ pub const BLOCKED: &[BlockedRow] = &[
         row: "constructor-term-value-count",
         problem: "one-value, the default, but silent and in every reading mode: term.rs SymbolAttributes::exactly_one_value is true at every constructor, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
     },
-    // The follows audit: the same defect at four more rows the table listed as follows.
+    // The follows audit: the same defect at four more rows the table listed as follows, of
+    // which functional-attribute-meaning is now recorded by the load and disposed follows.
     BlockedRow {
         row: "constructor-attribute-meaning",
-        problem: "constructors-for-sort, the default, but silent and in every reading mode: two free constructors' distinct roots clash in term::head::compare_roots (RootComparison::Distinct), read by matching/mod.rs refutation (matcher_root_policy) and unification.rs unification_root_policy, and in rewrite::step clashes_at_every_instance, so every match, unification and refutation resting on such a clash (a right side's, an ensures' or a binding's definedness, a selector's domain) takes no confusion, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
-    },
-    BlockedRow {
-        row: "functional-attribute-meaning",
-        problem: "functional-axiom, the default, but silent and in every reading mode: definition.rs symbol_attributes reads functional{}() as a total function (SymbolType::Function(Total)), so term.rs SymbolAttributes::exactly_one_value is true and owes_definedness false at every application of a functional symbol, built in on every route, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
+        problem: "the default's no confusion, silent and in every reading mode, at the pairs a sentence equates: two free constructors' roots clash in term::head::compare_roots (RootComparison::Distinct) and one's applications decompose (SameApplication), which holds under every reading wherever no sentence of the theory equates their terms (kk:t396 reason (4); kseq and dotk in every kompiled text), so an ordinary clash rests on nothing; but krust reads a constructor{}() symbol c : S, S -> S with unit{}(e()) as HeadRole::FreeConstructor (definition.rs symbol_attributes: a declared unit states no algebraic axiom), and loads an executable equation headed by a free constructor (confluence P5 ConstructorHeaded), and at a pair such a unit law or equation equates stated-laws-only gives no no confusion, yet every separation and decomposition of c (matcher_root_policy, unification_root_policy, rewrite::step clashes_at_every_instance, simplify::decompose_free_application, Term::apart_with, predicate_truth, KEQUAL, the rule index, instance_normal) takes it with no record; no junk is read only from a written no-junk axiom (definition.rs FiniteConstructorDomain::complete), weaker than the default, and nothing rests on it; to be recorded by a per-symbol fact of the load that every such site reads (ticket krust-ctor-value-count-load-reading)",
     },
     BlockedRow {
         row: "start-counter",
@@ -913,14 +955,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     },
     // KK-REG releases 1-3 and 5: rows newly shared that expose behaviour already on main, a
     // reading taken silently, in the registry's order.
-    BlockedRow {
-        row: "float-infinity-token-order",
-        problem: "ends, the default, but silent and in every reading mode: KFloat::parse reads the tokens Infinity and -Infinity as the IEEE infinities and KFloat::compare orders them below and above every other value by f64's order (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
-    },
-    BlockedRow {
-        row: "float-isinfinite-at-infinity-tokens",
-        problem: "ends, the default, but silent and in every reading mode: isInfinite's equations reach FLOAT's comparisons, which KFloat::compare answers at the IEEE infinities the tokens parse to (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
-    },
     BlockedRow {
         row: "float-zero-literal-sign",
         problem: "written-sign, the default, but silent and in every reading mode: KFloat::parse keeps a literal's written sign, so -0.0 is negative zero (builtin/float.rs:437-454, parse_f32 and parse_f64), and no open point records it (ticket krust-float-zero-literal-sign)",
@@ -930,12 +964,8 @@ pub const BLOCKED: &[BlockedRow] = &[
         problem: "latin1, the default, but silent and in every reading mode: Bytes2String maps each byte to the code point of its value (builtin/bytes.rs:661-663 decode_8_bit, char::from(byte)) and String2Bytes each code point at most 255 to its byte (bytes.rs:72-81), and no open point records it (ticket krust-bytes-latin1-map)",
     },
     BlockedRow {
-        row: "k-sequence-freeness",
-        problem: "free-sequences, the default, but silent and in every reading mode: kseq and dotk are read as free constructors of SortK, their roots clashing in term::head::compare_roots and their arguments compared componentwise by the matcher and the unifier, and no open point records it; to be recorded as a per-definition load reading through the load's recorded readings (definition::load_readings; ticket krust-ctor-value-count-load-reading)",
-    },
-    BlockedRow {
         row: "hookless-token-beyond-regex",
-        problem: "element, the default, but silent and in every reading mode: a domain value of a sort with no hook is read as an element at any text, one the sort's token regex does not match included, and compared as such (term::head::compare_roots RootComparison::DomainValues), and no open point records it (ticket krust-hookless-dv-reading)",
+        problem: "element, the default, but silent and in every reading mode, in the frontend: the row is K level only (kk:t443 (6)), and k-rust's rule parser lowers #token(t, S) to the token of S whose text is t at every text, one no production of S parses included (inner/parser.rs, InternalLabel::KToken), with no record; the backend holds no token regex, and what the written \\dv denotes there is hookless-token-literal's, which crate::hookless reads and records at every site (ticket krust-hookless-dv-reading)",
     },
     BlockedRow {
         row: "overload-covered-arguments",
@@ -977,6 +1007,11 @@ pub const BLOCKED: &[BlockedRow] = &[
     BlockedRow {
         row: "float-literal-above-range",
         problem: "overflow-to-infinity, a value where the default is rest, silent and in every reading mode: k-rust-domain float.rs parse_f32 and parse_f64 read a decimal above the format's range by str::parse, which gives the infinity of its sign, and no open point records it (ticket krust-float-literal-above-range)",
+    },
+    // KK-REG release 12: the same, exposed by a row newly shared.
+    BlockedRow {
+        row: "constructor-terms-finite",
+        problem: "generated, the default, but silent and in every reading mode: the unifier's bind and the matcher's binding refute X = c(..X..) at a free constructor (unification.rs:460 and matching/mod.rs:3529, term::head::rigid_occurrence, VariableRecursion(RigidCycle)), and no open point records it; a claim's guard \\equals(Y, s(Y)) is kept rather than refuted, which is only weaker (ticket krust-constructor-attribute-sites, which records t710's reading at the occurs-check sites)",
     },
 ];
 
@@ -1176,7 +1211,8 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
 }
 
 /// The problems of a conformance run's `readings.tsv` (`scripts/conformance-ratchet.sh`):
-/// `<log>\t<parameter>\t<reading>` lines, one per distinct pair a krust run warned it took.
+/// `<report>\t<parameter>\t<reading>` lines, one per distinct pair a krust process's readings
+/// report (`--report-readings`) lists.
 /// Each line must have three fields, its parameter must be a registry row ([`PARAMETERS`]; a
 /// pending row is none, since it has no readings yet) and its reading one that row records
 /// ([`Parameter::records`]): one of its entry's readings, or `rest` on a departure row. Empty

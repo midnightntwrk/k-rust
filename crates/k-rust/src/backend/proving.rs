@@ -86,8 +86,8 @@ pub const PROVIDED_HOOKS_ATTRIBUTE: &str = "kRustProvidedHooks";
 /// its point, and the file's digest keys the reading mode and the whole registry
 /// ([`saved_proofs_digest`]), so a saved proof cannot outlive the decisions it rests on (a8
 /// ruling 2026-11-28). The proof is reused with that list, so a claim reported proven from a
-/// saved proof warns of the same readings, and a run that applies it as a circularity rests on
-/// them too.
+/// saved proof reports the same readings (`--report-readings`, [`super::readings`]), and a run
+/// that applies it as a circularity rests on them too.
 ///
 /// A claim without the attribute rests on none: under this digest a k-rust that wrote no such
 /// attribute saved only proofs that took no reading. A claim whose attribute is not such a list,
