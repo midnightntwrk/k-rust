@@ -1,0 +1,14 @@
+# A kink case of the native kore.k (native/FLOW.toml): cases/c95-user-is-function.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from entry.toml; do not edit it by hand.
+# Its end is [ruling.kore.default_end]: the case states one (expect.ts's rule CASE_DEFAULT_END).
+# Its text is the case's haskell kompiled text (expect.ts's rule CASE_TEXTS).
+
+[inputs]
+DEF = { "$file" = "definition.kompile-7.1.337-haskell.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "CASE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbl'-LT-'generatedTop'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbl'-LT-'k'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"kseq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblok'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Bool'Unds'Bool\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortBool\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortBool\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbl'-LT-'generatedCounter'-GT-'\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

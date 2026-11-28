@@ -109,20 +109,38 @@ export type Row = {
   file_sha256: string[]
   exit: number
   definition_kore_sha256: string
+  backend: string
   text?: string
   excerpt?: string
 }
 
-export type Manifest = { pin: string; rows: Map<string, Row> }
+/** `rows` holds each id's row by id alone (kompiled.toml's header): its one row, or its haskell row where it has two. */
+export type Manifest = { pin: string; rows: Map<string, Row>; byBackend: Map<string, Row> }
 
 export function readManifest(path = join(PACKAGE, 'kompiled.toml')): Manifest {
   const doc = Bun.TOML.parse(readFileSync(path, 'utf8')) as { pin: string; entry: Row[] }
+  const byBackend = new Map<string, Row>()
+  for (const row of doc.entry) {
+    // The row's backend is its command's --backend (plumbing over the command line, a TOML string).
+    const args = row.command.split(' ')
+    const stated = args[args.indexOf('--backend') + 1]
+    if (args.indexOf('--backend') < 0 || row.backend !== stated) throw new Error(`kompiled.toml row ${row.id}: backend ${JSON.stringify(row.backend)} is not its command's --backend`)
+    const key = `${row.id}\u0000${row.backend}`
+    if (byBackend.has(key)) throw new Error(`kompiled.toml: two rows for ${row.id} at backend ${row.backend}`)
+    byBackend.set(key, row)
+  }
   const rows = new Map<string, Row>()
   for (const row of doc.entry) {
-    if (rows.has(row.id)) throw new Error(`kompiled.toml: two rows for ${row.id}`)
-    rows.set(row.id, row)
+    const other = rows.get(row.id)
+    if (other === undefined || row.backend === 'haskell') rows.set(row.id, row)
+    else if (other.backend !== 'haskell') throw new Error(`kompiled.toml: ${row.id} has two rows and no haskell row`)
   }
-  return { pin: doc.pin, rows }
+  return { pin: doc.pin, rows, byBackend }
+}
+
+/** An entry's row at a backend, by (id, backend). */
+export function backendRow(manifest: Manifest, id: string, backend: string): Row | undefined {
+  return manifest.byBackend.get(`${id}\u0000${backend}`)
 }
 
 const sha256 = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
