@@ -1356,11 +1356,22 @@ injection into KItem. -/
 def wrapK (s : Srt) (v : GroundTerm) : GroundTerm :=
   if s = Srt.k then v else .ctor kseq [if s = Srt.kitem then v else injNormal s Srt.kitem v, .ctor dotk []]
 
+/-- Lookup in any active constructor table uses the first declaration at the number.
+The two KSEQ lookups below specialize this criterion to the configured prefix. -/
+theorem lookupCtor_iff_declared (heads : List CtorSig) (k : CtorSig) :
+    lookupSig heads k.name = some k ↔ ∃ before after, heads = before ++ k :: after ∧
+      ∀ earlier ∈ before, earlier.name ≠ k.name := by
+  rw [lookupSig_eq, List.find?_eq_some_iff_append]
+  simp only [beq_self_eq_true, true_and, Bool.not_eq_true', beq_eq_false_iff_ne]
+
 theorem lookup_kseq (c : Semantics) : lookupSig c.ctorSigs kseq = some ⟨kseq, [Srt.kitem, Srt.k], Srt.k⟩ := by
-  rw [lookupSig_eq]; rfl
+  apply (lookupCtor_iff_declared _ ⟨kseq, [Srt.kitem, Srt.k], Srt.k⟩).mpr
+  exact ⟨[], ⟨dotk, [], Srt.k⟩ :: (c.lib.ctors ++ c.ctors), by simp [Semantics.ctorSigs, fixedCtors], by simp⟩
 
 theorem lookup_dotk (c : Semantics) : lookupSig c.ctorSigs dotk = some ⟨dotk, [], Srt.k⟩ := by
-  rw [lookupSig_eq]; rfl
+  apply (lookupCtor_iff_declared _ ⟨dotk, [], Srt.k⟩).mpr
+  exact ⟨[⟨kseq, [Srt.kitem, Srt.k], Srt.k⟩], c.lib.ctors ++ c.ctors,
+    by simp [Semantics.ctorSigs, fixedCtors], by simp [kseq, dotk]⟩
 
 theorem kitem_sub {c : Semantics} {s : Srt} (h : s ∈ c.sortsBelowKItem) : (s, Srt.kitem) ∈ c.subsorts :=
   List.mem_append_right _ (List.mem_map.mpr ⟨s, h, rfl⟩)

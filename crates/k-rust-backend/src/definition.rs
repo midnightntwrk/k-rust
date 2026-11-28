@@ -2938,6 +2938,113 @@ impl BackendDefinition {
         }
     }
 
+    /// Whether the rest of the theory entails each of `next_axioms`, the sides of the text's next
+    /// axioms `\implies{S}(φ, \next{S}(ψ))` (`rule::next_axiom_sides`); the first that the load
+    /// does not show entailed is refused (`AxiomError::NextNotEntailed`).
+    ///
+    /// A next axiom holds in a model exactly where every element of φ has a successor in ψ
+    /// (introduction-to-matching-logic.tex:1965-1970). It is no rule (kk:t421-next-control
+    /// [ruling] (2)), so the steps are the rewrite axioms' alone, and it only constrains the
+    /// models: where the rest of the theory entails it, the theory has the models it has without
+    /// it and every answer is the one without it; elsewhere it may leave fewer models, or none,
+    /// which the load does not decide.
+    ///
+    /// The load shows it entailed by a rewrite axiom of the same sides, under one renaming
+    /// (`rule::same_rewrite_sides`): that axiom enters the theory as
+    /// `\rewrites{S}(\and{S}(φ, \not{S}(A_p), \ceil{S,S}(ψ)), ψ)` (kk:t02-step-successors
+    /// [ruling.kore] (1), (3)), which states φ => ψ, the next axiom, where both restrictions
+    /// are no restriction: `A_p` is `\bottom` when no other rewrite axiom of sort S may have a
+    /// number smaller than the axiom's (each candidate number of every other one is at least
+    /// each of its own), and `\ceil(ψ)` holds wherever φ does when the load discharged the
+    /// definedness of each of the axiom's rules (`definedness_discharged`, on no reading of the
+    /// load), its right side a term with no ensures. A rule the load does not take on every
+    /// instance of φ (not executable, or under a `concrete` or `symbolic` constraint) is not
+    /// read. A named limit: a next axiom whose sides no one rewrite axiom has, or that the
+    /// closure would entail through several, is refused though it may be entailed.
+    fn check_next_axioms(&self, next_axioms: &[ClassifiedAxiom]) -> Result<(), DefinitionError> {
+        let refused = |why| Err(DefinitionError::Axiom(AxiomError::NextNotEntailed(why)));
+        let sort_of = |axiom: &ClassifiedAxiom| match axiom {
+            ClassifiedAxiom::Rewrite {
+                lhs: kore::Pattern::And { sort, .. },
+                ..
+            } => Some(sort.clone()),
+            _ => None,
+        };
+        for next in next_axioms {
+            let Some((position, rewrite)) = self
+                .classified_axioms
+                .iter()
+                .enumerate()
+                .find(|(_, axiom)| crate::rule::same_rewrite_sides(next, axiom))
+            else {
+                return refused(crate::rule::NextNotEntailed::NoRewriteAxiom);
+            };
+            let attributes = rewrite.attributes();
+            let own = attributes.numbers.candidates();
+            let largest = own.last().copied().unwrap_or(crate::rule::UNSTATED_NUMBER);
+            let sort = sort_of(rewrite);
+            let competitor = self
+                .classified_axioms
+                .iter()
+                .enumerate()
+                .filter(|&(other, axiom)| {
+                    other != position
+                        && matches!(axiom, ClassifiedAxiom::Rewrite { .. })
+                        && sort_of(axiom) == sort
+                })
+                .any(|(_, axiom)| {
+                    axiom
+                        .attributes()
+                        .numbers
+                        .candidates()
+                        .iter()
+                        .any(|&number| number < largest)
+                });
+            if competitor {
+                return refused(crate::rule::NextNotEntailed::Competitor);
+            }
+            if !attributes.executable
+                || !matches!(
+                    attributes.concreteness,
+                    crate::rule::Concreteness::Unconstrained
+                )
+            {
+                return refused(crate::rule::NextNotEntailed::Restricted);
+            }
+            let Some(origin) = attributes
+                .origins
+                .first()
+                .and_then(|origin| origin.sentence.clone())
+            else {
+                return refused(crate::rule::NextNotEntailed::RightSideNotShownDefined);
+            };
+            let rules = self
+                .rewrite_theory
+                .values()
+                .flat_map(BTreeMap::values)
+                .flatten()
+                .filter(|rule| {
+                    rule.attributes
+                        .origins
+                        .first()
+                        .and_then(|origin| origin.sentence.as_ref())
+                        == Some(&origin)
+                })
+                .collect::<Vec<_>>();
+            let defined = !rules.is_empty()
+                && rules.iter().all(|rule| {
+                    matches!(rule.rhs, crate::rule::RuleRhs::Term(_))
+                        && rule.ensures.is_empty()
+                        && rule.computed_attributes.definedness_discharged
+                        && !rule.computed_attributes.discharge_rests_on_production_value
+                });
+            if !defined {
+                return refused(crate::rule::NextNotEntailed::RightSideNotShownDefined);
+            }
+        }
+        Ok(())
+    }
+
     /// The stored main module of this semantic snapshot.
     #[inline]
     pub fn main_module(&self) -> &Name {
@@ -3761,29 +3868,39 @@ impl BackendDefinition {
             }
         }
 
-        let (mut classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) = collapse_equal_axioms(
-            axioms
-                .iter()
-                .zip(axiom_sentences)
-                // A sentence read as a fact (`stated_facts_of`, on the sentence as written) is
-                // a law of the theory the symbols' attributes hold, and no rule: it is
-                // classified as nothing else, whatever attributes it carries.
-                .filter(|(_, sentence)| !stated_sentences.contains(sentence))
-                .filter_map(|(axiom, sentence)| {
-                    classify_axiom(
-                        axiom.module.clone(),
-                        axiom.parameters.clone(),
-                        &axiom.pattern,
-                        &axiom.attributes,
-                    )
-                    .map(|classified| classified.map(|classified| (classified, sentence)))
-                    .transpose()
-                })
-                .collect::<Result<Vec<_>, _>>()
-                .map_err(DefinitionError::Axiom)?,
-        )
-        .into_iter()
-        .unzip();
+        // A next axiom (`rule::next_axiom_sides`) is no rule: it is kept aside, by its sides, and
+        // read once the rewrite rules are loaded (`Self::check_next_axioms`).
+        let mut next_axioms = Vec::new();
+        let mut rule_axioms = Vec::new();
+        for (axiom, sentence) in axioms.iter().zip(axiom_sentences) {
+            // A sentence read as a fact (`stated_facts_of`, on the sentence as written) is a law
+            // of the theory the symbols' attributes hold, and no rule: it is classified as
+            // nothing else, whatever attributes it carries.
+            if stated_sentences.contains(&sentence) {
+                continue;
+            }
+            if let Some(sides) = crate::rule::next_axiom_sides(
+                axiom.module.clone(),
+                axiom.parameters.clone(),
+                &axiom.pattern,
+                &axiom.attributes,
+            ) {
+                next_axioms.push(sides.map_err(DefinitionError::Axiom)?);
+                continue;
+            }
+            if let Some(classified) = classify_axiom(
+                axiom.module.clone(),
+                axiom.parameters.clone(),
+                &axiom.pattern,
+                &axiom.attributes,
+            )
+            .map_err(DefinitionError::Axiom)?
+            {
+                rule_axioms.push((classified, sentence));
+            }
+        }
+        let (mut classified_axioms, axiom_sentences): (Vec<_>, Vec<_>) =
+            collapse_equal_axioms(rule_axioms).into_iter().unzip();
         let mut sort_graph = build_sort_graph(&sorts, subsorts);
         for (name, info) in &sorts {
             if let Some(cell_collection) = &info.cell_collection {
@@ -4110,6 +4227,8 @@ impl BackendDefinition {
                     .collect();
             })
         });
+        // Once the rewrite rules' definedness is discharged, which the check reads.
+        result.check_next_axioms(&next_axioms)?;
         // Chosen values are withheld at load (the analyses run in `Proof`); none is kept. What
         // is kept is a fact about the definition, tagged so (`path_facts::ObservedIn::Load`).
         //
