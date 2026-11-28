@@ -14,8 +14,8 @@
 #   is {c(0.0p53x11)}.
 #   What this control tells. The stated instance agrees with the registry's decided pick at this case
 #   (parameter float-zero-result-sign, per case: signed-limits at two zeros of opposite sign or two
-#   positive zeros), so a reader that leaves the instance unread gives the same end, and since KDFLOATM
-#   no mutation is aimed here (float-zero-difference-example-unread was dropped as equivalent).
+#   positive zeros), so a reader that leaves the instance unread gives the same end here, an equivalent
+#   mutation, and since KDFLOATM no mutation is aimed at this control.
 
 [inputs]
 DEF = { "$file" = "c509-floatslice-zero-difference-stated.kore" }
