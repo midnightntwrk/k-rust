@@ -1752,6 +1752,42 @@ module KORE-NATIVE
   rule side(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(\top { _:KoreSort } ( ), .KorePatterns)) )) => P
   rule side(P:KorePattern) => P [owise]
 
+  // A rule's requires (KDREQ). kompile writes a rule P => R requires e as the rewrite axiom whose
+  // left side is \and{S}(P, \equals{SortBool{}, S}(e, \dv{SortBool{}}("true"))) (kk:t01-rule-applies
+  // [ruling.kore]; kk:t123-req-and, kk:t235-req-not-term [ruling.kore]). A conjunction denotes the
+  // intersection of what its operands denote, and a predicate the whole carrier where it holds and
+  // nothing where it does not (kk:t234-lhs-and-pred [ruling] (1), introduction-to-matching-logic.tex:
+  // 732-736, 880-885). So at a valuation the left side holds exactly what P holds there where the
+  // predicate holds, and nothing where it does not: the rule applies where P matches and its requires,
+  // under the match, holds (t01 [ruling]: evaluates to true), and nowhere else. lhsTerm is the term
+  // part P, the matcher's; lhsReq the predicate, judged at the match's valuation (section 5,
+  // reqRes). \and commutes, so the predicate is read as either operand; a left side with no
+  // predicate operand has noReq. The gate reads one predicate form, \equals of two terms a right
+  // side may hold (reqRead), whose variables P binds (an equality holds at a valuation where its two
+  // sides denote the same set, tex:880-885; a variable P does not bind would range over its whole
+  // sort, and the requires would be another sentence, kk:t122-rule-lhs-exists's kind).
+  syntax Req ::= "noReq"          [symbol(noReq)]
+               | req(KorePattern) [symbol(req)]
+  syntax KorePattern ::= lhsTerm(KorePattern) [function, total, symbol(lhsTerm)]
+  syntax Req ::= lhsReq(KorePattern) [function, total, symbol(lhsReq)]
+  rule lhsTerm(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) )) => P
+    requires isPred(Q) andBool notBool isPred(P)
+  rule lhsTerm(\and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => P
+    requires isPred(Q) andBool notBool isPred(P)
+  rule lhsTerm(P:KorePattern) => P [owise]
+  rule lhsReq(\and { _:KoreSort } ( `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)) )) => req(Q)
+    requires isPred(Q) andBool notBool isPred(P)
+  rule lhsReq(\and { _:KoreSort } ( `kore'Patterns`(Q:KorePattern, `kore'Patterns`(P:KorePattern, .KorePatterns)) )) => req(Q)
+    requires isPred(Q) andBool notBool isPred(P)
+  rule lhsReq(_) => noReq [owise]
+  syntax Bool ::= reqRead(Map, Map, Req, KorePattern) [function, total, symbol(reqRead)]   // the requires, the term part
+  rule reqRead(_, _, noReq, _) => true
+  rule reqRead(_, _, req(\top { _:KoreSort } ( )), _) => true   // \top holds at every valuation (a left side \and(\top, P), read as before KDREQ)
+  rule reqRead(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
+    => fnTerm(Sy, At, A, true) andBool fnTerm(Sy, At, B, true)
+       andBool freeVars(\equals { S1 , S2 } ( A , B ), .Set) <=Set freeVars(P, .Set)
+  rule reqRead(_, _, _, _) => false [owise]
+
   syntax Bool ::= ctorSym(Map, Map, KoreSymbolId)            [function, total, symbol(ctorSym)]
                 | ctorTerm(Map, Map, KorePattern, Bool)      [function, total, symbol(ctorTerm)]   // variables allowed
                 | ctorTerms(Map, Map, KorePatterns, Bool)    [function, total, symbol(ctorTerms)]
@@ -1781,7 +1817,8 @@ module KORE-NATIVE
 
   rule allFormed(_, _, .List) => true
   rule allFormed(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => ctorTerm(Sy, At, side(L), true) andBool fnTerm(Sy, At, side(R), true)
+    => ctorTerm(Sy, At, lhsTerm(side(L)), true) andBool reqRead(Sy, At, lhsReq(side(L)), lhsTerm(side(L)))
+       andBool fnTerm(Sy, At, side(R), true)
        andBool freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)
        andBool allFormed(Sy, At, Rs)
   rule allFormed(Sy, At, ListItem(_) Rs) => allFormed(Sy, At, Rs) [owise]
@@ -2817,11 +2854,104 @@ module KORE-NATIVE
                  | least(Int) [symbol(least)]
   syntax Res ::= res(Int, Match, KorePattern) [symbol(res)]   // a rule's number, verdict, right side
 
-  syntax List ::= results(Facts, List, KorePattern) [function, total, symbol(results)]
-  rule results(_, .List, _) => .List
-  rule results(Fa, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => ListItem(res(I, match(Fa, L, T), R)) results(Fa, Rs, T)
-  rule results(Fa, ListItem(_) Rs, T:KorePattern) => results(Fa, Rs, T) [owise]
+  syntax List ::= results(Ctx, Map, List, KorePattern) [function, total, symbol(results)]
+  rule results(_, _, .List, _) => .List
+  rule results(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
+    => ListItem(reqRes(I, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), R)) results(Cx, Sg, Rs, T)
+  rule results(Cx, Sg, ListItem(_) Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
+
+  // A rule's requires at T (KDREQ; section 2, lhsReq), judged where the term part matches, at the
+  // match's valuation Th, as a premise is (jdg, section 7): evaluated with no application around it,
+  // as a right side is, so that the hooks and \dv read there are read in it. kk:t01-rule-applies
+  // [ruling]: the rule applies to T where its left side matches T and its requires, under the
+  // match, evaluates to true; where it evaluates to anything else, false or no value, the rule does
+  // not apply, gives no step, and the rules of a larger number are tried as where its left side does
+  // not match.
+  //
+  // Judged in number order, and only as far as a number bears (KDREQ2). A rule of a larger number
+  // is tried only where no rule of a smaller number applies (t01 [ruling] and reason (1), "only
+  // tried after the first rule has been shown not to apply"; in the axioms, its instance is guarded
+  // by \not of the smaller rules' left sides, requires included, t01 [ruling.kore]). So where a
+  // number below a rule's has a rule that applies, the larger rule states nothing at T, whatever its
+  // requires denotes, and the requires bears on no consequence: it is not judged. Its evaluation may
+  // not end (kk:c46-prio-nonterm-requires: a requires loop(X) whose equations never end, beside a
+  // smaller rule that applies), so judging it at all is no harmless extra work. The matches are
+  // made first, for every rule (a match ends); a matched rule with a requires is pend(I, Q, Th, R),
+  // not judged yet. judgeReqs then takes the least number N that has a pend:
+  //   - where a number below N has a matched rule (one that applies) or a verdict that leaves the
+  //     answer open (undecided, resStop), N does not bear: the pends stay unjudged (settledBelow).
+  //     An open verdict at J < N bears whatever N's rules give, since no number below J applies;
+  //   - otherwise every pend of number N is judged (all the rules of the least applying number give
+  //     successors), and the walk goes on to the next number.
+  // A pend left is no verdict: leastMatched, relevantWhy, reqStopsAt, stepEv and dropAt pass over
+  // it. The search's least number is the lesser of the least matched and the least pend
+  // (leastBound), so an open verdict below a pend is read at a number no larger than the pend's.
+  // A judged requires gives:
+  //   - jHolds: the rule's verdict is the match's (rule t01-requires-holds);
+  //   - jFails: no element of T is in the left side at any valuation the match leaves, which is
+  //     apart, the verdict of a left side that does not match (rule t01-requires-not-true). A
+  //     requires with no value fails here: \equals(e, true) with e empty compares the empty set with
+  //     {true} (sameSets, section 7; t01 (3)), so it is not true, as t01 rules;
+  //   - jStop(evStop(A)): which holds rests on what A stands for; the verdict is undecided(A), as a
+  //     match's that rests on a missing fact;
+  //   - jStop(E), E another answer that is no value (a parameter to fork on, no model): resStop(I, E),
+  //     which the search reads where the rule's number bears (judged, below): a fork there, as at a
+  //     right side (stepAt), or the run's end.
+  // A verdict that is not matched is the match's: where the left side is apart from T the requires
+  // states nothing, and where the match is undecided no valuation is known to judge it at.
+  syntax Res ::= resStop(Int, EvRes) [symbol(resStop)]   // a rule's number, the requires' answer that is no value
+               | pend(Int, KorePattern, Map, KorePattern) [symbol(pend)]   // a rule's number, its requires, the match's valuation, its right side: not judged yet
+  syntax Res ::= reqRes(Int, Req, Match, KorePattern)    [function, total, symbol(reqRes)]
+               | reqBy(Int, Map, Jd, KorePattern)         [function, total, symbol(reqBy)]
+               | reqStopBy(Int, EvRes, KorePattern)       [function, total, symbol(reqStopBy)]
+  rule [t01-requires-pending]: reqRes(I, req(Q:KorePattern), matched(Th), R:KorePattern) => pend(I, Q, Th, R)
+  rule reqRes(I, _, M, R:KorePattern) => res(I, M, R) [owise]
+
+  syntax List ::= judgeReqs(Ctx, Map, List)       [function, total, symbol(judgeReqs)]
+                | judgeNext(Ctx, Map, List, Least) [function, total, symbol(judgeNext)]
+                | judgeAt(Ctx, Map, List, Int)     [function, total, symbol(judgeAt)]
+  rule judgeReqs(Cx, Sg, Rs) => judgeNext(Cx, Sg, Rs, leastPend(Rs, noLeast))
+  rule judgeNext(_, _, Rs, noLeast) => Rs
+  rule judgeNext(Cx, Sg, Rs, least(N)) => judgeReqs(Cx, Sg, judgeAt(Cx, Sg, Rs, N)) requires notBool settledBelow(Rs, N)
+  rule [t01-requires-larger-unjudged]: judgeNext(_, _, Rs, least(N)) => Rs requires settledBelow(Rs, N)
+  rule judgeAt(_, _, .List, _) => .List
+  rule [t01-requires-judged]: judgeAt(Cx, Sg, ListItem(pend(I, Q:KorePattern, Th, R:KorePattern)) Rs, N) => ListItem(reqBy(I, Th, jdg(Cx, Sg, .List, Th, Q), R)) judgeAt(Cx, Sg, Rs, N)
+    requires I ==Int N
+  rule judgeAt(Cx, Sg, ListItem(E) Rs, N) => ListItem(E) judgeAt(Cx, Sg, Rs, N) [owise]
+  // A verdict below N that applies or leaves the answer open.
+  syntax Bool ::= settledBelow(List, Int) [function, total, symbol(settledBelow)]
+  rule settledBelow(.List, _) => false
+  rule settledBelow(ListItem(res(J, matched(_), _)) _, N) => true requires numLess(J, N)
+  rule settledBelow(ListItem(res(J, undecided(_), _)) _, N) => true requires numLess(J, N)
+  rule settledBelow(ListItem(resStop(J, _)) _, N) => true requires numLess(J, N)
+  rule settledBelow(ListItem(_) Rs, N) => settledBelow(Rs, N) [owise]
+  syntax Least ::= leastPend(List, Least)    [function, total, symbol(leastPend)]
+                 | leastBound(List)          [function, total, symbol(leastBound)]
+                 | leastOfTwo(Least, Least)  [function, total, symbol(leastOfTwo)]
+  rule leastPend(.List, Lo) => Lo
+  rule leastPend(ListItem(pend(I, _, _, _)) Rs, noLeast) => leastPend(Rs, least(I))
+  rule leastPend(ListItem(pend(I, _, _, _)) Rs, least(J)) => leastPend(Rs, least(I)) requires numLess(I, J)
+  rule leastPend(ListItem(_) Rs, Lo) => leastPend(Rs, Lo) [owise]
+  rule leastBound(Rs) => leastOfTwo(leastMatched(Rs, noLeast), leastPend(Rs, noLeast))
+  rule leastOfTwo(noLeast, Lo) => Lo
+  rule leastOfTwo(least(I), noLeast) => least(I)
+  rule leastOfTwo(least(I), least(J)) => least(lesser(I, J))
+  rule [t01-requires-holds]: reqBy(I, Th, jHolds, R:KorePattern) => res(I, matched(Th), R)
+  rule [t01-requires-not-true]: reqBy(I, _, jFails, R:KorePattern) => res(I, apart, R)
+  rule reqBy(I, _, jStop(E), R:KorePattern) => reqStopBy(I, E, R)
+  rule reqStopBy(I, evStop(A:Answer), R:KorePattern) => res(I, undecided(A), R)
+  rule reqStopBy(I, E, _) => resStop(I, E) [owise]
+
+  // The requires' answers that are no value, of the rules whose number bears at the least number
+  // Lo (relevantAt, as relevantWhy reads the undecided verdicts), combined as commuting operands'
+  // (worseEv, section 7); vals(.List) where there is none.
+  syntax EvRes ::= reqStopsAt(List, Least) [function, total, symbol(reqStopsAt)]
+                 | whyEv(Why)              [function, total, symbol(whyEv)]
+  rule reqStopsAt(.List, _) => vals(.List)
+  rule reqStopsAt(ListItem(resStop(I, E)) Rs, Lo) => worseEv(E, reqStopsAt(Rs, Lo)) requires relevantAt(I, Lo)
+  rule reqStopsAt(ListItem(_) Rs, Lo) => reqStopsAt(Rs, Lo) [owise]
+  rule whyEv(noWhy) => vals(.List)
+  rule whyEv(why(A:Answer)) => evStop(A)
 
   syntax Least ::= leastMatched(List, Least) [function, total, symbol(leastMatched)]
   rule leastMatched(.List, Lo) => Lo
@@ -2917,6 +3047,7 @@ module KORE-NATIVE
                  | begin(Ctx, List, Map, KorePattern)                [symbol(begin)]     // context, rules, readings, the start
                  | begun(Ctx, List, Map, KorePattern, EvRes)         [symbol(begun)]
                  | explore(Ctx, List, Map, List, Set, Set, List)     [symbol(explore)]   // context, rules, readings, to visit, seen, finals (Set, List)
+                 | judging(Ctx, List, Map, KorePattern, List, List, Set, Set, List)       [symbol(judging)]
                  | judged(Ctx, List, Map, KorePattern, List, Least, List, Set, Set, List) [symbol(judged)]
                  | stepAt(Ctx, List, Map, KorePattern, List, Int, StepEv, List, Set, Set, List) [symbol(stepAt)]
                  | stepped(Ctx, List, Map, KorePattern, List, List, Set, Set, List)       [symbol(stepped)]
@@ -3102,7 +3233,10 @@ module KORE-NATIVE
 
   rule <k> explore(_, _, _, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
-        => judged(Cx, Rs, Sg, T, residResults(cxFa(Cx), Sg, Rs, T), leastMatched(residResults(cxFa(Cx), Sg, Rs, T), noLeast), Q, Seen, Fs, FL) ... </k>
+        => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
+  // The verdicts, the requires judged as far as a number bears (judgeReqs, above), once; then the
+  // least number they bound (leastBound).
+  rule <k> judging(Cx, Rs, Sg, T:KorePattern, Res, Q, Seen, Fs, FL) => judged(Cx, Rs, Sg, T, Res, leastBound(Res), Q, Seen, Fs, FL) ... </k>
 
   // The verdicts at a residual the readings mark as defined (residual, section 7; resDefined(Ls),
   // made where the classes of kk:t409-priority-not-numeral's number disagree, rule
@@ -3113,15 +3247,17 @@ module KORE-NATIVE
   // which value T is). Only a configuration that is itself the residual is read so: a residual
   // inside a configuration's argument is the matcher's gap as before. A residual of unknown
   // definedness ([t13-rest]) is read by its head as before.
-  syntax List ::= residResults(Facts, Map, List, KorePattern)    [function, total, symbol(residResults)]
-                | residResultsBy(Facts, KItem, List, KorePattern) [function, total, symbol(residResultsBy)]
-  rule residResults(Fa, Sg, Rs, T:KorePattern) => residResultsBy(Fa, Sg[pResid(T)] orDefault resUnknown, Rs, T)
+  // A rule's requires is judged after residMatch, at the valuation of the term part's match, and
+  // only where its number bears (reqRes, judgeReqs).
+  syntax List ::= residResults(Ctx, Map, List, KorePattern)    [function, total, symbol(residResults)]
+                | residResultsBy(Ctx, Map, KItem, List, KorePattern) [function, total, symbol(residResultsBy)]
+  rule residResults(Cx, Sg, Rs, T:KorePattern) => residResultsBy(Cx, Sg, Sg[pResid(T)] orDefault resUnknown, Rs, T)
     requires pResid(T) in_keys(Sg)
-  rule residResults(Fa, _, Rs, T:KorePattern) => results(Fa, Rs, T) [owise]
-  rule residResultsBy(_, _, .List, _) => .List
-  rule residResultsBy(Fa, D, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => ListItem(res(I, residMatch(Fa, L, D, match(Fa, L, T)), R)) residResultsBy(Fa, D, Rs, T)
-  rule residResultsBy(Fa, D, ListItem(_) Rs, T:KorePattern) => residResultsBy(Fa, D, Rs, T) [owise]
+  rule residResults(Cx, Sg, Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
+  rule residResultsBy(_, _, _, .List, _) => .List
+  rule residResultsBy(Cx, Sg, D, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
+    => ListItem(reqRes(I, lhsReq(L), residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T)), R)) residResultsBy(Cx, Sg, D, Rs, T)
+  rule residResultsBy(Cx, Sg, D, ListItem(_) Rs, T:KorePattern) => residResultsBy(Cx, Sg, D, Rs, T) [owise]
   syntax Match ::= residMatch(Facts, KorePattern, KItem, Match) [function, total, symbol(residMatch)]
                  | residApart(Bool, Match)                       [function, total, symbol(residApart)]
   syntax Bool  ::= apartAll(Facts, KorePattern, List)            [function, total, symbol(apartAll)]
@@ -3135,12 +3271,21 @@ module KORE-NATIVE
   rule apartAll(_, _, _) => false [owise]
 
   rule <k> judged(_, _, _, _, Res, Lo, _, _, _, _) => ended(stopEnd(whyAnswer(relevantWhy(Res, Lo)))) ... </k>
-    requires relevantWhy(Res, Lo) =/=K noWhy
+    requires relevantWhy(Res, Lo) =/=K noWhy andBool reqStopsAt(Res,Lo) ==K vals(.List)
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, noLeast, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>
-    requires relevantWhy(Res, noLeast) ==K noWhy
+    requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List)
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, least(I), Q, Seen, Fs, FL)
         => stepAt(Cx, Rs, Sg, T, Res, I, stepEv(Cx, Sg, Res, I), Q, Seen, Fs, FL) ... </k>
-    requires relevantWhy(Res, least(I)) ==K noWhy
+    requires relevantWhy(Res, least(I)) ==K noWhy andBool reqStopsAt(Res,least(I)) ==K vals(.List)
+  // A requires whose answer is no value where its rule's number bears (resStop, reqStopsAt): with the
+  // undecided verdicts' answers, combined by worseEv. A parameter to fork on forks there, T explored
+  // again under each reading, as a right side's does at stepAt; any other answer ends the run.
+  rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, Lo, Q, Seen, Fs, FL)
+        => reqStopped(worseEv(reqStopsAt(Res,Lo), whyEv(relevantWhy(Res, Lo))), explore(Cx, Rs, Sg, ListItem(T) Q, Seen, Fs, FL)) ... </k>
+    requires reqStopsAt(Res,Lo) =/=K vals(.List)
+  syntax KItem ::= reqStopped(EvRes, KItem) [symbol(reqStopped)]   // the answer, the state a fork runs from
+  rule <k> reqStopped(evNeeds(Pm, Rds), St) => fork(Pm, Rds, St) ... </k>
+  rule <k> reqStopped(E, _) => ended(endOfEv(E)) ... </k> requires notBool isNeeds(E)
 
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, _, _, succs(Us), Q, Seen, Fs, FL) => stepped(Cx, Rs, Sg, T, Us, Q, Seen, Fs, FL) ... </k>
   rule <k> stepAt(_, _, _, _, _, _, stepStop(E), _, _, _, _) => ended(endOfEv(E)) ... </k>
@@ -3157,7 +3302,7 @@ module KORE-NATIVE
   rule <k> stepAt(Cx, Rs, Sg, _, _, _, stepEmpty, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K true
   rule <k> stepAt(Cx, Rs, Sg, T:KorePattern, Res, I, stepEmpty, Q, Seen, Fs, FL)
-        => judged(Cx, Rs, Sg, T, dropAt(Res, I), leastMatched(dropAt(Res, I), noLeast), Q, Seen, Fs, FL) ... </k>
+        => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, dropAt(Res, I)), Q, Seen, Fs, FL) ... </k>
     requires (Sg[pBlocks] orDefault blocksDefault()) ==K false
   // The decided default (KDEFAULTS, k-rust-a8's ruling (A), 2026-11-27): kk:t03-applied-rule-blocks,
   // parameter rule-blocks-with-undefined-result, reading applied-blocks. Its statement: "Whether a
@@ -4822,8 +4967,20 @@ module KORE-NATIVE
                 | declGate(Bool, Bool, SymDecl, String, String)               [function, total, symbol(declGate)]
   rule rulesGate(_, _, .List) => formed
   rule rulesGate(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => lhsGate(Sy, At, side(L)) &&G rhsGate(Sy, At, side(R), true)
+    => lhsGate(Sy, At, lhsTerm(side(L))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G rhsGate(Sy, At, side(R), true)
        &&G varsGate(freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)) &&G rulesGate(Sy, At, Rs)
+  // A rule's requires, as reqRead reads it (section 2): \equals of two terms walked as a right side's,
+  // its variables the term part's; another predicate, or a variable the term part lacks, -SIDE.
+  syntax Gate ::= reqGate(Map, Map, Req, KorePattern) [function, total, symbol(reqGate)]
+                | reqVarsGate(Bool)                   [function, total, symbol(reqVarsGate)]
+  rule reqGate(_, _, noReq, _) => formed
+  rule reqGate(_, _, req(\top { _:KoreSort } ( )), _) => formed
+  rule reqGate(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
+    => rhsGate(Sy, At, A, true) &&G rhsGate(Sy, At, B, true)
+       &&G reqVarsGate(freeVars(\equals { S1 , S2 } ( A , B ), .Set) <=Set freeVars(P, .Set))
+  rule reqGate(_, _, _, _) => notRead(ticketSide()) [owise]
+  rule reqVarsGate(true) => formed
+  rule reqVarsGate(false) => notRead(ticketSide())
   rule rulesGate(Sy, At, ListItem(_) Rs) => rulesGate(Sy, At, Rs) [owise]
   rule varsGate(true) => formed
   rule varsGate(false) => notRead(ticketRhsVar())

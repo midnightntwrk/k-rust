@@ -8,7 +8,10 @@
 # its killer from counting (h1-domain-sort-by-name, while c80's KK-WAVE0-S2-DV waiver stands), or
 # one with no `while_waived` where no killer can be written yet, the waiver naming the work that
 # makes one possible (none stands: t396-stated-laws-only-taken-apart's, ticket NOMODEL, went when
-# NOMODEL built kore.k's no-model check under the unit law and c170 killed it). The
+# NOMODEL built kore.k's no-model check under the unit law and c170 killed it). An edit that gives
+# kore.k's answers wherever both end and differs only in whether a run ends is no alternative answer
+# and is not listed here: its difference is measured by a termination control (KDREQ2: the eager
+# judgment of a larger number's requires, control c710; README.md). The
 # premises below are the rulings kore.k reads (README.md); which of them each mutation breaks is
 # carried by native/PREMISES.toml alone, keyed by mutation id and checked by native/tools/premises.ts
 # (a8's ruling, 2026-11-27). The prose `[premise: ...]` tags the misunderstandings once ended with
@@ -2131,3 +2134,13 @@ misunderstanding = "A probe, no reading: a symbol hooked KEQUAL.ite passes kk:t4
   file = "kore.k"
   find = '''  rule iteInst(At, theta(Th), As:KoreSorts, R:KoreSort) => iteSorts(At, substSorts(Th, As), substSort(Th, R))'''
   replace = '''  rule iteInst(At, theta(_), As:KoreSorts, R:KoreSort) => iteSorts(At, As, R)'''
+
+# --- a rule's requires, judged at its match's valuation (KDREQ, KDREQ2; kore.k section 5)
+
+[[mutation]]
+id = "t01-requires-ignored-taken"
+misunderstanding = "A rule's requires is read as no part of its left side: the rewrite axiom \\and{S}(P, \\equals{SortBool{}, S}(e, true)) => R applies wherever P matches, e unread. Against kk:t01-rule-applies [ruling] and reason (1) (user_manual.md:1154-1157: where the requires does not evaluate to true the rule does not apply) and kk:t234-lhs-and-pred [ruling] (1) (a term with a predicate denotes what the term denotes where the predicate holds and nothing where it does not). The edit is where a matched rule's requires is set aside to be judged at the match's valuation (rule t01-requires-pending, kore.k section 5; restated for KDREQ2, which judges it in number order at t01-requires-judged), which keeps the match's verdict. native/controls/c708-req-false-next kills it (go(-1) with r1 requires X >Int 0 beside go(X) => c [priority(60)]: {c}; taken, {b}), and so does c709-req-undefined-next (requires 10 /Int X >Int 0 at go(0), no value: {c}; taken, {b}). c707-req-true-applies does not: its requires holds"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''reqRes(I, req(Q:KorePattern), matched(Th), R:KorePattern) => pend(I, Q, Th, R)'''
+  replace = '''reqRes(I, req(_:KorePattern), matched(Th), R:KorePattern) => res(I, matched(Th), R)'''
