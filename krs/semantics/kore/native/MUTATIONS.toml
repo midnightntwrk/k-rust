@@ -1657,11 +1657,11 @@ misunderstanding = "kk:t461-bytes-string-char-map's point (the map between a byt
 
 [[mutation]]
 id = "t143-abs-zero-rest-taken"
-misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros and the end is a c-term; taken, KK-WAVE0-S2-FLOAT-UNNAMED. The point's other reading, keeps-zero, parts from the default at a negative zero only: mutation t143-abs-zero-keeps-zero-taken, killed by c512-floatslice-t143-neg-zero"
+misunderstanding = "kk:t143-float-special-operands's point abs-zero is taken at its reading rest: absFloat at a zero is some datum of the operand's format that no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed, KDFLOAT7), against the registry's decided default (parameter float-abs-zero, default abs-positive-zero). The edit is at the rule t143-abs-positive-zero (kore.k, FLOATSLICE). native/controls/c321-floatslice-t143-abs-zero kills it: under the default abs(0.0) and abs(0.0p24x8) are their formats' positive zeros, 0.0p53x11 and 0.0p24x8, in the c-term; taken, the unnamed applications abs(0.0p53x11) and abs(0.0p24x8) stand there. The point's other reading, keeps-zero, parts from the default at a negative zero only: mutation t143-abs-zero-keeps-zero-taken, killed by c512-floatslice-t143-neg-zero"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''
-  replace = '''rule [t143-abs-positive-zero]: fAbsBy(true, _) => hTicket(ticketFloatUnnamed())'''
+  replace = '''rule [t143-abs-positive-zero]: fAbsBy(true, _) => hUnnamed'''
 
 [[mutation]]
 id = "float-literal-exponent-unread"
@@ -1673,19 +1673,27 @@ misunderstanding = "A Float literal's exponent is not read: the value is the man
 
 [[mutation]]
 id = "t442-some-value-taken"
-misunderstanding = "kk:t442-float-nonpositive-format-field's reading some-value is taken: maxValueFloat and Int2Float at a precision or an exponent width not positive have some value, a Float no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField). native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default maxv(-1, 11) has no value and the end is {}; taken, unsupported(KK-WAVE0-S2-FLOAT-UNNAMED)"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading some-value is taken: maxValueFloat and Int2Float at a precision or an exponent width not positive have some value, a Float no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed, KDFLOAT7), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edits are at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default maxv(-1, 11) has no value and the end is {}; taken, the unnamed application c(maxv(-1, 11))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t442-float-format-nonpositive-field]: fField(P, E) => fldNone requires P <=Int 0 orBool E <=Int 0'''
-  replace = '''rule [t442-float-format-nonpositive-field]: fField(P, E) => fldTk(ticketFloatUnnamed()) requires P <=Int 0 orBool E <=Int 0'''
+  find = '''rule fMaxAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMaxAt(fldNone, _, _) => hUnnamed'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fI2fAt(fldNone, _, _, _) => hUnnamed'''
 
 [[mutation]]
 id = "t442-rest-taken"
-misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is taken (productions and prose-form leave the value as rest does): at a field not positive each interpretation gives maxValueFloat and Int2Float some value or none, so no reading runs to one end and kore.k answers KK-WAVE0-S2-FLOAT-FIELD, against the registry's decided default no-value (parameter float-format-nonpositive-field). The edit is at the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField). native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default the end is {}; taken, unsupported(KK-WAVE0-S2-FLOAT-FIELD)"
+misunderstanding = "kk:t442-float-nonpositive-format-field's reading rest is taken (productions and prose-form leave the value as rest does): at a field not positive each interpretation gives maxValueFloat and Int2Float some value or none (the reading's value some-or-none), so the application is a residual of unknown definedness (hRest; before KDFLOAT7 the ticket KK-WAVE0-S2-FLOAT-FIELD, now retired), against the registry's decided default no-value (parameter float-format-nonpositive-field). The edits are at fMaxAt's and fI2fAt's rules for fldNone, the field the rule t442-float-format-nonpositive-field (kore.k, FLOATSLICE, fField) decides, one edit per rule. native/controls/c325-floatslice-t442-nonpositive-field kills it: under the default the end is {}; taken, the residual c(maxv(-1, 11))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t442-float-format-nonpositive-field]: fField(P, E) => fldNone requires P <=Int 0 orBool E <=Int 0'''
-  replace = '''rule [t442-float-format-nonpositive-field]: fField(P, E) => fldTk(ticketFloatField()) requires P <=Int 0 orBool E <=Int 0'''
+  find = '''rule fMaxAt(fldNone, _, _) => hNoValue'''
+  replace = '''rule fMaxAt(fldNone, _, _) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fI2fAt(fldNone, _, _, _) => hNoValue'''
+  replace = '''rule fI2fAt(fldNone, _, _, _) => hRest'''
 
 [[mutation]]
 id = "float-literal-tie-host-read"
@@ -1773,18 +1781,18 @@ misunderstanding = "kk:t140-float-ieee-references's point inexact-arithmetic-rou
 
 [[mutation]]
 id = "t145-no-value-taken"
-misunderstanding = "kk:t145-float-arith-two-formats's reading no-value is taken: +Float, -Float, *Float and /Float at operands of two formats have no value, against the registry's decided default some-value (parameter float-arith-mixed-formats: a value of a format the text does not name). The edit is at the rule t145-mixed-formats-some-value (kore.k, FLOATSLICE, fArithFmt). native/controls/c506-floatslice-t145-two-formats kills it: 1.0f +Float 1.0 answers KK-WAVE0-S2-FLOAT-UNNAMED under the default; taken, the right side has no value and the end is {}"
+misunderstanding = "kk:t145-float-arith-two-formats's reading no-value is taken: +Float, -Float, *Float and /Float at operands of two formats have no value, against the registry's decided default some-value (parameter float-arith-mixed-formats: a value of a format the text does not name). The edit is at the rule t145-mixed-formats-some-value (kore.k, FLOATSLICE, fArithFmt). native/controls/c506-floatslice-t145-two-formats kills it: 1.0f +Float 1.0 is the unnamed application under the default, the end c(add(1.0p24x8, 1.0p53x11)); taken, the right side has no value and the end is {}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hTicket(ticketFloatUnnamed())'''
+  find = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hUnnamed'''
   replace = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hNoValue'''
 
 [[mutation]]
 id = "t145-rest-taken"
-misunderstanding = "kk:t145-float-arith-two-formats's reading rest is taken: at operands of two formats each interpretation gives +Float, -Float, *Float and /Float some Float or none, so the application stays a residual of unknown definedness, against the registry's decided default some-value (parameter float-arith-mixed-formats). The edit is at the rule t145-mixed-formats-some-value (kore.k, FLOATSLICE, fArithFmt). native/controls/c506-floatslice-t145-two-formats kills it: KK-WAVE0-S2-FLOAT-UNNAMED under the default; taken, the residual c(add(1.0f, 1.0))"
+misunderstanding = "kk:t145-float-arith-two-formats's reading rest is taken: at operands of two formats each interpretation gives +Float, -Float, *Float and /Float some Float or none, so the application stays a residual of unknown definedness, against the registry's decided default some-value (parameter float-arith-mixed-formats). The edit is at the rule t145-mixed-formats-some-value (kore.k, FLOATSLICE, fArithFmt). native/controls/c811-kdfloat7-unnamed-defined kills it: go => c(add(1.0f, 1.0), neg(Infinity)), c(X, Y) => d ends {d} under the default (the unnamed application is one element); taken, go's right side may be without a value and the end is conditioned on it, KK-EQ-SILENT. c506-floatslice-t145-two-formats does not: there the residual stands in the end as the same term c(add(1.0p24x8, 1.0p53x11))"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hTicket(ticketFloatUnnamed())'''
+  find = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hUnnamed'''
   replace = '''rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hRest'''
 
 [[mutation]]
@@ -1885,11 +1893,11 @@ misunderstanding = "kk:t143-float-special-operands's reading neg-keeps-zero is t
 
 [[mutation]]
 id = "t143-neg-zero-rest-taken"
-misunderstanding = "kk:t143-float-special-operands's point neg-zero is taken at its reading rest: --Float at a zero other than binary64's positive zero is some zero no sentence names, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED), against the registry's decided default neg-flip-zero (parameter float-neg-zero). The edit is at the rule t143-neg-flip-zero (kore.k, FLOATSLICE, fNegBy). native/controls/c512-floatslice-t143-neg-zero kills it: a c-term under the default; taken, KK-WAVE0-S2-FLOAT-UNNAMED"
+misunderstanding = "kk:t143-float-special-operands's point neg-zero is taken at its reading rest: --Float at a zero other than binary64's positive zero is some zero no sentence names (the reading's value some: one value, none named), the unnamed application (hUnnamed, KDFLOAT7), against the registry's decided default neg-flip-zero (parameter float-neg-zero). The edit is at the rule t143-neg-flip-zero (kore.k, FLOATSLICE, fNegBy). native/controls/c512-floatslice-t143-neg-zero kills it: c(-0.0p24x8, 0.0p53x11, 0.0p24x8) under the default; taken, the unnamed applications neg(0.0p24x8) and neg(-0.0p53x11) stand in the c-term"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)'''
-  replace = '''rule [t143-neg-flip-zero]: fNegBy(true, false, _) => hTicket(ticketFloatUnnamed())'''
+  replace = '''rule [t143-neg-flip-zero]: fNegBy(true, false, _) => hUnnamed'''
 
 [[mutation]]
 id = "t143-abs-zero-keeps-zero-taken"
@@ -1898,6 +1906,42 @@ misunderstanding = "kk:t143-float-special-operands's reading keeps-zero is taken
   file = "kore.k"
   find = '''rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))'''
   replace = '''rule [t143-abs-positive-zero]: fAbsBy(true, F) => hFloat(F)'''
+
+[[mutation]]
+id = "t143-neg-infinity-neg-infinity-taken"
+misunderstanding = "kk:t143-float-special-operands's reading neg-infinity is taken at its point neg-infinity: --Float Infinity is -Infinity and --Float -Infinity is Infinity, of the operand's format (the datum with the other sign; measured on LLVM, the registry row float-infinity-token-order's reason, evidence-probes.llvm.out cases 11-17), against the registry's decided default rest (parameter float-neg-infinity: one datum no sentence names). The edit is at the rule t143-neg-infinity-rest (kore.k, FLOATSLICE, fNeg); kore.k writes no infinity in a term, so the taken reading answers its ticket. native/controls/c810-kdfloat7-t143-infinity-rest kills it: c(neg(Infinity), abs(-Infinityf)), the unnamed applications, under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-neg-infinity-rest]: fNeg(fInf(_, _, _)) => hUnnamed'''
+  replace = '''rule [t143-neg-infinity-rest]: fNeg(fInf(_, _, _)) => hTicket(ticketFloatInfinity())'''
+
+[[mutation]]
+id = "t143-abs-infinity-abs-infinity-taken"
+misunderstanding = "kk:t143-float-special-operands's reading abs-infinity is taken at its point abs-infinity: absFloat of either infinity is the token Infinity of the operand's format (the datum without its sign; measured on LLVM, the registry row float-infinity-token-order's reason, evidence-probes.llvm.out cases 11-17), against the registry's decided default rest (parameter float-abs-infinity: one datum no sentence names). The edit is at the rule t143-abs-infinity-rest (kore.k, FLOATSLICE, fAbs); kore.k writes no infinity in a term, so the taken reading answers its ticket. native/controls/c810-kdfloat7-t143-infinity-rest kills it: c(neg(Infinity), abs(-Infinityf)) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-abs-infinity-rest]: fAbs(fInf(_, _, _)) => hUnnamed'''
+  replace = '''rule [t143-abs-infinity-rest]: fAbs(fInf(_, _, _)) => hTicket(ticketFloatInfinity())'''
+
+[[mutation]]
+id = "t143-infinity-some-unread"
+misunderstanding = "A probe, no reading: the value some of the registry's rows for kk:t143-float-special-operands's points neg-infinity and abs-infinity (parameters float-neg-infinity, float-abs-infinity, decided rest) is unread and the rows taken as 'some or none': --Float and absFloat at a token Infinity are residuals of unknown definedness (hRest), where both are total (domains.md:1562, 1608) and functions, so one value, none named. The edits are at the rules t143-neg-infinity-rest and t143-abs-infinity-rest (kore.k, FLOATSLICE), one edit per rule. native/controls/c811-kdfloat7-unnamed-defined kills it at both documents: go => c(add(1.0f, 1.0), neg(Infinity)), c(X, Y) => d ends {d}; unread, go's right side may be without a value and the end is conditioned on it, KK-EQ-SILENT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-neg-infinity-rest]: fNeg(fInf(_, _, _)) => hUnnamed'''
+  replace = '''rule [t143-neg-infinity-rest]: fNeg(fInf(_, _, _)) => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-abs-infinity-rest]: fAbs(fInf(_, _, _)) => hUnnamed'''
+  replace = '''rule [t143-abs-infinity-rest]: fAbs(fInf(_, _, _)) => hRest'''
+
+[[mutation]]
+id = "t144-infinity-token-one-value-unread"
+misunderstanding = "A probe, no reading: a token Infinity is not read as one element, so a term that holds it has no one-value fact (the token's ticket, as before KDFLOAT7), against kk:t144-float-comparisons: under both of its readings the token names one value of its suffix's format in each interpretation (ends, the registry's decided default, parameter float-infinity-token-order; and rest), as t90 (3) reads the token. The edit is at the rule t144-infinity-token-one-value (kore.k, FLOATSLICE, litWhy). native/controls/c810-kdfloat7-t143-infinity-rest kills it: c(neg(Infinity), abs(-Infinityf)) under kore.k; unread, KK-WAVE0-S2-FLOAT-INFINITY"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => noWhy'''
+  replace = '''rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => why(unsupported(ticketFloatInfinity()))'''
 
 [[mutation]]
 id = "t440-unconstrained-taken"

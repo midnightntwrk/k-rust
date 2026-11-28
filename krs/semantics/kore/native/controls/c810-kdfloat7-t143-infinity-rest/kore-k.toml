@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c810-kdfloat7-t143-infinity-rest.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); neg and abs declared with hook{}("FLOAT.neg")
+#   and ("FLOAT.abs"), functions and total, at the sorts K's text declares --Float and absFloat
+#   (domains.md:1562, 1608); constants go and c of two arguments; the one-value axioms of go and of every
+#   c-term; the apart axiom; and the one rewrite axiom go => c(neg(Infinity), abs(-Infinityf)), each
+#   literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The tokens. Infinity is a token of binary64 and -Infinityf one of binary32 (domains.md:1496, the
+#   suffix naming the format, 1484-1490). Under both of kk:t144-float-comparisons's readings each names
+#   one value of its format in each interpretation (ends: the value above, or below, every other; rest:
+#   some value of the format), and the registry decides ends (parameter float-infinity-token-order); so
+#   each \dv is one element (rule t144-infinity-token-one-value). Which value, and its sign bit, are not
+#   read here.
+#   neg(Infinity) and abs(-Infinityf). kk:t143-float-special-operands's points neg-infinity and
+#   abs-infinity: no sentence states the negation or the absolute value of an infinity (t143, "The
+#   infinities"). The registry decides both rest (parameters float-neg-infinity, float-abs-infinity),
+#   whose value is some: --Float and absFloat are total (at least one value) and functions (at most one),
+#   so each application is one datum no sentence names. Each is the unnamed application itself (rules
+#   t143-neg-infinity-rest, t143-abs-infinity-rest), whose one value is the row's fact (kore.k section 12,
+#   "the decided row's one value"). c's one-value axiom gives the c-term one value, nothing applies to
+#   c-terms, and each token is held as written, so the end is {c(neg(Infinity), abs(-Infinityf))}.
+#   What this control tells. Under the readings neg-infinity and abs-infinity (mutations
+#   t143-neg-infinity-neg-infinity-taken, t143-abs-infinity-abs-infinity-taken: -Infinity of binary64,
+#   Infinity of binary32, data kore.k writes in no term) the run answers KK-WAVE0-S2-FLOAT-INFINITY. A
+#   reader that does not take the token for one element (mutation t144-infinity-token-one-value-unread,
+#   a probe) answers KK-WAVE0-S2-FLOAT-INFINITY at the c-term's arguments.
+
+[inputs]
+DEF = { "$file" = "c810-kdfloat7-t143-infinity-rest.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C810-KDFLOAT7-T143-INFINITY-REST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblneg\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinity\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblabs\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityf\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

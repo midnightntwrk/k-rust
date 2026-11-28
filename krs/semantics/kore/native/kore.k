@@ -8894,7 +8894,22 @@ module KORE-NATIVE
   // A Float literal is one element where its value is stated (fVal); a token, a NaN literal and a
   // literal kore.k does not compute have no fact kore.k states: their tickets, never a match.
   rule litWhy(dvLitFloat(fVal(_))) => noWhy
+  // A token Infinity is one element (KDFLOAT7): under both of kk:t144-float-comparisons's readings
+  // it names one value of its suffix's format in each interpretation (ends: the value above, or
+  // below, every other; rest: some value of the format), as t90 (3) reads the token, and the
+  // registry decides ends (parameter float-infinity-token-order). Which datum two tokens name (the
+  // sign bit, signFloat's open point) is no part of that fact, so a match of a token keeps the
+  // ticket it had (fInfMatchWhy, below), and only the one-value fact changes.
+  rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => noWhy
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
+  // A match with a token Infinity on either side: undecided, the token's ticket against the other
+  // operand's (as before KDFLOAT7, when litWhy gave the token its ticket). Apart from fVal's match
+  // by the pattern (an fInf is no fVal); a match of one \dv text is matched before (dvMatchBy(true, ..)).
+  syntax Why ::= fInfMatchWhy(FDat) [function, total, symbol(fInfMatchWhy)]
+  rule fInfMatchWhy(fInf(_, _, _)) => why(unsupported(ticketFloatInfinity()))
+  rule fInfMatchWhy(D) => litWhy(dvLitFloat(D)) [owise]
+  rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
+    requires isFInf(A) orBool isFInf(B) [priority(40)]
   rule encodeH(R:KoreSort, hFloat(F)) => floatDv(R, F)
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
@@ -8925,16 +8940,14 @@ module KORE-NATIVE
   syntax String ::= ticketFloatForm()     [function, total, symbol(ticketFloatForm)]      // t90's readings part
                   | ticketFloatRound()    [function, total, symbol(ticketFloatRound)]     // t90 (3): a literal midway
                   | ticketFloatRange()    [function, total, symbol(ticketFloatRange)]     // t90 (3): a literal past the format's range
-                  | ticketFloatField()    [function, total, symbol(ticketFloatField)]     // t442's rest (its -rest-taken mutant)
                   | ticketFloatInfinity() [function, total, symbol(ticketFloatInfinity)]  // t144; t143's infinities
                   | ticketFloatNaN()      [function, total, symbol(ticketFloatNaN)]       // t90 (3); t143's NaN points
                   | ticketFloatFormat()   [function, total, symbol(ticketFloatFormat)]    // a format the host does not compute
-                  | ticketFloatUnnamed()  [function, total, symbol(ticketFloatUnnamed)]   // a datum no sentence names (the -rest-taken mutants)
+                  | ticketFloatUnnamed()  [function, total, symbol(ticketFloatUnnamed)]   // a datum no sentence names: Int2Float at 0; t290-rest-taken
   rule ticketFloatUnnamed()  => "KK-WAVE0-S2-FLOAT-UNNAMED"
   rule ticketFloatForm()     => "KK-WAVE0-S2-FLOAT-FORM"
   rule ticketFloatRound()    => "KK-WAVE0-S2-FLOAT-ROUND"
   rule ticketFloatRange()    => "KK-WAVE0-S2-FLOAT-RANGE"
-  rule ticketFloatField()    => "KK-WAVE0-S2-FLOAT-FIELD"
   rule ticketFloatInfinity() => "KK-WAVE0-S2-FLOAT-INFINITY"
   rule ticketFloatNaN()      => "KK-WAVE0-S2-FLOAT-NAN"
   rule ticketFloatFormat()   => "KK-WAVE0-S2-FLOAT-FORMAT"
@@ -9417,7 +9430,7 @@ module KORE-NATIVE
   // the text states at binary64's positive zero. Every other zero (-0.0 at binary64, both zeros at
   // every other format) is kk:t143-float-special-operands's point neg-zero, which the registry
   // decides (parameter float-neg-zero, default neg-flip-zero: the zero of the other sign). Its
-  // infinities and NaNs are the points neg-infinity and neg-nan, decided rest: the strict tickets.
+  // infinities and NaNs are the points neg-infinity and neg-nan, decided rest (below).
   // The operand here is a number (fVal), either zero by t290's written-sign (fZeroLit).
   syntax HVal ::= fNeg(FDat)               [function, total, symbol(fNeg)]
                 | fNegBy(Bool, Bool, Float) [function, total, symbol(fNegBy)]   // zero, binary64's positive zero
@@ -9427,19 +9440,33 @@ module KORE-NATIVE
   rule fNegBy(false, _, F) => hFloat(--Float F)
   rule fNegBy(true, true, F) => hFloat(--Float F)
   rule [t143-neg-flip-zero]: fNegBy(true, false, F) => hFloat(--Float F)
+  // At a NaN literal: kk:t143's point neg-nan, decided rest (parameter float-neg-nan), whose value is
+  // some; the application would be unnamed as at a token, but the NaN literal's own one-value fact
+  // is open (the registry rows cite float-nan-literal-identity, which no row of the registry
+  // carries), so the ticket stands.
   rule fNeg(fNaN(_, _)) => hTicket(ticketFloatNaN())
-  rule fNeg(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  // At a token Infinity: kk:t143-float-special-operands's point neg-infinity, decided rest
+  // (parameter float-neg-infinity), whose value is some (the entry's reading rest: --Float is
+  // total, domains.md:1562, so at least one value, and a function, so one): one datum no sentence
+  // names, the unnamed application (hUnnamed, as at t143-zero-result-sign-rest), its one value the
+  // row's (section 12, "the decided row's one value"), the token itself one element
+  // (t144-infinity-token-one-value). Alternative: the reading neg-infinity, the token of the other
+  // sign, which kore.k does not write (t143-neg-infinity-neg-infinity-taken).
+  rule [t143-neg-infinity-rest]: fNeg(fInf(_, _, _)) => hUnnamed
   rule fNeg(fSome(T)) => hTicket(T)
   rule fNeg(fMaybe(T)) => hTicket(T)
   // absFloat (1578, 1608): the number without its sign at a number not zero. At both zeros of every
   // format, kk:t143-float-special-operands's point abs-zero, which the registry decides (parameter
   // float-abs-zero, default abs-positive-zero: the positive zero of the operand's format). Its
-  // infinities and NaNs, the points abs-infinity and abs-nan, decided rest: the strict tickets.
+  // infinities and NaNs, the points abs-infinity and abs-nan, decided rest (below).
   rule fAbs(fVal(F)) => fAbsBy(F ==Float 0.0, F)
   rule fAbsBy(false, F) => hFloat(absFloat(F))
   rule [t143-abs-positive-zero]: fAbsBy(true, F) => hPosZero(precisionFloat(F), exponentBitsFloat(F))
-  rule fAbs(fNaN(_, _)) => hTicket(ticketFloatNaN())
-  rule fAbs(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fAbs(fNaN(_, _)) => hTicket(ticketFloatNaN())   // abs-nan, decided rest: the NaN literal's one-value fact is open (fNeg's note)
+  // At a token: the point abs-infinity, decided rest (parameter float-abs-infinity), value some
+  // (absFloat is total, 1608): the unnamed application, as fNeg's. Alternative: the reading
+  // abs-infinity, the token Infinity of the format (t143-abs-infinity-abs-infinity-taken).
+  rule [t143-abs-infinity-rest]: fAbs(fInf(_, _, _)) => hUnnamed
   rule fAbs(fSome(T)) => hTicket(T)
   rule fAbs(fMaybe(T)) => hTicket(T)
 
@@ -9510,8 +9537,9 @@ module KORE-NATIVE
   //   - an operand that is no number (fVal): its ticket, the lesser of two (as fCmp's); no decided
   //     row speaks of arithmetic at a NaN or an infinity (kk:t143-float-special-operands);
   //   - two formats: kk:t145-float-arith-two-formats, decided some-value (registry parameter
-  //     float-arith-mixed-formats): a value of a format the text does not name, a datum kore.k does
-  //     not carry (ticketFloatUnnamed; rule t145-mixed-formats-some-value);
+  //     float-arith-mixed-formats): a value of a format the text does not name, the reading's value
+  //     some (one value, none named), so the unnamed application (hUnnamed, KDFLOAT7), its one value
+  //     the row's (section 12, "the decided row's one value"; rule t145-mixed-formats-some-value);
   //   - /Float at a zero divisor: kk:t143's point zero-divisor, decided rest (parameter
   //     float-zero-divisor), whose value is some or none per interpretation (/Float is not total):
   //     the residual of unknown definedness (hRest; rule t143-zero-divisor-rest);
@@ -9545,7 +9573,7 @@ module KORE-NATIVE
   rule fArith(Op, fVal(X), fVal(Y))
     => fArithFmt(precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y), Op, X, Y)
   rule fArith(_, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
-  rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hTicket(ticketFloatUnnamed())
+  rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hUnnamed
   rule fArithFmt(true, Op, X, Y) => fArithBy(Op ==K fDiv andBool Y ==Float 0.0, Op, X, Y)
   rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hRest
   rule fArithBy(false, Op, X, Y) => fArithQ(Op, X, Y, fExactOf(Op, X, Y))

@@ -226,6 +226,13 @@ float-match-zero-sign-unread = ["hooks"]
 t143-neg-zero-neg-keeps-zero-taken = ["defaults"]
 t143-neg-zero-rest-taken = ["defaults"]
 t143-abs-zero-keeps-zero-taken = ["defaults"]
+# KDFLOAT7: t143's points neg-infinity and abs-infinity, decided rest (value some), the unnamed
+# application. The two -taken mutants are readings (measured on LLVM); t143-infinity-some-unread and
+# t144-infinity-token-one-value-unread are probes, no reading claimed.
+t143-neg-infinity-neg-infinity-taken = ["defaults"]
+t143-abs-infinity-abs-infinity-taken = ["defaults"]
+t143-infinity-some-unread = ["defaults"]
+t144-infinity-token-one-value-unread = ["defaults"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
