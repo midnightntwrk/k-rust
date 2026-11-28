@@ -3099,11 +3099,13 @@ fn most_at_once(dir: &Path) -> usize {
     usize::try_from(most).unwrap()
 }
 
-/// The document with each row's `wall_ms`, host time, left out.
+/// The document with each row's `wall_ms`, host time, and its lock's path, the fixture's, left
+/// out.
 fn without_wall_ms(mut document: Value) -> Value {
     for row in document["rows"].as_array_mut().unwrap() {
         row["wall_ms"] = Value::Null;
     }
+    document["lock"]["path"] = Value::Null;
     document
 }
 
