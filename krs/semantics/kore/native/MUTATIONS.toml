@@ -1733,7 +1733,7 @@ misunderstanding = "A Float literal midway between two data of its format is giv
 
 [[mutation]]
 id = "float-literal-range-host-read"
-misunderstanding = "A Float literal past its format's range is built on the host as if in range (above the largest value the scaling overflows to an infinity), one implementation's reading taken as the literal's value, against kk:t90-float-literal-forms (3): what a magnitude at or above the format's rounding threshold T (the largest finite value MAX plus half a unit in its last place, T included) rounds to is stated by no sentence, and the implementations part there (in (MAX, T) every sense gives MAX, t90 (3)). The edit is at fNum's rule for a magnitude past the range (kore.k, FLOATSLICE). native/controls/c324-floatslice-literal-range kills it: abs(1.0e39f) answers KK-WAVE0-S2-FLOAT-RANGE as due; taken, the host's infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY)"
+misunderstanding = "A Float literal past its format's range is built on the host as if in range (above the largest value the scaling overflows to an infinity), one implementation's reading taken as the literal's value, against kk:t90-float-literal-forms (3): what a magnitude at or above the format's rounding threshold T (the largest finite value MAX plus half a unit in its last place, T included) rounds to is stated by no sentence, and the implementations part there (in (MAX, T) every sense gives MAX, t90 (3)). The edit is at fNum's rule for a magnitude past the range (kore.k, FLOATSLICE). native/controls/c324-floatslice-literal-range kills it, by the determinacy slot (FLOW.toml [run] determinacy, the slot appended last; kink trust.md, \"What a determinacy kill trusts\"): under kore.k abs(1.0e39f) is the unnamed application (rule t296-range-abs-unnamed, since KDFLOAT10), {c(abs(1.0e39f))}, decided with no value the host chooses; taken, the run reads the host's chosen overflow value, an infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY, measured by krust krun of the mutant at KDFLOAT10). c761-kdfloat6-literal-at-threshold and c836-kdfloat10-threshold-one-value kill it the same way (KK-WAVE0-S2-FLOAT-INFINITY at each)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fNum(fcRange, _, _, _, _, _) => fSome(ticketFloatRange())'''
@@ -1749,7 +1749,7 @@ misunderstanding = "A Float literal whose rational lies above its format's large
 
 [[mutation]]
 id = "float-literal-range-threshold-excluded"
-misunderstanding = "A Float literal whose rational is exactly its format's rounding threshold T (the largest finite value MAX plus half a unit in its last place) is left out of the point out-of-range-literal and read as a mantissa midway between two data (KK-WAVE0-S2-FLOAT-ROUND), against kk:t90-float-literal-forms (3): the point is a magnitude at or above T, T included, since of the two values of the precision nearest T, MAX and the next power of two, the second is no finite datum of the format, so T is no midway between two data. The edit is at fClassQ's range test (kore.k, FLOATSLICE). native/controls/c761-kdfloat6-literal-at-threshold kills it: abs(340282356779733661637539395458142568448.0f), binary32's T, answers KK-WAVE0-S2-FLOAT-RANGE as due; taken, KK-WAVE0-S2-FLOAT-ROUND"
+misunderstanding = "A Float literal whose rational is exactly its format's rounding threshold T (the largest finite value MAX plus half a unit in its last place) is left out of the point out-of-range-literal and read as a mantissa midway between two data (KK-WAVE0-S2-FLOAT-ROUND), against kk:t90-float-literal-forms (3): the point is a magnitude at or above T, T included, since of the two values of the precision nearest T, MAX and the next power of two, the second is no finite datum of the format, so T is no midway between two data. The edit is at fClassQ's range test (kore.k, FLOATSLICE). native/controls/c836-kdfloat10-threshold-one-value kills it with no hook: go => c(L), L = 340282356779733661637539395458142568448.0f, binary32's T, ends {c(L)}, L one element (rule t90-out-of-range-one-value), decided; taken, L is a tie, which names no value and has no one-value fact, KK-WAVE0-S2-FLOAT-ROUND (measured by krust krun of the mutant at KDFLOAT10). Neither side names L's datum, so the kill rests on no interpretation of an unnamed value. c761-kdfloat6-literal-at-threshold kills it too: {c(abs(L))}, the unnamed application (rule t296-range-abs-unnamed); taken, KK-WAVE0-S2-FLOAT-ROUND"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule fClassQ(A, B, N, M) => fClassAbove(2 *Int A >=Int (2 *Int fMaxV(N, M) +Int fUlpMax(N, M)) *Int B, A, B, N, M)'''
@@ -1978,6 +1978,108 @@ misunderstanding = "A probe, no reading: a token Infinity is not read as one ele
   file = "kore.k"
   find = '''rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => noWhy'''
   replace = '''rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => why(unsupported(ticketFloatInfinity()))'''
+
+[[mutation]]
+id = "t144-infinity-sign-rest-taken"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken at signFloat: the token Infinity, or -Infinity, names some value of its suffix's format per interpretation, so its sign bit is stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity the infinite value above every other, -Infinity the one below, whose sign bits the format's IEEE754-like representation states, domains.md:1481-1490 and 1532-1536). The edit is at the rule t144-infinity-sign-ends (kore.k, FLOATSLICE, fSign). native/controls/c830-kdfloat8-t144-infinity-sign kills it: c(false, false, true, false, true) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-sign-ends]: fSign(fInf(Neg, _, _)) => hBool(Neg)'''
+  replace = '''rule [t144-infinity-sign-ends]: fSign(fInf(_, _, _)) => hTicket(ticketFloatInfinity())'''
+
+[[mutation]]
+id = "t144-infinity-sign-unread"
+misunderstanding = "A probe, no reading: the token's written sign is not read at signFloat, the sign bit taken clear at every token, against kk:t144-float-comparisons's decided ends (parameter float-infinity-token-order), under which -Infinity names the value below every other, whose sign bit is set. The edit is at the rule t144-infinity-sign-ends (kore.k, FLOATSLICE, fSign). native/controls/c830-kdfloat8-t144-infinity-sign kills it: c(false, false, true, false, true) under kore.k; unread, c(false, false, false, false, false)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-sign-ends]: fSign(fInf(Neg, _, _)) => hBool(Neg)'''
+  replace = '''rule [t144-infinity-sign-ends]: fSign(fInf(_, _, _)) => hBool(false)'''
+
+[[mutation]]
+id = "t90-out-of-range-one-value-unread"
+misunderstanding = "A probe, no reading: a Float literal at or above its format's overflow threshold is not read as one element, so a term that holds it has no one-value fact (the literal's ticket, as before KDFLOAT8), against kk:t90-float-literal-forms's point out-of-range-literal, decided rest (parameter float-literal-above-range), whose value is some: the literal sentence rounds the literal to a value of its format (domains.md:1481-1483), one datum in each interpretation. The edit is at the rule t90-out-of-range-one-value (kore.k, FLOATSLICE, litWhy). native/controls/c831-kdfloat8-range-one-value kills it: c(1.0e39f, -1.0e309) under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()'''
+  replace = '''rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fSome(T))) => why(unsupported(T)) requires T ==String ticketFloatRange()'''
+
+[[mutation]]
+id = "t90-out-of-range-finite-outside-format-taken"
+misunderstanding = "The registry row float-literal-above-range's column finite-outside-format is taken (LLVM, measured: PROBE12 cases 019-030, 049-060, and cases 521-525): a literal at or above its format's overflow threshold names a finite value outside the format (2^128 at binary32 read as itself, case 524), its rational at the format's precision, so two such literals of different values are apart (1.0e39f and 2.0e39f themselves unmeasured), against the row's decided rest (kk:t90-float-literal-forms's point out-of-range-literal: one datum of the format per interpretation, which the text does not name). The edit is at the rule t90-out-of-range-match-open (kore.k, FLOATSLICE, dvMatchBy). native/controls/c832-kdfloat8-range-match-range kills it: d(1.0e39f) against d(2.0e39f) answers KK-WAVE0-S2-FLOAT-RANGE under the default; taken, apart, no step, {d(1.0e39f)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))'''
+  replace = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => apart'''
+
+[[mutation]]
+id = "t90-out-of-range-overflow-to-infinity-taken"
+misunderstanding = "The registry row float-literal-above-range's column overflow-to-infinity is taken (krust, measured: PROBE12 cases 019-030, 049-060): a literal at or above its format's overflow threshold names the infinity of its format, so two such literals (of one sign and format, as at the control) are one datum, against the row's decided rest (kk:t90-float-literal-forms's point out-of-range-literal: one datum of the format per interpretation, which the text does not name). The edit is at the rule t90-out-of-range-match-open (kore.k, FLOATSLICE, dvMatchBy); kore.k's past-range literal carries no sign or format, so the taken reading matches any two. native/controls/c832-kdfloat8-range-match-range kills it: KK-WAVE0-S2-FLOAT-RANGE under the default; taken, matched, the step d(2.0e39f) => e applies, {e}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))'''
+  replace = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => matched(.Map)'''
+
+[[mutation]]
+id = "t90-out-of-range-match-unread"
+misunderstanding = "A probe, no reading: a literal at or above its format's overflow threshold, once one element, is matched against a literal of stated value as two stated values of different texts, apart, against kk:t90-float-literal-forms's point out-of-range-literal, decided rest (parameter float-literal-above-range), whose consequence states no point that depends on which datum the literal names. The edit drops the past-range literal from the guard of the undecided Float match (kore.k, FLOATSLICE, dvMatchBy at priority 40). native/controls/c833-kdfloat8-range-match-number kills it: d(1.0e39f) against d(1.0f) answers KK-WAVE0-S2-FLOAT-RANGE under kore.k; unread, apart, {d(1.0e39f)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
+    requires isFInf(A) orBool isFInf(B) orBool isFRange(A) orBool isFRange(B) [priority(40)]'''
+  replace = '''rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
+    requires isFInf(A) orBool isFInf(B) [priority(40)]'''
+
+[[mutation]]
+id = "t296-range-sign-unread"
+misunderstanding = "A probe, no reading: signFloat at a Float literal at or above its format's overflow threshold keeps the literal's ticket (as before KDFLOAT9), against kk:t296-total-silent-hook, settled: a hooked symbol declared total has exactly one value at every argument of its sorts, signFloat is declared total (domains.md:1536), and the literal is one element (rule t90-out-of-range-one-value), so the application has one value, none named. The edit is at the rule t296-range-sign-unnamed (kore.k, FLOATSLICE, fSign). native/controls/c834-kdfloat9-range-total-unnamed kills it: c(sign(1.0e39f), isNaN(-1.0e309), neg(1.0e39f)), the unnamed applications, under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hTicket(T) requires T ==String ticketFloatRange()'''
+
+[[mutation]]
+id = "t296-range-isnan-unread"
+misunderstanding = "A probe, no reading: isNaN at a Float literal at or above its format's overflow threshold keeps the literal's ticket (as before KDFLOAT9), against kk:t296-total-silent-hook, settled: isNaN is declared total (domains.md:1544) and the literal is one element, so the application has one value, none named. The edit is at the rule t296-range-isnan-unnamed (kore.k, FLOATSLICE, fIsNaN). native/controls/c834-kdfloat9-range-total-unnamed kills it: the unnamed applications under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hTicket(T) requires T ==String ticketFloatRange()'''
+
+[[mutation]]
+id = "t296-range-neg-unread"
+misunderstanding = "A probe, no reading: --Float at a Float literal at or above its format's overflow threshold keeps the literal's ticket (as before KDFLOAT9), against kk:t296-total-silent-hook, settled: --Float is declared total (domains.md:1562) and the literal is one element, so the application has one value, none named. The edit is at the rule t296-range-neg-unnamed (kore.k, FLOATSLICE, fNeg). native/controls/c834-kdfloat9-range-total-unnamed kills it: the unnamed applications under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hTicket(T) requires T ==String ticketFloatRange()'''
+
+[[mutation]]
+id = "t296-range-abs-unread"
+misunderstanding = "A probe, no reading: absFloat at a Float literal at or above its format's overflow threshold keeps the literal's ticket (as before KDFLOAT10), against kk:t296-total-silent-hook, settled: absFloat is declared total (domains.md:1608) and the literal is one element (rule t90-out-of-range-one-value), so the application has one value, none named. The edit is at the rule t296-range-abs-unnamed (kore.k, FLOATSLICE, fAbs). native/controls/c324-floatslice-literal-range kills it: c(abs(1.0e39f)), the unnamed application, under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE. c761-kdfloat6-literal-at-threshold kills it too (c(abs(T)) at binary32's threshold T)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hTicket(T) requires T ==String ticketFloatRange()'''
+
+[[mutation]]
+id = "t296-range-total-some-unread"
+misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects: a hook has no value where its prose states none, so signFloat, isNaN, --Float and absFloat at a Float literal at or above its format's overflow threshold are residuals of unknown definedness (hRest), where each is declared total (domains.md:1536, 1544, 1562, 1608) and a function, so one value, none named (t296, settled, its (1) and (4)). The edits are at the rules t296-range-sign-unnamed, t296-range-isnan-unnamed, t296-range-neg-unnamed and t296-range-abs-unnamed (kore.k, FLOATSLICE), one edit per rule. native/controls/c835-kdfloat9-range-total-defined kills it at both documents: go => c(sign(1.0e39f), isNaN(1.0e39f), neg(-1.0e309)), c(X, Y, Z) => d ends {d}; unread, go's right side may be without a value and the end is conditioned on it, KK-EQ-SILENT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hRest requires T ==String ticketFloatRange()'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hRest requires T ==String ticketFloatRange()'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hRest requires T ==String ticketFloatRange()'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()'''
+  replace = '''rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hRest requires T ==String ticketFloatRange()'''
 
 [[mutation]]
 id = "t440-unconstrained-taken"

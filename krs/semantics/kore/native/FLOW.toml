@@ -99,6 +99,16 @@ compare = ["answer"]
 name = "kore-text"
 kind = "accepts"
 
+# Determinacy kills (kink-flow's README, "Determinacy kills"; kink trust.md, "What a determinacy
+# kill trusts"): kore.k's design of record never rests on a host's free choice (HOOK-PLAN: outside
+# the ruled domain it gives the decided answer, never silently the host's choice), so a mutant whose
+# run reads a value the host chooses where kore.k's reads none is a real defect. The slot,
+# `determinacy`, follows every other. KDFLOAT10: float-literal-range-host-read, which builds a
+# past-range Float literal on the host and reads its overflow value, is killed at c324 by it, where
+# kore.k answers the unnamed application with no host read (rule t296-range-abs-unnamed).
+[run]
+determinacy = true
+
 [[program]]
 cases = "texts/*/kore-k.toml"
 

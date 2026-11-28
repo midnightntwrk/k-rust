@@ -9028,19 +9028,45 @@ module KORE-NATIVE
   // A token Infinity is one element (KDFLOAT7): under both of kk:t144-float-comparisons's readings
   // it names one value of its suffix's format in each interpretation (ends: the value above, or
   // below, every other; rest: some value of the format), as t90 (3) reads the token, and the
-  // registry decides ends (parameter float-infinity-token-order). Which datum two tokens name (the
-  // sign bit, signFloat's open point) is no part of that fact, so a match of a token keeps the
-  // ticket it had (fInfMatchWhy, below), and only the one-value fact changes.
+  // registry decides ends (parameter float-infinity-token-order). A match of a token keeps the
+  // ticket it had (fInfMatchWhy, below), and only the one-value fact changes: kore.k does not
+  // decide when a token and a literal of other text name one datum (two spellings of one token,
+  // Infinity and +Infinity, or Infinityf and Infinityp24x8; a token against a number), which no
+  // registry row reads.
   rule [t144-infinity-token-one-value]: litWhy(dvLitFloat(fInf(_, _, _))) => noWhy
+  // A literal at or above its format's overflow threshold (fcRange, below; KDFLOAT8):
+  // kk:t90-float-literal-forms's point out-of-range-literal, decided rest (registry parameter
+  // float-literal-above-range), whose value is some (the reading rest: "in each interpretation the
+  // literal names one datum of the format"). So the \dv is one element, as a token is, and stands
+  // in a term as written; which datum it names is open, so its match is undecided (below). The
+  // literal sentence (1478-1483) rounds it to a value of the format under every sense, so it has a
+  // value in each interpretation and no reading gives it none. Alternative: the probe
+  // t90-out-of-range-one-value-unread.
+  rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()
   rule litWhy(dvLitFloat(D)) => why(unsupported(fTk(D))) [owise]
-  // A match with a token Infinity on either side: undecided, the token's ticket against the other
-  // operand's (as before KDFLOAT7, when litWhy gave the token its ticket). Apart from fVal's match
-  // by the pattern (an fInf is no fVal); a match of one \dv text is matched before (dvMatchBy(true, ..)).
+  // A match with a token Infinity or a past-range literal on either side: undecided, that literal's
+  // ticket against the other operand's (as before, when litWhy gave each its ticket). Apart from
+  // fVal's match by the pattern (neither is an fVal); a match of one \dv text is matched before
+  // (dvMatchBy(true, ..)). A past-range literal names a datum the text leaves open, so it is
+  // neither stated one with a number nor apart from it (the reading's consequence: no point that
+  // depends on which datum is stated).
   syntax Why ::= fInfMatchWhy(FDat) [function, total, symbol(fInfMatchWhy)]
   rule fInfMatchWhy(fInf(_, _, _)) => why(unsupported(ticketFloatInfinity()))
+  rule fInfMatchWhy(fSome(T)) => why(unsupported(T)) requires T ==String ticketFloatRange()
   rule fInfMatchWhy(D) => litWhy(dvLitFloat(D)) [owise]
   rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
-    requires isFInf(A) orBool isFInf(B) [priority(40)]
+    requires isFInf(A) orBool isFInf(B) orBool isFRange(A) orBool isFRange(B) [priority(40)]
+  // Two past-range literals of different texts: which datum each names is open per
+  // interpretation, so whether they are one is open too (t90's reading rest). The implementations
+  // part here (the registry row's columns): LLVM's finite value outside the format, the literal's
+  // rational at the format's precision (measured at 2^128), tells 1.0e39f from 2.0e39f (mutation
+  // t90-out-of-range-finite-outside-format-taken: apart), and krust's +Infinity makes them one
+  // (mutation t90-out-of-range-overflow-to-infinity-taken: matched). Before the rule above.
+  rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))
+    requires A ==String ticketFloatRange() andBool B ==String ticketFloatRange() [priority(39)]
+  syntax Bool ::= isFRange(FDat) [function, total, symbol(isFRange)]
+  rule isFRange(fSome(T)) => T ==String ticketFloatRange()
+  rule isFRange(_) => false [owise]
   rule encodeH(R:KoreSort, hFloat(F)) => floatDv(R, F)
   rule encodeH(R:KoreSort, hPosZero(N, M)) => vals(ListItem(fZeroDv(R, N, M)))
   rule encodeH(_, hUnnamed) => evHookUnnamed
@@ -9504,11 +9530,39 @@ module KORE-NATIVE
   // names (signFloat(0.0) is in kk:t290-float-literal-neg-zero's list): the slice reads and writes a
   // zero literal by t290's decided written-sign throughout (fZeroLit, the writer), so 0.0pNxM is the
   // positive zero, sign false, and -0.0pNxM the negative one, sign true. At a NaN literal, which
-  // NaN; at a token, which value: their tickets.
+  // NaN: its ticket (no registry row names the NaN literal's identity, float-nan-literal-identity).
+  // At a token (KDFLOAT8; a8's ruling of 2026-11-28): two grounds together fix the bit.
+  // (a) The registry row float-infinity-token-order, t144's decided ends: Infinity and +Infinity
+  // name the value above every other Float value and -Infinity the value below every other, each an
+  // infinite value of the suffix's format (the reading's statement). (b) The format's representation:
+  // a value of the format is represented like an IEEE754 type (1481-1490), a value the
+  // representation states (kk:t140-float-ieee-references (1), (7)), and signFloat retrieves its sign
+  // bit, true where it is set (1532-1536). In that representation the value above every other is
+  // +infinity, whose sign bit is clear, and the value below every other is -infinity, whose sign bit
+  // is set. kore.k reads that bit from the token's written sign (fInf's Bool, fBody: "-" alone sets
+  // it), computing nothing of IEEE 754. t90 (3) alone does not carry it. A catalogue point, not
+  // decided here: t144 (6) finds that no sentence states that the token names an infinite value or
+  // that its sign puts -Infinity below and Infinity above, while t90 (3) reads Infinity with its sign
+  // as naming that value of the suffix's format; the rule rests on the row, which decides ends, and
+  // on the representation. Alternative: t144's rest, under which the token names some value of its
+  // format and the bit is stated by no sentence (t144-infinity-sign-rest-taken).
   rule fSign(fVal(F)) => hBool(signFloat(F))
   rule fSign(fNaN(_, _)) => hTicket(ticketFloatNaN())
-  rule fSign(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
-  rule fSign(fSome(T)) => hTicket(T)
+  rule [t144-infinity-sign-ends]: fSign(fInf(Neg, _, _)) => hBool(Neg)
+  // At a literal at or above its format's overflow threshold (fSome of ticketFloatRange, KDFLOAT9;
+  // a8's ruling of 2026-11-28): kk:t296-total-silent-hook, settled, states that a hooked symbol
+  // declared total has exactly one value at every argument of its sorts (its (1): total and
+  // function), and signFloat is declared total (domains.md:1536). The literal is one element (rule
+  // t90-out-of-range-one-value: t90's rest, value some, one datum of the format per
+  // interpretation), and no sentence states which datum, so none states its sign bit (t296 (5):
+  // the entry rules where no sentence and no prose states a value). So signFloat there has one
+  // value and none is named: the unnamed application (hUnnamed, as at t145-mixed-formats-some-value),
+  // which headGuard reads as one element. A tie (fSome of ticketFloatRound) is no such literal:
+  // which value it has is open, with no one-value fact, so it keeps its ticket. Alternatives: the
+  // probe t296-range-sign-unread (the ticket kept), and t296-range-total-some-unread (the value
+  // read as 'some or none', the reading t296 rejects).
+  rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule fSign(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fSign(fMaybe(T)) => hTicket(T)
   // isNaN: false at a number, true at a NaN literal, whichever NaN (1541); at a token,
   // kk:t144-float-comparisons's point, decided ends (registry parameter float-infinity-token-order):
@@ -9517,7 +9571,11 @@ module KORE-NATIVE
   rule fIsNaN(fVal(F)) => hBool(isNaN(F))
   rule fIsNaN(fNaN(_, _)) => hBool(true)
   rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)
-  rule fIsNaN(fSome(T)) => hTicket(T)
+  // At a past-range literal: isNaN is declared total (1544), so by kk:t296-total-silent-hook it has
+  // one value there, and no sentence states which datum the literal names (t90's rest): the unnamed
+  // application, as fSign's (alternatives t296-range-isnan-unread, t296-range-total-some-unread).
+  rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule fIsNaN(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fIsNaN(fMaybe(T)) => hTicket(T)
 
   // maxValueFloat (1601-1602, 1625) and Int2Float (1653-1654, 1661) at their Int fields. A field
@@ -9586,7 +9644,12 @@ module KORE-NATIVE
   // (t144-infinity-token-one-value). Alternative: the reading rest, one datum no sentence names, the
   // unnamed application (t143-neg-infinity-rest-taken).
   rule [t143-neg-infinity-named]: fNeg(fInf(Neg, N, M)) => hInf(notBool Neg, N, M)
-  rule fNeg(fSome(T)) => hTicket(T)
+  // At a past-range literal: --Float is declared total (1562), so by kk:t296-total-silent-hook it
+  // has one value there; the literal names one datum no sentence names (t90's rest), so neither is
+  // the value of its negation named: the unnamed application, as fSign's (alternatives
+  // t296-range-neg-unread, t296-range-total-some-unread). absFloat there likewise (fAbs's).
+  rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule fNeg(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fNeg(fMaybe(T)) => hTicket(T)
   // absFloat (1578, 1608): the number without its sign at a number not zero. At both zeros of every
   // format, kk:t143-float-special-operands's point abs-zero, which the registry decides (parameter
@@ -9601,7 +9664,13 @@ module KORE-NATIVE
   // writes, kore.k's own token as at fNeg. Alternative: the reading rest, the unnamed application
   // (t143-abs-infinity-rest-taken).
   rule [t143-abs-infinity-named]: fAbs(fInf(_, N, M)) => hInf(false, N, M)
-  rule fAbs(fSome(T)) => hTicket(T)
+  // At a past-range literal (KDFLOAT10; a8's ruling of 2026-11-28): absFloat is declared total
+  // (1608), so by kk:t296-total-silent-hook it has one value there; the literal names one datum no
+  // sentence names (t90's rest), so neither is the value of its magnitude named: the unnamed
+  // application, as fSign's, decided with no host read (alternatives t296-range-abs-unread,
+  // t296-range-total-some-unread). A tie keeps its ticket, as at fSign.
+  rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
+  rule fAbs(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fAbs(fMaybe(T)) => hTicket(T)
 
   // The comparisons (1631-1648; kk:t144-float-comparisons (1) to (3)): the relation between the two

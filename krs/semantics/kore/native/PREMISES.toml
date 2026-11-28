@@ -239,6 +239,24 @@ t143-abs-zero-keeps-zero-taken = ["defaults"]
 t143-neg-infinity-rest-taken = ["defaults"]
 t143-abs-infinity-rest-taken = ["defaults"]
 t144-infinity-token-one-value-unread = ["defaults"]
+# KDFLOAT8: signFloat at a token by t144's decided ends (t144-infinity-sign-rest-taken a reading,
+# t144-infinity-sign-unread a probe); a past-range literal one element with its match undecided (the
+# registry row float-literal-above-range's columns finite-outside-format and overflow-to-infinity
+# as readings; the -unread mutants probes).
+t144-infinity-sign-rest-taken = ["defaults"]
+t144-infinity-sign-unread = ["defaults"]
+t90-out-of-range-one-value-unread = ["defaults"]
+t90-out-of-range-finite-outside-format-taken = ["defaults"]
+t90-out-of-range-overflow-to-infinity-taken = ["defaults"]
+t90-out-of-range-match-unread = ["defaults"]
+# KDFLOAT9: signFloat, isNaN and --Float at a past-range literal, total hooks of one value by the
+# settled kk:t296-total-silent-hook, the unnamed application. All four are probes, no reading claimed.
+t296-range-sign-unread = ["hooks"]
+t296-range-isnan-unread = ["hooks"]
+t296-range-neg-unread = ["hooks"]
+# KDFLOAT10: absFloat there too (a8's ruling: declared total, domains.md:1608); a probe.
+t296-range-abs-unread = ["hooks"]
+t296-range-total-some-unread = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
