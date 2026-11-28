@@ -1,0 +1,20 @@
+# The end the native kore.k must give the control c327-floatslice-t142-int2float-inexact (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C327-FLOATSLICE-T142-INT2FLOAT-INEXACT"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"), N with hook{}("INT.Int"); i2f declared with
+hook{}("FLOAT.int2float"), a function and not total, at the sorts K's text declares Int2Float
+(domains.md:1661); constants go and c of one argument; the one-value axioms of go and of every
+c-term; the apart axiom; and the one rewrite axiom go => c(i2f(16777217, 24, 8)). No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+16777217 is 2^24 + 1, no datum of binary32 (24 bits of precision): its neighbours are 2^24 and
+2^24 + 2. kk:t142-float-inexact-rounding: neither Int2Float's sentence nor its declaration names a
+direction of rounding, and the section's naming of IEEE 754 states no value (readings down, up,
+rest; no registry row decides it). So kore.k answers the point's ticket, KK-WAVE0-S2-FLOAT-INEXACT,
+before any host call.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-FLOAT-INEXACT"

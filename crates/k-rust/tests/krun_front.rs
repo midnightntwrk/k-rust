@@ -7,12 +7,13 @@ use std::{collections::BTreeMap, sync::Arc};
 use k_rust::{
     builtin::embedded,
     definition::Definition,
+    k_rust_backend::open_point::ReadingMode,
     kast::{Sort, parser::parse_sort},
     kompile::{
         CompilationBackend, CompileOptions, ConfigurationAssembler, ConfigurationError,
-        ProgramGrammar, compile_loaded_definition,
+        KompiledStart, ProgramGrammar, compile_loaded_definition,
     },
-    kore::{ast::Pattern, printer::Printer},
+    kore::printer::Printer,
     krun::{
         KrunAssembler, KrunDefinition, KrunInputs, ProgramText, with_initial_term,
         with_initial_term_on,
@@ -138,8 +139,8 @@ fn tokens() -> Arc<Compiled> {
     COMPILED.get(|| Compiled::new(TOKENS, "TOKENS"))
 }
 
-fn print(pattern: &Pattern) -> String {
-    Printer::compact().print_pattern(pattern)
+fn print(start: &KompiledStart) -> String {
+    Printer::compact().print_pattern(&start.pattern)
 }
 
 fn pgm() -> Sort {
@@ -160,7 +161,7 @@ fn assembled_by_steps(
     variables: &[(&str, &str)],
     (io, program_uses_input): (bool, bool),
     buffered_input: &[u8],
-) -> Pattern {
+) -> KompiledStart {
     let mut assembler = ConfigurationAssembler::new(
         grammar,
         &compiled.main_module,
@@ -372,10 +373,15 @@ fn the_initial_term_is_the_same_on_a_reused_backend() {
         let fresh = with_initial_term(
             definition.internalize(&syntax).unwrap(),
             &initial,
+            ReadingMode::Default,
             |_, term| Ok(term),
         )
         .unwrap();
-        let reused = with_initial_term_on(&mut backend, &initial, |_, term| Ok(term)).unwrap();
+        let reused =
+            with_initial_term_on(&mut backend, &initial, ReadingMode::Default, |_, term| {
+                Ok(term)
+            })
+            .unwrap();
         assert_eq!(fresh, reused);
         assert!(!fresh.function_symbols.is_empty());
     }
@@ -557,7 +563,7 @@ mod cli {
         native::load_runnable_artifact,
     };
 
-    use super::{IMP, IMP_SHORT, IMP_SUM, STREAMS, pgm};
+    use super::{IMP, IMP_SHORT, IMP_SUM, ReadingMode, STREAMS, pgm};
 
     struct Case {
         program: &'static str,
@@ -688,6 +694,7 @@ mod cli {
         let fresh = with_initial_term(
             definition.internalize(&syntax).unwrap(),
             &initial,
+            ReadingMode::Default,
             |definition, term| {
                 let mut backend = Backend::from_internalized(definition, BackendOptions::DEFAULT)?;
                 run(&mut backend, term, depth)
@@ -695,8 +702,10 @@ mod cli {
         )
         .unwrap();
         let reused =
-            with_initial_term_on(reused, &initial, |backend, term| run(backend, term, depth))
-                .unwrap();
+            with_initial_term_on(reused, &initial, ReadingMode::Default, |backend, term| {
+                run(backend, term, depth)
+            })
+            .unwrap();
         (printed(&fresh), printed(&reused))
     }
 
@@ -789,4 +798,119 @@ mod cli {
             ],
         );
     }
+}
+
+/// The final configurations and readings of a depth-0 run of `pattern`, an internalized start,
+/// in reading mode `mode`: each leaf's term and readings, and the parameter of the open point it
+/// stopped at, before a step or in the simplification of its state.
+fn depth_zero(
+    definition: &k_rust::k_rust_backend::definition::BackendDefinition,
+    pattern: k_rust::k_rust_backend::rewrite::Pattern,
+    mode: ReadingMode,
+) -> Vec<(String, Vec<&'static str>, Option<&'static str>)> {
+    use k_rust::k_rust_backend::rewrite::{
+        ExecutionOptions, HaltReason, IndeterminateReason, execute,
+    };
+    use k_rust::k_rust_backend::simplify::SimplificationError;
+    execute(
+        definition,
+        pattern,
+        ExecutionOptions {
+            max_depth: 0,
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+    )
+    .leaves
+    .iter()
+    .map(|leaf| {
+        (
+            format!("{:?}", leaf.pattern.term),
+            leaf.readings()
+                .iter()
+                .map(|reading| reading.parameter)
+                .collect(),
+            match &leaf.halt_reason {
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                | HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
+                    Some(point.parameter)
+                }
+                _ => None,
+            },
+        )
+    })
+    .collect()
+}
+
+/// Route B (kk:t439-kompiled-start [ruling.kore] (4), (7)): krun's start of a definition with
+/// four configuration variables is the admitted constructor start, which evaluates to exactly
+/// the state the assembled `initGeneratedTopCell` application evaluates to, and holds no
+/// `KConfigVar` key: its strict depth-0 run stops nowhere and records nothing. The contrast is
+/// the application run as an ordinary pattern, whose evaluation compares the map's keys,
+/// hookless literals of `KConfigVar` (kk:t440-hookless-token-dv): a default-mode run records
+/// `hookless-token-literal`, and a strict run stops.
+#[test]
+fn the_admitted_start_is_the_evaluated_application_and_reads_no_key() {
+    let compiled = streams();
+    let definition = compiled.definition();
+    let grammar = definition.program_grammar().unwrap();
+    let start = assembled_by_steps(
+        &grammar,
+        &compiled,
+        "go 4",
+        &[("N", "3")],
+        (false, true),
+        b"",
+    );
+    let syntax = definition.parse_kore().unwrap();
+    let backend = definition.internalize(&syntax).unwrap();
+    let admitted = |mode| {
+        let backend = definition.internalize(&syntax).unwrap();
+        with_initial_term(backend, &start, mode, |backend, term| {
+            assert_eq!(
+                term.content_readings.len(),
+                1,
+                "the counter's content reading"
+            );
+            Ok(depth_zero(&backend, term.pattern, mode))
+        })
+        .unwrap()
+    };
+    let literals = k_rust::k_rust_backend::definition::RequestLiterals::new();
+    let application = |mode| {
+        let term = backend
+            .admit_unverified(&start.pattern, &[])
+            .for_execution(&literals)
+            .internalize_term()
+            .unwrap();
+        depth_zero(
+            &backend,
+            k_rust::k_rust_backend::rewrite::Pattern {
+                term,
+                constraints: Vec::new(),
+            },
+            mode,
+        )
+    };
+    let strict = admitted(ReadingMode::Strict);
+    let default = admitted(ReadingMode::Default);
+    assert_eq!(strict, default);
+    let [(state, readings, stopped)] = strict.as_slice() else {
+        panic!("{strict:#?}")
+    };
+    assert!(readings.is_empty() && stopped.is_none(), "{strict:#?}");
+    let evaluated = application(ReadingMode::Default);
+    let [(evaluated_state, evaluated_readings, _)] = evaluated.as_slice() else {
+        panic!("{evaluated:#?}")
+    };
+    assert_eq!(state, evaluated_state);
+    assert_eq!(evaluated_readings, &["hookless-token-literal"]);
+    let strict_application = application(ReadingMode::Strict);
+    assert!(
+        !strict_application.is_empty()
+            && strict_application.iter().all(|(_, readings, stopped)| {
+                readings.is_empty() && *stopped == Some("hookless-token-literal")
+            }),
+        "{strict_application:#?}"
+    );
 }

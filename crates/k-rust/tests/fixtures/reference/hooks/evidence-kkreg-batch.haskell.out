@@ -1,0 +1,75 @@
+# 01-03 kompile req-or (exit 0)
+# 01 go(1) (exit 0)
+<k>
+  done ~> .K
+</k>
+# 02 go(-10) (exit 0)
+<k>
+  done ~> .K
+</k>
+# 03 go(0) (exit 0)
+<k>
+  go ( 0 ) ~> .K
+</k>
+# 04-06 kompile predicate (exit 0)
+# 04 gt(0) (exit 0)
+  <k>
+    done ~> .K
+  </k>
+#And
+  {
+    true
+  #Equals
+    #Top
+  }
+# 04 --search-final gt(0) (exit 0)
+  {
+    Result:GeneratedTopCell
+  #Equals
+    <k>
+      done ~> .K
+    </k>
+  }
+#And
+  {
+    true
+  #Equals
+    #Top
+  }
+# 05 gc(0) (exit 0)
+<k>
+  other ~> .K
+</k>
+# 06 gc(1) (exit 0)
+  <k>
+    done ~> .K
+  </k>
+#And
+  {
+    true
+  #Equals
+    #Top
+  }
+# 06 --search-final gc(1) (exit 0)
+  {
+    Result:GeneratedTopCell
+  #Equals
+    <k>
+      done ~> .K
+    </k>
+  }
+#And
+  {
+    true
+  #Equals
+    #Top
+  }
+# 07-08 kompile overload (exit 0)
+# 07 run(3) (exit 0)
+<k>
+  done ( 1 ) ~> .K
+</k>
+# 08 run(4) (exit 0)
+<k>
+  done ( 1 ) ~> .K
+</k>

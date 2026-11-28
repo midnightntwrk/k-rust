@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c306-bytesslice-t450-memset-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
+#   G with BE and Us declared with the symbol attributes of K's BE and Unsigned; i2b, b2i and mset
+#   declared with the hooks BYTES.int2bytes, bytes2int and memset at the sorts K's text states them at,
+#   mset function{}() and no total{}(); the one-value axioms of go, every c-term, BE and Us; go and c
+#   apart; and the one rewrite axiom go => c(b2i(mset(i2b(2, 0, BE), 0, 1, 200), BE, Us)). The run starts
+#   at go.
+#   The value. dest is two zero bytes (kk:t180-int2bytes-length (2)); the run of one byte at 0 is inside
+#   dest, but v = 200 is outside -128..127, where "throw an exception" states nothing and the
+#   description names Int2Bytes(1, 200, _), the byte 0xc8 (domains.md:2158-2164). That is
+#   kk:t450-memset-value-range's point. The registry decides it, parameter memset-value-range, default
+#   letter, no value (kcore/open-points.toml), which kore.k computes in every run (rule
+#   t450-memset-value-letter). So mset(..) has no value, nor has b2i of it or c of that, and the step at
+#   go has no successor (t03's decided default applied-blocks): the end is {}.
+#   What this control tells. Under t450's description the byte is 0xc8 and the end is {c(51200)}, the
+#   host's BYTES.memset inside its domain, which kore.k does not apply on its host krust, so
+#   t450-description-taken answers KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-MEMSET there; under rest the run is not run to one
+#   end (t450-rest-taken answers KK-WAVE0-S2-MEMSET-VALUE). Either differs from {}.
+
+[inputs]
+DEF = { "$file" = "c306-bytesslice-t450-memset-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C306-BYTESSLICE-T450-MEMSET-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

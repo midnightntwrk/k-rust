@@ -67,6 +67,26 @@ const UNDEFINED_ENDS_CHANGE: &str = concat!(
     "of this build; run the campaign again for a witness of this build)",
 );
 
+/// Why a version-16 report is not replayed (hookless literals): appended to its refusal. That
+/// version decided a step resting on what a domain value of a sort with no hook denotes at
+/// `distinct-elements`, where a strict run now stops there (`halt-open-point`).
+const HOOKLESS_CHANGE: &str = concat!(
+    " (since version 17 a strict run stops at a step resting on what a domain value of a sort ",
+    "with no hook denotes (`hookless-token-literal`), where version 16 decided it at ",
+    "`distinct-elements`; so a witness of version 16 need not be one of this build; run the ",
+    "campaign again for a witness of this build)",
+);
+
+/// Why a version-17 report is not replayed (decided readings): appended to its refusal. That
+/// version's runs were strict, stopping at every step resting on a parameter of `KCore`'s
+/// registry, where a run now takes a decided parameter's reading and records it.
+const DECIDED_READINGS_CHANGE: &str = concat!(
+    " (since version 18 a campaign's run takes the default or policy reading of a decided ",
+    "parameter where version 17's strict run stopped (`halt-open-point`), and the report lists ",
+    "the readings its cases took; so a witness of version 17 need not be one of this build; run ",
+    "the campaign again for a witness of this build)",
+);
+
 /// What a change of `identity.fuzz-revision` means (FZ-REPLAY-WHOLE fix round), appended to its
 /// mismatch: the revision digests the sources byte for byte.
 const FUZZ_REVISION_MISMATCH: &str = concat!(
@@ -162,6 +182,8 @@ impl WitnessFile {
                     (true, ..9) => MODALITY_CHANGE,
                     (true, 9) => SOURCE_NAMES_CHANGE,
                     (true, 10..=15) => UNDEFINED_ENDS_CHANGE,
+                    (true, 16) => HOOKLESS_CHANGE,
+                    (true, 17) => DECIDED_READINGS_CHANGE,
                     _ => "",
                 }
             ));
@@ -561,7 +583,7 @@ pub fn replay(
 ///
 /// Every other field of the report depends on the whole campaign (its cases, their order, the
 /// budget), which a replay of the recorded cases does not repeat, so it is not certified: the
-/// totals, the statement, the warnings the cases added, `incidental`, `client-refusals`,
+/// totals, `readings`, the statement, the warnings the cases added, `incidental`, `client-refusals`,
 /// `engine-defects`, `crashes-omitted`, and the outcome beyond its witness cases and crashes.
 /// The report is destructured, so that a new field must be decided here.
 fn static_differences(
@@ -583,6 +605,8 @@ fn static_differences(
         warnings,
         load_records,
         // Facts of the whole campaign, which a replay of its recorded cases does not repeat.
+        // The readings are those of every counted case's runs.
+        readings: _,
         totals: _,
         incidental: _,
         crashes_omitted: _,

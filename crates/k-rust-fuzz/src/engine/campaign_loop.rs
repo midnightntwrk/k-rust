@@ -2222,6 +2222,8 @@ struct State {
     best: Option<(Score, u64)>,
     cuts: Cuts,
     load_records: BTreeSet<LoadRecord>,
+    /// The readings the counted cases' runs took ([`FuzzReport::readings`]).
+    readings: BTreeSet<k_rust::backend::ReadingOutput>,
     warnings: Vec<String>,
     defects: Vec<EngineDefect>,
     abort: Option<AbortInfo>,
@@ -2265,6 +2267,7 @@ impl State {
             best: None,
             cuts: Cuts::default(),
             load_records: BTreeSet::new(),
+            readings: BTreeSet::new(),
             warnings: Vec::new(),
             defects: Vec::new(),
             abort: None,
@@ -2686,6 +2689,7 @@ impl State {
             return;
         }
         self.load_records.extend(run.load_records.iter().cloned());
+        self.readings.extend(run.readings.iter().cloned());
         if run.blocked {
             self.totals.target_blocked += 1;
         }
@@ -2812,6 +2816,7 @@ impl State {
             outcome,
             totals,
             load_records: self.load_records.into_iter().collect(),
+            readings: self.readings.into_iter().collect(),
             normal_end: settings.normal_end,
             incidental: self.incidental,
             crashes: CrashFindings(self.crashes),

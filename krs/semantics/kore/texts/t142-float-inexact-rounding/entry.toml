@@ -11,6 +11,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["FLOAT.int2float", "FLOAT.round"]
 reason = '''
 What is stated, under every reading. Int2Float converts an integer to a floating-point number with the specified precision and exponent range (domains.md:1653-1654); roundFloat rounds a float to a specified precision and exponent range (1579-1582). Neither sentence names a direction of rounding, and neither declaration says more (1609, 1661). Where the integer is a nonzero datum of the format, the sentence gives that datum (a zero is kk:t143-float-special-operands's question); the readings below are about the other integers. 5 is no datum of p2x3: with two bits of precision the data near it are 4 and 6, and it lies halfway.
 The section's generic naming of IEEE 754 states no value (kk:t140-float-ieee-references, settled), so the standard's rounding is not brought in. The literal sentence's 'nearest possible value' (1481-1483) is about literals and names no tie rule either.
@@ -46,15 +47,28 @@ name = "down"
 statement = "An inexact conversion gives the neighbouring datum of smaller magnitude."
 answer = "Int2Float(5, 2, 3) is 4 in p2x3."
 consequence = "Every inexact conversion is truncated towards zero; a tie gives the lower datum."
+value = "some"
 
 [[reading]]
 name = "up"
 statement = "An inexact conversion gives the neighbouring datum of larger magnitude."
 answer = "Int2Float(5, 2, 3) is 6 in p2x3."
 consequence = "Every inexact conversion is rounded away from zero; a tie gives the upper datum."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: in each interpretation Int2Float(5, 2, 3) is some Float, or has no value, and the text holds of it only what holds under every choice."
 answer = "Int2Float(5, 2, 3) is what each interpretation gives: 4, 6, another float, or none (Int2Float is not total); the text names no value."
 consequence = "A consumer may compute Int2Float only where the integer is a datum of the format; elsewhere a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[[note]]
+implementation = "llvm"
+text = "K 7.1.337's runtime rounds to nearest, ties to even (MPFR_RNDN): hook_FLOAT_int2float sets the result with mpfr_set_z(..., MPFR_RNDN) and hook_FLOAT_round with mpfr_set(..., MPFR_RNDN), and mpfr_leave then applies mpfr_check_range and mpfr_subnormalize with MPFR_RNDN (llvm-backend runtime/arithmetic/float.cpp:47-49, 87-103, 115-131). So Int2Float(5, 2, 3) is 4 there, the even of the tie 4 and 6 (KCore's report, 2026-11-28; no measurement of it is recorded in this entry). This is an implementation's behaviour, not a reading: no K sentence names a rounding direction for Int2Float or roundFloat (the reason), so nearest-even is no [[reading]] here (a8, 2026-11-28); the alternative belongs to the registry, as a departure row with its implementation column, and to a kore.k mutant. Related, and no reading either: the smt-hook attributes of *Float, /Float, %Float, +Float and -Float name roundNearestTiesToEven (domains.md:1565-1570), but an smt-hook states no value (kk:t140-float-ieee-references (6)), and none stands at Int2Float or roundFloat."
+
+[default]
+parameter = "float-inexact-conversion"
+reading = "nearest-even"
+decided_by = "KCore"
+reason = '''The text names no direction of rounding and no value at an inexact point (domains.md:1579-1582, 1653-1654; kk:t142-float-inexact-rounding, "Where the readings part"), so its column is rest. LLVM rounds to nearest with ties to even, measured at four instances (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:41, 45, 49, 53) [measured]: Int2Float(5, 2, 3) is 4 in p2x3; in p3x5, Int2Float(22, 3, 5) is 24, Int2Float(21, 3, 5) is 20 and roundFloat(18.0, 3, 5) is 16. The tie at 22 going up to 24 rules out down. The tie at 5 going to 4 and the non-tie at 21 going to 20 rule out up. 18.0 going to 16 rules out ties away from zero. This agrees with the source, MPFR_RNDN at both hooks (llvm-backend runtime/arithmetic/float.cpp:100, 128) [source]. The Haskell backend has no FLOAT evaluator and is unmeasured. The text and the evaluating backend disagree: the text leaves the value to each interpretation, and LLVM gives one. The orchestrator ruled (a8, 2026-11-28) that this is a departure row decided on LLVM's nearest-even, an alternative only an implementation shows, which the catalogue holds as a [[note]]. The text's rest is the departing column's mutant. down and up, which no sentence and no implementation shows, are probe mutants. A default names a hypothesis; it discharges nothing.'''

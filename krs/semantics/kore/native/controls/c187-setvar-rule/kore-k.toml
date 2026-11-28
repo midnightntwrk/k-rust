@@ -8,18 +8,17 @@
 #   variable @X free, and no priority attribute. The start is a.
 #   The point. A rewrite axiom with a free set variable is kk:t411-rewrite-free-set-variable's form.
 #   KCore's registry decides its point (parameter rewrite-free-set-variable, default model-condition;
-#   KDROWS3, k-rust-a8's ruling (A): the no-hypothesis run is the decision), so the end is no open
-#   set: under model-condition r is a rule of the step at some valuation of @X, a set of elements of
-#   SortS, and the step from a's element is the one that valuation's instance of r gives. The end the
-#   default gives is therefore a definite one, not open("kk:t411-rewrite-free-set-variable"), which
-#   kore.k answered before.
-#   What kore.k computes. Its rule sides are read with element variables only (allFormed and ctorTerm
-#   admit an element variable or a constructor term; the matcher binds element variables), and no
-#   rule of it takes a valuation of a set variable, so the step model-condition gives is not formed.
-#   That is a construct kore.k does not read yet, not a ruled refusal, so the answer is the construct
-#   ticket, unsupported("KK-SETVAR") (prepareAt, anySetVar; native/TICKETS.toml), which waits on
-#   SETVARSLICE. The ticket comes before every point of the numbers at the sort and before the forms
-#   gate: no number of r changes whether a set variable can be matched.
+#   KDROWS3, k-rust-a8's ruling (A): the no-hypothesis run is the decision): r is a rule of the step,
+#   and a step is an instance of r at some valuation of its variables, @X included.
+#   The step. @X ranges over the sets of elements of SortS. At @X = V, r's left side denotes a's
+#   element met with V, and r states that each element of it has a successor in b's set. At V = {a's
+#   element} that is a's element, so a has a successor, and every successor is in b's set, which is one
+#   element at every valuation: a's successors are exactly b. The union of the left side's sets over
+#   every V is a's set, so r is the rule a => b at 50 (kk:t02-step-successors [ruling.kore] (1)).
+#   b is final (kk:t06-final-configuration): r's left side holds no element of b's set at any
+#   valuation, a and b being stated apart.
+#   The end: {Lblb{}()}. Before SETVARSLICE kore.k answered the construct ticket KK-SETVAR here (it read
+#   element variables only); the mutation t411-outside-step-taken, r no rule of the step, ends {a}.
 
 [inputs]
 DEF = { "$file" = "c187-setvar-rule.kore" }
@@ -28,4 +27,4 @@ MODULE = "C187-SETVAR-RULE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-SETVAR\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

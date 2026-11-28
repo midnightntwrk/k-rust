@@ -27,9 +27,11 @@
 //! successor. The closure, by which a state steps only by a rule whose restricted left side holds
 //! it, then gives it no successor at all, unless a rule of a larger priority number is tried
 //! there. Whether one is, is the parameter `rule-blocks-with-undefined-result`; the campaign's
-//! runs are strict (`exec`'s request), so a step whose successors depend on it halts at that
-//! open point (`halt-open-point`, unjudged, as before) and is no undefined step. An undefined
-//! step the backend reports therefore has no successor under every reading: rewriting goes no
+//! runs take its decided reading `applied-blocks` (`exec`'s request) and record it (the report's
+//! `readings`), under which the undefined result blocks the rules of larger numbers, so the step
+//! is an undefined step under that reading (a strict run, a utility check, halts there at
+//! `halt-open-point`). An undefined step the backend reports with no reading has no successor
+//! under every reading, and one resting on `applied-blocks` none under it: rewriting goes no
 //! further there, and the path ends at that configuration as it ends at a final configuration
 //! (`kk:t06-final-configuration`), a `stuck` one. This changes what a differential verdict
 //! means, by design (ruling of 2026-11-26): before it, an
@@ -955,6 +957,7 @@ mod tests {
     fn result(leaves: Vec<LeafReport>) -> CaseResult {
         CaseResult {
             leaves,
+            readings: Vec::new(),
             work: 10,
             coverage: None,
             stack_stops: 0,

@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c401-setvar-lhs-near-miss.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
+#   element, no two sharing one; one rewrite axiom r = \and(c, @X) => b, the set variable @X free in
+#   its left side alone, with no priority attribute. The start is a. The near miss of
+#   c187-setvar-rule: the left side's other conjunct is not the start.
+#   The point. r is of kk:t411-rewrite-free-set-variable's form, and KCore's registry decides it
+#   (parameter rewrite-free-set-variable, default model-condition; KDROWS3, k-rust-a8's ruling (A)): r
+#   is a rule of the step, a step an instance of it at some valuation, @X included.
+#   The step. r's left side at @X = V is c's element met with V, never more than c's set, whatever V
+#   holds: no valuation's left side holds a's element, a and c being stated apart. So a has no step,
+#   and a is final (kk:t06-final-configuration).
+#   The end: {Lbla{}()}. A reading that let the set variable widen the left side (the conjunction read
+#   as its set variable alone, which at the whole carrier holds every element) would step a to b and
+#   end {b}.
+
+[inputs]
+DEF = { "$file" = "c401-setvar-lhs-near-miss.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C401-SETVAR-LHS-NEAR-MISS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
