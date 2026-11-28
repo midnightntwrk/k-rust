@@ -780,8 +780,8 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         Predicate::Equals(left, right)
             if (left.attributes().constructor_like
                 && right.attributes().constructor_like
-                && !left.holds_hookless_literal()
-                && !right.holds_hookless_literal()
+                && !left.holds_reading_pair_value()
+                && !right.holds_reading_pair_value()
                 && left.constructor_like_terms_separate(right))
                 || left.structurally_distinct_after_normalization(right) =>
         {

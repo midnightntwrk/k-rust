@@ -889,6 +889,184 @@ impl HeadClash {
     }
 }
 
+/// The pair-level route of two domain values of different texts whose separation rests on a
+/// reading: every site that would separate two domain values by their texts (apartness, `==K`,
+/// the matcher, the unifier, the rule index) asks [`Self::of_domain_values`] first and, for a
+/// pair it names, decides only through [`Self::separates`], after every pair that decides in
+/// every reading had its chance.
+///
+/// The variants are ordered by the preference of a search that met several: a pair that a
+/// reading may separate comes before one that no reading separates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum ReadingPair {
+    /// Two hookless literals ([`Term::holds_hookless_literal`]): they share no element under
+    /// sentence (a) of kk:t440-hookless-token-dv, read through `crate::hookless`.
+    HooklessTexts,
+    /// The two zero tokens of one Float format (`float_class::FloatPair::ZeroSigns`): two
+    /// values under `written-sign`, the default of `float-zero-literal-sign`
+    /// (kk:t290-float-literal-neg-zero), and possibly one zero under its `rest`.
+    FloatZeroSigns,
+    /// A Float pair with an above-range side (`float_class::FloatPair::AboveRange`): such a
+    /// literal names no value under `rest`, the decided reading of `float-literal-above-range`
+    /// (kk:t90-float-literal-forms, `out-of-range-literal`), so no reading separates the pair.
+    FloatAboveRange,
+}
+
+/// The routes of [`ReadingPair`] an answer rests on together: it holds where the work takes
+/// the reading of each ([`Self::read_all`]), and in every reading where there is none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) struct ReadingPairs(u8);
+
+impl ReadingPairs {
+    /// The answer resting on `pair` alone.
+    #[must_use]
+    pub(crate) fn of(pair: ReadingPair) -> Self {
+        Self(1 << pair as u8)
+    }
+
+    /// The answer resting on these and on `other`'s.
+    #[must_use]
+    pub(crate) fn with(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// Whether the answer rests on no reading.
+    #[must_use]
+    pub(crate) fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// Whether no above-range pair is among them, which no reading separates.
+    #[must_use]
+    pub(crate) fn without_above_range(self) -> bool {
+        self.0 & Self::of(ReadingPair::FloatAboveRange).0 == 0
+    }
+
+    /// Whether the work takes the reading of every route the answer rests on, asked in
+    /// [`ReadingPair`]'s order and no further than the first it does not take.
+    pub(crate) fn read_all(self) -> bool {
+        [
+            ReadingPair::HooklessTexts,
+            ReadingPair::FloatZeroSigns,
+            ReadingPair::FloatAboveRange,
+        ]
+        .into_iter()
+        .filter(|pair| self.0 & Self::of(*pair).0 != 0)
+        .all(|pair| pair.separates().is_some())
+    }
+}
+
+std::thread_local! {
+    /// How many times work on this thread took no reading of a [`ReadingPair`] where it asked
+    /// ([`ReadingPair::separates`] gave `None`), and the last pair's point.
+    static UNREAD_PAIR: std::cell::Cell<(u64, Option<crate::open_point::OpenPoint>)> =
+        const { std::cell::Cell::new((0, None)) };
+}
+
+/// A mark of the unread pair answers on this thread so far ([`unread_pair_since`]).
+pub(crate) fn unread_pair_mark() -> u64 {
+    UNREAD_PAIR.get().0
+}
+
+/// The point of the last pair whose reading work on this thread did not take since `mark`
+/// ([`unread_pair_mark`]), `None` where it took every one it asked: what it left undecided may
+/// then be decided by a reading of that point.
+pub(crate) fn unread_pair_since(mark: u64) -> Option<crate::open_point::OpenPoint> {
+    let (count, point) = UNREAD_PAIR.get();
+    (count != mark).then_some(point).flatten()
+}
+
+/// Evidence that the work took the reading separating a [`ReadingPair`]: minted only by
+/// [`ReadingPair::separates`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PairRead(());
+
+impl ReadingPair {
+    /// The route of two domain values whose texts differ, `None` where they are separated in
+    /// every reading of one sort (or are not two domain values of different texts). Sorts are
+    /// the caller's: two values of sorts that no instance makes one are apart whatever this
+    /// says.
+    #[must_use]
+    pub(crate) fn of_domain_values(left: &Term, right: &Term) -> Option<Self> {
+        let (
+            TermKind::DomainValue {
+                value: left_value, ..
+            },
+            TermKind::DomainValue {
+                value: right_value, ..
+            },
+        ) = (left.kind(), right.kind())
+        else {
+            return None;
+        };
+        if left_value == right_value {
+            return None;
+        }
+        if left.holds_hookless_literal() || right.holds_hookless_literal() {
+            return Some(Self::HooklessTexts);
+        }
+        if !left.holds_reading_float() && !right.holds_reading_float() {
+            return None;
+        }
+        let (Ok(left_text), Ok(right_text)) = (left_value.as_utf8(), right_value.as_utf8()) else {
+            return None;
+        };
+        match super::float_class::FloatPair::of_canonical(left_text, right_text) {
+            super::float_class::FloatPair::Apart => None,
+            super::float_class::FloatPair::ZeroSigns => Some(Self::FloatZeroSigns),
+            super::float_class::FloatPair::AboveRange => Some(Self::FloatAboveRange),
+        }
+    }
+
+    /// The open point the pair's separation reads.
+    #[must_use]
+    pub(crate) fn point(self) -> crate::open_point::OpenPoint {
+        use crate::open_point::OpenPoint;
+        match self {
+            Self::HooklessTexts => OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            Self::FloatZeroSigns => OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+            Self::FloatAboveRange => OpenPoint::FLOAT_LITERAL_ABOVE_RANGE,
+        }
+    }
+
+    /// The evidence that the work takes the reading separating the pair, `None` where it takes
+    /// none, which leaves the pair undecided. The point is answered as `crate::open_point::answer`
+    /// says: a default-mode run takes the registry's choice and records it, a strict run stops
+    /// (the `open(<parameter>)` halt), and work no run answers with withholds.
+    ///
+    /// - Hookless literals: `distinct-elements` separates them (`crate::hookless::decides`).
+    /// - Two zero tokens: `written-sign` names two zeros, so they are apart where it is taken.
+    /// - An above-range side: `rest`, the only reading, names no value for it, so the pair is
+    ///   undecided in every mode. A default run records `rest`, the reason its answer is
+    ///   withheld, as the open-point route records a `rest` whose application it leaves
+    ///   unevaluated; a strict run stops there.
+    pub(crate) fn separates(self) -> Option<PairRead> {
+        let read = self.read();
+        if read.is_none() {
+            UNREAD_PAIR.set((UNREAD_PAIR.get().0.wrapping_add(1), Some(self.point())));
+        }
+        read
+    }
+
+    /// [`Self::separates`] before it notes an unread answer.
+    fn read(self) -> Option<PairRead> {
+        use crate::open_point::{self, Answer, ParameterReading, REST, WRITTEN_SIGN};
+        match self {
+            Self::HooklessTexts => crate::hookless::decides().map(|_| PairRead(())),
+            Self::FloatZeroSigns => {
+                let point = self.point();
+                (open_point::answer(point, &[ParameterReading::of(point, WRITTEN_SIGN)])
+                    == Answer::Read)
+                    .then_some(PairRead(()))
+            }
+            Self::FloatAboveRange => {
+                let _ = open_point::answer_readings(self.point(), &[Some(REST)]);
+                None
+            }
+        }
+    }
+}
+
 /// Witness that no value of one term is a value of the other, on every valuation: their denotations are disjoint.
 /// Zero-sized; minted only here, from the facts that separate two roots.
 /// It says nothing about definedness: two apart terms are \equals exactly where both are \bottom ([`Apart::equality`]).
@@ -921,29 +1099,23 @@ impl Apart {
                 },
             ) => (sort_relation(left_sort, right_sort) == SortRelation::Distinct
                 || (left_value != right_value
-                    && !left.term.holds_hookless_literal()
-                    && !right.term.holds_hookless_literal()))
+                    && ReadingPair::of_domain_values(left.term, right.term).is_none()))
             .then_some(Self(())),
             _ => None,
         }
     }
 
-    /// Whether two domain values (`RootComparison::DomainValues`) that [`Self::of_domain_values`]
-    /// leaves undecided are hookless literals of different texts: apart under the readings of
-    /// kk:t440-hookless-token-dv that state its sentence (a), and not otherwise.
+    /// The route of two domain values (`RootComparison::DomainValues`) that
+    /// [`Self::of_domain_values`] leaves undecided, where their separation rests on a reading
+    /// ([`ReadingPair`]).
     #[must_use]
-    pub(crate) fn hookless_pair(left: Fixed<'_>, right: Fixed<'_>) -> bool {
-        matches!((left.term.kind(), right.term.kind()),
-            (TermKind::DomainValue { value: left_value, .. },
-             TermKind::DomainValue { value: right_value, .. })
-            if left_value != right_value
-                && (left.term.holds_hookless_literal() || right.term.holds_hookless_literal()))
+    pub(crate) fn reading_pair(left: Fixed<'_>, right: Fixed<'_>) -> Option<ReadingPair> {
+        ReadingPair::of_domain_values(left.term, right.term)
     }
 
-    /// Two hookless literals of different texts, where the work took the reading
-    /// `distinct-elements` of kk:t440-hookless-token-dv, whose sentence (a) states that they share
-    /// no element (`crate::hookless::decides`).
-    pub(crate) fn of_hookless_literals(_read: crate::hookless::Read) -> Self {
+    /// Two domain values of different texts whose separation rests on a reading the work took
+    /// ([`ReadingPair::separates`]).
+    pub(crate) fn of_reading_pair(_read: PairRead) -> Self {
         Self(())
     }
 

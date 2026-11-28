@@ -3485,8 +3485,13 @@ fn cell_index(definition: &BackendDefinition, term: &Term, side: KeySide) -> Cel
             }
         }
         // A hookless literal's text keys nothing: two different texts are apart only under a
-        // reading the index does not take (`CellIndex::HooklessValue`).
-        TermKind::DomainValue { .. } if term.holds_hookless_literal() => CellIndex::HooklessValue,
+        // reading the index does not take (`CellIndex::HooklessValue`). Nor does a Float value
+        // whose separation from another rests on a reading (`head::ReadingPair`: a zero token,
+        // an above-range literal), which takes the same key: a value key covers it and it
+        // covers every value key, so the index drops no rule at such a pair.
+        TermKind::DomainValue { .. } if term.holds_reading_pair_value() => {
+            CellIndex::HooklessValue
+        }
         TermKind::DomainValue { value, .. } => CellIndex::Value(value.clone()),
         TermKind::Map { .. } => CellIndex::Map,
         TermKind::List { .. } => CellIndex::List,

@@ -294,12 +294,14 @@ impl Unifier<'_> {
                 if left_sort == right_sort && left_value == right_value {
                     Ok(())
                 } else if left_sort == right_sort
-                    && (left.holds_hookless_literal() || right.holds_hookless_literal())
+                    && crate::term::head::ReadingPair::of_domain_values(&left, &right).is_some()
                 {
-                    // Two hookless literals of different texts share no element only under
-                    // sentence (a) of kk:t440-hookless-token-dv: the equation is kept, and the
-                    // predicate layer that decides it reads the point there
-                    // (`definedness::terms_apart`).
+                    // Two values of different texts whose separation rests on a reading
+                    // (`head::ReadingPair`): hookless literals share no element only under
+                    // sentence (a) of kk:t440-hookless-token-dv, the two zero tokens of a Float
+                    // format are two zeros only under `written-sign`, and no reading separates a
+                    // pair with an above-range side. The equation is kept, and the predicate
+                    // layer that decides it reads the point there (`definedness::terms_apart`).
                     self.equations.push((left, right));
                     Ok(())
                 } else {

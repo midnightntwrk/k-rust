@@ -100,7 +100,8 @@ use crate::{
         TermKind, Variable,
         head::{
             Fixed, FixedRoot, Head, HeadClash, NormalEvidence, NormalForms, Open, PatternReading,
-            RecordedPatterns, ReleasedRoots, RigidCycle, RootComparison, Shape, classify_pattern,
+            ReadingPair, RecordedPatterns, ReleasedRoots, RigidCycle, RootComparison, Shape,
+            classify_pattern,
             classify_value, compare_roots, rigid_occurrence,
         },
     },
@@ -282,6 +283,11 @@ pub enum UndecidedReason {
     /// (a)), or it binds a variable twice to one term holding such a literal (at most one
     /// element), and the scope stopped there or withholds the point (`crate::hookless`).
     HooklessLiteral,
+    /// The match fails only at two Float values whose separation rests on the reading of this
+    /// point (`head::ReadingPair`: two zero tokens of one format, or an above-range side), and
+    /// the work took none: the scope stopped there or withholds the point, or no reading
+    /// separates the pair.
+    ReadingPair(crate::open_point::OpenPoint),
     /// The match needs a fact of a symbol that no sentence of the definition states: the named
     /// silence [`Silence::UNSTATED_SYMBOL_FACT`] ([`MissingFact::silence`]). The theory decides
     /// neither the fact nor its negation, so the match is neither established nor refuted.
@@ -1538,6 +1544,11 @@ struct Matcher<'a> {
     /// past it, as a refutation of another pair refutes the problem in every reading
     /// ([`crate::hookless`]).
     hookless_clash: Option<FailReason>,
+    /// The first pair the matcher refuted only at two Float values whose separation rests on a
+    /// reading (`head::ReadingPair`: the two zero tokens of a format, or an above-range side),
+    /// with its route; one a reading may separate is kept over one none does. Matching goes on
+    /// past it, as past `hookless_clash`.
+    float_clash: Option<(FailReason, ReadingPair)>,
     /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
     /// name one element only where the literal denotes at most one.
     hookless_shared: bool,
@@ -1687,6 +1698,7 @@ impl<'a> Matcher<'a> {
             indeterminate: Vec::new(),
             undecided: None,
             hookless_clash: None,
+            float_clash: None,
             hookless_shared: false,
             tentative_arguments: false,
             instance_arm: false,
@@ -1780,6 +1792,20 @@ impl<'a> Matcher<'a> {
                 Some(_) => (MatchResult::Failed(reason), Bindings::Forced),
                 None => (
                     MatchResult::Undecided(UndecidedReason::HooklessLiteral),
+                    Bindings::Forced,
+                ),
+            };
+        }
+        // The same of a refutation only at Float values whose separation rests on a reading
+        // ([`ReadingPair::separates`]).
+        if let Some((reason, pair)) = self.float_clash.take() {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return match pair.separates() {
+                Some(_) => (MatchResult::Failed(reason), Bindings::Forced),
+                None => (
+                    MatchResult::Undecided(UndecidedReason::ReadingPair(pair.point())),
                     Bindings::Forced,
                 ),
             };
@@ -1987,16 +2013,28 @@ impl<'a> Matcher<'a> {
                 },
             ) => {
                 if pattern_value != subject_value {
-                    // Hookless literals of different texts are apart only under sentence (a)
-                    // of kk:t440-hookless-token-dv, unless their sorts already are.
-                    if (pattern.holds_hookless_literal() || subject.holds_hookless_literal())
-                        && sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
-                    {
-                        self.hookless_clash
-                            .get_or_insert(FailReason::DifferentValues(pattern, subject));
-                        Ok(())
-                    } else {
-                        Err(FailReason::DifferentValues(pattern, subject))
+                    // Values whose separation rests on a reading (`head::ReadingPair`) are
+                    // apart only under it, unless their sorts already are: hookless literals
+                    // of different texts under sentence (a) of kk:t440-hookless-token-dv, the
+                    // two zero tokens of a Float format under `written-sign`, and a pair with
+                    // an above-range Float side under none.
+                    let route = ReadingPair::of_domain_values(&pattern, &subject).filter(|_| {
+                        sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
+                    });
+                    match route {
+                        Some(ReadingPair::HooklessTexts) => {
+                            self.hookless_clash
+                                .get_or_insert(FailReason::DifferentValues(pattern, subject));
+                            Ok(())
+                        }
+                        Some(pair) => {
+                            if self.float_clash.as_ref().is_none_or(|(_, met)| pair < *met) {
+                                self.float_clash =
+                                    Some((FailReason::DifferentValues(pattern, subject), pair));
+                            }
+                            Ok(())
+                        }
+                        None => Err(FailReason::DifferentValues(pattern, subject)),
                     }
                 } else {
                     match sort_relation(pattern_sort, subject_sort) {
@@ -3514,6 +3552,15 @@ impl<'a> Matcher<'a> {
                     self.hookless_clash
                         .get_or_insert(FailReason::VariableConflict(variable, old, term));
                     return Ok(());
+                }
+                // Two bindings that differ, where they differ in every reading, only at Float
+                // values whose separation rests on a reading: the predicate layer decides
+                // their equation through the pair-level route (`definedness::terms_apart`).
+                if (old.holds_reading_float() || term.holds_reading_float())
+                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), &old, &term)
+                        .is_none()
+                {
+                    return self.defer(old, term);
                 }
                 return Err(FailReason::VariableConflict(variable, old, term));
             }

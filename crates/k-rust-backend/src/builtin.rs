@@ -55,7 +55,10 @@ use crate::{
     term::{
         DomainKind, Items, Sort, Term, TermKind, Variable,
         domain::BuiltDomainValues,
-        head::{Fixed, FixedRoot, Head, NoEvidence, RootComparison, classify_value, compare_roots},
+        head::{
+            Fixed, FixedRoot, Head, NoEvidence, ReadingPair, ReadingPairs, RootComparison,
+            classify_value, compare_roots,
+        },
         names::{HookName, HookNamespace},
     },
     transition::ExecutionEvaluationContext,
@@ -1279,6 +1282,7 @@ fn evaluate_with_context(
         return Ok(BuiltinResult::NotApplicable);
     };
     let unread = crate::hookless::unread_mark();
+    let unread_pair = crate::term::head::unread_pair_mark();
     let stops = crate::open_point::stops();
     let outcome = evaluate_composed(
         hook,
@@ -1311,12 +1315,20 @@ fn evaluate_with_context(
         }),
         stop => stop,
     })?;
+    // The point of a value whose separation from another rests on a reading, left unread
+    // since the evaluation began: a hookless literal's at any site (`crate::hookless`), or
+    // that of a pair the pair-level route asked (`head::ReadingPair`).
+    let unread_point = if crate::hookless::unread_since(unread) {
+        Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
+    } else {
+        crate::term::head::unread_pair_since(unread_pair)
+    };
     Ok(match outcome {
-        // An evaluator that reduced nothing because its result rests on what a hookless
-        // literal denotes, and took no reading of it (`crate::hookless`), did not leave the
-        // application unreduced for want of an evaluation: a strict run stops there, and work
-        // that withholds the point leaves the value open, as the text does.
-        BuiltinResult::NotApplicable if crate::hookless::unread_since(unread) => {
+        // An evaluator that reduced nothing because its result rests on what such a value
+        // denotes, and took no reading of it, did not leave the application unreduced for want
+        // of an evaluation: a strict run stops there, and work that withholds the point leaves
+        // the value open, as the text does.
+        BuiltinResult::NotApplicable if let Some(unread_point) = unread_point => {
             if let Some(point) = crate::open_point::stopped_since(&stops) {
                 return Err(BuiltinError::OpenPoint {
                     point,
@@ -1326,8 +1338,7 @@ fn evaluate_with_context(
             }
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 detail: format!(
-                    "the value rests on the open point {}, read by no reading",
-                    crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL
+                    "the value rests on the open point {unread_point}, read by no reading"
                 ),
                 // Whether a value exists at all may rest on the reading too (a `Map`
                 // concatenation whose keys differ only in hookless literals has one under
@@ -1335,7 +1346,7 @@ fn evaluate_with_context(
                 // fact of `defined_at_defined_arguments` is shown.
                 defined: false,
                 defined_at_defined_arguments: false,
-                point: Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL),
+                point: Some(unread_point),
             })
         }
         outcome => outcome,
@@ -3646,14 +3657,15 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
         right.sort(),
         "values_differ compares operands of one sort: {left:?} and {right:?}"
     );
-    // Two different constructor-like terms holding a hookless literal may differ only there,
-    // where they are apart under kk:t440-hookless-token-dv's sentence (a) alone: the apartness
-    // search decides them, reading the point where no other pair does.
+    // Two different constructor-like terms holding a value whose separation rests on a reading
+    // (a hookless literal, a Float zero token or above-range literal: `head::ReadingPair`) may
+    // differ only there: the apartness search decides them, reading the point where no other
+    // pair does.
     (left.attributes().constructor_like
         && right.attributes().constructor_like
         && left != right
-        && !left.holds_hookless_literal()
-        && !right.holds_hookless_literal())
+        && !left.holds_reading_pair_value()
+        && !right.holds_reading_pair_value())
         || crate::definedness::terms_apart(sorts, left, right).is_some()
 }
 
@@ -3667,7 +3679,7 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
 /// fixed root too: different roots are different values, and two applications of one
 /// free symbol are equal exactly when their arguments are.
 fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
-    if left.holds_hookless_literal() || right.holds_hookless_literal() {
+    if left.holds_reading_pair_value() || right.holds_reading_pair_value() {
         return evaluate_hookless_equality(left, right, sort_graph);
     }
     if left.attributes().constructor_like && right.attributes().constructor_like {
@@ -3687,6 +3699,11 @@ fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) 
 /// element (sentence (b)): `false` needs the first where no other pair separates the operands,
 /// `true` the second where the operands are equal through a literal. Each reads the point
 /// ([`crate::hookless`]); a pair that decides in every reading decides first.
+///
+/// The other values whose separation rests on a reading ([`ReadingPair`]: the two zero tokens
+/// of a Float format, a Float pair with an above-range side) are compared here too, through the
+/// same pair-level route: `false` at such a pair needs its reading, and a value equal to itself
+/// is one value in every reading, so `true` reads nothing there.
 fn evaluate_hookless_equality(
     left: &Term,
     right: &Term,
@@ -3695,17 +3712,30 @@ fn evaluate_hookless_equality(
     if crate::definedness::terms_apart_reading_free(sort_graph, left, right).is_some() {
         return Some(false);
     }
-    let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph);
-    match (equal, hookless) {
-        (Some(equal), false) => Some(equal),
-        (Some(_), true) => crate::hookless::decides().and(equal),
-        (None, _) => None,
+    let (equal, rests_on) = hookless_equality_by_roots(left, right, sort_graph);
+    match equal {
+        Some(equal) if rests_on.is_empty() => Some(equal),
+        Some(equal) => rests_on.read_all().then_some(equal),
+        None => None,
     }
 }
 
 /// What [`hookless_equality_by_roots`] answers for a pair: whether its terms are equal under
-/// `distinct-elements` (`None` where undecided), and whether that rests on a hookless literal.
-type PairAnswer = (Option<bool>, bool);
+/// the readings of the pairs whose separation rests on one (`None` where undecided), and which
+/// of those readings the answer rests on (none where it holds in every reading).
+type PairAnswer = (Option<bool>, ReadingPairs);
+
+/// Of two sets of readings, each enough for an answer, the one to ask: one that no above-range
+/// pair is in comes first, since no reading separates such a pair.
+fn preferred_readings(first: Option<ReadingPairs>, second: ReadingPairs) -> ReadingPairs {
+    first.map_or(second, |first| {
+        if second.without_above_range() && !first.without_above_range() {
+            second
+        } else {
+            first
+        }
+    })
+}
 
 /// [`evaluate_equality_by_roots`], keeping the pairs of hookless literals: the answer under
 /// `distinct-elements` (`None` where undecided), and whether it rests on a hookless literal.
@@ -3801,7 +3831,9 @@ struct PairFrame {
     pair: (Term, Term),
     pending: Vec<(Term, Term)>,
     undecided: bool,
-    differ_at_hookless: bool,
+    /// The readings under which some pair compared so far differs, the preferred of those found
+    /// ([`preferred_readings`]).
+    differ_at: Option<ReadingPairs>,
     equal_at_hookless: bool,
     /// Whether some pair of sets of one size was compared element by element.
     through_sets: bool,
@@ -3819,10 +3851,15 @@ impl PairFrame {
             pending: vec![pair.clone()],
             pair,
             undecided: false,
-            differ_at_hookless: false,
+            differ_at: None,
             equal_at_hookless: false,
             through_sets: false,
         }
+    }
+
+    /// Notes that a pair compared differs under `readings`.
+    fn differs_at(&mut self, readings: ReadingPairs) {
+        self.differ_at = Some(preferred_readings(self.differ_at, readings));
     }
 
     /// Compares the pending pairs until the answer is known or two sets of one size are to be
@@ -3835,16 +3872,19 @@ impl PairFrame {
             }
         }
         while let Some((left, right)) = self.pending.pop() {
-            let hookless = left.holds_hookless_literal() || right.holds_hookless_literal();
             if left == right {
-                self.equal_at_hookless |= hookless;
+                // One term is one value where it denotes at most one element: a hookless
+                // literal's sentence (b), and in every reading for any other value.
+                self.equal_at_hookless |=
+                    left.holds_hookless_literal() || right.holds_hookless_literal();
                 continue;
             }
-            if !hookless
+            if !left.holds_reading_pair_value()
+                && !right.holds_reading_pair_value()
                 && left.attributes().constructor_like
                 && right.attributes().constructor_like
             {
-                return PairStep::Answer((Some(false), false));
+                return PairStep::Answer((Some(false), ReadingPairs::default()));
             }
             if let (Some(left_root), Some(right_root)) = (fixed(&left), fixed(&right)) {
                 match compare_roots(left_root, right_root) {
@@ -3852,7 +3892,7 @@ impl PairFrame {
                         if left_root.root() == FixedRoot::FreeConstructor
                             || right_root.root() == FixedRoot::FreeConstructor =>
                     {
-                        return PairStep::Answer((Some(false), false));
+                        return PairStep::Answer((Some(false), ReadingPairs::default()));
                     }
                     RootComparison::SameApplication(same)
                         if left_root.root() == FixedRoot::FreeConstructor =>
@@ -3864,9 +3904,15 @@ impl PairFrame {
                         continue;
                     }
                     RootComparison::DomainValues => {
-                        // Different texts of one sort: hookless literals here, since a pair of
-                        // other literals was apart above.
-                        self.differ_at_hookless = true;
+                        // Different texts of one sort, one of which holds a value whose
+                        // separation may rest on a reading, since a pair of other literals was
+                        // apart above: its route says which.
+                        match ReadingPair::of_domain_values(&left, &right) {
+                            Some(pair) => self.differs_at(ReadingPairs::of(pair)),
+                            None => {
+                                return PairStep::Answer((Some(false), ReadingPairs::default()));
+                            }
+                        }
                         continue;
                     }
                     RootComparison::Collections(_) => {
@@ -3894,7 +3940,7 @@ impl PairFrame {
                             | InjectionEquality::Split(left, right),
                         ) => self.pending.push((left, right)),
                         Some(InjectionEquality::Distinct) => {
-                            return PairStep::Answer((Some(false), false));
+                            return PairStep::Answer((Some(false), ReadingPairs::default()));
                         }
                         Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
                             self.undecided = true;
@@ -3904,12 +3950,14 @@ impl PairFrame {
                 _ => self.undecided = true,
             }
         }
-        PairStep::Answer(if self.differ_at_hookless {
-            (Some(false), true)
+        PairStep::Answer(if let Some(readings) = self.differ_at {
+            (Some(false), readings)
         } else if self.undecided {
-            (None, false)
+            (None, ReadingPairs::default())
+        } else if self.equal_at_hookless {
+            (Some(true), ReadingPairs::of(ReadingPair::HooklessTexts))
         } else {
-            (Some(true), self.equal_at_hookless)
+            (Some(true), ReadingPairs::default())
         })
     }
 
@@ -3917,8 +3965,8 @@ impl PairFrame {
     /// decides it.
     fn take(&mut self, comparison: CollectionComparison) -> Option<PairAnswer> {
         match comparison {
-            CollectionComparison::Differ => return Some((Some(false), false)),
-            CollectionComparison::DifferAtHookless => self.differ_at_hookless = true,
+            CollectionComparison::Differ => return Some((Some(false), ReadingPairs::default())),
+            CollectionComparison::DifferAt(readings) => self.differs_at(readings),
             CollectionComparison::Pairs(pairs) => self.pending.extend(pairs),
             CollectionComparison::Undecided => self.undecided = true,
             CollectionComparison::Elements => {
@@ -3933,9 +3981,10 @@ impl PairFrame {
 enum CollectionComparison {
     /// Different values in every reading of what the hookless literals they hold denote.
     Differ,
-    /// Different values where distinct hookless literals denote distinct elements; what is
-    /// compared here decides them in no other reading.
-    DifferAtHookless,
+    /// Different values where the work takes every one of these readings ([`ReadingPairs`]):
+    /// distinct hookless literals denote distinct elements, the two zero tokens of a Float
+    /// format two zeros; what is compared here decides them in no other reading.
+    DifferAt(ReadingPairs),
     /// Equal exactly when the two terms of every pair are.
     Pairs(Vec<(Term, Term)>),
     /// Two sets of one size, compared element by element ([`SetElements`]).
@@ -4056,15 +4105,18 @@ struct SetElements {
     other: Option<usize>,
     /// How the element differs from the other set's elements compared with it so far.
     outside: Outside,
-    differ_at_hookless: bool,
+    /// The readings under which some element found outside the other set is so, the
+    /// preferred of those found ([`preferred_readings`]).
+    differ_at: Option<ReadingPairs>,
 }
 
 /// How an element is outside a set ([`SetElements`]).
 enum Outside {
     /// It differs from each of the set's elements in every reading.
     EveryReading,
-    /// It differs from each of them under `distinct-elements`, from some only there.
-    AtHookless,
+    /// It differs from each of them where the work takes every one of these readings, from
+    /// some only there.
+    At(ReadingPairs),
 }
 
 /// What a [`SetElements`] needs next: its answer, or the answer of a pair of elements.
@@ -4082,7 +4134,7 @@ impl SetElements {
             element: 0,
             other: None,
             outside: Outside::EveryReading,
-            differ_at_hookless: false,
+            differ_at: None,
         }
     }
 
@@ -4111,10 +4163,9 @@ impl SetElements {
                     self.element = 0;
                     continue;
                 }
-                return SetStep::Answer(if self.differ_at_hookless {
-                    CollectionComparison::DifferAtHookless
-                } else {
-                    CollectionComparison::Undecided
+                return SetStep::Answer(match self.differ_at {
+                    Some(readings) => CollectionComparison::DifferAt(readings),
+                    None => CollectionComparison::Undecided,
                 });
             };
             let next = match self.other {
@@ -4131,7 +4182,9 @@ impl SetElements {
             let Some(other) = others.get(next) else {
                 match self.outside {
                     Outside::EveryReading => return SetStep::Answer(CollectionComparison::Differ),
-                    Outside::AtHookless => self.differ_at_hookless = true,
+                    Outside::At(readings) => {
+                        self.differ_at = Some(preferred_readings(self.differ_at, readings));
+                    }
                 }
                 self.element += 1;
                 self.other = None;
@@ -4157,8 +4210,13 @@ impl SetElements {
             unreachable!("an answer comes for an element being compared")
         };
         match answer {
-            (Some(false), false) => {}
-            (Some(false), true) => self.outside = Outside::AtHookless,
+            (Some(false), readings) if readings.is_empty() => {}
+            (Some(false), readings) => {
+                self.outside = Outside::At(match self.outside {
+                    Outside::EveryReading => readings,
+                    Outside::At(before) => before.with(readings),
+                });
+            }
             (Some(true) | None, _) => {
                 self.element += 1;
                 self.other = None;
@@ -4700,6 +4758,65 @@ mod tests {
             evaluate(&decided),
             Ok(BuiltinResult::Value(value)) if value == bool_term(false)
         ));
+        assert_eq!(withholding.opened(), None);
+        assert!(withholding.readings().is_empty());
+    }
+
+    /// float-zero-literal-sign at `KEQUAL`: `0.0 ==K -0.0` is `false` only where the work takes
+    /// `written-sign`. A default-mode run takes and records it, a strict run stops there, and
+    /// withholding work leaves the value open. `0.0 ==K 0.0` is `true` and `0.0 ==K 1.0` is
+    /// `false` in every scope with no reading, and so is `true` of one application holding a
+    /// zero.
+    #[test]
+    fn kequal_of_the_two_zero_tokens_reads_written_sign() {
+        use crate::open_point::{
+            OpenPoint, ParameterReading, ReadingMode, ReadingScope, WRITTEN_SIGN,
+        };
+        use open_point_scopes::in_mode;
+        let point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+        let at = |left, right| hooked("KEQUAL.eq", Sort::simple("SortBool"), vec![left, right]);
+        let float = |text: &str| {
+            Term::domain_value_of(DomainKind::Float, Sort::builtin(BuiltinSort::Float), text)
+        };
+        let evaluate = |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        let zeros = at(float("0.0"), float("-0.0"));
+        let decided = [
+            (at(float("0.0"), float("0.0")), true),
+            (at(float("-0.0"), float("-0.0")), true),
+            (at(float("0.0"), float("1.0")), false),
+            (at(float("0.0"), float("-0.0f")), false),
+        ];
+        assert_eq!(in_mode(ReadingMode::Strict, || evaluate(&zeros)), Err(point));
+        assert_eq!(
+            in_mode(ReadingMode::Default, || evaluate(&zeros)),
+            Ok((
+                BuiltinResult::Value(bool_term(false)),
+                vec![ParameterReading::of(point, WRITTEN_SIGN)]
+            ))
+        );
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            for (term, expected) in &decided {
+                assert_eq!(
+                    in_mode(mode, || evaluate(term)),
+                    Ok((BuiltinResult::Value(bool_term(*expected)), Vec::new())),
+                    "{mode:?} {term:?}"
+                );
+            }
+        }
+        let withholding = ReadingScope::withholding();
+        assert!(matches!(
+            evaluate(&zeros),
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                point: Some(unread),
+                ..
+            })) if unread == point
+        ));
+        for (term, expected) in &decided {
+            assert!(matches!(
+                evaluate(term),
+                Ok(BuiltinResult::Value(value)) if value == bool_term(*expected)
+            ));
+        }
         assert_eq!(withholding.opened(), None);
         assert!(withholding.readings().is_empty());
     }

@@ -6575,6 +6575,7 @@ fn match_predicate(
             UndecidedReason::Subsorting(_)
             | UndecidedReason::OpenSorts(..)
             | UndecidedReason::HooklessLiteral
+            | UndecidedReason::ReadingPair(_)
             | UndecidedReason::UnstatedFact(_),
         )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,

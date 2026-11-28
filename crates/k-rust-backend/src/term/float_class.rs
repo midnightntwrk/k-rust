@@ -58,6 +58,152 @@ fn above_range_marker(_text: &str) -> Option<bool> {
 /// Whether `text` is the canonical text of a zero token, and its sign.
 ///
 /// The term layer lane (krust-float-literal-pairs) owns this body.
-fn zero_token(_text: &str) -> Option<bool> {
-    None
+///
+/// The canonicalizer writes a zero of every format as one text per sign
+/// (`k_rust_domain::canonical_float_text`): `0e+00` and `-0e+00` with the suffix `p24x8` or
+/// `p53x11` (the Float hooks' own text), and `0e0` and `-0e0` with the suffix `p<N>x<M>` in
+/// every other format. No other canonical text has the value 0.
+fn zero_token(text: &str) -> Option<bool> {
+    let (negative, unsigned) = match text.strip_prefix('-') {
+        Some(unsigned) => (true, unsigned),
+        None => (false, text),
+    };
+    let (body, format) = unsigned.split_once('p')?;
+    let (precision, exponent) = format.split_once('x')?;
+    let numeral = |field: &str| !field.is_empty() && field.bytes().all(|byte| byte.is_ascii_digit());
+    (matches!(body, "0e+00" | "0e0") && numeral(precision) && numeral(exponent)).then_some(negative)
+}
+
+/// How the identity of two Float domain values of one sort whose stored texts differ rests on a
+/// reading: the Float case of the term layer's pair-level route (`head::ReadingPair`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FloatPair {
+    /// Different values in every reading: two values of different formats, two different
+    /// ordinary values, a zero and a nonzero value.
+    Apart,
+    /// The two zero tokens of one format: different values under `written-sign`, the default of
+    /// `float-zero-literal-sign`, and possibly one zero under its `rest`.
+    ZeroSigns,
+    /// One side is an above-range literal, which names no value under `rest`, the decided
+    /// reading of `float-literal-above-range`: no reading separates it from, or identifies it
+    /// with, a value of another stored text.
+    AboveRange,
+}
+
+impl FloatPair {
+    /// The pair of Float domain values whose canonical texts are `left` and `right`, which
+    /// differ.
+    pub(crate) fn of_canonical(left: &str, right: &str) -> Self {
+        debug_assert_ne!(left, right, "a Float pair of one text is one term");
+        Self::of_classes(
+            (FloatLiteralClass::of_canonical(left), left),
+            (FloatLiteralClass::of_canonical(right), right),
+        )
+    }
+
+    /// [`Self::of_canonical`] from each side's class and text.
+    fn of_classes(left: (FloatLiteralClass, &str), right: (FloatLiteralClass, &str)) -> Self {
+        match (left.0, right.0) {
+            (FloatLiteralClass::AboveRange { .. }, _) | (_, FloatLiteralClass::AboveRange { .. }) => {
+                Self::AboveRange
+            }
+            // Two zero tokens of different texts and one format differ only in their sign; the
+            // format is the text after the sign.
+            (FloatLiteralClass::Zero { .. }, FloatLiteralClass::Zero { .. })
+                if left.1.trim_start_matches('-') == right.1.trim_start_matches('-') =>
+            {
+                Self::ZeroSigns
+            }
+            _ => Self::Apart,
+        }
+    }
+
+    /// The open point an answer resting on the pair reads, if any.
+    pub(crate) fn point(self) -> Option<OpenPoint> {
+        match self {
+            Self::Apart => None,
+            Self::ZeroSigns => FloatLiteralClass::Zero { negative: false }.point(),
+            Self::AboveRange => FloatLiteralClass::AboveRange { negative: false }.point(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The zeros the canonicalizer writes, in binary32, binary64 and another format, are zero
+    /// tokens of their sign; its nonzero values, infinities and NaN are not.
+    #[test]
+    fn the_canonical_zeros_of_every_format_are_zero_tokens() {
+        let canonical = |literal: &str| {
+            k_rust_domain::canonical_float_text(literal)
+                .unwrap_or_else(|refusal| panic!("{literal}: {refusal:?}"))
+        };
+        for suffix in ["f", "", "p11x5"] {
+            for (literal, expected) in [
+                ("0.0", Some(false)),
+                ("-0.0", Some(true)),
+                ("0.0e-400", Some(false)),
+                ("-1.0e-400", Some(true)),
+                ("1.0", None),
+                ("-2.5", None),
+                ("Infinity", None),
+                ("-Infinity", None),
+                ("NaN", None),
+            ] {
+                let text = canonical(&format!("{literal}{suffix}"));
+                assert_eq!(zero_token(&text), expected, "{literal}{suffix}: {text}");
+                assert_eq!(
+                    FloatLiteralClass::of_canonical(&text),
+                    expected.map_or(FloatLiteralClass::Ordinary, |negative| {
+                        FloatLiteralClass::Zero { negative }
+                    }),
+                    "{text}"
+                );
+            }
+        }
+        assert_eq!(canonical("0.0"), "0e+00p53x11");
+        assert_eq!(canonical("-0.0f"), "-0e+00p24x8");
+        assert_eq!(canonical("-0.0p11x5"), "-0e0p11x5");
+    }
+
+    /// The two zeros of one format are a `ZeroSigns` pair; zeros of two formats, and a zero
+    /// against a nonzero value, are apart; a pair with an above-range side is `AboveRange`
+    /// whatever the other side. The above-range class is built here: no stored text is one
+    /// until the representation gives such literals a form of their own.
+    #[test]
+    fn a_float_pair_is_routed_by_its_classes() {
+        let canonical = |literal: &str| k_rust_domain::canonical_float_text(literal).unwrap();
+        let (zero, negative_zero) = (canonical("0.0"), canonical("-0.0"));
+        for (left, right) in [("0.0", "-0.0"), ("-0.0", "0.0"), ("0.0f", "-0.0f"), ("-0.0p11x5", "0.0p11x5")] {
+            assert_eq!(
+                FloatPair::of_canonical(&canonical(left), &canonical(right)),
+                FloatPair::ZeroSigns,
+                "{left} {right}"
+            );
+        }
+        for (left, right) in [
+            ("0.0", "-0.0f"),
+            ("0.0f", "0.0"),
+            ("0.0", "1.0"),
+            ("-0.0", "-1.0e-300"),
+            ("1.0", "2.0"),
+        ] {
+            assert_eq!(
+                FloatPair::of_canonical(&canonical(left), &canonical(right)),
+                FloatPair::Apart,
+                "{left} {right}"
+            );
+        }
+        assert_eq!(FloatPair::ZeroSigns.point(), Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN));
+        let above = (FloatLiteralClass::AboveRange { negative: false }, "above");
+        for other in [&zero, &negative_zero, &canonical("1.0")] {
+            let other = (FloatLiteralClass::of_canonical(other), other.as_str());
+            assert_eq!(FloatPair::of_classes(above, other), FloatPair::AboveRange);
+            assert_eq!(FloatPair::of_classes(other, above), FloatPair::AboveRange);
+        }
+        assert_eq!(FloatPair::AboveRange.point(), Some(OpenPoint::FLOAT_LITERAL_ABOVE_RANGE));
+        assert_eq!(FloatPair::Apart.point(), None);
+    }
 }

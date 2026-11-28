@@ -726,6 +726,7 @@ pub(crate) struct ItemSummary {
     macro_or_alias: Any,
     hookless_literal: Any,
     hookless_key: Any,
+    reading_float: Any,
     rigidity_reading: Any,
     k_cells: Saturating<2>,
     symbolic_keys: Count,
@@ -756,6 +757,9 @@ impl ItemSummary {
                 .iter()
                 .any(|term| term.attributes().holds_hookless_literal())),
             hookless_key: Any(key.holds_hookless_literal()),
+            reading_float: Any(terms
+                .iter()
+                .any(|term| term.attributes().holds_reading_float())),
             rigidity_reading: Any(terms
                 .iter()
                 .any(|term| term.attributes().rigidity_reading)),
@@ -810,6 +814,12 @@ impl ItemSummary {
         self.hookless_key.0
     }
 
+    /// Whether some item term holds a Float value whose identity rests on a reading
+    /// ([`TermAttributes::holds_reading_float`](super::TermAttributes::holds_reading_float)).
+    pub(crate) fn holds_reading_float(&self) -> bool {
+        self.reading_float.0
+    }
+
     /// Whether some item term has an application whose head's rigidity rests on kk:t397's
     /// reading `functional-axiom` (`TermAttributes::rigidity_reading`).
     pub(crate) fn has_rigidity_reading(&self) -> bool {
@@ -835,6 +845,7 @@ impl Summary for ItemSummary {
             macro_or_alias: Any::identity(),
             hookless_literal: Any::identity(),
             hookless_key: Any::identity(),
+            reading_float: Any::identity(),
             rigidity_reading: Any::identity(),
             k_cells: Saturating::identity(),
             symbolic_keys: Count::identity(),
@@ -850,6 +861,7 @@ impl Summary for ItemSummary {
             macro_or_alias: self.macro_or_alias.combine(&right.macro_or_alias),
             hookless_literal: self.hookless_literal.combine(&right.hookless_literal),
             hookless_key: self.hookless_key.combine(&right.hookless_key),
+            reading_float: self.reading_float.combine(&right.reading_float),
             rigidity_reading: self.rigidity_reading.combine(&right.rigidity_reading),
             k_cells: self.k_cells.combine(&right.k_cells),
             symbolic_keys: self.symbolic_keys.combine(&right.symbolic_keys),
