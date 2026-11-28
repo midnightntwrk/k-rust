@@ -738,23 +738,21 @@ mod jobs {
                                 "a cold {schedule:?} run calls over several programs"
                             );
                         }
-                        // A lead is made only over tests already built: under first-kill with
-                        // the lock, each killed mutation's killer runs alone, so only the
-                        // killers' tests are built before the list's survivors run.
-                        if !locked || schedule == ScheduleMode::Full {
-                            assert!(
-                                leads > 0,
-                                "{schedule:?}, locked {locked}: the mutations after the second \
-                                 take leads made ahead"
-                            );
-                            // Open: under `--full` no prefetched load is yet seen taken
-                            // here (the calls' own leads' loads are); not asserted there.
-                            assert!(
-                                loads > 0 || schedule == ScheduleMode::Full,
-                                "{schedule:?}, locked {locked}: a call takes the load and check \
-                                 of its lead made ahead in place of making them again"
-                            );
-                        }
+                        // Under first-kill with the lock too, where a killed mutation's killer
+                        // runs alone, its test built on the calling thread when its lead is
+                        // queued.
+                        assert!(
+                            leads > 0,
+                            "{schedule:?}, locked {locked}: the mutations after the second take \
+                             leads made ahead"
+                        );
+                        // Under `--full` too: a lead's plan skips the tests past its limit with
+                        // no kill, which kink-campaign reads as a lead, not a verdict.
+                        assert!(
+                            loads > 0,
+                            "{schedule:?}, locked {locked}: a call takes the load and check of \
+                             its lead made ahead in place of making them again"
+                        );
                     }
                     let case = format!("{list}, {schedule:?}, locked {locked}");
                     assert_eq!(parallel.0, serial.0, "{case}");
