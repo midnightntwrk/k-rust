@@ -1085,3 +1085,90 @@ backend=llvm  # Repeat with haskell.
     --definition "krust-$width" --sort Pgm --expression "$program"
 cat "$scratch/readings.json"
 ```
+
+## PROBE14 · NaN literal identity
+
+For `float-nan-literal-identity` in `kk:t90-float-literal-forms`, the probe compares two literal occurrences, observes the sign, and counts Set elements and Map keys.
+K 7.1.337 (`4a46d12314`) supplied LLVM 0.1.140 and Haskell `kore-exec` 0.1.155. krust 0.8.0 ran in default reading mode at `1550ffd91c`.
+Each program `probe(n)` selects one rule. The NaN operands occur in the definition. [K fixture](evidence-nan14-cases.k)
+
+The napi binding found two Float domain values in each labeled equality axiom of both kompilations.
+In cases 001, 004 and 007 the operands were identical pairs of `\dv{SortFloat{}}("NaN")`, `\dv{SortFloat{}}("NaNf")` and `\dv{SortFloat{}}("NaNd")`, respectively.
+Case 010 retained `"NaNf"` on the left and `"NaNd"` on the right.
+The measurements leave the payload bits undetermined. [Binding reader](evidence-nan14-cases.inspect.ts) · [Binding output](evidence-nan14-cases.binding.out) · [LLVM axioms](evidence-nan14-cases.kore/definition.llvm.kore) · [Haskell axioms](evidence-nan14-cases.kore/definition.haskell.kore)
+
+The rule `operand(F) => F` keeps literal Float arithmetic, comparisons and conversions from being evaluated by the Java frontend during kompilation.
+For example, the binding verified the nested `FLOAT.sign`, `FLOAT.neg` and `FLOAT.div` calls in case 015 in both definitions.
+In the table, `Q` is `0.0 /Float 0.0`, and “negated” uses the `--Float` operator.
+`T` and `F` are Boolean results. “Missing” and “unsupported” both record exit 1 with empty stdout. Bottom records a backend result with exit 0.
+
+| Cases | Observation, in case order | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 001–003 | `NaN` twice, `==K` / `==Float` / `=/=Float` | T / F / T | T / missing / missing | T / F / T |
+| 004–006 | `NaNf` twice (p24x8), same comparisons | T / F / T | T / missing / missing | T / F / T |
+| 007–009 | `NaNd` twice (p53x11), same comparisons | T / F / T | T / missing / missing | T / F / T |
+| 010 | `NaNf ==K NaNd` | F | F | F |
+| 011–013 | `signFloat` of literal / negated literal / absolute literal | F / T / F | missing ×3 | F / F / F |
+| 014–015 | `signFloat` of Q / negated Q | F / T | missing ×2 | F / F |
+| 016–017 | Q / negated literal, each `==K NaN` | T / T | missing / missing | T / T |
+| 018–020 | `Float2String` of literal / negated literal / Q | `"NaN"` ×3 | missing ×3 | unsupported ×3 |
+| 021–022 | Size after duplicate `SetItem` concatenation / two insertions with `\|Set` | 1 / 1 | bottom / 1 | bottom / 1 |
+| 023–024 | Map after updating key `NaN` to 1 then 2 / size | NaN ↦ 2 / 1 | NaN ↦ 2 / 1 | NaN ↦ 2 / 1 |
+| 025–027 | `isNaN` of `NaN` / `NaNf` / `NaNd` | T ×3 | missing ×3 | T ×3 |
+| 028–031 | `isNaN` of negated literal / absolute literal / Q / negated Q | T ×4 | missing ×4 | T ×4 |
+
+**LLVM.** Each same-spelling literal pair was `==K`-equal, and both Set constructions held one element.
+The quotient and the negated literal each compared equal to the literal under `==K`.
+The literal, its absolute value and the quotient had sign false. The negated literal and negated quotient had sign true.
+**LLVM equality defect.** Case 017 returned true for `(--Float NaN) ==K NaN`, yet `signFloat` distinguished those operands in cases 012 and 011.
+All 31 cases exited 0 with empty stderr. [LLVM stdout](evidence-nan14-cases.llvm.out) · [LLVM stderr](evidence-nan14-cases.llvm.err)
+
+**Haskell.** Each same-spelling literal pair was `==K`-equal. Repeated union held one element, and concatenating duplicate singleton Sets returned `#Bottom`.
+The five sign tests and both computed-to-literal comparisons stopped at missing hooks, so they yielded no sign or equality result.
+The diagnostics named `FLOAT.eq` for both Float comparison operators, `FLOAT.sign`, `FLOAT.neg`, `FLOAT.abs`, `FLOAT.div`, `STRING.float2string` or `FLOAT.isNaN` at the first missing call in each failed case.
+The stderr capture normalizes the temporary input and output paths in the driver command. [Haskell stdout](evidence-nan14-cases.haskell.out) · [Haskell stderr](evidence-nan14-cases.haskell.err)
+
+**krust.** Each same-spelling literal pair was `==K`-equal. Repeated union held one element, and duplicate singleton concatenation returned bottom with an undefined-result warning.
+All five signs were false. Both the quotient and the negated literal were `==K`-equal to the literal.
+All three string conversions stopped at the unsupported `STRING.float2string` hook. The Map output spelled its single key `NaNp53x11`. [krust stdout](evidence-nan14-cases.krust.out) · [krust stderr](evidence-nan14-cases.krust.err)
+
+**Reproduction.** Run from the worktree root. The preflight uses the GiB in the `free` column of `free -g`.
+K 7.1.337's `krun -d` selects the backend recorded by `kompile --backend`.
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe14.XXXXXX")
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-nan14-cases"
+export PATH="$root/k/result/bin:$PATH" K_KOMPILE="$root/k/result/bin/kompile"
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export KORE_EXEC_OPTS='--disable-log-timestamps --no-bug-report' KRUST_READING_MODE=default
+export CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 CARGO_PROFILE_DEV_DEBUG=0 RUSTC_WRAPPER=
+run() {
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok=($4 >= 20)} END {exit !ok}' || exit 125
+  systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 "$@"
+}
+run with-z3-static-5.3.3 cargo build --locked --no-default-features -p k-rust -p k-rust-napi --features k-rust/cli || exit 1
+cd "$scratch"
+main=EVIDENCE-NAN14-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+for backend in llvm haskell; do
+  run "$K_KOMPILE" "$fixture.k" --backend "$backend" "${modules[@]}" -o "$backend" || exit 1
+done
+krust="$CARGO_TARGET_DIR/debug/krust"
+run "$krust" kcompile "$fixture.k" "${modules[@]}" -o krust || exit 1
+ln "$CARGO_TARGET_DIR/debug/libk_rust_napi.so" probe.node
+export PROBE14_NAPI="$scratch/probe.node"
+bun_host=(/usr/lib/ld-linux-x86-64.so.2 --library-path /usr/lib "$(command -v bun)")
+for backend in llvm haskell; do
+  run "${bun_host[@]}" "$fixture.inspect.ts" "$backend/definition.kore" "definition.$backend.kore" || exit 1
+done
+ulimit -c 0
+for ((n=1; n<=31; n++)); do
+  program="probe($n)"
+  printf '%s\n' "$program" > INPUT
+  for backend in llvm haskell; do
+    run krun --temp-dir . --no-exc-wrap --color off -d "$backend" INPUT
+  done
+  run "$krust" krun --definition krust --sort Pgm --expression "$program"
+done
+```
