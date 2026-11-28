@@ -148,16 +148,16 @@ impl Admission {
     }
 
     /// Waits until the next job is admitted, and counts it in flight from then until the answer
-    /// is dropped. Every load held ([`Self::hold`]) counts as a job in flight, but the job
-    /// starts whatever the memory when no job is running, so a job never waits for a held load
-    /// to be given back.
+    /// is dropped. Every load held ([`Self::hold`]) counts against the memory, not the ceiling,
+    /// and the job starts whatever the memory when no job is running, so a job never waits for
+    /// a held load to be given back.
     pub fn enter(&self) -> Entered<'_> {
         self.enter_when(false)
     }
 
     /// [`Self::enter`] for work ahead (a lead made for a mutation to come): it starts only where
-    /// the memory holds it beside every job in flight and every load held, unless nothing at all
-    /// is running or held.
+    /// the memory holds it beside every job in flight and every load held, each load held also
+    /// counted against the ceiling, unless nothing at all is running or held.
     pub fn enter_ahead(&self) -> Entered<'_> {
         self.enter_when(true)
     }
@@ -195,7 +195,13 @@ impl Admission {
                     read.map_or(0, |memory| reserve_of(self.jobs.reserve_kib, memory)),
                     peak_kib,
                     in_flight.kib.saturating_add(in_flight.held_kib),
-                    in_flight.count + in_flight.held,
+                    // A held load counts against the memory, and against the ceiling only for
+                    // work ahead, so that held leads never narrow a call's own pool.
+                    if ahead {
+                        in_flight.count + in_flight.held
+                    } else {
+                        in_flight.count
+                    },
                     self.jobs.ceiling.get(),
                 )
             };

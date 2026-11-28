@@ -244,14 +244,18 @@ impl Search<'_, '_> {
         // ([`super::ahead::Leads`]), its run taken where it is inside k-rust's promise; then the call's other
         // mutant runs made ahead on worker threads, for the call below to take in place of
         // making them. It is the serial call in every other respect.
-        let led = self.lead.take_if(|lead| lead.order == order).map(|lead| {
-            let _taken = self.adopt_lead(lead.session);
-            #[cfg(test)]
-            if _taken > 0 {
-                crate::results::ADOPTED_LEADS.with(|leads| leads.set(leads.get() + 1));
+        // The lead's load stays counted against admission until the call has run on it.
+        let (led, held) = match self.lead.take_if(|lead| lead.order == order) {
+            Some(lead) => {
+                let _taken = self.adopt_lead(lead.session);
+                #[cfg(test)]
+                if _taken > 0 {
+                    crate::results::ADOPTED_LEADS.with(|leads| leads.set(leads.get() + 1));
+                }
+                (Some(lead.read), lead.held)
             }
-            lead.read
-        });
+            None => (None, None),
+        };
         let ahead = self.pooled(order).inspect(|admission| {
             self.run_ahead(
                 admission,
@@ -300,11 +304,18 @@ impl Search<'_, '_> {
         );
         // What the workers made serves this call only: a later call makes its own ahead.
         if ahead.is_some() || led.is_some() {
+            // A load taken by a call that made no lead of its own is the lead's made ahead.
             #[cfg(test)]
-            crate::results::ADOPTED_LOADS.with(|loads| {
-                loads.set(loads.get() + self.runner.mutant_loads_taken());
-            });
+            if led
+                .as_ref()
+                .is_some_and(|read| ahead.is_none() || read.is_some())
+            {
+                crate::results::ADOPTED_LOADS.with(|loads| {
+                    loads.set(loads.get() + self.runner.mutant_loads_taken());
+                });
+            }
             let _taken = self.runner.clear_mutant_runs();
+            drop(held);
             #[cfg(test)]
             crate::results::ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow_mut().extend(_taken));
         }

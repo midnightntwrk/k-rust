@@ -175,7 +175,8 @@
 //!
 //! The mutants' runs are jobs too (`Search::run_ahead`). The mutations still run one at a time,
 //! in list order, and every campaign call is still made on the calling thread, resolution, patch
-//! application, load, consistency check, judgement, drift check and every write included; but
+//! application, load, consistency check (but a lead's, below), judgement, drift check and every
+//! write included; but
 //! before a call over more than one program of a rule mutant, with tier 1 on (where a program's
 //! outcome does not depend on the programs before it in the call, step 2), the mutant's run of
 //! each program is made on a worker thread, on a runner whose session is a fork of the
