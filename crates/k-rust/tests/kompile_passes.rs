@@ -5054,7 +5054,8 @@ fn folds_string_chr_only_for_unicode_scalar_values() {
     // KCore's row string-code-point-above-255, decided rest: the byte sense holds no string of one
     // such character, so outside a run the value is withheld and the fold writes none; they stay
     // as written below).
-    for (codepoint, token, scalar) in [("65", r#""A""#, "A")] {
+    {
+        let (codepoint, token, scalar) = ("65", r#""A""#, "A");
         let (transformed, right) = folded(codepoint);
         assert_eq!(
             right,
