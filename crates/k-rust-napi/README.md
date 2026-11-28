@@ -366,6 +366,21 @@ with an attribute it does not classify, and where a symbol it would mark heads a
 equation whose other operand is headed by a `function` symbol, or one left, states that symbol's
 value and refuses nothing.
 
+`kompileShape(definitionText)` is a conversion, not a rewrite: it writes a new control, the one
+kompile writes for the same declarations as far as their constructors go, and returns
+`{ text, applied, skipped }`. Each constructor (a symbol marked `constructor`, or one
+`markFreeConstructors` would mark) gets the marks it lacks of `constructor{}()`, `functional{}()`
+and `injective{}()`, and after the module's last sentence come kompile's axioms in its order:
+per constructor its functional axiom, for arity above 0 its injectivity axiom, and a no-confusion
+axiom with each later constructor of its sort; then per sort a no-junk axiom. The text written
+states these itself, so it takes no hypothesis; `applied` lists every mark and axiom added
+(`module`, `sentence`, `symbol`, `other`, `sort`, `added`). An axiom the text already states is
+given kompile's attribute (`functional-attribute`, `constructor-attribute`) instead of being
+written twice, so a second run adds nothing. A sort that may hold other elements (domain values,
+a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. It throws, naming the
+sentence, for a text of other than one module, a symbol of another class (hooked, injection,
+collection laws, `anywhere`, macros), and an axiom equating a constructor's applications.
+
 Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wrap`).
 `addKPrelude(definitionText)` returns `{ text, applied }` with the declarations of `SortK`,
 `SortKItem` and `inj` (`sortInjection{}()`) and `inj`'s `simplification` axiom, taken from the KORE

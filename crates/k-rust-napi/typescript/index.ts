@@ -41,6 +41,7 @@ import {
   addHasDomainValuesNative,
   addKPreludeNative,
   markFreeConstructorsNative,
+  kompileShapeNative,
   statedFactAxiomsNative,
   normalizeLlvmEndNative,
   type NativeBackend,
@@ -3997,6 +3998,74 @@ export interface KoreHypothesisRewrite {
  */
 export function markFreeConstructors(definitionText: string): KoreHypothesisRewrite {
   return JSON.parse(markFreeConstructorsNative(definitionText)) as KoreHypothesisRewrite
+}
+
+/** One mark or axiom `kompileShape` added. */
+export interface KoreShapeAdded {
+  module: string
+  /**
+   * The index, among the module's sentences in the text written, of the sentence it is in (a mark
+   * or attribute, at a sentence of the input, which keeps its index) or is (a new axiom, after the
+   * module's last sentence).
+   */
+  sentence: number
+  /** The constructor it is about; `null` for a no-junk axiom, which is about a sort. */
+  symbol: string | null
+  /** The other constructor of a no-confusion axiom; otherwise `null`. */
+  other: string | null
+  /** The constructor's sort, or the no-junk axiom's, as KORE writes it. */
+  sort: string
+  added:
+    | 'constructor-mark'
+    | 'functional-mark'
+    | 'injective-mark'
+    | 'functional-axiom'
+    | 'injectivity-axiom'
+    | 'no-confusion-axiom'
+    | 'no-junk-axiom'
+    | 'functional-attribute'
+    | 'constructor-attribute'
+}
+
+/** A sort with constructors that `kompileShape` gave no no-junk axiom, and why. */
+export interface KoreNoJunkSkipped {
+  module: string
+  sort: string
+  /**
+   * `domain-values`: a `hooked-sort`, or one carrying `hook`, `hasDomainValues` or `token`;
+   * `dv-in-text`: the text writes a domain value of it; `not-declared`: the module does not
+   * declare it. Its elements need not all be constructor applications.
+   */
+  reason: 'domain-values' | 'dv-in-text' | 'not-declared'
+}
+
+/** What `kompileShape` wrote: a new control, and every mark and axiom it states beyond the input. */
+export interface KoreShapeConversion {
+  text: string
+  applied: KoreShapeAdded[]
+  skipped: KoreNoJunkSkipped[]
+}
+
+/**
+ * The one-module KORE definition `definitionText` converted into the control kompile writes for
+ * the same declarations, as far as their constructors go. This is a conversion, not a rewrite
+ * keeping the input's meaning: the text written is a new control that itself states each
+ * constructor's marks (`constructor{}()`, `functional{}()`, `injective{}()`) and kompile's
+ * functional, injectivity, no-confusion and no-junk axioms for it, so no hypothesis is taken;
+ * `applied` lists every mark and axiom added. A constructor is a symbol marked `constructor`, or
+ * marked neither function nor constructor and carrying only attributes a free constructor is
+ * consistent with. Every input byte is kept; new axioms follow the module's last sentence, and an
+ * axiom the text already states (same parameters and pattern) is given kompile's attribute rather
+ * than written again, so a second run adds nothing. A sort that may hold other elements gets no
+ * no-junk axiom and is listed in `skipped`. Throws, naming the sentence, where the text has other
+ * than one module, declares a symbol of another class (`hooked-symbol`, `hook`, `sortInjection`,
+ * `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `alias` ...), an attribute the
+ * classification does not know or a constructor with sort parameters, or equates a constructor's
+ * applications in an axiom's `\equals` (which the added axioms would contradict). Run it before
+ * `addKPrelude`, whose `inj` is a `sortInjection`.
+ */
+export function kompileShape(definitionText: string): KoreShapeConversion {
+  return JSON.parse(kompileShapeNative(definitionText)) as KoreShapeConversion
 }
 
 /** A fact k-rust-kore's stated-fact reader recognises an axiom as (`statedFactAxioms`). */

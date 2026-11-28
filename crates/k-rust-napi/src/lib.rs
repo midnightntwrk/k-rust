@@ -1563,6 +1563,18 @@ pub fn mark_free_constructors_native(definition_text: String) -> Result<String> 
     form_rewrites::mark_free_constructors(&definition_text).map_err(napi_error)
 }
 
+/// The one-module KORE definition `definition_text` converted into the control kompile writes
+/// for the same declarations as far as their constructors go: each constructor's missing marks,
+/// and its functional, injectivity, no-confusion and no-junk axioms, every input byte kept; as
+/// JSON `{ text, applied, skipped }` (`form_rewrites::kompile_shape`). The text written states
+/// what was added, so no hypothesis is taken; `applied` lists every mark and axiom added. A text
+/// of other than one module, a symbol of another class than function or constructor, and an
+/// axiom equating a constructor's applications, are errors.
+#[napi]
+pub fn kompile_shape_native(definition_text: String) -> Result<String> {
+    form_rewrites::kompile_shape(&definition_text).map_err(napi_error)
+}
+
 /// Each axiom holding no `\rewrites` of the KORE definition `definition_text`, with what the
 /// stated-fact reader recognises it as, as a JSON array (`stated_facts::stated_fact_axioms`). A
 /// text that does not parse is an error.

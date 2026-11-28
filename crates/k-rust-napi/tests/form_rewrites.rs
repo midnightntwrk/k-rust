@@ -316,6 +316,140 @@ fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_
     );
 }
 
+#[test]
+fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
+    let text = "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} []\n  symbol f{}(S{}) : S{} \
+                [function{}()]\nendmodule []\n";
+    let shaped = call(form_rewrites::kompile_shape, text);
+    assert!(shaped.get("hypothesis").is_none());
+    let entry = |sentence: usize, symbol: Value, added: &str| {
+        json!({ "module": "M", "sentence": sentence, "symbol": symbol, "other": null,
+                "sort": "S{}", "added": added })
+    };
+    assert_eq!(
+        shaped["applied"],
+        json!([
+            entry(1, json!("a"), "constructor-mark"),
+            entry(1, json!("a"), "functional-mark"),
+            entry(1, json!("a"), "injective-mark"),
+            entry(3, json!("a"), "functional-axiom"),
+            entry(4, Value::Null, "no-junk-axiom"),
+        ])
+    );
+    assert_eq!(shaped["skipped"], json!([]));
+    let written = read(text_of(&shaped));
+    let expected = read(
+        "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} [constructor{}(), functional{}(), \
+         injective{}()]\n  symbol f{}(S{}) : S{} [function{}()]\n  axiom{R} \\exists{R}(Val:S{}, \
+         \\equals{S{}, R}(Val:S{}, a{}())) [functional{}()]\n  axiom{} \\or{S{}}(a{}(), \
+         \\bottom{S{}}()) [constructor{}()]\nendmodule []\n",
+    );
+    assert_eq!(written, expected);
+    let again = call(form_rewrites::kompile_shape, text_of(&shaped));
+    assert_eq!(again["applied"], json!([]));
+    assert_eq!(text_of(&again), text_of(&shaped));
+}
+
+/// A census, not a policy: every native control after the two meaning-preserving rewrites,
+/// converted. The controls refused are exactly those `markFreeConstructors` refuses or leaves a
+/// symbol in; every control converted converts to itself a second time. Counts are printed for
+/// the record, not pinned.
+#[test]
+fn every_native_control_is_shaped_or_refused_where_mark_free_constructors_stops() {
+    let controls = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/controls");
+    let mut ids: Vec<_> = std::fs::read_dir(&controls)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|dir| dir.join("kore-k.toml").is_file())
+        .collect();
+    ids.sort();
+    let (mut shaped, mut unchanged) = (0, 0);
+    let mut added: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut skipped: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut refused: std::collections::BTreeMap<&str, Vec<String>> =
+        std::collections::BTreeMap::new();
+    let mut mismatched = Vec::new();
+    for dir in &ids {
+        let id = dir.file_name().unwrap().to_string_lossy().into_owned();
+        let case: toml::Value =
+            toml::from_str(&std::fs::read_to_string(dir.join("kore-k.toml")).unwrap()).unwrap();
+        let text = match &case["inputs"]["DEF"] {
+            toml::Value::String(text) => text.clone(),
+            other => std::fs::read_to_string(dir.join(other["$file"].as_str().unwrap())).unwrap(),
+        };
+        let wrapped = call(form_rewrites::wrap_rewrite_sides, &text);
+        let rewritten = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+        let input = text_of(&rewritten);
+        let free_stops = match form_rewrites::mark_free_constructors(input) {
+            Ok(json) => {
+                let result: Value = serde_json::from_str(&json).unwrap();
+                !result["left"].as_array().unwrap().is_empty()
+            }
+            Err(_) => true,
+        };
+        match form_rewrites::kompile_shape(input) {
+            Ok(json) => {
+                let result: Value = serde_json::from_str(&json).unwrap();
+                let applied = result["applied"].as_array().unwrap();
+                if applied.is_empty() {
+                    unchanged += 1;
+                } else {
+                    shaped += 1;
+                }
+                for entry in applied {
+                    *added
+                        .entry(entry["added"].as_str().unwrap().to_owned())
+                        .or_default() += 1;
+                }
+                for entry in result["skipped"].as_array().unwrap() {
+                    *skipped
+                        .entry(entry["reason"].as_str().unwrap().to_owned())
+                        .or_default() += 1;
+                }
+                let again = call(form_rewrites::kompile_shape, text_of(&result));
+                assert_eq!(again["applied"], json!([]), "{id}");
+                assert_eq!(text_of(&again), text_of(&result), "{id}");
+                if free_stops {
+                    mismatched.push(format!("{id} (shaped)"));
+                }
+            }
+            Err(error) => {
+                let reason = if error.contains("it equates applications of") {
+                    "equated-constructor"
+                } else if error.contains("shows its applications evaluated") {
+                    "evaluated-class"
+                } else if error.contains("does not know") {
+                    "unknown-attribute"
+                } else if error.contains("sort parameters") {
+                    "parametric"
+                } else if error.contains("modules, not one") {
+                    "module-count"
+                } else {
+                    panic!("{id}: {error}")
+                };
+                refused.entry(reason).or_default().push(id.clone());
+                if !free_stops {
+                    mismatched.push(format!("{id} (refused: {error})"));
+                }
+            }
+        }
+    }
+    let counts: Vec<String> = refused
+        .iter()
+        .map(|(reason, ids)| format!("{reason} {}", ids.len()))
+        .collect();
+    eprintln!(
+        "{} controls: {shaped} shaped, {unchanged} unchanged, {} refused ({}); added {added:?}; \
+         no-junk skipped {skipped:?}; refused {refused:?}; differing from markFreeConstructors' \
+         stops {mismatched:?}",
+        ids.len(),
+        refused.values().map(Vec::len).sum::<usize>(),
+        counts.join(", ")
+    );
+    assert!(shaped > 0);
+}
+
 /// The native control the LLVM wrap was found on: hooked Float sorts, hand-written fact axioms.
 const C320: &str = include_str!(
     "../../../krs/semantics/kore/native/controls/c320-floatslice-values/c320-floatslice-values.kore"

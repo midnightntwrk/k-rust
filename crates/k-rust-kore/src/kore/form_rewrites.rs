@@ -765,8 +765,8 @@ const INJECTIVE: &str = "injective";
 /// module; and [`FormRewriteError::Refused`], naming the declaration or axiom, where the text
 /// declares a symbol of another class than function or constructor (`hooked-symbol`, or a mark
 /// of [`EVALUATED_MARKS`]: its class's kompile shape is not built here), a symbol carrying an
-/// attribute the classification does not know, a constructor with sort parameters or whose sorts
-/// are not plain sort constructors with no arguments, or an axiom with an `\equals` on its spine
+/// attribute the classification does not know, a constructor with sort parameters or a sort
+/// holding a sort variable, or an axiom with an `\equals` on its spine
 /// an operand of which is headed by a constructor, neither being headed by a function or an
 /// evaluated symbol: the text equates constructor applications, which the injectivity or
 /// no-confusion axioms would contradict. And [`FormRewriteError::Unfaithful`].
@@ -833,17 +833,16 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             }
             SymbolClass::Constructor { .. } => {}
         }
-        let plain = |sort: &Sort| matches!(sort, Sort::Application { arguments, .. } if arguments.is_empty());
         if !symbol.sort_parameters.is_empty()
-            || !plain(result_sort)
-            || !argument_sorts.iter().all(plain)
+            || !is_ground(result_sort)
+            || !argument_sorts.iter().all(is_ground)
         {
             return Err(FormRewriteError::Refused {
                 module: module.name.clone(),
                 sentence: index,
                 reason: format!(
-                    "constructor {} has sort parameters or a sort that is not a sort constructor \
-                     with no arguments, and its axioms are written here only for plain sorts",
+                    "constructor {} has sort parameters or a sort holding a sort variable, and \
+                     its axioms are written here only for sorts with no variable",
                     symbol.name
                 ),
             });
@@ -1069,6 +1068,18 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         applied,
         skipped,
     })
+}
+
+/// Whether `sort` holds no sort variable.
+fn is_ground(sort: &Sort) -> bool {
+    let mut work = vec![sort];
+    while let Some(sort) = work.pop() {
+        match sort {
+            Sort::Variable(_) => return false,
+            Sort::Application { arguments, .. } => work.extend(arguments),
+        }
+    }
+    true
 }
 
 /// The attribute `name{}()`.
