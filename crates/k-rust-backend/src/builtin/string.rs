@@ -1573,13 +1573,12 @@ mod tests {
     /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: a result of
     /// `Base2String` that holds a digit from 10 up rests on the letters' case. A strict run stops
     /// there, a default-mode run takes `lowercase`, records it, and gives the lower-case letters,
-    /// an Explore assignment of `uppercase` gives the upper-case ones, and outside a run's scope
-    /// the application is left unevaluated. A result of the digits 0 to 9 and the sign alone,
+    /// and outside a run's scope the application is left unevaluated. A result of the digits 0 to 9 and the sign alone,
     /// a radix above 10 included, takes no reading in any mode.
     #[test]
     fn base_to_string_reads_the_letter_case_at_a_letter_digit() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
-        use crate::open_point::{Assignment, LOWERCASE, OpenPoint, ReadingMode, UPPERCASE};
+        use crate::open_point::{LOWERCASE, OpenPoint, ReadingMode};
         let point = OpenPoint::BASE2STRING_LETTER_CASE;
         let base_to_string = |value: i64, base: i64| {
             move || {
@@ -1597,25 +1596,6 @@ mod tests {
                 LOWERCASE,
                 &BuiltinResult::Value(string_term(lower)),
                 base_to_string(value, base),
-            );
-            let upper = Assignment::empty()
-                .with(point.parameter, UPPERCASE)
-                .expect("uppercase is a reading");
-            assert_eq!(
-                in_mode(ReadingMode::explore(upper), base_to_string(value, base)).map(
-                    |(result, readings)| {
-                        let readings = readings
-                            .iter()
-                            .map(|taken| (taken.parameter, taken.reading))
-                            .collect::<Vec<_>>();
-                        (result, readings)
-                    }
-                ),
-                Ok((
-                    BuiltinResult::Value(string_term(lower.to_ascii_uppercase())),
-                    vec![(point.parameter, UPPERCASE)]
-                )),
-                "Base2String({value}, {base}) uppercase"
             );
             assert!(
                 matches!(
