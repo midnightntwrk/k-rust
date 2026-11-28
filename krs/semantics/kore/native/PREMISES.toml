@@ -153,6 +153,14 @@ t356-rest-taken = ["defaults"]
 c1-collection-value-operand-unread = ["collections"]
 c1-collection-value-stands-as-written = ["collections"]
 c1-list-get-counts-from-one = ["collections"]
+# MINTSLICE: the decided MINT points (registry rows mint-literal-out-of-range and
+# mint-division-by-zero), each -taken mutant against its default.
+t427-no-value-taken = ["defaults"]
+t427-rest-taken = ["defaults"]
+t441-rest-taken = ["defaults"]
+t441-some-value-taken = ["defaults"]
+t441-no-value-taken = ["defaults"]
+t441-modulus-dividend-taken = ["defaults"]
 # BYTESSLICE's decided points (kcore/open-points.toml rows replaceat-end-bound, memset-bounds,
 # bytes-negative-start, memset-value-range, bytes-to-int-empty): each -taken mutant edits a labelled
 # default rule, so `defaults`.
