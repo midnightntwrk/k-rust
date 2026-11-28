@@ -119,6 +119,45 @@ pub(super) enum TheoryScan<K> {
     NotApplicable(NoOfferedEquationMatched<K>),
 }
 
+/// The readings of equation-owise-beside-priority that the function scan's result at `term`
+/// rests on, where `applied` applied in the first of `groups` (`rule_order`): for each equation
+/// of those groups whose order against `applied` the parameter decides
+/// (`rule_order::equation_pair_readings`), whose left-hand side's key does not refute `term`,
+/// and which `may_apply` (its attempt there is neither refuted nor context dependent), the
+/// readings of the pair. An equation of an earlier group was decided not to apply, so its order
+/// against `applied` gives the one value under every reading.
+#[inline(never)]
+fn owise_beside_readings(
+    definition: &BackendDefinition,
+    term: &Term,
+    groups: &[(u64, &[Arc<RewriteRule>])],
+    applied: &RewriteRule,
+    may_apply: &mut dyn FnMut(&Arc<RewriteRule>) -> SimplifyResult<bool>,
+) -> SimplifyResult<Vec<crate::open_point::ParameterReading>> {
+    let mut readings = Vec::new();
+    for other in groups.iter().flat_map(|(_, rules)| rules.iter()) {
+        if std::ptr::eq(applied, other.as_ref()) {
+            continue;
+        }
+        let pair = crate::rule_order::equation_pair_readings(applied, other);
+        if pair.iter().all(|reading| readings.contains(reading))
+            || other
+                .computed_attributes
+                .left_side_key
+                .refutes(definition, term)
+                .is_some()
+        {
+            continue;
+        }
+        if may_apply(other)? {
+            readings.extend(pair);
+        }
+    }
+    readings.sort();
+    readings.dedup();
+    Ok(readings)
+}
+
 /// The priority loop of term theory `K`: scan the groups equation selection offers `term` in
 /// priority order, trying each equation with `attempt`, until one applies or a group blocks the
 /// scan. `attempt` is told whether to decide the `requires` of a set-aside instance
@@ -296,6 +335,47 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                         }
                         crate::open_point::Answer::Read | crate::open_point::Answer::Withhold => {
                             return Ok(TheoryScan::Blocked);
+                        }
+                    }
+                }
+                // A function equation marked owise beside one other number ranks at the less of
+                // the two (`rule_order`, equation-owise-beside-priority): where the equation that
+                // applied and an equation of this group or a later one whose number lies between
+                // the two may both apply, the application's value rests on that order.
+                if K::INDETERMINATE_EQUATION == IndeterminateEquation::Block
+                    && let crate::term::TermKind::Application { symbol, .. } = term.kind()
+                    && definition.has_owise_beside_equation(&symbol.name)
+                {
+                    let applied_at = applied_instance.get();
+                    let readings = owise_beside_readings(
+                        definition,
+                        term,
+                        &groups[position..],
+                        &rule,
+                        &mut |other| {
+                            applied_instance.set(0);
+                            Ok(!matches!(
+                                attempt(other, SetAsideRequires::Decide, &applied_instance)?,
+                                EquationAttempt::NotApplicable(_)
+                                    | EquationAttempt::ContextDependent
+                            ))
+                        },
+                    )?;
+                    applied_instance.set(applied_at);
+                    if !readings.is_empty() {
+                        let point = crate::open_point::OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY;
+                        match crate::open_point::answer(point, &readings) {
+                            crate::open_point::Answer::Open => {
+                                return Err(super::SimplificationError::OpenPoint {
+                                    point,
+                                    term: term.clone(),
+                                }
+                                .into());
+                            }
+                            crate::open_point::Answer::Withhold => {
+                                return Ok(TheoryScan::Blocked);
+                            }
+                            crate::open_point::Answer::Read => {}
                         }
                     }
                 }

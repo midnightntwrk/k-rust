@@ -402,8 +402,8 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
     ),
     row(
         EQUATION_OWISE_BESIDE_PRIORITY,
-        "refuses",
-        "rule::classify_axiom refuses an equation of several numbers at load (AxiomError::EquationSeveralNumbers), naming this row where owise is one of them",
+        "follows",
+        "a function equation of owise beside one other number ranks at the less of the two, least-candidate's pick, its written premise kept (owise_premise); simplify::scan reads the pick where the equation that applied and an equation whose number lies between the two may both apply at an application, and records it (OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY); strict mode stops there; the deferred single-step selection decides nothing at such a function",
     ),
     row(
         "mint-literal-out-of-range",
@@ -1153,12 +1153,10 @@ pub const EQUATION_OWISE_BESIDE_PRIORITY: &str = "equation-owise-beside-priority
 /// only.
 pub const PRIORITY_NOT_A_NUMERAL: &str = "priority-not-a-numeral";
 
-/// The rows a load refusal names, outside the hooks: an equation whose marks state `owise`
-/// beside another number is refused at load naming [`EQUATION_OWISE_BESIDE_PRIORITY`]
-/// (`rule::AxiomError::EquationSeveralNumbers`), and an axiom whose priority attribute states no
-/// decimal numeral of digits only naming [`PRIORITY_NOT_A_NUMERAL`]
+/// The rows a load refusal names, outside the hooks: an axiom whose priority attribute states no
+/// decimal numeral of digits only is refused at load naming [`PRIORITY_NOT_A_NUMERAL`]
 /// (`rule::AxiomError::PriorityNotANumeral`).
-const LOAD_REFUSALS: &[&str] = &[EQUATION_OWISE_BESIDE_PRIORITY, PRIORITY_NOT_A_NUMERAL];
+const LOAD_REFUSALS: &[&str] = &[PRIORITY_NOT_A_NUMERAL];
 
 /// The rows an evaluator's own refusal names, at the off-domain point alone: `minValueFloat` at
 /// `p1x1`, which has no positive finite value, is the `ArgumentOutOfRange` refusal naming

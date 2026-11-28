@@ -80,6 +80,14 @@ impl OpenPoint {
         parameter: "rule-owise-beside-priority",
     };
 
+    /// kk:t425-eq-owise-beside-another-priority: the number of a function equation marked
+    /// `owise{}()` beside a priority of another number N, where at an application it and an
+    /// equation of its function whose number lies between N and 200 both may apply
+    /// (`simplify::scan`). Its policy `least-candidate` gives it the less of the two.
+    pub const EQUATION_OWISE_BESIDE_PRIORITY: Self = Self {
+        parameter: "equation-owise-beside-priority",
+    };
+
     /// kk:t427-mint-literal-width: the element of a machine-integer literal whose integer the
     /// width cannot hold, outside `[-2^(W-1), 2^W)` (`literal`, `term::mint_literal_open`).
     pub const MINT_LITERAL_OUT_OF_RANGE: Self = Self {
