@@ -203,7 +203,7 @@ ticket = "KK-WAVE0-S2-HOOK-LIT"
 family = "KK-WAVE0-S2"
 construct = "H1 hook at a text no literal"
 function = "ticketHookLit"
-prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-LIT) at a \\dv whose text is no escape of KORE's (decodeLit's decBad) or decodes to no literal of its domain (hookBy, litTicket). The first kind is reachable by no program: kore-syntax.k's KoreString token admits exactly KORE's escapes, so every lexed text decodes (kore.k, strLit). Since STRSLICE's decoder reads Int and Bool literals (litOf), an escape KORE writes is read, as at INT.add. Since H2 also a partial INT hook there, and since STRSLICE the STRING hooks."
+prose = "An H1 hook other than INT.add (which answers KK-WAVE0-S2-ADD-LIT) at a \\dv whose text is no escape of KORE's (decodeLit's decBad) or decodes to no literal of its domain (hookBy, litTicket). The first kind is reachable by no program: kore-syntax.k's KoreString token admits exactly KORE's escapes, so every lexed text decodes (kore.k, strLit). Since STRSLICE's decoder reads Int and Bool literals (litOf), an escape KORE writes is read, as at INT.add. Since H2 also a partial INT hook there, since STRSLICE the STRING hooks, and since FLOATSLICE the FLOAT hooks: a FLOAT hook at a \\dv of its Float sort whose decoded text is a literal of neither of kk:t90-float-literal-forms's readings (floatLit's dvLitNone: 1.0p24, 1.0px8, f, 1.5e, 1.0p24x, e5, .e1)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-HOOK-ARG"

@@ -7613,7 +7613,12 @@ module KORE-NATIVE
                  | fLit(String, Int)                   [function, total, symbol(fLit)]         // the text, the suffix's index
                  | fFmt(String, FmtOf)                 [function, total, symbol(fFmt)]         // the body, the format
                  | fBody(Bool, Bool, String, Int, Int) [function, total, symbol(fBody)]        // a sign written, negative, the rest, N, M
+                 | fBodyAt(Bool, Bool, String, Int, Int, Int)       [function, total, symbol(fBodyAt)]   // signed, negative, the rest, the index of its e or E (-1 none), N, M
                  | fMant(Bool, Bool, String, String, Int, Int, Int) [function, total, symbol(fMant)]   // signed, negative, the mantissa, the exponent text, N, M, the point
+                 | fPoint(Bool, Bool, String, String, String, Int, Int) [function, total, symbol(fPoint)]   // signed, negative, the integer part, the fractional part, the exponent text, N, M
+                 | fNoPoint(Bool)                                   [function, total, symbol(fNoPoint)]   // digits and an exponent
+                 | fPointInt(Bool, Bool, String, String, String, Int, Int) [function, total, symbol(fPointInt)]   // the parts read, negative, I, F, the exponent text, N, M
+                 | fPointFrac(Bool, Bool, Bool, String, String, Int, Int) [function, total, symbol(fPointFrac)]   // the parts read, signed, negative, F, the exponent text, N, M
                  | fDec(Bool, Int, Int, Int, Int)      [function, total, symbol(fDec)]         // negative, the digits' integer, the exponent of ten, N, M
   syntax FmtOf ::= fmt(Int, Int) [symbol(fmt)]
                  | "noFmt"       [symbol(noFmt)]
@@ -7621,12 +7626,22 @@ module KORE-NATIVE
   rule floatLit(decOk(T)) => fLit(T, fSufAt(T))
   rule floatLit(decBad) => dvLitEsc
   syntax Int ::= fSufAt(String)            [function, total, symbol(fSufAt)]   // where the suffix starts
+               | fSufBy(String, Int)       [function, total, symbol(fSufBy)]   // the text, the index of its p or P (-1 none)
                | fFirst(Int, Int)          [function, total, symbol(fFirst)]   // the lesser index found, -1 none
-  rule fSufAt(T) => fFirst(findString(T, "p", 0), findString(T, "P", 0)) requires T =/=String "" andBool fFirst(findString(T, "p", 0), findString(T, "P", 0)) >=Int 0
-  rule fSufAt(T) => lengthString(T) -Int 1
-    requires T =/=String "" andBool fFirst(findString(T, "p", 0), findString(T, "P", 0)) <Int 0
-     andBool findString("fFdD", substrString(T, lengthString(T) -Int 1, lengthString(T)), 0) >=Int 0
-  rule fSufAt(T) => lengthString(T) [owise]
+               | fFind(String, String)     [function, total, symbol(fFind)]    // the first index of a character in S, -1 none
+  // The suffix starts at the first p or P; with none, at the last character where it is f F d or D,
+  // read by fLast ("" at the empty text); else at the end. The cases are apart by the index alone,
+  // and every operand of their conditions is defined at every T.
+  rule fSufAt(T) => fSufBy(T, fFirst(fFind(T, "p"), fFind(T, "P")))
+  rule fSufBy(_, I) => I requires I >=Int 0
+  rule fSufBy(T, I) => lengthString(T) -Int 1 requires I <Int 0 andBool fSufFD(fLast(T))
+  rule fSufBy(T, I) => lengthString(T) requires I <Int 0 andBool notBool fSufFD(fLast(T))
+  syntax Bool ::= fSufFD(String) [function, total, symbol(fSufFD)]   // one of the letters f F d D
+  rule fSufFD(C) => C ==String "f" orBool C ==String "F" orBool C ==String "d" orBool C ==String "D"
+  // findString at index 0, which is off the empty string's domain (H0b, intLit): -1 there, since no
+  // character occurs in it, and findString's elsewhere. Its two cases are apart by S's emptiness.
+  rule fFind(S, _) => -1 requires S ==String ""
+  rule fFind(S, C) => findString(S, C, 0) requires S =/=String ""
   rule fFirst(A, B) => B requires A <Int 0
   rule fFirst(A, B) => A requires A >=Int 0 andBool (B <Int 0 orBool A <=Int B)
   rule fFirst(A, B) => B requires A >=Int 0 andBool B >=Int 0 andBool B <Int A
@@ -7646,7 +7661,7 @@ module KORE-NATIVE
   // those are tested. The two cases of fmtPAt are apart by the one condition under which the cuts
   // exist (an x after the first character), so no test reads a substring of an index outside X;
   // where there is none, the suffix has no N and M (noFmt).
-  rule fmtP(X) => fmtPAt(X, fFirst(findString(X, "x", 0), findString(X, "X", 0)))
+  rule fmtP(X) => fmtPAt(X, fFirst(fFind(X, "x"), fFind(X, "X")))
   rule fmtPAt(X, I) => fmtPN(substrString(X, 0, 1), substrString(X, 1, I), substrString(X, I +Int 1, lengthString(X)))
     requires I >=Int 1 andBool I <Int lengthString(X)
   rule fmtPAt(X, I) => noFmt requires notBool (I >=Int 1 andBool I <Int lengthString(X))
@@ -7665,6 +7680,9 @@ module KORE-NATIVE
   rule fHead(S) => "" requires lengthString(S) <=Int 0
   rule fTail(S) => substrString(S, 1, lengthString(S)) requires lengthString(S) >Int 0
   rule fTail(S) => "" requires lengthString(S) <=Int 0
+  syntax String ::= fLast(String) [function, total, symbol(fLast)]   // the last character, "" at the empty string
+  rule fLast(S) => substrString(S, lengthString(S) -Int 1, lengthString(S)) requires lengthString(S) >Int 0
+  rule fLast(S) => "" requires lengthString(S) <=Int 0
   rule fDigitsFrom(S, I) => true requires I >=Int lengthString(S)
   rule fDigitsFrom(S, I) => findString("0123456789", substrString(S, I, I +Int 1), 0) >=Int 0 andBool fDigitsFrom(S, I +Int 1)
     requires I <Int lengthString(S)
@@ -7701,34 +7719,54 @@ module KORE-NATIVE
   rule fInfAt(T, _, _, _) => fTkDat(T) requires notBool T ==String ""
   rule fNaNAt(T, N, M) => fNaN(N, M) requires T ==String ""
   rule fNaNAt(T, _, _) => fTkDat(T) requires notBool T ==String ""
-  rule fBody(Sg, Neg, R, N, M) => fMant(Sg, Neg, substrString(R, 0, fFirst(findString(R, "e", 0), findString(R, "E", 0))),
-                                        substrString(R, fFirst(findString(R, "e", 0), findString(R, "E", 0)) +Int 1, lengthString(R)), N, M,
-                                        findString(substrString(R, 0, fFirst(findString(R, "e", 0), findString(R, "E", 0))), ".", 0))
-    requires R =/=String "" andBool R =/=String "Infinity" andBool R =/=String "NaN" andBool fFirst(findString(R, "e", 0), findString(R, "E", 0)) >Int 0
-  rule fBody(Sg, Neg, R, N, M) => fMant(Sg, Neg, R, "0", N, M, findString(R, ".", 0))
-    requires R =/=String "" andBool R =/=String "Infinity" andBool R =/=String "NaN" andBool fFirst(findString(R, "e", 0), findString(R, "E", 0)) <Int 0
-  rule fBody(_, _, _, _, _) => dvLitNone [owise]
+  rule fBody(true, _, R, _, _) => dvLitNone requires R ==String "NaN"
+  // Any other rest: cut at its first e or E (fFind, -1 at the empty rest), into the mantissa and
+  // the exponent's text. fBodyAt's three cases are apart by the one condition under which the cuts
+  // exist (an e after the first character), so no test reads a substring of an index outside R;
+  // an e first, or none of R's characters before it, is no literal (dvLitNone).
+  rule fBody(Sg, Neg, R, N, M) => fBodyAt(Sg, Neg, R, fFirst(fFind(R, "e"), fFind(R, "E")), N, M)
+    requires R =/=String "Infinity" andBool R =/=String "NaN"
+  rule fBodyAt(Sg, Neg, R, E, N, M) => fMant(Sg, Neg, substrString(R, 0, E), substrString(R, E +Int 1, lengthString(R)), N, M,
+                                             fFind(substrString(R, 0, E), "."))
+    requires E >Int 0 andBool E <Int lengthString(R)
+  rule fBodyAt(Sg, Neg, R, E, N, M) => fMant(Sg, Neg, R, "0", N, M, fFind(R, ".")) requires E <Int 0
+  rule fBodyAt(_, _, R, E, _, _) => dvLitNone requires E >=Int 0 andBool notBool (E >Int 0 andBool E <Int lengthString(R))
   // The mantissa and the exponent (a signed integer of one digit or more).
   syntax Bool ::= fExpOk(String) [function, total, symbol(fExpOk)]
   // Digits, or a sign and then digits: fHead and fTail are defined at every X, "" at the empty one.
   rule fExpOk(X) => fDigits(X) orBool (lengthString(X) >Int 1 andBool (fHead(X) ==String "+" orBool fHead(X) ==String "-") andBool fDigits(fTail(X)))
+  // The exponent's integer, dispatched by Bool (fExpBy) on the three forms fExpOk admits, each a
+  // test defined at every X, so its cases are apart by their patterns and String2Int is applied
+  // only to digits. At a text of none of the three, 0: no caller reads it there (fPoint reads fExp
+  // only under fExpOk), and it is no literal's exponent; fExp is total without that precondition.
   syntax Int ::= fExp(String) [function, total, symbol(fExp)]
-  rule fExp(X) => String2Int(substrString(X, 1, lengthString(X))) requires substrString(X, 0, 1) ==String "+"
-  rule fExp(X) => 0 -Int String2Int(substrString(X, 1, lengthString(X))) requires substrString(X, 0, 1) ==String "-"
-  rule fExp(X) => String2Int(X) [owise]
+               | fExpBy(Bool, Bool, Bool, String) [function, total, symbol(fExpBy)]   // digits, + then digits, - then digits, the text
+  rule fExp(X) => fExpBy(fDigits(X), fHead(X) ==String "+" andBool fDigits(fTail(X)), fHead(X) ==String "-" andBool fDigits(fTail(X)), X)
+  rule fExpBy(true, _, _, X) => String2Int(X)
+  rule fExpBy(false, true, _, X) => String2Int(fTail(X))
+  rule fExpBy(false, false, true, X) => 0 -Int String2Int(fTail(X))
+  rule fExpBy(false, false, false, _) => 0
+  // The mantissa, at the index Pt of its point (-1 none). A point inside Mn: Mn is cut there into
+  // its integer part and its fractional part, each a substring that exists, and only those are
+  // tested (fPoint). The cases are apart by Pt, and each test of the parts is a Bool dispatched on
+  // (fNoPoint, fPointInt, fPointFrac), every operand of which is defined at every Mn.
+  rule fMant(_, _, Mn, X, _, _, Pt) => fNoPoint(fDigits(Mn) andBool fExpOk(X)) requires Pt <Int 0
+  rule fMant(Sg, Neg, Mn, X, N, M, Pt) => fPoint(Sg, Neg, substrString(Mn, 0, Pt), substrString(Mn, Pt +Int 1, lengthString(Mn)), X, N, M)
+    requires Pt >=Int 0 andBool Pt <Int lengthString(Mn)
+  rule fMant(_, _, Mn, _, _, _, Pt) => dvLitNone requires Pt >=Int 0 andBool notBool Pt <Int lengthString(Mn)
   // No point, digits: the productions' literal, not the prose's form.
-  rule fMant(_, _, Mn, X, _, _, Pt) => dvLitFloat(fMaybe(ticketFloatForm())) requires Pt <Int 0 andBool fDigits(Mn) andBool fExpOk(X)
-  // A point, an integer part: both read it.
-  rule fMant(_, Neg, Mn, X, N, M, Pt) => fDec(Neg, String2Int(substrString(Mn, 0, Pt) +String substrString(Mn, Pt +Int 1, lengthString(Mn))),
-                                              fExp(X) -Int (lengthString(Mn) -Int Pt -Int 1), N, M)
-    requires Pt >Int 0 andBool fDigits(substrString(Mn, 0, Pt)) andBool fExpOk(X)
-     andBool (Pt +Int 1 ==Int lengthString(Mn) orBool fDigits(substrString(Mn, Pt +Int 1, lengthString(Mn))))
+  rule fNoPoint(true) => dvLitFloat(fMaybe(ticketFloatForm()))
+  rule fNoPoint(false) => dvLitNone
+  rule fPoint(_, Neg, I, F, X, N, M) => fPointInt(fDigits(I) andBool fExpOk(X) andBool (F ==String "" orBool fDigits(F)), Neg, I, F, X, N, M)
+    requires I =/=String ""
+  rule fPoint(Sg, Neg, I, F, X, N, M) => fPointFrac(fDigits(F) andBool fExpOk(X), Sg, Neg, F, X, N, M) requires I ==String ""
+  // A point, an integer part I: both read it, the fractional part F empty or digits.
+  rule fPointInt(true, Neg, I, F, X, N, M) => fDec(Neg, String2Int(I +String F), fExp(X) -Int lengthString(F), N, M)
+  rule fPointInt(false, _, _, _, _, _, _) => dvLitNone
   // No integer part, a fractional part: unsigned both read it; signed, the prose's form only.
-  rule fMant(false, Neg, Mn, X, N, M, Pt) => fDec(Neg, String2Int(substrString(Mn, 1, lengthString(Mn))), fExp(X) -Int (lengthString(Mn) -Int 1), N, M)
-    requires Pt ==Int 0 andBool fDigits(substrString(Mn, 1, lengthString(Mn))) andBool fExpOk(X)
-  rule fMant(true, _, Mn, X, _, _, Pt) => dvLitFloat(fMaybe(ticketFloatForm()))
-    requires Pt ==Int 0 andBool fDigits(substrString(Mn, 1, lengthString(Mn))) andBool fExpOk(X)
-  rule fMant(_, _, _, _, _, _, _) => dvLitNone [owise]
+  rule fPointFrac(true, false, Neg, F, X, N, M) => fDec(Neg, String2Int(F), fExp(X) -Int lengthString(F), N, M)
+  rule fPointFrac(true, true, _, _, _, _, _) => dvLitFloat(fMaybe(ticketFloatForm()))
+  rule fPointFrac(false, _, _, _, _, _, _) => dvLitNone
   // Why this part is computed in K (fClass, fClassQ, fBuild here; the writer fDatText below), when
   // HOOK-PLAN 6.2 (a) leaves a function to the host unless its entry shows a dispute inside it.
   // Reading a literal is a catalogue point: which strings are literals is t90's and t290's, and
@@ -7794,6 +7832,8 @@ module KORE-NATIVE
   syntax FCls ::= fClass(Int, Int, Int, Int)     [function, total, symbol(fClass)]    // D > 0, X, N, M
                 | fClassQ(Int, Int, Int, Int)    [function, total, symbol(fClassQ)]   // A > 0, B > 0, N, M
                 | fUlpBy(Bool, Bool)             [function, total, symbol(fUlpBy)]    // q * 2^-U an integer, q * 2^(1-U) one
+                | fClassAbove(Bool, Int, Int, Int, Int) [function, total, symbol(fClassAbove)]   // q above the largest value, A, B, N, M
+                | fClassBelow(Bool, Int, Int, Int, Int) [function, total, symbol(fClassBelow)]   // q below 2^minE, A, B, N, M
   syntax Int ::= fMaxV(Int, Int)                 [function, total, symbol(fMaxV)]
                | fMinE(Int, Int)                 [function, total, symbol(fMinE)]
                | fLog2Q(Int, Int)                [function, total, symbol(fLog2Q)]
@@ -7809,11 +7849,16 @@ module KORE-NATIVE
     requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X <Int 0
   rule fMaxV(N, M) => (2 ^Int N -Int 1) *Int (2 ^Int (2 ^Int (M -Int 1) -Int N))
   rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N
-  rule fClassQ(A, B, N, M) => fcRange requires A >Int fMaxV(N, M) *Int B
-  rule fClassQ(A, B, N, M) => fcRange requires A <=Int fMaxV(N, M) *Int B andBool A *Int (2 ^Int (0 -Int fMinE(N, M))) <Int B
-  rule fClassQ(A, B, N, M) => fUlpBy(fIntQ(A, B, 0 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))),
-                                     fIntQ(A, B, 1 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))))
-    requires A <=Int fMaxV(N, M) *Int B andBool A *Int (2 ^Int (0 -Int fMinE(N, M))) >=Int B
+  // Dispatched by Bool (fClassAbove, fClassBelow): the test below the least bit, a power 2^-minE
+  // which ^Int leaves undefined where minE > 0 (a format the host does not compute, never reached:
+  // fClass and fI2fAt read fClassQ at binary32 and binary64 alone), is read only where q is not
+  // above the largest value, so no andBool holds it after the test that decides.
+  rule fClassQ(A, B, N, M) => fClassAbove(A >Int fMaxV(N, M) *Int B, A, B, N, M)
+  rule fClassAbove(true, _, _, _, _) => fcRange
+  rule fClassAbove(false, A, B, N, M) => fClassBelow(A *Int (2 ^Int (0 -Int fMinE(N, M))) <Int B, A, B, N, M)
+  rule fClassBelow(true, _, _, _, _) => fcRange
+  rule fClassBelow(false, A, B, N, M) => fUlpBy(fIntQ(A, B, 0 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))),
+                                                fIntQ(A, B, 1 -Int maxInt(fLog2Q(A, B) -Int N +Int 1, fMinE(N, M))))
   rule fUlpBy(true, _) => fcExact
   rule fUlpBy(false, true) => fcTie
   rule fUlpBy(false, false) => fcInexact
@@ -7860,9 +7905,14 @@ module KORE-NATIVE
   syntax Int ::= fE2(Float, Int, Int, Int, Int) [function, total, symbol(fE2)]   // F, Lo, Hi, N, M: the greatest K in Lo..Hi with 2^K <= F
   syntax Float ::= fPow2(Int, Int, Int)         [function, total, symbol(fPow2)]
   rule fPow2(K, N, M) => fScale(Int2Float(1, N, M), K, N, M)
+  // Dispatched by Bool (fE2At): the comparison with 2^K, whose Int2Float the host leaves undefined
+  // at a format it does not compute, is read only where Lo < Hi, so no andBool holds it after the
+  // test that decides.
+  syntax Int ::= fE2At(Bool, Float, Int, Int, Int, Int) [function, total, symbol(fE2At)]   // 2^K <= F at K the midpoint, F, Lo, Hi, N, M
   rule fE2(_, Lo, Hi, _, _) => Lo requires Lo >=Int Hi
-  rule fE2(F, Lo, Hi, N, M) => fE2(F, (Lo +Int Hi +Int 1) divInt 2, Hi, N, M) requires Lo <Int Hi andBool fPow2((Lo +Int Hi +Int 1) divInt 2, N, M) <=Float F
-  rule fE2(F, Lo, Hi, N, M) => fE2(F, Lo, (Lo +Int Hi +Int 1) divInt 2 -Int 1, N, M) requires Lo <Int Hi andBool notBool fPow2((Lo +Int Hi +Int 1) divInt 2, N, M) <=Float F
+  rule fE2(F, Lo, Hi, N, M) => fE2At(fPow2((Lo +Int Hi +Int 1) divInt 2, N, M) <=Float F, F, Lo, Hi, N, M) requires Lo <Int Hi
+  rule fE2At(true, F, Lo, Hi, N, M) => fE2(F, (Lo +Int Hi +Int 1) divInt 2, Hi, N, M)
+  rule fE2At(false, F, Lo, Hi, N, M) => fE2(F, Lo, (Lo +Int Hi +Int 1) divInt 2 -Int 1, N, M)
   rule fDatText(F, N, M) => fOdd(Float2Int(fScale(F, 0 -Int maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)), N, M)),
                                  maxInt(fE2(F, fMinE(N, M), 2 ^Int (M -Int 1) -Int 1, N, M) -Int N +Int 1, fMinE(N, M)))
   rule fOdd(I, J) => fOdd(I /Int 2, J +Int 1) requires I >Int 0 andBool I %Int 2 ==Int 0
