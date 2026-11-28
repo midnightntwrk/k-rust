@@ -3380,8 +3380,12 @@ module KORE-NATIVE
   syntax EvRes ::= ev(Ctx, Map, List, Map, KorePattern) [function, total, symbol(ev)]
   rule ev(_, _, _, Th, `kore'ElemVar`(X:KoreId, S:KoreSort)) => vals(ListItem(Th:Map [ `kore'ElemVar`(X, S) ]))
     requires `kore'ElemVar`(X, S) in_keys(Th)
-  rule ev(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
-    => evAppAt(Stk ==K .List andBool h1Sym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
+  // kk:t405-hook-attribute (A): a symbol declared hook{}("H") at a passing signature is H's
+  // operation, a sentence of the theory that names no place, so it is applied wherever the
+  // application stands: the start, a rule's right side or requires, an equation's premise or right
+  // side (INTB2; before, only where Stk was empty, else KK-EQ-S1).
+  rule [t405-hook-anywhere]: ev(Cx, Sg, Stk, Th, `kore'App`(F:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => evAppAt(h1Sym(cxSy(Cx), cxAt(Cx), F), symKind(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule ev(_, _, _, _, \bottom { _:KoreSort } ( )) => vals(.List)
   rule ev(Cx, Sg, Stk, Th, \and { _:KoreSort } ( `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)) ))
     => evAnd(Cx, Sg, Stk, Th, A, B)
@@ -3390,7 +3394,7 @@ module KORE-NATIVE
     => evAnd(Cx, Sg, Stk, Th, B, A)
     requires isPred(A) andBool notBool isPred(B)
   rule ev(Cx, Sg, Stk, Th, \or { _:KoreSort } ( Ps:KorePatterns )) => evOr(Cx, Sg, Stk, Th, Ps)
-  rule ev(Cx, Sg, Stk, Th, P:KorePattern) => evParam(Cx, Sg, Stk, Th, P) [owise]   // an injection (section 16), a \dv where Stk is empty (section 11), else KK-EQ-S1
+  rule ev(Cx, Sg, Stk, Th, P:KorePattern) => evParam(Cx, Sg, Stk, Th, P) [owise]   // an injection (section 16), a \dv (section 11), else KK-EQ-S1
 
   // The term T where the predicate E holds, empty where it fails (kk:t15-eq-ensures [ruling.kore]).
   // The predicate is judged first: where it fails the value is empty whatever T answers. Where it
@@ -4315,10 +4319,9 @@ module KORE-NATIVE
   // at its arguments' values, written back as a \dv of the symbol's result sort in its one spelling.
   // A \dv of another sort (a left side's too, H3), any other hooked symbol and a hook at a failing
   // signature stay unsupported at the gate (fnTerm, section 6), each with its construct's ticket
-  // (section 10). A hook or a \dv in an equation's premise or right side stays unsupported
-  // (KK-EQ-S1): a hook is applied, and a \dv read as a value, only where Stk is empty, at the start
-  // or a right side (ev, below; evOther, section 11), and apply puts the application it evaluates on
-  // Stk before any equation of it is judged. The partial INT hooks by the same table, guarded (section
+  // (section 10). Since INTB2 a hook is applied, and a \dv read as a value, wherever it stands, an
+  // equation's premise and right side included (rules t405-hook-anywhere, section 7, and
+  // t405-dv-anywhere, section 16): t405 (A) and (D) name no place. The partial INT hooks by the same table, guarded (section
   // 11, "H2", INT.powmod by t203's statement); KEQUAL.eq and .ne (section 11, "H3"). Not read: KEQUAL.ite, INT.rand and INT.srand (never called).
   //
   // By attribute, never by name (kk:t405-hook-attribute [ruling.kore] (1) to (3)):
@@ -4402,7 +4405,7 @@ module KORE-NATIVE
   rule hookTerm(Sy, At, F:KoreSymbolId, Ps:KorePatterns, B) => h1Sym(Sy, At, F) andBool fnTerms(Sy, At, Ps, B)
   // (H0's intAddTerm read INT.add at two arguments written as \dv only; H1 evaluates them, ev.)
 
-  // An application in ev: an H1 hook where Stk is empty (the start or a right side), its arguments
+  // An application in ev: an H1 hook wherever it stands (t405-hook-anywhere), its arguments
   // evaluated and the hook applied (hookApp); else as before, its arguments evaluated and the
   // symbol's kind applied (evApp). Dispatch by rule, so that each branch is taken alone.
   syntax EvRes ::= evAppAt(Bool, SymKind, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(evAppAt)]
@@ -4795,11 +4798,11 @@ module KORE-NATIVE
   rule litOfInt(intVal(I)) => dvLitInt(I)
   rule litOfInt(noIntLit) => dvLitNone
 
-  // A \dv as a value (ev's other forms, section 7): where Stk is empty, at the start or a right
-  // side, a literal of Int is written in its one spelling (t405 [ruling.kore] (3): "07" and "7" are
+  // A \dv as a value (ev's other forms, section 7): wherever it stands (t405-dv-anywhere, the Bool
+  // always true since INTB2), a literal of Int is written in its one spelling (t405 [ruling.kore] (3): "07" and "7" are
   // one element, so the value is one pattern); a Bool literal likewise, "true" or "false" (a text
   // with an escape, as "\x74rue", decodes to one of them); any other \dv is held as written. Every
-  // other form, and a \dv inside an equation, is KK-EQ-S1 as before.
+  // other form is KK-EQ-S1 as before.
   syntax EvRes ::= evOther(Ctx, Bool, KorePattern)     [function, total, symbol(evOther)]
                  | dvValue(DvLit, KoreSort, KoreString) [function, total, symbol(dvValue)]
   rule evOther(Cx, true, \dv { S:KoreSort } ( L:KoreString )) => dvValue(litOf(cxAt(Cx), S, L), S, L)
@@ -4963,11 +4966,11 @@ module KORE-NATIVE
   //   host's operation is not asked at B < 0;
   // - |A| > 1 and A = 0: no integer is the power, and the pick no-value gives no value (h2None:
   //   the application denotes nothing).
-  // The alternatives, each taken at the whole point: rest (t202-rest-taken: every B < 0 answers
-  // ticketPowNeg, the answer of a point whose readings cannot all be run to an end, rest leaving
-  // an unnamed choice); integer-power (t202-integer-power-taken: at |A| not 1 it states nothing,
-  // as rest, so that rule answers ticketPowNeg); no-value (t202-no-value-taken: no value at
-  // |A| = 1 too).
+  // The alternatives, each taken at the whole point: rest (t202-rest-taken: at every B < 0 the
+  // text states no value and no absence, each interpretation giving A ^Int B its own value or
+  // none, so the application stays a residual of unknown definedness, h2Rest); integer-power
+  // (t202-integer-power-taken: at |A| not 1 it states nothing, as rest, so that rule answers
+  // h2Rest); no-value (t202-no-value-taken: no value at |A| = 1 too).
   syntax HDom ::= powNeg(Int, Int) [function, total, symbol(powNeg)]
   // int-pow-negative's pick at |A| = 1: kk:t202-int-pow-negative#integer-power.
   rule [t202-pow-negative-integer-power]: powNeg(A, B) => h2Val(A ^Int (0 -Int B)) requires absInt(A) ==Int 1
@@ -4979,9 +4982,11 @@ module KORE-NATIVE
   // reading keeps A ^%Int B C equal in value to (A ^Int B) %Int C (t208 (1)), and at C not 0 that
   // is the t-division remainder where the power has a value and nothing where it has none (t208
   // (2)): so powmodNeg reads powNeg's answer at A and B. The alternatives: rest (t208-rest-taken:
-  // both rules answer ticketPowmodNeg); integer-power (t208-integer-power-taken: where the power
-  // states no value, integer-power states nothing, so that rule answers ticketPowmodNeg);
-  // no-value (t208-no-value-taken: no value where the power is stated too).
+  // both rules answer h2Rest, the application A ^%Int B C a residual, which in each
+  // interpretation is (A ^Int B) %Int C there or nothing); integer-power
+  // (t208-integer-power-taken: where the power states no value, integer-power states nothing, so
+  // that rule answers h2Rest); no-value (t208-no-value-taken: no value where the power is stated
+  // too).
   syntax HDom ::= powmodNeg(HDom, Int) [function, total, symbol(powmodNeg)]
   // int-powmod-negative's pick where the power V is stated (|A| = 1):
   // kk:t208-int-powmod-negative#integer-power, its remainder by C.
@@ -4989,7 +4994,8 @@ module KORE-NATIVE
   // int-powmod-negative's pick where the power has no value (|A| > 1, A = 0):
   // kk:t208-int-powmod-negative#no-value.
   rule [t208-powmod-negative-no-value]: powmodNeg(h2None, _) => h2None
-  // Another answer of powNeg, a ticket under a t202 mutation, is carried as it is.
+  // Another answer of powNeg, h2Rest under a t202 mutation, is carried as it is: the residual is
+  // then the application A ^%Int B C, which in each interpretation is (A ^Int B) %Int C or nothing.
   rule powmodNeg(D, _) => D [owise]
 
   // The value: the host operation at h2In alone (domains.md's prose and the entries' statements):
@@ -5032,8 +5038,9 @@ module KORE-NATIVE
   rule encodeH(_, hRest) => evHookRest
 
   // The tickets of the two points while their readings could not all be run (native/TICKETS.toml).
-  // Since KDEFAULTS no rule of kore.k as written produces either: they are what the "-taken"
-  // mutations of rest (and of integer-power where it states nothing) answer (powNeg, powmodNeg).
+  // Since KDEFAULTS no rule of kore.k as written produces either, and since INTB2 no mutation does:
+  // the "-taken" mutations of rest (and of integer-power where it states nothing) answer h2Rest,
+  // the reading's own meaning (powNeg, powmodNeg). The functions stay, total, for the rows.
   syntax String ::= ticketPowNeg()    [function, total, symbol(ticketPowNeg)]      // INT.pow at B < 0 (kk:t202-int-pow-negative)
                   | ticketPowmodNeg() [function, total, symbol(ticketPowmodNeg)]   // INT.powmod at B < 0, C not 0 (kk:t208-int-powmod-negative)
   rule ticketPowNeg()    => "KK-WAVE0-S2-POW-NEG"
@@ -6397,8 +6404,8 @@ module KORE-NATIVE
   // One with no value has none there too. A value that is no collection term (a constructor at a collection
   // sort, kk:t103-ctor-hooked-sort's question, or an unnamed value) is ticketCollArg's. A sentence of
   // the text that applies one of these symbols is kk:t193-hook-eq-user's and kk:t341-hook-eq-owise's
-  // point, as for H1's hooks (eqTicket: KK-WAVE0-S2-HOOK-EQ). In an equation's premise or right side
-  // these hooks are not read (KK-EQ-S1), as H1's are not.
+  // point, as for H1's hooks (eqTicket: KK-WAVE0-S2-HOOK-EQ). Since INTB2 these hooks are read in an
+  // equation's premise and right side too, as H1's are (t405-hook-anywhere).
 
   syntax String ::= ticketCollArg()   [function, total, symbol(ticketCollArg)]     // a collection read at a value no unit, element or concatenation term builds
   rule ticketCollArg()   => "KK-WAVE0-S2-COLL-ARG"
@@ -6553,7 +6560,7 @@ module KORE-NATIVE
   rule elemStep(elemIs(_), elemBad) => elemBad
   rule elemStep(elemBad, _) => elemBad
 
-  // A hook in ev where Stk is empty (evAppAt, section 9): H1's, its arguments evaluated and applied
+  // A hook in ev, wherever it stands (evAppAt, section 9; t405-hook-anywhere): H1's, its arguments evaluated and applied
   // (hookApp); C1's, read here. A sentence that applies the symbol is checked first, as hookApp does.
   syntax EvRes ::= hookAt(Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns)   [function, total, symbol(hookAt)]
                  | collAt(String, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(collAt)]
@@ -8535,7 +8542,10 @@ module KORE-NATIVE
   rule injCxFacts(ectx(Fa, _, _, _)) => Fa
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => injVals(injCxFacts(Cx), P, ev(Cx, Sg, Stk, Th, injArg(P)))
     requires injApp(cxSy(Cx), cxAt(Cx), P)
-  rule evParam(Cx, _, Stk, _, P:KorePattern) => evOther(Cx, Stk ==K .List, P) [owise]
+  // kk:t405-hook-attribute (D), [ruling.kore] (3): a literal of a domain is one element wherever it
+  // stands, so a \dv is read in an equation's premise and right side as at the start (INTB2;
+  // before, only where Stk was empty, else KK-EQ-S1).
+  rule [t405-dv-anywhere]: evParam(Cx, _, _, _, P:KorePattern) => evOther(Cx, true, P) [owise]
   rule injVals(Fa, I:KorePattern, vals(L)) => vals(injAll(Fa, I, L))
   rule injVals(_, _, E) => E [owise]
   rule injAll(_, _, .List) => .List
