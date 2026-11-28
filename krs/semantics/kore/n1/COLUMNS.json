@@ -3,12 +3,12 @@
  "counts": {
   "columns": {
    "ruled": 447,
-   "case": 247,
+   "case": 248,
    "caseByCitationOnly": 14,
    "koreKDecided": 81,
    "koreKDiffers": 0,
    "koreKTicketOnly": 34,
-   "koreKNoRecordOnly": 132,
+   "koreKNoRecordOnly": 133,
    "mutants": {
     "none owed": 299,
     "uncovered": 146,
@@ -16,9 +16,9 @@
     "covered": 1
    },
    "caseHeldUncited": 7,
-   "referenceHaskell": 65,
+   "referenceHaskell": 66,
    "referenceHaskellError": 0,
-   "referenceLlvm": 65,
+   "referenceLlvm": 66,
    "referenceLlvmError": 0,
    "complete": 23
   },
@@ -34,9 +34,43 @@
     "open": 1
    }
   },
-  "claimsHeldNowhere": 0
+  "claimsHeldNowhere": 0,
+  "casePlan": {
+   "groups": 70,
+   "rowsPlanned": 200,
+   "byAction": {
+    "new": {
+     "groups": 63,
+     "rows": 182
+    },
+    "extend": {
+     "groups": 3,
+     "rows": 6
+    },
+    "cite": {
+     "groups": 4,
+     "rows": 12
+    }
+   },
+   "bySource": {
+    "hand-written": {
+     "groups": 64,
+     "rows": 180
+    },
+    "reference-k": {
+     "groups": 6,
+     "rows": 20
+    }
+   },
+   "caselessUnplanned": 0,
+   "plannedWithCase": 1
+  }
  },
  "uncovered": {
+  "casePlanUnplanned": [],
+  "casePlanWithCase": [
+   "a:topCellInitializer"
+  ],
   "claimsHeldNowhere": [],
   "programsCitingNothing": [
    "native/controls/c441-param-other-symbol/kore-k.toml"
@@ -491,7 +525,7 @@
   {"id":"a:symbol-overload","case":{"programs":["native/controls/c113-t407-not-meet-closed/kore-k.toml","native/controls/c380-ovl-covered-lower/kore-k.toml","native/controls/c381-ovl-uncovered-ticket/kore-k.toml","native/controls/c446-inj-ctor-overload/kore-k.toml","native/controls/c640-ovl-not-meet-closed/kore-k.toml","native/controls/c641-ovl-covered-down/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":["native/controls/c446-inj-ctor-overload/kore-k.toml","native/controls/c640-ovl-not-meet-closed/kore-k.toml"],"open":["native/controls/c113-t407-not-meet-closed/kore-k.toml"],"no-record":["native/controls/c380-ovl-covered-lower/kore-k.toml","native/controls/c381-ovl-uncovered-ticket/kore-k.toml","native/controls/c641-ovl-covered-down/kore-k.toml"]},"mutants":{"state":"uncovered","readings":4,"uncovered":["kk:t407-overload-uncovered#as-written","kk:t407-overload-uncovered#distinct","kk:t407-overload-uncovered#overload-equal","kk:t407-overload-uncovered#overload-equal-covered-only"],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
   {"id":"a:symbolic","case":{"programs":["native/controls/c903-cases3-t105-symbolic-rule/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":["native/controls/c903-cases3-t105-symbolic-rule/kore-k.toml"]},"mutants":{"state":"none owed","readings":0,"uncovered":[],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
   {"id":"a:token","case":{"programs":[],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":[]},"mutants":{"state":"uncovered","readings":2,"uncovered":["kk:t766-token-sort-only-tokens#inhabited-includes-dvs","kk:t766-token-sort-only-tokens#only-dvs"],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
-  {"id":"a:topCellInitializer","case":{"programs":[],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":[]},"mutants":{"state":"uncovered","readings":2,"uncovered":["kk:t439-kompiled-start#counter-unstated","kk:t439-kompiled-start#initializer-value"],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
+  {"id":"a:topCellInitializer","case":{"programs":["cases/c01-fn-prio/kore-k.toml","cases/c02-rule-prio/kore-k.toml","cases/c03-nondet/kore-k.toml","cases/c04-subsort/kore-k.toml","cases/c05-hooks/kore-k.toml","cases/c06-nonlinear/kore-k.toml","cases/c07-strict-args/kore-k.toml","cases/c08-undef-rhs-blocks/kore-k.toml","cases/c09-undef-requires/kore-k.toml","cases/c10-strict-ite/kore-k.toml","cases/c100-macro-registry-name/kore-k.toml","cases/c11-fn-no-equation/kore-k.toml","cases/c13-inj-bool/kore-k.toml","cases/c130-simplification-false/kore-k.toml","cases/c131-set-overlap-library-and-cell/kore-k.toml","cases/c132-key-admitted/kore-k.toml","cases/c14-fn-undef-requires/kore-k.toml","cases/c15-nonlinear-rule/kore-k.toml","cases/c16-bool-pattern/kore-k.toml","cases/c17-init-function/kore-k.toml","cases/c18-div-signs/kore-k.toml","cases/c19-map-choice/kore-k.toml","cases/c20-map-key-fixed/kore-k.toml","cases/c21-map-concat/kore-k.toml","cases/c22-map-hooks/kore-k.toml","cases/c23-map-lookup-missing/kore-k.toml","cases/c24-map-fn-pattern/kore-k.toml","cases/c25-map-equal/kore-k.toml","cases/c26-map-strict/kore-k.toml","cases/c27-set-choice/kore-k.toml","cases/c28-set-overlap/kore-k.toml","cases/c29-set-hooks/kore-k.toml","cases/c30-list-positions/kore-k.toml","cases/c31-list-concat/kore-k.toml","cases/c32-elem-strict/kore-k.toml","cases/c33-list-middle-frame/kore-k.toml","cases/c34-cells-several/kore-k.toml","cases/c35-cell-map/kore-k.toml","cases/c36-cell-key-twice/kore-k.toml","cases/c37-keq/kore-k.toml","cases/c38-keq-strict/kore-k.toml","cases/c39-tokens-preds/kore-k.toml","cases/c40-as-patterns/kore-k.toml","cases/c41-total-requires/kore-k.toml","cases/c42-total-no-equation/kore-k.toml","cases/c43-ensures/kore-k.toml","cases/c44-ensures-priority/kore-k.toml","cases/c45-fn-owise-recursion/kore-k.toml","cases/c46-prio-nonterm-requires/kore-k.toml","cases/c47-undef-rhs-same-prio/kore-k.toml","cases/c48-fn-undef-requires-larger/kore-k.toml","cases/c49-string-bool-eq/kore-k.toml","cases/c50-fn-ensures/kore-k.toml","cases/c51-fn-ensures-owise/kore-k.toml","cases/c52-subsort-one-entry/kore-k.toml","cases/c53-eq-several-owise/kore-k.toml","cases/c54-eq-owise-prio200/kore-k.toml","cases/c55-eq-prio200-no-owise/kore-k.toml","cases/c56-rule-owise-prio200-only/kore-k.toml","cases/c57-string-lt-prefix/kore-k.toml","cases/c58-ctor-library-name/kore-k.toml","cases/c59-eq-owise-prio40/kore-k.toml","cases/c60-eq-owise-prio250/kore-k.toml","cases/c61-rule-owise-prio40-only/kore-k.toml","cases/c62-rule-owise-beside-prio200/kore-k.toml","cases/c85-simplification-inert/kore-k.toml","cases/c95-user-is-function/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":["cases/c01-fn-prio/kore-k.toml","cases/c02-rule-prio/kore-k.toml","cases/c03-nondet/kore-k.toml","cases/c04-subsort/kore-k.toml","cases/c05-hooks/kore-k.toml","cases/c06-nonlinear/kore-k.toml","cases/c07-strict-args/kore-k.toml","cases/c08-undef-rhs-blocks/kore-k.toml","cases/c09-undef-requires/kore-k.toml","cases/c10-strict-ite/kore-k.toml","cases/c100-macro-registry-name/kore-k.toml","cases/c11-fn-no-equation/kore-k.toml","cases/c13-inj-bool/kore-k.toml","cases/c130-simplification-false/kore-k.toml","cases/c131-set-overlap-library-and-cell/kore-k.toml","cases/c132-key-admitted/kore-k.toml","cases/c14-fn-undef-requires/kore-k.toml","cases/c15-nonlinear-rule/kore-k.toml","cases/c16-bool-pattern/kore-k.toml","cases/c17-init-function/kore-k.toml","cases/c18-div-signs/kore-k.toml","cases/c19-map-choice/kore-k.toml","cases/c20-map-key-fixed/kore-k.toml","cases/c21-map-concat/kore-k.toml","cases/c22-map-hooks/kore-k.toml","cases/c23-map-lookup-missing/kore-k.toml","cases/c24-map-fn-pattern/kore-k.toml","cases/c25-map-equal/kore-k.toml","cases/c26-map-strict/kore-k.toml","cases/c27-set-choice/kore-k.toml","cases/c28-set-overlap/kore-k.toml","cases/c29-set-hooks/kore-k.toml","cases/c30-list-positions/kore-k.toml","cases/c31-list-concat/kore-k.toml","cases/c32-elem-strict/kore-k.toml","cases/c33-list-middle-frame/kore-k.toml","cases/c34-cells-several/kore-k.toml","cases/c35-cell-map/kore-k.toml","cases/c36-cell-key-twice/kore-k.toml","cases/c37-keq/kore-k.toml","cases/c38-keq-strict/kore-k.toml","cases/c39-tokens-preds/kore-k.toml","cases/c40-as-patterns/kore-k.toml","cases/c41-total-requires/kore-k.toml","cases/c42-total-no-equation/kore-k.toml","cases/c43-ensures/kore-k.toml","cases/c44-ensures-priority/kore-k.toml","cases/c45-fn-owise-recursion/kore-k.toml","cases/c46-prio-nonterm-requires/kore-k.toml","cases/c47-undef-rhs-same-prio/kore-k.toml","cases/c48-fn-undef-requires-larger/kore-k.toml","cases/c49-string-bool-eq/kore-k.toml","cases/c50-fn-ensures/kore-k.toml","cases/c51-fn-ensures-owise/kore-k.toml","cases/c52-subsort-one-entry/kore-k.toml","cases/c53-eq-several-owise/kore-k.toml","cases/c54-eq-owise-prio200/kore-k.toml","cases/c55-eq-prio200-no-owise/kore-k.toml","cases/c56-rule-owise-prio200-only/kore-k.toml","cases/c57-string-lt-prefix/kore-k.toml","cases/c58-ctor-library-name/kore-k.toml","cases/c59-eq-owise-prio40/kore-k.toml","cases/c60-eq-owise-prio250/kore-k.toml","cases/c61-rule-owise-prio40-only/kore-k.toml","cases/c62-rule-owise-beside-prio200/kore-k.toml","cases/c85-simplification-inert/kore-k.toml","cases/c95-user-is-function/kore-k.toml"]},"mutants":{"state":"uncovered","readings":2,"uncovered":["kk:t439-kompiled-start#counter-unstated","kk:t439-kompiled-start#initializer-value"],"noRecord":[]},"reference":{"haskell":["cases/c01-fn-prio/kore-k.toml","cases/c02-rule-prio/kore-k.toml","cases/c03-nondet/kore-k.toml","cases/c04-subsort/kore-k.toml","cases/c05-hooks/kore-k.toml","cases/c06-nonlinear/kore-k.toml","cases/c07-strict-args/kore-k.toml","cases/c08-undef-rhs-blocks/kore-k.toml","cases/c09-undef-requires/kore-k.toml","cases/c10-strict-ite/kore-k.toml","cases/c100-macro-registry-name/kore-k.toml","cases/c11-fn-no-equation/kore-k.toml","cases/c13-inj-bool/kore-k.toml","cases/c130-simplification-false/kore-k.toml","cases/c131-set-overlap-library-and-cell/kore-k.toml","cases/c14-fn-undef-requires/kore-k.toml","cases/c15-nonlinear-rule/kore-k.toml","cases/c16-bool-pattern/kore-k.toml","cases/c17-init-function/kore-k.toml","cases/c18-div-signs/kore-k.toml","cases/c19-map-choice/kore-k.toml","cases/c20-map-key-fixed/kore-k.toml","cases/c21-map-concat/kore-k.toml","cases/c22-map-hooks/kore-k.toml","cases/c23-map-lookup-missing/kore-k.toml","cases/c24-map-fn-pattern/kore-k.toml","cases/c25-map-equal/kore-k.toml","cases/c26-map-strict/kore-k.toml","cases/c27-set-choice/kore-k.toml","cases/c28-set-overlap/kore-k.toml","cases/c29-set-hooks/kore-k.toml","cases/c30-list-positions/kore-k.toml","cases/c31-list-concat/kore-k.toml","cases/c32-elem-strict/kore-k.toml","cases/c34-cells-several/kore-k.toml","cases/c35-cell-map/kore-k.toml","cases/c36-cell-key-twice/kore-k.toml","cases/c37-keq/kore-k.toml","cases/c38-keq-strict/kore-k.toml","cases/c39-tokens-preds/kore-k.toml","cases/c40-as-patterns/kore-k.toml","cases/c41-total-requires/kore-k.toml","cases/c42-total-no-equation/kore-k.toml","cases/c43-ensures/kore-k.toml","cases/c44-ensures-priority/kore-k.toml","cases/c45-fn-owise-recursion/kore-k.toml","cases/c46-prio-nonterm-requires/kore-k.toml","cases/c47-undef-rhs-same-prio/kore-k.toml","cases/c48-fn-undef-requires-larger/kore-k.toml","cases/c49-string-bool-eq/kore-k.toml","cases/c50-fn-ensures/kore-k.toml","cases/c51-fn-ensures-owise/kore-k.toml","cases/c52-subsort-one-entry/kore-k.toml","cases/c53-eq-several-owise/kore-k.toml","cases/c55-eq-prio200-no-owise/kore-k.toml","cases/c56-rule-owise-prio200-only/kore-k.toml","cases/c57-string-lt-prefix/kore-k.toml","cases/c58-ctor-library-name/kore-k.toml","cases/c60-eq-owise-prio250/kore-k.toml","cases/c61-rule-owise-prio40-only/kore-k.toml","cases/c62-rule-owise-beside-prio200/kore-k.toml","cases/c85-simplification-inert/kore-k.toml","cases/c95-user-is-function/kore-k.toml"],"llvm":["cases/c01-fn-prio/kore-k.toml","cases/c02-rule-prio/kore-k.toml","cases/c03-nondet/kore-k.toml","cases/c04-subsort/kore-k.toml","cases/c05-hooks/kore-k.toml","cases/c06-nonlinear/kore-k.toml","cases/c07-strict-args/kore-k.toml","cases/c10-strict-ite/kore-k.toml","cases/c100-macro-registry-name/kore-k.toml","cases/c130-simplification-false/kore-k.toml","cases/c131-set-overlap-library-and-cell/kore-k.toml","cases/c15-nonlinear-rule/kore-k.toml","cases/c16-bool-pattern/kore-k.toml","cases/c17-init-function/kore-k.toml","cases/c18-div-signs/kore-k.toml","cases/c19-map-choice/kore-k.toml","cases/c20-map-key-fixed/kore-k.toml","cases/c22-map-hooks/kore-k.toml","cases/c24-map-fn-pattern/kore-k.toml","cases/c25-map-equal/kore-k.toml","cases/c27-set-choice/kore-k.toml","cases/c28-set-overlap/kore-k.toml","cases/c29-set-hooks/kore-k.toml","cases/c30-list-positions/kore-k.toml","cases/c31-list-concat/kore-k.toml","cases/c33-list-middle-frame/kore-k.toml","cases/c34-cells-several/kore-k.toml","cases/c35-cell-map/kore-k.toml","cases/c37-keq/kore-k.toml","cases/c39-tokens-preds/kore-k.toml","cases/c40-as-patterns/kore-k.toml","cases/c41-total-requires/kore-k.toml","cases/c43-ensures/kore-k.toml","cases/c44-ensures-priority/kore-k.toml","cases/c45-fn-owise-recursion/kore-k.toml","cases/c46-prio-nonterm-requires/kore-k.toml","cases/c49-string-bool-eq/kore-k.toml","cases/c50-fn-ensures/kore-k.toml","cases/c51-fn-ensures-owise/kore-k.toml","cases/c52-subsort-one-entry/kore-k.toml","cases/c53-eq-several-owise/kore-k.toml","cases/c54-eq-owise-prio200/kore-k.toml","cases/c55-eq-prio200-no-owise/kore-k.toml","cases/c56-rule-owise-prio200-only/kore-k.toml","cases/c57-string-lt-prefix/kore-k.toml","cases/c58-ctor-library-name/kore-k.toml","cases/c59-eq-owise-prio40/kore-k.toml","cases/c60-eq-owise-prio250/kore-k.toml","cases/c61-rule-owise-prio40-only/kore-k.toml","cases/c62-rule-owise-beside-prio200/kore-k.toml","cases/c85-simplification-inert/kore-k.toml","cases/c95-user-is-function/kore-k.toml"],"haskellError":["cases/c33-list-middle-frame/kore-k.toml","cases/c54-eq-owise-prio200/kore-k.toml","cases/c59-eq-owise-prio40/kore-k.toml"],"llvmError":["cases/c08-undef-rhs-blocks/kore-k.toml","cases/c09-undef-requires/kore-k.toml","cases/c11-fn-no-equation/kore-k.toml","cases/c13-inj-bool/kore-k.toml","cases/c14-fn-undef-requires/kore-k.toml","cases/c21-map-concat/kore-k.toml","cases/c23-map-lookup-missing/kore-k.toml","cases/c26-map-strict/kore-k.toml","cases/c32-elem-strict/kore-k.toml","cases/c36-cell-key-twice/kore-k.toml","cases/c38-keq-strict/kore-k.toml","cases/c42-total-no-equation/kore-k.toml","cases/c47-undef-rhs-same-prio/kore-k.toml","cases/c48-fn-undef-requires-larger/kore-k.toml"]}},
   {"id":"a:total","case":{"programs":["native/controls/c362-tokslice-token-hooks/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":["native/controls/c362-tokslice-token-hooks/kore-k.toml"]},"mutants":{"state":"none owed","readings":0,"uncovered":[],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
   {"id":"a:unit","case":{"programs":["cases/c35-cell-map/kore-k.toml","native/controls/c101-kerr-t35-left-out/kore-k.toml","native/controls/c900-cases3-t34-list-order/kore-k.toml","native/controls/c901-cases3-t34-set-values/kore-k.toml","native/controls/c902-cases3-t34-map-values/kore-k.toml"],"byCitationOnly":false},"koreK":{"decided":["native/controls/c101-kerr-t35-left-out/kore-k.toml"],"differs":[],"ticket":[],"open":[],"no-record":["cases/c35-cell-map/kore-k.toml","native/controls/c900-cases3-t34-list-order/kore-k.toml","native/controls/c901-cases3-t34-set-values/kore-k.toml","native/controls/c902-cases3-t34-map-values/kore-k.toml"]},"mutants":{"state":"none owed","readings":0,"uncovered":[],"noRecord":[]},"reference":{"haskell":["cases/c35-cell-map/kore-k.toml"],"llvm":["cases/c35-cell-map/kore-k.toml"],"haskellError":[],"llvmError":[]}},
   {"id":"a:update","case":{"programs":[],"byCitationOnly":false},"koreK":{"decided":[],"differs":[],"ticket":[],"open":[],"no-record":[]},"mutants":{"state":"none owed","readings":0,"uncovered":[],"noRecord":[]},"reference":{"haskell":[],"llvm":[],"haskellError":[],"llvmError":[]}},
