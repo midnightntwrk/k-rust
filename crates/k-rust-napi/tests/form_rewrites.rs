@@ -184,6 +184,81 @@ fn over_a_native_control_only_the_listed_sentences_change() {
     }
 }
 
+#[test]
+fn the_free_constructor_json_names_its_hypothesis_on_each_mark_and_only_where_one_is_taken() {
+    let text = "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} []\n  symbol f{}(S{}) : S{} \
+                [function{}()]\n  symbol inj{A, B}(A) : B [sortInjection{}()]\nendmodule []\n";
+    let marked = call(form_rewrites::mark_free_constructors, text);
+    let hypothesis = "every-non-function-symbol-is-a-free-constructor";
+    assert_eq!(marked["hypothesis"], hypothesis);
+    assert_eq!(
+        marked["applied"],
+        json!([{ "module": "M", "sentence": 1, "symbol": "a", "hypothesis": hypothesis }])
+    );
+    assert_eq!(
+        marked["left"],
+        json!([{ "module": "M", "sentence": 3, "symbol": "inj", "mark": "sortInjection" }])
+    );
+    assert_eq!(
+        text_of(&marked),
+        text.replace("a{}() : S{} []", "a{}() : S{} [constructor{}()]")
+    );
+    let again = call(form_rewrites::mark_free_constructors, text_of(&marked));
+    assert_eq!(again["hypothesis"], Value::Null);
+    assert_eq!(again["applied"], json!([]));
+    assert_eq!(text_of(&again), text_of(&marked));
+}
+
+/// All three rewrites over a real control: only the symbol declarations reported marked differ
+/// from the meaning-preserving rewrites' text, each by `constructor{}()` at the end of its list.
+#[test]
+fn over_a_native_control_marking_changes_only_the_listed_declarations() {
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, CONTROL);
+    let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+    let marked = call(form_rewrites::mark_free_constructors, text_of(&added));
+    let before = read(text_of(&added));
+    let after = read(text_of(&marked));
+    let marked_places = places(&marked);
+    assert!(!marked_places.is_empty());
+    let constructor = Pattern::Application {
+        symbol: Symbol {
+            name: "constructor".to_owned(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: Vec::new(),
+    };
+    for (before_module, after_module) in before.modules.iter().zip(&after.modules) {
+        for (index, (was, now)) in before_module
+            .sentences
+            .iter()
+            .zip(&after_module.sentences)
+            .enumerate()
+        {
+            if !marked_places.contains(&(before_module.name.clone(), index)) {
+                assert_eq!(was, now, "sentence {index} of {}", before_module.name);
+                continue;
+            }
+            let (
+                Sentence::SymbolDeclaration {
+                    attributes: was_attributes,
+                    ..
+                },
+                Sentence::SymbolDeclaration {
+                    attributes: now_attributes,
+                    ..
+                },
+            ) = (was, now)
+            else {
+                panic!("sentence {index} of {} is no symbol", before_module.name);
+            };
+            assert!(attribute(was_attributes, "function").is_none());
+            let mut expected = was_attributes.clone();
+            expected.0.push(constructor.clone());
+            assert_eq!(*now_attributes, expected);
+        }
+    }
+}
+
 /// The native control the LLVM wrap was found on: hooked Float sorts, hand-written fact axioms.
 const C320: &str = include_str!(
     "../../../krs/semantics/kore/native/controls/c320-floatslice-values/c320-floatslice-values.kore"
