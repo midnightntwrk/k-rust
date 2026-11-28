@@ -351,6 +351,19 @@ appends `hasDomainValues{}()` to the attribute list of each sort declaration tha
 attribute and lacks it, and reports the `sort`. A hookless sort is never touched. Both parse the
 text written again, which must read as the definition with exactly the reported changes.
 
+`markFreeConstructors(definitionText)` is a third rewrite of another kind: it does not keep the
+text's meaning but takes a named hypothesis, `FREE_CONSTRUCTOR_HYPOTHESIS`
+(`every-non-function-symbol-is-a-free-constructor`). It appends `constructor{}()` to each symbol
+declaration marked neither `function` nor `constructor` whose own marks show no evaluation, and
+returns `{ text, hypothesis, applied, left }`: `applied` lists each declaration marked
+(`module`, `sentence`, `symbol`, `hypothesis`); `hypothesis` is the hypothesis's name exactly when
+`applied` is not empty, so an answer on `text` is recorded as holding under it, and `null` when
+`text` is the input. `left` lists each unmarked declaration it left (`mark`: `hooked-symbol`, or
+the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
+`macro-rec`, `alias` or `alias-rec`). It throws, naming the sentence, at an unmarked declaration
+with an attribute it does not classify, and where a symbol it would mark heads an operand of an
+`\equals` on an axiom's spine, since the text then equates that symbol's applications.
+
 Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wrap`).
 `addKPrelude(definitionText)` returns `{ text, applied }` with the declarations of `SortK`,
 `SortKItem` and `inj` (`sortInjection{}()`) and `inj`'s `simplification` axiom, taken from the KORE
