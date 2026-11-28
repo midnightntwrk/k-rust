@@ -65,7 +65,7 @@ def semanticsExpr (c : Semantics) : Expr :=
   mkAppN (mkConst ``Semantics.mk)
     #[toExpr c.lib, toExpr c.sortNames, toExpr c.symNames, toExpr c.userSorts, toExpr c.ctors,
       toExpr c.fns, toExpr c.userSubsorts, toExpr c.pgmSort, toExpr c.rules,
-      toExpr c.params, toExpr c.colls, toExpr c.ovls, toExpr c.writtenKItem, mkConst ``HookParams.none]
+      toExpr c.params, toExpr c.colls, toExpr c.ovls, toExpr c.writtenKItem, toExpr c.absentSortPreds, mkConst ``HookParams.none]
 
 /-- The term of a `Definition` (its semantics' interpretation of the parameters is the default). -/
 def definitionExpr (d : Definition) : Expr :=

@@ -1340,6 +1340,62 @@ misunderstanding = "L[I] at a non-negative index counts from 1, the first item a
   replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es[I -Int 1])) requires 0 <=Int I andBool I <Int size(Es)'''
 
 [[mutation]]
+id = "t427-no-value-taken"
+misunderstanding = "kk:t427-mint-literal-width's reading no-value is taken: an MInt literal whose integer is the value of no machine integer of its width, under some reading of \"value\", denotes nothing, read as a \\dv with no literal (dvLitNone), against the registry's decided default (parameter mint-literal-out-of-range, default residue: the machine integer of its residue modulo 2^N). The edit is at mintIn's labelled rule (kore.k section 11, MINTSLICE). native/controls/c341-mintslice-t427-residue kills it: under the default a(0p64) meets the left side a(1180591620717411303424p64), one element, and steps to b, ending {b}; taken, the left side's literal has no stated fact and the match answers KK-WAVE0-L3-UNSTATED. native/controls/c340-mintslice-values kills it too: MInt2Unsigned(-1p8) is 255 under the default; taken, its argument is no literal (KK-WAVE0-S2-HOOK-LIT)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N))'''
+  replace = '''rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitNone'''
+
+[[mutation]]
+id = "t427-rest-taken"
+misunderstanding = "kk:t427-mint-literal-width's reading rest is taken: what an MInt literal out of range under some reading of \"value\" denotes is each interpretation's, so no fact of it is stated and kore.k answers KK-WAVE0-S2-MINT-LIT-RANGE where one is needed (dvLitTicket), against the registry's decided default (parameter mint-literal-out-of-range, default residue). The edit is at mintIn's labelled rule (kore.k section 11, MINTSLICE). native/controls/c341-mintslice-t427-residue kills it: under the default the end is {b}; taken, the match of a(0p64) against the left side a(1180591620717411303424p64) answers KK-WAVE0-S2-MINT-LIT-RANGE. native/controls/c340-mintslice-values kills it too (its -1p8, 255p8 and +300p8 are each out of range under one reading)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitMInt(N, V modInt (2 ^Int N))'''
+  replace = '''rule [t427-mint-literal-residue]: mintIn(N, V) => dvLitTicket(ticketMIntLitRange())'''
+
+[[mutation]]
+id = "t441-rest-taken"
+misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the whole point: /sMInt, %sMInt, /uMInt and %uMInt at a zero divisor each take a value or none in each interpretation, so the readings cannot all be run to an end and kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO (against the registry's decided default, parameter mint-division-by-zero, policy stated-value-else-none: modulus-dividend at the moduli, the dividend, and no-value at the quotients). The edits are at mintDivZero's two labelled rules (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it: under the default the end is {c(7p8, 7p8)}; taken, KK-WAVE0-S2-MINT-DIV-ZERO. native/controls/c343-mintslice-t441-div-zero kills it too: under the default udiv(7p8, 0p8) has no value and the end is {}; taken, the ticket"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''mintDivZero(H, N, X) => hMInt(N, X) requires'''
+  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntDivZero()) requires'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''mintDivZero(H, _, _) => hNoValue requires'''
+  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntDivZero()) requires'''
+
+[[mutation]]
+id = "t441-some-value-taken"
+misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken: each of the four MInt divisions at a zero divisor has a value of its sort no sentence names, which kore.k does not carry, so it answers KK-WAVE0-S2-MINT-UNNAMED (against the registry's decided default, parameter mint-division-by-zero, policy stated-value-else-none). The edits are at mintDivZero's two labelled rules (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it (the end {c(7p8, 7p8)} under the default) and native/controls/c343-mintslice-t441-div-zero too (the end {} under the default); taken, each answers the ticket"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''mintDivZero(H, N, X) => hMInt(N, X) requires'''
+  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntUnnamed()) requires'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''mintDivZero(H, _, _) => hNoValue requires'''
+  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntUnnamed()) requires'''
+
+[[mutation]]
+id = "t441-no-value-taken"
+misunderstanding = "kk:t441-mint-division-by-zero's reading no-value is taken at the whole point: %sMInt and %uMInt at a zero divisor have no value too, the modulus read as the remainder of a division, which has none at 0 (against the registry's decided default, parameter mint-division-by-zero, policy stated-value-else-none, whose pick at the moduli is modulus-dividend: the residue of the dividend modulo 0, the dividend). The edit is at mintDivZero's labelled rule for the moduli (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it: under the default go steps to c(7p8, 7p8); taken, both arguments have no value, the right side is empty, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''mintDivZero(H, N, X) => hMInt(N, X) requires'''
+  replace = '''mintDivZero(H, _, _) => hNoValue requires'''
+
+[[mutation]]
+id = "t441-modulus-dividend-taken"
+misunderstanding = "kk:t441-mint-division-by-zero's reading modulus-dividend is taken at the quotients too: under it /sMInt and /uMInt at a zero divisor are as rest leaves them, each interpretation's value or none, so kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO there (against the registry's decided default, parameter mint-division-by-zero, policy stated-value-else-none, whose pick at the quotients is no-value). The edit is at mintDivZero's labelled rule for the quotients (kore.k section 11, MINTSLICE). native/controls/c343-mintslice-t441-div-zero kills it: under the default udiv(7p8, 0p8) has no value and the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''mintDivZero(H, _, _) => hNoValue requires'''
+  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntDivZero()) requires'''
+
+[[mutation]]
 id = "t178-letter-taken"
 misunderstanding = "kk:t178-replaceat-end-bound's point (replaceAt with index + N equal to dest's length) is read by the #False sentence's letter, the length being no valid index (kk:t177-bytes-valid-index), so replaceAt has no value there; the registry's decided default is description, the value the description names (kcore/open-points.toml replaceat-end-bound). The edit is at the labelled rule t178-replaceat-end-bound (kore.k BYTESSLICE). native/controls/c303-bytesslice-t178-replaceat-end kills it: c(258, 2) under the default; {} under letter"
   [[mutation.edit]]

@@ -771,3 +771,254 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
     );
     assert_reads_in_order(&at_a, "Lbld{}()");
 }
+
+/// The run from d in `mode`, two steps deep: each leaf's term as the internal term prints, its
+/// readings as (parameter, reading), and the open point it halted at, if it did.
+#[allow(clippy::type_complexity)]
+fn run_with_readings(
+    definition: &BackendDefinition,
+    mode: ReadingMode,
+) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+    let subject = Pattern {
+        term: internal_term(definition, "Lbld{}()"),
+        constraints: Vec::new(),
+    };
+    crate::support::execute_checking_explore(
+        definition,
+        subject,
+        ExecutionOptions {
+            max_depth: 2,
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+    .iter()
+    .map(|leaf| {
+        (
+            format!("{:?}", leaf.pattern.term),
+            leaf.readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect(),
+            match &leaf.halt_reason {
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
+                    Some(*point)
+                }
+                HaltReason::Simplification(SimplificationError::OpenPoint { point, .. }) => {
+                    Some(*point)
+                }
+                _ => None,
+            },
+        )
+    })
+    .collect()
+}
+
+/// kk:t425-eq-owise-beside-another-priority's text: f(X0) = b where X0 is a, marked `owise`
+/// beside `first`, and f(X0) = c where X0 is `second_at`, marked `second`; d => f(a).
+fn owise_beside(first: &str, second_at: &str, second: &str) -> BackendDefinition {
+    definition(
+        1,
+        "Lblf{}(Lbla{}())",
+        &[
+            equation(
+                None,
+                &["Lbla{}()"],
+                "Lblb{}()",
+                &format!(r#"label{{}}("e1"), owise{{}}(), {first}"#),
+            ),
+            equation(
+                None,
+                &[second_at],
+                "Lblc{}()",
+                &format!(r#"label{{}}("e2"), {second}"#),
+            ),
+        ],
+    )
+}
+
+const ATTRIBUTE: (&str, &str) = ("equation-owise-beside-priority", "priority-attribute");
+const OWISE: (&str, &str) = ("equation-owise-beside-priority", "priority-owise");
+
+/// equation-owise-beside-priority, policy least-candidate: an equation marked owise beside one
+/// number N ranks at min(N, 200). Where it and an equation whose number lies in
+/// [min(N, 200), max(N, 200)] both apply, a default-mode run takes the pick and records it, and
+/// a strict run stops there. c37's text (N = 40 beside 50): 40, `priority-attribute`, e1
+/// restricts e2 and d steps to b; c122's text (N = 300 beside 250): 200, `priority-owise`, e1
+/// restricts e2 again, and d steps to b.
+#[test]
+fn an_owise_equation_beside_another_number_takes_the_least_candidate_where_it_bears() {
+    for (first, second, reading) in [
+        (r#"priority{}("40")"#, r#"priority{}("50")"#, ATTRIBUTE),
+        (r#"priority{}("300")"#, r#"priority{}("250")"#, OWISE),
+    ] {
+        let definition = owise_beside(first, "Lbla{}()", second);
+        let b = printed(&definition, "Lblb{}()");
+        assert_eq!(
+            run_with_readings(&definition, ReadingMode::Default),
+            [(b, vec![reading], None)],
+            "{first} beside {second}"
+        );
+        let strict = run_with_readings(&definition, ReadingMode::Strict);
+        assert_eq!(strict.len(), 1, "{strict:?}");
+        assert_eq!(
+            (&strict[0].1, strict[0].2),
+            (&vec![], Some(OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY)),
+            "{first} beside {second}"
+        );
+        assert_eq!(
+            simplified(&definition, "Lblf{}(Lbla{}())", ReadingMode::Strict),
+            Err(SimplificationError::OpenPoint {
+                point: OpenPoint::EQUATION_OWISE_BESIDE_PRIORITY,
+                term: internal_term(&definition, "Lblf{}(Lbla{}())"),
+            })
+        );
+    }
+}
+
+/// Where the readings give one value the run takes none, in either mode: owise beside 200 states
+/// one number, of no form (before a sibling of 250); a sibling below both candidates (30) comes
+/// first under either; a sibling above both (250 beside 40) comes after under either; and a
+/// sibling whose number lies between them but which does not apply at the argument (e2 at b,
+/// f(a) its subject) leaves e1 alone.
+#[test]
+fn an_owise_equation_beside_another_number_reads_nothing_where_the_readings_agree() {
+    for (first, second_at, second, end) in [
+        (
+            r#"priority{}("200")"#,
+            "Lbla{}()",
+            r#"priority{}("250")"#,
+            "Lblb{}()",
+        ),
+        (
+            r#"priority{}("40")"#,
+            "Lbla{}()",
+            r#"priority{}("30")"#,
+            "Lblc{}()",
+        ),
+        (
+            r#"priority{}("40")"#,
+            "Lbla{}()",
+            r#"priority{}("250")"#,
+            "Lblb{}()",
+        ),
+        (
+            r#"priority{}("40")"#,
+            "Lblb{}()",
+            r#"priority{}("50")"#,
+            "Lblb{}()",
+        ),
+    ] {
+        let definition = owise_beside(first, second_at, second);
+        let end = printed(&definition, end);
+        for mode in MODES {
+            assert_eq!(
+                run_with_readings(&definition, mode),
+                [(end.clone(), vec![], None)],
+                "{first} beside {second} at {second_at}, {mode:?}"
+            );
+        }
+    }
+}
+
+/// c59's shape: the owise equation of 40 has kompile's premise, which negates its sibling of 50,
+/// so the load discharges it by trying the equation after every sibling group, and the two never
+/// both apply: f(a) = c by the sibling, f(b) = b by the owise equation, in both modes and with no
+/// reading. Beside another `owise` equation of 200, which the premise does not name and which
+/// the equation of 40 restricts, the premise is evaluated as written instead, at 40.
+#[test]
+fn an_owise_equation_beside_another_number_keeps_its_premise() {
+    let equations = |extra: Option<String>| {
+        let mut axioms = vec![
+            equation(None, &["Lbla{}()"], "Lblc{}()", r#"label{}("sibling")"#),
+            equation(
+                Some(&negated_siblings(&[("", "Lbla{}()")])),
+                &["VarO:SortS{}"],
+                "Lblb{}()",
+                r#"label{}("otherwise"), owise{}(), priority{}("40")"#,
+            ),
+        ];
+        axioms.extend(extra);
+        definition(1, "Lblf{}(Lbla{}())", &axioms)
+    };
+    let definition = equations(None);
+    assert_eq!(
+        reading(&definition, "otherwise"),
+        Some(PremiseReading::Discharged {
+            after_siblings: true
+        })
+    );
+    for mode in MODES {
+        let scope = ReadingScope::enter(mode);
+        for (argument, value, rule) in [("Lbla", "Lblc", "sibling"), ("Lblb", "Lblb", "otherwise")]
+        {
+            assert_eq!(
+                simplify(
+                    &definition,
+                    &internal_term(&definition, &format!("Lblf{{}}({argument}{{}}())")),
+                    SimplificationOptions::default(),
+                )
+                .map(|result| (format!("{:?}", result.term), result.applied_rules.to_vec())),
+                Ok((
+                    printed(&definition, &format!("{value}{{}}()")),
+                    vec![rule.to_owned()]
+                )),
+                "{argument}, {mode:?}"
+            );
+        }
+        assert_eq!(scope.readings(), [], "{mode:?}");
+        drop(scope);
+        assert_eq!(
+            run_with_readings(&definition, mode),
+            [(printed(&definition, "Lblc{}()"), vec![], None)],
+            "{mode:?}"
+        );
+    }
+    let beside_owise = equations(Some(equation(
+        None,
+        &["VarP:SortS{}"],
+        "Lbla{}()",
+        r#"label{}("second-owise"), owise{}()"#,
+    )));
+    assert_eq!(
+        reading(&beside_owise, "otherwise"),
+        Some(PremiseReading::Evaluated)
+    );
+}
+
+/// KRS's catalogue case c59-eq-owise-prio40 (kompile's text of an equation marked owise beside
+/// priority 40, its premise negating the sibling of 50): its definition loads, and f(5) = 5 and
+/// f(-5) = 0 in both modes with no reading, the end its entry states under every reading.
+#[test]
+fn the_catalogue_case_of_owise_beside_priority_40_loads_and_takes_no_reading() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
+        "../../krs/semantics/kore/cases/c59-eq-owise-prio40/definition.kompile-7.1.337-haskell.kore",
+    );
+    let text = std::fs::read_to_string(&path).expect("the case's definition is readable");
+    let definition =
+        BackendDefinition::internalize(&parse_definition(&text).expect("the text parses"), "CASE")
+            .expect("the definition loads");
+    let f = "Lblf'LParUndsRParUnds'CASE-SYNTAX'Unds'Int'Unds'Int";
+    for mode in MODES {
+        let scope = ReadingScope::enter(mode);
+        for (argument, value) in [("5", "5"), ("-5", "0")] {
+            let result = simplify(
+                &definition,
+                &internal_term(
+                    &definition,
+                    &format!(r#"{f}{{}}(\dv{{SortInt{{}}}}("{argument}"))"#),
+                ),
+                SimplificationOptions::default(),
+            )
+            .unwrap_or_else(|error| panic!("f({argument}), {mode:?}: {error:?}"));
+            assert_eq!(
+                result.term,
+                internal_term(&definition, &format!(r#"\dv{{SortInt{{}}}}("{value}")"#)),
+                "f({argument}), {mode:?}"
+            );
+        }
+        assert_eq!(scope.readings(), [], "{mode:?}");
+    }
+}

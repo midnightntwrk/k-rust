@@ -7,15 +7,18 @@ use k_rust_backend::{
     rewrite::{ExecutionOptions, Pattern, TraceKind, execute},
     rule::Predicate,
     search::{
-        IncompleteSearch, PathWitness, SearchOptions, SearchState, SearchType, search_graph,
-        search_graph_disjunction_with_solver_and_observer, search_paths, search_paths_with_solver,
-        search_pattern, search_pattern_paths,
+        IncompleteSearch, PathWitness, SearchEnd, SearchOptions, SearchResult, SearchState,
+        SearchType, search_graph, search_graph_disjunction_with_solver_and_observer,
+        search_graph_with_solver, search_paths, search_paths_with_solver, search_pattern,
+        search_pattern_paths,
     },
     simplify::BudgetSubject,
-    smt::NoSolver,
+    smt::{NoSolver, SmtSolver},
     term::TermKind,
 };
 use k_rust_kore::kore::parser::parse_definition;
+#[cfg(feature = "z3")]
+use k_rust_kore::kore::{ast as kore, parser::parse_pattern};
 
 use crate::support::{
     ceil_div_definition, condition_exhausted, internal_term, rule, search_definition,
@@ -734,4 +737,227 @@ fn a_state_set_execution_merges_leaves_equal_up_to_introduced_names() {
         panic!("expected one merged leaf, found {:?}", result.leaves);
     };
     assert_eq!(head(&leaf.pattern), "held");
+}
+
+/// `MAIN` with `rules`, each `(label, left, right)` a rewrite rule. The symbols `a`, `b` and
+/// `c` are plain: a sentence states that each denotes exactly one element, and none states two
+/// of them apart, nor any attribute their applications free. `start` and `s` are constructors.
+fn cycle_definition(rules: &[(&str, &str, &str)]) -> BackendDefinition {
+    cycle_definition_stating("", rules)
+}
+
+/// [`cycle_definition`] with the further sentences `stated` written before its rules.
+fn cycle_definition_stating(stated: &str, rules: &[(&str, &str, &str)]) -> BackendDefinition {
+    let source = format!(
+        r#"[]
+            module MAIN
+                sort SortS{{}} []
+                symbol a{{}}() : SortS{{}} []
+                symbol b{{}}() : SortS{{}} []
+                symbol c{{}}() : SortS{{}} []
+                symbol start{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+                symbol s{{}}(SortS{{}}) : SortS{{}} [constructor{{}}(), functional{{}}()]
+                axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, a{{}}())) []
+                axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, b{{}}())) []
+                axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, c{{}}())) []
+                {stated}
+                {rules}
+            endmodule []"#,
+        rules = rules
+            .iter()
+            .map(|(label, left, right)| rule(label, left, right))
+            .collect::<String>(),
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+}
+
+/// A `Final` search from `initial` with the depth bound `max_depth`: a test bound, so that a
+/// search that fails to close a cycle fails the test rather than hangs it.
+fn bounded_final_search(
+    definition: &BackendDefinition,
+    initial: &str,
+    max_depth: u64,
+    solver: &dyn SmtSolver,
+) -> SearchResult {
+    let initial = Pattern {
+        term: internal_term(definition, initial),
+        constraints: Vec::new(),
+    };
+    let options = SearchOptions {
+        search_type: SearchType::Final,
+        max_depth,
+        ..SearchOptions::default()
+    };
+    search_graph_with_solver(definition, initial, options, solver)
+}
+
+/// The finals of `result`, each as its constrained KORE pattern.
+#[cfg(feature = "z3")]
+fn final_patterns(result: &SearchResult) -> Vec<kore::Pattern> {
+    result
+        .states
+        .iter()
+        .map(|state| k_rust_backend::externalize::constrained_pattern(&state.pattern))
+        .collect()
+}
+
+#[cfg(feature = "z3")]
+fn kore_pattern(source: &str) -> kore::Pattern {
+    parse_pattern(source).expect("pattern should parse")
+}
+
+/// `start => start` rewrites its only state to itself: the run never ends, so the state is
+/// no final, and the search, having met every state there is, is complete. The state
+/// re-derived at depth 1 was expanded at depth 0, which is how the cycle closes: no state
+/// reaches the depth bound.
+#[test]
+fn a_final_search_closes_a_cycle_instead_of_running_to_its_depth_bound() {
+    let definition = cycle_definition(&[("loop", "start{}()", "start{}()")]);
+    let result = bounded_final_search(&definition, "start{}()", 50, &NoSolver);
+
+    assert_eq!(result.states, []);
+    assert_eq!(result.incomplete, []);
+    assert!(
+        matches!(result.end, SearchEnd::Exhausted(_)),
+        "{:?}",
+        result.end
+    );
+}
+
+/// From the plain constant `a`, `a => b` gives `b`; at `b` the rule applies where
+/// `\equals(a, b)`, which nothing in the text decides, so the step splits. Its rewritten
+/// branch is `b ∧ a = b`, which steps to `b ∧ a = b` again (conjoining the condition it holds
+/// adds nothing): a cycle, whose runs never end. Its remainder `b ∧ ¬(a = b)` is the one final.
+/// Before cycles closed, the rewritten branch stepped to the depth bound.
+#[cfg(feature = "z3")]
+#[test]
+fn a_final_search_closes_a_conditional_branch_that_re_derives_its_state() {
+    let definition = cycle_definition(&[("r", "a{}()", "b{}()")]);
+    let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
+    let result = bounded_final_search(&definition, "a{}()", 50, &solver);
+
+    assert_eq!(
+        final_patterns(&result),
+        [kore_pattern(
+            r"\and{SortS{}}(b{}(), \not{SortS{}}(\equals{SortS{}, SortS{}}(a{}(), b{}())))"
+        )]
+    );
+    assert_eq!(result.incomplete, []);
+    assert!(
+        matches!(result.end, SearchEnd::Exhausted(_)),
+        "{:?}",
+        result.end
+    );
+}
+
+/// The contrast of [`a_final_search_closes_a_conditional_branch_that_re_derives_its_state`]
+/// that differs only in a sentence stating `a` and `b` apart (kk:t410's line 12): `a` and `b`
+/// are then two elements in every model, the rule `a => b` does not apply at `b`, and the one
+/// final is bare `b`.
+#[cfg(feature = "z3")]
+#[test]
+fn a_final_search_reads_two_constants_stated_apart_as_two_elements() {
+    let definition = cycle_definition_stating(
+        r"axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), b{}())) []",
+        &[("r", "a{}()", "b{}()")],
+    );
+    let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
+    let result = bounded_final_search(&definition, "a{}()", 50, &solver);
+
+    assert_eq!(final_patterns(&result), [kore_pattern("b{}()")]);
+    assert_eq!(result.incomplete, []);
+    assert!(
+        matches!(result.end, SearchEnd::Exhausted(_)),
+        "{:?}",
+        result.end
+    );
+}
+
+/// kk:t423-unstated-fact-conditional-end: `a` and `c` stated apart, `a => c`, from `b`. Where
+/// `a` and `b` are one element `b` steps to `c`, which is no `a`, so `c ∧ a = b` is final;
+/// where they are two, `b` is. No sentence decides which, so both finals hold the condition,
+/// and the `c` final holds no `¬(a = c)`: the text states it.
+#[cfg(feature = "z3")]
+#[test]
+fn a_final_search_reads_a_stated_disjointness_beside_an_unstated_equation() {
+    let definition = cycle_definition_stating(
+        r"axiom{} \not{SortS{}}(\and{SortS{}}(a{}(), c{}())) []",
+        &[("r", "a{}()", "c{}()")],
+    );
+    let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
+    let result = bounded_final_search(&definition, "b{}()", 50, &solver);
+
+    let finals = final_patterns(&result);
+    let expected = [
+        kore_pattern(
+            r"\and{SortS{}}(b{}(), \not{SortS{}}(\equals{SortS{}, SortS{}}(a{}(), b{}())))",
+        ),
+        kore_pattern(r"\and{SortS{}}(c{}(), \equals{SortS{}, SortS{}}(a{}(), b{}()))"),
+    ];
+    assert!(
+        finals.len() == expected.len() && expected.iter().all(|end| finals.contains(end)),
+        "{finals:#?}"
+    );
+    assert_eq!(result.incomplete, []);
+    assert!(
+        matches!(result.end, SearchEnd::Exhausted(_)),
+        "{:?}",
+        result.end
+    );
+}
+
+/// A cycle whose step takes a reading: `start => start` with two priority attributes, a rule
+/// whose priority is an open point, so its step records a reading on the path. A re-derived
+/// state then holds a path fact its kept ancestor's path may not; the cycle still closes, with
+/// no final and nothing incomplete.
+#[test]
+fn a_final_search_closes_a_cycle_whose_step_takes_a_reading() {
+    let mut definition_rules = String::new();
+    definition_rules.push_str(
+        r#"
+                axiom{} \rewrites{SortS{}}(start{}(), start{}()) [priority{}("40"), priority{}("60")]"#,
+    );
+    let source = format!(
+        r#"[]
+            module MAIN
+                sort SortS{{}} []
+                symbol start{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]
+                {definition_rules}
+            endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("definition should parse");
+    let definition =
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+
+    let result = bounded_final_search(&definition, "start{}()", 50, &NoSolver);
+
+    assert_eq!(result.states, []);
+    assert_eq!(result.incomplete, []);
+    assert!(
+        matches!(result.end, SearchEnd::Exhausted(_)),
+        "{:?}",
+        result.end
+    );
+}
+
+/// A run that never repeats a state, `start => s(start)` and `s(X) => s(s(X))`, still reaches
+/// the depth bound: closing cycles drops only states already expanded.
+#[test]
+fn a_final_search_still_reports_the_depth_bound_of_a_run_that_never_repeats() {
+    let definition = cycle_definition(&[
+        ("first", "start{}()", "s{}(start{}())"),
+        ("grow", "s{}(X:SortS{})", "s{}(s{}(X:SortS{}))"),
+    ]);
+    let result = bounded_final_search(&definition, "start{}()", 5, &NoSolver);
+
+    let [IncompleteSearch::DepthBound(cut)] = result.incomplete.as_slice() else {
+        panic!(
+            "expected one depth-bound entry, found {:?}",
+            result.incomplete
+        );
+    };
+    assert_eq!(cut.depth, 5);
+    assert_eq!(result.states.len(), 1, "{:?}", result.states);
+    assert_eq!(result.states[0].depth, 5);
 }

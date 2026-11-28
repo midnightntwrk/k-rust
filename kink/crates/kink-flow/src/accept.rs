@@ -267,6 +267,7 @@ pub fn command(
         lock: None,
         locked: false,
         jobs: None,
+        memory_reserve_kib: None,
         explain: false,
         mutations: None,
     };

@@ -1653,6 +1653,9 @@ pub struct BackendDefinition {
     /// The sorts at which the order of the rewrite axioms is an open point (`rule_order`), each
     /// with how a step from a term of the sort answers it.
     open_rule_orders: BTreeMap<Sort, crate::rule_order::OpenRuleOrder>,
+    /// The function symbols with an executable equation marked `owise{}()` beside one other
+    /// number (`rule_order::owise_beside_heads`).
+    owise_beside_heads: BTreeSet<Name>,
     claims: Vec<PendingAxiom>,
     reachability_claims: Vec<ReachabilityClaim>,
     rewrite_theory: RewriteTheory,
@@ -3034,6 +3037,13 @@ impl BackendDefinition {
         self.open_rule_orders.get(&sort())
     }
 
+    /// Whether `symbol` has an executable function equation marked `owise{}()` beside one other
+    /// number (`rule_order::owise_beside_heads`): where its scan applies an equation, the order
+    /// it read may be equation-owise-beside-priority's point.
+    pub(crate) fn has_owise_beside_equation(&self, symbol: &Name) -> bool {
+        !self.owise_beside_heads.is_empty() && self.owise_beside_heads.contains(symbol)
+    }
+
     pub fn classified_axioms(&self) -> &[ClassifiedAxiom] {
         &self.classified_axioms
     }
@@ -3832,6 +3842,7 @@ impl BackendDefinition {
         // law of its function (`injective`, an overload): the provider does not state it.
         let hooks = crate::hook_table::HookHost::bind(hooks, symbols.values(), &overloads)?;
         let open_rule_orders = crate::rule_order::open_rule_orders(&classified_axioms, &sorts);
+        let owise_beside_heads = crate::rule_order::owise_beside_heads(&classified_axioms);
         // The premises of the `owise` function equations, read against their functions' other
         // equations (`owise_premise`): discharged by the function's order, or evaluated as
         // written. Each `owise` equation beside a non-executable sibling its premise does not
@@ -3852,6 +3863,7 @@ impl BackendDefinition {
             top_cell_initializer: None,
             left_out_errata,
             open_rule_orders,
+            owise_beside_heads,
             classified_axioms,
             passed_silences,
             claims,

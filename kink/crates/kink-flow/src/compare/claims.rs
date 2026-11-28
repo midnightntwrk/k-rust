@@ -1990,6 +1990,7 @@ mod tests {
             identity: None,
             answers: None,
             time_ms: None,
+            memory_mb: None,
             views: vec![view(true)],
             differences: Vec::new(),
         }

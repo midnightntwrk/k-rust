@@ -177,7 +177,7 @@ open ML
 abbrev SubsortPair := String × String
 
 /-- Concrete injections that occur in the item and whose pair has no path of written subsort
-axioms (kk:t241). Inspect the application in the pattern, independently of its printed label. -/
+axioms (kk:t241-kitem-nojunk-sort-left-out). Inspect the application in the pattern, independently of its printed label. -/
 def missingInjections (rel : List (Kore.KSort × Kore.KSort)) (p : KoreAML.P) : List SubsortPair :=
   let rec visit : KoreAML.P → List SubsortPair → List SubsortPair
     | .application (.application (.application (.symbol (.symbol "inj")) (.symbol (.sort a)))
@@ -215,7 +215,7 @@ def conditionedIndex (I : TieIndex) (laws : List KoreAML.Item) : TieIndex :=
   let extra := index (kgroups [("conditioned", laws)])
   ⟨I.groups ++ extra.groups, I.sources ++ extra.sources⟩
 
-/-- The constructor entailment from the text and the listed model condition (kk:t423).
+/-- The constructor entailment from the text and the listed model condition (kk:t423-unstated-fact-conditional-end).
 A missing declaration or any other premise outside those sources still prevents a witness. -/
 theorem conditionedCons_sound {Rs Cs Hs k} {X : ConsIndex} {ps : List SubsortPair}
     {it : KoreAML.Item} {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}

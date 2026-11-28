@@ -1,0 +1,260 @@
+=== 01 raw(hi(2,1)) (exit 0) ===
+<k>
+  0.20e1p2x1 ~> .K
+</k>
+=== 02 facts(hi(2,1),0.0p2x1,Infinityp2x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 03 integer(hi(2,1)) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 04 raw(plus(hi(2,1),0.0p2x1)) (exit 0) ===
+<k>
+  Infinityp2x1 ~> .K
+</k>
+=== 05 facts(plus(hi(2,1),0.0p2x1),0.0p2x1,Infinityp2x1) (exit 0) ===
+<k>
+  flags ( true , false , true , true , false ) ~> .K
+</k>
+=== 06 integer(plus(hi(2,1),0.0p2x1)) (exit 255) ===
+=== 07 raw(literal(2.0p2x1)) (exit 0) ===
+<k>
+  0.20e1p2x1 ~> .K
+</k>
+=== 08 facts(literal(2.0p2x1),0.0p2x1,Infinityp2x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 09 integer(literal(2.0p2x1)) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 10 versus(literal(2.0p2x1),2,1) (exit 0) ===
+<k>
+  ordering ( false , true , false ) ~> .K
+</k>
+=== 11 raw(literal(1.0p2x1)) (exit 0) ===
+<k>
+  0.10e1p2x1 ~> .K
+</k>
+=== 12 facts(literal(1.0p2x1),0.0p2x1,Infinityp2x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 13 integer(literal(1.0p2x1)) (exit 0) ===
+<k>
+  1 ~> .K
+</k>
+=== 14 versus(literal(1.0p2x1),2,1) (exit 0) ===
+<k>
+  ordering ( true , false , false ) ~> .K
+</k>
+=== 15 raw(literal(0.5p2x1)) (exit 0) ===
+<k>
+  0.50e0p2x1 ~> .K
+</k>
+=== 16 facts(literal(0.5p2x1),0.0p2x1,Infinityp2x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 17 integer(literal(0.5p2x1)) (exit 0) ===
+<k>
+  0 ~> .K
+</k>
+=== 18 versus(literal(0.5p2x1),2,1) (exit 0) ===
+<k>
+  ordering ( true , false , false ) ~> .K
+</k>
+=== 19 raw(literal(0.25p2x1)) (exit 0) ===
+<k>
+  0.25e0p2x1 ~> .K
+</k>
+=== 20 facts(literal(0.25p2x1),0.0p2x1,Infinityp2x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 21 integer(literal(0.25p2x1)) (exit 0) ===
+<k>
+  0 ~> .K
+</k>
+=== 22 versus(literal(0.25p2x1),2,1) (exit 0) ===
+<k>
+  ordering ( true , false , false ) ~> .K
+</k>
+=== 23 raw(plus(literal(0.5p2x1),0.5p2x1)) (exit 0) ===
+<k>
+  0.10e1p2x1 ~> .K
+</k>
+=== 24 facts(plus(literal(0.5p2x1),0.5p2x1),0.0p2x1,Infinityp2x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 25 integer(plus(literal(0.5p2x1),0.5p2x1)) (exit 0) ===
+<k>
+  1 ~> .K
+</k>
+=== 26 raw(times(hi(2,1),1.0p2x1)) (exit 0) ===
+<k>
+  Infinityp2x1 ~> .K
+</k>
+=== 27 facts(times(hi(2,1),1.0p2x1),0.0p2x1,Infinityp2x1) (exit 0) ===
+<k>
+  flags ( true , false , true , true , false ) ~> .K
+</k>
+=== 28 integer(times(hi(2,1),1.0p2x1)) (exit 255) ===
+=== 29 raw(hi(3,1)) (exit 0) ===
+<k>
+  0.20e1p3x1 ~> .K
+</k>
+=== 30 facts(hi(3,1),0.0p3x1,Infinityp3x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 31 integer(hi(3,1)) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 32 raw(plus(hi(3,1),0.0p3x1)) (exit 0) ===
+<k>
+  Infinityp3x1 ~> .K
+</k>
+=== 33 facts(plus(hi(3,1),0.0p3x1),0.0p3x1,Infinityp3x1) (exit 0) ===
+<k>
+  flags ( true , false , true , true , false ) ~> .K
+</k>
+=== 34 integer(plus(hi(3,1),0.0p3x1)) (exit 255) ===
+=== 35 raw(literal(2.0p3x1)) (exit 0) ===
+<k>
+  0.20e1p3x1 ~> .K
+</k>
+=== 36 facts(literal(2.0p3x1),0.0p3x1,Infinityp3x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 37 integer(literal(2.0p3x1)) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 38 versus(literal(2.0p3x1),3,1) (exit 0) ===
+<k>
+  ordering ( false , true , false ) ~> .K
+</k>
+=== 39 raw(literal(1.0p3x1)) (exit 0) ===
+<k>
+  0.10e1p3x1 ~> .K
+</k>
+=== 40 facts(literal(1.0p3x1),0.0p3x1,Infinityp3x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 41 integer(literal(1.0p3x1)) (exit 0) ===
+<k>
+  1 ~> .K
+</k>
+=== 42 versus(literal(1.0p3x1),3,1) (exit 0) ===
+<k>
+  ordering ( true , false , false ) ~> .K
+</k>
+=== 43 raw(literal(0.5p3x1)) (exit 0) ===
+<k>
+  0.50e0p3x1 ~> .K
+</k>
+=== 44 facts(literal(0.5p3x1),0.0p3x1,Infinityp3x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 45 integer(literal(0.5p3x1)) (exit 0) ===
+<k>
+  0 ~> .K
+</k>
+=== 46 versus(literal(0.5p3x1),3,1) (exit 0) ===
+<k>
+  ordering ( true , false , false ) ~> .K
+</k>
+=== 47 raw(literal(0.25p3x1)) (exit 0) ===
+<k>
+  0.25e0p3x1 ~> .K
+</k>
+=== 48 facts(literal(0.25p3x1),0.0p3x1,Infinityp3x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 49 integer(literal(0.25p3x1)) (exit 0) ===
+<k>
+  0 ~> .K
+</k>
+=== 50 versus(literal(0.25p3x1),3,1) (exit 0) ===
+<k>
+  ordering ( true , false , false ) ~> .K
+</k>
+=== 51 raw(plus(literal(0.5p3x1),0.5p3x1)) (exit 0) ===
+<k>
+  0.10e1p3x1 ~> .K
+</k>
+=== 52 facts(plus(literal(0.5p3x1),0.5p3x1),0.0p3x1,Infinityp3x1) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 53 integer(plus(literal(0.5p3x1),0.5p3x1)) (exit 0) ===
+<k>
+  1 ~> .K
+</k>
+=== 54 raw(times(hi(3,1),1.0p3x1)) (exit 0) ===
+<k>
+  Infinityp3x1 ~> .K
+</k>
+=== 55 facts(times(hi(3,1),1.0p3x1),0.0p3x1,Infinityp3x1) (exit 0) ===
+<k>
+  flags ( true , false , true , true , false ) ~> .K
+</k>
+=== 56 integer(times(hi(3,1),1.0p3x1)) (exit 255) ===
+=== 57 raw(hi(2,2)) (exit 0) ===
+<k>
+  0.30e1p2x2 ~> .K
+</k>
+=== 58 facts(hi(2,2),0.0p2x2,Infinityp2x2) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 59 integer(hi(2,2)) (exit 0) ===
+<k>
+  3 ~> .K
+</k>
+=== 60 raw(literal(2.0p2x2)) (exit 0) ===
+<k>
+  0.20e1p2x2 ~> .K
+</k>
+=== 61 facts(literal(2.0p2x2),0.0p2x2,Infinityp2x2) (exit 0) ===
+<k>
+  flags ( true , true , false , false , false ) ~> .K
+</k>
+=== 62 integer(literal(2.0p2x2)) (exit 0) ===
+<k>
+  2 ~> .K
+</k>
+=== 63 versus(literal(2.0p2x2),2,2) (exit 0) ===
+<k>
+  ordering ( true , false , false ) ~> .K
+</k>
+=== 64 greater(literal(2.0p2x2),0.0p2x2) (exit 0) ===
+<k>
+  true ~> .K
+</k>
+=== 65 less(literal(2.0p2x2),Infinityp2x2) (exit 0) ===
+<k>
+  true ~> .K
+</k>
+=== 66 equal(literal(2.0p2x2),Infinityp2x2) (exit 0) ===
+<k>
+  false ~> .K
+</k>
+=== 67 infinite(literal(2.0p2x2)) (exit 0) ===
+<k>
+  false ~> .K
+</k>
+=== 68 nan(literal(2.0p2x2)) (exit 0) ===
+<k>
+  false ~> .K
+</k>
