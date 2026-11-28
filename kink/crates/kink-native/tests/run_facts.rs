@@ -1058,6 +1058,9 @@ mod kink_tier {
     /// it, and the run lists it on `unsupportedHooks` ("the definition does not determine its
     /// value"), so the run is `unsupported-hook` and no comparison reads it: no kill can rest on a
     /// value of it (`kink-campaign`'s `a_kill_through_the_latin1_map_stands` checks the campaign).
+    /// Since k-rust rel19 the run stops sooner: `chrChar(256)` takes krust's own pick `code-points`
+    /// at the rest row `string-code-point-above-255`, recorded by name, so the leaf is an open-point
+    /// leaf (`Indeterminate`), no end, with the pick on it.
     /// A test's initial state that applies the pair is no longer flagged
     /// (`state_references_implementation_chosen`): its normalization is part of the run and
     /// evaluates the same map, and above 255 lists the application on `unsupportedHooks`, which
@@ -1107,9 +1110,17 @@ mod kink_tier {
             let [leaf] = wide.leaves() else {
                 panic!("enc(255): one leaf: {wide:?}")
             };
-            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            // Since k-rust rel19 (1121b5d888) `chrChar(256)` builds "Ā" under krust's own pick
+            // `code-points` at the rest row `string-code-point-above-255` (kk:t713), recorded by
+            // name, which no choice admits: the leaf is an open-point leaf, no end, before
+            // `String2Bytes` is even asked for a byte; its application stays in the state.
+            assert_eq!(leaf.halt, HaltClass::Indeterminate, "{leaf:?}");
             assert!(holds(leaf, STRING2BYTES), "enc(255): {leaf:?}");
-            assert!(leaf.readings.is_empty(), "enc(255): {leaf:?}");
+            assert_eq!(
+                leaf.readings,
+                ["kk:t713-string-code-point-above-255#code-points"],
+                "enc(255): {leaf:?}"
+            );
             assert_eq!(
                 exclusions.run_exclusion(&wide),
                 Some(Exclusion::UnsupportedHook)

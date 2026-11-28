@@ -329,6 +329,7 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "SET.set2list",
     "MAP.choice",
     "SET.choice",
+    "RANGEMAP.choice",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
@@ -375,14 +376,13 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// lists the application on the run's `unsupportedHooks`. So no value of the pair is one k-rust
 /// picks, and a run is judged by its own lists (see the module documentation).
 ///
-/// Not on the list since the RANGEMAP sweep, though domains.md says it is "arbitrarily chosen"
-/// (676-679): `RangeMap`'s `choice`. KCore's registry decides it (rows
-/// `rangemap-choice-empty`, default `empty-no-value`, and `rangemap-choice-key-or-range`, default
-/// `choice-key`), and k-rust (91dfa947e3) evaluates exactly that: no value at `.RangeMap`, the one
-/// key at a map that binds one, and at two or more keys, where the choice is the backend's, no
-/// value at all (the application stays unevaluated, so an end that holds it is no terminal value
-/// and a branch on it is one the definition has). So no value of it is one k-rust picks, and a
-/// run is judged by its own lists, as for the byte conversions below.
+/// `RangeMap`'s `choice`, which domains.md calls "arbitrarily chosen" (676-679), was off the list
+/// from the RANGEMAP sweep (definition-exclusion v12) until k-rust rel25, while k-rust took no value
+/// at two or more keys. Since rel25 KCore's row `rangemap-choice-which-key` decides `rest` there
+/// (a departure: no rule of the text picks the key), and a default-mode run takes krust's own
+/// pick, the least bound key, recording `least-first` by name, and classes the value `item`
+/// (k-rust `chosen_value`, as `MAP.choice` and `SET.choice`); so it is on
+/// [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`], judged by the run, never by the census.
 ///
 /// Not added, because domains.md fixes the value: `encodeBytes`/`decodeBytes` (a named
 /// encoding), the logging hooks (`IO.log`, `IO.logString`, `IO.traceTerm`, which return `.K`),
@@ -793,6 +793,7 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "SET.set2list",
     "MAP.choice",
     "SET.choice",
+    "RANGEMAP.choice",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
