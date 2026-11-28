@@ -134,3 +134,68 @@ CARGO_TARGET_DIR=<scratch-target> with-z3-static-5.3.3 cargo build --release -p 
 krust kcompile evidence-float3-cases.k --main-module EVIDENCE-FLOAT3-CASES --syntax-module EVIDENCE-FLOAT3-CASES-SYNTAX -o krust-dir
 lake env lean test/FloatProbe3.lean
 ```
+
+## PROBE4 · MInt arithmetic outside the result width
+
+The inputs exercise the five hooks in [t499-mint-result-outside-width](../../../../../../krs/semantics/kore/texts/t499-mint-result-outside-width/entry.toml) on reference K 7.1.337 (`4a46d123`) and default-mode krust built at `80dc6d94f2`.
+The [definition](evidence-mint4-cases.k) takes the operands from the program, evaluates the operation, then prints the resulting MInt, `MInt2Unsigned` and `MInt2Signed` of that same word.
+The all-ones operands are the unsigned decimal literals `255p8` and `18446744073709551615p64`.
+Each stdout label gives the program and its exit status. Each stderr label precedes the diagnostic from that invocation.
+[LLVM stdout](evidence-mint4-cases.llvm.out) · [LLVM stderr](evidence-mint4-cases.llvm.err) · [Haskell stdout](evidence-mint4-cases.haskell.out) · [Haskell stderr](evidence-mint4-cases.haskell.err) · [krust stdout](evidence-mint4-cases.krust.out) · [krust stderr](evidence-mint4-cases.krust.err)
+
+Haskell kompile succeeded. On all 17 programs, kore-exec reported `Error: missing hook` for the arithmetic operation in the input, including all five in-range controls.
+krun exited 1 with empty stdout on every program. These failures give no evidence for a value or a wrapping convention.
+
+LLVM and krust returned the low eight bits at each out-of-range input (01–08) and agreed on all five in-range controls (09–13).
+At 64 bits both wrapped the sum and difference. Only krust returned the low 64 bits for the shift by 64.
+The table gives the bits followed by the unsigned and signed readings. At width 64, `Z` is 64 zero bits, `F` is 64 one bits, `I` is 63 zero bits followed by one, and `U` is 18446744073709551615.
+The three line numbers locate the LLVM result, the Haskell exit status and the first krust result field in the respective stdout files.
+
+| Case | Input | LLVM bits (unsigned, signed) | Haskell missing hook | krust bits (unsigned, signed) | .out lines LLVM / Haskell / krust |
+|---|---|---|---|---|---|
+| 01 | `255p8 +MInt 1p8` | `00000000` (0, 0) | MINT.add | same | 3 / 1 / 6 |
+| 02 | `64p8 +MInt 64p8` | `10000000` (128, −128) | MINT.add | same | 7 / 2 / 20 |
+| 03 | `2p8 -MInt 7p8` | `11111011` (251, −5) | MINT.sub | same | 11 / 3 / 34 |
+| 04 | `16p8 *MInt 16p8` | `00000000` (0, 0) | MINT.mul | same | 15 / 4 / 48 |
+| 05 | `--MInt 1p8` | `11111111` (255, −1) | MINT.neg | same | 19 / 5 / 62 |
+| 06 | `1p8 <<MInt 8p8` | `00000000` (0, 0) | MINT.shl | same | 23 / 6 / 76 |
+| 07 | `1p8 <<MInt 9p8` | `00000000` (0, 0) | MINT.shl | same | 27 / 7 / 90 |
+| 08 | `128p8 <<MInt 1p8` | `00000000` (0, 0) | MINT.shl | same | 31 / 8 / 104 |
+| 09 | `2p8 +MInt 3p8` | `00000101` (5, 5) | MINT.add | same | 35 / 9 / 118 |
+| 10 | `7p8 -MInt 2p8` | `00000101` (5, 5) | MINT.sub | same | 39 / 10 / 132 |
+| 11 | `3p8 *MInt 5p8` | `00001111` (15, 15) | MINT.mul | same | 43 / 11 / 146 |
+| 12 | `--MInt 0p8` | `00000000` (0, 0) | MINT.neg | same | 47 / 12 / 160 |
+| 13 | `3p8 <<MInt 2p8` | `00001100` (12, 12) | MINT.shl | same | 51 / 13 / 174 |
+| 14 | `18446744073709551615p64 +MInt 1p64` | Z (0, 0) | MINT.add | same | 55 / 14 / 188 |
+| 15 | `0p64 -MInt 1p64` | F (U, −1) | MINT.sub | same | 59 / 15 / 202 |
+| 16 | `1p64 <<MInt 64p64` | I (1, 1) | MINT.shl | Z (0, 0) | 63 / 16 / 216 |
+| 17 | Same shift with literals in the rule | I (1, 1) | MINT.shl | Z (0, 0) | 67 / 17 / 230 |
+
+**Native-width shift.** With the default LLVM build on x86-64, both the program `shl64(1p64,64p64)` and the rule containing the literal expression `1p64 <<MInt 64p64` gave `1p64`.
+At `-O2`, the program with runtime operands again gave `1p64`, but the literal expression gave `94012435387464p64` and then `94877822297160p64` in fresh runs of the same compiled definition. Both integer conversions agreed with the MInt on each run.
+This is an LLVM defect independent of the catalogue's open choice of a value for an oversized shift. A K function has at most one value at the same arguments. [Runtime operands](evidence-mint4-cases.llvm.out#L71) · [First literal run](evidence-mint4-cases.llvm.out#L75) · [Second literal run](evidence-mint4-cases.llvm.out#L79)
+
+**Reproduction.** Build krust from the repository root with the locked dependencies. Replace `<scratch-target>` with a dedicated absolute build directory and put its `debug` directory on `PATH`.
+
+```sh
+CARGO_TARGET_DIR='<scratch-target>' RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+```
+
+Copy the definition into a scratch directory and run the commands below there with the reference K binaries on `PATH`.
+Check `free -g` before each reference kompile and proceed only with at least 20 GiB available.
+Run one reference job at a time. For each stdout label, set `program` to its K input and `backend` to the corresponding reference output directory. Start a fresh process for each run.
+Cases 18–20 use `llvm-opt` and cases 19–20 use the same program twice.
+
+```bash
+ref() { systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0 "$@"; }
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export GHCRTS=-N2
+modules=(--main-module EVIDENCE-MINT4-CASES --syntax-module EVIDENCE-MINT4-CASES-SYNTAX)
+ref kompile evidence-mint4-cases.k --backend llvm "${modules[@]}" -o llvm
+ref kompile evidence-mint4-cases.k --backend llvm "${modules[@]}" -O2 -o llvm-opt
+ref kompile evidence-mint4-cases.k --backend haskell "${modules[@]}" -o haskell
+printf '%s\n' "$program" > INPUT
+ref krun --temp-dir . --no-exc-wrap --color off -d "$backend" INPUT
+krust kcompile evidence-mint4-cases.k "${modules[@]}" -o krust-dir
+KRUST_READING_MODE=default krust krun --definition krust-dir --sort Pgm --expression "$program"
+```
