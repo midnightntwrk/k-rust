@@ -23,9 +23,9 @@
 #   formats are both the number 0, so eq(0.0, 0.0p24x8) is true.
 #   isNaN at NaNd. NaNd is of the third production, a NaN of binary64 (t90 (3)): whichever NaN it names,
 #   it is Not-a-Number (domains.md:1541), so isNaN is true.
-#   precisionFloat and exponentBitsFloat. 1.0P24X8's suffix names 24 bits of precision (1484-1490);
+#   precisionFloat and exponentBitsFloat. 1.0P24X8's suffix names 24 bits of precision (kk:t726-float-precision-exponent-bits (2); 1484-1490);
 #   Infinityp53x11's names 11 bits of exponent (t144 (6): the suffix names the token's format; which
-#   value within it the token names is open, and exponentBitsFloat does not depend on it).
+#   value within it the token names is open, and exponentBitsFloat, which retrieves the bits of exponent range of a Float's format (kk:t726-float-precision-exponent-bits (1)), does not depend on it).
 #   So c-term is one element, which no axiom gives a successor: {c(1500.0p53x11, 0.5p24x8, 0.125p53x11,
 #   true, true, true, 24, 11)}.
 

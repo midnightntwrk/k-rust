@@ -13,7 +13,7 @@
 #   ends (parameter float-infinity-token-order): Infinity, with or without + and a suffix, names the
 #   value above every other Float value and -Infinity the value below every other, each an infinite value
 #   of the suffix's format (t90 (3) reads the token so too: Infinity with its sign names that value of
-#   the format). signFloat retrieves the sign bit of a Float, true where it is set (1532-1536), and the
+#   the format). signFloat retrieves the sign bit of a Float, true where it is set (1532-1536; kk:t727-float-sign (1)), and the
 #   format is one represented like an IEEE754 type (1481-1490), a value the representation states
 #   (kk:t140-float-ieee-references (1), (7)); there the sign bit is the sign of the value, clear above
 #   zero and set below it. So the bit is clear at the value above every other, set at the value below

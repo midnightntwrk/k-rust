@@ -14,7 +14,7 @@
 #   is e''s premise under \exists. The number orders the equations, and the written premise is kept
 #   (kk:t426-eq-owise-beside-numbered-sibling (6): owise adds the number 200 "and nothing else").
 #   At a. e''s written premise holds nowhere at a: \exists Y. X0 in Y and Y in a holds with Y the
-#   element of a, so its negation fails. So e' states nothing at a, A_250 is empty there, and e
+#   element of a, so its negation fails (kk:t745-propositional-connectives-quantifiers, kk:t746-definedness-equality-membership, kk:t750-element-variable). So e' states nothing at a, A_250 is empty there, and e
 #   enters unchanged: f(a) = b. As kk:t211-eq-owise-prio250 [ruling.kore] rules of this shape beside
 #   a sibling above 200, the theory gives the sibling's value; K's order, owise first, is unreachable
 #   from that premise, which is t211's recorded frontend difference and no text with no model

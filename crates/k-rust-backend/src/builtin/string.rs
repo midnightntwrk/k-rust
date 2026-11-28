@@ -499,8 +499,7 @@ fn replaced_at_every_position(haystack: &str, replacement: &str) -> BuiltinResul
 /// the run records the rows' `rest` and leaves the application unevaluated, defined (the symbols
 /// are `total`) where its arguments are. A strict run stops at `point`
 /// (`super::at_open_points`), and work that must hold in every reading leaves the application
-/// so. Under an Explore assignment of `description` it defers to search-at-length's rest, and
-/// computes nothing either; under another reading krust computes nothing here, a gap.
+/// so.
 fn empty_needle(
     point: crate::open_point::OpenPoint,
     picks: &[(crate::open_point::OpenPoint, &'static str)],
@@ -741,9 +740,7 @@ const CONSUME_DISJOINT_MATCHES: &str = "consume-disjoint-matches";
 /// with the picks of `coupled`, the rows its value rests on as well, records them all with the
 /// readings of `also`, and gives `value`, the integer the picks give; a strict run stops at
 /// `point`; work that must hold in every reading leaves the application unevaluated
-/// (`super::at_open_points`). Under an Explore assignment of `rest` each interpretation gives its
-/// own value or none, so no reading of `also` states more here ([`Stated::Nothing`]); under
-/// another assigned reading of `point` krust computes nothing, a gap.
+/// (`super::at_open_points`).
 fn rest_at(
     point: crate::open_point::OpenPoint,
     pick: &'static str,
@@ -925,8 +922,7 @@ fn byte_search(
 ///   gives it (`crate::open_point::chosen_or_picked`; the pick is no registry decision);
 /// - a strict run stops there, and work that must hold in every reading (no scope, a
 ///   withholding one) leaves the application unevaluated, as at any `rest`
-///   (`super::at_open_point`); an Explore run takes the assigned `rest`, computing no value and
-///   recording `rest`, or stops where the parameter is unassigned.
+///   (`super::at_open_point`).
 fn above_255(
     rests: bool,
     at: &Term,
@@ -1078,8 +1074,8 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// excludes `no-value`, and the application is a defined value left unevaluated, taking no
 /// reading (`super::at_open_point`).
 fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
-    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39), a gap
-    // under Explore; no reading states nothing here.
+    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39); no
+    // reading states nothing here.
     super::absent_at_open_point(
         crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
         crate::open_point::NO_VALUE,
@@ -1124,8 +1120,7 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{NO_VALUE, OpenPoint, chosen_or_picked, is_krust_pick};
     let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
     let reading = chosen_or_picked(point, false, NO_VALUE);
-    // Under `rest` (`None`) the application left unevaluated is the reading's answer; under an
-    // Explore assignment of another reading krust computes nothing here, a gap.
+    // Under `rest` (`None`) the application left unevaluated is the reading's answer.
     super::at_open_point(point, &[reading], &arguments[0], || {
         is_krust_pick(point, reading)
             .then_some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
