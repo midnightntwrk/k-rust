@@ -1,0 +1,52 @@
+id = "t763-rat-sort"
+kind = "text"
+family = "integers"
+subject = "The sort Rat of the RAT module, which has no hook and is implemented in K: Int below it (rat.md:21) and the pair constructor < I , J >Rat (rat.md:100), with prose that calls its values the rational numbers and names a canonical form (rat.md:8-12, 89-93). What the module's sentences state Rat's elements are, how they stand to the rational numbers, and what is left unstated."
+rests_on = ["kk:t228-ctor-distinct", "kk:t401-inj-ctor-distinct", "kk:t242-rat-minmax-overlap", "kk:t297-prose-against-sentence"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/rat.md:19-21 (K 7.1.337)", quote = '''syntax Rat syntax Rat ::= Int''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = """Rat's elements, as the module's sentences state them, are of two kinds. Every integer is a Rat: Int is a subsort of Rat, so each Int is, injected, an element of Rat, and different integers are different elements. And the pair < I , J >Rat is an element of Rat at every two integers I and J: the pair is a constructor, so two pairs are one element only where their integers are the same, and no pair is the injection of an Int. So < 1 , 2 >Rat and < 2 , 4 >Rat are two different elements, and < 4 , 2 >Rat is not the integer 2.
+Against the rational numbers: the Ints and the pairs in the canonical form the prose names, < I , J >Rat with I nonzero, J at least 2 and I and J coprime, are one element per rational number. A rational number that is an integer is that Int; one that is not is the canonical pair of its reduced fraction with positive denominator, which the module writes I /Rat J. The pairs outside the canonical form, as < 2 , 4 >Rat, < 0 , 2 >Rat and < 1 , 1 >Rat, are further elements of Rat, apart from all of these: the prose and the comment that name the canonical form restrict none of the module's sentences (kk:t297-prose-against-sentence), and at such pairs the module's own equations state two values, so that RAT's text has no model (kk:t242-rat-minmax-overlap).
+Not stated: an element of Rat that is neither an Int nor a pair. K's text holds no sentence that Rat has none."""
+reason = """
+A bare line number is a line of rat.md.
+(1) The prose. K "provides support for arbitrary-precision rational numbers represented as a quotient between two integers. The sort representing these values is `Rat`. `Int` is a subsort of `Rat`, and it is guaranteed that any integer will be represented as an `Int`" (8-11). The module's operations normalize "to a canonical form", either an Int or a pair I /Rat J with I =/=Int 0, J >=Int 2 and gcdInt(I, J) ==Int 1 (89-93), and users "should not use any of the syntax defined in" the implementation modules (85-87).
+(2) The sentences. syntax Rat ::= Int (21) is a subsort production: every Int is also a Rat (11_casts/README.md:165-168), so different integers stay different elements of Rat. syntax Rat ::= "<" Int "," Int ">Rat" [format(%2 /Rat %4)] (100) carries no function attribute and no attribute stating equations among its terms: it is a constructor of Rat (kk:t228-ctor-distinct, (1)), and at different arguments it gives different elements ((3) there). A constructor of Rat shares no element with an injection into Rat, Int being below Rat and Rat not below Int (kk:t401-inj-ctor-distinct, (1) of its statement). The pair is a value of Rat at every two integers, the invariant above it (99) being a comment and the prose being no sentence (kk:t242-rat-minmax-overlap, reason (1); kk:t240-rat-ceil-div, point (7)).
+(3) Prose against sentence. Read as restricting Rat to the rational numbers, the prose would make < 2 , 4 >Rat the element < 1 , 2 >Rat is, against the constructor of (2). kk:t297-prose-against-sentence rules this place: in RAT the module's equations and the pair's constructor sentences hold, the comment restricts none of them, and the reading under which it excludes the pairs outside the canonical form is rejected. Pairs outside the canonical form are therefore elements of Rat. RAT's equations state two values for maxRat and minRat at < 0 , J >Rat against 0 and at < N , N >Rat against 1, so the text has no model (kk:t242-rat-minmax-overlap; kk:t297-prose-against-sentence, its statement, with kk:t239-rat-makerat-overlap).
+(4) The canonical elements are the rational numbers. The format writes < I , J >Rat as I /Rat J (100), the quotient the prose speaks of (8-9). For a canonical pair, J >= 2 and I and J coprime make I/J a rational number that is not an integer, written as its reduced fraction with positive denominator; every rational number that is not an integer has exactly one such fraction, so exactly one canonical pair, and every integer is its own Int (10-11). So the Ints and the canonical pairs correspond one to one to the rational numbers, which is what the prose describes the values as.
+(5) What is not stated. No sentence of K's text says that every element of Rat is an Int or a pair: kk:t396-ctor-attribute-alone, reason (4), finds no sentence of no junk, and rat.md's prose (the lines of (6)) has none. An element of Rat of neither kind is unstated.
+(6) Coverage. Read: rat.md 1-40 and 80-100; its productions of sort Rat, located with grep -n, of which the others all carry the function attribute; the entries cited."""
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:8-12 (K 7.1.337)"
+quote = "K provides support for arbitrary-precision rational numbers represented as a quotient between two integers. The sort representing these values is `Rat`. `Int` is a subsort of `Rat`, and it is guaranteed that any integer will be represented as an `Int` and can be matched as such on the left hand side of rules."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:21 (K 7.1.337)"
+quote = "syntax Rat ::= Int"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:89-93 (K 7.1.337)"
+quote = "As a point of reference for users, it is worth noting that rational numbers are normalized to a canonical form by this module,. with the canonical form bearing the property that it is either an `Int`, or a pair of integers `I /Rat J` such that `I =/=Int 0 andBool J >=Int 2 andBool gcdInt(I, J) ==Int 1` is always true."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/rat.md:99-100 (K 7.1.337)"
+quote = '''// invariant of < I , J >Rat : I =/= 0, J >= 2, and I and J are coprime syntax Rat ::= "<" Int "," Int ">Rat" [format(%2 /Rat %4)]'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/11_casts/README.md:165-168 (K 7.1.337)"
+quote = '''a production looks like `syntax S ::= S2`. This type of production, called a **subsort production**, can be thought of as a type of inheritance involving constructors. If we have the above production in our grammar, we say that `S2` is a subsort of `S`, or that any `S2` is also an `S`.'''
+
+[rules]
+sort = ["SortRat"]
