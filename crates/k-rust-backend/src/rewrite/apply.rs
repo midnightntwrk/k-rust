@@ -804,6 +804,12 @@ struct RuleContext<'a> {
     /// The head of the instance this level's initial match took (P1,
     /// `matching::match_rule_reporting_instance`), `None` while its bindings are forced.
     instance: &'a Cell<Option<crate::term::Name>>,
+    /// Where this level's match (its initial match, or a pair of its recovery) decomposed two
+    /// applications of one production of a ruled overload family whose open variables the rule
+    /// reads, whether every family so decomposed is closed under meets
+    /// (`matching::OverloadedDecomposition::read_family`); `None` where none did. The attempt
+    /// asks the row once it is decided ([`by_overloaded`]).
+    overloaded: &'a Cell<Option<bool>>,
 }
 
 impl RuleContext<'_> {
@@ -842,6 +848,24 @@ impl RuleContext<'_> {
         {
             self.instance.set(Some(head));
         }
+    }
+
+    /// Record that this level's match decomposed through an overloaded production whose open
+    /// variables the rule reads (`read`, the families' meet-closure; [`RuleContext::overloaded`]),
+    /// merged as the decompositions are: closed under meets only where every family is.
+    fn note_overloaded(&self, read: Option<bool>) {
+        let mut taken = self.overloaded.get();
+        crate::matching::OverloadedDecomposition::merge_read(&mut taken, read);
+        self.overloaded.set(taken);
+    }
+
+    /// [`RuleContext::note_overloaded`] of a decomposition a recovery noted, read against the
+    /// rule's unread variables.
+    fn note_decomposition(&self, noted: Option<&crate::matching::OverloadedDecomposition>) {
+        self.note_overloaded(crate::matching::OverloadedDecomposition::read_family(
+            noted,
+            &self.rule.computed_attributes.unread_variables,
+        ));
     }
 
     /// Whether this level's match took one instance ([`RuleContext::instance`]).
@@ -1022,6 +1046,7 @@ fn attempt_rule(
 ) -> Stoppable<RuleAttempt> {
     let nested_units = RefCell::new(Vec::new());
     let instance = Cell::new(None);
+    let overloaded = Cell::new(None);
     let context = RuleContext {
         definition,
         rule,
@@ -1034,6 +1059,7 @@ fn attempt_rule(
         nested_units: &nested_units,
         site,
         instance: &instance,
+        overloaded: &overloaded,
     };
     // The attempt is one retraction scope: a report raised while it was made (of a call left
     // unevaluated in its `requires`, say) is kept only if the attempt's outcome still holds the
@@ -1045,7 +1071,7 @@ fn attempt_rule(
                 Ok(attempt) | Err(PhaseExit::Attempt(attempt)) => {
                     Ok(match context.instance.take() {
                         Some(head) => by_instance(context, head, attempt),
-                        None => attempt,
+                        None => by_overloaded(context, attempt),
                     })
                 }
                 Err(PhaseExit::Stop(stop)) => Err(stop),
@@ -1295,14 +1321,40 @@ fn initial_match(
     } else {
         // `apply_rule_with_match` renamed the rule apart from the subject's variables before
         // reaching this match, or found it apart.
-        let (matching, head) = match_rule_reporting_instance(
+        let (matching, head, overloaded) = match_rule_reporting_instance(
             context.definition,
             &context.rule.lhs,
             &context.pattern.term,
             &context.rule.computed_attributes.unread_variables,
         );
         context.instance.set(head);
+        context.note_overloaded(overloaded);
         (matching, Vec::new())
+    }
+}
+
+/// The outcome of an attempt whose match (its initial match, or a pair its recovery matched)
+/// decomposed two applications of one production of a ruled overload family whose open
+/// variables the rule reads ([`RuleContext::overloaded`]), and took no instance. A refutation
+/// (`NotApplicable`) and the completeness of the successors (`Unified`) rest on the bindings
+/// being the only ones, which is the production's injectivity at uncovered arguments: the row
+/// is asked ([`overloaded_answer`]). Where it is read (default mode, a family closed under
+/// meets) the attempt stands and records the reading; elsewhere it ends undecided at the
+/// point. A refutation's site is reset either way, so the refutation memo
+/// (`rewrite::refutation_memo`), whose replay would take the reading without recording it,
+/// records nothing. An attempt that is already undecided claims neither, and asks nothing.
+fn by_overloaded(context: RuleContext<'_>, attempt: RuleAttempt) -> RuleAttempt {
+    let Some(meet_closed) = context.overloaded.get() else {
+        return attempt;
+    };
+    match attempt {
+        RuleAttempt::NotApplicable | RuleAttempt::Unified { .. } => {
+            if matches!(attempt, RuleAttempt::NotApplicable) {
+                context.reached(RefutationSite::Other);
+            }
+            overloaded_answer(context, Some(meet_closed)).unwrap_or(attempt)
+        }
+        attempt @ (RuleAttempt::Indeterminate(_) | RuleAttempt::Simplification(_)) => attempt,
     }
 }
 
@@ -1478,8 +1530,9 @@ fn dispatch_match(
         }
         MatchResult::Success(substitution) => {
             // A match by one instance decides nothing a later `requires` could refute
-            // ([`by_instance`]), so it is no site the refutation memo reads.
-            if !context.instance_taken() {
+            // ([`by_instance`]), so it is no site the refutation memo reads; nor is one through
+            // an overloaded production whose refutation rests on a reading ([`by_overloaded`]).
+            if !context.instance_taken() && context.overloaded.get().is_none() {
                 context.reached(RefutationSite::Matched);
             }
             Ok((substitution, Vec::new()))
@@ -1497,7 +1550,8 @@ fn recover_by_simplification(
     inherited_conditions: &mut Vec<Predicate>,
     inherited_knowledge: &mut Vec<Predicate>,
 ) -> Phase<MatchResult> {
-    let recovered = match recover_indeterminate_match(
+    let mut overloaded = None;
+    let recovered = recover_indeterminate_match(
         context.definition,
         &context.rule.lhs.attributes().variables,
         substitution,
@@ -1505,7 +1559,10 @@ fn recover_by_simplification(
         inherited_knowledge,
         context.simplification_options,
         context.solver,
-    )? {
+        &mut overloaded,
+    );
+    context.note_decomposition(overloaded.as_ref());
+    let recovered = match recovered? {
         Ok(recovered) => recovered,
         Err(error) => {
             return Err(PhaseExit::Attempt(RuleAttempt::Simplification(error)));
@@ -1566,9 +1623,15 @@ fn recover_by_split(
                 .map(|matched| reenter_with(fresh_counter, matched)),
         ));
     }
-    if let Some(matches) =
-        recover_symbolic_map_key_matches(definition, substitution.clone(), remainder)
-    {
+    let mut overloaded = None;
+    let symbolic_keys = recover_symbolic_map_key_matches(
+        definition,
+        substitution.clone(),
+        remainder,
+        &mut overloaded,
+    );
+    context.note_decomposition(overloaded.as_ref());
+    if let Some(matches) = symbolic_keys {
         return Some(combine_rule_attempts(
             matches
                 .into_iter()
@@ -1590,7 +1653,8 @@ fn recover_by_split(
                 .map(|matched| reenter_with(fresh_counter, matched)),
         ));
     }
-    if let Some(matches) = recover_equality_matches(
+    let mut overloaded = None;
+    let equalities = recover_equality_matches(
         definition,
         rule,
         pattern,
@@ -1598,7 +1662,10 @@ fn recover_by_split(
         remainder,
         fresh_counter,
         context.one_state(),
-    ) {
+        &mut overloaded,
+    );
+    context.note_decomposition(overloaded.as_ref());
+    if let Some(matches) = equalities {
         return Some(combine_rule_attempts(
             matches
                 .into_iter()
@@ -1638,9 +1705,16 @@ fn recover_by_split(
             }
         })
     };
-    if let Some(matches) =
-        recover_ite_matches(definition, substitution.clone(), remainder, &mut refuted)
-    {
+    let mut overloaded = None;
+    let branches = recover_ite_matches(
+        definition,
+        substitution.clone(),
+        remainder,
+        &mut refuted,
+        &mut overloaded,
+    );
+    context.note_decomposition(overloaded.as_ref());
+    if let Some(matches) = branches {
         let matches = match matches {
             Ok(matches) => matches,
             Err(stop) => return Some(Err(stop)),
@@ -2112,11 +2186,21 @@ pub(super) fn untried_instance<'r>(
         Some((renamed, _)) => std::borrow::Cow::Owned(renamed),
         None => std::borrow::Cow::Borrowed(rule),
     };
-    let MatchResult::Success(substitution) =
-        match_rule_in_definition(definition, &rule.lhs, &pattern.term)
+    // A match through an overloaded production whose open variables the rule reads decides its
+    // instance only by a row an attempt asks (`by_overloaded`), which an untried entry does not.
+    let (MatchResult::Success(substitution), overloaded) =
+        crate::matching::match_rule_noting_overloads(definition, &rule.lhs, &pattern.term)
     else {
         return None;
     };
+    if crate::matching::OverloadedDecomposition::read_family(
+        overloaded.as_ref(),
+        &rule.computed_attributes.unread_variables,
+    )
+    .is_some()
+    {
+        return None;
+    }
     let variables = &rule.lhs.attributes().variables;
     if substitution
         .iter()

@@ -1,0 +1,582 @@
+// llvm-direct: the leg "LLVM backend, run directly": a program's KORE text (a native control's text,
+// or a case's kompiled definition) compiled by the pinned K's LLVM backend (llvm-direct.pin) and run
+// from the program's start by its search interpreter, with no kore.k in between, its finals written
+// in kore.k's vocabulary (finals-answer.mts) so that kink compares it with every other leg.
+//
+//   bun adapters/llvm-direct.mts      (kink runs it in native/, one request on stdin)
+//
+// kink-implementation/6, `given = "inputs"`: the request's `inputs` are DEF, PGM and MODULE, each
+// `{"$text": ..}`, as reference-k-direct.mts reads them (DEF the program document's `$file`, PGM its
+// start as written, MODULE the module whose theory runs).
+//
+// The owner's decision (a8, 2026-11-29, relayed to the lane LLVMLEG; kink's bisection on c320):
+// the LLVM backend's code generator takes a hand-written text only after four changes of its form,
+// each needed (the bisection removed each in turn and codegen then failed). The first three keep
+// what the text means; the fourth makes the leg's answers hold under a named hypothesis.
+//   0a. hasDomainValues{}() on each sort declaration that carries hook{}(..), and each side φ of
+//       each rewrite axiom written \and{S}(\top{S}(), φ) (the binding's addHasDomainValuesNative and
+//       wrapRewriteSidesNative, as reference-k-direct.mts step 0 argues: neither changes a model).
+//   0b. The prelude's SortK, SortKItem, inj (sortInjection{}()) and inj's simplification axiom
+//       written before the module's first sentence (addKPreludeNative): new names, and the axiom is
+//       a claim (kk:t217-simp-ens), so every model of the text extends to one of the result. The
+//       binding refuses a text that is not one module or already declares inj, kseq, dotk, SortK or
+//       SortKItem; that is could-not-apply with the binding's reason. Every sentence moves four
+//       places later, so the stated-fact positions of 0c are read from the text after this step.
+//   0c. The skip attribute. Each axiom of the text that holds no \rewrites and that the binding's
+//       stated-fact reader recognises as a stated fact (statedFactAxiomsNative: `fact` not null,
+//       its form one-value, apart or one-way) gets non-executable{}() appended to its attribute
+//       list (replaceKoreAttributesNative over the list toJson gives; one fixed attribute, whatever
+//       the fact's form). The LLVM backend leaves an axiom with that attribute out of what it
+//       compiles (llvm-backend lib/ast/AST.cpp, kore_axiom_declaration::is_required), and it does
+//       not compile stated facts at all otherwise (kink's bisection: codegen aborts on them).
+//       An axiom with no recognised fact (a function's equation, an erratum, a named silence, a
+//       simplification, the prelude's inj axiom) is NOT marked: an equation gives a function its
+//       value, which the backend must compile, and dropping it would rest the answer on more than
+//       the hypothesis below. Such an axiom the backend cannot compile is its own refusal (below).
+//       The decision's words are "the case's own non-rule axioms"; this adapter marks the subset
+//       that states facts of symbols, for the reason just given (reported to the owner).
+//   The hypothesis. With its stated facts skipped, the backend reads every symbol declared without
+//   function{}() as a free constructor: injective, apart from every other such symbol, one value
+//   at every argument. Its answers therefore hold under that hypothesis, named here: EVERY
+//   NON-FUNCTION SYMBOL IS A FREE CONSTRUCTOR. Where a text states those facts, the hypothesis
+//   agrees with the text; where a text leaves them unstated, a split between this leg and the
+//   others is read as the hypothesis, not as a defect of kore.k. The protocol carries a hypothesis
+//   only as a catalogue reading id (`kk:<entry>#<reading>`, kink-flow compare/protocol.rs
+//   read_readings), and no catalogue entry has a reading that states this one, so HYPOTHESIS below
+//   is empty until the catalogue names it; every answer from step 0c on lists it, and the count of
+//   skipped axioms is the metric `llvm-stated-facts-skipped`.
+//
+// The run:
+//   1. PGM is read by the binding and against DEF's MODULE (could-not-apply where it does not read).
+//   2. Codegen: llvm-kompile-matching on the text of step 0 with heuristic qbaL and threshold 0 (the
+//      decision trees), then llvm-kompile of the text and those trees as object type `search`, the
+//      interpreter that collects every final. Acceptance is codegen's: the interpreter is built
+//      (llvm-kompile exits 0 and wrote it). The matching step's exit status is recorded and never
+//      read as acceptance (kink's bisection: matching exits 0 on texts codegen then refuses).
+//      A codegen that fails with one of the signatures CODEGEN_REFUSALS names (each observed in the
+//      bisection: an uncaught C++ exception, an abort, a segmentation fault of the compiler on the
+//      text it was given, deterministic in the text) is could-not-apply, `llvm-codegen-refused:
+//      <its log, scrubbed>`, where the matching step exited 0 and the log names no std::bad_alloc
+//      (codegenRefused). Any other failure gives no answer (exit 1).
+//   3. The run: the interpreter on the start (PGM as the binding prints it) at depth -1, which the
+//      search reads as no bound (llvm-backend runtime/util/search.cpp take_search_steps: a finite
+//      depth counts states taken from the queue and drops the queue silently where it reaches 0,
+//      so a finite bound could cut the set of finals with no sign). Without --statistics the output
+//      file holds exactly one pattern (runtime/util/ConfigurationPrinter.cpp print_configurations:
+//      `\or{SortGeneratedTopCell{}}(..)` of the finals, `\bottom{SortGeneratedTopCell{}}()` for none),
+//      so nothing is cut from it. A run that does not end is kink's time_ms (LIFETIME_S here kills
+//      the process), never an answer.
+//   4. The end, read by the binding (normalizeLlvmEndNative over the text run): the finals it
+//      denotes, each once, each Float domain value in its canonical text; then finals-answer.mts
+//      reads each against MODULE at the start's sort, takes the end's normal form and builds
+//      `done(..)`. A search with no bound always ends with at least one final, so an end with none
+//      is no answer (exit 1), as is a final that does not read.
+//
+// The answer:
+//   final            {"end": "final", "cells": {"answer": done(..)}, "readings": [..], "metrics"}
+//   could-not-apply  DEF or PGM that does not read, a form step the binding refuses (0a, 0b), or
+//                    codegen's refusal (2), each with the reason as given, kept raw.
+// `readings`: HYPOTHESIS on every answer from step 0c on, and START_READING
+// (`kk:t439-kompiled-start#initializer-value`, as reference-k-direct lists it) on every answer
+// that rests on the start (the run's).
+// `metrics` of a final: the form counts (form-has-domain-values-added, form-rewrite-sides-wrapped,
+// form-rewrite-sides-already-wrapped, llvm-prelude-sentences-added, llvm-stated-facts-skipped)
+// and llvm-floats-canonicalised (Float domain values the backend wrote in another text than the
+// canonical one); no view compares them. Every other answer's reason ends with the form counts.
+//
+// A run that gives no answer exits 1 with its reason on stderr: a codegen failure of no known
+// signature, a run that exits nonzero or outlives LIFETIME_S, a kill at the scope's MemoryMax, an
+// end the binding cannot read, an end with no final, a final that does not read. A malformed
+// request exits 2, and so does a tool that is not the pin's.
+//
+// Memory and time, as reference-k-direct.mts bounds a reference process: each process in its own
+// `systemd-run --user --scope` with MemoryMax 16G and no swap (judged by memory.events), or, with no
+// user manager, under an RLIMIT_AS of 24 GiB; under nice 19; under `timeout` at LIFETIME_S.
+//
+// The tools resolve from `dirname "$K_KOMPILE"` (else `command -v kompile`), K_LLVM_KOMPILE and
+// K_LLVM_KOMPILE_MATCHING overriding; each must resolve (realpath) to the pinned store's executable
+// of its name, and llvm-backend-version must print the pin's `llvm_backend`. The binding is the
+// .node file LLVM_DIRECT_BINDING names: this leg's own variable, apart from L2's KORE_K_BINDING
+// and L3's KRUST_DIRECT_BINDING, so a binding rebuilt for this leg re-keys its answers alone.
+// None found, the pinned K absent, or LLVM_DIRECT_BINDING / KORE_K_KRUST_DEFINITION unset:
+// {"end": "unavailable"}.
+//
+// Evidence: with LLVM_DIRECT_EVIDENCE=FILE one JSON line per run is appended: DEF's sha256, the run
+// text's sha256, the form reports (domain values, sides, prelude sentences, the skipped axioms
+// each with its fact, the unmarked non-rule axioms each with its fact, erratum and silence), the
+// floats, the guard and the end. With LLVM_DIRECT_RECORD=FILE the backend's replies (codegen's and
+// the run's, logs scrubbed) are written to FILE: the fixtures of llvm-direct.test.mts are such files.
+//
+// No KORE or K is read, composed or compared here as text: the binding reads, rewrites and prints
+// every text and term. The one term built here is the attribute non-executable{}(), as KORE JSON.
+
+import { createRequire } from "node:module";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+import { doneAnswer, FinalUnread, type FinalsBinding, type KoreKDefinition } from "./finals-answer.mts";
+
+const PROTOCOL = "kink-implementation/6";
+const VARIABLES = ["DEF", "PGM", "MODULE"] as const;
+const LIFETIME_S = 540; // each LLVM process's lifetime, under the row's time_ms; never an answer
+const SCOPE_MEMORY_MAX = "16G";
+const FALLBACK_VIRTUAL_KIB = 25165824;
+export const HEURISTIC = "qbaL";
+export const THRESHOLD = "0";
+export const SEARCH_DEPTH = "-1"; // no bound (step 3)
+export const SKIP_ATTRIBUTE = "non-executable";
+
+// The named hypothesis (header, "The hypothesis"): its catalogue reading ids, none yet.
+export const HYPOTHESIS: readonly string[] = [];
+export const START_READING = "kk:t439-kompiled-start#initializer-value";
+
+// Codegen failures read as the backend's refusal of the text (step 2): each signature was observed
+// in kink's bisection on c320's text (v1, v3, v4-noK: an uncaught std::out_of_range; v2: an abort;
+// v3: a segmentation fault), reported by llvm-kompile's own wrapper.
+export const CODEGEN_REFUSALS = ["terminate called after throwing an instance of", "Aborted", "Segmentation fault"];
+
+const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// ---------------------------------------------------------------------------------------------
+// The binding's surface.
+
+export interface ObjectDefinition {
+  patternViolation(module: string, patternJson: string, expectedSortJson?: string): string;
+  normalizeEnd(sortJson: string, finalsJson: string[]): string[];
+  toJson(pretty?: boolean): string;
+}
+
+export interface Binding extends FinalsBinding {
+  parseKoreDefinitionNative(source: string): ObjectDefinition;
+  openRunnableDefinitionNative(directory: string): KoreKDefinition;
+  addHasDomainValuesNative(text: string): string;
+  wrapRewriteSidesNative(text: string): string;
+  addKPreludeNative(text: string): string;
+  statedFactAxiomsNative(text: string): string;
+  replaceKoreAttributesNative(text: string, edits: { module?: string; index?: number; attributes: string }[]): string;
+  normalizeLlvmEndNative(definitionText: string, endText: string): string;
+}
+
+const REQUIRED = [
+  "parseKoreNative", "printKoreNative", "parseKoreDefinitionNative", "openRunnableDefinitionNative",
+  "addHasDomainValuesNative", "wrapRewriteSidesNative", "addKPreludeNative", "statedFactAxiomsNative",
+  "replaceKoreAttributesNative", "normalizeLlvmEndNative",
+] as const;
+
+// ---------------------------------------------------------------------------------------------
+// Step 0: the text's form.
+
+export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped"; right: "wrapped" | "already-wrapped" };
+export type DomainValuesAdded = { module: string; sentence: number; sort: string };
+export type SentenceAdded = { module: string; sentence: number; kind: string; name: string | null };
+export type Fact = { form: string; symbols: string[] };
+export type FactAxiom = { module: string; sentence: number; fact: Fact | null; erratum: string | null; silence: { entry: string; point: string } | null };
+// An axiom given the skip attribute; `already`: it carried it as written.
+export type Skipped = { module: string; sentence: number; fact: Fact; already: boolean };
+
+export interface Form {
+  text: string; // the text the backend compiles
+  domainValues: DomainValuesAdded[];
+  sides: SideWrap[];
+  prelude: SentenceAdded[];
+  skipped: Skipped[];
+  unmarked: FactAxiom[]; // the non-rule axioms of the case left as written (no recognised fact)
+}
+
+export function formMetrics(form: Form): Record<string, number> {
+  const sides = form.sides.flatMap((s) => [s.left, s.right]);
+  return {
+    "form-has-domain-values-added": form.domainValues.length,
+    "form-rewrite-sides-wrapped": sides.filter((s) => s === "wrapped").length,
+    "form-rewrite-sides-already-wrapped": sides.filter((s) => s === "already-wrapped").length,
+    "llvm-prelude-sentences-added": form.prelude.length,
+    "llvm-stated-facts-skipped": form.skipped.length,
+  };
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+// Steps 0a to 0c, or the could-not-apply answer where the binding refuses one.
+export function formRewrites(binding: Binding, defText: string): Form | Answer {
+  let added: { text: string; applied: DomainValuesAdded[] };
+  try {
+    added = JSON.parse(binding.addHasDomainValuesNative(defText));
+  } catch (e) {
+    return couldNotApply(`DEF's form: hasDomainValues at its hooked sorts could not be added: ${message(e)}`, []);
+  }
+  let wrapped: { text: string; applied: SideWrap[] };
+  try {
+    wrapped = JSON.parse(binding.wrapRewriteSidesNative(added.text));
+  } catch (e) {
+    return couldNotApply(`DEF's form: its rewrite sides could not be written \\and{S}(\\top{S}(), _): ${message(e)}`, []);
+  }
+  let prelude: { text: string; applied: SentenceAdded[] };
+  try {
+    prelude = JSON.parse(binding.addKPreludeNative(wrapped.text));
+  } catch (e) {
+    return couldNotApply(`DEF's form: the prelude's SortK, SortKItem and inj could not be added: ${message(e)}`, []);
+  }
+  const marked = markSkips(binding, prelude.text, prelude.applied);
+  return { text: marked.text, domainValues: added.applied, sides: wrapped.applied, prelude: prelude.applied, skipped: marked.skipped, unmarked: marked.unmarked };
+}
+
+// Step 0c: the skip attribute on each stated fact of the case (positions read from `text`, the
+// text after 0b), never on a sentence the prelude wrote.
+export function markSkips(binding: Binding, text: string, prelude: SentenceAdded[]): { text: string; skipped: Skipped[]; unmarked: FactAxiom[] } {
+  const place = (module: string, sentence: number) => JSON.stringify([module, sentence]);
+  const written = new Set(prelude.map((s) => place(s.module, s.sentence)));
+  const axioms = (JSON.parse(binding.statedFactAxiomsNative(text)) as FactAxiom[]).filter((a) => !written.has(place(a.module, a.sentence)));
+  const json = JSON.parse(binding.parseKoreDefinitionNative(text).toJson()) as {
+    definition: { modules: { name: string; sentences: { attributes: { tag: string; name?: string }[] }[] }[] };
+  };
+  const skip = { tag: "App", name: SKIP_ATTRIBUTE, sorts: [], args: [] };
+  const skipped: Skipped[] = [];
+  const unmarked: FactAxiom[] = [];
+  const edits: { module: string; index: number; attributes: string }[] = [];
+  for (const a of axioms) {
+    if (a.fact === null) {
+      unmarked.push(a);
+      continue;
+    }
+    const module = json.definition.modules.find((m) => m.name === a.module);
+    const attributes = module?.sentences[a.sentence]?.attributes;
+    if (!attributes) throw new Error(`the stated-fact reader names sentence ${a.sentence} of module ${a.module}, which the definition's JSON lacks`);
+    const already = attributes.some((x) => x.tag === "App" && x.name === SKIP_ATTRIBUTE);
+    skipped.push({ module: a.module, sentence: a.sentence, fact: a.fact, already });
+    if (!already) edits.push({ module: a.module, index: a.sentence, attributes: JSON.stringify([...attributes, skip]) });
+  }
+  return { text: edits.length === 0 ? text : binding.replaceKoreAttributesNative(text, edits), skipped, unmarked };
+}
+
+function recordForm(a: Answer, form: Form | undefined): Answer {
+  if (!form || a.end === "unavailable") return a;
+  const counts = formMetrics(form);
+  if (a.end === "final") return { ...a, metrics: { ...counts, ...a.metrics } };
+  const said = Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ");
+  return { ...a, reason: `${a.reason} (on DEF after its form rewrites: ${said})` };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The backend.
+
+// One process's outcome: its exit status and its log (stdout then stderr), scrubbed.
+export type Step = { exit: number; log: string };
+export type BuildReply = { matching: Step; codegen: Step; built: boolean };
+export type RunReply = { exit: number; output: string | null; log: string };
+
+export interface Backend {
+  build(): Promise<BuildReply>;
+  run(startKore: string): Promise<RunReply>;
+}
+
+export class Failure extends Error {
+  constructor(readonly code: number, message: string) {
+    super(message);
+  }
+}
+export function fail(code: number, msg: string): never {
+  throw new Failure(code, msg);
+}
+
+export type Answer =
+  | { end: "final"; cells: { answer: string }; readings: string[]; metrics?: Record<string, number> }
+  | { end: "could-not-apply" | "exhausted" | "unavailable"; reason: string; readings: string[] };
+
+const couldNotApply = (reason: string, readings: readonly string[]): Answer => ({ end: "could-not-apply", reason, readings: [...readings] });
+const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
+
+// Codegen's refusal of the text: it failed with a CODEGEN_REFUSALS signature after the matching
+// step ran to its end (exit 0; this reads no acceptance from it, only that codegen had its trees),
+// and the log names no allocation failure (std::bad_alloc is a fact of the host's memory under the
+// RLIMIT_AS fallback, never of the text: that run gives no answer).
+export function codegenRefused(b: BuildReply): boolean {
+  return !b.built && b.matching.exit === 0 && b.codegen.exit !== 0 && !b.codegen.log.includes("bad_alloc")
+    && CODEGEN_REFUSALS.some((s) => b.codegen.log.includes(s));
+}
+
+export interface Run {
+  binding: Binding;
+  object: ObjectDefinition; // DEF read by the binding
+  module: string;
+  pgm: string;
+  koreK: () => KoreKDefinition;
+  backend: Backend;
+  form: Form;
+  floats?: (f: { sort: string; written: string; canonical: string }[]) => void;
+}
+
+// A pattern read against MODULE: its sort, or the could-not-apply answer where it does not read.
+function readAgainst(r: Run, json: string, what: string): { sort?: unknown; answer?: Answer } {
+  let reading: { sort: unknown; violation: unknown };
+  try {
+    reading = JSON.parse(r.object.patternViolation(r.module, json));
+  } catch (e) {
+    return { answer: couldNotApply(`${what} cannot be read against module ${r.module} of DEF: ${message(e)}`, []) };
+  }
+  if (reading.violation !== null) return { answer: couldNotApply(`${what} does not read against module ${r.module} of DEF: ${JSON.stringify(reading.violation)}`, []) };
+  return { sort: reading.sort };
+}
+
+export async function runLeg(r: Run): Promise<Answer> {
+  return recordForm(await runOnForm(r), r.form);
+}
+
+async function runOnForm(r: Run): Promise<Answer> {
+  // Step 1: PGM.
+  let init: { text: string; json: string };
+  try {
+    init = r.binding.parseKoreNative(r.pgm);
+  } catch (e) {
+    fail(2, `the request's PGM is no KORE pattern: ${message(e)}`);
+  }
+  const reading = readAgainst(r, init.json, "PGM");
+  if (reading.answer) return reading.answer;
+  if (reading.sort === null || reading.sort === undefined) fail(1, "PGM has no sort the binding can know");
+  const sort = JSON.stringify(reading.sort);
+
+  // Step 2: codegen; acceptance is codegen's, never the matching step's exit status.
+  const built = await r.backend.build();
+  if (!built.built) {
+    const logs = `llvm-kompile-matching exited ${built.matching.exit}${built.matching.log ? `: ${built.matching.log}` : ""}; llvm-kompile exited ${built.codegen.exit}: ${built.codegen.log}`;
+    if (codegenRefused(built)) return couldNotApply(`llvm-codegen-refused: ${logs}`, HYPOTHESIS);
+    fail(1, `codegen failed with no known refusal: ${logs}`);
+  }
+
+  // Step 3: the search from the start, no bound.
+  const ran = await r.backend.run(r.binding.printKoreNative(init.json));
+  if (ran.exit !== 0 || ran.output === null) fail(1, `the search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`);
+
+  // Step 4: the end, through the binding, then done(..).
+  let end: { finals: string[]; floats: { sort: string; written: string; canonical: string }[] };
+  try {
+    end = JSON.parse(r.binding.normalizeLlvmEndNative(r.form.text, ran.output));
+  } catch (e) {
+    fail(1, `the interpreter's end does not read: ${message(e)}`);
+  }
+  r.floats?.(end.floats);
+  if (end.finals.length === 0) fail(1, "the search with no bound ended with no final");
+  try {
+    const done = doneAnswer(r.binding, r.koreK(), r.object, { module: r.module, sort }, end.finals.map((json) => ({ json })));
+    return {
+      end: "final", cells: { answer: done.text }, readings: [...HYPOTHESIS, START_READING],
+      metrics: { "llvm-floats-canonicalised": end.floats.length },
+    };
+  } catch (e) {
+    if (e instanceof FinalUnread) fail(1, e.message);
+    throw e;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The live backend: the pinned LLVM tools under the memory guard's limits.
+
+interface Tools {
+  kompile: string;
+  matching: string;
+}
+
+export class Unavailable extends Error {}
+
+export function tools(): Tools {
+  const pin = Bun.TOML.parse(fs.readFileSync(path.join(native, "llvm-direct.pin"), "utf8")) as Record<string, string>;
+  const kompile = process.env.K_KOMPILE || Bun.which("kompile");
+  if (!kompile || !fs.existsSync(kompile)) throw new Unavailable("no reference kompile: K_KOMPILE is unset and kompile is not on PATH");
+  const bin = path.dirname(kompile);
+  const pinned = path.join(pin.store, "bin");
+  if (!fs.existsSync(pinned)) throw new Unavailable(`the pinned K ${pin.store} is not on this host`);
+  const versionFile = path.join(pin.store, "lib", "kframework", "version");
+  if (fs.readFileSync(versionFile, "utf8").trim() !== pin.version) fail(2, `${versionFile} is not version ${pin.version}`);
+  const found = {
+    kompile: process.env.K_LLVM_KOMPILE || path.join(bin, "llvm-kompile"),
+    matching: process.env.K_LLVM_KOMPILE_MATCHING || path.join(bin, "llvm-kompile-matching"),
+  };
+  for (const [tool, name, variable] of [[found.kompile, "llvm-kompile", "K_LLVM_KOMPILE"], [found.matching, "llvm-kompile-matching", "K_LLVM_KOMPILE_MATCHING"]] as const) {
+    if (!fs.existsSync(tool)) throw new Unavailable(`missing LLVM backend executable ${tool}`);
+    const own = path.join(pinned, name);
+    if (!fs.existsSync(own)) throw new Unavailable(`the pinned K ${pin.store} has no ${name}`);
+    if (fs.realpathSync(tool) !== fs.realpathSync(own)) fail(2, `${variable} ${tool} is not the pinned K's ${name} (${own})`);
+  }
+  const version = spawnSync(path.join(pinned, "llvm-backend-version"), [], { encoding: "utf8" });
+  if (version.status !== 0 || version.stdout.trim() !== pin.llvm_backend) fail(2, `the pinned K's llvm-backend-version is not ${pin.llvm_backend}`);
+  return found;
+}
+
+// A process's log made the same at every run and free of a host path: this run's scratch directory
+// and the pid llvm-kompile's wrapper prints beside a signal are replaced; the rest is kept.
+export function scrubLog(log: string, dir: string): string {
+  return log.split(dir).join("<workdir>").replace(/(utils\.sh: line \d+: )\d+ /g, "$1<pid> ");
+}
+
+const body = (name: string) =>
+  'cg=$(sed -n "s/^0:://p" /proc/self/cgroup); ' +
+  `nice -n 19 "$@" > ${name}.stdout 2> ${name}.stderr & child=$!; wait $child; echo $? > ${name}.exit; ` +
+  `if [ -r "/sys/fs/cgroup$cg/memory.events" ]; then cat "/sys/fs/cgroup$cg/memory.events" > ${name}.events; fi`;
+
+const SCOPE = ["--user", "--scope", "--quiet", "--collect", "-p", `MemoryMax=${SCOPE_MEMORY_MAX}`, "-p", "MemorySwapMax=0", "-p", "OOMPolicy=continue"];
+
+let guardKind: "systemd-scope" | "rlimit-as" | undefined;
+function guard(): "systemd-scope" | "rlimit-as" {
+  guardKind ??= spawnSync("systemd-run", [...SCOPE, "--", "true"], { stdio: "ignore" }).status === 0 ? "systemd-scope" : "rlimit-as";
+  return guardKind;
+}
+
+const readIn = (dir: string, f: string) => (fs.existsSync(path.join(dir, f)) ? fs.readFileSync(path.join(dir, f), "utf8") : null);
+
+// Runs argv in dir under the guard and `timeout`, and returns its exit and scrubbed log.
+async function guarded(dir: string, name: string, argv: string[]): Promise<Step> {
+  const full = ["timeout", "-k", "5", `${LIFETIME_S}s`, ...argv];
+  const p = guard() === "systemd-scope"
+    ? spawn("systemd-run", [...SCOPE, `--unit=llvm-direct-${name}-${process.pid}-${Date.now()}`, "--", "bash", "-c", body(name), "_", ...full], { cwd: dir, stdio: "ignore" })
+    : spawn("bash", ["-c", `ulimit -v ${FALLBACK_VIRTUAL_KIB} || exit 2; ${body(name)}`, "_", ...full], { cwd: dir, stdio: "ignore" });
+  await new Promise<void>((resolve) => (p.exitCode !== null || p.signalCode !== null ? resolve() : p.once("exit", () => resolve())));
+  const exit = readIn(dir, `${name}.exit`);
+  if (exit === null) fail(1, `${name}: the guard ended before its exit was recorded (${guard()})`);
+  for (const line of (readIn(dir, `${name}.events`) ?? "").split("\n")) {
+    const [key, value] = line.trim().split(/\s+/);
+    if (key === "oom_kill" && Number(value) > 0) fail(1, `${name}: the scope's MemoryMax ${SCOPE_MEMORY_MAX} was reached (memory.events oom_kill ${value})`);
+  }
+  if (Number(exit.trim()) === 124) fail(1, `${name} outlived its lifetime of ${LIFETIME_S} s`);
+  return { exit: Number(exit.trim()), log: scrubLog(`${readIn(dir, `${name}.stdout`) ?? ""}${readIn(dir, `${name}.stderr`) ?? ""}`, dir) };
+}
+
+export class LiveBackend implements Backend {
+  constructor(private tools: Tools, private dir: string) {}
+
+  async build(): Promise<BuildReply> {
+    fs.mkdirSync(path.join(this.dir, "dt"), { recursive: true });
+    const matching = await guarded(this.dir, "matching", [this.tools.matching, "definition.kore", HEURISTIC, "dt", THRESHOLD]);
+    const codegen = await guarded(this.dir, "codegen", [this.tools.kompile, "definition.kore", "dt", "search", "-o", "search", "--"]);
+    return { matching, codegen, built: codegen.exit === 0 && fs.existsSync(path.join(this.dir, "search")) };
+  }
+
+  async run(startKore: string): Promise<RunReply> {
+    fs.writeFileSync(path.join(this.dir, "start.kore"), startKore);
+    const step = await guarded(this.dir, "run", [path.join(this.dir, "search"), "start.kore", SEARCH_DEPTH, "end.kore"]);
+    return { exit: step.exit, output: readIn(this.dir, "end.kore"), log: step.log };
+  }
+}
+
+// Records every reply of a backend, in order, for the fixtures.
+export type Transcript = { call: "build" | "run"; reply: BuildReply | RunReply }[];
+export class RecordingBackend implements Backend {
+  readonly transcript: Transcript = [];
+  constructor(private inner: Backend) {}
+  async build() {
+    const reply = await this.inner.build();
+    this.transcript.push({ call: "build", reply });
+    return reply;
+  }
+  async run(startKore: string) {
+    const reply = await this.inner.run(startKore);
+    this.transcript.push({ call: "run", reply });
+    return reply;
+  }
+}
+
+// Replays a transcript: each call takes the next reply of its kind.
+export class ReplayBackend implements Backend {
+  private at = 0;
+  constructor(private transcript: Transcript) {}
+  private next(call: "build" | "run") {
+    const entry = this.transcript[this.at++];
+    if (!entry || entry.call !== call) throw new Error(`the transcript has no ${call} at ${this.at - 1}`);
+    return entry.reply;
+  }
+  async build() {
+    return this.next("build") as BuildReply;
+  }
+  async run(_startKore: string) {
+    return this.next("run") as RunReply;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The request.
+
+function readRequest(stdin: string): Map<string, string> {
+  let request: { protocol?: unknown; inputs?: Record<string, { $text?: unknown }> };
+  try {
+    request = JSON.parse(stdin);
+  } catch (e) {
+    fail(2, `the request is no JSON: ${e}`);
+  }
+  if (request.protocol !== PROTOCOL) fail(2, `the request's protocol is ${JSON.stringify(request.protocol)}`);
+  const inputs = new Map<string, string>();
+  for (const name of VARIABLES) {
+    const text = request.inputs?.[name]?.$text;
+    if (typeof text !== "string") fail(2, `the request has no text input ${name}`);
+    inputs.set(name, text);
+  }
+  return inputs;
+}
+
+async function respond(stdin: string): Promise<Answer> {
+  const inputs = readRequest(stdin);
+  const defText = inputs.get("DEF")!;
+  let object: ObjectDefinition;
+  let binding: Binding;
+  let found: Tools;
+  let form: Form;
+  try {
+    const bindingPath = process.env.LLVM_DIRECT_BINDING;
+    const krust = process.env.KORE_K_KRUST_DEFINITION;
+    if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("LLVM_DIRECT_BINDING does not name the binding's .node file");
+    if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
+    binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
+    for (const f of REQUIRED) {
+      if (typeof (binding as unknown as Record<string, unknown>)[f] !== "function") throw new Unavailable(`the binding ${bindingPath} has no ${f}`);
+    }
+    try {
+      object = binding.parseKoreDefinitionNative(defText);
+    } catch (e) {
+      return couldNotApply(`DEF does not read as a KORE definition: ${message(e)}`, []);
+    }
+    const rewritten = formRewrites(binding, defText);
+    if ("end" in rewritten) return rewritten;
+    form = rewritten;
+    found = tools();
+  } catch (e) {
+    if (e instanceof Unavailable) return { end: "unavailable", reason: e.message, readings: [] };
+    throw e;
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llvm-direct-"));
+  fs.writeFileSync(path.join(dir, "definition.kore"), form.text);
+  const live = new LiveBackend(found, dir);
+  const backend = process.env.LLVM_DIRECT_RECORD ? new RecordingBackend(live) : live;
+  let answer: Answer | undefined;
+  let floats: unknown = null;
+  try {
+    answer = await runLeg({
+      binding, object, module: inputs.get("MODULE")!, pgm: inputs.get("PGM")!, backend, form,
+      koreK: () => binding.openRunnableDefinitionNative(process.env.KORE_K_KRUST_DEFINITION!),
+      floats: (f) => (floats = f),
+    });
+    return answer;
+  } finally {
+    if (backend instanceof RecordingBackend) fs.writeFileSync(process.env.LLVM_DIRECT_RECORD!, JSON.stringify(backend.transcript, null, 1) + "\n");
+    const evidence = process.env.LLVM_DIRECT_EVIDENCE;
+    if (evidence) {
+      const line = {
+        definition_sha256: sha256(Buffer.from(defText, "utf8")), module: inputs.get("MODULE"),
+        run_definition_sha256: sha256(Buffer.from(form.text, "utf8")),
+        form: { domain_values: form.domainValues, sides: form.sides, prelude: form.prelude, skipped: form.skipped, unmarked: form.unmarked },
+        floats, guard: guardKind, end: answer?.end ?? "failed",
+      };
+      fs.appendFileSync(evidence, JSON.stringify(line) + "\n");
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+if (import.meta.main) {
+  try {
+    process.stdout.write(JSON.stringify(await respond(fs.readFileSync(0, "utf8"))) + "\n");
+  } catch (e) {
+    if (!(e instanceof Failure)) throw e;
+    process.stderr.write(`llvm-direct: ${e.message}\n`);
+    process.exitCode = e.code;
+  }
+}

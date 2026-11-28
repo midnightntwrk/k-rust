@@ -1,5 +1,5 @@
-//! Two rewrites of a KORE definition's text that change its form and not its meaning, every byte
-//! outside the change kept.
+//! Rewrites of a KORE definition's text, every byte outside the change kept: two that change its
+//! form and not its meaning, the mechanics of a third, and one that takes a named hypothesis.
 //!
 //! - [`wrap_rewrite_sides`]: each side `φ` of a rewrite axiom `\rewrites{S}(φ, ψ)` becomes
 //!   `\and{S}(\top{S}(), φ)`. In every model `\top{S}()` denotes the whole carrier of `S`, and
@@ -16,9 +16,17 @@
 //!   the attribute states.
 //!
 //! [`prepend_sentences`] is the mechanics of a third: it writes given sentences at the start of a
-//! one-module text, refusing a text that already declares a name they would declare. Whether the
+//! one-module text, refusing a text that already declares a name its caller reserves. Whether the
 //! sentences keep the text's meaning is its caller's argument (`k_rust::llvm_wrap::add_k_prelude`
-//! adds only new names and a `simplification` axiom).
+//! writes only declarations of names the text does not declare and a `simplification` axiom).
+//!
+//! [`mark_free_constructors`] is of another kind: it does NOT keep the text's meaning. It adds
+//! `constructor{}()` to each symbol declaration the text leaves unmarked, and so takes the named
+//! hypothesis [`FREE_CONSTRUCTOR_HYPOTHESIS`], "every non-function symbol is a free constructor":
+//! the text written states what the input states and, besides, that each symbol it marked is a
+//! free constructor (distinct applications of it, and its applications and those of every other
+//! constructor, denote disjoint sets). An answer on the text it writes holds under that hypothesis
+//! wherever it reports a symbol marked, and its report names the hypothesis for that reason.
 //!
 //! Each edits the text by inserting bytes at offsets the crate's parser and lexer give, and never
 //! reprint a sentence. The text written is checked rather than assumed: it is parsed again and
@@ -27,7 +35,7 @@
 use std::fmt;
 use std::ops::Range;
 
-use super::ast::{Definition, Pattern, Sentence, Sort, Symbol};
+use super::ast::{Attributes, Definition, Pattern, Sentence, Sort, Symbol};
 use super::lexer::{Token, TokenKind, lex};
 use super::parser::{
     ParseError, parse_definition, parse_definition_with_attribute_spans,
@@ -93,14 +101,16 @@ pub struct DomainValuesAdded {
     pub sort: String,
 }
 
-/// One sentence [`prepend_sentences`] wrote.
+/// One sentence [`prepend_sentences`] wrote; or, with kind `reused`, a sentence of the text that
+/// `k_rust::llvm_wrap::add_k_prelude` found equal to one it would have written, and did not write.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SentenceAdded {
-    /// The module it was written into.
+    /// The module it was written into, or that holds it.
     pub module: String,
     /// Its position among the module's sentences in the text written, from 0, every kind counted.
     pub sentence: usize,
-    /// `sort`, `symbol`, `alias`, `axiom`, `claim` or `import`.
+    /// `sort`, `symbol`, `alias`, `axiom`, `claim` or `import` for a sentence written; `reused`
+    /// for one the text already held.
     pub kind: &'static str,
     /// The name it declares (a sort's, a symbol's, an alias's, an import's module), `None` for an
     /// axiom or a claim.
@@ -413,6 +423,304 @@ pub fn prepend_sentences(
         .collect();
     let text = write_checked(text, vec![insertion], &expected)?;
     Ok(Rewritten { text, applied })
+}
+
+/// The name of the hypothesis [`mark_free_constructors`] takes: every symbol the text marks
+/// neither `function{}()` nor `constructor{}()`, and that no mark of its own shows to be evaluated,
+/// is a free constructor.
+pub const FREE_CONSTRUCTOR_HYPOTHESIS: &str = "every-non-function-symbol-is-a-free-constructor";
+
+/// One symbol declaration [`mark_free_constructors`] gave `constructor{}()`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ConstructorMarked {
+    /// The module holding the declaration.
+    pub module: String,
+    /// The declaration's position among the module's sentences, from 0, every kind counted.
+    pub sentence: usize,
+    /// The symbol's name.
+    pub symbol: String,
+    /// The hypothesis the mark takes: always [`FREE_CONSTRUCTOR_HYPOTHESIS`].
+    pub hypothesis: &'static str,
+}
+
+/// One symbol declaration [`mark_free_constructors`] found unmarked and left as it is, because a
+/// mark of its own shows its applications are evaluated, so it is no free constructor.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SymbolLeft {
+    /// The module holding the declaration.
+    pub module: String,
+    /// The declaration's position among the module's sentences, from 0, every kind counted.
+    pub sentence: usize,
+    /// The symbol's name.
+    pub symbol: String,
+    /// What shows it: `hooked-symbol` (the keyword), or the attribute's name (`hook`,
+    /// `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`,
+    /// `alias`, `alias-rec`).
+    pub mark: String,
+}
+
+/// What [`mark_free_constructors`] wrote and reached.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HypothesisRewritten {
+    /// The definition's text after the rewrite; the input's own bytes where nothing changed.
+    pub text: String,
+    /// [`FREE_CONSTRUCTOR_HYPOTHESIS`] exactly when `applied` is not empty: an answer on `text`
+    /// holds under this hypothesis, and `None` means `text` is the input and takes none.
+    pub hypothesis: Option<&'static str>,
+    /// Each declaration given `constructor{}()`, in module and sentence order.
+    pub applied: Vec<ConstructorMarked>,
+    /// Each declaration marked neither function nor constructor and left so, in module and
+    /// sentence order. A backend that runs only marked symbols may still refuse the text there.
+    pub left: Vec<SymbolLeft>,
+}
+
+/// The attributes of a symbol declaration that show its applications are evaluated rather than
+/// free: `hook` (the hook gives the symbol's interpretation), `sortInjection` (an injection's
+/// composition law equates applications at different sorts), `anywhere` (the text's rules rewrite
+/// its applications wherever they occur), `assoc`, `comm`, `idem` and `unit` (each a law equating
+/// distinct applications), and `macro`, `macro-rec`, `alias` and `alias-rec` (applications stand
+/// for their expansion).
+const EVALUATED_MARKS: [&str; 11] = [
+    "hook",
+    "sortInjection",
+    "anywhere",
+    "assoc",
+    "comm",
+    "idem",
+    "unit",
+    "macro",
+    "macro-rec",
+    "alias",
+    "alias-rec",
+];
+
+/// The attributes of a symbol declaration a free constructor is consistent with: `total` and
+/// `functional` (each application denotes one element, as a constructor's does), `injective`
+/// (which freeness implies), and attributes that say how the symbol is written or where it came
+/// from and state nothing of its interpretation.
+const CONSTRUCTOR_CONSISTENT_MARKS: [&str; 17] = [
+    "total",
+    "functional",
+    "injective",
+    "klabel",
+    "symbol'Kywd'",
+    "format",
+    "color",
+    "colors",
+    "terminals",
+    "priorities",
+    "left",
+    "right",
+    "latex",
+    "Source",
+    "Location",
+    "org'Stop'kframework'Stop'attributes'Stop'Source",
+    "org'Stop'kframework'Stop'attributes'Stop'Location",
+];
+
+/// `text`, a KORE definition, with `constructor{}()` added at the end of the attribute list of
+/// each symbol declaration that carries neither `function{}()` nor `constructor{}()` and that no
+/// mark of its own shows to be evaluated, and every other byte unchanged. This takes the hypothesis
+/// [`FREE_CONSTRUCTOR_HYPOTHESIS`]; it does not keep the text's meaning (module documentation).
+///
+/// A declaration marked neither way is classified by its own keyword and attributes alone:
+///
+/// - the `hooked-symbol` keyword, or an attribute of [`EVALUATED_MARKS`]: left as it is and
+///   reported in `left`, since its applications are evaluated and it is no free constructor;
+/// - otherwise, where every attribute is one a free constructor is consistent with (`total`,
+///   `functional`, `injective`, and attributes about how the symbol is written): marked.
+///
+/// # Errors
+///
+/// A text that does not parse; [`FormRewriteError::Refused`], for the whole text, naming the
+/// declaration, where an unmarked declaration carries an attribute this classification does not
+/// know (whether it makes the symbol evaluated is not determined), or where a symbol it would mark
+/// is an operand's head of an `\equals` on the spine of an axiom (the axiom's pattern, the right
+/// operand of an `\implies` on it, an operand of an `\and` on it), which the reason names: there
+/// the text equates the symbol's applications with other patterns, so it treats the symbol as
+/// evaluated, and marking it free would contradict the text. An equation whose other operand is
+/// headed by a symbol marked `function`, or left for a mark of evaluation, is about that symbol's
+/// value and is not refused. And [`FormRewriteError::Unfaithful`].
+pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRewriteError> {
+    let (definition, spans) =
+        parse_definition_with_attribute_spans(text).map_err(FormRewriteError::Parse)?;
+    let mut expected = definition.clone();
+    let mut insertions = Vec::new();
+    let mut applied = Vec::new();
+    let mut left = Vec::new();
+    // The symbols marked `function`, and those left for a mark of evaluation.
+    let mut evaluated_symbols: Vec<&str> = Vec::new();
+    for (module_position, module) in definition.modules.iter().enumerate() {
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let Sentence::SymbolDeclaration {
+                hooked,
+                symbol,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if attribute(attributes, FUNCTION).is_some() {
+                evaluated_symbols.push(symbol.name.as_str());
+                continue;
+            }
+            if attribute(attributes, CONSTRUCTOR).is_some() {
+                continue;
+            }
+            let evaluated = if *hooked {
+                Some("hooked-symbol".to_owned())
+            } else {
+                attribute_names(attributes)
+                    .find(|name| EVALUATED_MARKS.contains(name))
+                    .map(str::to_owned)
+            };
+            if let Some(mark) = evaluated {
+                evaluated_symbols.push(symbol.name.as_str());
+                left.push(SymbolLeft {
+                    module: module.name.clone(),
+                    sentence: index,
+                    symbol: symbol.name.clone(),
+                    mark,
+                });
+                continue;
+            }
+            let unknown: Vec<String> = attributes
+                .0
+                .iter()
+                .filter(|pattern| match pattern {
+                    Pattern::Application { symbol, .. } => {
+                        !CONSTRUCTOR_CONSISTENT_MARKS.contains(&symbol.name.as_str())
+                    }
+                    _ => true,
+                })
+                .map(ToString::to_string)
+                .collect();
+            if !unknown.is_empty() {
+                return Err(FormRewriteError::Refused {
+                    module: module.name.clone(),
+                    sentence: index,
+                    reason: format!(
+                        "symbol {} is marked neither function nor constructor and carries {}, \
+                         which this classification does not know, so whether it is evaluated or \
+                         a free constructor is not determined",
+                        symbol.name,
+                        unknown.join(", ")
+                    ),
+                });
+            }
+            let list = spans
+                .modules
+                .get(module_position)
+                .and_then(|module| module.sentences.get(index))
+                .ok_or_else(|| unfaithful("no attribute span for a parsed sentence"))?;
+            if list.is_empty() || !text[list.clone()].ends_with(']') {
+                return Err(unfaithful("an attribute span does not end with ']'"));
+            }
+            let separator = if attributes.0.is_empty() { "" } else { ", " };
+            insertions.push((list.end - 1, format!("{separator}{CONSTRUCTOR}{{}}()")));
+            let Sentence::SymbolDeclaration {
+                attributes: expected_attributes,
+                ..
+            } = &mut expected.modules[module_position].sentences[index]
+            else {
+                return Err(unfaithful("the copied definition has another sentence"));
+            };
+            expected_attributes.0.push(Pattern::Application {
+                symbol: Symbol {
+                    name: CONSTRUCTOR.to_owned(),
+                    sort_parameters: Vec::new(),
+                },
+                arguments: Vec::new(),
+            });
+            applied.push(ConstructorMarked {
+                module: module.name.clone(),
+                sentence: index,
+                symbol: symbol.name.clone(),
+                hypothesis: FREE_CONSTRUCTOR_HYPOTHESIS,
+            });
+        }
+    }
+    refuse_equated(&definition, &applied, &evaluated_symbols)?;
+    let text = write_checked(text, insertions, &expected)?;
+    let hypothesis = (!applied.is_empty()).then_some(FREE_CONSTRUCTOR_HYPOTHESIS);
+    Ok(HypothesisRewritten {
+        text,
+        hypothesis,
+        applied,
+        left,
+    })
+}
+
+const FUNCTION: &str = "function";
+const CONSTRUCTOR: &str = "constructor";
+
+/// The names of the attributes of `attributes` written as applications.
+fn attribute_names(attributes: &Attributes) -> impl Iterator<Item = &str> {
+    attributes.0.iter().filter_map(|pattern| match pattern {
+        Pattern::Application { symbol, .. } => Some(symbol.name.as_str()),
+        _ => None,
+    })
+}
+
+/// Refuses the text where a symbol of `marked` heads an operand of an `\equals` on the spine of
+/// one of its axioms, naming the axiom and the declaration. An equation one operand of which is
+/// headed by a symbol of `evaluated` (marked `function`, or left for a mark of evaluation) is
+/// about that symbol's value, which a constructor application may be, and is not refused.
+fn refuse_equated(
+    definition: &Definition,
+    marked: &[ConstructorMarked],
+    evaluated: &[&str],
+) -> Result<(), FormRewriteError> {
+    if marked.is_empty() {
+        return Ok(());
+    }
+    for module in &definition.modules {
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let Sentence::Axiom { pattern, .. } = sentence else {
+                continue;
+            };
+            let mut work: Vec<&Pattern> = vec![pattern];
+            while let Some(node) = work.pop() {
+                match node {
+                    Pattern::And { arguments, .. } => work.extend(arguments.iter().rev()),
+                    Pattern::Implies { right, .. } => work.push(&**right),
+                    Pattern::Equals { left, right, .. } => {
+                        let headed_by_evaluated = |operand: &Pattern| {
+                            matches!(operand, Pattern::Application { symbol, .. }
+                                if evaluated.contains(&symbol.name.as_str()))
+                        };
+                        if headed_by_evaluated(left) || headed_by_evaluated(right) {
+                            continue;
+                        }
+                        for operand in [left, right] {
+                            let Pattern::Application { symbol, .. } = &**operand else {
+                                continue;
+                            };
+                            if let Some(declared) =
+                                marked.iter().find(|mark| mark.symbol == symbol.name)
+                            {
+                                return Err(FormRewriteError::Refused {
+                                    module: module.name.clone(),
+                                    sentence: index,
+                                    reason: format!(
+                                        "it equates applications of {} (declared at sentence {} \
+                                         of module {:?}, marked neither function nor \
+                                         constructor) with another pattern, so the text treats \
+                                         the symbol as evaluated, and marking it a free \
+                                         constructor would contradict the text",
+                                        symbol.name, declared.sentence, declared.module
+                                    ),
+                                });
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 const HAS_DOMAIN_VALUES: &str = "hasDomainValues";
@@ -921,5 +1229,145 @@ mod tests {
                 "  sort SortInt{} [\n    hook{}(\"INT.Int\")\n  , hasDomainValues{}()]\n  sort SortE{} [ ]\n"
             )
         );
+    }
+
+    fn marked(text: &str) -> HypothesisRewritten {
+        mark_free_constructors(text).unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    #[test]
+    fn unmarked_symbols_are_marked_under_the_named_hypothesis_and_marked_ones_are_not() {
+        let text = module(concat!(
+            "  sort S{} []\n",
+            "  symbol a{}() : S{} []\n",
+            "  symbol b{}(S{}) : S{} [ ]\n",
+            "  symbol c{}() : S{} [functional{}(), injective{}()]\n",
+            "  symbol f{}(S{}) : S{} [function{}()]\n",
+            "  symbol k{}() : S{} [constructor{}()]\n",
+            "  axiom {} \\rewrites{S{}}(a{}(), c{}()) []\n",
+        ));
+        let result = marked(&text);
+        assert_eq!(
+            result.text,
+            module(concat!(
+                "  sort S{} []\n",
+                "  symbol a{}() : S{} [constructor{}()]\n",
+                "  symbol b{}(S{}) : S{} [ constructor{}()]\n",
+                "  symbol c{}() : S{} [functional{}(), injective{}(), constructor{}()]\n",
+                "  symbol f{}(S{}) : S{} [function{}()]\n",
+                "  symbol k{}() : S{} [constructor{}()]\n",
+                "  axiom {} \\rewrites{S{}}(a{}(), c{}()) []\n",
+            ))
+        );
+        assert_eq!(result.hypothesis, Some(FREE_CONSTRUCTOR_HYPOTHESIS));
+        let applied: Vec<_> = result
+            .applied
+            .iter()
+            .map(|mark| {
+                (
+                    mark.module.as_str(),
+                    mark.sentence,
+                    mark.symbol.as_str(),
+                    mark.hypothesis,
+                )
+            })
+            .collect();
+        assert_eq!(
+            applied,
+            [
+                ("M", 1, "a", FREE_CONSTRUCTOR_HYPOTHESIS),
+                ("M", 2, "b", FREE_CONSTRUCTOR_HYPOTHESIS),
+                ("M", 3, "c", FREE_CONSTRUCTOR_HYPOTHESIS),
+            ]
+        );
+        assert!(result.left.is_empty());
+    }
+
+    #[test]
+    fn evaluated_symbols_are_left_and_reported_and_a_second_call_takes_no_hypothesis() {
+        let text = module(concat!(
+            "  sort S{} []\n",
+            "  hooked-symbol h{}(S{}) : S{} []\n",
+            "  symbol g{}(S{}) : S{} [hook{}(\"X.g\")]\n",
+            "  symbol inj{From, To}(From) : To [sortInjection{}()]\n",
+            "  symbol d{}() : S{} [anywhere{}(), total{}()]\n",
+            "  symbol e{}() : S{} [idem{}()]\n",
+            "  symbol a{}() : S{} []\n",
+        ));
+        let first = marked(&text);
+        let left: Vec<_> = first
+            .left
+            .iter()
+            .map(|left| (left.sentence, left.symbol.as_str(), left.mark.as_str()))
+            .collect();
+        assert_eq!(
+            left,
+            [
+                (1, "h", "hooked-symbol"),
+                (2, "g", "hook"),
+                (3, "inj", "sortInjection"),
+                (4, "d", "anywhere"),
+                (5, "e", "idem"),
+            ]
+        );
+        assert_eq!(first.applied.len(), 1);
+        let second = marked(&first.text);
+        assert_eq!(second.text, first.text);
+        assert!(second.applied.is_empty());
+        assert_eq!(second.hypothesis, None);
+        assert_eq!(second.left, first.left);
+    }
+
+    #[test]
+    fn an_equated_symbol_or_an_unknown_mark_refuses_the_whole_text() {
+        let equated = module(concat!(
+            "  sort S{} []\n",
+            "  symbol a{}() : S{} []\n",
+            "  symbol f{}(S{}) : S{} []\n",
+            "  axiom {R} \\implies{R}(\\top{R}(), \\and{R}(\\equals{S{}, R}(f{}(X:S{}), a{}()), \\top{R}())) []\n",
+        ));
+        match mark_free_constructors(&equated) {
+            Err(FormRewriteError::Refused {
+                module,
+                sentence,
+                reason,
+            }) => {
+                assert_eq!((module.as_str(), sentence), ("M", 3));
+                assert!(
+                    reason.contains("applications of f (declared at sentence 2"),
+                    "{reason}"
+                );
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+        // Under a \not the equation is no statement that equates the symbol's applications.
+        let apart = module(concat!(
+            "  sort S{} []\n",
+            "  symbol a{}() : S{} []\n",
+            "  symbol b{}() : S{} []\n",
+            "  axiom {R} \\not{R}(\\equals{S{}, R}(a{}(), b{}())) []\n",
+        ));
+        assert_eq!(marked(&apart).applied.len(), 2);
+        // An equation defining a function's value at a constructor application refuses nothing.
+        let defined = module(concat!(
+            "  sort S{} []\n",
+            "  symbol a{}() : S{} []\n",
+            "  symbol f{}(S{}) : S{} [function{}()]\n",
+            "  axiom {R} \\equals{S{}, R}(f{}(X:S{}), a{}()) []\n",
+            "  axiom {R} \\equals{S{}, R}(a{}(), f{}(a{}())) []\n",
+        ));
+        let defined = marked(&defined);
+        assert_eq!(defined.applied.len(), 1);
+        assert_eq!(defined.applied[0].symbol, "a");
+        let unknown = module("  sort S{} []\n  symbol m{}() : S{} [memo{}()]\n");
+        match mark_free_constructors(&unknown) {
+            Err(FormRewriteError::Refused {
+                sentence, reason, ..
+            }) => {
+                assert_eq!(sentence, 1);
+                assert!(reason.contains("carries memo{}()"), "{reason}");
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
     }
 }

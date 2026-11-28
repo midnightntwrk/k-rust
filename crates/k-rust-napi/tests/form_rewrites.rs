@@ -184,6 +184,138 @@ fn over_a_native_control_only_the_listed_sentences_change() {
     }
 }
 
+#[test]
+fn the_free_constructor_json_names_its_hypothesis_on_each_mark_and_only_where_one_is_taken() {
+    let text = "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} []\n  symbol f{}(S{}) : S{} \
+                [function{}()]\n  symbol inj{A, B}(A) : B [sortInjection{}()]\nendmodule []\n";
+    let marked = call(form_rewrites::mark_free_constructors, text);
+    let hypothesis = "every-non-function-symbol-is-a-free-constructor";
+    assert_eq!(marked["hypothesis"], hypothesis);
+    assert_eq!(
+        marked["applied"],
+        json!([{ "module": "M", "sentence": 1, "symbol": "a", "hypothesis": hypothesis }])
+    );
+    assert_eq!(
+        marked["left"],
+        json!([{ "module": "M", "sentence": 3, "symbol": "inj", "mark": "sortInjection" }])
+    );
+    assert_eq!(
+        text_of(&marked),
+        text.replace("a{}() : S{} []", "a{}() : S{} [constructor{}()]")
+    );
+    let again = call(form_rewrites::mark_free_constructors, text_of(&marked));
+    assert_eq!(again["hypothesis"], Value::Null);
+    assert_eq!(again["applied"], json!([]));
+    assert_eq!(text_of(&again), text_of(&marked));
+}
+
+/// All three rewrites over a real control: only the symbol declarations reported marked differ
+/// from the meaning-preserving rewrites' text, each by `constructor{}()` at the end of its list.
+#[test]
+fn over_a_native_control_marking_changes_only_the_listed_declarations() {
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, CONTROL);
+    let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+    let marked = call(form_rewrites::mark_free_constructors, text_of(&added));
+    let before = read(text_of(&added));
+    let after = read(text_of(&marked));
+    let marked_places = places(&marked);
+    assert!(!marked_places.is_empty());
+    let constructor = Pattern::Application {
+        symbol: Symbol {
+            name: "constructor".to_owned(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: Vec::new(),
+    };
+    for (before_module, after_module) in before.modules.iter().zip(&after.modules) {
+        for (index, (was, now)) in before_module
+            .sentences
+            .iter()
+            .zip(&after_module.sentences)
+            .enumerate()
+        {
+            if !marked_places.contains(&(before_module.name.clone(), index)) {
+                assert_eq!(was, now, "sentence {index} of {}", before_module.name);
+                continue;
+            }
+            let (
+                Sentence::SymbolDeclaration {
+                    attributes: was_attributes,
+                    ..
+                },
+                Sentence::SymbolDeclaration {
+                    attributes: now_attributes,
+                    ..
+                },
+            ) = (was, now)
+            else {
+                panic!("sentence {index} of {} is no symbol", before_module.name);
+            };
+            assert!(attribute(was_attributes, "function").is_none());
+            let mut expected = was_attributes.clone();
+            expected.0.push(constructor.clone());
+            assert_eq!(*now_attributes, expected);
+        }
+    }
+}
+
+/// Every native control, after the two meaning-preserving rewrites, is marked or refused only
+/// because an axiom equates a symbol it would mark: no control carries an unmarked symbol whose
+/// marks the classification does not know. The counts are printed for the record, not pinned.
+#[test]
+fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_symbol() {
+    let controls = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/controls");
+    let mut ids: Vec<_> = std::fs::read_dir(&controls)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|dir| dir.join("kore-k.toml").is_file())
+        .collect();
+    ids.sort();
+    let (mut changed, mut unchanged, mut symbols, mut with_left) = (0, 0, 0, 0);
+    let mut refused = Vec::new();
+    for dir in &ids {
+        let id = dir.file_name().unwrap().to_string_lossy().into_owned();
+        let case: toml::Value =
+            toml::from_str(&std::fs::read_to_string(dir.join("kore-k.toml")).unwrap()).unwrap();
+        let text = match &case["inputs"]["DEF"] {
+            toml::Value::String(text) => text.clone(),
+            other => std::fs::read_to_string(dir.join(other["$file"].as_str().unwrap())).unwrap(),
+        };
+        let wrapped = call(form_rewrites::wrap_rewrite_sides, &text);
+        let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+        match form_rewrites::mark_free_constructors(text_of(&added)) {
+            Ok(json) => {
+                let result: Value = serde_json::from_str(&json).unwrap();
+                let marked = result["applied"].as_array().unwrap().len();
+                assert_eq!(result["hypothesis"].is_null(), marked == 0, "{id}");
+                if marked == 0 {
+                    unchanged += 1;
+                } else {
+                    changed += 1;
+                    symbols += marked;
+                }
+                if !result["left"].as_array().unwrap().is_empty() {
+                    with_left += 1;
+                }
+            }
+            Err(error) => {
+                assert!(
+                    error.contains("it equates applications of"),
+                    "{id}: {error}"
+                );
+                refused.push(id);
+            }
+        }
+    }
+    eprintln!(
+        "{} controls: {changed} changed ({symbols} symbols marked), {unchanged} unchanged, {} \
+         refused {refused:?}, {with_left} with symbols left",
+        ids.len(),
+        refused.len()
+    );
+}
+
 /// The native control the LLVM wrap was found on: hooked Float sorts, hand-written fact axioms.
 const C320: &str = include_str!(
     "../../../krs/semantics/kore/native/controls/c320-floatslice-values/c320-floatslice-values.kore"
@@ -210,10 +342,16 @@ fn the_k_prelude_opens_c320_and_its_own_sentences_follow_unchanged() {
     );
     let prelude = k_rust::llvm_wrap::k_prelude_sentences();
     assert_eq!(after.modules[0].sentences[..4], prelude[..]);
-    // A second run is refused: the text now declares the prelude's names.
-    let error = form_rewrites::add_k_prelude(text_of(&added)).expect_err("refused");
-    assert!(
-        error.starts_with("the text is refused: it already declares SortK (sentence 0 of module"),
-        "{error}"
+    // A second run writes nothing: the text now holds each prelude sentence, as the prelude has it.
+    let again = call(form_rewrites::add_k_prelude, text_of(&added));
+    assert_eq!(text_of(&again), text_of(&added));
+    assert_eq!(
+        again["applied"],
+        json!([
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 0, "kind": "reused", "name": "SortK" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 1, "kind": "reused", "name": "SortKItem" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 2, "kind": "reused", "name": "inj" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 3, "kind": "reused", "name": null },
+        ])
     );
 }

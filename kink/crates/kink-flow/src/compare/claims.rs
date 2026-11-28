@@ -1088,6 +1088,22 @@ pub(super) fn program_checks(
         if !registry.is_empty() {
             row[super::REGISTRY] = Value::Object(registry);
         }
+        // Each implementation subject whose answer states hypotheses, with their names
+        // ([`super::read_assumes`]): evidence beside the classes, deciding nothing, and never in
+        // the lock's row ([`check_rows`]).
+        let assumes = subjects
+            .iter()
+            .filter_map(|subject| match subject {
+                Subject::Implementation(position, implementation, _) => sides[*position]
+                    .as_ref()
+                    .filter(|(stated, _)| !stated.assumes.is_empty())
+                    .map(|(stated, _)| (implementation.name.clone(), json!(stated.assumes))),
+                Subject::Specification => None,
+            })
+            .collect::<serde_json::Map<_, _>>();
+        if !assumes.is_empty() {
+            row[super::ASSUMES] = Value::Object(assumes);
+        }
         let (verdict, reason, detail) = if answering.len() < 2 {
             (
                 "inconclusive",
@@ -2027,6 +2043,7 @@ mod tests {
                 metrics: None,
                 readings: Default::default(),
                 picks: Default::default(),
+                assumes: Default::default(),
             },
             None,
         )
@@ -2044,6 +2061,7 @@ mod tests {
                 metrics: None,
                 readings: Default::default(),
                 picks: Default::default(),
+                assumes: Default::default(),
             },
             Some(refused),
         )
@@ -2400,6 +2418,17 @@ mod tests {
         judged: &std::cell::RefCell<Vec<Value>>,
         picks: [BTreeSet<crate::compare::Pick>; 2],
     ) -> Result<Vec<Value>, String> {
+        checked_with(vocabulary, reasons, judged, picks, Default::default())
+    }
+
+    /// [`checked`], `a`'s and `b`'s answers stating `picks` and `assumes`.
+    fn checked_with(
+        vocabulary: &dyn Vocabulary,
+        reasons: [Option<Value>; 2],
+        judged: &std::cell::RefCell<Vec<Value>>,
+        picks: [BTreeSet<crate::compare::Pick>; 2],
+        assumes: [BTreeSet<String>; 2],
+    ) -> Result<Vec<Value>, String> {
         let implementation = |name: &str| {
             format!(
                 "[[implementation]]\nname = \"{name}\"\ncommand = [\"x\"]\ngiven = \
@@ -2428,8 +2457,8 @@ mod tests {
             .to_vec();
         let sides = reasons
             .into_iter()
-            .zip(picks)
-            .map(|(reason, picks)| {
+            .zip(picks.into_iter().zip(assumes))
+            .map(|(reason, (picks, assumes))| {
                 let mut refused = json!({"end": "e"});
                 if let Some(reason) = reason {
                     refused["reason"] = reason;
@@ -2440,6 +2469,7 @@ mod tests {
                 }
                 let (mut stated, _) = rejected(refused);
                 stated.picks = picks;
+                stated.assumes = assumes;
                 Some((stated, Some(canonical)))
             })
             .collect::<Vec<_>>();
@@ -2551,6 +2581,35 @@ mod tests {
         assert_eq!(picked[0], expected);
         assert_eq!(
             super::check_rows(&json!({"checks": picked})),
+            super::check_rows(&json!({"checks": plain}))
+        );
+    }
+
+    /// A check row names, per implementation subject whose answer states hypotheses, their names
+    /// (`assumes: {<subject>: [name, ...]}`), deciding nothing: the row is the one the same
+    /// answers without them give, but for the member, and the lock's row is the same. A row none
+    /// of whose subjects states one has no `assumes`.
+    #[test]
+    fn a_check_row_names_each_subject_s_assumptions() {
+        let judged = std::cell::RefCell::new(Vec::new());
+        let plain = checked(&Refusals, [Some(json!(1)), Some(json!(1))], &judged).unwrap();
+        assert!(plain[0].get("assumes").is_none(), "{:#}", plain[0]);
+        let assumed = checked_with(
+            &Refusals,
+            [Some(json!(1)), Some(json!(1))],
+            &judged,
+            Default::default(),
+            [
+                ["free-constructors".to_owned()].into_iter().collect(),
+                BTreeSet::new(),
+            ],
+        )
+        .unwrap();
+        let mut expected = plain[0].clone();
+        expected["assumes"] = json!({"a": ["free-constructors"]});
+        assert_eq!(assumed[0], expected);
+        assert_eq!(
+            super::check_rows(&json!({"checks": assumed})),
             super::check_rows(&json!({"checks": plain}))
         );
     }

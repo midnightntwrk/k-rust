@@ -351,13 +351,31 @@ appends `hasDomainValues{}()` to the attribute list of each sort declaration tha
 attribute and lacks it, and reports the `sort`. A hookless sort is never touched. Both parse the
 text written again, which must read as the definition with exactly the reported changes.
 
+`markFreeConstructors(definitionText)` is a third rewrite of another kind: it does not keep the
+text's meaning but takes a named hypothesis, `FREE_CONSTRUCTOR_HYPOTHESIS`
+(`every-non-function-symbol-is-a-free-constructor`). It appends `constructor{}()` to each symbol
+declaration marked neither `function` nor `constructor` whose own marks show no evaluation, and
+returns `{ text, hypothesis, applied, left }`: `applied` lists each declaration marked
+(`module`, `sentence`, `symbol`, `hypothesis`); `hypothesis` is the hypothesis's name exactly when
+`applied` is not empty, so an answer on `text` is recorded as holding under it, and `null` when
+`text` is the input. `left` lists each unmarked declaration it left (`mark`: `hooked-symbol`, or
+the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
+`macro-rec`, `alias` or `alias-rec`). It throws, naming the sentence, at an unmarked declaration
+with an attribute it does not classify, and where a symbol it would mark heads an operand of an
+`\equals` on an axiom's spine, since the text then equates that symbol's applications; an
+equation whose other operand is headed by a `function` symbol, or one left, states that symbol's
+value and refuses nothing.
+
 Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wrap`).
 `addKPrelude(definitionText)` returns `{ text, applied }` with the declarations of `SortK`,
 `SortKItem` and `inj` (`sortInjection{}()`) and `inj`'s `simplification` axiom, taken from the KORE
 prelude krust emits, written at the start of the case's one module; each report gives the
 `sentence` index in the text written, its `kind` and the `name` it declares (`null` for the axiom).
-Only new names are added, so every later sentence moves four places. A text with other than one
-module, or declaring `inj`, `kseq`, `dotk`, `SortK` or `SortKItem`, throws, naming each.
+A sentence the case already holds, equal as a KORE sentence (attributes in the same order), is not
+written again and is reported with kind `reused` at its index in the text written; when nothing is
+written the text comes back unchanged. A text with other than one module, or declaring `inj`,
+`kseq`, `dotk`, `SortK` or `SortKItem` other than by one sentence equal to the prelude's, throws,
+naming each.
 `statedFactAxioms(definitionText)` lists each axiom holding no `\rewrites` as
 `{module, sentence, fact, erratum, silence}`: `fact` is what `kore::stated_facts::stated_fact`
 recognises it as (`{form, symbols}`, `form` one of `one-value`, `apart`, `one-way`) or `null`;
@@ -366,7 +384,12 @@ reads one end pattern LLVM wrote as `{ finals, floats }`: the operands of an
 `\or{SortGeneratedTopCell{}}` (else the pattern itself) as a set of KORE JSON v1 documents, each
 once in one order, with each `\dv` at a sort hooked to `FLOAT.Float` in its canonical text, and
 `floats` listing each value respelled. A `\dv` at an undeclared sort, or a Float text with no
-canonical text, throws, naming it.
+canonical text, throws, naming it. `normalizeLlvmEndKoreSpelling(definitionText, endText)` is
+the same with each Float `\dv` in kore.k's spelling of its value (below), a NaN or an infinity
+kept as written, and an above-range one refused. `koreKFloatText(literal)` gives kore.k's spelling of the value
+a Float literal names (`k_rust_domain::kore_k_float_text`: its exact decimal expansion and the
+suffix `pNxM`, `1.5e3` giving `1500.0p53x11`) as `{ text }`, or `{ refused, reason }` with
+`refused` one of `nan`, `infinity`, `above-range` and `unreadable`; it never throws.
 
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher

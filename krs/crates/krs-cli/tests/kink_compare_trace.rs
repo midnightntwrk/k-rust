@@ -522,6 +522,8 @@ fn assert_differences(document: &Value) {
                            "side": "before", "steps": 1},
             "implementation": {"element": {"n": 1, "acc": 102}, "count": 1},
             "correspondence": "implementation-claim",
+            "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                         "implementation": []},
         }),
         "{differ:#}"
     );
@@ -911,7 +913,8 @@ fn a_horizon_is_recorded_and_a_moved_one_is_stale() {
             "implementation = \"named\"\nprogram = \"cases/s/case.toml\"\nview = \
              \"ticks\"\nrequired = true\nverdict = \"agree-up-to\"\nhorizon = \
              '{{\"ticks\":{{\"definition\":\"bound\",\"elements\":6,\"implementation\":\"the \
-             requested positions\",\"limited_by\":\"definition\"}}}}'\nrequest_sha256 = \"{}\"\n",
+             requested positions\",\"limited_by\":\"definition\"}}}}'\n\
+             outcome = \"horizon\"\nrequest_sha256 = \"{}\"\n",
             request(&first, "s")
         )),
         "{section}"
@@ -919,7 +922,8 @@ fn a_horizon_is_recorded_and_a_moved_one_is_stale() {
     assert!(
         section.contains(&format!(
             "implementation = \"named\"\nprogram = \"cases/a/case.toml\"\nview = \
-             \"ticks\"\nrequired = true\nverdict = \"equal\"\nrequest_sha256 = \"{}\"\n",
+             \"ticks\"\nrequired = true\nverdict = \"equal\"\noutcome = \"final\"\n\
+             request_sha256 = \"{}\"\n",
             request(&first, "a")
         )),
         "{section}"

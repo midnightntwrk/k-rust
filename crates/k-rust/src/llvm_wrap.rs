@@ -3,14 +3,18 @@
 //!
 //! - [`add_k_prelude`]: the declarations of `SortKItem`, `SortK` and `inj` (with its
 //!   `sortInjection{}()` attribute) and `inj`'s axiom, taken from the one KORE prelude krust emits
-//!   ([`standard_kore_prelude`]), written at the start of the case's module.
+//!   ([`standard_kore_prelude`]), written at the start of the case's module. A case that already
+//!   holds one of these sentences, or the prelude's declaration of `kseq` or `dotk`, identically
+//!   keeps its own and that sentence is not written again; one that declares such a name otherwise
+//!   is refused.
 //! - [`normalize_llvm_end`]: an end pattern LLVM writes, read as the set of finals it denotes, with
-//!   each Float domain value in its canonical text.
+//!   each Float domain value in its canonical text ([`normalize_llvm_end_spelled`]: or in kore.k's
+//!   spelling of its value).
 
 use std::collections::BTreeSet;
 use std::fmt;
 
-use k_rust_domain::canonical_float_text;
+use k_rust_domain::{KoreKFloatRefusal, canonical_float_text, kore_k_float_text};
 
 use crate::kompile::standard_kore_prelude;
 use crate::kore::ast::{Definition, Pattern, Sentence, Sort};
@@ -19,32 +23,50 @@ use crate::kore::parser::{parse_definition, parse_pattern};
 use crate::kore::query::{applied_symbols, attribute_string};
 use crate::kore::walk::{clone_node, rebuild};
 
-/// The names whose declaration in a case makes [`add_k_prelude`] refuse it: the names its
-/// sentences declare (`SortK`, `SortKItem`, `inj`), and the prelude's `kseq` and `dotk`, which
-/// name K's sequence over those sorts, so a case declaring them means its own K.
+/// The names a case may declare only as [`standard_kore_prelude`] does, for [`add_k_prelude`]:
+/// the names its sentences declare (`SortK`, `SortKItem`, `inj`), and the prelude's `kseq` and
+/// `dotk`, which name K's sequence over those sorts.
+///
+/// A case that declares one of them exactly once, by a sentence equal to the prelude's one
+/// declaration of it, declares the prelude's own name with the prelude's own signature, so it is
+/// accepted and that declaration is not written again. A case that declares one otherwise (by
+/// another sentence, more than once, or a name the prelude does not declare exactly once) means a
+/// name of its own under the prelude's name, and is refused. `kseq` and `dotk` are never written:
+/// accepting their identical declaration adds nothing, and no sentence about them is added.
 pub const K_PRELUDE_RESERVED: [&str; 5] = ["inj", "kseq", "dotk", "SortK", "SortKItem"];
+
+/// The `kind` of the report [`add_k_prelude`] gives for a sentence of the case that it found equal
+/// to one it would have written, and did not write.
+pub const REUSED: &str = "reused";
 
 const SORT_K: &str = "SortK";
 const SORT_K_ITEM: &str = "SortKItem";
 const INJ: &str = "inj";
 
-/// The sentences [`add_k_prelude`] writes, each exactly as [`standard_kore_prelude`] has it, in
-/// the prelude's order: the declarations of the sorts `SortK` and `SortKItem` and of the symbol
-/// `inj`, and every axiom of the prelude that applies `inj` and nothing else.
+/// The sentences [`add_k_prelude`] writes into a case that holds none of them, each exactly as
+/// [`standard_kore_prelude`] has it, in the prelude's order: the declarations of the sorts `SortK`
+/// and `SortKItem` and of the symbol `inj`, and every axiom of the prelude that applies `inj` and
+/// nothing else.
 ///
-/// Every one of them adds a name or states nothing of the theory: the sorts and the symbol are
-/// new names (a case declaring one is refused), and `inj`'s one axiom, its composition law,
-/// carries `simplification{}()`, which makes it a claim, no sentence of the theory
-/// (kk:t217-simp-ens). No sentence of the case mentions a new name, so the case's own sorts and
-/// symbols are interpreted as before in every model of the extended text, and every model of the
-/// case extends to one of it.
+/// Every one of them adds a name or states nothing of the theory. Each declaration written
+/// declares a name the case does not declare: a case declaring it is refused, or, when its one
+/// declaration of it is this very sentence, keeps that declaration and this one is not written.
+/// So every name is declared exactly once in the text written, and a sentence of the case that
+/// mentions one of these names means the prelude's declaration of it. `inj`'s one axiom, its
+/// composition law, carries `simplification{}()`, which makes it a claim, no sentence of the
+/// theory (kk:t217-simp-ens), and it is written only when the case does not already hold it.
+/// The case's own names are interpreted as before in every model of the text written, the new
+/// names freely, and every model of the case extends to one of the text written.
 #[must_use]
 pub fn k_prelude_sentences() -> Vec<Sentence> {
-    let prelude = standard_kore_prelude();
+    prelude_sentences(&standard_kore_prelude())
+}
+
+fn prelude_sentences(prelude: &Definition) -> Vec<Sentence> {
     prelude
         .modules
-        .into_iter()
-        .flat_map(|module| module.sentences)
+        .iter()
+        .flat_map(|module| &module.sentences)
         .filter(|sentence| match sentence {
             Sentence::SortDeclaration { name, .. } => name == SORT_K || name == SORT_K_ITEM,
             Sentence::SymbolDeclaration { symbol, .. } => symbol.name == INJ,
@@ -53,21 +75,104 @@ pub fn k_prelude_sentences() -> Vec<Sentence> {
                 .eq(std::iter::once(INJ)),
             _ => false,
         })
+        .cloned()
         .collect()
 }
 
-/// `text`, a native case's KORE definition of one module, with [`k_prelude_sentences`] written at
-/// the start of its module and every other byte unchanged (`kore::form_rewrites::
-/// prepend_sentences`), and one report per sentence written. Every sentence of the case moves four
-/// places later in its module.
+/// The name a sort, symbol or alias declaration declares; `None` for any other sentence.
+fn declared_name(sentence: &Sentence) -> Option<&str> {
+    match sentence {
+        Sentence::SortDeclaration { name, .. } => Some(name),
+        Sentence::SymbolDeclaration { symbol, .. } => Some(&symbol.name),
+        Sentence::AliasDeclaration { alias, .. } => Some(&alias.name),
+        _ => None,
+    }
+}
+
+/// The one sort, symbol or alias declaration of `name` among all of `prelude`'s modules; `None`
+/// when it declares `name` nowhere or more than once.
+fn prelude_declaration<'p>(prelude: &'p Definition, name: &str) -> Option<&'p Sentence> {
+    let mut declarations = prelude
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter(|sentence| declared_name(sentence) == Some(name));
+    let first = declarations.next()?;
+    declarations.next().is_none().then_some(first)
+}
+
+/// `text`, a native case's KORE definition of one module, with the sentences of
+/// [`k_prelude_sentences`] it does not already hold written at the start of its module and every
+/// other byte unchanged (`kore::form_rewrites::prepend_sentences`).
+///
+/// A sentence of the case is held as a prelude sentence when it is equal to it as a [`Sentence`]:
+/// the same name, sort parameters, argument and result sorts, and the same attributes in the same
+/// order. A case's declaration of a name of [`K_PRELUDE_RESERVED`] is accepted only when it is the
+/// case's one declaration of that name and equal to the prelude's one declaration of it; the
+/// prelude's sentence for that name is then not written. A case axiom equal to `inj`'s axiom
+/// keeps that axiom from being written again. See [`k_prelude_sentences`] for why the text written
+/// has every model of the case.
+///
+/// `applied` reports each sentence written, then each sentence of the case so held, with kind
+/// [`REUSED`], its name (`None` for the axiom), and its position in the text written; every
+/// position is one in the text written, which puts the reports in sentence order. Each sentence of
+/// the case moves later by the number of sentences written; when nothing is written the text comes
+/// back unchanged.
 ///
 /// # Errors
 ///
 /// A text that does not parse; one with no module or more than one; one that declares a name of
-/// [`K_PRELUDE_RESERVED`], refused naming each such name and its sentence; and a text written that
-/// does not read back as the case with exactly those sentences added.
+/// [`K_PRELUDE_RESERVED`] in a way not accepted above, refused naming each such name and each
+/// sentence declaring it; and a text written that does not read back as the case with exactly
+/// those sentences added.
 pub fn add_k_prelude(text: &str) -> Result<Rewritten<SentenceAdded>, FormRewriteError> {
-    prepend_sentences(text, &k_prelude_sentences(), &K_PRELUDE_RESERVED)
+    let prelude = standard_kore_prelude();
+    let mut written = prelude_sentences(&prelude);
+    let definition = parse_definition(text).map_err(FormRewriteError::Parse)?;
+    let [module] = definition.modules.as_slice() else {
+        // Refused by `prepend_sentences`, which names how many modules the text has.
+        return prepend_sentences(text, &written, &K_PRELUDE_RESERVED);
+    };
+    let mut reused: Vec<(usize, Option<String>)> = Vec::new();
+    let mut reserved = Vec::new();
+    for name in K_PRELUDE_RESERVED {
+        let mut declarations = module
+            .sentences
+            .iter()
+            .enumerate()
+            .filter(|(_, sentence)| declared_name(sentence) == Some(name));
+        match (declarations.next(), declarations.next()) {
+            (Some((index, sentence)), None)
+                if prelude_declaration(&prelude, name) == Some(sentence) =>
+            {
+                reused.push((index, Some(name.to_owned())));
+            }
+            _ => reserved.push(name),
+        }
+    }
+    written.retain(|sentence| match declared_name(sentence) {
+        Some(name) => !reused
+            .iter()
+            .any(|(_, held)| held.as_deref() == Some(name)),
+        None => match module.sentences.iter().position(|held| held == sentence) {
+            Some(index) => {
+                reused.push((index, None));
+                false
+            }
+            None => true,
+        },
+    });
+    let mut result = prepend_sentences(text, &written, &reserved)?;
+    reused.sort_by_key(|(index, _)| *index);
+    result
+        .applied
+        .extend(reused.into_iter().map(|(index, name)| SentenceAdded {
+            module: module.name.clone(),
+            sentence: index + written.len(),
+            kind: REUSED,
+            name,
+        }));
+    Ok(result)
 }
 
 /// The sort LLVM writes an end's disjunction at, whatever the case's own sorts.
@@ -131,6 +236,34 @@ pub fn normalize_llvm_end(
     definition_text: &str,
     end_text: &str,
 ) -> Result<LlvmEnd, LlvmEndRefusal> {
+    normalize_llvm_end_spelled(definition_text, end_text, FloatSpelling::Canonical)
+}
+
+/// The text a Float `\dv` of an end is written in by [`normalize_llvm_end_spelled`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FloatSpelling {
+    /// The value's canonical text (`k_rust_domain::canonical_float_text`), as
+    /// [`normalize_llvm_end`] writes it.
+    Canonical,
+    /// kore.k's spelling of the value (`k_rust_domain::kore_k_float_text`): `1500.0p53x11`. A
+    /// NaN or an infinity has none and is kept as written (one NaN text would erase a computed
+    /// NaN's sign, the open point `float-nan-sign-after-negation`, decided `rest`); an above-range
+    /// or unreadable literal refuses the end.
+    KoreK,
+}
+
+/// [`normalize_llvm_end`], each Float `\dv` written in `spelling`; a respelled value's
+/// [`FloatRespelled::canonical`] holds the text it is written in.
+///
+/// # Errors
+///
+/// As [`normalize_llvm_end`]; with [`FloatSpelling::KoreK`], a Float `\dv` that
+/// `kore_k_float_text` refuses other than at a NaN or an infinity.
+pub fn normalize_llvm_end_spelled(
+    definition_text: &str,
+    end_text: &str,
+    spelling: FloatSpelling,
+) -> Result<LlvmEnd, LlvmEndRefusal> {
     let definition = parse_definition(definition_text)
         .map_err(|error| LlvmEndRefusal(format!("the definition is not KORE: {error}")))?;
     let end = parse_pattern(end_text)
@@ -141,7 +274,7 @@ pub fn normalize_llvm_end(
     let mut floats = Vec::new();
     let mut finals = written
         .into_iter()
-        .map(|pattern| respell_floats(pattern, &sorts, &mut floats))
+        .map(|pattern| respell_floats(pattern, &sorts, spelling, &mut floats))
         .collect::<Result<Vec<_>, _>>()?;
     finals.sort();
     finals.dedup();
@@ -192,11 +325,11 @@ fn disjuncts<'p>(pattern: &'p Pattern, finals: &mut Vec<&'p Pattern>) {
     }
 }
 
-/// `pattern` with each Float `\dv` in its canonical text, each one respelled recorded in
-/// `floats` once.
+/// `pattern` with each Float `\dv` in `spelling`, each one respelled recorded in `floats` once.
 fn respell_floats(
     pattern: &Pattern,
     sorts: &SortHooks,
+    spelling: FloatSpelling,
     floats: &mut Vec<FloatRespelled>,
 ) -> Result<Pattern, LlvmEndRefusal> {
     let mut refusal = None;
@@ -204,7 +337,7 @@ fn respell_floats(
         let Pattern::DomainValue { sort, value } = node else {
             return clone_node(node, children);
         };
-        match canonical_dv(sort, value.as_bytes(), sorts) {
+        match canonical_dv(sort, value.as_bytes(), sorts, spelling) {
             Ok(None) => node.clone(),
             Ok(Some(respelled)) => {
                 let canonical = Pattern::DomainValue {
@@ -225,12 +358,14 @@ fn respell_floats(
     refusal.map_or(Ok(rebuilt), Err)
 }
 
-/// The canonical text of the `\dv` of `sort` and text `value` when `sort` is a Float sort,
-/// `None` when it is another sort the definition declares, or why it is refused.
+/// The text in `spelling` of the `\dv` of `sort` and text `value` when `sort` is a Float sort,
+/// `None` when it is another sort the definition declares or a NaN or an infinity kore.k's
+/// spelling keeps as written, or why it is refused.
 fn canonical_dv(
     sort: &Sort,
     value: &[u8],
     sorts: &SortHooks,
+    spelling: FloatSpelling,
 ) -> Result<Option<FloatRespelled>, String> {
     let Sort::Application { name, arguments } = sort else {
         return Err("a domain value at a sort variable".to_owned());
@@ -246,8 +381,15 @@ fn canonical_dv(
     }
     let written = std::str::from_utf8(value)
         .map_err(|_| "a Float domain value whose text is not UTF-8".to_owned())?;
-    let canonical = canonical_float_text(written)
-        .map_err(|refusal| format!("no canonical Float text: {refusal:?}"))?;
+    let canonical = match spelling {
+        FloatSpelling::Canonical => canonical_float_text(written)
+            .map_err(|refusal| format!("no canonical Float text: {refusal:?}"))?,
+        FloatSpelling::KoreK => match kore_k_float_text(written) {
+            Ok(text) => text,
+            Err(KoreKFloatRefusal::NaN | KoreKFloatRefusal::Infinity) => return Ok(None),
+            Err(refusal) => return Err(format!("no kore.k spelling: {refusal}")),
+        },
+    };
     Ok(Some(FloatRespelled {
         sort: name.clone(),
         written: written.to_owned(),
@@ -258,6 +400,7 @@ fn canonical_dv(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kore::ast::{Attributes, Module, Symbol};
 
     const CASE: &str = "[]\nmodule M\n  sort S{} []\n  hooked-sort F{} [hook{}(\"FLOAT.Float\")]\n  \
                         hooked-sort N{} [hook{}(\"INT.Int\")]\n  symbol c{}(F{}, N{}) : S{} []\nendmodule []\n";
@@ -325,24 +468,182 @@ mod tests {
         assert!(result.text.ends_with(&CASE["[]\nmodule M\n  ".len()..]));
     }
 
-    #[test]
-    fn a_case_declaring_any_reserved_name_is_refused_naming_it() {
-        for (declaration, name) in [
-            ("sort SortK{} []", "SortK"),
-            ("sort SortKItem{} []", "SortKItem"),
-            ("symbol inj{A, B}(A) : B []", "inj"),
-            ("symbol kseq{}() : S{} []", "kseq"),
-            ("symbol dotk{}() : S{} []", "dotk"),
-        ] {
-            let text = format!("[]\nmodule M\n  sort S{{}} []\n  {declaration}\nendmodule []\n");
-            match add_k_prelude(&text) {
-                Err(FormRewriteError::RefusedText { reason }) => assert_eq!(
-                    reason,
-                    format!("it already declares {name} (sentence 1 of module \"M\")")
-                ),
-                other => panic!("{name}: expected a refusal, got {other:?}"),
-            }
+    /// The prelude's one declaration of `name`.
+    fn own(name: &str) -> Sentence {
+        prelude_declaration(&standard_kore_prelude(), name)
+            .unwrap_or_else(|| panic!("the prelude declares {name} once"))
+            .clone()
+    }
+
+    /// The prelude's axioms among [`k_prelude_sentences`].
+    fn own_axioms() -> Vec<Sentence> {
+        k_prelude_sentences()
+            .into_iter()
+            .filter(|sentence| matches!(sentence, Sentence::Axiom { .. }))
+            .collect()
+    }
+
+    /// `sentence` with the attribute `extra{}()` added after its own.
+    fn with_extra_attribute(mut sentence: Sentence) -> Sentence {
+        let attributes = match &mut sentence {
+            Sentence::Import { attributes, .. }
+            | Sentence::SortDeclaration { attributes, .. }
+            | Sentence::SymbolDeclaration { attributes, .. }
+            | Sentence::AliasDeclaration { attributes, .. }
+            | Sentence::Axiom { attributes, .. }
+            | Sentence::Claim { attributes, .. } => attributes,
+        };
+        attributes.0.push(Pattern::Application {
+            symbol: Symbol {
+                name: "extra".to_owned(),
+                sort_parameters: Vec::new(),
+            },
+            arguments: Vec::new(),
+        });
+        sentence
+    }
+
+    /// The sort declaration `sort S{} []`.
+    fn sort_s() -> Sentence {
+        Sentence::SortDeclaration {
+            hooked: false,
+            name: "S".to_owned(),
+            parameters: Vec::new(),
+            attributes: Attributes::default(),
         }
+    }
+
+    /// The text the crate's printer writes for one module `M` of `sentences`.
+    fn case_text(sentences: Vec<Sentence>) -> String {
+        Definition {
+            attributes: Attributes::default(),
+            modules: vec![Module {
+                name: "M".to_owned(),
+                sentences,
+                attributes: Attributes::default(),
+            }],
+        }
+        .to_string()
+    }
+
+    fn reports(result: &Rewritten<SentenceAdded>) -> Vec<(usize, &str, Option<&str>)> {
+        result
+            .applied
+            .iter()
+            .map(|added| (added.sentence, added.kind, added.name.as_deref()))
+            .collect()
+    }
+
+    fn refusal(text: &str) -> String {
+        match add_k_prelude(text) {
+            Err(FormRewriteError::RefusedText { reason }) => reason,
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_prelude_declares_each_reserved_name_exactly_once() {
+        let prelude = standard_kore_prelude();
+        for name in K_PRELUDE_RESERVED {
+            assert!(prelude_declaration(&prelude, name).is_some(), "{name}");
+        }
+        assert_eq!(own_axioms().len(), 1);
+    }
+
+    #[test]
+    fn a_case_declaring_sort_k_as_the_prelude_does_keeps_it_and_gets_the_rest() {
+        let text = case_text(vec![sort_s(), own(SORT_K)]);
+        let result = add_k_prelude(&text).unwrap();
+        assert_eq!(
+            reports(&result),
+            [
+                (0, "sort", Some(SORT_K_ITEM)),
+                (1, "symbol", Some(INJ)),
+                (2, "axiom", None),
+                (4, REUSED, Some(SORT_K)),
+            ]
+        );
+        let after = parse_definition(&result.text).unwrap();
+        let expected: Vec<Sentence> = k_prelude_sentences()
+            .into_iter()
+            .filter(|sentence| *sentence != own(SORT_K))
+            .chain([sort_s(), own(SORT_K)])
+            .collect();
+        assert_eq!(after.modules[0].sentences, expected);
+        assert_eq!(after.modules[0].sentences[4], own(SORT_K));
+    }
+
+    #[test]
+    fn a_case_holding_every_prelude_sentence_comes_back_unchanged_all_reused() {
+        let mut sentences: Vec<Sentence> = K_PRELUDE_RESERVED.into_iter().map(own).collect();
+        sentences.extend(own_axioms());
+        sentences.push(sort_s());
+        let text = case_text(sentences);
+        let result = add_k_prelude(&text).unwrap();
+        assert_eq!(result.text, text);
+        assert_eq!(
+            reports(&result),
+            [
+                (0, REUSED, Some(INJ)),
+                (1, REUSED, Some("kseq")),
+                (2, REUSED, Some("dotk")),
+                (3, REUSED, Some(SORT_K)),
+                (4, REUSED, Some(SORT_K_ITEM)),
+                (5, REUSED, None),
+            ]
+        );
+        // A second run over a text the prelude was written into changes nothing either.
+        let once = add_k_prelude(&case_text(vec![sort_s()])).unwrap();
+        let twice = add_k_prelude(&once.text).unwrap();
+        assert_eq!(twice.text, once.text);
+        assert!(twice.applied.iter().all(|added| added.kind == REUSED));
+        assert_eq!(twice.applied.len(), once.applied.len());
+    }
+
+    #[test]
+    fn a_case_declaring_kseq_as_the_prelude_does_is_accepted_and_kseq_reused() {
+        let text = case_text(vec![sort_s(), own("kseq")]);
+        let result = add_k_prelude(&text).unwrap();
+        assert_eq!(
+            reports(&result),
+            [
+                (0, "sort", Some(SORT_K)),
+                (1, "sort", Some(SORT_K_ITEM)),
+                (2, "symbol", Some(INJ)),
+                (3, "axiom", None),
+                (5, REUSED, Some("kseq")),
+            ]
+        );
+        let after = parse_definition(&result.text).unwrap();
+        assert_eq!(after.modules[0].sentences[5], own("kseq"));
+    }
+
+    #[test]
+    fn a_case_declaring_any_reserved_name_otherwise_is_refused_naming_it() {
+        for name in K_PRELUDE_RESERVED {
+            let text = case_text(vec![sort_s(), with_extra_attribute(own(name))]);
+            assert_eq!(
+                refusal(&text),
+                format!("it already declares {name} (sentence 1 of module \"M\")"),
+                "{name}"
+            );
+        }
+        // Only the conflicting name is named, not the one declared as the prelude does.
+        let text = case_text(vec![own(SORT_K), with_extra_attribute(own("kseq"))]);
+        assert_eq!(
+            refusal(&text),
+            "it already declares kseq (sentence 1 of module \"M\")"
+        );
+    }
+
+    #[test]
+    fn a_reserved_name_declared_twice_is_refused_even_as_the_prelude_declares_it() {
+        let text = case_text(vec![own(SORT_K), sort_s(), own(SORT_K)]);
+        assert_eq!(
+            refusal(&text),
+            "it already declares SortK (sentence 0 of module \"M\"), SortK (sentence 2 of module \
+             \"M\")"
+        );
     }
 
     fn end(text: &str) -> LlvmEnd {
@@ -441,6 +742,54 @@ mod tests {
                 .unwrap_err()
                 .to_string()
                 .contains("the definition is not KORE")
+        );
+    }
+
+    #[test]
+    fn kore_k_spelling_writes_finite_values_and_keeps_nan_and_infinities_as_written() {
+        let spelled = |written: &str| {
+            normalize_llvm_end_spelled(
+                CASE,
+                &format!("c{{}}(\\dv{{F{{}}}}(\"{written}\"), \\dv{{N{{}}}}(\"1\"))"),
+                FloatSpelling::KoreK,
+            )
+        };
+        let final_of = |text: &str| format!("c{{}}(\\dv{{F{{}}}}(\"{text}\"), \\dv{{N{{}}}}(\"1\"))");
+        for (written, text) in [
+            ("1.5000000000000000e+03p53x11", "1500.0p53x11"),
+            ("0.15000000000000000e4", "1500.0p53x11"),
+            ("-0.0f", "-0.0p24x8"),
+            ("0.500000000e0f", "0.5p24x8"),
+            ("NaN", "NaN"),
+            ("NaNf", "NaNf"),
+            ("-Infinity", "-Infinity"),
+            ("Infinityp24x8", "Infinityp24x8"),
+        ] {
+            let read = spelled(written).unwrap_or_else(|error| panic!("{written}: {error}"));
+            assert_eq!(final_texts(&read), [final_of(text)], "{written}");
+            let respelled: Vec<(&str, &str)> = read
+                .floats
+                .iter()
+                .map(|float| (float.written.as_str(), float.canonical.as_str()))
+                .collect();
+            let expected: &[(&str, &str)] = if written == text {
+                &[]
+            } else {
+                &[(written, text)]
+            };
+            assert_eq!(respelled, expected, "{written}");
+        }
+        assert!(
+            spelled("1.0e400")
+                .unwrap_err()
+                .to_string()
+                .contains("no kore.k spelling: the literal is above range")
+        );
+        assert!(
+            spelled("1.0x")
+                .unwrap_err()
+                .to_string()
+                .contains("no kore.k spelling: the literal has no canonical Float text")
         );
     }
 }

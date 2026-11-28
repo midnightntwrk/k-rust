@@ -21,7 +21,11 @@
 //! within [`END_POLLS`] polls of the backend's one interruption point, with the definition's
 //! equations and no implementation-chosen value (kink-native `invariant::evaluate`, the proof
 //! route): simplification preserves the term's meaning, so a function that ends at `true` or
-//! `false` has that value at the end, and at every configuration the end stands for.
+//! `false` has that value at the end, and at every configuration the end stands for. The
+//! evaluation takes no reading of KCore's registry first, and where that ends short of a value by
+//! the definition's own outcome it is made again under the decided readings, as the run that
+//! reached the end reads (`under_decided_readings`; kink `trust.md`, "What every verdict holds
+//! under"): a value that rests on a reading no registry choice takes is no value here.
 //!
 //! - where one's value is not decided (the evaluation spent its polls, ended short of `true` or
 //!   `false`, or met a term the definition does not hold) the class is `undecided`, whatever the
@@ -63,7 +67,7 @@ use k_rust::k_rust_backend::term::Sort;
 use k_rust::kore::ast::{Pattern, Variable, VariableKind};
 use k_rust::names::BuiltinSort;
 use kink_corpus::admission::AdmissionRefusal;
-use kink_native::invariant::{Invariant, Unvalued, evaluate, evaluate_value};
+use kink_native::invariant::{Invariant, Unvalued, UnvaluedCause, evaluate, evaluate_value};
 
 use crate::evidence::{DeclaredEnd, EndReader, VALUE_CAP};
 use crate::manifest::{EndClass, EndDeclaration, FlowManifest, end_symbol};
@@ -595,15 +599,17 @@ impl KEnds {
                 kept: true,
             };
         };
-        Answer::of(evaluate(
-            &self.definition,
-            &cells,
-            Invariant {
-                symbol: &function.symbol,
-                cells: &paths,
-            },
-            END_POLLS,
-        ))
+        Answer::of(under_decided_readings(&self.definition, || {
+            evaluate(
+                &self.definition,
+                &cells,
+                Invariant {
+                    symbol: &function.symbol,
+                    cells: &paths,
+                },
+                END_POLLS,
+            )
+        }))
         .map_err(|reason| {
             // kink-native names the function it evaluates an invariant's.
             let reason = reason.replace("the invariant's evaluation", "the evaluation");
@@ -663,26 +669,30 @@ impl KEnds {
                 kept: true,
             };
         };
-        let answer = Answer::of(evaluate_value(
-            &self.definition,
-            &cells,
-            Invariant {
-                symbol: &function.symbol,
-                cells: &paths,
-            },
-            END_POLLS,
-        ));
-        let value = answer.value.and_then(|value| {
-            if applies(&value, &function.symbol) {
-                return Err(format!(
-                    "ended short of a value, at `{}`",
-                    cut(&value.to_string())
-                ));
-            }
-            Ok(value)
-        });
+        // A term that still applies the function is no value, which the evaluation under the
+        // decided readings may yet give.
+        let answer = Answer::of(under_decided_readings(&self.definition, || {
+            evaluate_value(
+                &self.definition,
+                &cells,
+                Invariant {
+                    symbol: &function.symbol,
+                    cells: &paths,
+                },
+                END_POLLS,
+            )
+            .and_then(|value| {
+                if applies(&value, &function.symbol) {
+                    return Err(Unvalued {
+                        reason: format!("ended short of a value, at `{}`", cut(&value.to_string())),
+                        cause: UnvaluedCause::Definition,
+                    });
+                }
+                Ok(value)
+            })
+        }));
         Answer {
-            value: value.map_err(|reason| {
+            value: answer.value.map_err(|reason| {
                 if reason.starts_with("ended short") {
                     reason
                 } else {
@@ -691,6 +701,43 @@ impl KEnds {
             }),
             kept: answer.kept,
         }
+    }
+}
+
+/// The value `evaluation` (of a declared end's function, or a reason's, at an end) gives, taking
+/// no reading first, and else under the decided readings, as the definition's run reads (module
+/// documentation, "The class of an end"). Taking no reading, k-rust withholds every step that
+/// rests on a reading of KCore's registry (a set of a hookless sort's tokens is two elements only
+/// under kk:t440's `distinct-elements`; a `functional`-alone symbol's one value rests on kk:t397's
+/// `functional-axiom`), so a value found so holds under every reading and is kept. Where it ends
+/// short of a value by the definition's own outcome (a condition or a residual left; never a work
+/// bound or the host, which no reading lifts), it is evaluated again in k-rust's default mode
+/// (kink-native `execution::under_decided_readings`), as the run is: its value there counts where
+/// every reading it took is decided, the readings the run's own verdicts hold under (kink
+/// `trust.md`, "What every verdict holds under"); where it needs a reading that is not decided (an
+/// undecided parameter's, or krust's own pick at a row decided `rest`), or meets a point it takes
+/// no reading of, it gives none, and the reason says so. An evaluation under the readings that the
+/// work bound or the host cuts is that answer, which is not kept.
+fn under_decided_readings<T>(
+    definition: &BackendDefinition,
+    evaluation: impl Fn() -> Result<T, Unvalued>,
+) -> Result<T, Unvalued> {
+    let unvalued = match evaluation() {
+        Err(unvalued) if unvalued.cause == UnvaluedCause::Definition => unvalued,
+        answer => return answer,
+    };
+    match kink_native::execution::under_decided_readings(definition, &evaluation) {
+        Some(Ok(value)) => Ok(value),
+        Some(Err(under)) if under.cause != UnvaluedCause::Definition => Err(under),
+        Some(Err(_)) => Err(unvalued),
+        None => Err(Unvalued {
+            reason: format!(
+                "{} (taking no reading), and under the decided readings it rests on a reading \
+                 that is not decided or a point that takes none",
+                unvalued.reason
+            ),
+            cause: UnvaluedCause::Definition,
+        }),
     }
 }
 

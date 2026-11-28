@@ -15,6 +15,14 @@
 //!   is not incomplete, or, from the implementation, a run that did not end): one side gives a
 //!   value where the other gives none ([`INCOMPLETE_VERDICT`], `incomplete` naming the silent side). That
 //!   is a gap in what is covered, not a disagreement: nothing says the answer is wrong.
+//! - the implementation ends at an incomplete end and the definition's acceptance of the program
+//!   is not decided (the class of an end of its run is undecided, its run is cut before it ends,
+//!   or it has no end): the implementation still gives no value, so whatever the definition's
+//!   side turns out to be, the view has nothing of the implementation's to compare with it, and
+//!   no difference can follow. The verdict is [`INCOMPLETE_VERDICT`] naming the implementation,
+//!   its detail saying that the definition's side is not known (`undecided`). The definition is
+//!   silent only where it rejects the program at every end, each at an incomplete end, which is
+//!   decided acceptance, so an undecided side is never named silent.
 //!
 //! Neither verdict is a determination of the view's proposition (reference/checks.toml lists
 //! both under `not_run`), and both have status 0: a run again cannot give a value the definition
@@ -52,11 +60,14 @@ pub const INCOMPLETE_VERDICT: &str = "incomplete";
 const INCOMPLETE_MEMBER: &str = "incomplete";
 
 /// The silent sides of one (implementation, program): each side that ends at an incomplete end,
-/// with its ticket (null where it states none).
+/// with its ticket (null where it states none); and, where the definition's acceptance of the
+/// program is not decided, why (`undecided`), so that the row does not say the definition gives
+/// a value it may not give.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Silence {
     pub definition: Option<Value>,
     pub implementation: Option<Value>,
+    pub undecided: Option<String>,
 }
 
 /// The ticket of a definition run every end of which is of an end the flow declares incomplete
@@ -139,8 +150,11 @@ impl Silence {
     /// The silent sides of an answer `stated` (its canonical refusal `canonical`) against the
     /// definition's side (`definition`, its end summaries `summaries` and its acceptance
     /// `acceptance`), where the view's verdict is theirs; `None` where neither side is silent, or
-    /// where the definition's acceptance is not decided (its own reason then says why no view is
-    /// compared), or where the answer is `could-not-apply` (its own verdict).
+    /// where the answer is `could-not-apply` (its own verdict). The definition is silent only
+    /// where it rejects the program (`Acceptance::Rejected`) at incomplete ends alone, the check's
+    /// `incomplete` standing; the implementation is silent wherever its refusal names an
+    /// incomplete end, whatever the definition's acceptance, as the check reads it: where that
+    /// acceptance is not decided, `undecided` says why.
     #[must_use]
     pub(super) fn of(
         incomplete: &[&str],
@@ -150,20 +164,24 @@ impl Silence {
         stated: &Stated,
         canonical: Option<&Value>,
     ) -> Option<Self> {
-        if incomplete.is_empty()
-            || matches!(acceptance, Acceptance::NotCompared(_))
-            || matches!(stated.end, StatedEnd::CouldNotApply(_))
-        {
+        if incomplete.is_empty() || matches!(stated.end, StatedEnd::CouldNotApply(_)) {
             return None;
         }
         let definition = match definition {
-            Definition::Ends { refused: true, .. } => definition_ticket(summaries, incomplete),
+            Definition::Ends { refused: true, .. } if *acceptance == Acceptance::Rejected => {
+                definition_ticket(summaries, incomplete)
+            }
             _ => None,
         };
         let implementation = implementation_ticket(stated, canonical, incomplete);
+        let undecided = match acceptance {
+            Acceptance::NotCompared(reason) => Some(reason.detail()),
+            Acceptance::Accepted | Acceptance::Rejected => None,
+        };
         (definition.is_some() || implementation.is_some()).then_some(Self {
             definition,
             implementation,
+            undecided,
         })
     }
 
@@ -198,11 +216,19 @@ impl Silence {
             ),
             (None, _) => (
                 INCOMPLETE_VERDICT,
-                format!(
-                    "`{implementation}` refuses the program at an end the flow declares \
-                     incomplete: it gives no value yet where the definition gives one (a gap \
-                     `{implementation}` leaves, not a difference)"
-                ),
+                match &self.undecided {
+                    None => format!(
+                        "`{implementation}` refuses the program at an end the flow declares \
+                         incomplete: it gives no value yet where the definition gives one (a gap \
+                         `{implementation}` leaves, not a difference)"
+                    ),
+                    Some(why) => format!(
+                        "`{implementation}` refuses the program at an end the flow declares \
+                         incomplete: it gives no value yet, and whether the definition gives one \
+                         is not decided ({why}); whatever it gives, no difference follows (a gap \
+                         `{implementation}` leaves)"
+                    ),
+                },
             ),
         };
         row["verdict"] = json!(verdict);
@@ -270,6 +296,7 @@ mod tests {
             metrics: None,
             readings: BTreeSet::new(),
             picks: BTreeSet::new(),
+            assumes: BTreeSet::new(),
         }
     }
 
@@ -357,8 +384,9 @@ mod tests {
     }
 
     /// Each answer against each definition side: two silences agree, one silence against an
-    /// answer is a gap naming the silent side, and nothing is silent where the flow declares no
-    /// incomplete end, where the definition's acceptance is undecided, or for `could-not-apply`.
+    /// answer is a gap naming the silent side (the implementation also where the definition's
+    /// acceptance is undecided), and nothing is silent where the flow declares no incomplete
+    /// end, or for `could-not-apply`.
     #[test]
     fn a_silent_side_is_named_with_its_ticket() {
         let summaries = [refused("unsupported", "\"KK-7\"")];
@@ -377,6 +405,7 @@ mod tests {
         let both = Silence {
             definition: Some(json!("\"KK-7\"")),
             implementation: Some(json!("\"KK-9\"")),
+            undecided: None,
         };
         assert_eq!(
             of(
@@ -391,6 +420,7 @@ mod tests {
         let definition = Silence {
             definition: Some(json!("\"KK-7\"")),
             implementation: None,
+            undecided: None,
         };
         for (stated, canonical) in [
             (&final_answer, None),
@@ -419,6 +449,7 @@ mod tests {
         let implementation = Silence {
             definition: None,
             implementation: Some(json!("\"KK-9\"")),
+            undecided: None,
         };
         let finished = [json!({"declared": "finished", "declared_by": "done"})];
         let accepted = Definition::Ends {
@@ -461,14 +492,62 @@ mod tests {
             ),
             None
         );
+        // Where the definition's acceptance is not decided, the implementation's silence is
+        // still read, as the check reads it, naming why the definition's side is not known; the
+        // definition is never silent there, and an answer that is not silent gives nothing.
         let undecided = Acceptance::NotCompared(NotCompared::Undecided("why".to_owned()));
+        let silent_beside_undecided = of(
+            &ends(),
+            &summaries,
+            &undecided,
+            &at_incomplete,
+            Some(&canonical),
+        );
+        assert_eq!(
+            silent_beside_undecided,
+            Some(Silence {
+                definition: None,
+                implementation: Some(json!("\"KK-9\"")),
+                undecided: Some("why".to_owned()),
+            })
+        );
+        for acceptance in [
+            undecided.clone(),
+            Acceptance::NotCompared(NotCompared::SeveralEnds("both".to_owned())),
+        ] {
+            assert_eq!(
+                of(&ends(), &summaries, &acceptance, &final_answer, None),
+                None,
+                "{acceptance:?}"
+            );
+        }
+        let view = crate::manifest::ViewSection {
+            name: "answer".to_owned(),
+            required: true,
+            channels: None,
+            accepts: false,
+            front_end: serde_json::Map::new(),
+            projection: None,
+        };
+        let row = silent_beside_undecided.unwrap().row(&view, "krust");
+        assert_eq!(row["verdict"], super::INCOMPLETE_VERDICT);
+        assert_eq!(row["status"], crate::cli::EXIT_YES);
+        assert_eq!(row["incomplete"], json!({"implementation": "\"KK-9\""}));
+        let detail = row["detail"].as_str().unwrap();
+        assert!(
+            detail.contains("whether the definition gives one is not decided (why)"),
+            "{detail}"
+        );
+        // A definition run refusing at incomplete ends alone, whose acceptance is not read as a
+        // rejection, is not named silent: its silence is the check's `incomplete` standing,
+        // which only a rejection has.
         assert_eq!(
             of(
                 &ends(),
                 &summaries,
-                &undecided,
-                &at_incomplete,
-                Some(&canonical)
+                &Acceptance::Accepted,
+                &final_answer,
+                None
             ),
             None
         );

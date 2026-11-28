@@ -112,6 +112,8 @@ import KcoreSpec.TotalsG
 import KcoreSpec.FnObligations
 import KcoreSpec.ClausePredicateWitness
 import KcoreSpec.ClauseWitnessObstructions
+import KcoreSpec.FnDetCheck
+import KcoreSpec.FnResultConflict
 import KcoreSpec.Tie
 import KcoreSpec.Hooks
 import KcoreSpec.HooksApart
@@ -298,6 +300,7 @@ import KcoreSpec.ModelChoiceHeld
 import KcoreSpec.HeldBackAll
 import KcoreSpec.HoldsModelFixed
 import KcoreSpec.TieCons
+import KcoreSpec.ReverseAbsentFunction
 import KcoreSpec.ReverseCertificate
 import KcoreSpec.ReverseIndex
 import KcoreSpec.ReverseSchema

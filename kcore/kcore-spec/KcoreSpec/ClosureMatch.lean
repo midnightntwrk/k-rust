@@ -10,15 +10,15 @@
   - spec's sentence at `Y := b` puts `a` in one of spec's disjuncts (`sat_specClosure`);
   - that disjunct, its `\in{C,C}(Y, R)` read as the membership `Y ∈∈ R` (`specDisjunct`,
     `specDisjunct_of_tr`: what `⌈Y ∧ R⌉{C,C}` holds at some element gives, whatever the sorts);
-  - `disjunctLe` puts it inside one of Γ's disjuncts, `Y` paired with `y`. A generated binder for
+  - `disjunctsCover` puts the witnessed element in a disjunct of Γ, `Y` paired with `y`. A generated binder for
     an application result takes its witness from the source context (`cutDisjunctLe_sound`).
   The direction is the opposite of the rule items': spec's guard `G_r` inside Γ's left side `L_r`,
   and under a negation Γ's competitors inside spec's.
 
   `topMatch` decides, never assumes, the form it reads: `C` a ground sort of the text, spec's
   closure there formed, its sentence's only free variable `Y`, of sort `C`, and each of spec's
-  disjuncts inside some disjunct of Γ's (no correspondence of the two lists of rules is read: a
-  disjunct inside any of Γ's is inside the disjunction). `topMatch_sound` is
+  disjuncts covered by Γ's disjunction. In particular a written union can use two generated
+  disjuncts. `topMatch_sound` is
   `ClosureEntail.TopMatchSound topMatch`.
 
   `TieCheck.tieCheck` passes the closure's item by family 1, by `closureEntailed` or, inside the
@@ -203,6 +203,37 @@ private theorem specDisjunct_mono {t : VarTable} {aliases : List String} {g g' :
     obtain ⟨a, ha, hb⟩ := interp_sExists.mp h
     exact interp_sExists.mpr ⟨a, ha, specDisjunct_mono hg xs _ m hb⟩
 
+private theorem connectiveLe_sound [Inhabited M] {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k)
+    {ee : List (EVar × EVar)} {p q : P} {e f : Valuation M} {m : M}
+    (h : connectiveLe k ee p q = true) (he : Rename.Agree ee e.evalEvar f.evalEvar)
+    (hs : e.evalSvar = f.evalSvar) (hp : p.interpret I e m) : q.interpret I f m := by
+  simp only [connectiveLe, Bool.or_eq_true, Option.any_eq_true] at h
+  rcases h with (((h | h) | ⟨d, _, (h | h) | h⟩) | ⟨d, _, h⟩)
+  · exact compareBranch_sound h he hs hp
+  · exact scopedBranch_sound (RhsEntail.definedLaw hI) h he hs hp
+  · exact d.membershipMatch_sound hI h he hs hp
+  · exact d.resultMatch_sound hI h he hs hp
+  · exact d.unblocked_sound hI h he hs hp
+  · exact d.projectionMatch_sound hI h he hs hp
+
+/-- A cover selects an actual generated disjunct at the witnessed configuration. -/
+theorem disjunctsCover_sound [Inhabited M] {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k)
+    {ee : List (EVar × EVar)} {p : P} {ds : List P} {e f : Valuation M} {m : M}
+    (h : disjunctsCover k ee p ds = true) (he : Rename.Agree ee e.evalEvar f.evalEvar)
+    (hs : e.evalSvar = f.evalSvar) (hp : p.interpret I e m) : ∃ q ∈ ds, q.interpret I f m := by
+  simp only [disjunctsCover, Bool.or_eq_true, List.any_eq_true] at h
+  rcases h with ((⟨q, hq, h⟩ | h) | ⟨q, hq, h⟩) | h
+  · refine ⟨q, hq, ?_⟩
+    rcases Bool.or_eq_true_iff.mp h with h | h
+    · have hsets : Rename.Agree [] e.evalSvar f.evalSvar := by
+        rw [hs]
+        exact Rename.agree_nil _
+      exact Rename.renLe_interp _ h he hsets m hp
+    · exact cutDisjunctLe_sound hI h he hs hp
+  · exact False.elim (emptyBranch_sound hI h e m hp)
+  · exact ⟨q, hq, connectiveLe_sound hI h he hs hp⟩
+  · exact requirementsCover_sound hI h he hs hp
+
 /-- **The match is sound** (`TopMatchSound`): inside the gates, where `topMatch` accepts, every
 model of the text's theory under the chosen readings is `TopClosed`. -/
 theorem topMatch_sound : TopMatchSound topMatch := by
@@ -259,20 +290,14 @@ theorem topMatch_sound : TopMatchSound topMatch := by
   rw [hY] at hda
   have hsd := specDisjunct_of_tr hD hda
   apply TieUnion.interp_disjList.mpr
-  suffices h : ∃ guard, ((closureDisjuncts c).any fun D => disjunctLe k
+  suffices h : ∃ guard, disjunctsCover k
       [(t.ev (evarKey Y), closureVar c)] (specDisjunct t k.aliasNames
-        (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs) D) = true ∧
+        (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs) (closureDisjuncts c) = true ∧
       (specDisjunct t k.aliasNames (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs).interpret I e' a by
     obtain ⟨_, hm, hd⟩ := h
-    obtain ⟨D, hmem, hle⟩ := List.any_eq_true.mp hm
-    refine ⟨D, hmem, ?_⟩
-    rcases Bool.or_eq_true_iff.mp hle with hren | hcut
-    · exact Rename.renLe_interp (I := I) _ hren (e := e')
-        (e' := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
-        (Rename.lft_agree _ _) (Rename.agree_nil _) a hd
-    · exact cutDisjunctLe_sound (fun φ hφ => hI φ (Or.inl hφ)) hcut (e := e')
-        (f := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
-        (Rename.lft_agree _ _) rfl hd
+    exact disjunctsCover_sound (fun φ hφ => hI φ (Or.inl hφ)) hm (e := e')
+      (f := ⟨Function.update e.evalEvar (closureVar c) b, e.evalSvar⟩)
+      (Rename.lft_agree _ _) rfl hd
   simp only [Bool.or_eq_true] at hmr
   rcases hmr with hm | hm
   · exact ⟨g, hm, hsd⟩
@@ -291,26 +316,49 @@ namespace KCore.TieCheck
 
 open ML KoreAML Faithful
 
-/-- **The forward tie at one accepted pair**: under the three schema hypotheses, every model of the
-text's theory is a model of `Γown` at the detached names: `ΓownC` (`ownC_of_tieCheckSound`) and the
-closure's item, by family 1 (`closureOK`) or by the closure family: at a text with no rule
-(`ClosureEntail.closureEntailed_sound`), or by the match at the top cell's sort
-(`ClosureEntail.sat_stepClosure`, `ClosureEntail.topMatch_sound`). -/
+/-- At a semantics accepted with `H`, each model of the selected theory with that interpretation
+of the free parameters satisfies every own premise, including its free parameter graphs.
+The text still owes all non-free domain premises and the fallback at this same `H`. -/
 theorem own_of_tieCheck {Rs : List Spec.ReadingId} {Cs : List Spec.ConvReading}
-    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics} (ht : tieCheck Rs Cs k c = true)
-    (hdv : SchemaDvArity Rs Cs Hs k c) (hdom : SchemaDomains Rs Cs Hs k c)
-    (hfb : SchemaFallback Rs Cs Hs k c)
-    (M : Type) [hM : Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP theory Rs Cs Hs k) :
-    I ⊧ᴵP Γown c (detNames k c) := by
+    {Hs : List Spec.HookReadingId} {k : Kore.Definition} {c : Semantics} (H : HookParams)
+    (ht : tieCheck Rs Cs k (c.withHooks H) = true)
+    (hdv : SchemaDvArity Rs Cs Hs k (c.withHooks H)) (hdom : SchemaNonFreeDomains Rs Cs Hs k (c.withHooks H))
+    (hfb : SchemaFallback Rs Cs Hs k (c.withHooks H))
+    (M : Type) [hM : Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP theory Rs Cs Hs k)
+    (hfree : I ⊧ᴵP freeParameterGraphs k (c.withHooks H)) :
+    I ⊧ᴵP Γown (c.withHooks H) (detNames k (c.withHooks H)) := by
+  let cH := c.withHooks H
   simp only [tieCheck, closurePass, closureMatched, Bool.and_eq_true, Bool.or_eq_true] at ht
-  have hs : tieCheckSound Rs Cs k c = true := by
+  have hs : tieCheckSound Rs Cs k cH = true := by
     simp only [tieCheckSound, Bool.and_eq_true]; exact ht.1
-  exact own_of_ownC (ownC_of_tieCheckSound hs hdv hdom hfb M I hI) fun hcl =>
+  have sound := ownSound_of_tieCheckSound_at hs hdv hI fun φ hφ clean =>
+    (domainsSchema_split.mp hφ.1).elim (fun h => hdom M hM I hI φ ⟨h, hφ.2⟩ clean) (fun h => hfree φ ⟨h, clean⟩)
+  exact own_of_ownC (ownC_of_sound sound (hfb M hM I hI)) fun hcl =>
     ht.2.elim
       (fun h => h.elim (fun h => sat_itemOK hI h hcl)
         (fun h => ClosureEntail.closureEntailed_sound h fun φ hφ => hI φ (Or.inl hφ)))
       (fun h => ClosureEntail.sat_stepClosure (fun φ hφ => hI φ (Or.inl hφ)) h.1
-        (ClosureEntail.topMatch_sound Rs Cs Hs k c h.1 h.2 M hM I hI))
+        (ClosureEntail.topMatch_sound Rs Cs Hs k cH h.1 h.2 M hM I hI))
+
+/-- The original model implication at a text with no free parameter.
+Specialize the parameter interpretation to the one already in `c`. -/
+theorem own_of_tieCheck_noFreeParameters {Rs Cs Hs k c} (hn : freeParameters c = [])
+    (ht : tieCheck Rs Cs k c = true) (hdv : SchemaDvArity Rs Cs Hs k c)
+    (hdom : SchemaDomains Rs Cs Hs k c) (hfb : SchemaFallback Rs Cs Hs k c)
+    (M : Type) [Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵP Γown c (detNames k c) :=
+  own_of_tieCheck (c := c) c.hooks ht hdv hdom.nonFree hfb M I hI (freeGraphs_of_noFreeParameters hn I)
+
+/-- When the text entails even the free graphs, every model already agrees with `c.hooks`.
+This recovers the former implication wherever its full domain hypothesis is available. -/
+theorem own_of_tieCheck_fullDomains {Rs Cs Hs k c}
+    (ht : tieCheck Rs Cs k c = true) (hdv : SchemaDvArity Rs Cs Hs k c)
+    (hdom : SchemaDomains Rs Cs Hs k c) (hfb : SchemaFallback Rs Cs Hs k c)
+    (M : Type) [Inhabited M] (I : Interpretation KoreAML.Sym M) (hI : I ⊧ᴵP theory Rs Cs Hs k) :
+    I ⊧ᴵP Γown c (detNames k c) :=
+  own_of_tieCheck (c := c) c.hooks ht hdv hdom.nonFree hfb M I hI (hdom.freeGraphs (by
+    simp only [tieCheck, Bool.and_eq_true] at ht
+    exact ht.1.1.1.1) hI)
 
 /-- **The forward tie, generic** (`TieForwardOwn`), for the text's full theory under the chosen
 readings, from one hypothesis per schema part at every accepted pair. -/
@@ -325,7 +373,7 @@ theorem tieForwardOwn_of (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)
     simp only [tieCheck, Bool.and_eq_true] at ht
     exact ht.1.1.2
   exact ⟨detSorts k, detSyms k, hd, fun M _ I hI =>
-    own_of_tieCheck ht (hdv k c ht) (hdom k c ht) (hfb k c ht) M I hI⟩
+    own_of_tieCheck_fullDomains ht (hdv k c ht) (hdom k c ht) (hfb k c ht) M I hI⟩
 
 /-- **`tieCheckComplete`'s tie** is `tieForwardOwn_of`'s: the checker is `tieCheck`. -/
 theorem tieForwardOwn_complete (Rs : List Spec.ReadingId) (Cs : List Spec.ConvReading)

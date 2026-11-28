@@ -188,7 +188,9 @@
 //! diff of a set that changed is exactly the lines of the values that joined or left it, in the
 //! set's order, and no other line moves. A `waived` entry is an inline table, one per line, so that each item's
 //! line carries its standing: a standing that moves changes that item's line alone, and an
-//! waiver added moves its item's line from `open` to `waived`.
+//! waiver added moves its item's line from `open` to `waived`. A compare row's `assumes` and a
+//! check row's `classes` and `incomplete` are written inline instead, on their key's one line:
+//! each belongs to its row's block, whose lines a change moves together.
 
 use serde_json::{Value, json};
 use std::fmt::Write as _;
@@ -260,9 +262,10 @@ pub const COMPARE_LEGEND: &[&str] = &[
     "reason is reported, never recorded) or not-compared (`reason` says why). An acceptance view",
     "compares whether each subject accepts the program (`refused`, the parts of a rejection both",
     "subjects stated). A trace view is a test at equal indices: that the implementation's element",
-    "k is its state at the definition's point k is the implementation's claim. `request_sha256`",
-    "names the request it was given, and `identity_sha256` its build (its `identity` file); a run",
-    "that gave no answer keeps its rows.",
+    "k is its state at the definition's point k is the implementation's claim. `outcome` is the",
+    "implementation's own end on the program, the end its answer states, failed (`failure` names",
+    "how) or not-asked. `request_sha256` names the request it was given, and `identity_sha256`",
+    "its build (its `identity` file); a run that gave no answer keeps its rows.",
 ];
 
 /// The comment before a compare section's first `[[compare.check]]`: what a check row is.
@@ -1094,7 +1097,10 @@ fn projection_counts(text: &mut String, rows: &[Value]) {
 
 /// A compare section's rows (`[[compare.verdict]]`), in the order [`crate::compare::verdict_rows`]
 /// gives them: each row's `implementation`, `program`, `view`, `required` and `verdict`, then its
-/// `reason`, `difference`, `horizon`, `request_sha256` and `identity_sha256` where it has them.
+/// `reason`, `difference`, `horizon`, `refused`, `outcome` (with `failure`, a failed run's kind),
+/// `assumes` (written inline, `assumes = ["free-constructors"]`, and only where nonempty, so a row
+/// whose answer states no hypothesis is the bytes it was before the member), `request_sha256` and
+/// `identity_sha256` where it has them.
 /// The rows are `document`'s `verdicts` where a lock set them ([`crate::compare::keep`]), else its
 /// live rows.
 fn compare(text: &mut String, document: &Value) {
@@ -1128,6 +1134,19 @@ fn compare(text: &mut String, document: &Value) {
             if let Some(value) = row[key].as_str() {
                 line(text, key, &literal(value));
             }
+        }
+        for key in ["outcome", "failure"] {
+            if let Some(value) = row[key].as_str() {
+                line(text, key, &string(value));
+            }
+        }
+        if let Some(names) = row["assumes"].as_array().filter(|names| !names.is_empty()) {
+            let names = names
+                .iter()
+                .map(|name| string(name.as_str().unwrap_or_default()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            line(text, "assumes", &format!("[{names}]"));
         }
         for key in ["request_sha256", "identity_sha256"] {
             if let Some(digest) = row[key].as_str() {

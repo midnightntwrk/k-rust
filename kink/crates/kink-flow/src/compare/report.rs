@@ -13,7 +13,11 @@ use super::*;
 /// for a snapshot view's, which holds the snapshot's content and the observed value and is never
 /// recorded (null); `identity_sha256` is null for an implementation that declares no `identity`. An `agree-up-to` verdict's row also has `horizon`, its horizon as
 /// canonical JSON, and an entry whose rejections were compared and agree has `refused`, the
-/// answer's refusal as canonical JSON; no other row has either key. A metric view's row holds its
+/// answer's refusal as canonical JSON; no other row has either key. Every row has `outcome`,
+/// the implementation's own end on the program ([`outcome`]), and a row whose run failed has
+/// `failure`, the failure's kind. A row whose answer states hypotheses has `assumes`, their
+/// names sorted ([`read_assumes`]); a row whose answer states none, or that has no answer, has
+/// no `assumes`, so absent and empty are one record. A metric view's row holds its
 /// verdict alone (never its value, baseline or change), and a host-dependent metric's view has
 /// no row. A row of a run that gave no
 /// answer has no verdict, so it has none here, but for the acceptance views of a crash.
@@ -71,11 +75,89 @@ pub fn verdict_rows(document: &Value) -> Vec<Value> {
                 if let Some(refused) = view.get("refused").filter(|refused| !refused.is_null()) {
                     verdict["refused"] = json!(canonical_json(refused));
                 }
+                let (outcome, failure) = outcome(row);
+                verdict["outcome"] = json!(outcome);
+                if let Some(failure) = failure {
+                    verdict["failure"] = json!(failure);
+                }
+                // What the answer rests on, beside its outcome: evidence, in no verdict.
+                if let Some(assumes) = stated_assumes(&row[ASSUMES]) {
+                    verdict[ASSUMES] = assumes;
+                }
                 verdicts.push(verdict);
             }
         }
     }
     verdicts
+}
+
+/// The outcome of a row's run that the pair's rows were judged on, which the record writes as
+/// each verdict row's `outcome`: the end the implementation's answer states (`stopped`, `final`,
+/// `horizon`, `could-not-apply`, `rejected`: the protocol's word, [`Stated::word`]); [`FAILED`],
+/// with the failure's kind (`spawn`, `exit`, `malformed`, `unavailable`, `exhausted`,
+/// `timeout`), where its run gave no answer; [`NOT_ASKED`] where nothing asked it (the
+/// definition has no end to compare with and no check asks, the program is rejected before it
+/// runs and the implementation is given `start`, or the clock stopped a definition run the
+/// request needs).
+/// A verdict cannot stand in for it: `not-compared` and `incomplete` say nothing of whether the
+/// implementation answered.
+fn outcome(row: &Value) -> (&str, Option<&str>) {
+    if let Some(end) = row["answer"]["end"].as_str() {
+        (end, None)
+    } else if row["failure"].is_object() {
+        (
+            FAILED,
+            Some(row["failure"]["kind"].as_str().unwrap_or_default()),
+        )
+    } else {
+        (NOT_ASKED, None)
+    }
+}
+
+/// `value` as a row records hypotheses ([`ASSUMES`]): a nonempty array, as written; `None` for an
+/// empty or absent one, which states none, so that a row without the member and a row with `[]`
+/// are one record.
+fn stated_assumes(value: &Value) -> Option<Value> {
+    value
+        .as_array()
+        .filter(|names| !names.is_empty())
+        .map(|names| Value::Array(names.clone()))
+}
+
+/// The `outcome` of a verdict row whose implementation's run gave no answer ([`outcome`]).
+pub const FAILED: &str = "failed";
+
+/// The `outcome` of a verdict row whose implementation nothing asked ([`outcome`]).
+pub const NOT_ASKED: &str = "not-asked";
+
+/// Whether the outcome of the implementation's run on a row is decided on this host: it gave an
+/// answer, or crashed and its acceptance views judged the crash (the failure states `decided`,
+/// README D1), so the crash is the run's end. Another failure (a crash no view judged, the
+/// clock's cancellation, a host that does not have the implementation set up, a spent budget, a
+/// malformed answer), and a run the clock left unasked, say nothing of what the implementation
+/// answers ([`keep`]).
+fn outcome_decided(row: &Value) -> bool {
+    row["answer"].is_object() || row["failure"].get("decided").is_some()
+}
+
+/// A live row of a pair whose recorded rows [`keep`] keeps, written because its verdict is
+/// decided (a crash's acceptance view, a view outside its domain, a view whose definition has no
+/// end beside a check's failed run): its outcome rests on the implementation's run, so where that
+/// run did not decide it (`decided`, [`outcome_decided`]) the row keeps the outcome of `recorded`,
+/// the recorded row of its view, as written there (none in a lock written before outcomes), and
+/// its `assumes` (none where it records none): what an answer rests on is the answer's, and the
+/// run gave none.
+fn outcome_kept(live: &Value, recorded: Option<&Value>, decided: bool) -> Value {
+    let mut live = live.clone();
+    if let (false, Some(recorded), Value::Object(row)) = (decided, recorded, &mut live) {
+        for key in ["outcome", "failure", ASSUMES] {
+            match recorded.get(key).filter(|value| !value.is_null()) {
+                Some(value) => row.insert(key.into(), value.clone()),
+                None => row.remove(key),
+            };
+        }
+    }
+    live
 }
 
 /// `difference`, a difference document, without the `readings` [`with_readings`] gives it: what a
@@ -107,8 +189,10 @@ fn without_readings(difference: &Value) -> Value {
 /// "implementation"}`), and `failed` each failed run of an implementation (`{implementation,
 /// program, failure}`). A pair the lock records nothing for has its live rows, those of a run
 /// that failed none. A view outside its projection's domain rests on no run, so its live row is
-/// written in a pair that is kept too. Under `--locked` a section that differs in nothing else is
-/// `undecided`.
+/// written in a pair that is kept too, as are a crash's acceptance views and the views of a
+/// program the definition gives no end beside a failed run; such a row keeps its recorded
+/// `outcome` and `assumes` where the run did not decide it ([`outcome_kept`]). Under `--locked` a
+/// section that differs in nothing else is `undecided`.
 #[must_use]
 pub fn keep(lock: &Lock, document: &Value) -> Kept {
     let live = verdict_rows(document);
@@ -213,6 +297,15 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
         if let Some(refused) = row.get("refused").filter(|refused| !refused.is_null()) {
             compared["refused"] = refused.clone();
         }
+        for key in ["outcome", "failure"] {
+            if let Some(value) = row.get(key).filter(|value| !value.is_null()) {
+                compared[key] = value.clone();
+            }
+        }
+        // Absent and empty both state no hypothesis, so neither is compared.
+        if let Some(assumes) = stated_assumes(&row[ASSUMES]) {
+            compared[ASSUMES] = assumes;
+        }
         compared
     };
     let mut verdicts = Vec::new();
@@ -248,13 +341,27 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
                             && row["failure"].is_object()
                             && row["clock_stopped"].is_null()
                     });
+                // Whether the implementation's run decided its outcome here: where it did not, a
+                // live row keeps the recorded outcome, and a kept row is not named for its own.
+                let decided = document["rows"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|row| {
+                        row["implementation"] == pair.0.as_str()
+                            && row["program"] == pair.1.as_str()
+                    })
+                    .is_some_and(outcome_decided);
                 let keep_row = |row: &Value, kept: &mut Vec<Value>| {
-                    let now = own.clone().find(|live| live["id"] == row["id"]);
+                    let now = own
+                        .clone()
+                        .find(|live| live["id"] == row["id"])
+                        .map(|now| outcome_kept(now, Some(row), decided));
                     if let Some(now) = now.filter(|now| compared(now) != compared(row)) {
                         let mut entry =
                             LockKind::Compare.keyed(row["id"].as_str().unwrap_or_default());
                         entry.insert("recorded".into(), compared(row));
-                        entry.insert("now".into(), compared(now));
+                        entry.insert("now".into(), compared(&now));
                         kept.push(Value::Object(entry));
                     }
                     row.clone()
@@ -272,7 +379,11 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
                             .find(|live| live["id"] == id)
                             .filter(|live| failed || live["reason"] == OUTSIDE_DOMAIN_REASON);
                         if let Some(live) = live {
-                            verdicts.push(live.clone());
+                            verdicts.push(outcome_kept(
+                                live,
+                                rows.iter().find(|row| row["id"] == id),
+                                decided,
+                            ));
                         } else if let Some(row) = rows.iter().find(|row| row["id"] == id) {
                             verdicts.push(keep_row(row, &mut kept));
                         }

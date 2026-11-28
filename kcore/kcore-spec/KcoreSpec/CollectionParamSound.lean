@@ -25,7 +25,7 @@ theorem specSound_of_paramLaws (Rs : List Spec.ReadingId) (Cs : List Spec.ConvRe
   have hd := detachedB_of_tieCheckSound (Bool.and_eq_true_iff.mp hs).1
   have clean := DetachedB.famExClean_of hd (DetachedB.ruleVarsClean_of hok hd)
   obtain ⟨hnext, htarget⟩ := Cons.sound_own _ _ _ hok hf hd clean step
-  exact ⟨fun {M} _ {I} hI => hnext (own_of_tieCheck ht hdv hdom hfb M I hI),
-         fun {M} _ {I} hI => htarget (own_of_tieCheck ht hdv hdom hfb M I hI)⟩
+  exact ⟨fun {M} _ {I} hI => hnext (own_of_tieCheck_fullDomains ht hdv hdom hfb M I hI),
+         fun {M} _ {I} hI => htarget (own_of_tieCheck_fullDomains ht hdv hdom hfb M I hI)⟩
 
 end KCore.TieCheck
