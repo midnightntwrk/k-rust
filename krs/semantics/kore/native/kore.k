@@ -5970,9 +5970,16 @@ module KORE-NATIVE
   // leave undecided, where an unnamed value is held in either (unnHeld): KEQUAL.eq is a function
   // declared total (domains.md:2325), so its application is one element, true or false; the facts
   // decide neither, and the unnamed value's datum, which no sentence names, is what an equality of
-  // it would need. The value is the unnamed application of ==K (rule t296-keq-unnamed). A match the
-  // facts decide (matched, apart) is read as before (keqBy).
+  // it would need. The value is the unnamed application of ==K (rule t296-keq-unnamed). It is read
+  // only where the matcher's undecided answer is one an unnamed value gives (unnLeafAnswer: ticketDvMatch
+  // against a \dv, silentAnswer against another head, unnamedApart); any other answer (an open point,
+  // a missing fact) stands, as where ==K's one value is not stated (unnTotal: the matcher's answer).
+  // The matcher does not read which data an unnamed value may be, so where a sentence decides the
+  // equality through them (neg-nan's NaN against a number, false) the answer is the unnamed
+  // application too, a weaker end. A match the facts decide (matched, apart) is read as before (keqBy).
   syntax HArgs ::= "hargsUnnamed" [symbol(hargsUnnamed)]   // each argument a literal or an unnamed value, one at least unnamed
+                 | hargsUnnKeq(Answer) [symbol(hargsUnnKeq)]   // ==K over an unnamed value the facts leave undecided, the matcher's answer
+  syntax Bool ::= unnLeafAnswer(Answer) [function, total, symbol(unnLeafAnswer)]
   syntax HArgs ::= unnArgs(Facts, KorePatterns, HArgs)  [function, total, symbol(unnArgs)]
                  | unnTotal(Bool, HArgs)                [function, total, symbol(unnTotal)]   // F's one value stated, its arguments read
                  | keqUnnBy(Bool, Why, Match)           [function, total, symbol(keqUnnBy)]   // an unnamed value held, one value of both, their match
@@ -6002,14 +6009,17 @@ module KORE-NATIVE
   rule unnHeldAll(_, .KorePatterns) => false
   rule unnHeldAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => unnHeld(Fa, P) orBool unnHeldAll(Fa, Ps)
   rule unnTotal(false, hargsUnnamed) => hargsNoDv
+  rule unnTotal(false, hargsUnnKeq(A:Answer)) => hargsStop(A)   // ==K's one value not stated: the matcher's answer, as keqBy gives it
+  rule unnTotal(true, hargsUnnKeq(_)) => hargsUnnamed
   rule unnTotal(_, A) => A [owise]
   rule unnamedThrough(H) => H ==String "FLOAT.sign" orBool H ==String "FLOAT.neg" orBool H ==String "BOOL.not" orBool isKequal(H)
   rule hookBy(true, H, R:KoreSort, hargsUnnamed) => encodeH(R, unnValue(H))
   rule [t296-hook-arg-unnamed]: unnValue(H) => hUnnamed requires unnamedThrough(H) andBool notBool isKequal(H)
   rule [t296-keq-unnamed]: unnValue(H) => hUnnamed requires isKequal(H)
   rule unnValue(H) => hTicket(argTicket(H)) requires notBool unnamedThrough(H)
-  rule keqUnnBy(true, noWhy, undecided(_)) => hargsUnnamed
+  rule keqUnnBy(true, noWhy, undecided(A:Answer)) => hargsUnnKeq(A) requires unnLeafAnswer(A)
   rule keqUnnBy(_, W, M) => keqBy(W, M) [owise]
+  rule unnLeafAnswer(A:Answer) => A ==K unsupported(ticketDvMatch()) orBool A ==K silentAnswer()
 
   // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
   syntax Gate ::= dvLhsGate(Bool) [function, total, symbol(dvLhsGate)]
