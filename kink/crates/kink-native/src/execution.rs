@@ -883,9 +883,9 @@ impl AdaptedLeaf {
         // an end under a reading that is not decided, a kore.k mutant's, not the definition's.
         // It is open, as a stop at that parameter is: never a kill and never a survivor, and,
         // beside settled leaves, a path whose end under the decided readings is unknown, which
-        // can only add ends. k-rust's default mode records no such reading (`open_point::answer`
-        // takes and records a reading only where `Choice::admits` it), so this answers a result
-        // of another mode or build, never a run kink requests. A probe's leaf and a mark's are no
+        // can only add ends. k-rust's default mode records such a reading where it takes krust's
+        // own pick at a row decided `rest` (`Parameter::krust_pick`, since k-rust `c440d33d52`),
+        // which no row's choice admits; any other is a result of another mode or build. A probe's leaf and a mark's are no
         // end of a path, so none is read as one either way, and each keeps its halt.
         let probe = matches!(
             halt,
