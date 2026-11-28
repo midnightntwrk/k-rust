@@ -52,6 +52,7 @@
     for each side condition of `own_of_tieCheck` and `specSound_tieCheck`.
     `undischarged` names the outstanding side conditions and `guarantee` states the accepted model claim.
     `quantified` describes the carriers, interpretations and steps over which the claims hold.
+    Its `freeParameterGraphs` list names the declarations whose own graphs must agree with the model's H.
     The summary on stderr counts accepted rows by `verdict` (unconditional or conditional).
     Rejected rows carry no guarantee. When reading failed there is no semantics to check.
   - `kitem_omitted`: `Semantics.kitemOmitted` (KcoreSpec/KItemWritten.lean), the sorts `Γ` holds
@@ -475,11 +476,11 @@ def hypothesisReport (k : Kore.Definition) (c : Semantics) (accepted : Bool) : L
   let arity := (true, "schemaDvArity (all pairs)")
   let localSchemas : List (String × Bool × String) := [
     ("SchemaDvArity", arity),
-    ("SchemaDomains", false, "nothing discharges the whole schema; graph and literal certificates cover instances"),
+    ("SchemaNonFreeDomains", false, "hook and implemented parameter graphs, value singletonhood and apartness"),
     ("SchemaFallback", silent && covered, s!"schemaFallback_of_checks (silentHooksDetached={silent}, functionsCovered={covered})")]
   let checks := [("tieCheck", accepted, "tieCheck_eq_witness")] ++ localSchemas ++ [
     ("SchemaDvArity_all", arity),
-    ("SchemaDomains_all", false, "no theorem for every accepted pair"),
+    ("SchemaNonFreeDomains_all", false, "no theorem for every accepted pair"),
     ("SchemaFallback_all", false, "no theorem for every accepted pair"),
     ("coreOK", core, "Semantics.coreOK"),
     ("FnDet", fnDetEvidence c core),
@@ -488,13 +489,14 @@ def hypothesisReport (k : Kore.Definition) (c : Semantics) (accepted : Bool) : L
   let remaining := fun (xs : List (String × Bool × String)) => (xs.filter fun p => !p.2.1).map (·.1)
   let openNames := remaining checks
   let ownGoals := remaining localSchemas
-  let guarantee := (if ownGoals.isEmpty then "Γown" else "Γown under " ++ " and ".intercalate ownGoals) ++
+  let guarantee := "Γown at the model's H" ++ (if ownGoals.isEmpty then "" else " under " ++ " and ".intercalate ownGoals) ++
     "; registry part by conservativity under FnDet" ++ (if core then "" else " and coreOK")
   return [
     ("quantified", Json.mkObj [
       ("Inhabited", toJson "for every inhabited model carrier M"),
-      ("modelOfTheory", toJson "for every interpretation on M satisfying the selected text theory"),
-      ("StepBy", toJson "for every step from x to y by rule r with substitution σ")]),
+      ("modelOfTheory", toJson "for every model of the selected theory and H agreeing on its own free parameter graphs"),
+      ("freeParameterGraphs", toJson ((freeParameters c).map fun p => c.symName p.sig.name)),
+      ("StepBy", toJson "for every step under the same H from x to y by rule r with substitution σ")]),
     ("hypotheses", Json.mkObj (checks.map fun (name, discharged, evidence) =>
       (name, Json.mkObj [("discharged", toJson discharged), ("check", toJson evidence)]))),
     ("undischarged", toJson openNames),
