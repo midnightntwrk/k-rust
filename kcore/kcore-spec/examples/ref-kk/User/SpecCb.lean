@@ -366,7 +366,7 @@ theorem evalTerm_coll_c13 {σ : Subst} {f : Sym} {k : Kind} {s : Srt} {r : CRole
   obtain ⟨g, s₀, -, hcase⟩ := collSym_lib_cdp hcy
   rcases hcase with ⟨hh, rfl, -⟩ | ⟨hh, kp, hkp, -, -⟩
   · refine .hook hct hh hos (fun ws hws => ?_) (fun hn => by rw [hn]; rfl)
-    simp only [hws, Option.bind_some]
+    simp only [hws, Option.bind_some, CellCollection.valueSort_nil]
     rw [hookRes_join_kst (d := d) hh ws]
     unfold Semantics.collVal
     rw [ite_eq_left hh, Semantics.hookRes_withHooks_none]
@@ -375,7 +375,7 @@ theorem evalTerm_coll_c13 {σ : Subst} {f : Sym} {k : Kind} {s : Srt} {r : CRole
       rw [show (d₀ d).lookupParam f = some kp from hkp]; rfl
     refine .param hct hh hp hos ?_
     have hcv : (d₀ d).collVal f = (d₀ d).paramVal f := funext fun vs => by simp [Semantics.collVal, hh]
-    rw [hcv]
+    rw [hcv, CellCollection.valueSort_nil]
 
 end Shapes
 

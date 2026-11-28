@@ -1103,7 +1103,8 @@ theorem result_illSorted_ksc : Eval (K₀ sig) 523 [.dv 2 (.bool true), embTs []
   simp only [resultDef_ksc, List.mem_cons, List.not_mem_nil, or_false] at hcl
   rcases hcl with rfl | rfl <;> refine .intro fun σ hw hm => ?_ <;> rcases hm with _ | ⟨h0, -⟩ <;>
     obtain ⟨w, hw0, hs⟩ := hw 0 (by decide) 3 rfl <;>
-    rw [PatVal.var_inv h0] at hw0 <;> cases hw0 <;> rw [show (K₀ sig).sortOf _ = _ from sort_bool true] at hs <;> cases hs
+    rw [PatVal.var_inv h0] at hw0 <;> cases hw0 <;>
+    rw [CellCollection.valueSort_nil, show (K₀ sig).sortOf _ = _ from sort_bool true] at hs <;> cases hs
 
 /-- `tryM_inv_ksc` at `tryM_undef_ksc`'s evaluation: the binding `.Bind` has no instance of the
 right side, and the result is none (the `try-holds` disjunct with `inst` undefined). -/

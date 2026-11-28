@@ -67,7 +67,7 @@ theorem evalTerm_hookApp {c : Semantics} {σ : Subst} {f : Sym} {ts : List Term}
 
 theorem hshapes : c₀.shapesOK = true := by decide +kernel
 
-theorem hparams : c₀.params = [] := by kernel_rfl
+theorem noRawParams : ∀ k ∈ c₀.params, k.raw = false := by decide +kernel
 
 theorem sort_int (a : Int) : c₀.sortOf (int a) = some 3 :=
   sortOf_dv.mpr ⟨by simp only [dvOK]; decide +kernel, rfl⟩
@@ -88,7 +88,7 @@ theorem subs_shape {v : GroundTerm} (h : c₀.sortOf v = some 32) :
       c₀.sortOf r = some 32 := by
   cases v with
   | ctor f ts =>
-    obtain ⟨k, hk, hts, hr⟩ := (c₀.sortOf_ctor_of_none hovls (by rw [hparams]; intro _ h; cases h)).mp h
+    obtain ⟨k, hk, hts, hr⟩ := (c₀.sortOf_ctor_of_none hovls noRawParams).mp h
     obtain ⟨hkm, hkn⟩ := lookupSig_spec hk
     rcases subs_ctors k hkm hr.symm with ⟨hn, ha⟩ | ⟨hn, ha⟩
     · rw [ha] at hts
