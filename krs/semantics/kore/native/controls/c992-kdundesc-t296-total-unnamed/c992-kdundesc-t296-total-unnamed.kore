@@ -1,0 +1,19 @@
+[]
+module C992-KDUNDESC-T296-TOTAL-UNNAMED
+  sort SortS{} []
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  // dir is STRING.directionality, by its hook, declared total here (K's text declares directionalityChar not total, domains.md:1883)
+  hooked-symbol Lbldir{}(SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.directionality")]
+  // the functional axiom kompile writes for a symbol declared total: every dir-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbldir{}(K0:SortT{}))) []
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  // go steps to c of dir at the string A
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbldir{}(\dv{SortT{}}("A")))) []
+endmodule []

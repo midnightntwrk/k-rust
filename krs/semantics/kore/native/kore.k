@@ -4860,7 +4860,7 @@ module KORE-NATIVE
   rule domainSort(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts)), D) => hookIs(At, N, D)   // MINTSLICE: MInt{W}, one parameter
     requires D ==String "MINT.MInt"
   rule domainSort(_, _, _) => false [owise]
-  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F)   // C1's hooks too (section 12)
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED)
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
@@ -5668,9 +5668,10 @@ module KORE-NATIVE
   // is a kore.k ticket at its hook, KK-WAVE0-S2-MINT-HOST-UNEVALUATED-<HOOK> (native/TICKETS.toml),
   // which closes when krust evaluates that hook. ^MInt and the min/max answer theirs (mintGap, given
   // the hook's ticket), and roundMInt and MInt2Bytes theirs at their signatures (two widths, a Bytes
-  // place; MInt2Bytes off width 256 is one unnamed Bytes, below). signExtendMInt and Bytes2MInt stay
-  // at the gate's ticketHook: no sentence describes either operation (domains.md:3057-3067 describe
-  // roundMInt alone; kk:t473-mint-bytes-conversion (3)), HOOK-UNDESCRIBED's point (HOOK-PLAN 8).
+  // place; MInt2Bytes off width 256 is one unnamed Bytes, below). No sentence describes signExtendMInt
+  // or Bytes2MInt (domains.md:3057-3067 describe roundMInt alone; kk:t473-mint-bytes-conversion (3),
+  // kk:t563-mint-sext (3)): they are read as HOOK-UNDESCRIBED's (section 11, after the unnamed values),
+  // with no host call; the library's own {Width} declarations stay the gate's ticketParam.
   rule hookValue("MINT.bitwidth", ListItem(hMInt(N, U))) => mint1("MINT.bitwidth", N, U)
   rule hookValue("MINT.uvalue", ListItem(hMInt(N, U))) => mint1("MINT.uvalue", N, U)
   rule hookValue("MINT.svalue", ListItem(hMInt(N, U))) => mint1("MINT.svalue", N, U)
@@ -5927,8 +5928,9 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, argsOf(At, Vs)) requires notBool isKequal(H)
-  rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, argsOf(At, Vs)) requires notBool isKequal(H) andBool notBool undescribedHook(H)
+  rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H)
+  rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
   rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
@@ -6020,6 +6022,82 @@ module KORE-NATIVE
   rule keqUnnBy(true, noWhy, undecided(A:Answer)) => hargsUnnKeq(A) requires unnLeafAnswer(A)
   rule keqUnnBy(_, W, M) => keqBy(W, M) [owise]
   rule unnLeafAnswer(A:Answer) => A ==K unsupported(ticketDvMatch()) orBool A ==K silentAnswer()
+
+  // ---------------------------------------------------------------- HOOK-UNDESCRIBED: hooks K's text describes nowhere
+  //
+  // kk:t405-hook-attribute reason (14) (KKUNDESC). A symbol declared with hook{}("H"), where no
+  // sentence of K's text describes H, is at every argument of t405 B's third kind: the attribute
+  // states nothing there, and at the written text t405 [ruling.kore] (2)'s symbol convention adds
+  // nothing, no sort being one at which K's text states H. So no signature is tested (undSym, read by
+  // h1Sym beside sigPasses and c1Sym, section 9): the declaration's own attributes and sentences are
+  // all that constrain the application. Two cases, by the Bool hookApp gives unnTotal (oneValueWhy: a
+  // written one-value fact, as the functional axiom kompile writes for a symbol declared total; the
+  // attribute total{}() alone is not read):
+  //   one value stated: exactly one value, which no sentence names (kk:t296-total-silent-hook;
+  //     kk:t473-mint-bytes-conversion (3), kk:t563-mint-sext (3)): the unnamed application, hUnnamed
+  //     (rule t296-undescribed-unnamed), one element, as section 11's unnamed values are;
+  //   none stated, the symbol a function: at most one value, and whether it has one is
+  //     kk:t468-rand-uuid-results's point, decided rest by the registry (parameter
+  //     random-and-uuid-results), which kk:t792-kreflection-sort-getsymbol and
+  //     kk:t793-string-category-results take at their hooks: the application stays a residual of
+  //     unknown definedness (hRest, as [t712-chrchar-surrogate-rest]; rules t792-kreflection-rest,
+  //     t793-string-category-rest, and t468-undescribed-rest at MINT.sext and MINT.bytes2MInt declared
+  //     without a one-value fact in an object text, t405 (14)'s last case).
+  // The value is the same at every argument, so the arguments are not read as literals: each must be
+  // one element (valuesIn, as keqArgs reads ==K's operands), else valuesIn's answer stops the run
+  // (hargsStop). An argument with no value leaves none (hookApp at argNone), and a sentence of the
+  // text that applies the symbol is eqTicket's (hookBy), as at every H1 hook.
+  //   Which hooks K's text describes nowhere is a fact of the catalogue, not of kore.k's own rules:
+  // undClass is its explicit set, copied from t405 reason (14)'s list: the [rules] hooks of
+  // kk:t792-kreflection-sort-getsymbol and kk:t793-string-category-results, MINT.sext
+  // (kk:t563-mint-sext (3)) and MINT.bytes2MInt (kk:t473-mint-bytes-conversion (3); not that entry's
+  // MINT.MInt2bytes, whose format clause describes it at width 256). No check yet compares this set
+  // with the catalogue's. A hook K's text describes and kore.k does not read keeps its ticket (the
+  // gate's KK-WAVE0-S2-HOOK; control c994), and so does a hook string that names no hook of K's
+  // library, t405 (14)'s other case: kore.k holds no list of the library's hooks to tell it by
+  // (KK-HOOK-UNDESCRIBED, native/TICKETS.toml). A declaration with sort parameters (the library's own
+  // {Width} declarations of signExtendMInt and Bytes2MInt) stays the gate's ticketParam (undDecl), and
+  // one without function{}() keeps the gate's ticket: t468's point is of a function (undSym).
+  syntax UndClass ::= "undKrefl" [symbol(undKrefl)]   // kk:t792-kreflection-sort-getsymbol's hooks
+                    | "undStrCat" [symbol(undStrCat)] // kk:t793-string-category-results's hooks
+                    | "undMInt"   [symbol(undMInt)]   // MINT.sext and MINT.bytes2MInt (t563 (3), t473 (3))
+                    | "undNone"   [symbol(undNone)]   // no hook of the set
+  syntax UndClass ::= undClass(String) [function, total, symbol(undClass)]
+  rule undClass("KREFLECTION.sort")      => undKrefl
+  rule undClass("KREFLECTION.getKLabel") => undKrefl
+  rule undClass("STRING.category")       => undStrCat
+  rule undClass("STRING.directionality") => undStrCat
+  rule undClass("MINT.sext")             => undMInt
+  rule undClass("MINT.bytes2MInt")       => undMInt
+  rule undClass(_) => undNone [owise]
+  syntax Bool ::= undescribedHook(String)        [function, total, symbol(undescribedHook)]
+                | undSym(Map, Map, KoreSymbolId) [function, total, symbol(undSym)]
+                | undDecl(SymDecl)               [function, total, symbol(undDecl)]
+  rule undescribedHook(H) => undClass(H) =/=K undNone
+  rule undSym(Sy, At, F:KoreSymbolId)
+    => undescribedHook(hookOf(At, F)) andBool undDecl({Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
+    requires F in_keys(Sy)
+  rule undSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule undDecl(sym(.KoreSortVars, _, _, _)) => true
+  rule undDecl(_) => false [owise]
+  syntax HArgs ::= "hargsUndescribed" [symbol(hargsUndescribed)]   // an undescribed hook's arguments, each one element
+                 | "hargsUndOne"      [symbol(hargsUndOne)]        // those, and the symbol's one value stated
+                 | "hargsUndRest"     [symbol(hargsUndRest)]       // those, and no one value stated
+                 | undArgs(Why)       [function, total, symbol(undArgs)]
+  rule undArgs(noWhy) => hargsUndescribed
+  rule undArgs(why(A:Answer)) => hargsStop(A)
+  rule unnTotal(true, hargsUndescribed) => hargsUndOne
+  rule unnTotal(false, hargsUndescribed) => hargsUndRest
+  rule hookBy(true, H, R:KoreSort, hargsUndOne) => encodeH(R, undOne(undClass(H)))
+  rule hookBy(true, H, R:KoreSort, hargsUndRest) => encodeH(R, undRest(undClass(H)))
+  rule hookUnnamedBy(H, hargsUndOne) => undOne(undClass(H)) ==K hUnnamed   // its head's one value (section 12)
+  syntax HVal ::= undOne(UndClass)  [function, total, symbol(undOne)]
+                | undRest(UndClass) [function, total, symbol(undRest)]
+  rule [t296-undescribed-unnamed]: undOne(_) => hUnnamed
+  rule [t792-kreflection-rest]: undRest(undKrefl) => hRest
+  rule [t793-string-category-rest]: undRest(undStrCat) => hRest
+  rule [t468-undescribed-rest]: undRest(undMInt) => hRest
+  rule undRest(undNone) => hNone   // no hook of the set: hookArgs gives hargsUndescribed at none
 
   // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
   syntax Gate ::= dvLhsGate(Bool) [function, total, symbol(dvLhsGate)]

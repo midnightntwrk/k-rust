@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c994-kdundesc-described-unread-ticket (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C994-KDUNDESC-DESCRIBED-UNREAD-TICKET"
+argument = '''
+The text: c990-kdundesc-t792-sort-rest's, with pk declared with hook{}("KREFLECTION.printKORE") at
+(K) : T, function{}() and no total{}(), in place of srt, and the rewrite axiom go => c(pk(a)). No name
+is read.
+What pk is. K's text describes KREFLECTION.printKORE: #unparseKORE "Takes a K term and converts it to a
+string" (domains.md:2373; kk:t741-kreflection-unparsekore). So it is no hook K's text describes nowhere,
+and kk:t405-hook-attribute reason (14) does not reach it: kore.k's set of such hooks (kore.k section 11,
+HOOK-UNDESCRIBED, undClass) holds no row for it, and it is not read as one. Its results are t741's
+point, which kore.k does not read: no row of the hook table reads printKORE.
+The end: unsupported("KK-WAVE0-S2-HOOK"), the interim answer of a hooked symbol whose hook kore.k does
+not read (native/HOOK-PLAN.md section 1, rule 1), as before KKUNDESC. t741's point is decided rest by
+t468's registry row, whose [default] names printKORE a member, and kore.k does not read it yet: the
+ticket stands until it does.
+What this control tells. A reading of "undescribed" as any hook kore.k does not read would give pk(a)
+rest here and end {c(pk(a))}: a gap of kore.k's masked as a decided answer.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-HOOK"
