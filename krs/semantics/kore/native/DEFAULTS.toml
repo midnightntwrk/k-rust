@@ -462,7 +462,8 @@ reading = "kk:t143-float-special-operands/zero-divisor#rest"
 labels = ["KORE-NATIVE.t143-zero-divisor-rest"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithZero): an exact zero result but binary64's 0.0 -Float 0.0 is one
-# datum of value 0, none named, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED). Alternatives:
+# datum of value 0, none named: the unnamed application (hUnnamed; KDONEVAL), whose one value
+# headValueWhy reads from that answer (kore.k section 12, "the decided row's one value"). Alternatives:
 # signed-limits, t143-zero-result-sign-signed-limits-taken; nan-and-negative-zero,
 # t143-zero-result-sign-nan-and-negative-zero-taken; both killed by
 # native/controls/c508-floatslice-t143-zero-result-sign.
