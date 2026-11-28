@@ -1,0 +1,90 @@
+id = "t721-bytes2int-nonempty"
+kind = "text"
+family = "strings"
+subject = "The value of Bytes2Int(B, E, S) at a Bytes B of at least one byte, for each of LE and BE and each of Signed and Unsigned: the byte order, the sign of a top bit set, a leading zero byte, one byte, and nine bytes, beyond 64 bits. Bytes2Int at .Bytes is kk:t445-bytes2int-empty's point and at an Endianness or Signedness a text adds kk:t357-endianness-extended's and kk:t495-bytes-foreign-enum-value's; neither is ruled here."
+rests_on = ["kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2082 (K 7.1.337)", quote = "syntax Int ::= Bytes2Int(Bytes, Endianness, Signedness) [function, total, hook(BYTES.bytes2int)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["BYTES.bytes2int"]
+statement = "Let B be a Bytes of n >= 1 bytes. With LE the byte at index i of B has weight 256^i, and with BE weight 256^(n-1-i). Bytes2Int(B, E, Unsigned) is the sum of each byte's value times its weight, an integer from 0 to 2^(8n) - 1. Bytes2Int(B, E, Signed) is the same sum where the most significant byte (the last with LE, the first with BE) is below 128, and that sum less 2^(8n) where it is 128 or more: an integer from -2^(8n-1) to 2^(8n-1) - 1. Int has no bound, so no length of B is set apart. Bytes2Int(.Bytes, E, S) and an Endianness or Signedness other than LE, BE, Signed and Unsigned are not ruled here. <01 02> names the Bytes of the bytes 0x01 and 0x02, in that order; no Bytes literal is written."
+points = [
+  { at = "Bytes2Int(<01 02>, BE, Unsigned), Bytes2Int(<01 02>, LE, Unsigned)", value = "258, 513" },
+  { at = "Bytes2Int(<80 00>, BE, Signed), Bytes2Int(<80 00>, LE, Signed), Bytes2Int(<00 80>, BE, Signed)", value = "-32768, 128, 128" },
+  { at = "Bytes2Int(<FF>, BE, Unsigned), Bytes2Int(<FF>, BE, Signed), Bytes2Int(<FF>, LE, Signed)", value = "255, -1, -1" },
+  { at = "Bytes2Int(<80>, LE, Unsigned), Bytes2Int(<80>, LE, Signed)", value = "128, -128" },
+  { at = "Bytes2Int(<00 01>, BE, Unsigned), Bytes2Int(<00 FF>, BE, Signed), Bytes2Int(<FF FF>, BE, Signed)", value = "1, 255, -1" },
+  { at = "Bytes2Int(<01 00 00 00 00 00 00 00 00>, BE, Unsigned), Bytes2Int(<80 00 00 00 00 00 00 00 00>, BE, Signed), Bytes2Int(<FF FF FF FF FF FF FF FF FF>, LE, Signed)", value = "18446744073709551616, -2361183241434822606848, -1" },
+]
+reason = """
+A bare line number is a line of domains.md. <01 02> names the Bytes of those bytes, written in hexadecimal, in order from index 0; no Bytes literal is written, K's text stating no value of one (kk:t405-hook-attribute (12), as kk:t539-bytes-encode-decode-wellformed writes its byte sequences).
+(1) What is stated of the symbol. Bytes2Int is declared function and total with the hook BYTES.bytes2int (2082): it has a value at every argument (user_manual.md:546-548), and that value is an integer, Int being the integers with no bound on their size (kk:t405-hook-attribute D; 1196-1197). The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). A Bytes is a finite sequence of bytes, each an integer from 0 to 255 (kk:t405-hook-attribute D and (12); 1987-1988, 2103-2104), its positions the indices from 0, the valid ones those not less than zero and less than its length (2104-2105).
+(2) The operation's sentences. "You can convert from a `Bytes` to an `Int`. In order to do this, the endianness and signedness of the `Bytes` must be provided. The resulting integer is created by means of interpreting the `Bytes` as either a twos-complement representation, or an unsigned representation, of an integer, in the specified byte order" (2059-2063). The byte order is little endian, "least significant byte first", or big endian, "most significant byte first" (2038-2040), the constructors LE and BE (2043-2044); a byte array is treated as signed or unsigned (2049-2050), the constructors Signed and Unsigned (2053-2054). The unsigned representation is Unsigned's, by its name, and the twos-complement representation is the other, Signed's: the two either-or sentences pair one representation with each signedness, and a two's-complement representation is the one of the two that represents negative integers.
+(3) The weights. The endianness sentence gives the bytes of a Bytes a significance: one byte is the least significant, one the most, and the order in which they come runs from one to the other. That is the order of the digits of a positional representation, whose digits differ only in their place. With LE the first byte, at index 0, is the least significant, and each next byte the next more significant; with BE the first is the most significant. A byte's value is one of the 256 integers 0 to 255, eight bits, so a representation whose digits are bytes is in base 256, the base of 256 digit values, each place worth 256 times the one below it: the byte at index i of a Bytes of n bytes has weight 256^i with LE and 256^(n-1-i) with BE.
+(4) Unsigned. The unsigned representation of an integer by the n >= 1 bytes so weighted is the one in which the integer is the sum of each byte's value times its weight. Each of the 256^n arrays of n bytes gives one integer from 0 to 2^(8n) - 1 and each such integer has one array, so the sentence names one integer at each B: Bytes2Int(<01 02>, BE, Unsigned) = 1 * 256 + 2 = 258 and Bytes2Int(<01 02>, LE, Unsigned) = 1 + 2 * 256 = 513. A zero byte in the most significant place adds 0: Bytes2Int(<00 01>, BE, Unsigned) = 1.
+(5) Signed. A two's-complement representation of n bytes is one of width 8n bits, whose top bit, the high bit of the most significant byte, carries the weight -2^(8n-1) in place of 2^(8n-1). So the integer is the unsigned sum of (4) where the most significant byte is below 128, its top bit 0, and that sum less 2^(8n) where it is 128 or more; each of the 256^n arrays gives one integer from -2^(8n-1) to 2^(8n-1) - 1, and each such integer has one array. The most significant byte is the last with LE and the first with BE ((3)), so the byte order decides the sign as well as the magnitude: Bytes2Int(<80 00>, BE, Signed) = 32768 - 65536 = -32768, while with LE the byte 0x80 is the least significant, the top byte 0x00, and Bytes2Int(<80 00>, LE, Signed) = 128, as is Bytes2Int(<00 80>, BE, Signed). At one byte the two orders are one order: Bytes2Int(<FF>, BE, Signed) = Bytes2Int(<FF>, LE, Signed) = 255 - 256 = -1, Bytes2Int(<FF>, BE, Unsigned) = 255, Bytes2Int(<80>, LE, Unsigned) = 128 and Bytes2Int(<80>, LE, Signed) = -128. A most significant byte 0x00 keeps a value its own: Bytes2Int(<00 FF>, BE, Signed) = 255; and 0xFF bytes above a set top bit change nothing: Bytes2Int(<FF FF>, BE, Signed) = 65535 - 65536 = -1.
+(6) No length set apart. The sentences speak of every Bytes of at least one byte, and Int has no bound ((1)), so the value at nine bytes is (4)'s and (5)'s like any other: Bytes2Int(<01 00 00 00 00 00 00 00 00>, BE, Unsigned) = 256^8 = 18446744073709551616, 2 to the 64; Bytes2Int(<80 00 00 00 00 00 00 00 00>, BE, Signed) = 2^71 - 2^72 = -2361183241434822606848; Bytes2Int(<FF FF FF FF FF FF FF FF FF>, LE, Signed) = (2^72 - 1) - 2^72 = -1.
+(7) Agreement, not grounds. kk:t445-bytes2int-empty (2) gives two accounts of each representation that part only at length zero: at n >= 1 the unsigned representation is the base-256 sum, and of the two's-complement one, the range -2^(8n-1) to 2^(8n-1) - 1 of n bytes and the account by which the value is the unsigned one less 2^(8n) where the top bit is set name the same integers, each array to one, as (5) states. The round-trip sentence of the second variant of Int2Bytes (2074-2077) and the library's equations on it (2250-2259) are of that production, not of Bytes2Int's (kk:t445-bytes2int-empty (4)); the values they give agree with these, Int2Bytes(256, BE, Unsigned) being <01 00> and Int2Bytes(-128, BE, Signed) <80> at kk:t444-int2bytes-nolen-unsigned-negative (3), which convert back to 256 and -128 here. They choose nothing here.
+(8) Not ruled here. Bytes2Int(.Bytes, E, S): an array of no byte has no least and no most significant byte, so (3)'s weights and (5)'s top bit have nothing to stand on, and whether the representation sentence reaches it is kk:t445-bytes2int-empty's open point. Bytes2Int at an Endianness or Signedness a text adds, which no sentence of BYTES names, is kk:t357-endianness-extended's and kk:t495-bytes-foreign-enum-value's. At the four pairs of BYTES' own constructors every Bytes of at least one byte has its value in (4) and (5).
+(9) The step most open to reversal is (3) and (4): reading "an unsigned representation" in the specified byte order as the base-256 positional sum, which kk:t445-bytes2int-empty (2) calls a reader's account and not the sentence's words. Here it rests on the endianness sentence, whose "least significant byte" and "most significant byte" give the bytes places of increasing significance, and on a byte's 256 values, which fix the base. If "significant" is held to order the bytes without weighing them, the sentences name no integer at any Bytes, and every point here is unsettled between the base-256 sum and rest.
+Read: domains.md 2028-2085 and 2245-2260."""
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2082 (K 7.1.337)"
+quote = "syntax Int ::= Bytes2Int(Bytes, Endianness, Signedness) [function, total, hook(BYTES.bytes2int)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2059-2063 (K 7.1.337)"
+quote = "You can convert from a `Bytes` to an `Int`. In order to do this, the endianness and signedness of the `Bytes` must be provided. The resulting integer is created by means of interpreting the `Bytes` as either a twos-complement representation, or an unsigned representation, of an integer, in the specified byte order."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2038-2040 (K 7.1.337)"
+quote = "When converting to/from an integer, byte arrays can be treated as either little endian (ie, least significant byte first) or big endian (ie, most significant byte first)."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2043-2044 (K 7.1.337)"
+quote = '''syntax Endianness ::= "LE" [symbol(littleEndianBytes)] | "BE" [symbol(bigEndianBytes)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2049-2050 (K 7.1.337)"
+quote = "When converting to/from an integer, byte arrays can be treated as either signed or unsigned."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2053-2054 (K 7.1.337)"
+quote = '''syntax Signedness ::= "Signed" [symbol(signedBytes)] | "Unsigned" [symbol(unsignedBytes)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2103-2105 (K 7.1.337)"
+quote = "The result is `#False` if `value` is not in the range [0..255] or if `index` is not a valid index (ie, less than zero or greater than or equal to the length of the `Bytes` term)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1196-1197 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of arbitrary-precision integer arithmetic in K."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2030 (K 7.1.337)"
+quote = "The byte array of length zero is represented by `.Bytes`."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2074-2077 (K 7.1.337)"
+quote = "In the second variant, both endianness and signedness are specified, and the resulting `Bytes` object will be the smallest number of bytes necessary for the resulting `Bytes` object to be convertible back to the original integer via `Bytes2Int`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-548 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments."
