@@ -1,0 +1,140 @@
+id = "t710-ctor-terms-finite"
+kind = "text"
+family = "sorts"
+subject = "A sort T with the two constructor productions z and s(T), whose kompiled text writes their functional, no-confusion and no-junk sentences: whether those sentences, or the statement that z and s are constructors for T in matching logic's sense, state that every element of T is built by finitely many applications of its constructors, so that no element e of T is s(e) and an equation X = s(X) has no solution."
+rests_on = ["kk:t396-ctor-attribute-alone"]
+
+[text]
+files = ["t710-ctor-terms-finite.k"]
+kompile = "accepts"
+
+[ruling]
+status = "unsettled"
+reason = '''
+(1) The point. A family of constructors is the constructors of one sort s, with those of the sorts their arguments range over that have constructors. Its terms are finite where every element of each of those sorts is the value of a finite term built from the family's constructors, whose leaves are elements of the argument sorts outside the family. Finiteness with no confusion gives acyclicity: no element is a proper subterm of itself, so an equation X = c(..., X, ...) at a constructor c of the family has no solution. Acyclicity is weaker than finiteness. Neither follows from no confusion alone, as (3) shows.
+(2) What matching logic's text states of constructors. Matching logic gives constructors two characterizing properties: "no junk" (i.e., all elements are built with constructors) and "no confusion" (i.e., all elements are built in a unique way using constructors), "which can both be defined axiomatically in matching logic" (introduction-to-matching-logic.tex:991-994). To state that symbols are constructors for a sort s (:995-998), the text requires that A contain or entail three patterns. The first is no junk, the disjunction over the constructors of the existential closure of c_i(x_i^1, ..., x_i^{m_i}). "This states that any element of sort s is in the image of at least one of the constructors" (:1002-1009). The other two are no confusion, between different constructors and of a constructor with itself (:1011-1024). "The usual way to define a set of constructors is to have A include all the patterns above" (:1029-1032). None of the three is a fixed-point pattern. The text introduces fixed points later, as a binder of an embedded calculus (:1404-1456). It says there that X cannot in general be made the least fixed point, because many fixed points, the least among them, may be unreachable with patterns (:1436-1439). Fixed points do not enter its account of constructors. So the words bear on finiteness at two places. One is the gloss "built with constructors" (:991-994). The other is the patterns that define it, with what the text says each states (:1002-1032).
+(3) What the patterns state. A model satisfies a pattern where it denotes the whole carrier at every valuation (:767-768), and a functional equation makes a symbol give precisely one element (:960-964). Take for s the sort T with the constructors z and s, and interpret T as the natural numbers with one more element e, z as 0, s(n) as n + 1, and s(e) as e. Each pattern holds:
+  - no junk: 0 is z, n + 1 is s(n), and e is s(e), so every element is in the image of a constructor;
+  - no confusion of z and s: 0 is no n + 1 and is not e;
+  - no confusion of s with itself: s(x) and s(y) share an element only where x and y are one element, and then s(x and y) is that element's image;
+  - functionality of z and s: each gives one element.
+  So the three patterns, with functionality, hold in a model where e is s(e). There X = s(X) is satisfied at X = e. The same holds with an infinite chain e0 = s(e1), e1 = s(e2), and so on in place of e: an element that is no finite term and no cycle. In matching logic's semantics the patterns state neither finiteness nor acyclicity.
+(4) The two senses of the gloss. "All elements are built with constructors" (:991-993) carries two senses.
+  - One-step: every element is the result of some constructor applied to elements of its argument sorts. That is the sense in which the text says the no-junk pattern states it, "in the image of at least one of the constructors" (:1008-1009). In this sense, the patterns are what it is for symbols to be constructors: the text requires them (:1003, :1012, :1017-1018) and names them the usual definition (:1031-1032). Its claim that both properties "can both be defined axiomatically" (:993-994) holds then, and (3) shows that being constructors states no finiteness.
+  - Generated: every element is built, that is, obtained from constructors by finitely many applications. "Built" names a construction from parts, and an element that is s of itself is built by no such construction. In this sense the property says more than the patterns. They are what A must "contain, or entail" (:1003), a requirement the text places on A, and (3)'s model satisfies them without the property. So this sense makes :993-994's "can both be defined axiomatically" hold only of a definition that is not the three patterns. The text writes none such; a fixed-point pattern of KORE (kore-syntax.md:199-200) could state it.
+  Neither sense is ruled out by the other sentences read. The second sense is read from the gloss's word "built", not from the text's silence. The first is read from the pattern and what :1008-1009 says it states.
+(5) Where the point bears. It bears where something states that symbols are constructors for a sort in matching logic's sense. In the catalogue that is kk:t396-ctor-attribute-alone's reading constructors-for-sort, which gives the attribute constructor{}() the constructors property for the symbols of the sort that carry it. Under its other two readings the attribute states no no junk (kk:t396-ctor-attribute-alone (4)), so none of finiteness. A written sentence states what its pattern states (kk:t396-ctor-attribute-alone (3)), and a no-junk sentence of the form of :1004-1007 states (3)'s one-step property under either sense of the gloss ([ruling.kore]).
+(6) K's own text. kk:t396-ctor-attribute-alone (4) finds that no sentence of K's text states the no junk of the attribute; in particular no sentence of K's text read there states finiteness of a sort's elements. Further sentences checked (2026-11-28), none of which states that a sort's elements are finite terms. The tutorial's term "automatically converted into an AST (abstract syntax tree)" (03_parsing/README.md:96-99) and the manual's AST transformation tool (user_manual.md:69) speak of how a parsed program is represented, not of the elements of a sort in a model. For the sort K, whether every element is a finite sequence is kk:t104-kseq-attributes's point, its (c); this entry does not decide it.
+(7) Reach. The readings speak of the constructors of a family and of nothing else. An injection carries sortInjection, not constructor (kk:t396-ctor-attribute-alone (6)). So an equation X = c(inj(X)), whose cycle passes through an injection, is outside the point under both readings. It needs a ruling on what sortInjection and the subsort sentences state, which this entry does not give.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:991-994 (K 7.1.337)"
+quote = '''The main characterizing properties of constructors are ``no junk'' (i.e., all elements are built with constructors) and ``no confusion'' (i.e., all elements are built in a unique way using constructors), which can both be defined axiomatically in matching logic.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:995-998 (K 7.1.337)"
+quote = '''Specifically, let us fix a sort $s$ and suppose that we want to state that the finite set of symbols $\{c_i \in \Sigma_{s_i^1...s_i^{m_i},s} \ \mid \ 1 \leq i \leq n\}$ are constructors for $s$.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1002-1009 (K 7.1.337)"
+quote = '''\item[No junk:] We require that $A$ contain, or entail, the following pattern $$ \bigvee_{i=1}^n \exists x_i^1:s_i^1\dots\exists x_i^{m_i}:s_i^{m_i}\ .\ c_i(x_i^1,\dots,x_i^{m_i}) $$ This states that any element of sort $s$ is in the image of at least one of the constructors.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1011-1024 (K 7.1.337)"
+quote = '''\item[No confusion, different constructors:] For any $1 \leq i \neq j \leq n$, $A$ contains or entails $$ \neg(c_i(x_i^1,\dots,x_i^{m_i}) \wedge c_j(x_j^1,\dots,x_j^{m_j})) $$ This states that no element is in the image of two different constructors. \item[No confusion, same constructor:] For any $1\leq i\leq n$, $A$ contains or entails $$ c_i(x_i^1,\dots,x_i^{m_i}) \wedge c_i(y_i^1,\dots,y_i^{m_i}) \ra c_i(x_i^1 \wedge y_i^1,\dots,x_i^{m_i}\wedge y_i^{m_i}) $$ This states that each element is constructed in a unique way.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1029-1032 (K 7.1.337)"
+quote = '''Additionally, if each $c_i$ is total-function-like, then we call them \textbf{total-function-like constructors}. The usual way to define a set of constructors is to have $A$ include all the patterns above.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:767-768 (K 7.1.337)"
+quote = 'Model $M$ \emph{satisfies} $\varphi_s$, written ${M}\models \varphi_s$, iff $\overline{\rho}(\varphi_s) = M_s$ for all $\rho:\Var\rightarrow M$.'
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:960-964 (K 7.1.337)"
+quote = '''For example, if $f$ is a unary symbol, then the pattern equation ``$\forall x\,.\,\exists y\,.\,f(x) = y$'' (the convention for free variables allows us to drop the universal quantifier) states that in any model $M$, the set $f_M(a)$ contains precisely one element for any $a\in M$; i.e. $f$ is a total function.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:1436-1439 (K 7.1.337)"
+quote = '''We want, however, $X$ to be the \emph{least} fixed-point of $e_M$. This is not possible in general, because $M$ and $\rho$ are arbitrary and many of the fixed-points of $e_M$, including the least fixed-point, may very well be unreachable with patterns.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:198-200 (K 7.1.337)"
+quote = '''// Fixpoints | "\mu" "{" "}" "(" <set-variable> "," <pattern> ")" | "\nu" "{" "}" "(" <set-variable> "," <pattern> ")"'''
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/03_parsing/README.md:96-99 (K 7.1.337)"
+quote = '''`krun` parses and interprets terms according to the grammar you define. Under the hood, the term is automatically converted into an AST (abstract syntax tree), and then the function `colorOf` is evaluated using the function rules provided in the definition.'''
+
+[ruling.kore]
+statement = '''(1) The written text declares z and s with constructor{}(), functional{}() and injective{}() (kore.txt:8, 10). It writes their functional sentences (kore.txt:16, 22), their no confusion with each other and of s with itself (kore.txt:18, 20), and T's no junk, an \or of s's and z's images (kore.txt:26). Every one is a pattern with no \mu or \nu, which KORE's grammar has (kore-syntax.md:198-200). The other sentences that name SortT state no law of z and s. They are T's subsort into KItem (kore.txt:12), KItem's no junk, of which inj{SortT{}, SortKItem{}} is one disjunct (kore.txt:24), and the equations of isT and project:T (kore.txt:27-98), which speak of T's elements through a variable of T. None of them names z or s.
+(2) The five sentences of (1) on z and s hold at reason (3)'s interpretation, where T has an element e that is s(e), and at its infinite chain. So no written sentence of the text states that T's elements are finite or acyclic, under either reading of this entry: a sentence states what its pattern states (kk:t396-ctor-attribute-alone (3)), and these patterns are of the form of introduction-to-matching-logic.tex:1004-1007 and :1011-1024, which state the one-step property under either sense of the gloss (reason (4)).
+(3) The theory states finiteness at z and s only where a reading gives the attribute constructor{}() matching logic's constructors property in the generated sense. That is kk:t396-ctor-attribute-alone's constructors-for-sort together with kk:t710-ctor-terms-finite's generated. Under it, every element of T is a finite term of z and s, which is the numerals, and X = s(X) has no solution in T. Under one-step, or under kk:t396-ctor-attribute-alone's stated-laws-only or no-confusion, the theory holds no sentence that tells e from a numeral by z and s. So both entries' readings part what the written text means: the open set.
+(4) The same holds at every symbol that carries constructor{}(), kseq and dotk among them. At those two, kk:t104-kseq-attributes's (c) states finiteness of K's sequences at the K level; this entry does not decide it.'''
+open = ["kk:t710-ctor-terms-finite", "kk:t396-ctor-attribute-alone"]
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:26"
+quote = '''axiom{} \or{SortT{}} (\exists{SortT{}} (X0:SortT{}, Lbls{}(X0:SortT{})), Lblz{}(), \bottom{SortT{}}()) [constructor{}()] // no junk'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:18"
+quote = '''axiom{}\implies{SortT{}} (\and{SortT{}} (Lbls{}(X0:SortT{}), Lbls{}(Y0:SortT{})), Lbls{}(\and{SortT{}} (X0:SortT{}, Y0:SortT{}))) [constructor{}()] // no confusion same constructor'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:20"
+quote = '''axiom{}\not{SortT{}} (\and{SortT{}} (Lbls{}(X0:SortT{}), Lblz{}())) [constructor{}()] // no confusion different constructors'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:16"
+quote = '''axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lbls{}(K0:SortT{}))) [functional{}()] // functional'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:8"
+quote = '''symbol Lbls{}(SortT{}) : SortT{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("s")]'''
+
+[[reading]]
+name = "one-step"
+statement = "Being constructors for a sort in matching logic's sense is the three patterns of introduction-to-matching-logic.tex:1002-1024: no junk states that every element of the sort is in the image of a constructor (:1008-1009), and the patterns are what it is for symbols to be constructors (:1031-1032). The property states neither that the family's terms are finite nor that they are acyclic."
+answer = "T may hold an element e that is s(e), or an infinite chain of s, beside the numerals z, s(z), ...; X = s(X) may have a solution in T, and an equation X = c(..., X, ...) at a constructor is not refuted by being constructors."
+consequence = "A refutation of X = c(..., X, ...) at a free constructor (an occurs check) is not sound from the constructors property; under kk:t396-ctor-attribute-alone's constructors-for-sort a ground run still answers for the elements that are ground terms, not for every element of the sort."
+value = "not-a-value"
+
+[[reading]]
+name = "generated"
+statement = "The gloss of no junk, all elements built with constructors (introduction-to-matching-logic.tex:991-993), in its sense of a finite construction: being constructors for a sort states that every element of each sort of the family is the value of a finite term of the family's constructors, the patterns of :1002-1024 being what A must contain or entail and not the whole property. With no confusion, no element is a proper subterm of itself."
+answer = "Where the constructors property holds of z and s (kk:t396-ctor-attribute-alone's constructors-for-sort), T is the numerals z, s(z), s(s(z)), ...; no element is s(e) of itself, and X = s(X) has no solution."
+consequence = "An equation X = c(..., X, ...) at a constructor c of the family has no solution, and refuting it by an occurs check is sound. Through an injection the cycle is outside this point."
+value = "not-a-value"
+
+[[observe]]
+file = "kore.txt"
+contains = "axiom{} \\or{SortT{}} (\\exists{SortT{}} (X0:SortT{}, Lbls{}(X0:SortT{})), Lblz{}(), \\bottom{SortT{}}()) [constructor{}()] // no junk"
+
+[[note]]
+implementation = "haskell"
+text = "The backend's design document on unification, titled old (haskell-backend/docs/2018-11-12-Unification.md:38-39), states the assumption \"We will assume that infinite constructor-based recursion can't exist, e.g. `[x = C(x)]` is bottom.\" That is the consequence of generated, assumed by one implementation's design; it is no source of this ruling and not a measurement. Whether the current unifier refutes x = C(x) at a constructor was not run here."
+
+[[note]]
+implementation = "krust"
+text = "krust refutes X = c(...X...) at a free constructor, and also through injections (relayed by e1's root-clash lane, 2026-11-28). At a constructor of the family that is generated's consequence; under one-step it is unsound, since reason (3)'s model satisfies X = s(X) at e. The half through injections is outside this entry's point (reason (7))."
+
+[[note]]
+implementation = "kcore"
+text = "The registry's reason for constructor-attribute-meaning (kcore/open-points.toml, the row of kk:t396-ctor-attribute-alone) says that no confusion and no junk make the ground constructor terms the model at that sort up to isomorphism. That holds under generated only: under one-step, reason (3)'s model satisfies no confusion and no junk and is not the ground terms. Its lean field says one-step no junk. The row of kk:t104-kseq-attributes takes (c), finiteness of K's sequences, under its default free-sequences."
