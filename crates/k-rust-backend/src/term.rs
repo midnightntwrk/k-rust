@@ -99,6 +99,9 @@ use crate::smt::SmtType;
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod chunked;
 pub(crate) mod domain;
+// Consumed by the term layer and the Float representation once their lanes land.
+#[allow(dead_code)]
+pub(crate) mod float_class;
 pub mod head;
 pub mod items;
 pub mod names;
