@@ -90,25 +90,34 @@ fn a_stuck_partial_side_is_marked_partial() {
 }
 
 /// V7: `f(V) = g(V)` beside `f(V) = h(V)`, with `g` and `h` partial and equation-free but for
-/// one agreeing equation each at `listVal(_)`, stays undecided: both reducts are undefined at
-/// `f(one)`. Reading a stuck partial application as a value, `stuck_partial_is_value` labels the
-/// pair genuine there, which this test sees.
+/// one agreeing equation each at `two`, stays undecided: both reducts are undefined at `f(one)`.
+/// Reading a stuck partial application as a value, `stuck_partial_is_value` labels the pair
+/// genuine there, which this test sees.
+///
+/// `two` is a nullary constructor outside every overload family, so `g(one)` and `h(one)` are
+/// stuck by the freeness of constructors alone. Moved: the agreeing equations were at
+/// `listVal(_)`, a production of the meet-closed `listExp`/`listVal` family; telling `one` apart
+/// from `listVal(_)` is overload-equal's distinctness at uncovered arguments
+/// (overload-uncovered-arguments, kk:t407-overload-uncovered), a reading that work outside a run
+/// withholds since 9134f686f7. The search takes no reading, so it no longer read `g(one)` as
+/// stuck, and the switch had nothing to show.
 #[test]
 fn reading_a_stuck_partial_application_as_a_value_is_caught() {
     let definition = || {
         with_sentences(&format!(
             r#"
+    symbol two{{}}() : SortVal{{}} [constructor{{}}()]
     symbol g{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     symbol h{{}}(SortVal{{}}) : SortVal{{}} [function{{}}()]
     symbol f{{}}(SortVal{{}}) : SortVal{{}} [function{{}}(), total{{}}()]
     axiom{{R}} \implies{{R}}(
-        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, listVal{{}}(Vs:SortVals{{}})), \top{{R}}())),
+        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
         \equals{{SortVal{{}}, R}}(g{{}}(X0:SortVal{{}}), \and{{SortVal{{}}}}(one{{}}(), \top{{SortVal{{}}}}())))
-        [label{{}}("g-list")]
+        [label{{}}("g-two")]
     axiom{{R}} \implies{{R}}(
-        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, listVal{{}}(Vs:SortVals{{}})), \top{{R}}())),
+        \and{{R}}(\top{{R}}(), \and{{R}}(\in{{SortVal{{}}, R}}(X0:SortVal{{}}, two{{}}()), \top{{R}}())),
         \equals{{SortVal{{}}, R}}(h{{}}(X0:SortVal{{}}), \and{{SortVal{{}}}}(one{{}}(), \top{{SortVal{{}}}}())))
-        [label{{}}("h-list")]
+        [label{{}}("h-two")]
 {}{}"#,
             equation("f", "SortVal{}", "g{}(V:SortVal{})", "f-g"),
             equation("f", "SortVal{}", "h{}(V:SortVal{})", "f-h"),
