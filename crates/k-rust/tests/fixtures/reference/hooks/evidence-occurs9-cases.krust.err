@@ -1,0 +1,12 @@
+=== cycle: kprove (exit 1) ===
+error: one or more reachability claims were not proven
+=== requires: kprove (exit 1) ===
+error: one or more reachability claims were not proven
+=== control: kprove (exit 1) ===
+evidence-occurs9-cases-control.k:4:3: Warning[UnusedVariable]: Variable 'Y' defined but not used. Prefix variable name with underscore if this is intentional.
+error: one or more reachability claims were not proven
+=== enabled: kprove (exit 0) ===
+=== inhabited: kprove (exit 1) ===
+error: one or more reachability claims were not proven
+=== requires: kprove --allow-vacuous (exit 1) ===
+error: one or more reachability claims were not proven

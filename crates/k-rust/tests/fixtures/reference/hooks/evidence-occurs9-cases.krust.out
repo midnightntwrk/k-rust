@@ -1,0 +1,76 @@
+=== cycle: kprove (exit 1) ===
+claim #1: disproved (1 states, 0 unexplored)
+  stuck (certified) at depth 0
+    Lbl'-LT-'generatedTop'-GT-'{}(
+      Lbl'-LT-'k'-GT-'{}(
+        kseq{}(
+          inj{SortPgm{}, SortKItem{}}(
+            Lblcheck{}(VarY:SortT{}, Lbls{}(inj{SortT{}, SortU{}}(VarY:SortT{})))
+          ),
+          dotk{}()
+        )
+      ),
+      Lbl'-LT-'generatedCounter'-GT-'{}(Var'Unds'Gen0:SortInt{})
+    )
+=== requires: kprove (exit 1) ===
+claim #1: failed (1 states, 0 unexplored)
+  stuck at depth 0
+    \and{SortGeneratedTopCell{}}(
+      Lbl'-LT-'generatedTop'-GT-'{}(
+        Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblhold{}(VarY:SortT{})), dotk{}())),
+        Lbl'-LT-'generatedCounter'-GT-'{}(Var'Unds'Gen0:SortInt{})
+      ),
+      \equals{SortT{}, SortGeneratedTopCell{}}(
+        VarY:SortT{},
+        Lbls{}(inj{SortT{}, SortU{}}(VarY:SortT{}))
+      )
+    )
+=== control: kprove (exit 1) ===
+claim #1: failed (3 states, 0 unexplored)
+  stuck at depth 0
+    \and{SortGeneratedTopCell{}}(
+      Lbl'-LT-'generatedTop'-GT-'{}(
+        Lbl'-LT-'k'-GT-'{}(
+          kseq{}(
+            inj{SortPgm{}, SortKItem{}}(
+              Lblcheck{}(VarY:SortT{}, Lbls{}(inj{SortT{}, SortU{}}(Lblz{}())))
+            ),
+            dotk{}()
+          )
+        ),
+        Lbl'-LT-'generatedCounter'-GT-'{}(Var'Unds'Gen0:SortInt{})
+      ),
+      \not{SortGeneratedTopCell{}}(
+        \equals{SortT{}, SortGeneratedTopCell{}}(VarY:SortT{}, Lbls{}(inj{SortT{}, SortU{}}(Lblz{}())))
+      )
+    )
+=== enabled: kprove (exit 0) ===
+claim #1: proven (2 states, 0 unexplored)
+=== inhabited: kprove (exit 1) ===
+claim #1: failed (1 states, 0 unexplored)
+  stuck at depth 0
+    \and{SortGeneratedTopCell{}}(
+      Lbl'-LT-'generatedTop'-GT-'{}(
+        Lbl'-LT-'k'-GT-'{}(
+          kseq{}(
+            inj{SortPgm{}, SortKItem{}}(Lblhold{}(Lbls{}(inj{SortT{}, SortU{}}(Lblz{}())))),
+            dotk{}()
+          )
+        ),
+        Lbl'-LT-'generatedCounter'-GT-'{}(Var'Unds'Gen0:SortInt{})
+      ),
+      \equals{SortT{}, SortGeneratedTopCell{}}(VarY:SortT{}, Lbls{}(inj{SortT{}, SortU{}}(Lblz{}())))
+    )
+=== requires: kprove --allow-vacuous (exit 1) ===
+claim #1: failed (1 states, 0 unexplored)
+  stuck at depth 0
+    \and{SortGeneratedTopCell{}}(
+      Lbl'-LT-'generatedTop'-GT-'{}(
+        Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortPgm{}, SortKItem{}}(Lblhold{}(VarY:SortT{})), dotk{}())),
+        Lbl'-LT-'generatedCounter'-GT-'{}(Var'Unds'Gen0:SortInt{})
+      ),
+      \equals{SortT{}, SortGeneratedTopCell{}}(
+        VarY:SortT{},
+        Lbls{}(inj{SortT{}, SortU{}}(VarY:SortT{}))
+      )
+    )

@@ -1,0 +1,47 @@
+id = "t691-assoc-chain"
+kind = "text"
+family = "validity"
+subject = "The patterns \\left-assoc{}(foo(P1, ..., Pn)) and \\right-assoc{}(foo(P1, ..., Pn)) of a KORE text: what chain of binary applications each stands for, and whether the application condition on the number of arguments is read of the inner application, which has more arguments than a binary symbol declares, or of the chain."
+
+[text]
+declaration = { source = "kore-syntax", locator = "haskell-backend/docs/kore-syntax.md:216-219 (K 7.1.337)", quote = 'The `left-assoc` (resp. `right-assoc`) construct allows a chain of applications of left associative (resp. right associative) binary symbols to be flattened. For example, `foo(foo(P1, P2), P3)` can be represented as `\left-assoc(foo(P1, P2, P3))`.' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text column is settled on what the two constructs stand for at a binary head with two or more arguments, and on how the validity conditions reach them; it records where it is silent (no readings are named at a silent point: no sentence of the text speaks to it).
+(1) What they stand for. The grammar lists \left-assoc and \right-assoc under the heading "Syntactic sugar" (kore-syntax.md:211-213): each is a notation for another pattern, not a pattern of its own. For a binary symbol foo and n >= 2:
+  (a) \left-assoc{}(foo(P1, ..., Pn)) stands for the chain nested on the left, foo(... foo(foo(P1, P2), P3) ..., Pn). The construct "allows a chain of applications" to be flattened, and the example says that foo(foo(P1, P2), P3) "can be represented as" \left-assoc(foo(P1, P2, P3)) (:216-219): the flat form and the chain are one pattern. A chain of more applications is flattened the same way, the sentence speaking of a chain and not of three operands only.
+  (b) \right-assoc{}(foo(P1, ..., Pn)) stands for the chain nested on the right, foo(P1, foo(P2, ... foo(Pn-1, Pn) ...)). The resp. clause states of right associative symbols what the sentence states of left associative ones; the example fixes the chain of a left associative symbol as the one whose applications nest in the first argument, so the chain of a right associative symbol is the one whose applications nest in the last. No sentence gives the chain another grouping.
+  (c) At n = 2 the chain is the one application foo(P1, P2), under both.
+  (d) The words "left associative" and "right associative" give a KORE symbol no property to test: kore-syntax.md declares no associativity of a symbol, and the example's foo is any binary symbol. So (a)-(c) hold at every binary head.
+(2) Validity and sort. The conditions on applications are read of the chain the notation stands for. Condition 1b says that the number and the sorts of an application's arguments agree with the declaration (:325-327). Read of the inner foo(P1, P2, P3) as written, it fails at every n >= 3, and the text's own example would be no valid pattern: the sentence saying that the chain "can be represented as" it would be false at its own example, and the construct would represent nothing but the application at n = 2. A sense under which the text's sentences contradict each other at the point they rule is not what the text states (kk:t522-float-root (2) decides a sense so). So 1b is of each application of the chain: each has two arguments, and the sorts must agree there. For \left-assoc{}(foo(P1, ..., Pn)) with foo declared foo(S1, S2) : S, n >= 3, that makes the first argument of every outer application, an inner chain of sort S, agree with S1, so S1 is S; for \right-assoc, S2 is S. The construct has no sort parameter, and its sort is the chain's, S.
+(3) What the text does not state.
+  (a) One argument or none: \left-assoc{}(foo(P1)) and \left-assoc{}(foo()), and the same for \right-assoc. No chain of binary applications has one operand or none, and no sentence says what either stands for, or that it is invalid.
+  (b) A head that is not binary: a symbol or alias declared with one, three or more arguments. The construct is stated of binary symbols, and no sentence says what it stands for at another head, or that such a pattern is invalid.'''
+reason = '''(1) The grammar's heading "Syntactic sugar" (kore-syntax.md:211) and the sentence with its example (:216-219) state that the construct is a notation for a chain of binary applications, and the example states the pattern it stands for at three operands, nested on the left. The resp. clause states the right construct of right associative symbols, and the example fixes which grouping a left associative chain has, so the right grouping is the mirror; no sentence of the text gives either another grouping.
+(2) The validity conditions on patterns are the whole of pattern validity (:323). Read of the notation's inner application as written, condition 1b (:325-327) would make the stated example invalid and the sentence false at its own example. kk:t522-float-root (2) rejects a sense under which two sentences of the text cannot both hold, and kk:t297-prose-against-sentence decides each conflict by what the text's sentences state read together; here the sugar heading and the representation sentence state that the construct stands for the chain, so 1b is read of the chain. The sort constraints of (2) follow from 1b at each application of the chain.
+(3) The step most open to reversal is (2): if 1b were held to be of the inner application as written, every \left-assoc or \right-assoc with three or more arguments would be invalid, against the sentence and its example.
+(4) What the text does not state, (3), is recorded with no reading: the sentence speaks of chains of binary applications, and no sentence speaks of a chain with one operand or none or of a head that is not binary.
+(5) What this settles for the catalogue's rows: g-pattern-left-assoc and g-pattern-right-assoc have a ruling on the chain at a binary head with two or more arguments and on its validity and sort, and unstated points at one argument or none and at a head that is not binary. A KORE text: the entry has no [ruling.kore]. Coverage: kore-syntax.md whole, kore-implicits.md whole (it gives no signature of either construct).'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:211-213 (K 7.1.337)"
+quote = '''// Syntactic sugar | "\left-assoc" "{" "}" "(" <application-pattern> ")" | "\right-assoc" "{" "}" "(" <application-pattern> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:216-219 (K 7.1.337)"
+quote = '''The `left-assoc` (resp. `right-assoc`) construct allows a chain of applications of left associative (resp. right associative) binary symbols to be flattened. For example, `foo(foo(P1, P2), P3)` can be represented as `\left-assoc(foo(P1, P2, P3))`.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:325-327 (K 7.1.337)"
+quote = "1. In any application pattern, a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration."
