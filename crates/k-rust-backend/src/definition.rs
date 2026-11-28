@@ -1441,8 +1441,11 @@ fn load_readings(
 ///   writes one for every K production it marks `functional`, so in a kompiled text this leaves
 ///   the prelude's symbols declared without it;
 /// - `constructor{}()` or `sortInjection{}()`: krust reads the one value of a constructed symbol
-///   from that role (`term::SymbolAttributes::exactly_one_value`, the reading `one-value` of
-///   `constructor-term-value-count`, and injections' embedding), not from `functional{}()`;
+///   from that role (`term::SymbolAttributes::exactly_one_value`, and injections' embedding),
+///   not from `functional{}()` alone; where no sentence states a constructor's one value, a
+///   step that uses its at most one value records `one-value` of
+///   `constructor-term-value-count`, and `functional-axiom` beside it where the constructor is
+///   declared `functional{}()` (`term::SymbolAttributes::one_value_rests_on_constructor_reading`);
 /// - `function{}()` beside `total{}()`, which states exactly one value by itself
 ///   (kk:t465-total-with-function, settled).
 fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
@@ -3993,12 +3996,17 @@ impl BackendDefinition {
         // Before any term is built from these symbols, as above: a symbol whose one value rests
         // on `functional{}()` alone states no one value in its attributes, and the step that
         // uses that one value asks kk:t397's reading where it does
-        // (`SymbolAttributes::one_value_rests_on_functional_axiom`).
+        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). A constructor declared
+        // `functional{}()` too gives a step that uses its at most one value both rows' readings
+        // to record (`SymbolAttributes::one_value_rests_on_constructor_reading`).
         for name in declared_with(KoreAttribute::Functional) {
-            if let Some(symbol) = symbols.get_mut(&name)
-                && functional_attribute_alone(symbol, totals.contains(&name))
-            {
-                Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+            if let Some(symbol) = symbols.get_mut(&name) {
+                if functional_attribute_alone(symbol, totals.contains(&name)) {
+                    Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+                }
+                if symbol.attributes.declares_constructor() {
+                    Arc::make_mut(symbol).attributes.functional_constructor = true;
+                }
             }
         }
         let load_readings = load_readings(&value_productions, &totals, &symbols);

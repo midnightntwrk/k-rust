@@ -1086,6 +1086,20 @@ fn apply_rule_phases(
             },
         )));
     }
+    // One that uses a variable bound to a term holding a constructor whose at most one value
+    // only kk:t400-ctor-functional's `one-value` gives more than once reads both copies as one
+    // element too: under `at-least-one` the copies may name different elements, and the result
+    // built would hold states no step reaches. Read here, where the step rests on it.
+    if let Some(symbol) = repeated_constructor_resting_on_one_value(context.rule, &substitution)
+        && !symbol.attributes.constructor_one_value_read()
+    {
+        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+            IndeterminateReason::OpenPoint {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            },
+        )));
+    }
     let (substitution, conditions) = configuration_bindings(
         context,
         substitution,
@@ -1142,6 +1156,23 @@ pub(crate) fn reads_hookless_literal(rule: &RewriteRule, substitution: &Substitu
             substitution
                 .get(variable)
                 .is_some_and(Term::holds_hookless_literal)
+        })
+}
+
+/// The first constructor whose at most one value rests on kk:t400-ctor-functional's `one-value`
+/// (`Term::constructor_resting_on_one_value`) in the binding of a variable the rule uses more
+/// than once outside its left side (`hookless::repeated_variables`).
+fn repeated_constructor_resting_on_one_value<'a>(
+    rule: &RewriteRule,
+    substitution: &'a Substitution,
+) -> Option<&'a Arc<crate::term::Symbol>> {
+    rule.computed_attributes
+        .hookless_repeated
+        .iter()
+        .find_map(|variable| {
+            substitution
+                .get(variable)
+                .and_then(Term::constructor_resting_on_one_value)
         })
 }
 

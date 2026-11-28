@@ -1014,3 +1014,132 @@ fn a_withholding_judgement_inside_a_strict_request_answers_as_the_request() {
         );
     }
 }
+
+/// `kk:t400-ctor-functional#one-value`, the default krust takes of a constructor term where no
+/// written sentence states its one value.
+const ONE_VALUE: ParameterReading = ParameterReading {
+    parameter: "constructor-term-value-count",
+    reading: "one-value",
+};
+
+/// A definition whose constructor `m` carries `m_attributes` beside `constructor{}()`, with
+/// `sentences` added: `same` rewrites `pair(X, X)`, binding `X` twice on its left side, and
+/// `twice` rewrites `dup(X)` to `pair(X, X)`, using `X` twice on its right side. `z` and the
+/// other constructors have their one-value sentences (form F1) written, as kompile writes them,
+/// so only `m`'s one value is open.
+fn value_count_definition(m_attributes: &str, sentences: &str) -> BackendDefinition {
+    let f1 = |symbol: &str, sort: &str, arguments: &str| {
+        format!(
+            "  axiom{{R}} \\exists{{R}}(Val:{sort}{{}}, \\equals{{{sort}{{}}, R}}(Val:{sort}{{}}, {symbol}{{}}({arguments}))) []\n"
+        )
+    };
+    let stated = [
+        f1("z", "SortNat", ""),
+        f1("yes", "SortS", ""),
+        f1("pair", "SortS", "K0:SortS{}, K1:SortS{}"),
+        f1("dup", "SortS", "K0:SortS{}"),
+    ]
+    .concat();
+    let source = format!(
+        r#"[]
+module MAIN
+  sort SortNat{{}} []
+  sort SortS{{}} []
+  symbol z{{}}() : SortNat{{}} [constructor{{}}()]
+  symbol m{{}}(SortNat{{}}) : SortS{{}} [constructor{{}}(){m_attributes}]
+  symbol pair{{}}(SortS{{}}, SortS{{}}) : SortS{{}} [constructor{{}}()]
+  symbol dup{{}}(SortS{{}}) : SortS{{}} [constructor{{}}()]
+  symbol yes{{}}() : SortS{{}} [constructor{{}}()]
+  axiom{{}} \rewrites{{SortS{{}}}}(
+    \and{{SortS{{}}}}(\top{{SortS{{}}}}(), pair{{}}(X:SortS{{}}, X:SortS{{}})),
+    \and{{SortS{{}}}}(yes{{}}(), \top{{SortS{{}}}}())
+  ) [label{{}}("same")]
+  axiom{{}} \rewrites{{SortS{{}}}}(
+    \and{{SortS{{}}}}(\top{{SortS{{}}}}(), dup{{}}(X:SortS{{}})),
+    \and{{SortS{{}}}}(pair{{}}(X:SortS{{}}, X:SortS{{}}), \top{{SortS{{}}}}())
+  ) [label{{}}("twice")]
+{stated}{sentences}endmodule []"#
+    );
+    let syntax = parse_definition(&source).expect("the fixture parses");
+    BackendDefinition::internalize(&syntax, "MAIN").expect("the fixture internalizes")
+}
+
+/// `m`'s one-value sentence (form F1).
+const M_ONE_VALUE: &str = r"  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, m{}(K0:SortNat{}))) []
+";
+
+/// A step that reads two occurrences of a constructor term as one element rests on
+/// kk:t400-ctor-functional's `one-value` where no written sentence states the constructor's one
+/// value: under `at-least-one` `m(z)` may denote several elements, so `pair(m(z), m(z))` need not
+/// be an instance of `pair(X, X)`, and `dup(m(z))`'s successor would not be `pair(m(z), m(z))`'s
+/// every state. A default-mode run takes the reading where it uses it and records it on the
+/// leaf; a strict run stops there, taking no reading (the `open(constructor-term-value-count)`
+/// halt). The load records nothing (ruling a8: a reading is recorded where an answer rests on
+/// it, nowhere else), and `m` with its sentence written records nothing in either mode.
+#[test]
+fn a_step_reading_a_constructor_term_as_one_element_records_one_value() {
+    let open = value_count_definition("", "");
+    assert_eq!(open.load_readings(), []);
+    for (subject, steps) in [
+        ("pair{}(m{}(z{}()), m{}(z{}()))", vec!["same"]),
+        ("dup{}(m{}(z{}()))", vec!["twice", "same"]),
+    ] {
+        let default = run_from(&open, subject, ReadingMode::Default);
+        assert_eq!(trace(&default), steps, "{subject}: {default:#?}");
+        assert_eq!(default.readings(), [ONE_VALUE], "{subject}: {default:#?}");
+        assert_eq!(
+            default.readings().iter().map(id).collect::<Vec<_>>(),
+            ["kk:t400-ctor-functional#one-value"],
+            "{subject}"
+        );
+        let strict = run_from(&open, subject, ReadingMode::Strict);
+        assert_eq!(strict.readings(), [], "{subject}: {strict:#?}");
+        assert_eq!(trace(&strict), Vec::<&str>::new(), "{subject}: {strict:#?}");
+    }
+    // The right side's repetition stops the strict run at `twice`, naming the point.
+    let strict = run_from(&open, "dup{}(m{}(z{}()))", ReadingMode::Strict);
+    assert!(
+        matches!(
+            &strict.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
+                if rule_id == "twice" && *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+        ),
+        "{strict:#?}"
+    );
+    // A repeated term holding no constructor whose one value is open rests on nothing.
+    let elsewhere = run_from(&open, "dup{}(yes{}())", ReadingMode::Strict);
+    assert_eq!(trace(&elsewhere), ["twice", "same"], "{elsewhere:#?}");
+    assert_eq!(elsewhere.readings(), [], "{elsewhere:#?}");
+    let stated = value_count_definition("", M_ONE_VALUE);
+    for subject in ["pair{}(m{}(z{}()), m{}(z{}()))", "dup{}(m{}(z{}()))"] {
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaf = run_from(&stated, subject, mode);
+            assert!(!trace(&leaf).is_empty(), "{subject} {mode:?}: {leaf:#?}");
+            assert_eq!(leaf.readings(), [], "{subject} {mode:?}: {leaf:#?}");
+        }
+    }
+}
+
+/// At a constructor also declared `functional{}()` with no one-value sentence written (in a
+/// kompiled text, the prelude's `kseq` and `dotk`), the step's at most one value rests on
+/// kk:t400-ctor-functional's `one-value` and on kk:t397's `functional-axiom` both, and a
+/// default-mode run records both (ruling a8); a strict run stops at the constructor's point.
+#[test]
+fn a_functional_constructor_records_both_readings_where_its_one_value_is_used() {
+    let functional = value_count_definition(", functional{}()", "");
+    assert_eq!(functional.load_readings(), []);
+    let default = run_from(&functional, "dup{}(m{}(z{}()))", ReadingMode::Default);
+    assert_eq!(trace(&default), ["twice", "same"], "{default:#?}");
+    let mut readings = default.readings().to_vec();
+    readings.sort_by_key(id);
+    assert_eq!(readings, [FUNCTIONAL_AXIOM, ONE_VALUE], "{default:#?}");
+    let strict = run_from(&functional, "dup{}(m{}(z{}()))", ReadingMode::Strict);
+    assert!(
+        matches!(
+            &strict.halt_reason,
+            HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+        ),
+        "{strict:#?}"
+    );
+}

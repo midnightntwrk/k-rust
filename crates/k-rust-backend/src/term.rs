@@ -475,6 +475,12 @@ pub struct SymbolAttributes {
     /// Not part of the declaration: it is read from the definition's sentences once every
     /// symbol is known, so it is false until then.
     pub(crate) functional_axiom_alone: bool,
+    /// The symbol is declared `constructor{}()` beside `functional{}()` (the prelude's `kseq`
+    /// and `dotk`): where no written sentence states its one value, its at most one value rests
+    /// on kk:t400-ctor-functional's `one-value` and on kk:t397's `functional-axiom` both, and a
+    /// step that uses it records both ([`Self::one_value_rests_on_constructor_reading`]). Read
+    /// from the definition's sentences as `functional_axiom_alone` is, false until then.
+    pub(crate) functional_constructor: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -542,6 +548,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             functional_axiom_alone: false,
+            functional_constructor: false,
         }
     }
 }
@@ -572,6 +579,7 @@ impl SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             functional_axiom_alone: false,
+            functional_constructor: false,
         }
     }
 
@@ -586,9 +594,11 @@ impl SymbolAttributes {
         self.symbol_type = symbol_type;
     }
 
-    /// Every application has exactly one value wherever its arguments do. A constructor's (the
-    /// reading built in today, kk:t400-ctor-functional, `docs/compatibility.md` "Backend
-    /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
+    /// Every application has exactly one value wherever its arguments do. A constructor's
+    /// (kk:t400-ctor-functional: its application has a value in both readings, and its one
+    /// value is the reading `one-value` where no written sentence states it, which a step that
+    /// uses it asks through [`Self::has_one_value`]; this form serves definedness and
+    /// classification, which hold in both readings) and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
     /// beside a written one-value sentence) are attribute readings; a plain symbol's is a
     /// written sentence, form F1, and nothing else. Not a symbol whose one value rests on
     /// `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]): that one value is
@@ -609,6 +619,33 @@ impl SymbolAttributes {
     #[must_use]
     pub(crate) fn one_value_rests_on_functional_axiom(&self) -> bool {
         self.functional_axiom_alone
+    }
+
+    /// The symbol is a declared constructor whose at most one value at every argument no
+    /// written sentence states (form F1): kk:t400-ctor-functional gives its application a value
+    /// in both readings, and at most one only under the default `one-value` (under
+    /// `at-least-one` a constructor term may denote several elements). In a kompiled text
+    /// every constructor but the prelude's `kseq` and `dotk` has its F1 sentence written. A step
+    /// that uses that at most one value asks the reading where it does
+    /// ([`Self::has_one_value`] with [`OneValue::AtMost`],
+    /// `open_point::rests_on_constructor_one_value`); where the symbol is also declared
+    /// `functional{}()` it asks kk:t397's `functional-axiom` beside it.
+    #[must_use]
+    pub(crate) fn one_value_rests_on_constructor_reading(&self) -> bool {
+        self.symbol_type == SymbolType::Constructor
+            && self.declared_constructor
+            && !self.stated.one_value
+    }
+
+    /// Asks kk:t400-ctor-functional's `one-value` where a step uses this constructor's at most
+    /// one value ([`Self::one_value_rests_on_constructor_reading`]): a default-mode run takes
+    /// it and records it, a strict run stops there (`open(constructor-term-value-count)`), and
+    /// work that must hold in every reading answers no. Elsewhere it answers yes, asking
+    /// nothing.
+    #[must_use]
+    pub(crate) fn constructor_one_value_read(&self) -> bool {
+        !self.one_value_rests_on_constructor_reading()
+            || crate::open_point::rests_on_constructor_one_value(self.functional_constructor)
     }
 
     /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
@@ -676,8 +713,16 @@ impl SymbolAttributes {
     /// serve classification that concludes nothing, and attributes stored with a term or a rule
     /// (`ceil_free`, a rule's undefined symbols), whose obligation is discharged later by a step
     /// that asks here.
+    ///
+    /// At a constructor whose one value no written sentence states, exactly one value is asked
+    /// nothing: its callers conclude definedness, which kk:t400-ctor-functional gives in both
+    /// readings. At most one value rests on that row's `one-value` and is asked
+    /// ([`Self::constructor_one_value_read`]).
     #[must_use]
     pub fn has_one_value(&self, count: OneValue) -> bool {
+        if count == OneValue::AtMost && self.one_value_rests_on_constructor_reading() {
+            return self.constructor_one_value_read();
+        }
         let (stated, rests) = match count {
             OneValue::Exactly => (self.exactly_one_value(), self.functional_axiom_alone),
             OneValue::AtMost => (
@@ -930,6 +975,8 @@ impl SymbolAttributes {
             overload_family: _,
             // Read from the definition's sentences, not declared by this symbol.
             functional_axiom_alone: _,
+            // Read from the definition's sentences, not declared by this symbol.
+            functional_constructor: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -2595,6 +2642,27 @@ impl Term {
         }
         with_one_side_defined(self, other, || self.apart_with(other, injections))
             .map(head::Distinct::of_concrete)
+    }
+
+    /// The first application in this term, in pre-order, of a constructor whose at most one
+    /// value rests on kk:t400-ctor-functional's `one-value`
+    /// ([`SymbolAttributes::one_value_rests_on_constructor_reading`]), asking nothing: a step
+    /// that reads two occurrences of this term as one element asks the reading of that symbol
+    /// ([`SymbolAttributes::constructor_one_value_read`]). A term with no variable-free part to
+    /// walk is not skipped: the fact is of the symbols, not of the variables.
+    #[must_use]
+    pub(crate) fn constructor_resting_on_one_value(&self) -> Option<&Arc<Symbol>> {
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.one_value_rests_on_constructor_reading()
+            {
+                return Some(symbol);
+            }
+            let children = immediate_children(term.kind());
+            pending.extend(children.into_iter().rev());
+        }
+        None
     }
 
     /// [`TermAttributes::ceil_free`] under kk:t397's reading `functional-axiom`, asking nothing:

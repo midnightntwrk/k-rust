@@ -1541,6 +1541,11 @@ struct Matcher<'a> {
     /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
     /// name one element only where the literal denotes at most one.
     hookless_shared: bool,
+    /// The first constructor whose at most one value rests on kk:t400-ctor-functional's
+    /// `one-value` in a term a variable was bound to twice
+    /// (`Term::constructor_resting_on_one_value`): both bindings name one element only where
+    /// that term denotes at most one, and the reading is asked once the match succeeds.
+    constructor_shared: Option<std::sync::Arc<crate::term::Symbol>>,
     /// Whether a pair of applications of one non-free symbol ([`Matcher::instance_application`])
     /// is compared by its arguments as an instance only, its bindings sufficient
     /// ([`Bindings::Sufficient`]): set on the second run of [`match_terms_reporting_bindings`].
@@ -1688,6 +1693,7 @@ impl<'a> Matcher<'a> {
             undecided: None,
             hookless_clash: None,
             hookless_shared: false,
+            constructor_shared: None,
             tentative_arguments: false,
             instance_arm: false,
             instance_candidate: false,
@@ -1788,6 +1794,21 @@ impl<'a> Matcher<'a> {
         {
             return (
                 MatchResult::Undecided(UndecidedReason::HooklessLiteral),
+                Bindings::Forced,
+            );
+        }
+        // So does a success that binds a variable twice to a term holding a constructor whose
+        // at most one value only kk:t400-ctor-functional's `one-value` gives: asked here, where
+        // the match rests on it; not read, the term may denote several elements and the two
+        // bindings need not name one.
+        if let Some(symbol) = self.constructor_shared.take()
+            && self.undecided.is_none()
+            && !symbol.attributes.constructor_one_value_read()
+        {
+            return (
+                MatchResult::Undecided(UndecidedReason::UnstatedFact(MissingFact::OneValue(
+                    symbol.name.clone(),
+                ))),
                 Bindings::Forced,
             );
         }
@@ -3500,6 +3521,11 @@ impl<'a> Matcher<'a> {
                 // most one: where its literals do ([`crate::hookless`]), and where each plain
                 // application in it has at most one value ([`MissingFact::OneValue`]).
                 self.hookless_shared |= term.holds_hookless_literal();
+                if self.constructor_shared.is_none()
+                    && let Some(symbol) = term.constructor_resting_on_one_value()
+                {
+                    self.constructor_shared = Some(std::sync::Arc::clone(symbol));
+                }
                 return match missing_one_value(&term) {
                     Some(fact) => self.undecided(UndecidedReason::UnstatedFact(fact)),
                     None => Ok(()),
