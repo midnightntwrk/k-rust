@@ -1045,6 +1045,90 @@ mod kink_tier {
         });
     }
 
+    /// definition-exclusion v11: the `String2Bytes`/`Bytes2String` pair is off decision 1's
+    /// census. KCore's registry decides the map between a byte and a character (row
+    /// `bytes-string-char-map`, default `latin1`) and k-rust evaluates exactly that map, so a run
+    /// that evaluates the pair reads a determined value, and the pair is judged by the run's own
+    /// lists, as every hook with a run-level record is. `a1/latin1.k` applies it in two rules and
+    /// is not excluded as a whole. `enc(232)` takes "é" to the byte 0xe9 (`done(233)`) and
+    /// `dec(232)` the byte 0xe9 to "é" (`done(233)`): each lists nothing, records no reading on its
+    /// leaf (k-rust evaluates the map as a fixed function, not as a reading it takes at a point),
+    /// and is evidence. `enc(255)` reads `String2Bytes("Ā")`, a code point above 255, to which the
+    /// map gives no byte sequence: k-rust leaves the application unevaluated, the end still holds
+    /// it, and the run lists it on `unsupportedHooks` ("the definition does not determine its
+    /// value"), so the run is `unsupported-hook` and no comparison reads it: no kill can rest on a
+    /// value of it (`kink-campaign`'s `a_kill_through_the_latin1_map_stands` checks the campaign).
+    /// A test's initial state that applies the pair is no longer flagged
+    /// (`state_references_implementation_chosen`): its normalization evaluates the same map.
+    #[test]
+    #[ignore = "kink"]
+    fn the_decided_bytes_string_map_is_judged_per_run() {
+        const STRING2BYTES: &str =
+            "LblString2Bytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'String";
+        on_a_big_stack(|| {
+            let (side, module) = fixture("latin1");
+            let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
+            assert_eq!(exclusions.definition_exclusion(), None);
+            assert_eq!(exclusions.static_exclusion(), None);
+            for program in [call("enc", 232), call("dec", 232)] {
+                let execution = run(&side, &module, program.clone());
+                eprintln!("LATIN1 {program:?}: {execution:?}");
+                assert_eq!(
+                    execution.facts(),
+                    &RunFacts {
+                        short_circuit_readings: Some(Vec::new()),
+                        ground: true,
+                        ..RunFacts::default()
+                    },
+                    "{program:?}"
+                );
+                let [leaf] = execution.leaves() else {
+                    panic!("{program:?}: one leaf: {execution:?}")
+                };
+                assert!(holds_value(leaf, "233"), "{program:?}: {leaf:?}");
+                assert!(!holds(leaf, STRING2BYTES), "{program:?}");
+                assert!(leaf.readings.is_empty(), "{program:?}: {leaf:?}");
+                assert_eq!(exclusions.run_exclusion(&execution), None, "{program:?}");
+            }
+            let wide = run(&side, &module, call("enc", 255));
+            let facts = wide.facts();
+            assert_eq!(
+                facts
+                    .unsupported_hooks
+                    .iter()
+                    .map(|entry| (entry.hook.as_str(), entry.observed_in))
+                    .collect::<Vec<_>>(),
+                [("BYTES.string2bytes", ObservedInOutput::Run)],
+                "{facts:?}"
+            );
+            assert!(facts.implementation_chosen_values.is_empty(), "{facts:?}");
+            let [leaf] = wide.leaves() else {
+                panic!("enc(255): one leaf: {wide:?}")
+            };
+            assert_eq!(leaf.halt, HaltClass::Stuck, "{leaf:?}");
+            assert!(holds(leaf, STRING2BYTES), "enc(255): {leaf:?}");
+            assert!(leaf.readings.is_empty(), "enc(255): {leaf:?}");
+            assert_eq!(
+                exclusions.run_exclusion(&wide),
+                Some(Exclusion::UnsupportedHook)
+            );
+            let applied = state(
+                k_rust::kore::parser::parse_pattern(&format!(
+                    r#"Lbldone{{}}(LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes{{}}({STRING2BYTES}{{}}(\dv{{SortString{{}}}}("é"))))"#
+                ))
+                .unwrap(),
+            );
+            let flagged = backend(&side, &module)
+                .with_solver(None, |definition, _| {
+                    Ok::<_, k_rust::backend::BackendError>(state_references_implementation_chosen(
+                        definition, &applied,
+                    ))
+                })
+                .unwrap();
+            assert!(!flagged, "an initial state applying String2Bytes");
+        });
+    }
+
     /// kink27 R3-CENSUS-RUNLEVEL: k-rust's classes are judged per run. k-rust takes a class value
     /// only where its evaluator classifies it and notes it on the run's `implementationChosenValues`
     /// list in an execution, wherever the run reads it (compat "Implementation-chosen hook values",

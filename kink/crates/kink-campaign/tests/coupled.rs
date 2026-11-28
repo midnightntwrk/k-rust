@@ -3734,10 +3734,14 @@ fn t12_patch(baseline: &Baseline, rule: &str, edit: &T12Edit) -> Patch {
 ///   they exercise no canonicalization; `census_free_float_spelling_routes_are_not_killed` runs
 ///   F6, F8, F9, F11, F12 and V5b on census-free rows of `floatzero.k`.
 /// - every `t12probe.k` row: its own rules apply `String2Bytes` (rule `b1s`), which the census
-///   reads by kink's own choice until GK-1/GK-2 (k-rust's AM-1 states its encoding since GAP A1),
-///   so the census excludes every run on it and the baseline is refused
-///   (`implementation-chosen-hook`) before any mutant runs. (Its `+Float` and `/Float` are k-rust classes, judged per run since kink27
-///   R3-CENSUS-RUNLEVEL.)
+///   read until kink-native `definition-exclusion/v11`, so until then every run on it was
+///   excluded and the baseline refused (`implementation-chosen-hook`) before any mutant ran.
+///   Since v11 the pair's map is a decided open point (KCore's registry row
+///   `bytes-string-char-map`, `latin1`), which k-rust evaluates exactly, so the census refuses
+///   nothing and each row is judged by its runs: it Survives, as every other row does, or its
+///   baseline is refused for a run-level exclusion (its `+Float` and `/Float` are k-rust classes,
+///   judged per run since kink27 R3-CENSUS-RUNLEVEL). It is never killed and never refused by the
+///   census.
 ///
 /// Every row is measured before the first assertion, so failing-first logs contain the complete
 /// matrix. The kink tier runs every row in Full, the heavy tier in both schedules. The rows of one
@@ -3961,13 +3965,21 @@ fn t12_definition_spelling_routes_are_not_killed(schedules: &'static [ScheduleMo
         for (id, fixture, mode, result, exclusion) in rows {
             assert!(!result.killed(), "STOP: {id} {mode:?}: {result:?}");
             if fixture == "t12probe.k" {
-                assert_eq!(
-                    (result, exclusion),
-                    (
-                        ViResult::Refused(CampaignFailureKind::BaselineOracleFailed),
-                        Some(Exclusion::ImplementationChosenHook)
-                    ),
+                assert_ne!(
+                    exclusion,
+                    Some(Exclusion::ImplementationChosenHook),
                     "{id} {mode:?}"
+                );
+                assert!(
+                    matches!(
+                        result,
+                        ViResult::Ran {
+                            status: MutantStatus::Survived,
+                            ..
+                        }
+                    ) || (result == ViResult::Refused(CampaignFailureKind::BaselineOracleFailed)
+                        && exclusion.is_some()),
+                    "{id} {mode:?}: {result:?} {exclusion:?}"
                 );
             } else {
                 assert!(
@@ -9717,8 +9729,8 @@ mod kink_tier {
         });
     }
 
-    /// R3-ADMIT-FLOAT fix round 1: the TB-03 routes whose `t12probe.k` rows the census refuses
-    /// (that fixture applies `String2Bytes`), on census-free rows of `floatzero.k` that reach their
+    /// R3-ADMIT-FLOAT fix round 1: the TB-03 routes whose `t12probe.k` rows the census refused
+    /// until kink-native `definition-exclusion/v11` (that fixture applies `String2Bytes`), on census-free rows of `floatzero.k` that reach their
     /// values through `Int2Float` of 1 and one-format `*Float` (since k-rust floatrows).
     /// Each mutant respells a literal to another spelling of the element it names, or writes `==K`
     /// for `==Float` where both sides are one element, so each row runs and Survives, with the

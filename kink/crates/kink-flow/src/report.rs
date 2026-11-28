@@ -1373,8 +1373,8 @@ pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> Strin
         ExecutionFailureKind::ImplementationChosenHook => {
             "implementation-chosen-hook: the mutant uses a hook whose value k-rust chooses \
              where the definition leaves it open, with no run-level record of the value \
-             (String2Bytes, Bytes2String, and an evaluated hook that neither a builtin file nor \
-             k-rust's crypto contract documents)"
+             (an evaluated hook that neither a builtin file nor k-rust's crypto contract \
+             documents)"
                 .into()
         }
         ExecutionFailureKind::ShortCircuitReading => {

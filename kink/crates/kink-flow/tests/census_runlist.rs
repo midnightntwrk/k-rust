@@ -111,11 +111,15 @@ mod kink_tier {
     /// Review R2-S1: in `iopw` (console operations, no bytes pair) the programs that apply
     /// `#write` and `#getc` are unknown for their run's `unsupported-hook`, and `n`, which applies
     /// neither, is comparable. Before, every program was `implementation-chosen-hook` (the census
-    /// of `IO.write` and `IO.getc`). The full `iop` adds a rule applying the bytes pair, which
-    /// stays in the census: every program, `n` included, stays `implementation-chosen-hook`.
+    /// of `IO.write` and `IO.getc`). The full `iop` adds a rule applying the bytes pair. Until
+    /// definition-exclusion v11 the pair was on the census and every program, `n` included, was
+    /// `implementation-chosen-hook`. KCore's registry decides the pair's map (row
+    /// `bytes-string-char-map`, `latin1`) and k-rust evaluates exactly it, so `iop` is judged as
+    /// `iopw` is, and `b`, whose run reads `Bytes2String(String2Bytes("ab"))`, the string "ab",
+    /// is comparable.
     #[test]
     #[ignore = "kink"]
-    fn console_operations_are_judged_per_run_and_the_bytes_pair_still_excludes() {
+    fn console_operations_are_judged_per_run_and_the_bytes_pair_is_decided() {
         let document = classes(&fixture("FLOW-iopw.toml", "iopw"));
         assert_rows(
             &document,
@@ -126,15 +130,13 @@ mod kink_tier {
             ],
         );
         let document = classes(&fixture("FLOW-iop.toml", "iop"));
-        let census = excluded("implementation-chosen-hook");
-        let census = Some(census.as_str());
         assert_rows(
             &document,
             &[
-                ("w", "unknown", census),
-                ("g", "unknown", census),
-                ("b", "unknown", census),
-                ("n", "unknown", census),
+                ("w", "unknown", Some(&excluded("unsupported-hook"))),
+                ("g", "unknown", Some(&excluded("unsupported-hook"))),
+                ("b", "comparable", None),
+                ("n", "comparable", None),
             ],
         );
     }
@@ -142,21 +144,22 @@ mod kink_tier {
     /// A left-hand-side map key whose match fails: with `#getc(0)` in it (`lhsio`) the run lists
     /// `IO.getc` on `unsupportedHooks` though no rule applies, so the program is unknown for its
     /// run (before: `implementation-chosen-hook`); with the bytes pair in it (`lhs`, review B1)
-    /// the census still excludes the definition, the hit and the miss alike.
+    /// the census excluded the definition, the hit and the miss alike, until definition-exclusion
+    /// v11. The pair's map is decided (`latin1`) and k-rust evaluates exactly it, so the key
+    /// `Bytes2String(String2Bytes(S))` is `S` for these strings, the run lists nothing, and both
+    /// programs are comparable: the hit ends with 7 in `<r>`, the miss stuck at `go("ab")`.
     #[test]
     #[ignore = "kink"]
-    fn a_failing_left_hand_side_is_judged_by_the_run_list_or_the_census() {
+    fn a_failing_left_hand_side_is_judged_by_its_run() {
         let document = classes(&fixture("FLOW-lhsio.toml", "lhsio"));
         assert_rows(
             &document,
             &[("miss", "unknown", Some(&excluded("unsupported-hook")))],
         );
         let document = classes(&fixture("FLOW-lhs.toml", "lhs"));
-        let census = excluded("implementation-chosen-hook");
-        let census = Some(census.as_str());
         assert_rows(
             &document,
-            &[("miss", "unknown", census), ("hit", "unknown", census)],
+            &[("miss", "comparable", None), ("hit", "comparable", None)],
         );
     }
 

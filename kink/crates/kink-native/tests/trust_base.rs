@@ -1906,8 +1906,14 @@ mod kink_tier {
     /// unevaluated"): at 927b9ce6 `\ceil(String2Bytes("Ā"))` left a Bottom residue (one Vacuous leaf,
     /// discarded); at 501f18b9 the application stays unevaluated and is read as defined by the hook's
     /// `total` attribute, so the run is one complete, syntactically feasible Stuck leaf at depth 0.
-    /// That reading is an implementation choice (decision 1): R0b makes every comparison of a
-    /// definition that references `BYTES.string2bytes` Unknown.
+    /// R0b put the hook on decision 1's census, so every comparison of a definition that
+    /// referenced `BYTES.string2bytes` was Unknown. Since definition-exclusion v11 it is off the
+    /// census: KCore's registry decides the map (row `bytes-string-char-map`, `latin1`), which
+    /// names no byte sequence for "Ā", and k-rust gives the application no value there, leaving
+    /// it unevaluated. So the run's own record decides: a run whose value needs the application
+    /// lists it on `unsupportedHooks` and is excluded (kink-native `run_facts.rs`,
+    /// `the_decided_bytes_string_map_is_judged_per_run`). The assertion here is about the load's
+    /// reading of the `\ceil` (what feasibility sees), not about the census, so it stands.
     #[test]
     #[ignore = "kink"]
     fn audit_vi_t10_string2bytes_declared_totality_residue() {
