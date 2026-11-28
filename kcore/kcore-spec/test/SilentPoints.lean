@@ -248,8 +248,6 @@ def pts : List Pt :=
    ⟨stringRfind, [s "abc", s "b", int 3], int 0⟩,
    ⟨stringFindChar, [s "abc", s "b", int 7], int 0⟩,
    ⟨stringRfindChar, [s "abc", s "b", int 7], int 0⟩,
-   ⟨string2Int, [s "x"], int 0⟩,
-   ⟨string2Base, [s "10", int 1], int 0⟩,
    ⟨stringReplace, [s "a", s "a", s "b", int (-1)], s ""⟩,
    ⟨string2Bool, [s "x"], bool true⟩,
    ⟨stringCountAll, [s "a", s ""], int 0⟩,
@@ -435,6 +433,9 @@ def vals : List Pt :=
    ⟨stringFindChar, [s "abc", s "", int 7], int (-1)⟩,
    ⟨string2Int, [s "-12"], int (-12)⟩,
    ⟨string2Base, [s "ff", int 16], int 255⟩,
+   -- The sign follows kk:t466-string-int-conversions-off-syntax (7). The letters follow
+   -- kk:t466-string-int-conversions-off-syntax#lowercase.
+   ⟨base2String, [int (-5), int 2], s "-101"⟩, ⟨base2String, [int 255, int 16], s "ff"⟩,
    ⟨stringReplace, [s "aa", s "a", s "b", int 1], s "ba"⟩,
    ⟨string2Bool, [s "false"], bool false⟩,
    ⟨bytesReplaceAt, [b "ab", int 1, b "c"], b "ac"⟩,
@@ -472,13 +473,26 @@ theorem vals_hookRes : ∀ p ∈ vals, ∀ H : HookParams, (c.withHooks H).hookR
 and `replaceAtBytes(b"abc", -1, b"xy")`, a negative index (2146-2147: a range that leaves `dest`);
 `2 ^%Int 3 0`, `(2 ^Int 3) %Int 0` (1229-1231, 1233-1234); `bitRangeInt(1, -1, 1)` and
 `signExtendBitRangeInt(1, 0, 0)`, whose equations (1438, 1440) apply a shift by a negative amount
-(1238-1242). -/
+(1238-1242).
+String2Int off INT's syntax, Base2String outside radixes 2 … 36, and String2Base with invalid
+or missing digits have no value (kk:t466-string-int-conversions-off-syntax (5), (6), (8)).
+String2Base outside radixes 2 … 36 has no value for any input (kk:t173-string2base-sign (3)). -/
 def bots : List Pt :=
   [⟨intTDiv, [int 7, int 0], int 0⟩, ⟨intTMod, [int 7, int 0], int 0⟩,
    ⟨intEDiv, [int 7, int 0], int 0⟩, ⟨intEMod, [int 7, int 0], int 0⟩,
    ⟨mapLookup, [mp [(ki 1, ki 2)], ki 3], int 0⟩,
    ⟨mapConcat, [mp [(ki 1, ki 2)], mp [(ki 1, ki 3)]], int 0⟩,
    ⟨setConcat, [st [ki 1], st [ki 1]], int 0⟩,
+   ⟨string2Int, [s "abc"], int 0⟩, ⟨string2Int, [s "x"], int 0⟩,
+   ⟨string2Int, [s ""], int 0⟩, ⟨string2Int, [s "-"], int 0⟩,
+   ⟨string2Base, [s "12", int 2], int 0⟩, ⟨string2Base, [s "g", int 16], int 0⟩,
+   ⟨string2Base, [s "", int 10], int 0⟩, ⟨string2Base, [s "", int 16], int 0⟩,
+   ⟨string2Base, [s "-", int 2], int 0⟩, ⟨string2Base, [s "+", int 36], int 0⟩,
+   ⟨string2Base, [s "+12", int 2], int 0⟩, ⟨string2Base, [s "--1", int 10], int 0⟩,
+   ⟨string2Base, [s "10", int 1], int 0⟩, ⟨string2Base, [s "10", int 37], int 0⟩,
+   ⟨string2Base, [s "5", int 37], int 0⟩, ⟨string2Base, [s "", int 1], int 0⟩,
+   ⟨string2Base, [s "-", int 37], int 0⟩,
+   ⟨base2String, [int 5, int 37], s ""⟩,
    ⟨bytesUpdate, [b "ab", int 2, int 0], int 0⟩, ⟨bytesUpdate, [b "ab", int 0, int 256], int 0⟩,
    ⟨bytesGet, [b "ab", int 2], int 0⟩,
    ⟨bytesSubstr, [b "abc", int 2, int 1], int 0⟩,
@@ -492,13 +506,19 @@ theorem bots_ok : bots.all (fun p => (sig p.f) ∈ hookSigs && (sig p.f).name ==
     c.sortsOf p.vs == some (sig p.f).args && hook p.f p.vs == some none && !silent p.f p.vs) = true := by
   decide +kernel
 
-/-- **At each, Γ states ⊥.** -/
-theorem bots_gamma : ∀ p ∈ bots, Γ c (appP c (sig p.f) p.vs ≡ ⊥) := by
-  intro p hp
+/-- At each point Γ states ⊥ under every hook interpretation. -/
+theorem bots_gamma : ∀ p ∈ bots, ∀ H : HookParams,
+    Γ (c.withHooks H) (appP (c.withHooks H) (sig p.f) p.vs ≡ ⊥) := by
+  intro p hp H
   have h := List.all_eq_true.mp bots_ok p hp
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Bool.not_eq_true'] at h
   obtain ⟨⟨⟨⟨hk, hname⟩, hvs⟩, hh⟩, hs⟩ := h
-  exact gamma_bot c hk hvs (by rw [hname]; exact hh) (by rw [hname]; exact hs)
+  exact gamma_bot (c.withHooks H) hk (by rw [Semantics.sortsOf_withHooks _ _ noRaw]; exact hvs)
+    (by rw [hname]; exact hh) (by rw [hname]; exact hs)
+
+theorem bots_entailed (p : Pt) (hp : p ∈ bots) (H : HookParams) :
+    Γ (c.withHooks H) ⊧ (appP (c.withHooks H) (sig p.f) p.vs ≡ ⊥) :=
+  fun hΓ => hΓ _ (bots_gamma p hp H)
 
 /-! ## `replaceAtBytes`, `isInfinite`'s equation, the surrogate residual -/
 
