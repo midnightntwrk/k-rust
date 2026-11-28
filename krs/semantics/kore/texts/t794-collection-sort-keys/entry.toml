@@ -1,0 +1,48 @@
+id = "t794-collection-sort-keys"
+kind = "text"
+family = "attributes"
+subject = "The KORE keys concat{}(C), element{}(E) and unit{}(U) on the declaration of a hooked collection sort, each naming a symbol of the text (kompile writes them on the library's Set, Map and List sorts and on a cell collection's sort, from the attributes symbol, element and unit of the collection's concatenation production, as Set Set [... unit(.Set), element(SetItem) ...]): whether they state anything of the text's theory, and what reads them. Not the key unit{}() on an axiom, nor the unit attribute of a production, which kk:t35-set-concat-overlap and kk:t398-hooked-algebraic-attribute rule."
+rests_on = ["kk:t34-collection-values", "kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:721 (K 7.1.337)", quote = "  syntax Set ::= Set Set                  [left, function, hook(SET.concat), symbol(_Set_), assoc, comm, unit(.Set), idem, element(SetItem), format(%1%n%2)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "The keys concat{}(C), element{}(E) and unit{}(U) of a sort declaration name, each by a symbol written as its argument, the concatenation, the element and the unit of the sort's collection. K's text describes these keys by no sentence and names no sentence of a theory they would state, so they state no sentence of their own. element{}(E) is a mark that conventions read: kk:t405-hook-attribute [ruling.kore] (2)'s test reads a collection sort's element sorts as the argument sorts of the symbol the sort's element{}() names, and its (5)'s reader's test recognises a cell collection's instance (and, for a Map collection, its key cell) by that symbol's argument sorts. So a text with element{}() removed from a sort declaration means what it means with those conventions unapplied where the key brought them: the part of each test that asks for the symbol element{}() names is not met there. concat{}(C) and unit{}(U) are read by no convention: kk:t405-hook-attribute [ruling.kore] (2) and (5) and kk:t34-collection-values [ruling.kore] (2) take a collection sort's unit, element and concatenation as the symbols at the sort declared with the unit, element and concat hooks of the sort's domain, not as the symbols these keys name. So a text with concat{}() or unit{}() removed means what it meant."
+reason = """
+(1) What K's text says. The manual's attribute index has a row for element, an attribute of productions: "Specifies the label of the elements in a list" (user_manual.md:3118). It has a section for unit, with assoc, comm and idem: the attributes indicate whether a collection or a production is associative, commutative, idempotent, and/or has a unit, and K generates axioms related to each concept (956-965); those axioms, and a production's unit, are kk:t35-set-concat-overlap's (1) and kk:t398-hooked-algebraic-attribute's. The library's collection productions write both on the concatenation, as Set Set [... unit(.Set), idem, element(SetItem) ...] (domains.md:721; Map 240, List 930). No sentence speaks of a key on a sort declaration, nor of a key named concat: the attribute indexes (user_manual.md:3024-3123) have no row named concat, and none says that the element or unit of a production becomes a key of its sort. So the three keys on a sort are written by kompile from the production's attributes, and the one sentence that bears on any of them, element's row, says what it does: it specifies a label, that of the collection's elements.
+(2) What a KORE attribute states. Attributes are hints; the semantic information an attribute carries should correspond to axioms declared explicitly, and the meaning of particular attributes is implementation-defined (kore-syntax.md:223-228). Where K's text gives a key a meaning, that is its meaning (kk:t405-hook-attribute (2)). K's text gives these keys none that is a sentence of a theory: element's row says that the attribute names a label, and naming a symbol states nothing of its values; no sentence names a sentence a key would state. With no sentence to state, a key states none (kk:t490-anywhere-symbol-attribute (3)-(4), and kk:t759-cell-attribute (2) of cell{}()). The collection's values, which the hooks carry, are kk:t34-collection-values's, by kk:t405-hook-attribute's conventions keyed on hook{}(); the axioms kompile writes from assoc, comm, idem and unit are sentences of the text, whatever their attributes say (kk:t398-hooked-algebraic-attribute).
+(3) What reads them. kk:t405-hook-attribute [ruling.kore] (2), the test of the sorts at which K's text states a hook, asks, where the hook's domain is a collection, that "the sort's element{}() symbol is declared at the element sorts K's text gives it" (SortKItem{} for LIST.List and SET.Set, and SortKItem{}, SortKItem{} for MAP.Map). Its (5), the reader's test of a cell collection's sort, asks in part (b) that "the symbol that S's element{}() attribute names" be declared at the instance's sort C (SET.Set) or at the key cell's and the instance's sorts (K, C) (MAP.Map). kk:t35-set-concat-overlap's and kk:t446-cell-collection-nojunk-erratum's KORE rulings take their sorts from those tests. So element{}() is read, as cell{}() is (kk:t759-cell-attribute (4)): it is the mark by which those tests find the symbol whose argument sorts they check, and without it that part of each test has no symbol to check. Neither test, nor any other ruling of the catalogue, reads concat{}() or unit{}(): kk:t405-hook-attribute [ruling.kore] (5) records that the written cell collection's sort carries "the attributes concat{}(), element{}() and unit{}()" and then takes the unit, element and concatenation as "the symbols at S hooked with the unit, element and concatenation hooks of S's own domain", and kk:t34-collection-values [ruling.kore] (2) takes its UNIT, ELEM and CONCAT likewise, as symbols "declared with the unit, element and concat hooks of S's domain".
+(4) Not ruled here. Whether a symbol named by element{}() but declared with another hook than the element hook of the sort's domain is the collection's element: the conventions of (3) take the element by its hook, and the tests read element{}() only for the argument sorts; that two such symbols could differ is the business of those tests. The key unit{}() on an axiom kompile writes from a production's unit attribute, and the production attribute itself: kk:t35-set-concat-overlap (1) and kk:t398-hooked-algebraic-attribute. What the K-level attributes element and unit do to parsing or printing: K's frontend, no sentence of the text's theory.
+(5) The step most open to reversal is (1)'s reading of element's row as naming a label and stating nothing more. The row says the attribute specifies the label of the elements "in a list", and the library writes it on Set and Map as well, so the row's own words do not reach those sorts; read narrowly, element{}() at a Set or Map sort has no sentence of K's text at all. Either way it states no sentence of a theory, and (3)'s tests read it the same way, so the ruling does not depend on the choice."""
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:3118 (K 7.1.337)"
+quote = "Specifies the label of the elements in a list"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:958-963 (K 7.1.337)"
+quote = '''These attributes are used to indicate whether a collection or a production
+is associative, commutative, idempotent, and/or has a unit.
+In general, you should not need to apply these attributes to productions
+yourself, however, they do have certain special meaning to K. K will generate
+axioms related to each of these concepts into your definition for you
+automatically.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:721 (K 7.1.337)"
+quote = "  syntax Set ::= Set Set                  [left, function, hook(SET.concat), symbol(_Set_), assoc, comm, unit(.Set), idem, element(SetItem), format(%1%n%2)]"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
+
+[rules]
+attribute = ["concat", "element", "unit"]
