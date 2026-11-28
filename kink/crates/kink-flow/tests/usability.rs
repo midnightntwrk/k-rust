@@ -74,6 +74,8 @@ fn search(manifest: &Path, mutations: &Path) -> Value {
         &flow,
         &list,
         &RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
             jobs: None,
             memory_reserve_kib: None,
             only: Vec::new(),
@@ -905,6 +907,8 @@ text = 'h(opaque(1), 2)'
             &flow,
             &list,
             &RunOptions {
+                programs: Vec::new(),
+                programs_from: None,
                 jobs: None,
                 memory_reserve_kib: None,
                 only: vec!["countdown-escapes".into()],
@@ -931,6 +935,8 @@ text = 'h(opaque(1), 2)'
             &flow,
             &MutationList::read(&invalid).unwrap(),
             &RunOptions {
+                programs: Vec::new(),
+                programs_from: None,
                 jobs: None,
                 memory_reserve_kib: None,
                 only: Vec::new(),
