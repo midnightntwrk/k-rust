@@ -822,6 +822,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "weaker",
         "builtin::string chr leaves chrChar at 0xD800..0xDFFF unevaluated, Unspecified with its definedness unknown and point None (string.rs:682-702), on every route and in every mode, computing no value and no bottom, rest's answer; but the leaf names no row, so a run records no rest and strict mode does not stop there, and the application is noted as an unsupported hook (as at float-to-int-non-finite; replaceat-empty-off-range is the recorded shape)",
     ),
+    row(
+        "constructor-cycle-through-injection",
+        "weaker",
+        "term::head::rigid_occurrence, occurs_rigidly and occurs_rigidly_below_k_sequence take an injection as no path of a cycle (head.rs:1146, :1186, :1117), so the unifier's bind keeps X = c(inj(X)) and X = inj(c(X)) as an equation (unification.rs:462-468) and the matcher's binding defers the pair to its caller (matching/mod.rs:3533-3536), in every reading mode, recording nothing: krust refutes no cycle through an injection, where injection-inclusion refutes those along written subsort pairs, so it answers fewer, contradicting none (ticket krust-injection-cycle-at-subsort-pairs, which folds into krust-constructor-attribute-sites)",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,

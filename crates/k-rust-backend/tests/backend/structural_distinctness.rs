@@ -719,3 +719,236 @@ fn collision_implications_are_not_valid_with_z3() {
     let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
     check_collision_implications(&definition, &solver);
 }
+
+/// Library Map, Set and List sorts over `KItem`, the library `Int` (a map's keys of two different
+/// integer literals share one header), the constructors `z` and `s`, and `tag`, an
+/// `anywhere` production declared `functional{}()` with no equation and no one-value sentence:
+/// its one value rests on that attribute alone (kk:t397-functional-attribute-alone), so its
+/// applications owe definedness, which the reading `functional-axiom` states. Each collection
+/// sort has two constructors `cX` and `dX` into `SortR`, so `cX(t)` and `dX(t)` are apart by
+/// their roots and are different values exactly where `t` is defined (R-eq).
+const FUNCTIONAL_ALONE_COLLECTIONS: &str = r#"[]
+module MAIN
+  sort SortNat{} []
+  sort SortKItem{} []
+  sort SortR{} []
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortMap{} [hook{}("MAP.Map"), unit{}(mapUnit{}()), element{}(mapItem{}()), concat{}(mapConcat{}())]
+  hooked-sort SortSet{} [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+  hooked-sort SortList{} [hook{}("LIST.List"), unit{}(listUnit{}()), element{}(listItem{}()), concat{}(listConcat{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortNat{}, SortKItem{}}(From:SortNat{})))
+      [subsort{SortNat{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortKItem{}}()]
+  symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
+  symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+  symbol tag{}(SortNat{}) : SortNat{} [anywhere{}(), functional{}()]
+  hooked-symbol mapUnit{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol mapItem{}(SortKItem{}, SortKItem{}) : SortMap{} [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol mapConcat{}(SortMap{}, SortMap{}) : SortMap{} [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}(), unit{}(mapUnit{}())]
+  hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol setItem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{} [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), unit{}(setUnit{}())]
+  hooked-symbol listUnit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+  hooked-symbol listItem{}(SortKItem{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element")]
+  hooked-symbol listConcat{}(SortList{}, SortList{}) : SortList{} [function{}(), total{}(), hook{}("LIST.concat"), assoc{}(), unit{}(listUnit{}())]
+  symbol cMap{}(SortMap{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol dMap{}(SortMap{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol cSet{}(SortSet{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol dSet{}(SortSet{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol cList{}(SortList{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+  symbol dList{}(SortList{}) : SortR{} [constructor{}(), functional{}(), injective{}()]
+endmodule []"#;
+
+/// `n` as an item of the fixture's collections.
+fn kitem(n: &str) -> String {
+    format!("inj{{SortNat{{}}, SortKItem{{}}}}({n})")
+}
+
+fn tag(n: &str) -> String {
+    format!("tag{{}}({n})")
+}
+
+/// Collections of [`FUNCTIONAL_ALONE_COLLECTIONS`] with the wrapper suffix of their sort, built
+/// of `item`'s applications: [`tag`] for the functional-alone cases, the identity for the
+/// functional-free controls. In each the collection's own condition holds without the reading:
+/// a list owes nothing of its own, a map whose keys are the integers `0` and `1` has keys of one
+/// header that differ at a literal, so apart in every reading and decided by the stored
+/// `ceil_free` itself, and a map or set of one key has no pair.
+fn defined_collections(item: impl Fn(&str) -> String) -> Vec<(&'static str, String)> {
+    let item = |n: &str| kitem(&item(n));
+    let int = |n: &str| format!("inj{{SortInt{{}}, SortKItem{{}}}}(\\dv{{SortInt{{}}}}(\"{n}\"))");
+    vec![
+        (
+            "Map",
+            format!("mapItem{{}}({}, {})", kitem("z{}()"), item("z{}()")),
+        ),
+        (
+            "Map",
+            format!(
+                "mapConcat{{}}(mapItem{{}}({}, {}), mapItem{{}}({}, {}))",
+                int("0"),
+                item("z{}()"),
+                int("1"),
+                item("s{}(z{}())"),
+            ),
+        ),
+        (
+            "Map",
+            format!("mapItem{{}}({}, {})", item("z{}()"), kitem("z{}()")),
+        ),
+        ("Set", format!("setItem{{}}({})", item("z{}()"))),
+        (
+            "List",
+            format!(
+                "listConcat{{}}(listItem{{}}({}), listItem{{}}({}))",
+                item("z{}()"),
+                item("z{}()")
+            ),
+        ),
+    ]
+}
+
+/// Whether `cX(collection)` and `dX(collection)` are read as different values.
+fn wrappers_distinct(definition: &BackendDefinition, kind: &str, collection: &str) -> bool {
+    internal_term(definition, &format!("c{kind}{{}}({collection})"))
+        .structurally_distinct_after_normalization(&internal_term(
+            definition,
+            &format!("d{kind}{{}}({collection})"),
+        ))
+}
+
+/// A collection whose only obligations are one values resting on `functional{}()` alone, and
+/// whose own condition holds without the reading, is defined under `functional-axiom`: each such
+/// application denotes exactly one element there, a list of defined items is defined, and a map
+/// or set of defined keys and values is defined where no two keys denote one element. So two
+/// wrappers apart by their roots are different values in a default run, which takes the reading
+/// and records it on that answer.
+#[test]
+fn a_functional_alone_side_under_a_collection_is_defined_in_a_default_run_by_the_reading() {
+    let definition = internalized(FUNCTIONAL_ALONE_COLLECTIONS);
+    for (kind, collection) in defined_collections(tag) {
+        let run = crate::support::default_run();
+        assert!(
+            wrappers_distinct(&definition, kind, &collection),
+            "{collection}"
+        );
+        assert_eq!(
+            run.readings(),
+            [crate::support::FUNCTIONAL_AXIOM],
+            "{collection}"
+        );
+    }
+}
+
+/// The same refutations in a strict run stop at the reading, taking none
+/// (`open(functional-attribute-meaning)`); outside every run, and in a withholding scope inside
+/// a default run (work that must hold in every reading), they withhold: under the row's other
+/// reading `stated-laws-only` `tag(z)` may denote nothing, and so may the collection.
+#[test]
+fn a_functional_alone_side_under_a_collection_halts_in_strict_mode_and_withholds_outside_runs() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+    let definition = internalized(FUNCTIONAL_ALONE_COLLECTIONS);
+    for (kind, collection) in defined_collections(tag) {
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert!(
+                !wrappers_distinct(&definition, kind, &collection),
+                "{collection}"
+            );
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
+                "{collection}"
+            );
+            assert!(strict.readings().is_empty(), "{collection}");
+        }
+        assert!(
+            !wrappers_distinct(&definition, kind, &collection),
+            "{collection}"
+        );
+        let run = crate::support::default_run();
+        {
+            let withholding = ReadingScope::withholding();
+            assert!(
+                !wrappers_distinct(&definition, kind, &collection),
+                "{collection}"
+            );
+            assert!(withholding.readings().is_empty(), "{collection}");
+        }
+        assert!(run.readings().is_empty(), "{collection}");
+    }
+}
+
+/// Controls. The same collections built without `tag` are defined by construction: every scope
+/// reads the wrappers as different values and no run records a reading or stops. Where the
+/// other side is defined by construction the answer rests on no reading either. And a map or a
+/// set with two keys (elements) under `tag` owes the distinctness of those keys, which the
+/// reading does not state (it gives each application one value, not different ones): the
+/// wrappers stay undecided in a default run, which records nothing.
+#[test]
+fn a_functional_free_collection_or_an_undecided_key_distinctness_reads_nothing() {
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
+    let definition = internalized(FUNCTIONAL_ALONE_COLLECTIONS);
+    for (kind, collection) in defined_collections(str::to_owned) {
+        assert!(
+            wrappers_distinct(&definition, kind, &collection),
+            "{collection}"
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let run = ReadingScope::enter(mode);
+            assert!(
+                wrappers_distinct(&definition, kind, &collection),
+                "{collection}"
+            );
+            assert!(run.readings().is_empty(), "{collection}");
+            assert_eq!(run.opened(), None, "{collection}");
+        }
+    }
+    let one_side_free = {
+        let run = crate::support::default_run();
+        let left = internal_term(
+            &definition,
+            &format!("cSet{{}}(setItem{{}}({}))", kitem(&tag("z{}()"))),
+        );
+        let right = internal_term(
+            &definition,
+            &format!("dSet{{}}(setItem{{}}({}))", kitem("z{}()")),
+        );
+        (
+            left.structurally_distinct_after_normalization(&right),
+            run.readings(),
+        )
+    };
+    assert_eq!(one_side_free, (true, Vec::new()));
+    for (kind, collection) in [
+        (
+            "Set",
+            format!(
+                "setConcat{{}}(setItem{{}}({}), setItem{{}}({}))",
+                kitem(&tag("z{}()")),
+                kitem(&tag("s{}(z{}())"))
+            ),
+        ),
+        (
+            "Map",
+            format!(
+                "mapConcat{{}}(mapItem{{}}({}, {}), mapItem{{}}({}, {}))",
+                kitem(&tag("z{}()")),
+                kitem("z{}()"),
+                kitem(&tag("s{}(z{}())")),
+                kitem("z{}()")
+            ),
+        ),
+    ] {
+        let run = crate::support::default_run();
+        assert!(
+            !wrappers_distinct(&definition, kind, &collection),
+            "{collection}"
+        );
+        assert!(run.readings().is_empty(), "{collection}");
+    }
+}

@@ -319,11 +319,14 @@ impl MissingFact {
     }
 }
 
-/// The first plain application in `term`, in pre-order, whose symbol has no stated bound of one
-/// value ([`crate::term::SymbolAttributes::at_most_one_value`]): the fact a decision that needs
-/// `term` to denote at most one element is missing. A term whose definedness owes nothing
-/// ([`crate::term::TermAttributes::ceil_free`]) holds none, since every application in it has
-/// exactly one value.
+/// The first application in `term`, in pre-order, whose symbol a step may not conclude denotes
+/// at most one element wherever its arguments do
+/// ([`crate::term::SymbolAttributes::has_one_value`] at [`crate::term::OneValue::AtMost`]): the
+/// fact a decision that needs `term` to denote at most one element is missing. That is a plain
+/// symbol with no stated bound, and a symbol whose bound rests on `functional{}()` alone where
+/// the work takes no reading of it (the accessor records the reading where a run takes it). A
+/// term whose definedness owes nothing ([`crate::term::TermAttributes::ceil_free`]) holds none,
+/// since every application in it has exactly one value.
 fn missing_one_value(term: &Term) -> Option<MissingFact> {
     if term.attributes().ceil_free() {
         return None;
@@ -331,7 +334,6 @@ fn missing_one_value(term: &Term) -> Option<MissingFact> {
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
         if let TermKind::Application { symbol, .. } = term.kind()
-            && symbol.attributes.is_plain()
             && !symbol
                 .attributes
                 .has_one_value(crate::term::OneValue::AtMost)
@@ -342,6 +344,69 @@ fn missing_one_value(term: &Term) -> Option<MissingFact> {
         pending.extend(children.into_iter().rev());
     }
     None
+}
+
+/// The fact the instance of `rule` under `substitution`, a match of its left side, needs where
+/// it is used in place of the rule's variables and no sentence states
+/// ([`missing_one_value`]).
+///
+/// An element variable `X` matched against a pattern `P` denotes one element of `P`: the
+/// instance is the union, over every element `x` of `P`, of the rule's instance at `X = x`
+/// (the binding's definedness, that `P` has an element, is the caller's obligation). Writing
+/// `P` for `X` gives that union only where `X` occurs once, below symbol applications alone,
+/// since an application denotes the union of its values at every element of its arguments.
+/// Where `X` occurs twice (`pair(X, X)`), `pair(P, P)` also holds `pair(x, y)` for two elements
+/// of `P`; and a predicate is no such union (`\equals(p(P), a)` states every element of `p(P)`
+/// is `a`, not some). Both agree with the instance only where `P` denotes at most one element.
+/// So a binding used twice outside the left side
+/// ([`crate::rule::ComputedRuleAttributes::hookless_repeated`]), or used in a predicate of the
+/// rule (a `requires`, an `ensures`, a right-hand side of predicates), needs `P`'s one value; a
+/// left side that writes `X` twice is the matcher's ([`Matcher::bind`]). Only those bindings
+/// ask for the fact, so a reading is taken only where the instance rests on it.
+pub(crate) fn instance_missing_one_value(
+    rule: &crate::rule::RewriteRule,
+    substitution: &Substitution,
+) -> Option<MissingFact> {
+    let mut in_predicates = None::<BTreeSet<Variable>>;
+    substitution
+        .iter()
+        .filter(|(variable, value)| {
+            variable.kind == crate::term::VariableKind::Element
+                && !value.attributes().ceil_free()
+                && !matches!(value.kind(), TermKind::Variable(_))
+        })
+        .filter(|(variable, _)| {
+            rule.computed_attributes
+                .hookless_repeated
+                .contains(*variable)
+                || in_predicates
+                    .get_or_insert_with(|| predicate_variables(rule))
+                    .contains(*variable)
+        })
+        .find_map(|(_, value)| missing_one_value(value))
+}
+
+/// The variables of `rule`'s predicates: its `requires`, its `ensures`, the `ensures` of each
+/// right-hand side alternative, and a right-hand side of predicates.
+fn predicate_variables(rule: &crate::rule::RewriteRule) -> BTreeSet<Variable> {
+    let mut variables = BTreeSet::new();
+    let mut visit = |predicate: &crate::rule::Predicate| {
+        predicate.visit_terms(&mut |term| {
+            variables.extend(term.attributes().variables.iter().cloned());
+        });
+    };
+    rule.requires.iter().for_each(&mut visit);
+    rule.ensures.iter().for_each(&mut visit);
+    match &rule.rhs {
+        crate::rule::RuleRhs::Disjunction(alternatives) => alternatives
+            .iter()
+            .for_each(|alternative| alternative.ensures.iter().for_each(&mut visit)),
+        crate::rule::RuleRhs::Predicates(predicates) => predicates.iter().for_each(&mut visit),
+        crate::rule::RuleRhs::Term(_)
+        | crate::rule::RuleRhs::Top
+        | crate::rule::RuleRhs::Bottom => {}
+    }
+    variables
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

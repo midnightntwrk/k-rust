@@ -2358,6 +2358,14 @@ pub const PARAMETERS: &[Parameter] = &[
         kind: RowKind::Choice,
         choice: Choice::Default("rest"),
     },
+    Parameter {
+        name: "constructor-cycle-through-injection",
+        entry: "kk:t711-ctor-cycle-through-inj",
+        point: None,
+        readings: &["injection-leaf", "injection-inclusion"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("injection-inclusion"),
+    },
 ];
 
 /// How a run reads the parameters it meets (module documentation).
