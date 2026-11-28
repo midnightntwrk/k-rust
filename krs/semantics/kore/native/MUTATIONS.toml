@@ -740,6 +740,34 @@ misunderstanding = "~Int X is -X, the twos-complement read as the negation (agai
   replace = '''rule hookValue("INT.not", ListItem(hInt(X))) => hInt(0 -Int X)'''
 
 [[mutation]]
+id = "t714-xor-as-or-taken"
+misunderstanding = "B1 xorBool B2 is read as the inclusive or, so true xorBool true is true (against kk:t714-bool-andthen-orelse-implies-xor-ne, settled: xorBool is the XOR of domains.md:1108, true exactly where the two values differ, so false at (true, true), its reason (3); the rule B:Bool xorBool B:Bool => false, domains.md:1153, gives the same). The two readings agree at the three other pairs, so only (true, true) tells them apart. native/controls/c850-cases1-t714-bool-table kills it (its thirteenth argument bxor(true, true) is false; taken, true)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookValue("BOOL.xor", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X xorBool Y)'''
+  replace = '''rule hookValue("BOOL.xor", ListItem(hBool(X)) ListItem(hBool(Y))) => hBool(X orBool Y)'''
+
+[[mutation]]
+id = "t715-abs-64-bit-wrap-taken"
+misunderstanding = "absInt is read as a 64-bit signed operation, so at -9223372036854775808, whose negation 2 to the 63 is no 64-bit signed integer, it wraps back to -9223372036854775808 (against kk:t715-int-min-max-abs, settled: Int is arbitrary-precision, domains.md:1196-1197, and absInt is total and sets no argument apart, so absInt(-9223372036854775808) = 9223372036854775808, its reason (4)). native/controls/c851-cases1-t715-int-min-max-abs kills it (its eighth argument mag(-9223372036854775808) is 9223372036854775808; taken, -9223372036854775808)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookValue("INT.abs", ListItem(hInt(X))) => hInt(absInt(X))'''
+  replace = '''rule hookValue("INT.abs", ListItem(hInt(X))) => hInt(#if X ==Int -9223372036854775808 #then X #else absInt(X) #fi)'''
+
+[[mutation]]
+id = "t715-min-max-64-bit-taken"
+misunderstanding = "minInt and maxInt are read as 64-bit signed operations, their value truncated to the 64-bit signed integers (two's complement, modulo 2 to the 64), so minInt(-9223372036854775809, 0) is 9223372036854775807 and maxInt(18446744073709551616, 0) is 0 (against kk:t715-int-min-max-abs, settled: Int is arbitrary-precision, domains.md:1196-1197, and minInt and maxInt order integers beyond 64 bits as any others, so the two are -9223372036854775809 and 18446744073709551616, its reason (4)). The two edits, one per rule, truncate each hook's value. native/controls/c851-cases1-t715-int-min-max-abs kills it (its ninth and tenth arguments; taken, 9223372036854775807 and 0)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookValue("INT.min", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(minInt(X, Y))'''
+  replace = '''rule hookValue("INT.min", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(((minInt(X, Y) +Int 9223372036854775808) modInt 18446744073709551616) -Int 9223372036854775808)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookValue("INT.max", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(maxInt(X, Y))'''
+  replace = '''rule hookValue("INT.max", ListItem(hInt(X)) ListItem(hInt(Y))) => hInt(((maxInt(X, Y) +Int 9223372036854775808) modInt 18446744073709551616) -Int 9223372036854775808)'''
+
+[[mutation]]
 id = "hook-in-equation-unread"
 misunderstanding = "a hooked symbol is H's operation, and a \\dv of a domain its literal's value, only at the start and in a rewrite rule's right side or requires, so a hook or a \\dv in an equation's premise or right side answers KK-EQ-S1 (kore.k before INTB2; against kk:t405-hook-attribute (A) and (D) with [ruling.kore] (3): a production declared with hook(H) is H's operation and a literal of a domain one element, sentences of the theory that name no place in the text). The three edits restore the place test at the application (t405-hook-anywhere), at the \\dv (t405-dv-anywhere) and at KEQUAL.ite's instance (evParam's iteAt rule, KEQSLICE). native/controls/c600-intb2-hook-in-equation kills it: f's equations hold gt(X, 0) = true and gt(X, 0) = false in their premises and plus(X, 1) and 0 in their right sides, and go => c(f(2), f(-1)) ends {c(3, 0)}; taken, KK-EQ-S1. native/controls/c730-keqite-in-equation kills it through the ite edit alone: f(C, X, Y) = ite{N}(C, X, Y) holds no literal and no other hook, and go => c(f(true, 1, 2), f(false, 1, 2)) ends {c(1, 2)}; taken, KK-EQ-S1"
   [[mutation.edit]]
