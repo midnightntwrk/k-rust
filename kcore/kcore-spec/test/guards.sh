@@ -27,9 +27,17 @@ K=$(cd "$(dirname "$0")/.." && pwd); cd "$K"
 test/closure.sh || exit $?
 F=${1:-test/Guards.lean}
 [ -f "$F" ] || { echo "guards: no file $F"; exit 2; }
-# These companions belong to the test target. A standalone guard run may have only the library built.
+# Build every KcoreSpec or KcoreTests module the file imports, with its whole import closure, as
+# lean_tests does. A land's check runs in a tree seeded with an earlier build, and a module the check
+# never rebuilds otherwise loads its stale .olean beside fresh ones (2026-11-28, q-rclose: a seed from
+# the branch's own earlier check still held exclusionVariableWitness in EquationExclusion, which OWCERT
+# had moved to EquationPremiseLaws). The companions below belong to the test target and are imported.
 guards=(KcoreTests.ModelUndefRhsWitness KcoreTests.ModelPrioTextWitness)
-lake build --no-build "${guards[@]/#/+}" >/dev/null 2>&1 || test/lake-serial.sh "${guards[@]}" || exit 1
+mapfile -t imports < <(sed -nE 's/^import[[:space:]]+((KcoreSpec|KcoreTests)[^[:space:]]*).*/\1/p' "$F" | sort -u)
+mods=("${guards[@]}" "${imports[@]}")
+lake build --no-build "${mods[@]/#/+}" >/dev/null 2>&1 || test/lake-serial.sh "${mods[@]}" || exit 1
+lake build --no-build "${mods[@]/#/+}" >/dev/null 2>&1 ||
+  { echo "guards: a module $F imports is not up to date with the sources; refused"; exit 1; }
 
 out=$(mktemp); trap 'rm -f "$out"' EXIT
 fail=0
