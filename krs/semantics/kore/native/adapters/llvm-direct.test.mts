@@ -24,8 +24,9 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  codegenRefused, Failure, formMetrics, formRewrites, HYPOTHESIS, ReplayBackend, runLeg, scrubLog, SKIP_ATTRIBUTE,
-  START_READING, type Answer, type Binding, type BuildReply, type Form, type Transcript,
+  ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, Failure, formMetrics, formRewrites,
+  HYPOTHESIS, ReplayBackend, runCrashed, runLeg, scrubLog, SKIP_ATTRIBUTE, START_READING,
+  type Answer, type Binding, type BuildReply, type Form, type Transcript,
 } from "./llvm-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -75,6 +76,7 @@ describe("a final answer", () => {
   test("c320: the bisection's case answers final; its Floats are the written end's in canonical text", async () => {
     const answer = await replay(c320, transcript("c320"));
     expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
+    expect(answer.assumes).toEqual(["free-constructors"]);
     expect(sameCell(cell(answer), written(c320, true))).toBe(true);
     // The written end spells 1500.0p53x11; the leg writes the canonical text, so the two cells
     // are one term only once both sides are canonical.
@@ -113,8 +115,14 @@ describe("step 0: the text's form", () => {
     const sentences = json.definition.modules[0].sentences as { tag: string; attributes: { name?: string }[] }[];
     const marked = sentences.flatMap((s, i) => (s.attributes.some((a) => a.name === SKIP_ATTRIBUTE) ? [i] : []));
     expect(marked).toEqual([15, 16, 17]);
-    // The text run declares inj now, so a second pass is refused at the prelude step.
-    expect("end" in formRewrites(binding, form.text)).toBe(true);
+    // The text run declares the prelude's sentences now, each identical to the prelude's own, so a
+    // second pass reuses all four and writes nothing.
+    const again = formRewrites(binding, form.text) as Form;
+    expect("end" in again).toBe(false);
+    expect(again.prelude.map((s) => [s.sentence, s.kind, s.name])).toEqual([[0, "reused", "SortK"], [1, "reused", "SortKItem"], [2, "reused", "inj"], [3, "reused", null]]);
+    expect(formMetrics(again)["llvm-prelude-sentences-added"]).toBe(0);
+    expect(formMetrics(again)["llvm-prelude-sentences-reused"]).toBe(4);
+    expect(again.text).toBe(form.text);
   });
 
   test("c7: ten facts skipped, the two equations left for the backend", () => {
@@ -123,22 +131,41 @@ describe("step 0: the text's form", () => {
     expect(form.unmarked.map((a) => [a.sentence, a.fact, a.erratum, a.silence])).toEqual([[20, null, null, null], [21, null, null, null]]);
   });
 
-  test("c111: a text that declares SortKItem is could-not-apply with the binding's reason, before any run", () => {
+  test("c111: a text that declares SortKItem otherwise than the prelude is could-not-apply adapter-refused with the binding's reason, before any run", () => {
+    // c111's own SortKItem declaration differs from the prelude's (measured with the binding at
+    // b4d808381d), so it is not reused.
     const answer = formRewrites(binding, c111.def) as Answer;
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([]);
+    expect(answer.assumes).toEqual([...ASSUMES]);
+    if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
     if (answer.end === "could-not-apply") expect(answer.reason).toContain("already declares SortKItem");
   });
 });
 
 describe("codegen's refusal and no answer", () => {
-  test("codegen's crash on the text (bisection v1) is could-not-apply llvm-codegen-refused, under the hypothesis", async () => {
+  test("codegen's crash on the text (bisection v1) is could-not-apply backend-refused, under the hypothesis", async () => {
     const t = transcript("codegen-refused");
     expect(codegenRefused(t[0].reply as BuildReply)).toBe(true);
     const answer = await replay(c320, t);
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([...HYPOTHESIS]);
-    if (answer.end === "could-not-apply") expect(answer.reason.startsWith("llvm-codegen-refused: ")).toBe(true);
+    expect(answer.assumes).toEqual([...ASSUMES]);
+    if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${BACKEND_REFUSED} llvm-kompile: `)).toBe(true);
+  });
+
+  test("the interpreter's death with the runtime's report of an uncaught exception is could-not-apply backend-internal-error; bad_alloc or a bare status gives no answer", async () => {
+    // Hand-written in the C++ runtime's form of the report; no run of this corpus has shown one yet.
+    const report = "terminate called after throwing an instance of 'std::invalid_argument'\n  what():  Division by zero\n";
+    const reply = { exit: 134, output: null, log: report };
+    expect(runCrashed(reply)).toBe(true);
+    const answer = await replay(c320, [transcript("c320")[0], { call: "run", reply }]);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
+    if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} `)).toBe(true);
+    expect(runCrashed({ ...reply, log: report.replace("std::invalid_argument", "std::bad_alloc") })).toBe(false);
+    expect(runCrashed({ ...reply, exit: 139, log: "" })).toBe(false);
+    expect(runCrashed({ ...reply, exit: 0 })).toBe(false);
   });
 
   test("no refusal where the log names std::bad_alloc (the host's memory) or the matching step did not end", () => {

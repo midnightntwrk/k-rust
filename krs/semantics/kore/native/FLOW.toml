@@ -358,7 +358,10 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # constructor or a function), and the start is that server's simplify of PGM. DEF reaches the
 # server and kore-exec after two rewrites of its form that keep its meaning (a8, 2026-11-29): each
 # rewrite side φ written \and{S}(\top{S}(), φ), and hasDomainValues{}() on each sort declaration
-# that carries hook{}(..), never on a hookless sort; a final's `metrics` counts them. The binding
+# that carries hook{}(..), never on a hookless sort; then a third, labelled one that takes a named
+# hypothesis (owner, 2026-11-29): constructor{}() on each symbol declared neither function nor
+# constructor (markFreeConstructorsNative), where every answer lists assumes = ["free-constructors"];
+# a final's `metrics` counts them. A vacuous start (c08, c10) ends with no final. The binding
 # (KORE_K_BINDING, a pinned copy of the build at main b4d808381d) makes both rewrites and reads
 # every term. Its identity is the two adapter files,
 # the pin, kore-syntax.k, whose grammar reads each final at KorePattern (through
@@ -431,20 +434,23 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # kore.k's answer cell (adapters/finals-answer.mts). The text reaches the backend after four
 # changes of its form, each made by the binding: hasDomainValues{}() on hooked sorts and rewrite
 # sides written \and{S}(\top{S}(), φ) (as reference-k-direct's); the prelude's SortK, SortKItem,
-# inj and inj's simplification axiom added (addKPreludeNative; a text of several modules or one
-# that declares any of those names is could-not-apply with the binding's reason); and
+# inj and inj's simplification axiom added (addKPreludeNative; a case's own declaration of SortK,
+# SortKItem, inj, kseq or dotk, or its own inj axiom, identical to the prelude's is reused, not
+# written again; a text of several modules, which every kompiled case is, or one that declares one
+# of those names otherwise is could-not-apply, adapter-refused, with the binding's reason); and
 # non-executable{}() appended to each axiom the binding's stated-fact reader recognises as a fact
 # (one-value, apart, one-way), so the backend compiles no stated fact. Function equations are
 # compiled. HYPOTHESIS: the leg's answers hold under "every non-function symbol is a free
 # constructor" (injective, apart from every other, one value): the backend reads every symbol
 # without function{}() so, whatever facts the text states or leaves unstated, so a split with
 # another leg on a text that leaves constructor facts unstated is read as that hypothesis, not as
-# a defect of kore.k. kink's protocol carries a hypothesis only as a catalogue reading id, and no
-# catalogue reading states this one yet, so the answers' `readings` do not list it (the adapter's
-# HYPOTHESIS is empty until one does); a final's metric llvm-stated-facts-skipped counts the facts
-# its run left out. Acceptance is codegen's (the interpreter is built) and the run's (it ends and
-# its end reads), never the matching step's exit status; codegen's own crash on a text (the
-# signatures the bisection observed) is could-not-apply. Its identity is the two adapter files,
+# a defect of kore.k. Every answer but unavailable lists it as assumes = ["free-constructors"], the
+# name agreed with kink; no catalogue reading states it, so `readings` do not; a final's metric
+# llvm-stated-facts-skipped counts the facts its run left out. Acceptance is codegen's (the
+# interpreter is built) and the run's (it ends and its end reads), never the matching step's exit
+# status; codegen's own crash on a text (the signatures the bisection observed) is could-not-apply
+# backend-refused, and the interpreter's death with the C++ runtime's report of an uncaught
+# exception other than bad_alloc is could-not-apply backend-internal-error. Its identity is the two adapter files,
 # the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
 # the binding's .node file (a pinned copy of the build at main b4d808381d), apart from KORE_K_BINDING
 # and KRUST_DIRECT_BINDING so that the L2 and L3 identities
