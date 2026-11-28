@@ -280,7 +280,7 @@ export interface LocatedKoreSentence {
 
 /**
  * A K source span, as a sentence's `Location(<startLine>,<startColumn>,<endLine>,<endColumn>)`
- * attribute writes it (K numbers lines and columns from 1, and the end is inclusive), with the
+ * attribute writes it (its four numbers exactly as written, lines and columns numbered from 1), with the
  * file its `Source(<path>)` attribute names, or `null` where that attribute is absent or written
  * otherwise.
  */

@@ -181,9 +181,10 @@ pub fn sentences<'a>(definition: &'a Definition, filter: Filter<'_>) -> Vec<Loca
 }
 
 /// Where a sentence was written in the K source it was compiled from, as its `Source` and
-/// `Location` attributes state ([`source_location`]). Lines and columns are as the attribute
-/// writes them (K numbers both from 1); the span runs from the start of the production or rule
-/// to its end, both inclusive as K's `Location` is.
+/// `Location` attributes state ([`source_location`]): the span of the production or rule, its
+/// four numbers exactly as the attribute writes them (lines and columns numbered from 1). Whether
+/// the end column names the span's last character or the one after it is the writer's, and is
+/// not read here.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SourceLocation<'a> {
     /// The file the `Source` attribute names, where it is written well formed.
