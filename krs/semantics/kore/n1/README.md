@@ -9,7 +9,7 @@ The comparison of the per-family counts with `native/HOOK-PLAN.md` section 2 is 
 
 | file | what it is |
 | --- | --- |
-| `ROWS.toml` | the hand rows: 49 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), each grammar row's `name` (the value an entry's `[rules].grammar` names it by), their older hand ties, and the attribute names of `docs/user_manual.md`'s Attribute Index; the W hook names (`[world]`) |
+| `ROWS.toml` | the hand rows: 49 grammar rows and 19 validity rows from `haskell-backend/docs/kore-syntax.md` (K 7.1.337), each grammar row's and validity row's `name` (the value an entry's `[rules].grammar` or `[rules].validity` names it by), and the attribute names of `docs/user_manual.md`'s Attribute Index; the W hook names (`[world]`) |
 | `universe.k` | the universe text: one module importing every builtin module of K 7.1.337 a semantic module can import; its header lists the 32 modules left out and why |
 | `universe-concrete.k` | the second universe text: the two `[concrete]` modules `universe.k`'s haskell compile leaves out, kompiled for the llvm backend (below, "The universe texts") |
 | `kompiled.toml` | N1's own build table: the universe text's one row, apart from the catalogue's index |
@@ -78,7 +78,7 @@ A `[concrete]` module is included only in concrete backends (`user_manual.md:309
 | group | rows | tied by |
 | --- | --- | --- |
 | grammar | 49 | 24 pattern forms (the 20 of kore-syntax.md:186-213, element and set variables, application, string literal), 2 sort forms, 8 sentence kinds, attributes, definition, module, 9 escapes, a string literal's raw character (kore-syntax.md:17-29, the condition `RawCharacterInLiteral`), 2 comment forms |
-| validity | 19 | 13 definition conditions (condition 3 as two) and 6 pattern conditions, kore-syntax.md:303-331; hand ties are `native/README.md`'s map |
+| validity | 19 | 13 definition conditions (condition 3 as two) and 6 pattern conditions, kore-syntax.md:303-331, each named by its own label (`'definition 1a'`, `'pattern 4'`; `../SCHEMA.md` 2.5); the entries that rule them follow `native/README.md`'s map |
 | attribute key | 42 | one per attribute key in any compiled text: the universe, native `kore.k` and every catalogue entry's cached text, with where each was seen |
 | hook | 300 | one per hook name the two universe compiles declare (below, "Hook rows") |
 | declaration | 37 | one per sort the two universe compiles declare, with its sort hook if any (12 have one) |
@@ -86,7 +86,7 @@ A `[concrete]` module is included only in concrete backends (`user_manual.md:309
 ### Ties
 
 A row has two kinds of tie, and only one covers it (owner and k-rust-a8, 2026-11-28):
-- **Ruled** (the row's `entries`, counted by kind in `byTie`): an entry rules the row when it names the construct in its `[rules]` table or its `[ruling].hook` (`../SCHEMA.md` 2.5, "What an entry rules"), joined by whole-value equality to the row's key (a grammar row's `name` in `ROWS.toml`, a hook name, an attribute key, a sort's KORE name). A `ROWS.toml` hand tie (`entries = [...]`) counts too. Those were written before `[rules]` existed, for the validity rows, the comments (t106), the raw character (t492), `\mu`/`\nu` (t690), the assoc forms (t691) and claim (t692), and moving them into the entries is pending. A row is covered only by a ruled tie: `counts.rowsRuled` is the headline.
+- **Ruled** (the row's `entries`, counted by kind in `byTie`): an entry rules the row when it names the construct in its `[rules]` table or its `[ruling].hook` (`../SCHEMA.md` 2.5, "What an entry rules"), joined by whole-value equality to the row's key (a grammar or validity row's `name` in `ROWS.toml`, a hook name, an attribute key, a sort's KORE name). An entry's claim is the only ruled tie: `ROWS.toml` holds none, and `n1.ts` refuses a row key it does not know. Until 2026-11-28 `ROWS.toml` also held hand ties (`entries = [...]`), written before `[rules]` existed, for the validity rows, the comments (t106), the raw character (t492), `\mu`/`\nu` (t690), the assoc forms (t691) and claim (t692); they moved into those entries' `[rules]` (`grammar`, and `validity` for t412 and t414-t419), each row ruled by the same entries as before. A hand row's `state` (`"ruled refusal"`) applies while an entry rules it. A row is covered only by a ruled tie: `counts.rowsRuled` is the headline.
 - **Exercised** (the row's `exercisedBy`): the entry's own text holds the construct, a computed fact of the census. It moves no coverage. It says where cases exist, and it checks the claims: a claim of an entry with a text of its own that the text does not exercise is listed in `uncovered.claimsNotExercised`, and a claimed name that is no row's key in `uncovered.claimsWithNoRow`. The computed facts are:
   - a JSON tag of the binding's sentence JSON, in a sentence's body (its attributes' tags are recorded apart and exercise no row);
   - a sentence kind;

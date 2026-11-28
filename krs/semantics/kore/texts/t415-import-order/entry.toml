@@ -50,3 +50,4 @@ text = "Census of the 193 cached kompiled texts (K 7.1.337, each text's definiti
 
 [rules]
 grammar = ['import']
+validity = ['definition 6a', 'definition 6b']

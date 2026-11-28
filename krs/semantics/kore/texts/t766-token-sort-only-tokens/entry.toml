@@ -57,3 +57,6 @@ name = "only-dvs"
 statement = '''The token attribute's sentence says that the inhabitants of the sort are domain values: every element of the sort is one of its tokens. At the KORE level, at a sort declared with hasDomainValues{}() and no hook{}(), every element of the sort is in what some \dv of the sort denotes.'''
 answer = '''Every element of KConfigVar is a token of it. At the KORE level the carrier of SortKConfigVar{} is the union of what \dv{SortKConfigVar{}}(L) denotes over every string literal L, a statement no single KORE sentence writes.'''
 consequence = "A claim shown at every token of the sort holds at every element of it, a variable of the sort and the value of a total function no equation covers included; which tokens there are stays kk:t443-hookless-token-beyond-regex's point, and what each domain value denotes kk:t440-hookless-token-dv's."
+
+[rules]
+attribute = ["token"]
