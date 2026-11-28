@@ -50,12 +50,20 @@ name = "maps"
 statement = "The prose states what an Array is: a fixed-sized, contiguous map from Int to KItem, of which arr(L, I, D) is a representation. Two arr terms of one length that give the same value at every index from 0 to the length less one are one element of Array, whatever their lists; arr's constructor distinctness does not hold between them."
 answer = "makeArray(2, 0) and makeArray(2, 0) [ 0 <- 0 ] are one element: makeArray(2, 0) ==K makeArray(2, 0) [ 0 <- 0 ] is true."
 consequence = "A text's equation or rule that matches arr(.List, I, D) also matches every array of length I whose items all equal D; arr's no-confusion holds only between representations of different maps."
+value = "some"
 
 [[reading]]
 name = "representations"
 statement = "The module's sentences state what an Array is: an element built by the constructor arr from a list, a length and a default, and two arr terms are one element only where their three arguments are. The prose describes what the interface's functions compute of an array, not when two arrays are equal."
 answer = "makeArray(2, 0) is arr(.List, 2, 0) and makeArray(2, 0) [ 0 <- 0 ] is arr(ListItem(0), 2, 0), two different elements: makeArray(2, 0) ==K makeArray(2, 0) [ 0 <- 0 ] is false."
 consequence = "Arrays the interface's lookup and in_keys cannot tell apart may be different elements, and ==K, a rule's left side or a Set of arrays tells them apart."
+value = "some"
+
+[default]
+parameter = "array-value-identity"
+reading = "rest"
+decided_by = "KCore"
+reason = '''At K 4a46d12314, domains.md:65-71 describes fixed-sized contiguous maps. makeArray(2,0) and its update at 0 to 0 have the same domain and values, so maps gives true. The equations (166-177) give arr(.List,2,0) and arr(ListItem(0),2,0). Under constructor injectivity (kk:t228-ctor-distinct), the different lists force distinct arrays, so representations gives false. The entry finds no sentence ordering those claims (kk:t297-prose-against-sentence), and the two readings share no Boolean at this pair. LLVM compares constructor children, including the List (runtime/collections/kelemle.cpp:23-41,61-69,109-117 and runtime/collections/lists.cpp:249-251 [source]). LLVM and Haskell give false at the pair and true for the identical written updates (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out and crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out, cases 010–011 [measured]). The default is rest at the distinguished pair. Two parts of the text state incompatible values here, so this is a contradiction in the text, not a choice it leaves: the readings share no value, and the decision is rest, a depart row, whatever the backends do. A default names a hypothesis; it discharges nothing.'''
 
 [rules]
 sort = ["SortArray"]

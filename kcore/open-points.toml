@@ -1264,3 +1264,97 @@ columns = [
   { source = "krust", outcome = "code points (its own pick)", relation = "departs", mutant = "code-points", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.krust.out" },
   { source = "kompile", outcome = "writes \"Ā\" as \\dv{SortString{}}(\"\\u0100\"), one code point", relation = "departs", mutant = "code-points", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.binding.out" },
 ]
+
+# K source locators are relative to runtimeverification/k at 4a46d1231473b599c699160132fd6e76a5c46406.
+# domains.md is k-distribution/include/kframework/builtin/domains.md there.
+# LLVM locators are relative to its llvm-backend/src/main/native/llvm-backend submodule at f02284f09858cd2b9f310ad0142b3e04054295ec.
+
+[[parameter]]
+name = "rangemap-choice-which-key"
+entry = "kk:t716-rangemap-choice-which-key"
+default = "rest"
+kind = "depart"
+reason = '''Under rangemap-choice-key-or-range's choice-key (kk:t469-rangemap-element-choice-writings), the result at two or more Int keys must be a key the map binds. At K 4a46d12314, domains.md:676-679 calls it “arbitrarily chosen” and requires the same key for the same map. Concatenation is commutative (508). LLVM nevertheless returned 0 for the two singleton ranges at 0 and 10 in that order and 10 in the reverse order, both by concatenation and by update (krs/semantics/kore/texts/t716-rangemap-choice-which-key/entry.toml:77 [measured]). It returns the start of the tree root's range (runtime/collections/rangemaps.cpp:162-167 [source]). Giving different answers for one map is a rule 7 defect. Haskell's evaluator registry has no RANGEMAP hook (haskell-backend/kore/src/Kore/Builtin.hs:94-104 [source]). Neither backend supplies a consistent selection rule. The MAP sentence at 388-390 uses the same words, but no sentence extends collection-member-order's KItem order to RangeMap or selects the Int order used for range bounds. Under rules 1, 2 and 8 the text therefore gives rest: one bound key fixed per map in each interpretation. value-order and least-first are stronger hypotheses. The LLVM column records the defect separately. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Weaker than rest. RangeMap choice is a library parameter (KcoreSpec/Hooks.lean:19-21). paramVal filters the interpretation's answer by result sort (KcoreSpec/Evaluation.lean:241-249), without requiring a bound key at a nonempty map."
+columns = [
+  { source = "text", relation = "agrees", outcome = "one bound key fixed across all writings of a map, with no specified ordering", evidence = "krs/semantics/kore/texts/t716-rangemap-choice-which-key/entry.toml:19" },
+  { source = "llvm", relation = "departs", outcome = "0 and 10 at two writings of one map (recorded defect)", mutant = "writing-dependent-key", evidence = "krs/semantics/kore/texts/t716-rangemap-choice-which-key/entry.toml:77" },
+  { source = "haskell", outcome = "unmeasured" },
+  { source = "kompile", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
+
+[[parameter]]
+name = "rangemap-update-improper-range"
+entry = "kk:t717-rangemap-update-improper-range"
+point = "update-improper-range"
+default = "update-no-value"
+reason = '''At K 4a46d12314, domains.md:564-569 describes inserting a range/value pair. At an empty or reversed Int range the keywise update changes no binding (update-unchanged). Read as inserting the element constructed at 521-525, it has no pair to insert under rangemap-empty-range-element's empty-range-no-value (kk:t469-rangemap-element-choice-writings). That decision permits update-no-value, while the keywise reading remains possible independently of the element. No domain sentence excludes the Range argument. LLVM's insert rejects start >= end (runtime/collections/rangemaps.cpp:76-84 and include/runtime/collections/rangemap.h:87,382-385 [source]). On [0,5) mapped to 1, all four updates at [3,3), [4,2), [9,9) and [9,7) reported “Insert empty range in range map” with no result (krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:112 [measured]). Rule 7 counts the abort as no value and rule 2 takes update-no-value. update-unchanged is the mutant. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Agrees at HookParams.none. asRange requires a < b (KcoreSpec/Value.lean:231-236), so rmUpdate returns none (KcoreSpec/Hooks.lean:793-796). The point is silent and a different hook parameter can supply a value (KcoreSpec/RangeMapHooks.lean:56-65 and KcoreSpec/Evaluation.lean:72-82)."
+
+[[parameter]]
+name = "rangemap-remove-improper-range"
+entry = "kk:t717-rangemap-update-improper-range"
+point = "remove-improper-range"
+default = "rest"
+kind = "depart"
+reason = '''At K 4a46d12314, domains.md:574-579 removes the part of a range present in M, and 610-616 removes that part for every range in the set. An empty or reversed Int range contains no key. Thus the text gives removeRng(M,R) = M and removeAll(M,SetItem(R)) = M (kk:t717-rangemap-update-improper-range (2)), the entry's reading remove-unchanged; the abort is its reading remove-no-value. Neither operation needs to construct a range/value pair. Both LLVM hooks call deleted, which rejects start >= end (runtime/collections/rangemaps.cpp:87-94,207-214 and include/runtime/collections/rangemap.h:87,445-448 [source]). For both forms each of [3,3), [4,2), [9,9) and [9,7) reported “Delete empty range from range map” with no result (krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:112 [measured]). Rule 7 counts the abort as no value. The stated M and the observed no-value have no common outcome, so rule 3 decides rest. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "rmRemove and rmRemoveAll require proper ranges (KcoreSpec/Value.lean:231-241 and KcoreSpec/Hooks.lean:797-800,808-812). Both failures are silent, yielding no value at HookParams.none. The general sort-checked fallback also permits maps other than M, so it is weaker than rest between M and no value (KcoreSpec/RangeMapHooks.lean:56-65 and KcoreSpec/Evaluation.lean:72-82)."
+columns = [
+  { source = "text", relation = "departs", outcome = "M at both removals", mutant = "remove-unchanged", evidence = "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:18" },
+  { source = "llvm", relation = "departs", outcome = "no value at both removals (delete abort)", mutant = "remove-no-value", evidence = "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:112" },
+  { source = "haskell", outcome = "unmeasured" },
+  { source = "kompile", outcome = "unmeasured" },
+  { source = "krust", outcome = "unmeasured" },
+]
+
+[[parameter]]
+name = "float-exponent-value"
+entry = "kk:t728-float-exponent"
+default = "exponent"
+reason = '''At K 4a46d12314, domains.md:1524-1527 gives the “value of the exponent bits” as an Int. This one sentence admits the field's unsigned integer and the exponent it encodes. The formats and widths at 1478-1490 name the representation. No pinned K sentence selects either result or writes the bias 2^(M-1)-1 used by field (kk:t525-float-bounds-no-positive-datum (3)). LLVM returns mpfr_get_exp minus one at normal inputs (runtime/arithmetic/float.cpp:225-241 [source]). It gives 0, 1, -1 and 0 at 1.0, 2.0, 0.5 and 1.0f (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:4, cases 004–007 [measured]). Rule 2 picks exponent on that choice of sense. The field mutant would give 1023, 1024, 1022 and 127. The reading names no particular integer at zero, and the subnormal observation in case 009 is outside the entry's ruling. One sentence reads two ways and no other sentence selects between them, so the text leaves a choice, and the evaluating backend's sense decides it. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Weaker than exponent. exponentFloat is one of the uninterpreted total parameters, with a result of the declared sort under ParamsTotal (test/TieE6ParamFloat.lean:1373-1376). The FLOAT hooks implement exponentBitsFloat for the width (KcoreSpec/Hooks.lean:561)."
+
+[[parameter]]
+name = "string-count-overlapping-occurrences"
+entry = "kk:t733-string-count-overlap"
+default = "rest"
+kind = "depart"
+reason = '''At K 4a46d12314, domains.md:1848-1849 counts the times a string occurs. By kk:t185-find-empty-needle (2), “aa” occurs in “aaa” at indices 0 and 1, giving every-index's 2. The total declaration (1855) requires one integer. The equations (1896-1899) advance by the needle length and give left-to-right's 1. Counting only disjoint matches reconciles the prose with the equations under the second sense in kk:t733-string-count-overlap (4), but gives up the prose's count of those two indices. Keeping every-index would require dropping a written equation at this input. Those two requirements on one total count contradict each other. Even on the reconciled sense LLVM contradicts the equation. It advances one byte from the start of each match (runtime/strings/strings.cpp:347-361 [source]). Cases 001–003 give 2,3,2 on LLVM and 1,2,2 on Haskell (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out and crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out [measured]). The default is rest between the two counts where they part. Two parts of the text state incompatible values here, so this is a contradiction in the text, not a choice it leaves: the readings share no value, and the decision is rest, a depart row, whatever the backends do. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Differs from rest. KStr.countFrom drops the full needle after the first match (KcoreSpec/StringDomain.lean:107-120), and stringCountAll returns that count (KcoreSpec/Hooks.lean:634-636), so Lean gives left-to-right's 1."
+columns = [
+  { source = "text", relation = "departs", outcome = "prose with occurrence at each index gives 2, equations give 1", mutant = "every-index", evidence = "krs/semantics/kore/texts/t733-string-count-overlap/entry.toml:16" },
+  { source = "llvm", relation = "departs", outcome = "2, 3, 2", mutant = "every-index", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:1" },
+  { source = "haskell", relation = "departs", outcome = "1, 2, 2", mutant = "left-to-right", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:1" },
+  { source = "kompile", outcome = "unmeasured" },
+  { source = "krust", relation = "departs", outcome = "1, 2, 2 (observation only)", mutant = "left-to-right", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:1" },
+]
+
+[[parameter]]
+name = "rangemap-adjacent-keys-and-size"
+entry = "kk:t736-rangemap-keys-size"
+default = "merged"
+reason = '''At K 4a46d12314, domains.md:499-500 merges contiguous ranges of one value. keys enumerates the stored ranges (621-625) and size counts the pairs (657-660), so their answers must describe the same partition. At concatenation the decision follows rangemap-contiguous-split-writing in kk:t469-rangemap-element-choice-writings (5). A single update inserts a pair (564-569) and a multiple update adds pairs (596-605). Starting from [0,1) mapped to 1, either can add [1,2) mapped to 1 without concatenation. Reading the result by its written pairs gives as-written's two keys and size 2. Reading the merging sentence of the resulting map gives merged's one key and size 1. The entry's rest leaves the partition to the interpretation. LLVM inserts in both updates, coalesces equal-valued neighbors, enumerates the resulting ranges and returns their count (runtime/collections/rangemaps.cpp:76-84,116-130,182-190,197-204 and include/runtime/collections/rangemap.h:387-410 [source]). Both update-only observations returned the singleton key [0,2) and size 1 (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:12, cases 012–013 [measured]). Rule 2 picks merged. The as-written mutant preserves the boundary at 1. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Agrees. rmUpdate and rmUpdateAll use rmCanon, which merges touching intervals of one value (KcoreSpec/Hooks.lean:719-730,793-806). rmSize counts those entries and rmKeysHook collects their ranges (KcoreSpec/Hooks.lean:817-825)."
+
+[[parameter]]
+name = "array-value-identity"
+entry = "kk:t764-array-sort"
+default = "rest"
+kind = "depart"
+reason = '''At K 4a46d12314, domains.md:65-71 describes fixed-sized contiguous maps. makeArray(2,0) and its update at 0 to 0 have the same domain and values, so maps gives true. The equations (166-177) give arr(.List,2,0) and arr(ListItem(0),2,0). Under constructor injectivity (kk:t228-ctor-distinct), the different lists force distinct arrays, so representations gives false. The entry finds no sentence ordering those claims (kk:t297-prose-against-sentence), and the two readings share no Boolean at this pair. LLVM compares constructor children, including the List (runtime/collections/kelemle.cpp:23-41,61-69,109-117 and runtime/collections/lists.cpp:249-251 [source]). LLVM and Haskell give false at the pair and true for the identical written updates (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out and crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out, cases 010–011 [measured]). The default is rest at the distinguished pair. Two parts of the text state incompatible values here, so this is a contradiction in the text, not a choice it leaves: the readings share no value, and the decision is rest, a depart row, whatever the backends do. A default names a hypothesis; it discharges nothing.'''
+status = "decided"
+lean = "Differs from rest. kEq compares ground terms with GroundTerm.cmp (KcoreSpec/Hooks.lean:205). It compares constructor arguments and list elements structurally (KcoreSpec/Value.lean:57-61,73-79), giving representations on these arr values."
+columns = [
+  { source = "text", relation = "departs", outcome = "map identity gives true, constructor injectivity gives false", mutant = "maps", evidence = "krs/semantics/kore/texts/t764-array-sort/entry.toml:16" },
+  { source = "llvm", relation = "departs", outcome = "false at the no-op write, true at identical updates", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:10" },
+  { source = "haskell", relation = "departs", outcome = "false at the no-op write, true at identical updates", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out:4" },
+  { source = "kompile", outcome = "unmeasured" },
+  { source = "krust", relation = "departs", outcome = "false at the no-op write, true at identical updates (observation only)", mutant = "representations", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.krust.out:22" },
+]

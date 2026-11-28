@@ -295,6 +295,12 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// whatever `S` is, a symbolic one included; the unevaluated application also keeps the
 /// simplifier from applying the diverging equations.
 ///
+/// Where two occurrences of a non-empty `N` overlap, the prose's count of the indices `N`
+/// occurs at and the equations' count from the left differ (string-count-overlapping-occurrences,
+/// decided `rest`): a default-mode run takes krust's pick `left-to-right`, the equations' count,
+/// and records it; a strict run stops; work that must hold in every reading leaves the
+/// application unevaluated. Where the two counts agree no reading is taken.
+///
 /// Matching the UTF-8 of `N` in the UTF-8 of `S` finds exactly the occurrences that start and end
 /// on code point boundaries, since no code point's encoding starts inside another's.
 fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -317,9 +323,51 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let count = haystack.matches(needle).count();
     let rests = (holds_above_255(haystack) || holds_above_255(needle))
         && byte_occurrences(&byte_spelling(haystack), &byte_spelling(needle))?.len() != count;
+    // Where occurrences overlap, the prose's count of every index an occurrence starts at and
+    // the equations' count from the left differ: string-count-overlapping-occurrences, decided
+    // `rest`, where a default-mode run takes krust's pick `left-to-right`, `count`.
+    if occurrences_at_every_index(haystack, needle)? != count {
+        let coupled: &[(crate::open_point::OpenPoint, &'static str)] = if rests {
+            &[(
+                crate::open_point::OpenPoint::STRING_CODE_POINT_ABOVE_255,
+                CODE_POINTS,
+            )]
+        } else {
+            &[]
+        };
+        return rest_at(
+            crate::open_point::OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES,
+            LEFT_TO_RIGHT,
+            &[],
+            coupled,
+            &arguments[0],
+            i64::try_from(count).unwrap_or(i64::MAX),
+        );
+    }
     above_255(rests, &arguments[0], || {
         Ok(BuiltinResult::Value(int_term(BigInt::from(count))))
     })
+}
+
+/// string-count-overlapping-occurrences' krust pick, a reading of its entry and the mutant id of
+/// its haskell and krust columns: `countAllOccurrences(S, N)` counts the occurrences found from
+/// the left, each search resuming after the previous match, as the `domains.md` equations do.
+const LEFT_TO_RIGHT: &str = "left-to-right";
+
+/// The number of code point indices of `haystack` at which the non-empty `needle` occurs,
+/// overlapping occurrences included (the entry's `every-index`). It differs from the count from
+/// the left exactly where two occurrences overlap.
+fn occurrences_at_every_index(haystack: &str, needle: &str) -> HookResult<usize> {
+    let mut count = 0;
+    for (step, offset) in code_point_offsets(haystack).enumerate() {
+        if step % 1024 == 0 {
+            crate::stop::check()?;
+        }
+        if haystack[offset..].starts_with(needle) {
+            count += 1;
+        }
+    }
+    Ok(count)
 }
 
 /// `replaceAll(S, N, R)` replaces the occurrences `countAllOccurrences(S, N)` counts, found from
@@ -1319,7 +1367,6 @@ mod tests {
         };
         for (haystack, needle, occurrences, replaced) in [
             ("abab", "ab", 2, "xx"),
-            ("aaa", "aa", 1, "xa"),
             ("a🦀é🦀", "🦀", 2, "axéx"),
             ("abc", "d", 0, "abc"),
             ("", "a", 0, ""),
@@ -1335,6 +1382,20 @@ mod tests {
                 "replaceAll({haystack:?}, {needle:?}, \"x\")"
             );
         }
+        // Overlapping occurrences: the count is string-count-overlapping-occurrences' point
+        // (every index 2, from the left 1), which work outside a reading scope withholds;
+        // `replaceAll` reads nothing of it.
+        assert!(
+            matches!(
+                count(string_term("aaa"), "aa"),
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+            ),
+            "countAllOccurrences(\"aaa\", \"aa\")"
+        );
+        assert_eq!(
+            replace_all(string_term("aaa"), "aa", "x"),
+            BuiltinResult::Value(string_term("xa"))
+        );
         let symbolic = Term::variable(crate::term::Variable::new(
             "S",
             Sort::builtin(BuiltinSort::String),
