@@ -55,9 +55,9 @@ reason = "statable: inj{S,S}(P), an injection of a sort into itself, is a KORE t
 
 [[case]]
 id = "c01-fn-prio"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c01-fn-prio/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c02-rule-prio"
@@ -163,33 +163,33 @@ reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompile
 
 [[case]]
 id = "c19-map-choice"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c19-map-choice/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c20-map-key-fixed"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c20-map-key-fixed/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c21-map-concat"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c21-map-concat/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c22-map-hooks"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c22-map-hooks/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c23-map-lookup-missing"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c23-map-lookup-missing/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c24-map-fn-pattern"
@@ -199,57 +199,57 @@ reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompile
 
 [[case]]
 id = "c25-map-equal"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c25-map-equal/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c26-map-strict"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c26-map-strict/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c27-set-choice"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c27-set-choice/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c28-set-overlap"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c28-set-overlap/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c29-set-hooks"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c29-set-hooks/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c30-list-positions"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c30-list-positions/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c31-list-concat"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c31-list-concat/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c32-elem-strict"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c32-elem-strict/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c33-list-middle-frame"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c33-list-middle-frame/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c34-cells-several"
@@ -259,27 +259,27 @@ reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attr
 
 [[case]]
 id = "c35-cell-map"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c35-cell-map/kore-k.toml"
+reason = "strict end open on kk:t260-cell-collection-subsort, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under cell-below-its-collection = one-cell-collection, functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c36-cell-key-twice"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status unsettled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c36-cell-key-twice/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t260-cell-collection-subsort, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under cell-below-its-collection = one-cell-collection, functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c37-keq"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c37-keq/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c38-keq-strict"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c38-keq-strict/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c39-tokens-preds"
@@ -289,9 +289,9 @@ reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attr
 
 [[case]]
 id = "c40-as-patterns"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status settled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c40-as-patterns/kore-k.toml"
+reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c41-total-requires"
@@ -350,15 +350,15 @@ reason = "strict end open on kk:t397-functional-attribute-alone, kk:t439-kompile
 
 [[case]]
 id = "c50-fn-ensures"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status unsettled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c50-fn-ensures/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c51-fn-ensures-owise"
-status = "remaining"
-lane = "RETIRE-2B"
-reason = "no [ruling.kore].end: its ruling states K-level finals only (status unsettled), so no native end is stated to carry yet; RETIRE-2B rules its KORE-level end by hand"
+status = "carried"
+program = "cases/c51-fn-ensures-owise/kore-k.toml"
+reason = "strict end open on kk:t03-applied-rule-blocks, kk:t397-functional-attribute-alone, kk:t439-kompiled-start; the document states [ruling.kore.default_end] (a finals end, under functional-attribute-meaning = functional-axiom, rule-blocks-with-undefined-result = applied-blocks, start-counter = initializer-value), a8's Q3; DEF its committed canonical haskell text (KK-CASES: krs-gate kore-canonicalize of its kompiled.toml cache text), MODULE CASE, READINGS readings{}()"
 
 [[case]]
 id = "c52-subsort-one-entry"
