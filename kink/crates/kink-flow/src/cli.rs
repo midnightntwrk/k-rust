@@ -71,8 +71,8 @@ macro_rules! usage_line {
          coverage FLOW.toml [--tier 1|2] [--depth N] [--verify] [--lock FILE [--locked]] \
          [--cache DIR] [--output json|text|verdicts] | kink-flow run \
          FLOW.toml MUTATIONS [--only ID]... [--verify] \
-         [--full] [--lock FILE [--locked]] [--compile-workers N] [--no-memo] [--progress] [--cache DIR] [--output \
-         json|verdicts] | kink-flow report \
+         [--full [--program ID]... [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs N|auto [--memory-reserve GIB]] \
+         [--no-memo] [--progress] [--cache DIR] [--output json|verdicts] | kink-flow report \
          FLOW.toml [--cache DIR] [--output json|verdicts] | kink-flow query FLOW.toml [PATTERNS.toml] \
          [--only ID]... [--verify] [--full] [--lock FILE [--locked]] [--no-explain] [--cache DIR] | kink-flow fuzz FLOW.toml \
          TEMPLATES.toml --template ID (--kill MUTATION --mutations MUTATIONS \
@@ -84,7 +84,9 @@ macro_rules! usage_line {
          ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--lock FILE \
          [--locked]] [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--explain \
          [--mutations MUTATIONS]] [--output json|text|verdicts] | kink-flow compare FLOW.toml \
-         --summary DOCUMENT [--output json|text] | kink-flow prune FLOW.toml \
+         --summary DOCUMENT [--output json|text] | kink-flow compare FLOW.toml --fill [--only \
+         NAME]... [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text] | \
+         kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
@@ -703,6 +705,17 @@ const RUN_OPTIONS: &[VerbOption] = &[
         "run every comparable program on every mutation, and list every killer (killed_by)",
     ),
     option(
+        "--program ID",
+        "with --full: run the mutants on this program only (repeatable); every baseline still \
+         runs, each recorded cell is the one a full run records, a mutation none of them kills is \
+         not-killed-on-selection, and the lock is read, never written",
+    ),
+    option(
+        "--programs-from SUMMARY",
+        "with --full: also run the mutants on each program a saved compare --summary document \
+         lists under its unexplained and open differences, the cells compare --explain lacks",
+    ),
+    option(
         "--lock FILE",
         "the killer record: try each mutation's recorded killer first, and rewrite FILE after a \
          run that judged the whole list",
@@ -714,6 +727,19 @@ const RUN_OPTIONS: &[VerbOption] = &[
     option(
         "--compile-workers N",
         "compile mutants ahead of their turn on up to N threads (default: 4)",
+    ),
+    option(
+        "--jobs N|auto",
+        "run up to N baseline result runs, or mutant runs of one campaign call, at once (auto: \
+         the host's available parallelism; default: 1), each on its own thread and starting only \
+         when the host's memory holds [budget] memory_mb beside the runs in flight and the \
+         reserve; a run that met a stack stop is made again alone, and the document, the records \
+         and the lock are those of one run at a time",
+    ),
+    option(
+        "--memory-reserve GIB",
+        "with --jobs: the memory, in GiB (a positive decimal), kept free when admitting a run \
+         (default: a tenth of the host's total)",
     ),
     option("--no-memo", "read and write none of the warm path's memos"),
     option(
@@ -890,6 +916,15 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
         "run nothing: print the triage summary of DOCUMENT, a compare document saved with \
          --output json (json or text; per leg and check, its verdicts and, made with \
          --explain, its differences by explanation); a --lock is read for nothing",
+    ),
+    option(
+        "--fill",
+        "run each selected implementation's requests and keep its answers (its committed \
+         records and the cache) as compare keeps them, running no baseline of the definition \
+         and judging nothing: per implementation, the runs made, the answers already kept, the \
+         programs not asked and the failures (json or text); an implementation whose requests \
+         rest on a run of the definition (given start, a trace view, or in no [[check]] with \
+         two implementation subjects) is refused; a --lock is read for nothing",
     ),
 ];
 
@@ -1100,8 +1135,9 @@ impl Verb {
                  [--locked]] [--cache DIR] [--output json|text|verdicts]"
             }
             Self::Run => {
-                "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full] [--lock FILE \
-                 [--locked]] [--compile-workers N] [--no-memo] [--progress] [--cache DIR] [--output \
+                "run FLOW.toml MUTATIONS [--only ID]... [--verify] [--full [--program ID]... \
+                 [--programs-from SUMMARY]] [--lock FILE [--locked]] [--compile-workers N] [--jobs \
+                 N|auto [--memory-reserve GIB]] [--no-memo] [--progress] [--cache DIR] [--output \
                  json|verdicts]"
             }
             Self::Report => "report FLOW.toml [--cache DIR] [--output json|verdicts]",
@@ -1121,7 +1157,8 @@ impl Verb {
                 "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--jobs N|auto \
                  [--memory-reserve GIB]] [--cache DIR] [--explain [--mutations MUTATIONS]] \
                  [--output json|text|verdicts] | kink-flow compare FLOW.toml --summary DOCUMENT \
-                 [--output json|text]"
+                 [--output json|text] | kink-flow compare FLOW.toml --fill [--only NAME]... \
+                 [--jobs N|auto [--memory-reserve GIB]] [--cache DIR] [--output json|text]"
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
@@ -2036,6 +2073,13 @@ pub fn run_command(
         FlowCommand::Fuzz { templates, request } => {
             fuzz_command(manifest, templates, request, front)
         }
+        FlowCommand::Compare { options, .. } if options.fill => crate::compare::fill::command(
+            manifest,
+            options,
+            front
+                .implementations
+                .map(|vocabulary| vocabulary as &dyn crate::compare::Vocabulary),
+        ),
         FlowCommand::Compare { options, .. } => {
             let document = crate::compare::command(
                 manifest,
@@ -2827,6 +2871,18 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                     options.only.push(id.clone());
                 }
             }
+            "--program" => {
+                let id = args.next().ok_or("--program needs a program id")?;
+                if !options.programs.contains(id) {
+                    options.programs.push(id.clone());
+                }
+            }
+            "--programs-from" if options.programs_from.is_none() => {
+                let file = args
+                    .next()
+                    .ok_or("--programs-from needs a summary document")?;
+                options.programs_from = Some(PathBuf::from(file));
+            }
             "--cache" if options.cache.is_none() => {
                 let directory = args.next().ok_or("--cache needs a directory")?;
                 options.cache = Some(PathBuf::from(directory));
@@ -2837,11 +2893,33 @@ fn run_options(args: &[String]) -> Result<(RunOptions, RunMode, OutputFormat, bo
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
+            "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
+            "--memory-reserve" if options.memory_reserve_kib.is_none() => {
+                options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
+            }
             _ => return Err(repeated(arg)),
         }
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    if options.memory_reserve_kib.is_some() && options.jobs.is_none() {
+        return Err(
+            "--memory-reserve is the memory --jobs keeps free between jobs: give --jobs".to_owned(),
+        );
+    }
+    // A selection of programs: the cells of `run --full`, never re-proved or locked; a summary
+    // that does not read is a usage error here, an id that names no program of the corpus one
+    // the run refuses once the manifest is read (`search::program_selection`).
+    if options.selects_programs() {
+        if let Some(conflict) =
+            crate::search::selection_conflict(options.schedule, mode, options.locked)
+        {
+            return Err(conflict.to_owned());
+        }
+        if let Some(path) = &options.programs_from {
+            crate::compare::summary::selected_programs(path)?;
+        }
     }
     Ok((options, mode, output.unwrap_or_default(), progress))
 }
@@ -2949,30 +3027,9 @@ fn compare_options(
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
-            "--jobs" if options.jobs.is_none() => {
-                let value = args
-                    .next()
-                    .ok_or("--jobs needs a positive integer or auto")?;
-                options.jobs = Some(if value == "auto" {
-                    std::thread::available_parallelism().map_err(|error| {
-                        format!(
-                            "--jobs auto: the host's available parallelism is unknown \
-                             ({error}): give --jobs N"
-                        )
-                    })?
-                } else {
-                    value.parse::<std::num::NonZeroUsize>().map_err(|_| {
-                        format!("--jobs {value:?}: expected a positive integer or auto")
-                    })?
-                });
-            }
+            "--jobs" if options.jobs.is_none() => options.jobs = Some(jobs_value(args.next())?),
             "--memory-reserve" if options.memory_reserve_kib.is_none() => {
-                let value = args
-                    .next()
-                    .ok_or("--memory-reserve needs a positive number of GiB")?;
-                options.memory_reserve_kib = Some(gib_in_kib(value).ok_or_else(|| {
-                    format!("--memory-reserve {value:?}: expected a positive number of GiB")
-                })?);
+                options.memory_reserve_kib = Some(memory_reserve_value(args.next())?);
             }
             "--explain" if !options.explain => options.explain = true,
             "--mutations" if options.mutations.is_none() => {
@@ -2983,6 +3040,7 @@ fn compare_options(
                 let document = args.next().ok_or("--summary needs a compare document")?;
                 options.summary = Some(PathBuf::from(document));
             }
+            "--fill" if !options.fill => options.fill = true,
             "--output" if output.is_none() => {
                 let value = args.next().ok_or("--output needs json, text or verdicts")?;
                 output = Some(match value.as_str() {
@@ -3026,6 +3084,30 @@ fn compare_options(
             );
         }
     }
+    // A fill keeps answers and judges nothing, so it takes no option of a judgement. `--lock` is
+    // accepted and read for nothing, as under `--summary`: a front end names the corpus record by
+    // default (`krs kink compare`).
+    if options.fill {
+        let judging = [
+            ("--summary", options.summary.is_some()),
+            ("--locked", options.locked),
+            ("--explain", options.explain),
+            ("--mutations", options.mutations.is_some()),
+        ];
+        if let Some((flag, _)) = judging.iter().find(|(_, given)| *given) {
+            return Err(format!(
+                "--fill keeps the implementations' answers and judges nothing: {flag} is an \
+                 option of a comparison"
+            ));
+        }
+        if output == Some(OutputFormat::Verdicts) {
+            return Err(
+                "--fill prints what it ran and kept as json or text: a verdicts rendering is of \
+                 a compare document"
+                    .to_owned(),
+            );
+        }
+    }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
     }
@@ -3038,6 +3120,29 @@ fn compare_options(
         );
     }
     Ok((options, output.unwrap_or_default()))
+}
+
+/// `--jobs N|auto` (`compare`, `run`): a positive integer, or the host's available parallelism.
+fn jobs_value(value: Option<&String>) -> Result<std::num::NonZeroUsize, String> {
+    let value = value.ok_or("--jobs needs a positive integer or auto")?;
+    if value == "auto" {
+        std::thread::available_parallelism().map_err(|error| {
+            format!(
+                "--jobs auto: the host's available parallelism is unknown ({error}): give --jobs N"
+            )
+        })
+    } else {
+        value
+            .parse::<std::num::NonZeroUsize>()
+            .map_err(|_| format!("--jobs {value:?}: expected a positive integer or auto"))
+    }
+}
+
+/// `--memory-reserve GIB` (`compare`, `run`) in KiB ([`gib_in_kib`]).
+fn memory_reserve_value(value: Option<&String>) -> Result<u64, String> {
+    let value = value.ok_or("--memory-reserve needs a positive number of GiB")?;
+    gib_in_kib(value)
+        .ok_or_else(|| format!("--memory-reserve {value:?}: expected a positive number of GiB"))
 }
 
 /// A positive decimal number of GiB (`2`, `0.5`; at most nine fractional digits) in KiB,
@@ -3077,6 +3182,8 @@ pub fn text(document: &Value) -> Result<String, String> {
         crate::compare::text(document)
     } else if document["schema"] == crate::compare::summary::SUMMARY_SCHEMA {
         crate::compare::summary::text(document)
+    } else if document["schema"] == crate::compare::fill::FILL_SCHEMA {
+        crate::compare::fill::text(document)
     } else if document["schema"] == crate::accept::ACCEPT_SCHEMA {
         crate::accept::text(document)
     } else {

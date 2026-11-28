@@ -58,6 +58,7 @@ use crate::backend::{
     SmtFailureOutput, StopCause,
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
+use k_rust_backend::rule::ClassifiedAxiom;
 use k_rust_backend::session::BackendSession;
 use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
@@ -117,7 +118,9 @@ pub mod tickets {
     pub const LOAD: &str = "KK-KRUST-L3-LOAD";
     /// A step the search could not decide: a match, an instantiation, a rule's condition, a
     /// solver's answer, a remainder, a premise; or a final whose equations' conditions were left
-    /// undecided, or whose start's definedness was.
+    /// undecided, or whose start's definedness was, in a theory that states a rewrite axiom (in
+    /// one that states none, a final is the start, and denotes exactly its states, whatever its
+    /// definedness).
     pub const UNDECIDED: &str = "KK-KRUST-L3-UNDECIDED";
     /// A hook the backend does not evaluate, or one that failed, so an application stays
     /// unevaluated.
@@ -596,7 +599,9 @@ fn combine<K>(
 /// `unsupported`, `exhausted` or failed answer states no finals.
 ///
 /// Every member of the response has a row: each incomplete entry, each diagnostic of a state's
-/// path (finals and entries alike), and the response's own lists: the values the definition
+/// path (finals and entries alike, but for the start's undecided definedness on a final of a
+/// theory that states no rewrite axiom, `rewrites_stated` false, which is no reason there), and
+/// the response's own lists: the values the definition
 /// leaves open that it read, contradicted claims, allowance refusals, unsupported hooks,
 /// short-circuit readings, effects, and readings. A strict search takes no reading, so one in
 /// its response is a defect, no answer; a default search's readings are no reason, they are the
@@ -607,6 +612,7 @@ fn combine<K>(
 pub fn search_answer<K: Clone>(
     response: &SearchResponse<K>,
     mode: ReadingModeArg,
+    rewrites_stated: bool,
     end: impl FnOnce(Vec<K>) -> Result<Vec<K>, DirectFailure>,
 ) -> Result<DirectAnswer<K>, DirectFailure> {
     if mode == ReadingModeArg::Strict && !response.readings.is_empty() {
@@ -635,8 +641,33 @@ pub fn search_answer<K: Clone>(
         | IncompleteSearchOutput::PlacementBound { state, .. }
         | IncompleteSearchOutput::Smt { state, .. } => vec![state],
     });
-    for state in response.states.iter().chain(entry_states) {
+    let final_states = response
+        .states
+        .iter()
+        .map(|state| (state, !rewrites_stated && state.depth == 0));
+    let entries = entry_states.map(|state| (state, false));
+    for (state, final_of_no_step) in final_states.chain(entries) {
         for diagnostic in &state.diagnostics {
+            // In a theory that states no rewrite axiom no state has a successor
+            // (kk:t02-step-successors: the closure at each sort has no disjunct), so every state
+            // is final and a final is the start itself, its term the start's or one the theory's
+            // equations make equal to it, which no match cut, since there is no rule to match. An
+            // application denotes no element where an argument denotes none, so that term
+            // denotes no state where the start's open definedness fails: the final denotes
+            // exactly the start's states, however many the start denotes
+            // (kk:t413-inj-no-subsort-pair [ruling] (5)). Where a rewrite axiom is stated the row
+            // stands, at every depth: a final reached in no step is one no rule was found to
+            // rewrite, and that finding may read more than the theory states (a rule the load
+            // did not take, such as one that matches an injection along no stated subsort). A
+            // state the search left incomplete keeps the row too.
+            if final_of_no_step
+                && matches!(
+                    diagnostic,
+                    BackendDiagnosticOutput::UndefinedInitialInstances { .. }
+                )
+            {
+                continue;
+            }
             reasons.push((
                 diagnostic_reason(diagnostic),
                 format!("a path's diagnostic {}", diagnostic_name(diagnostic)),
@@ -1113,6 +1144,18 @@ pub fn direct_record(
             )));
         }
     };
+    // Whether the theory states a rewrite axiom, of the axioms as classified, before the load
+    // drops any rule it does not take ([`search_answer`]).
+    // A start that holds a constructor with a `unit{}()` attribute is answered as if a rewrite
+    // axiom were stated: krust does not yet read the unit law (ticket
+    // krust-constructor-attribute-sites), so its final would be the start spelled outside the
+    // normal form the theory gives (`c(e(), e())` for `e()`), and the open definedness stays the
+    // honest answer (a8 ruling 2026-11-28 on kk:t413-inj-no-subsort-pair; controls c171, c173).
+    let rewrites_stated = loaded
+        .classified_axioms()
+        .iter()
+        .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }))
+        || holds_unit_constructor(&definition, &start);
     let mut backend = match Backend::from_session(
         BackendSession::with_definition(loaded),
         BackendOptions::DEFAULT,
@@ -1143,7 +1186,7 @@ pub fn direct_record(
         }
     };
     Ok(DirectRecord {
-        answer: search_answer(&response, mode, |finals| {
+        answer: search_answer(&response, mode, rewrites_stated, |finals| {
             let sort = start_sort.ok_or_else(|| {
                 DirectFailure("a start that reads against the module has no sort".to_owned())
             })?;
@@ -1151,6 +1194,45 @@ pub fn direct_record(
         })?,
         readings: reading_ids(&response)?,
     })
+}
+
+/// Whether `start` applies a symbol `definition` declares with both `constructor{}()` and a
+/// `unit{}(..)` attribute: a unit law the theory states and krust does not yet read.
+fn holds_unit_constructor(definition: &Definition, start: &Pattern) -> bool {
+    let has = |attributes: &k_rust_kore::kore::ast::Attributes, name: &str| {
+        attributes.0.iter().any(|attribute| {
+            matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == name)
+        })
+    };
+    let unit_constructors: std::collections::BTreeSet<&str> = definition
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter_map(|sentence| match sentence {
+            k_rust_kore::kore::ast::Sentence::SymbolDeclaration {
+                symbol, attributes, ..
+            } => (has(attributes, "constructor") && has(attributes, "unit"))
+                .then_some(symbol.name.as_str()),
+            k_rust_kore::kore::ast::Sentence::Import { .. }
+            | k_rust_kore::kore::ast::Sentence::SortDeclaration { .. }
+            | k_rust_kore::kore::ast::Sentence::AliasDeclaration { .. }
+            | k_rust_kore::kore::ast::Sentence::Axiom { .. }
+            | k_rust_kore::kore::ast::Sentence::Claim { .. } => None,
+        })
+        .collect();
+    if unit_constructors.is_empty() {
+        return false;
+    }
+    let mut stack = vec![start];
+    while let Some(pattern) = stack.pop() {
+        if let Pattern::Application { symbol, .. } = pattern
+            && unit_constructors.contains(symbol.name.as_str())
+        {
+            return true;
+        }
+        stack.extend(k_rust_kore::kore::walk::children(pattern));
+    }
+    false
 }
 
 #[cfg(test)]

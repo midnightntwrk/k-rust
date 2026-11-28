@@ -275,6 +275,10 @@ fn rows_in(dir: &Path, mode: RunMode) -> (Vec<Value>, bool) {
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     let mutations = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
     let options = RunOptions {
+        programs: Vec::new(),
+        programs_from: None,
+        jobs: None,
+        memory_reserve_kib: None,
         only: Vec::new(),
         cache: None,
         compile_workers: None,

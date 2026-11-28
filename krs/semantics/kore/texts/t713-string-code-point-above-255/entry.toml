@@ -1,0 +1,135 @@
+id = "t713-string-code-point-above-255"
+kind = "text"
+family = "strings"
+subject = """What a String holding a code point above U+00FF denotes, measured by the hooked operations that count and index its characters: lengthString of the string holding U+0100 alone (the K literal "\\u0100", the KORE \\dv{SortString{}}("\\u0100")), ordChar of it, chrChar(256), and findString("a\\u0100b", "b", 0). Beside it, the different string "\\xc4\\x80", the two code points U+00C4 and U+0080."""
+rests_on = ["kk:t405-hook-attribute", "kk:t185-find-empty-needle", "kk:t492-raw-non-ascii-literal"]
+
+[text]
+files = ["t713-string-code-point-above-255.k"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.length", "STRING.ord", "STRING.chr", "STRING.find"]
+statement = """A code point above U+00FF is one character of a String, as one below it is: the string holding U+0100 alone, which the K literal "\\u0100" denotes, has length 1, ordChar of it is 256, chrChar(256) is it, and findString("a\\u0100b", "b", 0) is 2, lengthString("a\\u0100b") being 3. The length of a String is the number of its code points at every code point an escape names. The string "\\xc4\\x80" is another string, of the two code points U+00C4 and U+0080, and has length 2."""
+points = [
+  { at = "lengthString(\"\\u0100\")", value = "1" },
+  { at = "ordChar(\"\\u0100\")", value = "256" },
+  { at = "chrChar(256)", value = "\"\\u0100\"" },
+  { at = "findString(\"a\\u0100b\", \"b\", 0)", value = "2" },
+  { at = "lengthString(\"a\\u0100b\")", value = "3" },
+  { at = "lengthString(\"\\xc4\\x80\")", value = "2" },
+]
+reason = """
+A bare line number is a line of domains.md.
+(1) What a String is. String is "an implementation of Unicode strings" (1681), and its values are the finite sequences of code points: a literal denotes the string of its characters with its escapes decoded, literals of one string one element, of different strings different elements (kk:t405-hook-attribute D and (12)). Each escape names one code point by the hexadecimal number it writes: \\xFF one between 0x00 and 0xff, \\uFFFF one between 0x0000 and 0xffff, \\UFFFFFFFF one between 0x000000 and 0x10ffff (1698-1703). So "\\u0100" and "\\U00000100" denote one string, whose one character is the code point U+0100. "\\xc4\\x80" denotes another, whose characters are U+00C4 and U+0080 (1698-1699), and the two are different elements (kk:t405-hook-attribute D).
+(2) The length. "You can get the length of a string in O(1) time" (1730), and lengthString is declared total with the hook STRING.length (1733), so it has one value at every string (user_manual.md:546-551). A string is a finite sequence of code points ((1)), and the length of a finite sequence is the number of its elements. Where K's text counts the positions of a string it counts characters: substrString's range "includes the character at `startIndex` but excludes the character at `endIndex`" (1751-1752), and a character is "a string containing a single code point" (1738-1739). No sentence counts a string in another unit: the encodings K's text names (2012) are arguments of decodeBytes and encodeBytes (2015-2016), and no sentence gives a String a stored form. So lengthString("\\u0100") = 1, lengthString("a\\u0100b") = 3 and lengthString("\\xc4\\x80") = 2. Nothing in the sentences changes at U+0100: the escape \\u0100 names a code point as \\u00FF does, and the sequence holds it as one element.
+(3) The note on code points beyond 256, weighed. The section says that the implementation "is currently incomplete and does not fully support encodings and code points beyond the initial 256 code points" and that the semantics of the module may change (1682-1686), and the tutorial that "you may run into errors using code points greater than 0xff" (10_strings/README.md:35-36). They speak of an implementation and of a later text, not of what a String is (kk:t405-hook-attribute (12)), and they name no operation and no value: "does not fully support" and "may run into errors" say that a tool may fail to compute what the text states, which states no other value and no absence of one. The operations a hooked production has are the ones K's text states (kk:t405-hook-attribute (1)), so at a string holding U+0100 the value is (2)'s, and the note puts none in its place. The step most open to reversal is this one: were the note read as withdrawing the module's sentences beyond U+00FF, every point of this entry would be a silence, and the entry would be unsettled with a reading rest.
+(4) The character conversion. "You can convert between a character (as represented by a string containing a single code point) and an integer in O(1) time" (1738-1739), by chrChar and ordChar (1742-1743). A code point is a number: the escapes name each code point by the number they write and give their ranges by number (1698-1703), so \\u0100 names the code point 0x0100, 256. The integer a one-code-point string converts to is that number, the one integer K's text pairs with a code point, and the conversion is one correspondence read both ways: ordChar from the character to its number, chrChar from the number to the character. So ordChar("\\u0100") = 256 and chrChar(256) = "\\u0100", as ordChar("a") = 97 and chrChar(97) = "a" below U+0100. Neither is declared total, but both arguments here are in the sentence's reach, a string of one code point and the number of a code point; a number that is no code point and a string that is not one code point are kk:t174-chr-off-range's point, not met here.
+(5) The search. findString finds the first occurrence of a substring starting at an index, -1 where there is none (1763-1765), and T occurs in S at i exactly when S is u T v with u of length i (kk:t185-find-empty-needle (2)). "a\\u0100b" is u "b" v with u = "a\\u0100" and v empty, and u has length 2 ((2)); "b" occurs at no other index. So findString("a\\u0100b", "b", 0) = 2.
+(6) A KORE text. A \\dv of a String sort holds its string literal decoded by KORE's escapes (kk:t405-hook-attribute (12)), and KORE decodes \\uhhhh to U+hhhh and \\xhh to U+00hh (kore-syntax.md:66-71); a KORE string literal holds no character outside printable ASCII as itself (kk:t492-raw-non-ascii-literal), so an escape is the one way to write U+0100 there. So \\dv{SortString{}}("\\u0100") holds the string of (1), and \\dv{SortString{}}("\\xc4\\x80") the other one. Which KORE text a tool writes for the K literal "\\u0100" is no part of what the literal denotes: a text that holds \\dv{SortString{}}("\\xc4\\x80") in its place holds the string of two code points, whose length is 2 by the same sentences, and differs from the K text there.
+(7) What is not ruled here. Which code points are characters (the surrogates) is kk:t405-hook-attribute (12)'s open point; U+0100 is no surrogate. String2Bytes at a string holding a code point above U+00FF is kk:t461-bytes-string-char-map's point. Read: domains.md 1678-1781 and 1987-2016."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1681-1686 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of Unicode strings in K. This
+type is hooked to an implementation of strings provided by the backend. The
+implementation is currently incomplete and does not fully support encodings
+and code points beyond the initial 256 code points of the Basic Latin and
+Latin-1 Supplement blocks. In the future, there may be breaking changes to
+the semantics of this module in order to support this functionality.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1698-1703 (K 7.1.337)"
+quote = """* \\xFF - \\x followed by two hexadecimal characters indicates a code point
+  between 0x00 and 0xff
+* \\uFFFF - \\u followed by four hexadecimal characters indicates a code point
+  between 0x0000 and 0xffff
+* \\UFFFFFFFF - \\U followed by eight hexadecimal characters indicates a code
+  point between 0x000000 and 0x10ffff"""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1730 (K 7.1.337)"
+quote = "You can get the length of a string in O(1) time."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1733 (K 7.1.337)"
+quote = "syntax Int ::= lengthString ( String ) [function, total, hook(STRING.length)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1738-1739 (K 7.1.337)"
+quote = '''You can convert between a character (as represented by a string containing
+a single code point) and an integer in O(1) time.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1742-1743 (K 7.1.337)"
+quote = '''  syntax String ::= chrChar ( Int )      [function, hook(STRING.chr)]
+  syntax Int ::= ordChar ( String )      [function, hook(STRING.ord)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1751-1755 (K 7.1.337)"
+quote = "1. the range generated includes the character at `startIndex` but excludes the character at `endIndex`, i.e., the range is `[startIndex..endIndex)`. 2. this function is only defined on valid indices (i.e., it is defined when `startIndex < endIndex` and `endIndex` is less than or equal to the string length)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2012 (K 7.1.337)"
+quote = "You can encode/decode between Bytes and String using `UTF-8`, `UTF-16LE`, `UTF-16BE`, `UTF-32LE`, and `UTF-32BE`"
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "tutorial"
+locator = "k-distribution/k-tutorial/1_basic/10_strings/README.md:35-36 (K 7.1.337)"
+quote = "Please note that as of the current moment, K's unicode support is not fully complete, so you may run into errors using code points greater than 0xff."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:66-71 (K 7.1.337)"
+quote = "<td><code>\\xhh</code></td> <td>8-bit character (Unicode <code>U+00hh</code>)</td> ... <td><code>\\uhhhh</code></td> <td>UTF-16 code point (Unicode <code>U+hhhh</code>)</td>"
+
+[ruling.kore]
+statement = """(1) In a KORE text a \\dv of a String sort holds its string literal decoded by KORE's escapes (kk:t405-hook-attribute (12)): \\uhhhh decodes to the code point U+hhhh and \\xhh to U+00hh (kore-syntax.md:66-71). So \\dv{SortString{}}("\\u0100") and \\dv{SortString{}}("\\U00000100") hold the string of the one code point U+0100, the string the K literal "\\u0100" denotes, and \\dv{SortString{}}("\\xc4\\x80") holds the two code points U+00C4 and U+0080; at a sort hooked STRING.String the first and the last are different elements (kk:t405-hook-attribute D). The character itself cannot stand between the quotes (kk:t492-raw-non-ascii-literal).
+(2) At symbols hooked STRING.length, STRING.ord, STRING.chr and STRING.find, the hook attribute gives [ruling]'s values (kk:t405-hook-attribute A): STRING.length is \\dv{SortInt{}}("1") at \\dv{SortString{}}("\\u0100") and \\dv{SortInt{}}("2") at \\dv{SortString{}}("\\xc4\\x80"); STRING.ord is \\dv{SortInt{}}("256") at the first, and STRING.chr at \\dv{SortInt{}}("256") is the first; STRING.find at \\dv{SortString{}}("a\\u0100b"), \\dv{SortString{}}("b") and \\dv{SortInt{}}("0") is \\dv{SortInt{}}("2").
+(3) A text that writes \\dv{SortString{}}("\\xc4\\x80") where its source wrote the K literal "\\u0100" holds the other string of (1). That is a matter of which text was written, not a second value of the hook: each of the two \\dv has its own length, 1 and 2."""
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:66-71 (K 7.1.337)"
+quote = "<td><code>\\xhh</code></td> <td>8-bit character (Unicode <code>U+00hh</code>)</td> ... <td><code>\\uhhhh</code></td> <td>UTF-16 code point (Unicode <code>U+hhhh</code>)</td>"
+
+[[ruling.kore.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:17-29 (K 7.1.337)"
+quote = '''### String literals ... <string-literal> ::= ['"'] <char>* ['"'] ... <char> ::= <escape-sequence> | <printable-ascii-char> except ['"', '\'] ... <printable-ascii-char> ::= U+0020 through U+007E'''
+
+[[note]]
+implementation = "kompile"
+text = """What K 7.1.337's kompile writes for a K literal above U+00FF. This entry's kore.txt: for the K literal "\\u0100" and the verbatim "Ā" of t713-string-code-point-above-255.k it writes \\dv{SortString{}}("\\u0100") (//@ 353 and //@ 355, kore.txt:155 and :173), the one code point U+0100; for the verbatim "aĀb" \\dv{SortString{}}("a\\u0100b") (//@ 354, kore.txt:164); for "\\xc4\\x80" \\dv{SortString{}}("\\xc4\\x80") (//@ 352, kore.txt:146). Each is the string the K literal denotes ([ruling.kore] (1)). KCore's PROBE13 (commit f1df7cf9e7; crates/k-rust/tests/fixtures/reference/hooks/README.md, "PROBE13", its first table and the paragraph below it) measured the same of both kompiled definitions, the haskell and the llvm one: \\dv{SortString{}}("\\u0100") for both spellings, read by the binding as [256] (evidence-str13-cases.kore/definition.haskell.kore:6 and :13; evidence-str13-cases.binding.out:1-6). The escaping per UTF-8 byte that PROBE11 (commit bc16707fc5) saw on the runners' input is krun's, not kompile's: default krun runs kore-expand-macros on the configuration it assembles, whose printer writes each nonprintable byte as a hex escape of its own (README.md:925), so both runners are handed \\dv{SortString{}}("\\xc4\\x80"), the two code points [196, 128] (evidence-str13-cases.kore/002-before-expand.kore:9 against 002-krun-haskell.kore:1; evidence-str13-cases.binding.out:9-12). The program parser kparse and krun --no-expand-macros keep [256] (README.md:924; 002-kparse.kore:1; evidence-str13-cases.binding.out:10). So a K text's "\\u0100" run by krun reaches the runner as the other string of reason (6) ([ruling.kore] (3)): a difference of krun's macro step, not of kompile and not a value of STRING.length. PROBE11's cases 3-4 (the K literal "\\u00FF" two code points [195, 191] on both runners, a verbatim "ÿ" one [255]; README.md:678-679) were measured through krun; PROBE13 did not rerun them."""
+
+[[note]]
+implementation = "llvm"
+text = """Measured on K 7.1.337 (PROBE11; crates/k-rust/tests/fixtures/reference/hooks/evidence-str11-cases.llvm.out and .llvm.err). LLVM stores a String as bytes. The K literals "\\u0100" and "Ā" give length 2 with ordinals [196, 128] (cases 1-2, lines 1-8); ordChar("Ā") aborts at its length-one check (case 9, exit 255); chrChar(n) aborts for every n above 255 ("[hook_STRING_chr]: Ord must be <= 255", cases 12-16, evidence-str11-cases.llvm.err:17); findString("aĀb", "b", 0) is 3 (case 20, lines 53-56). Its KORE scanner appends one byte for \\x and the UTF-8 bytes for \\u and \\U (README, "PROBE13", "LLVM"), so a hand-written \\dv{SortString{}}("\\u0100") is stored as two bytes too: PROBE13 (commit f1df7cf9e7; evidence-str13-cases.llvm.out) gives it length 2 (case 004, lines 1-2), aborts at ordChar of it (case 005, line 3), gives lengthString("a\\u0100b") = 4 and findString("a\\u0100b", "b", 0) = 3 (cases 009 and 012, lines 10-11 and 15-16), and finds it equal to \\dv{SortString{}}("\\xc4\\x80") (case 008, lines 8-9). A divergence from the ruling at every point but lengthString("\\xc4\\x80") = 2."""
+
+[[note]]
+implementation = "haskell"
+text = """Measured on K 7.1.337's kore-exec 0.1.155. Its String holds code points, and it answers on the KORE text it is given. At a hand-written \\dv{SortString{}}("\\u0100") of one code point (KCore's PROBE13, commit f1df7cf9e7; crates/k-rust/tests/fixtures/reference/hooks/README.md, "PROBE13", "What do the backends read from the same KORE pattern?"; the patterns read by the binding as [256] and [97, 256, 98], evidence-str13-cases.binding.out:15-24) it answers by the ruling (evidence-str13-cases.haskell.out): lengthString is 1 (case 004, lines 1-10), ordChar is 256 (case 005, lines 11-20), lengthString("a\\u0100b") is 3 (case 009, lines 51-60) and findString("a\\u0100b", "b", 0) is 2 (case 012, lines 75-84), and the \\dv of U+0100 is not \\dv{SortString{}}("\\xc4\\x80") (case 008, lines 41-50). Under krun (PROBE11, commit bc16707fc5; evidence-str11-cases.haskell.out), the K literals "\\u0100" and "Ā" give length 2 with ordinals [196, 128] (cases 1-2, lines 1-8), ordChar("Ā") is #Bottom (case 9, lines 33-34) and findString("aĀb", "b", 0) is 3 (case 20, lines 68-71), while chrChar(256) gives a string of length 1 with ordinal 256 (case 12, lines 41-44). That length 2 is no sense of its own of the literal: krun's macro step hands it \\dv{SortString{}}("\\xc4\\x80") in the literal's place (the kompile note), whose length is 2 by the ruling (lengthString("\\xc4\\x80") = 2). The difference from the ruling at a K text run by krun is of the KORE text krun writes, not of the STRING hooks."""
+
+[[note]]
+implementation = "krust"
+text = """Default-mode krust 0.8.0 at 8931ea9e62 (PROBE11; crates/k-rust/tests/fixtures/reference/hooks/evidence-str11-cases.krust.out) stores code points: "\\u0100" and "Ā" give length 1 with ordinal [256] (cases 1-2; case 1 at lines 1-12), ordChar("Ā") is 256 (case 9, line 139), chrChar(256) has length 1 and ordinal 256 (case 12, lines 164-174), findString("aĀb", "b", 0) is 2 (case 20, line 290). It agrees with the ruling at each point; krust picks for itself, so it is no evidence for the text."""

@@ -1,0 +1,9 @@
+[]
+module C680-SORTVAR-RULE-INSTANCE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  // a denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  // one rewrite axiom at every sort: each element steps to itself
+  axiom{X} \rewrites{X} (V:X, V:X) []
+endmodule []

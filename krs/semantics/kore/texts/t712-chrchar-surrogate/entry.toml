@@ -1,0 +1,100 @@
+id = "t712-chrchar-surrogate"
+kind = "text"
+family = "strings"
+subject = '''chrChar at the number of a surrogate code point, U+D800 to U+DFFF: here chrChar(55296) and chrChar(56320). kk:t174-chr-off-range speaks of numbers that are no code point; a surrogate's number is one, and whether a String holds a surrogate is kk:t405-hook-attribute reason (12)'s open point.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t174-chr-off-range"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1742 (K 7.1.337)", quote = "syntax String ::= chrChar ( Int ) [function, hook(STRING.chr)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["STRING.chr"]
+reason = '''
+A bare line number is a line of domains.md; "manual" is user_manual.md.
+(1) The sentences. "You can convert between a character (as represented by a string containing a single code point) and an integer" (1738-1739), and chrChar is declared function and not total (1742): at most one value at each argument (manual:540-544), and at least one is not stated. The integer of a character is the number of its one code point: chrChar(97) is "a" (kk:t174-chr-off-range). 55296 and 56320 are the numbers of the code points U+D800 and U+DC00, the first high-surrogate and the first low-surrogate code point. Each is a code point, in the range K's escapes reach ("\u followed by four hexadecimal characters indicates a code point between 0x0000 and 0xffff", 1700-1701; \U to 0x10ffff, 1702-1703), so neither is a number that is no code point, kk:t174-chr-off-range's point (1114112, -1).
+(2) Where the point stands. Whether chrChar(55296) has the value 1738-1739 describes turns on kk:t405-hook-attribute (12)'s open point, whether the surrogate code points are characters of a String. That point is t405's, read there, and is not reopened here.
+  (a) Where a String holds the surrogate code points, the string containing the single code point U+D800 is a character in the sense of 1738-1739, and its integer is 55296; so the conversion gives chrChar(55296), that string, and chrChar(56320), the string of U+DC00. On this side the sentence states the value: surrogate-string.
+  (b) Where no String holds a surrogate, no string contains the single code point U+D800, so no character has the number 55296 and 1738-1739 describes no value of chrChar there. chrChar is not total ((1)), which leaves room for an argument with no value and names none; and that a function invoked on an input it is not defined on has undefined behaviour (14-16) names no value and no absence of one (kk:t174-chr-off-range). So on this side the text states neither a value nor that there is none, the shape of kk:t174-chr-off-range at a number that is no character's: no-value is the reading that there is none, and rest leaves the choice to each interpretation.
+(3) What the text does not determine. It does not choose between (a) and (b), t405 (12) being open, nor, on side (b), between a value and none. No sentence names another value at a surrogate's number: the replacement character U+FFFD, or any other string, is a value no sentence of K's text writes there, so it is no reading of this entry, and it is one interpretation among rest's.
+(4) Not ruled here: whether a String holds a surrogate (kk:t405-hook-attribute (12)); chrChar at a number that is no code point, and ordChar at a string that is not one code point (kk:t174-chr-off-range); encodeBytes at a String holding a surrogate (kk:t543-encodebytes-surrogate). A declaration quoted alone: the entry has no [ruling.kore].'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1738-1739 (K 7.1.337)"
+quote = "You can convert between a character (as represented by a string containing a single code point) and an integer in O(1) time."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1742 (K 7.1.337)"
+quote = "  syntax String ::= chrChar ( Int )      [function, hook(STRING.chr)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1700-1701 (K 7.1.337)"
+quote = '''\u followed by four hexadecimal characters indicates a code point
+  between 0x0000 and 0xffff'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1702-1703 (K 7.1.337)"
+quote = '''* \UFFFFFFFF - \U followed by eight hexadecimal characters indicates a code
+  point between 0x000000 and 0x10ffff'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-16 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values. When you invoke such a function on an undefined input, the behavior is undefined. In particular, when"
+
+[[reading]]
+name = "surrogate-string"
+statement = "A String holds the surrogate code points (kk:t405-hook-attribute (12)'s point taken so), and chrChar at a surrogate's number is the character of that number, the string containing that single code point (1738-1739)."
+answer = 'chrChar(55296) is the String of the one code point U+D800, the string the K literal "\uD800" writes (1700-1701), and chrChar(56320) the String of the one code point U+DC00.'
+consequence = "lengthString(chrChar(55296)) is 1 and ordChar(chrChar(55296)) is 55296, and such a String reaches every operation on Strings, encodeBytes among them (kk:t543-encodebytes-surrogate)."
+value = "some"
+
+[[reading]]
+name = "no-value"
+statement = "No String holds a surrogate code point, so no character has a surrogate's number, and chrChar has no value there."
+answer = "chrChar(55296) and chrChar(56320) denote nothing."
+consequence = "A rule whose right side holds such an application has no successor there, and an equation whose requires holds it does not apply."
+value = "none"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation chrChar at a surrogate's number is the string of that one code point where a String holds it, and, where none does, some other String or none (chrChar is not total); the text holds of it only what holds under every choice."
+answer = "chrChar(55296) and chrChar(56320) are what each interpretation gives: the String of the one surrogate code point, another String, or none."
+consequence = "A consumer may not compute chrChar at a surrogate's number: a value it computes there is one interpretation's, not the text's."
+value = "some-or-none"
+
+[[note]]
+implementation = "haskell"
+text = "PROBE10 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE10\", landed 5de92b578d), cases 062 and 063: chrChar(55296) and chrChar(56320) each give a String of length 1 whose one code point is 65533, U+FFFD (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129, the code point at :124 and :128). This is an implementation's behaviour, not a reading: no sentence of K's text names U+FFFD at chrChar (reason (3)), so fffd-substitution is no [[reading]] here; the alternative belongs to the registry, as a column of the point's row with outcome fffd-substitution, and to a kore.k mutant (SCHEMA.md 2.4, \"An implementation's alternative\")."
+
+[[note]]
+implementation = "llvm"
+text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.llvm.err:111-124): chrChar(55296) and chrChar(56320) abort with '[hook_STRING_chr]: Ord must be <= 255', so the application has no value there. PROBE11 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE11\", landed bc16707fc5; lines 665-667 and 708-710) shows the bound is this backend's sense, not a defect: it stores a String as bytes, chrChar builds a String of one byte and ordChar reads one, and chrChar aborts at every argument above 255 (cases 012-016, 256 to 1114112, crates/k-rust/tests/fixtures/reference/hooks/evidence-str11-cases.llvm.err:15-45), consistent with that storage. So its column at this point is no value, the surrogates included, and nothing in it is specific to the surrogates."
+
+[[note]]
+implementation = "krust"
+text = "PROBE10 cases 062 and 063 (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.krust.out:223-268): krust leaves chrChar(55296) and chrChar(56320) unevaluated, with exit 0, though it stores a String as code points (PROBE11, README.md lines 716-718, landed bc16707fc5). An unevaluated application states nothing, so this is no evidence on the point."
+
+[[note]]
+implementation = "kore.k"
+text = "kore.k answers the point itself: chrDom at a number from 55296 to 57343 gives h2Open(ticketStrSurrogate()), the ticket KK-WAVE0-S2-STR-SURROGATE (native/kore.k:5634, read at 9dcd1a51a9, not run), naming kk:t405-hook-attribute (12)'s point; this entry's point is decided by the registry row chrchar-surrogate-number (kcore/open-points.toml, default rest), which krust mirrors."
+
+[[note]]
+implementation = "kcore"
+text = "KCore gives no value at chrChar(55296) and chrChar(56320) (KCore's report, relayed 2026-11-28; no measurement of it is recorded in this entry)."
+
+[default]
+parameter = "chrchar-surrogate-number"
+reading = "rest"
+decided_by = "KCore"
+reason = '''chrChar at a surrogate's number (chrChar(55296), chrChar(56320)). The point turns on kk:t405-hook-attribute (12) (kk:t712-chrchar-surrogate (2)), which row string-surrogate-code-points decides as scalar-values-only, so this row takes side (b): no String holds a surrogate, no character has the number 55296, and the text states neither a value nor that there is none, the shape of kk:t174-chr-off-range. The readings there are no-value and rest, and surrogate-string stands only with that row's mutant surrogates-are-characters. The implementations: Haskell gives a String of one code point, U+FFFD (fffd-substitution, a value no sentence writes there, so an implementation alternative and no reading) [measured: PROBE10 cases 62-63, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129]. LLVM gives no value: it aborts with "Ord must be <= 255", a bound consistent with its byte storage of a String, so a sense and not a recorded defect [measured: PROBE10 cases 62-63, evidence-bytes10-cases.llvm.err:111-124; PROBE11, bc16707fc5]. krust leaves the application unevaluated, so it is no evidence. The two evaluating backends share no value, and Haskell's value is one no reading has, so the decision is rest (a8, 2026-11-28): each interpretation gives its own string or none, and a consumer computes nothing. This differs from row chr-ord-off-range (no-value at a number that is no code point), where both backends give no value. Mutants: no-value, killed by chrChar(55296) having a value in an interpretation; fffd-substitution, Haskell's, killed by chrChar(55296) left to the interpretation; and surrogate-string, with string-surrogate-code-points' mutant. A default names a hypothesis; it discharges nothing.'''

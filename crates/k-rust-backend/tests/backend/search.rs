@@ -907,6 +907,67 @@ fn a_final_search_reads_a_stated_disjointness_beside_an_unstated_equation() {
     );
 }
 
+/// The text of the native control c94-alias-capture-read
+/// (krs/semantics/kore/native/controls/c94-alias-capture-read), whose rule reads an alias with
+/// a binder of its argument's name: `cap(Y)` is `∃Y'. Y`, which is `Y`, so `c => cap(Y)` steps
+/// `c` to every element of `SortT`.
+const ALIAS_CAPTURE_READ: &str = r"[]
+module C94-ALIAS-CAPTURE-READ
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortT{} []
+  alias cap{}(SortT{}) : SortT{} where cap{}(X:SortT{}) := \exists{SortT{}}(Y:SortT{}, X:SortT{}) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblb{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}())) []
+  axiom{} \rewrites{SortS{}}(Lbla{}(), Lblb{}()) []
+  axiom{} \rewrites{SortT{}}(Lblc{}(), cap{}(Y:SortT{})) []
+endmodule []";
+
+/// From `c`, the rule `c => cap(Y)` gives a fresh `Y0`; at `Y0` the rule applies where
+/// `Y0 = c`, giving a fresh `Y1` beside that equation, whose remainder `Y0 ∧ ¬(Y0 = c)` is a
+/// final; at `Y1` it applies again, giving `Y2 ∧ Y0 = c ∧ Y1 = c`. That state is `Y1 ∧ Y0 = c`
+/// renamed, but for `Y1 = c`, which `Y0 = c` implies once `Y1`, which nothing else mentions, is
+/// quantified: the two denote the same configurations, so the cycle closes there, with the two
+/// stuck remainders as its finals. Before the key read that equation as redundant, each step
+/// added one and the search ran to its depth bound. Neither `c` nor `cap(Y)` is stated
+/// defined, so the start's instances are those where `\ceil(c)` holds, which each final's path
+/// names.
+#[cfg(feature = "z3")]
+#[test]
+fn a_final_search_closes_the_cycle_of_an_alias_whose_binder_captures_its_argument() {
+    let syntax = parse_definition(ALIAS_CAPTURE_READ).expect("definition should parse");
+    let definition = BackendDefinition::internalize(&syntax, "C94-ALIAS-CAPTURE-READ")
+        .expect("definition should internalize");
+    let solver = k_rust_backend::smt::Z3Solver::new(&definition).expect("Z3 should initialize");
+    let result = bounded_final_search(&definition, "Lblc{}()", 50, &solver);
+
+    assert_eq!(result.incomplete, []);
+    assert!(
+        matches!(result.end, SearchEnd::Exhausted(_)),
+        "{:?}",
+        result.end
+    );
+    assert_eq!(result.states.len(), 2, "{:#?}", final_patterns(&result));
+    for state in &result.states {
+        assert!(
+            matches!(state.pattern.term.kind(), TermKind::Variable(_)),
+            "{:#?}",
+            final_patterns(&result)
+        );
+        assert!(
+            state.diagnostics.iter().any(|diagnostic| matches!(
+                diagnostic,
+                BackendDiagnostic::UndefinedInitialInstances { .. }
+            )),
+            "{:?}",
+            state.diagnostics
+        );
+    }
+}
+
 /// A cycle whose step takes a reading: `start => start` with two priority attributes, a rule
 /// whose priority is an open point, so its step records a reading on the path. A re-derived
 /// state then holds a path fact its kept ancestor's path may not; the cycle still closes, with

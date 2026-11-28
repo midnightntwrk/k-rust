@@ -169,6 +169,10 @@ fn kink_run(dir: &Path, only: &str) -> Value {
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     let list = MutationList::read(&dir.join("MUTATIONS.toml")).unwrap();
     let options = RunOptions {
+        programs: Vec::new(),
+        programs_from: None,
+        jobs: None,
+        memory_reserve_kib: None,
         only: vec![only.to_owned()],
         cache: Some(dir.join("cache")),
         compile_workers: None,

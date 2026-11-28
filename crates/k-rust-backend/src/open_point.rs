@@ -80,6 +80,23 @@ impl OpenPoint {
         parameter: "rule-owise-beside-priority",
     };
 
+    /// kk:t125-req-or: whether a rewrite rule's `requires` that denotes two values, `true` and
+    /// `false`, holds. Met where the condition slot's encoding `\equals{Bool, S}(P, true)` holds
+    /// a connective `P` with a term in a predicate position that may denote several values
+    /// (`\or(X >Int 0, X <Int -5)`), which krust reads as "`P` holds", `true` among its values
+    /// (`rule::RequiresReads`, `rewrite::apply`).
+    pub const REQUIRES_OF_SEVERAL_VALUES_OR: Self = Self {
+        parameter: "requires-of-several-values-or",
+    };
+
+    /// kk:t307-req-predicate-at-bool: whether a rewrite rule's `requires` that is a predicate at
+    /// Bool, denoting nothing or both Booleans, holds where it denotes both. Met where the
+    /// condition slot's encoding `\equals{Bool, S}(P, true)` holds such a `P` (`#Ceil`, `#Top`,
+    /// an equality), which krust reads as "`P` holds" (`rule::RequiresReads`, `rewrite::apply`).
+    pub const REQUIRES_PREDICATE_AT_BOOL: Self = Self {
+        parameter: "requires-predicate-at-bool",
+    };
+
     /// kk:t425-eq-owise-beside-another-priority: the number of a function equation marked
     /// `owise{}()` beside a priority of another number N, where at an application it and an
     /// equation of its function whose number lies between N and 200 both may apply
@@ -165,6 +182,16 @@ impl OpenPoint {
     /// (`builtin::float`).
     pub const FLOAT_MIN_VALUE_OFF_DOMAIN: Self = Self {
         parameter: "float-min-value-off-domain",
+    };
+
+    /// kk:t144-float-comparisons: `<Float`, `<=Float`, `>Float`, `>=Float` and `==Float` with an
+    /// operand that is the token `Infinity` or `-Infinity` and no NaN operand, but `<Float` and
+    /// `>Float` of a token with itself: which value the token names (`builtin::float`).
+    /// `isInfinite`, which has no hook, reaches the point only through the comparisons of its
+    /// equation (kk:t147-float-defined-ops, the row float-isinfinite-at-infinity-tokens, whose
+    /// readings are this entry's).
+    pub const FLOAT_INFINITY_TOKEN_ORDER: Self = Self {
+        parameter: "float-infinity-token-order",
     };
 
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
@@ -594,6 +621,9 @@ pub const START_COUNTER_INITIALIZER_VALUE: ParameterReading = ParameterReading {
 /// to the matched element gives a successor, and the closure admits others the text does not
 /// name.
 pub(crate) const MODEL_CONDITION: &str = "model-condition";
+/// kk:t125-req-or's reading `can-evaluate-to-true`, which kk:t307-req-predicate-at-bool's names
+/// alike: a `requires` holds where `true` is among the values it denotes.
+pub(crate) const CAN_EVALUATE_TO_TRUE: &str = "can-evaluate-to-true";
 /// kk:t202-int-pow-negative's and kk:t208-int-powmod-negative's reading `integer-power`: at
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
@@ -613,6 +643,9 @@ pub(crate) const IN_ORDER: &str = "in-order";
 /// Explore assignment alike (`UNNAMED_VALUE_READINGS`). On a departure row it is also the
 /// decision's reserved outcome ([`RowKind::Departure`]).
 pub(crate) const REST: &str = "rest";
+/// kk:t144-float-comparisons' reading `ends`: the token `Infinity` names the value above every
+/// other Float value, of every format, and `-Infinity` the value below every other.
+pub(crate) const ENDS: &str = "ends";
 /// kk:t170-substr-invalid-indices' reading `empty-string`: `substrString(S, START, END)` at
 /// `START > END` is `""`, the interval `[START..END)` holding no index.
 pub(crate) const EMPTY_STRING: &str = "empty-string";
@@ -2167,6 +2200,146 @@ pub const PARAMETERS: &[Parameter] = &[
         readings: &["no-value", "some-value", "rest"],
         kind: RowKind::Choice,
         choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "atan2-argument-order",
+        entry: "kk:t532-float-atan2",
+        point: None,
+        readings: &["ordinate-first", "abscissa-first"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("ordinate-first"),
+    },
+    Parameter {
+        name: "constructor-terms-finite",
+        entry: "kk:t710-ctor-terms-finite",
+        point: None,
+        readings: &["one-step", "generated"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("generated"),
+    },
+    Parameter {
+        name: "bytes-mint-argument-signedness",
+        entry: "kk:t538-bytes-mint-signedness",
+        point: None,
+        readings: &["unsigned", "signed"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("unsigned"),
+    },
+    Parameter {
+        name: "decodebytes-ill-formed-input",
+        entry: "kk:t541-decodebytes-ill-formed",
+        point: None,
+        readings: &["no-value", "maximal-subparts", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "decodebytes-partial-code-unit",
+        entry: "kk:t542-decodebytes-partial-code-unit",
+        point: None,
+        readings: &["no-value", "rest"],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "rest: no stated value at a trailing partial code unit",
+                    relation: Some("departs"),
+                    evidence: Some(
+                        "krs/semantics/kore/texts/t542-decodebytes-partial-code-unit/entry.toml:21",
+                    ),
+                    mutant: Some("rest"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "no-value",
+                    relation: Some("agrees"),
+                    evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:577"),
+                    mutant: None,
+                },
+                Column {
+                    source: "krust",
+                    outcome: "no-value",
+                    relation: Some("agrees"),
+                    evidence: Some("crates/k-rust/tests/fixtures/reference/hooks/README.md:579"),
+                    mutant: None,
+                },
+                Column::unmeasured("llvm"),
+                Column::unmeasured("kompile"),
+            ],
+        },
+        choice: Choice::Default("no-value"),
+    },
+    Parameter {
+        name: "encodebytes-surrogate",
+        entry: "kk:t543-encodebytes-surrogate",
+        point: None,
+        readings: &["no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "string-surrogate-code-points",
+        entry: "kk:t405-hook-attribute",
+        point: Some("string-surrogate-code-points"),
+        // The entry is settled and has no reading at this point: scalar-values-only, the
+        // default, is the departure's value, the haskell and llvm columns' outcome.
+        readings: &[],
+        kind: RowKind::Departure {
+            columns: &[
+                Column {
+                    source: "text",
+                    outcome: "surrogates-are-characters: the escapes reach every code point to 0x10ffff (domains.md:1700-1703); the other sense, scalar-values-only, rests on kore-syntax.md:33",
+                    relation: Some("departs"),
+                    evidence: Some("krs/semantics/kore/texts/t405-hook-attribute/entry.toml:63"),
+                    mutant: Some("surrogates-are-characters"),
+                },
+                Column {
+                    source: "haskell",
+                    outcome: "scalar-values-only",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122",
+                    ),
+                    mutant: None,
+                },
+                Column {
+                    source: "llvm",
+                    outcome: "scalar-values-only",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.llvm.err:103",
+                    ),
+                    mutant: None,
+                },
+                Column {
+                    source: "krust",
+                    outcome: "scalar-values-only, its own pick (rejects the literal; chrChar at a surrogate left unevaluated)",
+                    relation: Some("agrees"),
+                    evidence: Some(
+                        "crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.krust.err:253",
+                    ),
+                    mutant: None,
+                },
+                Column::unmeasured("kompile"),
+            ],
+        },
+        choice: Choice::Default("scalar-values-only"),
+    },
+    Parameter {
+        name: "chrchar-surrogate-number",
+        entry: "kk:t712-chrchar-surrogate",
+        point: None,
+        readings: &["surrogate-string", "no-value", "rest"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("rest"),
+    },
+    Parameter {
+        name: "constructor-cycle-through-injection",
+        entry: "kk:t711-ctor-cycle-through-inj",
+        point: None,
+        readings: &["injection-leaf", "injection-inclusion"],
+        kind: RowKind::Choice,
+        choice: Choice::Default("injection-inclusion"),
     },
 ];
 

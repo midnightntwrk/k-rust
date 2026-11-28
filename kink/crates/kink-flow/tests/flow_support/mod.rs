@@ -94,6 +94,10 @@ pub fn corpus_run(manifest: &Path, mutations: &Path) -> (Value, bool) {
         &manifest,
         &list,
         &RunOptions {
+            programs: Vec::new(),
+            programs_from: None,
+            jobs: None,
+            memory_reserve_kib: None,
             only: Vec::new(),
             cache: None,
             compile_workers: None,

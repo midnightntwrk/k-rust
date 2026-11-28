@@ -910,9 +910,6 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "constructor-attribute-meaning",
             "start-counter",
             // Recorded nowhere on main, exposed by KK-REG releases 1-3 and 5.
-            // Ticket krust-float-infinity-order.
-            "float-infinity-token-order",
-            "float-isinfinite-at-infinity-tokens",
             // Ticket krust-float-zero-literal-sign.
             "float-zero-literal-sign",
             // Ticket krust-bytes-latin1-map.
@@ -933,6 +930,9 @@ fn the_blocked_rows_are_exactly_the_known_ones() {
             "requires-of-several-values-or",
             "requires-predicate-at-bool",
             "float-literal-above-range",
+            // Recorded nowhere on main, exposed by KK-REG release 12; ticket
+            // krust-constructor-attribute-sites.
+            "constructor-terms-finite",
         ]
     );
 }

@@ -3721,6 +3721,37 @@ mod tests {
         assert_eq!(result, Coverage::TermMismatch);
     }
 
+    /// `X = wrap(inj(X))` is no rigid cycle (withheld pending KRS's entry on cycles through an
+    /// injection), so the implication is neither refuted nor covered.
+    #[test]
+    fn withholds_an_occurs_check_through_an_injection() {
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortTree{} []
+                sort SortKItem{} []
+                symbol wrap{}(SortKItem{}) : SortTree{} [constructor{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                axiom{R} \exists{R}(Value:SortKItem{},
+                    \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortTree{}, SortKItem{}}(From:SortTree{})))
+                    [subsort{SortTree{}, SortKItem{}}()]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let antecedent = pattern(
+            &definition,
+            r#"wrap{}(inj{SortTree{}, SortKItem{}}(X:SortTree{}))"#,
+        );
+        let consequent = pattern(&definition, r#"X:SortTree{}"#);
+
+        let result = check_implication(&definition, &antecedent, &consequent, &NoSolver)
+            .expect("implication should be checked");
+
+        assert_eq!(result, Coverage::Undecided);
+    }
+
     /// A free variable that only the consequent mentions is universal over the implication: its
     /// match binding is an obligation the antecedent must entail, like that of any universal.
     #[cfg(feature = "z3")]

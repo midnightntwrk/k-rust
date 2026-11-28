@@ -115,6 +115,33 @@
 //!   `executed` lists every program of O in corpus order, cached and live; the document carries
 //!   the per-program `matrix` ([`crate::report::matrix`]).
 //!
+//! A selection of programs (`run --full --program ID`, `--programs-from SUMMARY`;
+//! [`RunOptions::programs`]) asks some cells of the kill matrix, such as those `compare --explain`
+//! lacks, without the rest:
+//!
+//! - Every program's baseline runs, or is read from the result cache, as in any run, and every
+//!   comparable program stays a candidate: the floor `P_max` of the bound of polls, the stop sets
+//!   and every key are the full run's. Only O changes: it holds the selected candidates, in
+//!   corpus order, as a cell asked alone holds one ([`Search::within`]); a grammar mutation's
+//!   stated cases are the selected ones. A live call is the full call restricted to them, through
+//!   the same `--jobs` pools, so each test it executes has the request, the sides and the slots a
+//!   full call gives it (a program's outcome does not depend on which programs ran before it
+//!   wherever tier 1 is on, step 2), and each tier-1 record and mutant ends record it writes is
+//!   the one a full run writes for that cell, under the same key; no other is written.
+//! - A mutation some selected program kills is `killed`, its `killed_by` the selected killers. One
+//!   none of them kills is [`NOT_KILLED_ON_SELECTION`], never `survived` (a program left out may
+//!   kill it), in its own status and under each listed projection; its kill check is not run and
+//!   its expectation not checked. An O with no program, where the corpus has comparable ones, is
+//!   such a row ([`NO_SELECTED_PROGRAM`]). `timeout` and `unknown` keep their meaning, of the
+//!   selected cells.
+//! - The lock's killers are read (a row's `recorded_killer`, and its killer where that program
+//!   is selected and kills), but the lock's verdicts are of the whole corpus: it is neither
+//!   compared nor written (`lock.reason` `programs`), and `--locked` and `--verify` are refused
+//!   with a selection. krs adds `--lock` to a run of the corpus's own list, so `--lock` itself is
+//!   accepted.
+//! - The document names the selection ([`PROGRAMS_SELECTED`]), counts its
+//!   [`NOT_KILLED_ON_SELECTION`] rows, and its `matrix` holds the selected programs alone.
+//!
 //! A tier-1 record is the outcome of one executed test, and the schedule decides only whether a
 //! test is executed, never what an executed test's request, sides or slots are; wherever tier 1
 //! is on, a program's outcome does not depend on which programs ran before it in the call
@@ -156,6 +183,50 @@
 //! threads' stack, k-rust `docs/compatibility.md`, "Execute"; applying types edited rules
 //! through a recursion with no stack guard, review L1-3-1 D1; relinking and compiling depend on
 //! neither, "Concurrency").
+//!
+//! `run --jobs N` ([`RunOptions::jobs`], [`crate::jobs`]) runs the baseline result runs on up to
+//! N worker threads, as the host's memory admits them (`[budget] memory_mb`, the reserve), before
+//! any row of the result update is judged (`results::update_results_with`). It may, because
+//! k-rust promises that an execute result is the same on any thread and on a fresh or a used
+//! backend except for a run that reports stack stops, a request refused for a stack segment and a
+//! definition whose load met stack stops ("Determinism and concurrency"): each worker runs its
+//! program on a runner and a backend of its own, every answer is read on the calling thread in
+//! corpus order, and an answer outside that promise (read as kink reads it: a result that is not
+//! a function of its key for a reason other than the clock, `results::HostDependence`, or a run
+//! a judgement of which was left unjudged) is discarded, and its program runs again on the
+//! calling thread once the pool has drained, alone, as the serial run makes it. Every answer used
+//! is adopted, in corpus order, into the command's baseline session, so the kill search reuses
+//! it as it reuses the serial run's. Every record is written and every row judged on the calling
+//! thread, so the document (but its wall-clock members and `admitted_on_reserve`), the records
+//! and the lock are the serial run's.
+//!
+//! The mutants' runs are jobs too (`Search::run_ahead`). The mutations still run one at a time,
+//! in list order, and every campaign call is still made on the calling thread, resolution, patch
+//! application, load, consistency check, judgement, drift check and every write included; but
+//! before a call over more than one program of a rule mutant, with tier 1 on (where a program's
+//! outcome does not depend on the programs before it in the call, step 2), the mutant's run of
+//! each program is made on a worker thread, on a runner whose session is a fork of the
+//! command's (its stored baseline runs of the job's programs, so no baseline runs again), and
+//! the call takes the worker's run in place of making it (kink-campaign `MutantRuns`). A run is
+//! a function of its key there by the same promise, so it is taken only where the worker's
+//! load and check and the calling thread's met no stack stop and no definition-level exclusion,
+//! and where the run itself is inside the promise (no stack stop, refused segment, allowance
+//! refusal, failure or undecided stop condition, nothing unjudged); otherwise the call makes
+//! that run itself, alone, at its turn, as the serial call does. The jobs are queued as a lead
+//! and the rest: the lead runs the first program of the call's own order alone (the witness
+//! order under first-kill, so the recorded killer of a call over k alone is the call itself;
+//! corpus order under `--full`), and only once it did not kill (under `--full`: once the mutant
+//! was not refused) is each other program of the call queued, one job each. Under first-kill a
+//! queued job whose program comes after one a worker found killing, in the call's order, is not
+//! started, so the runs made past the call's first kill are at most those in flight when it was
+//! found; the call stops at its first kill as the serial call does and never takes them. What
+//! the workers made serves only the call it was made for. No worker writes a record, a memo, an
+//! end, a row, a statistic or a progress line, and the command's session gains only the mutant
+//! runs, never a baseline run or a count, so each call, and so the document (but its wall-clock
+//! members and `admitted_on_reserve`), every record and the lock, is the serial run's; a
+//! mismatch or a corpus error is the serial call's, found at the same call. `--jobs 1` and no
+//! `--jobs` are the serial run exactly. The compile workers compose with it: they compile ahead
+//! within the kill search, after the baseline pool has drained.
 //!
 //! `run --verify` ([`RunMode::Verify`]) decides nothing from tier 1: it runs step 4 with tier 1
 //! off for every mutation (under first-kill k alone when k is in O, then the cold call over O
@@ -240,7 +311,7 @@ use crate::{
     },
     results::{
         BaselineRunner, ProgramRow, RESULT_SCHEMA_VERSION, ResultClass, cache_directory, kebab,
-        millis, run_digest, runner_refusal, update_results,
+        millis, run_digest, runner_refusal,
     },
 };
 use k_rust::definition::AttributeKey;
@@ -345,6 +416,18 @@ pub const STATUSES: [&str; 9] = [
     INVALID_MUTATION,
 ];
 
+/// The status of a mutation that no selected program kills, where `run --full` runs its mutants
+/// on a selection of programs ([`RunOptions::programs`]): a program left out might kill it, so it
+/// is no survivor of the corpus (`survived` is never given under a selection), and nothing was
+/// asked of the corpus, so its kill check is not run (exit 0, `reference/checks.toml`) and its
+/// expectation is not checked. Not in [`STATUSES`]: a document without a selection counts no
+/// such row, and its `counts` stay as they are; a document with one counts it too.
+pub const NOT_KILLED_ON_SELECTION: &str = "not-killed-on-selection";
+
+/// The reason of a [`NOT_KILLED_ON_SELECTION`] row whose O holds no program: no selected program
+/// is comparable.
+pub const NO_SELECTED_PROGRAM: &str = "no-selected-comparable-program";
+
 /// The runner's mutant status as the run document names it.
 pub const fn status_name(status: MutantStatus) -> &'static str {
     match status {
@@ -385,6 +468,31 @@ pub struct RunOptions {
     /// `--locked`: compare the lock the run would write with the file and leave the lock
     /// unwritten (the cache is written as in any run); a difference is a finding (exit 1).
     pub locked: bool,
+    /// `--jobs N`: up to N jobs at once, each on a worker thread, as the host's memory admits
+    /// them ([`crate::jobs`]; `None` or 1: the serial run, exactly). Every live baseline result
+    /// run is such a job (module documentation, "Threads"). Every run document (but its
+    /// wall-clock members and `admitted_on_reserve`), outcome record, result record and lock is
+    /// the same for every N.
+    pub jobs: Option<std::num::NonZeroUsize>,
+    /// `--memory-reserve GIB`, in KiB: the memory `--jobs` keeps free when admitting a job
+    /// (`None`: a tenth of the host's total).
+    pub memory_reserve_kib: Option<u64>,
+    /// `--program ID` (repeatable), with [`ScheduleMode::Full`] only: the mutants run on these
+    /// programs alone, joined with those of [`RunOptions::programs_from`] (module documentation,
+    /// "A selection of programs"). Empty with no `programs_from`: every comparable program.
+    pub programs: Vec<String>,
+    /// `--programs-from SUMMARY`, with [`ScheduleMode::Full`] only: a saved `compare --summary`
+    /// document whose unexplained and open differences name the programs selected
+    /// ([`crate::compare::summary::selected_programs`]).
+    pub programs_from: Option<PathBuf>,
+}
+
+impl RunOptions {
+    /// Whether the run selects programs ([`RunOptions::programs`], [`RunOptions::programs_from`]).
+    #[must_use]
+    pub fn selects_programs(&self) -> bool {
+        !self.programs.is_empty() || self.programs_from.is_some()
+    }
 }
 
 // `ScheduleMode` has no default of its own: a campaign schedule is not something kink-campaign's
@@ -399,6 +507,10 @@ impl Default for RunOptions {
             schedule: ScheduleMode::FirstKill,
             lock: None,
             locked: false,
+            jobs: None,
+            memory_reserve_kib: None,
+            programs: Vec::new(),
+            programs_from: None,
         }
     }
 }
@@ -486,6 +598,15 @@ fn candidate<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candi
         matches: sentences("sentences"),
         applies: sentences("applied_sentences"),
     })
+}
+
+/// `run --full`'s selection of programs ([`RunOptions::programs`], [`Search::selection`]).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct Selection {
+    /// The selected programs that are candidates, by candidate index.
+    candidates: BTreeSet<usize>,
+    /// Every selected program's id, in corpus order.
+    ids: Vec<String>,
 }
 
 /// A corpus error: no verdict for the mutation, and the run stops.
@@ -581,6 +702,11 @@ struct Search<'a, 's> {
     /// mutant's run alone judges. A grammar mutation's cases are then that program's alone
     /// ([`Search::grammar_cases`]); `None` for the search.
     within_case: Option<String>,
+    /// `run --full --program`'s selection ([`RunOptions::programs`]): the candidates O may hold,
+    /// and the ids of every selected program, a stated case's included; `None` for every other
+    /// search. Like [`Search::within`], it changes only which programs O holds, never the floor
+    /// of the bound of polls, the baselines, the stop sets or any key.
+    selection: Option<Selection>,
     /// The baseline's claim support, for each row's `removed_claims` (the runner builds every
     /// mutant with the same function, re-pin R0c-fix-2).
     support: ClaimSupport,
@@ -589,6 +715,10 @@ struct Search<'a, 's> {
     /// The judgement under each listed projection ([`crate::projected`]); `None` for a flow that
     /// declares no projection, under `--verify`, and in the searches of `coverage` and `prune`.
     projected: Option<Projected<'a>>,
+    /// `run --jobs` above one ([`crate::jobs`]): the mutant runs of a call over several programs
+    /// are made ahead on worker threads ([`Search::run_ahead`]); `None`: every run is made by the
+    /// call itself, on the calling thread.
+    jobs: Option<crate::jobs::Jobs>,
     /// The start of each program's mutant side, by program id, while a grammar mutation's search
     /// runs ([`Search::search_grammar`]): the mutant's own term of each program its grammar
     /// parses to another configuration. Empty otherwise, so every rule mutant runs the

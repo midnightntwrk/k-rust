@@ -16,8 +16,8 @@
 //! Syntactic first-order unification (Robinson / Martelli-Montanari work queue with eager
 //! composition) for symbolic KORE terms: each pop re-substitutes both sides and each bind
 //! composes the whole substitution, with the callee costs and normality scans on the card; a
-//! variable cycle through free constructors and injections only is bottom, and any other cycle
-//! stays an equation; `Counter::UnificationProblems`.
+//! variable cycle through free constructors only is bottom, and any other cycle (one through a
+//! function or an injection) stays an equation; `Counter::UnificationProblems`.
 //!
 //! Collection and hook-specific theories remain separate because they may produce more than one
 //! solution. This procedure handles the common syntactic theory, saturates bindings in both
@@ -453,13 +453,14 @@ impl Unifier<'_> {
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), UnificationFailure> {
         let term = substitute(&term, &self.substitution);
         if term.attributes().variables.contains(&variable) {
-            // A free constructor or an injection builds a value strictly larger than each of its
-            // arguments, so no finite value equals one built around itself through such roots
-            // only. Below any other root (a function, an equation head, a collection) the
-            // occurrence may vanish when that root is evaluated (`X = incPos(X -Int 1)` holds
-            // for every `X`), so the equation is kept for evaluation to decide: it is neither a
-            // binding nor a contradiction. A cycle through `kseq` refutes only where the step
-            // reads `k-sequence-freeness` (`RigidCycle::refutes`); otherwise it is kept so.
+            // A free constructor builds a value strictly larger than each of its arguments, so
+            // no finite value equals one built around itself through such roots only. Below any
+            // other root (a function, an equation head, a collection) the occurrence may vanish
+            // when that root is evaluated (`X = incPos(X -Int 1)` holds for every `X`), so the
+            // equation is kept for evaluation to decide: it is neither a binding nor a
+            // contradiction. A cycle through an injection is kept so too, withheld pending KRS's
+            // entry on it (`rigid_occurrence`). A cycle through `kseq` refutes only where the
+            // step reads `k-sequence-freeness` (`RigidCycle::refutes`); otherwise it is kept so.
             if let Some(cycle) = rigid_occurrence(&variable, &term)
                 && cycle.refutes()
             {
@@ -762,6 +763,109 @@ mod tests {
         ));
     }
 
+    /// `X = c(inj(X))` is no rigid cycle: that a value built through an injection is never one
+    /// of its own parts is withheld pending KRS's catalogue entry on it, and no registry
+    /// parameter covers it, so default, strict and no-scope work alike keep the equation,
+    /// reading nothing and opening nothing. `X = g(X)`, through a free constructor only, stays
+    /// refuted in all three, as does `X = p(X, kseq(inj(X), a))` without reading
+    /// `k-sequence-freeness`.
+    #[test]
+    fn keeps_a_cycle_through_an_injection_as_an_equation() {
+        use crate::open_point::{ReadingMode, ReadingScope};
+        let sub = Sort::simple("SortSub");
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                sort SortS{} []
+                sort SortSub{} []
+                symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+                axiom{R} \exists{R}(Value:SortS{},
+                    \equals{SortS{}, R}(Value:SortS{}, inj{SortSub{}, SortS{}}(From:SortSub{})))
+                    [subsort{SortSub{}, SortS{}}()]
+            endmodule []"#,
+        )
+        .expect("subsort definition should parse");
+        let subsorted = BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("subsort definition should internalize");
+        let x = Term::variable(Variable::new("X", sub));
+        let cycle = Term::application(
+            Arc::new(Symbol::constructor("c", vec![sort()], sub)),
+            Vec::new(),
+            vec![Term::injection(sub, sort(), x.clone())],
+        );
+        let check = || {
+            let UnificationResult::Unified(result) = unify_term_pairs(
+                &subsorted,
+                Substitution::new(),
+                [(x.clone(), cycle.clone())],
+            ) else {
+                panic!("X = c(inj(X)) is not refuted");
+            };
+            assert!(result.substitution.is_empty(), "{result:?}");
+            assert_eq!(
+                result.constraints,
+                [Predicate::Equals(x.clone(), cycle.clone())]
+            );
+            // Rooted at the injection: `Y = inj(c'(Y))` is kept as well.
+            let y = Term::variable(variable("Y"));
+            let rooted = Term::injection(
+                sub,
+                sort(),
+                Term::application(
+                    Arc::new(Symbol::constructor("c'", vec![sort()], sub)),
+                    Vec::new(),
+                    vec![y.clone()],
+                ),
+            );
+            let UnificationResult::Unified(result) = unify_term_pairs(
+                &subsorted,
+                Substitution::new(),
+                [(y.clone(), rooted.clone())],
+            ) else {
+                panic!("Y = inj(c'(Y)) is not refuted");
+            };
+            assert!(result.substitution.is_empty(), "{result:?}");
+            assert_eq!(result.constraints, [Predicate::Equals(y, rooted)]);
+            assert!(matches!(
+                unify_term_pairs(
+                    &definition(),
+                    Substitution::new(),
+                    [(var("X"), constructor("g", vec![var("X")]))],
+                ),
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            ));
+            // `X = p(X, kseq(inj(X), a))` is a cycle through `p` alone; the occurrence below
+            // `kseq` lies under an injection, so it is no path of the cycle and the refutation
+            // reads nothing of `k-sequence-freeness`.
+            let beside_kseq = Term::application(
+                Arc::new(Symbol::constructor("p", vec![sub, sort()], sub)),
+                Vec::new(),
+                vec![
+                    x.clone(),
+                    constructor(
+                        "kseq",
+                        vec![
+                            Term::injection(sub, sort(), x.clone()),
+                            constructor("a", Vec::new()),
+                        ],
+                    ),
+                ],
+            );
+            assert!(matches!(
+                unify_term_pairs(&subsorted, Substitution::new(), [(x.clone(), beside_kseq)]),
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            ));
+        };
+
+        check();
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            check();
+            assert!(scope.readings().is_empty(), "{mode:?}");
+            assert_eq!(scope.opened(), None, "{mode:?}");
+        }
+    }
+
     /// `X = kseq(a, X)` has no solution only among finite sequences, sentence (c) of
     /// kk:t104-kseq-attributes, which no attribute of the written KORE carries: a default-mode
     /// run refutes it and records `free-sequences`, a strict run stops there, and work no run
@@ -816,8 +920,8 @@ mod tests {
     /// Such an equation can hold, since a function application may denote any value of its
     /// sort, `X2`'s included (`incPos(X2 -Int 1)` evaluates to `X2`). It is no contradiction,
     /// and a substitution cannot bind `X2` to a term containing `X2`, so it stays an equality
-    /// for evaluation to discharge. Only a cycle through free constructors and injections alone
-    /// is bottom: a value they build is never one of its own proper parts.
+    /// for evaluation to discharge. Only a cycle through free constructors alone is bottom: a
+    /// value they build is never one of its own proper parts.
     #[test]
     fn retains_a_function_cycle_as_an_equality() {
         let cycle = function("f", vec![var("X")]);

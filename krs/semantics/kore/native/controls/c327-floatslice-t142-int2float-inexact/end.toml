@@ -10,11 +10,16 @@ hook{}("FLOAT.int2float"), a function and not total, at the sorts K's text decla
 c-term; the apart axiom; and the one rewrite axiom go => c(i2f(16777217, 24, 8)). No name is read
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 16777217 is 2^24 + 1, no datum of binary32 (24 bits of precision): its neighbours are 2^24 and
-2^24 + 2. kk:t142-float-inexact-rounding: neither Int2Float's sentence nor its declaration names a
-direction of rounding, and the section's naming of IEEE 754 states no value (readings down, up,
-rest; no registry row decides it). So kore.k answers the point's ticket, KK-WAVE0-S2-FLOAT-INEXACT,
-before any host call.
+2^24 + 2, and it lies midway between them. kk:t142-float-inexact-rounding: neither Int2Float's
+sentence nor its declaration names a direction of rounding, and the section's naming of IEEE 754
+states no value (readings down, up, rest). The registry decides the point as a departure (parameter
+float-inexact-conversion, default nearest-even): round to nearest, ties to even, an alternative an
+implementation shows, not a reading of the text. At the tie the even neighbour is 2^24, whose
+significand 2^23 is even (2^24 + 2 has 2^23 + 1). So i2f(16777217, 24, 8) is 2^24 in binary32,
+written in its one spelling 16777216.0p24x8, and the end is {c(16777216.0p24x8)}.
+What this control tells. Under the text's rest (mutation t142-rest-taken) the application stays a
+residual, i2f(16777217, 24, 8) itself.
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-FLOAT-INEXACT"
+finals = ['Lblc{}(\dv{SortF{}}("16777216.0p24x8"))']

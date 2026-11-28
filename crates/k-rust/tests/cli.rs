@@ -3975,6 +3975,59 @@ endmodule
     fs::remove_dir_all(root).unwrap();
 }
 
+/// `krust kcompile` compiles a function rule marked both `owise` and `priority(40)`
+/// (`kk:t212-eq-owise-prio40`'s marks) beside `f(5) => 5` of 50, and `krust krun` on the
+/// compiled definition gives `f(5) = 5` and `f(-5) = 0` in the default mode and under
+/// `--strict-readings` alike: the equation's premise states that no other equation of `f`
+/// applies, so the two equations never both apply and the number its marks leave open
+/// (equation-owise-beside-priority) bears on no application, as at KRS's
+/// `krs/semantics/kore/cases/c59-eq-owise-prio40`. That no reading is recorded is checked on the
+/// backend's structured answer in `frontend_registry_rows.rs`.
+#[test]
+fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        "module MAIN\n  imports INT\n  syntax Int ::= f(Int) [function, symbol(f)]\n  syntax Cmd ::= go(Int) [symbol(go)] | out(Int, Int) [symbol(out)]\n  configuration <k> $PGM:Cmd </k>\n  rule f(5) => 5 [priority(50)]\n  rule f(X) => 0 [owise, priority(40)]\n  rule <k> go(X) => out(f(X), f(0 -Int X)) </k>\nendmodule\n",
+    )
+    .unwrap();
+    let compiled = root.join("compiled");
+    let compile = Command::new(env!("CARGO_BIN_EXE_krust"))
+        .args(["kcompile", definition.to_str().unwrap(), "-m", "MAIN", "-o"])
+        .arg(&compiled)
+        .output()
+        .unwrap();
+    assert!(
+        compile.status.success(),
+        "{}",
+        String::from_utf8_lossy(&compile.stderr)
+    );
+    for strict in [false, true] {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_krust"));
+        command.args([
+            "krun",
+            "--definition",
+            compiled.to_str().unwrap(),
+            "-s",
+            "Cmd",
+            "-e",
+            "go(5)",
+        ]);
+        if strict {
+            command.arg("--strict-readings");
+        }
+        let output = command.output().unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "strict {strict}: {stdout}{stderr}");
+        assert!(
+            stdout.contains(r#"Lblout{}(\dv{SortInt{}}("5"), \dv{SortInt{}}("0"))"#),
+            "strict {strict}: {stdout}{stderr}"
+        );
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn krun_runs_a_definition_that_declares_no_program_variable() {
     // K regression-new issue-946: `krun --definition test-kompiled` with no positional

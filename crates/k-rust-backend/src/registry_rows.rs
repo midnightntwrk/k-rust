@@ -31,8 +31,6 @@ pub const STRING_TO_INT_OFF_SYNTAX: &str = "string-to-int-off-syntax";
 pub const RADIX_CONVERSION_OFF_DOMAIN: &str = "radix-conversion-off-domain";
 /// `STRING.string2token` of a text that names no element of the sort.
 pub const STRING_TO_TOKEN_NO_ELEMENT: &str = "string-to-token-no-element";
-/// `STRING.chr` at a surrogate code point.
-pub const CHR_SURROGATE: &str = "chr-surrogate";
 /// `BYTES.decodeBytes` of a byte sequence its encoding does not decode.
 pub const DECODE_BYTES_UNDECODABLE: &str = "decode-bytes-undecodable";
 /// `BYTES.string2bytes` of a string holding a code point above 255.
@@ -112,10 +110,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: STRING_TO_TOKEN_NO_ELEMENT,
         point: "String2Token of a text that names no element of the sort",
-    },
-    PendingRow {
-        name: CHR_SURROGATE,
-        point: "chrChar at a surrogate code point U+D800..U+DFFF",
     },
     PendingRow {
         name: DECODE_BYTES_UNDECODABLE,
@@ -644,6 +638,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "builtin::string reads rest at rfindString from a negative start, records it and computes nothing: the application stays unevaluated, its definedness unknown (OpenPoint::RFIND_BELOW_ZERO, string::rest_at); rfindChar reaches it through its domains.md equations",
     ),
     row(
+        "float-infinity-token-order",
+        "follows",
+        "builtin::float compare reads ends at <Float, <=Float, >Float, >=Float and ==Float with an infinite operand and no NaN, but < and > of one token with itself, gives the extended order's truth and records it, and so at isNaN of the token (false) (OpenPoint::FLOAT_INFINITY_TOKEN_ORDER, float::at_an_infinity_token, float::is_nan); a strict run stops there, work in no scope withholds; an infinity a hook computes is the same token and is read alike",
+    ),
+    row(
         "float-arith-mixed-formats",
         "weaker",
         "at operands of two formats an execution takes a value (some-value's answer) at +Float, -Float, *Float and /Float and marks the leaf ImplementationChosenValue of class float-destination (builtin::chosen_value, float::mixed_destination; float.rs:592-593), whose row chosen_row names is the pending row float-destination, not this one; every other route leaves the application unevaluated",
@@ -652,6 +651,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "float-rem-quotient-tie",
         "weaker",
         "FLOAT.rem has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, which names float-rem-off-domain, not this row, so no value is taken at a tie",
+    ),
+    row(
+        "float-isinfinite-at-infinity-tokens",
+        "follows",
+        "isInfinite has no hook: its equation's >Float and <Float at an infinity token are builtin::float compare's point, which reads ends of float-infinity-token-order, the coupled row whose readings these are, and records that row (OpenPoint::FLOAT_INFINITY_TOKEN_ORDER); a strict run stops there",
     ),
     row(
         "list-mint-variants-off-range",
@@ -763,6 +767,46 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "follows",
         "builtin::float reads no-value at minValueFloat(1, 1) and records it (OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN, float::minimum_value, absent_at_open_point); a strict run stops there",
     ),
+    row(
+        "atan2-argument-order",
+        "weaker",
+        "FLOAT.atan2 has no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no value is taken under either argument order",
+    ),
+    row(
+        "bytes-mint-argument-signedness",
+        "weaker",
+        "BYTES.getMInt, BYTES.updateMInt, BYTES.substrMInt, BYTES.replaceAtMInt, BYTES.padLeftMInt and BYTES.padRightMInt have no evaluator (builtin::evaluated NOT_EVALUATED): on values the step is the unsupported-hook refusal, naming no row, so no MInt argument is read as any integer (ticket krust-bytes-mint-hooks)",
+    ),
+    row(
+        "decodebytes-ill-formed-input",
+        "weaker",
+        "builtin::bytes decode_bytes gives an undescribed bottom at whole code units its encoding does not decode (std::str::from_utf8, String::from_utf16, char::from_u32; bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+    ),
+    row(
+        "decodebytes-partial-code-unit",
+        "weaker",
+        "builtin::bytes decode_utf16 and decode_utf32 give none at a nonempty remainder (bytes.rs:675-713), and decode_bytes makes that an undecodable bottom (bytes.rs:94-120); builtin::chosen_value classes it outside-domain (builtin.rs:788-796), so an execution takes no-value's answer and marks the leaf ImplementationChosenValue naming the pending row decode-bytes-undecodable (outside_domain_row), not this one; every other route withholds it",
+    ),
+    row(
+        "encodebytes-surrogate",
+        "follows",
+        "builtin::bytes encode_bytes reads its String through string::read_string, a UTF-8 text (bytes.rs:122-128, string.rs:891-898), which holds no surrogate, and chrChar of a surrogate is left Unspecified (string.rs:682-702): an application at a String holding a surrogate is left unevaluated with its definedness condition on every route, which is rest's answer; no step reads the point, so nothing is recorded",
+    ),
+    row(
+        "string-surrogate-code-points",
+        "follows",
+        "a String value is a Rust str, UTF-8 text of scalar values (string::read_string), so none holds a surrogate: a \\dv String whose literal escapes a surrogate is rejected as no String (k_rust_kore kore::string read_code_point, invalid Unicode scalar value), as is a K literal (outer::parser, names no Unicode scalar value), and no hook makes one (chrChar at a surrogate's number is left unevaluated, string.rs chr; decodeBytes gives none at a lone surrogate unit, bytes.rs decode_bytes; Bytes2String gives U+0000..U+00FF); no answer rests on a surrogate character, so no reading is recorded",
+    ),
+    row(
+        "chrchar-surrogate-number",
+        "weaker",
+        "builtin::string chr leaves chrChar at 0xD800..0xDFFF unevaluated, Unspecified with its definedness unknown and point None (string.rs:682-702), on every route and in every mode, computing no value and no bottom, rest's answer; but the leaf names no row, so a run records no rest and strict mode does not stop there, and the application is noted as an unsupported hook (as at float-to-int-non-finite; replaceat-empty-off-range is the recorded shape)",
+    ),
+    row(
+        "constructor-cycle-through-injection",
+        "weaker",
+        "term::head::rigid_occurrence, occurs_rigidly and occurs_rigidly_below_k_sequence take an injection as no path of a cycle (head.rs:1146, :1186, :1117), so the unifier's bind keeps X = c(inj(X)) and X = inj(c(X)) as an equation (unification.rs:462-468) and the matcher's binding defers the pair to its caller (matching/mod.rs:3533-3536), in every reading mode, recording nothing: krust refutes no cycle through an injection, where injection-inclusion refutes those along written subsort pairs, so it answers fewer, contradicting none (ticket krust-injection-cycle-at-subsort-pairs, which folds into krust-constructor-attribute-sites)",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,
@@ -804,11 +848,6 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         STRING_TO_TOKEN_NO_ELEMENT,
         "weaker",
         "an execution takes the evaluator's bottom (Undescribed) and marks it outside-domain naming this row; withheld elsewhere, and on every route at a total symbol",
-    ),
-    row(
-        CHR_SURROGATE,
-        "weaker",
-        "withheld on every route: left unevaluated, Unspecified (string.rs, the surrogate check)",
     ),
     row(
         DECODE_BYTES_UNDECODABLE,
@@ -921,14 +960,6 @@ pub const BLOCKED: &[BlockedRow] = &[
     // KK-REG releases 1-3 and 5: rows newly shared that expose behaviour already on main, a
     // reading taken silently, in the registry's order.
     BlockedRow {
-        row: "float-infinity-token-order",
-        problem: "ends, the default, but silent and in every reading mode: KFloat::parse reads the tokens Infinity and -Infinity as the IEEE infinities and KFloat::compare orders them below and above every other value by f64's order (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
-    },
-    BlockedRow {
-        row: "float-isinfinite-at-infinity-tokens",
-        problem: "ends, the default, but silent and in every reading mode: isInfinite's equations reach FLOAT's comparisons, which KFloat::compare answers at the IEEE infinities the tokens parse to (builtin/float.rs:437-454, 608-618), and no open point records it (ticket krust-float-infinity-order)",
-    },
-    BlockedRow {
         row: "float-zero-literal-sign",
         problem: "written-sign, the default, but silent and in every reading mode: KFloat::parse keeps a literal's written sign, so -0.0 is negative zero (builtin/float.rs:437-454, parse_f32 and parse_f64), and no open point records it (ticket krust-float-zero-literal-sign)",
     },
@@ -969,17 +1000,24 @@ pub const BLOCKED: &[BlockedRow] = &[
         row: "claim-unmentioned-counter",
         problem: "counter-any, the default, but silent: a claim that does not mention the generated counter gets <generatedCounter> _GenN => ?_GenM, an existential on the right side (k-rust kompile/passes/resolve_fresh_constants.rs:385-395), and no reading is recorded (ticket krust-claim-unmentioned-counter)",
     },
+    // A rewrite rule's requires reads the two rows and records them (rule::RequiresReads,
+    // rewrite::apply requires_reading_answer); the rows stay here for the other slots.
     BlockedRow {
         row: "requires-of-several-values-or",
-        problem: "can-evaluate-to-true, the default, but silent and in every reading mode: a requires the solver finds contingent (ImplicationIndeterminate) is added to the branch's applicability and the rule applies (rewrite/apply.rs:2180-2190, 2244-2247), and no open point records it (ticket krust-requires-of-several-values-or)",
+        problem: "can-evaluate-to-true, the default, but silent at an equation's requires (rule.rs internalize_requires) and a claim's (ConditionSlot::First): PredicateReading::Slot reads \\equals(P, true), P a connective over terms that may denote several values, as P, and no open point records it there; a rewrite rule's requires records it (rule::RequiresReads, OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR) (ticket krust-equation-requires-readings)",
     },
     BlockedRow {
         row: "requires-predicate-at-bool",
-        problem: "can-evaluate-to-true, the default, but silent and in every reading mode: the requires {true #Equals P} is read as the term equality or as P (rule.rs:3912-3926), and where the solver finds it contingent it is added to the branch's applicability and the rule applies (rewrite/apply.rs:2180-2190, 2244-2247), and no open point records it (ticket krust-requires-predicate-at-bool)",
+        problem: "can-evaluate-to-true, the default, but silent at an equation's requires (rule.rs internalize_requires) and a claim's (ConditionSlot::First): PredicateReading::Slot reads \\equals(P, true), P a predicate at Bool, as P, and no open point records it there; a rewrite rule's requires records it (rule::RequiresReads, OpenPoint::REQUIRES_PREDICATE_AT_BOOL) (ticket krust-equation-requires-readings)",
     },
     BlockedRow {
         row: "float-literal-above-range",
         problem: "overflow-to-infinity, a value where the default is rest, silent and in every reading mode: k-rust-domain float.rs parse_f32 and parse_f64 read a decimal above the format's range by str::parse, which gives the infinity of its sign, and no open point records it (ticket krust-float-literal-above-range)",
+    },
+    // KK-REG release 12: the same, exposed by a row newly shared.
+    BlockedRow {
+        row: "constructor-terms-finite",
+        problem: "generated, the default, but silent and in every reading mode: the unifier's bind and the matcher's binding refute X = c(..X..) at a free constructor (unification.rs:460 and matching/mod.rs:3529, term::head::rigid_occurrence, VariableRecursion(RigidCycle)), and no open point records it; a claim's guard \\equals(Y, s(Y)) is kept rather than refuted, which is only weaker (ticket krust-constructor-attribute-sites, which records t710's reading at the occurs-check sites)",
     },
 ];
 
