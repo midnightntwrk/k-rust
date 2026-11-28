@@ -34,8 +34,9 @@
 //! program by the program's run as the stopped route makes it, with the corpus's stop, or with no
 //! stop on a corpus without `[stop]` (every path then ends where the definition's run ends), the
 //! manifest's `max_depth`, `baseline_max_work` and `time_ms`, and the chain run's work budget
-//! ([`ChainWork`]), matching the chain along every path it explores (kink-campaign
-//! `Stop::execute_result_chain_matching`) with proof agreement on every part, under a cap of
+//! ([`ChainWork`]) in place of `baseline_max_polls` (below), matching the chain along every path
+//! it explores (kink-campaign `Stop::execute_result_chain_matching`) with proof agreement on
+//! every part, under a cap of
 //! partial occurrences per path (kink-campaign `CHAIN_PARTIAL_CAP`), and kink-campaign
 //! `judge_chain_matches` answers it; [`judge`] then applies the premises every route shares. A
 //! chain is never asked by a search, also on a corpus without `[stop]`: the run's matcher is the
@@ -142,7 +143,11 @@
 //! no case has. Each (pattern, program) is then the program's run as every campaign of the
 //! command makes it (kink-campaign `Stop::execute_result_matching`: the stop's rules, the
 //! program's count and the stop's condition in one execute request, all paths, state set, the
-//! manifest's `max_depth`, `baseline_max_work` and `time_ms`), matching every state it reaches
+//! manifest's `max_depth`, `baseline_max_work`, `baseline_max_polls` and `time_ms`: the run is
+//! the program's baseline result run, so the bounds of one bound it, and a run
+//! `baseline_max_polls` cut ends in a `poll-bound` leaf, which is no end of the truncated system,
+//! so it is `unknown` with the bound and its value in its cause, never a `no`, while a hit reached
+//! before the cut stands), matching every state it reaches
 //! (k-rust `match_states`) with proof agreement, so a state is refuted only where both
 //! evaluation modes refute it (a refutation in execution mode alone may rest on a value the
 //! definition leaves open that nothing records; for a pattern that evaluates nothing agreement
@@ -2032,8 +2037,10 @@ impl Searcher {
 
     /// One check of a corpus with `[stop]` (module docs, the stopped route): the run of the
     /// test `test_id` from `initial` as every campaign of the command makes it (`stop`, the
-    /// test's count and the stop's condition in one request, under the budget's bounds and
-    /// `baseline_max_work`), matching every state it reaches against `lowered` with proof
+    /// test's count and the stop's condition in one request, under the budget's bounds,
+    /// `baseline_max_work` and `baseline_max_polls`, the bounds of a baseline result run, which
+    /// it is; a run `baseline_max_polls` cut is [`SearchOutcome::Incomplete`], its cause naming
+    /// the bound), matching every state it reaches against `lowered` with proof
     /// agreement (module docs); its outcome, the
     /// exclusion of the initial state read with the run's lists (kink-native
     /// `DefinitionExclusions::state_exclusion`, as the baseline runner reads it), and its wall
@@ -2054,8 +2061,10 @@ impl Searcher {
             test_id,
             initial,
             execution_budget(self.budget),
+            // The run is a baseline result run of the program, so the bounds of one bound it.
             ResultRun {
                 max_work: self.budget.baseline_max_work,
+                max_polls: self.budget.baseline_max_polls,
                 ..ResultRun::default()
             },
             // Proof agreement: a refutation in execution mode alone may rest on a value the
@@ -2081,11 +2090,16 @@ impl Searcher {
                     }
                     MatchAnswer::No => SearchOutcome::Complete { smt_unknowns: 0 },
                     MatchAnswer::Unknown(unknown) => {
+                        let clause = self.budget.baseline_max_polls.map(stopped_poll_clause);
+                        let words = RunWords {
+                            poll: clause.as_deref(),
+                            ..STOPPED_WORDS
+                        };
                         let cause = run_cause(
                             unknown,
                             matched.execution.as_ref(),
                             self.budget,
-                            &STOPPED_WORDS,
+                            &words,
                             &|_| lowered.requires_only_note(),
                         );
                         if matches!(unknown, MatchUnknown::Clock) {
@@ -2122,7 +2136,9 @@ impl Searcher {
     /// the initial state read with the run's lists, and its wall time. The run is bounded by
     /// `work`, its bound of polls ([`ChainWork`]), and by `baseline_max_work` where the manifest
     /// sets it, the bound of a run of the baseline's definition, whichever it reaches first; both
-    /// are counted. A run `work` cut is [`SearchOutcome::WorkCut`].
+    /// are counted. A run `work` cut is [`SearchOutcome::WorkCut`]. Unlike the stopped run it
+    /// takes no `baseline_max_polls`: `work` is its bound of polls, derived from baseline runs
+    /// that `baseline_max_polls` bounds, and a chain run is no baseline run.
     #[allow(clippy::too_many_arguments)]
     pub fn run_chain(
         &mut self,
@@ -2412,7 +2428,18 @@ fn poll_cut(execution: &kink_native::execution::AdaptedExecution) -> bool {
         .any(|leaf| leaf.halt == HaltClass::PollBound)
 }
 
-/// The words of a single pattern's stopped run.
+/// What a cause says of a stopped run that `[budget] baseline_max_polls`, `bound`, cut
+/// ([`Searcher::run_stopped`]): the bound of a baseline result run, which the stopped run is. The
+/// count is a function of the request and the definition, so the clause names no clock.
+fn stopped_poll_clause(bound: u64) -> String {
+    format!(
+        "the stopped run reached its bound of polls, [budget] baseline_max_polls = {bound}, the \
+         bound of a baseline result run of the program, which the stopped run is"
+    )
+}
+
+/// The words of a single pattern's stopped run; [`Searcher::run_stopped`] sets `poll` where
+/// `[budget] baseline_max_polls` is set.
 const STOPPED_WORDS: RunWords<'static> = RunWords {
     run: "the stopped run",
     would: "the stopped run reached no state that matches, but a no is not given",
