@@ -681,6 +681,15 @@ impl RequestLiterals {
 /// as a constraint on the one set variable it holds ([`Admitted::as_match_target`]): an equation
 /// `t = v` (either way round) of terms of total symbols ([`denotes_one_element`]) where `t` holds
 /// one set variable once and `v` holds none.
+///
+/// Each `t[e]` has a value, which every reading of kk:t400-ctor-functional gives a constructor
+/// term, so `⋃_{e ∈ S} t[e] = v` gives `t[e] = v` at each `e` exactly where `v` is at most one
+/// element: were `v` the two elements `{a, b}`, `t[e1] = {a}` and `t[e2] = {b}` would satisfy
+/// it at `S = {e1, e2}` and neither element alone. So `v` holding a constructor no written
+/// sentence states one value of (`Term::constructor_resting_on_one_value`) would rest on the
+/// reading `one-value`; the admission is decided where the pattern is internalized, outside a
+/// run, where no reading is taken, so such an equation is not admitted, which holds in every
+/// reading.
 fn holds_at_each_element(predicate: &crate::rule::Predicate) -> bool {
     let crate::rule::Predicate::Equals(left, right) = predicate else {
         return false;
@@ -699,6 +708,7 @@ fn holds_at_each_element(predicate: &crate::rule::Predicate) -> bool {
         && occurrences.values().all(|count| *count == 1)
         && denotes_one_element(with)
         && denotes_one_element(without)
+        && without.constructor_resting_on_one_value().is_none()
 }
 
 /// Whether `term` denotes exactly one element when each of its set variables is read at one

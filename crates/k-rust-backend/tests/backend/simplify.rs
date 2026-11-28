@@ -3057,6 +3057,17 @@ fn a_match_target_admits_a_set_variable_its_term_holds_once_and_constraints_read
             r#"\and{SortFoo{}}(mk{}(@X:SortInt{}), \equals{SortBool{}, SortFoo{}}(\dv{SortBool{}}("true"), gtInt{}(@X:SortInt{}, \dv{SortInt{}}("0"))))"#.to_owned(),
             None,
         ),
+        // A constructor on the side holding it: each `mk(e)` has a value in every reading.
+        (
+            r#"\and{SortFoo{}}(pair{}(@X:SortInt{}, \dv{SortInt{}}("2")), \equals{SortFoo{}, SortFoo{}}(mk{}(@X:SortInt{}), Y:SortFoo{}))"#.to_owned(),
+            None,
+        ),
+        // On the other side, `mk(1)` is at most one element only under kk:t400-ctor-functional's
+        // `one-value` (`mk` has no one-value sentence), which the admission does not take.
+        (
+            r#"\and{SortFoo{}}(pair{}(@X:SortInt{}, \dv{SortInt{}}("2")), \equals{SortFoo{}, SortFoo{}}(mk{}(@X:SortInt{}), mk{}(\dv{SortInt{}}("1"))))"#.to_owned(),
+            Some("@X"),
+        ),
         // The same through a partial symbol, twice in the equation, or on both sides.
         (
             r#"\and{SortFoo{}}(mk{}(@X:SortInt{}), \equals{SortInt{}, SortFoo{}}(\dv{SortInt{}}("1"), half{}(@X:SortInt{})))"#.to_owned(),
