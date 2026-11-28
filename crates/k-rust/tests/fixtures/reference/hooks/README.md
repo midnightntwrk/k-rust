@@ -779,3 +779,132 @@ guarded "$krust" krun --definition string-krust --sort Pgm --expression "$progra
 [p11-roff]: ../../../../../k-rust-backend/src/builtin/string.rs#L668-L676
 [p11-rlength]: ../../../../../k-rust-backend/src/builtin/string.rs#L263-L270
 [p11-rbytes]: ../../../../../k-rust-backend/src/builtin/bytes.rs#L72-L91
+
+## PROBE12 · Float values between MAX and the rounding midpoint
+
+K 7.1.337 (`4a46d12314`) ran the same definition on LLVM 0.1.140 and default Haskell `kore-exec` 0.1.155. krust 0.8.0 used default reading mode at `31f15c3686`.
+For each spelling in A–C the first three programs take a Float literal and the next three apply `String2Float` to the same text.
+Within each triple, the programs return four comparisons, `Float2Int(X)`, and `Float2String(X)`, respectively.
+The comparisons in capture order are `X ==Float maxValueFloat(P,E)`, `X <Float Infinity`, `X ==Float Infinity`, and `X >Float maxValueFloat(P,E)`, with a same-format infinity literal.
+[Definition](evidence-floatband12-cases.k) · [LLVM stdout](evidence-floatband12-cases.llvm.out) · [LLVM stderr](evidence-floatband12-cases.llvm.err) · [krust stdout](evidence-floatband12-cases.krust.out) · [krust stderr](evidence-floatband12-cases.krust.err)
+
+LLVM exited 0 with empty stderr on all 102 programs.
+On Haskell, case 001 exited 1 with empty stdout and `Error: missing hook` for `FLOAT.maxValue`. Cases 002–102 were skipped.
+The pinned `kore-exec` registry omits FLOAT and its string evaluator omits both Float conversions. [Haskell stdout](evidence-floatband12-cases.haskell.out) · [Haskell stderr](evidence-floatband12-cases.haskell.err) · [Evaluator registry][p12-hreg] · [String evaluator][p12-hstr]
+
+In A and B, krust exited 0 on the literal comparisons and finite integer conversions. The four literals equal to infinity were omitted from the krust integer runs (020, 026, 050, 056).
+Every literal spelling call stopped on `STRING.float2string` and every parsed program stopped on `STRING.string2float`, all with exit 1.
+
+For binary32 and binary64, `M` is the integer value of the largest finite Float, `H` is the next power of two (2¹²⁸ or 2¹⁰²⁴), and `T = (M + H)/2`.
+PROBE3 cases 503 and 524 supplied H itself through the string and literal readers.
+In the value columns, `M` records flags `(true,true,false,false)` and integer M, and `H` records `(false,true,false,true)` and integer H.
+`+∞` records `(false,false,true,true)`. Each row gives the literal case numbers first and the `String2Float` case numbers second.
+
+**A · binary32.** `M = 2^128 − 2^104` and `T = 2^128 − 2^103`. Cases 019–024 and 031–036 pass the full decimal integers with `.0f`.
+The first three decimals lie between M and T. The fifth lies just above T. [Exact T input](evidence-floatband12-cases.llvm.out#L73) · [Exact M input](evidence-floatband12-cases.llvm.out#L121)
+
+| Cases (literal / parsed) | Decimal input | LLVM value, both | LLVM `Float2String`, both | krust literal |
+|---|---|---|---|---|
+| 001–003 / 004–006 | `3.4028235e38f` | M | `0.340282347e39f` | M |
+| 007–009 / 010–012 | `3.40282347e38f` | M | `0.340282347e39f` | M |
+| 013–015 / 016–018 | `3.4028235677973366e38f` | M | `0.340282347e39f` | M |
+| 019–021 / 022–024 | Exact T | H | `0.340282367e39f` | +∞ |
+| 025–027 / 028–030 | `3.40282357e38f` | H | `0.340282367e39f` | +∞ |
+| 031–033 / 034–036 | Exact M | M | `0.340282347e39f` | M |
+
+**B · binary64.** `M = 2^1024 − 2^971` and `T = 2^1024 − 2^970`. Cases 049–054 and 061–066 pass the full decimal integers with `.0`.
+The first decimal lies below M, the second between M and T, and the fourth just above T. [Exact T input](evidence-floatband12-cases.llvm.out#L193) · [Exact M input](evidence-floatband12-cases.llvm.out#L241)
+
+| Cases (literal / parsed) | Decimal input | LLVM value, both | LLVM `Float2String`, both | krust literal |
+|---|---|---|---|---|
+| 037–039 / 040–042 | `1.7976931348623157e308` | M | `0.17976931348623157e309` | M |
+| 043–045 / 046–048 | `1.7976931348623158e308` | M | `0.17976931348623157e309` | M |
+| 049–051 / 052–054 | Exact T | H | `0.17976931348623159e309` | +∞ |
+| 055–057 / 058–060 | `1.797693134862315808e308` | H | `0.17976931348623159e309` | +∞ |
+| 061–063 / 064–066 | Exact M | M | `0.17976931348623157e309` | M |
+
+**C · p2x1.** The input grid uses 1, spacing 0.5 and midpoint 1.25. The comparisons use the bound returned by `maxValueFloat(2,1)`, which LLVM spells `0.20e1p2x1` in case 101.
+All ten LLVM comparisons returned `(false,true,false,false)`. Cases 085–090 show the separate string and integer results for 1.3. LLVM's `FLOAT.float2int` calls `mpfr_get_z` with `MPFR_RNDN`. [Comparisons and conversions](evidence-floatband12-cases.llvm.out#L265) · [Integer conversion](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L105-L113)
+
+| Cases (literal / parsed) | Decimal input | LLVM `Float2Int`, both | LLVM `Float2String`, both |
+|---|---|---|---|
+| 067–069 / 070–072 | `1.2p2x1` | 1 | `0.10e1p2x1` |
+| 073–075 / 076–078 | `1.24p2x1` | 1 | `0.10e1p2x1` |
+| 079–081 / 082–084 | `1.25p2x1` | 1 | `0.10e1p2x1` |
+| 085–087 / 088–090 | `1.3p2x1` | 2 | `0.15e1p2x1` |
+| 091–093 / 094–096 | `1.0p2x1` | 1 | `0.10e1p2x1` |
+
+krust exited 1 on all 30 programs in C. Each literal program refused the input Float because its exponent width was 1.
+In the parsed triples, the comparison refused the `Infinityp2x1` operand at input and the integer and spelling calls stopped on `STRING.string2float`. [krust diagnostics](evidence-floatband12-cases.krust.err)
+
+**D · Spelling the computed maximum.** Each pair first calls `Float2String(M)` and then tests `String2Float(Float2String(M)) ==Float M`, with `M = maxValueFloat(P,E)`.
+
+| Cases (spell / read back) | P,E | LLVM `Float2String(M)` | LLVM `==Float` | krust, both (exit 1) |
+|---|---|---|---|---|
+| 097 / 098 | 24,8 | `0.340282347e39f` | true | Unsupported `STRING.float2string` |
+| 099 / 100 | 53,11 | `0.17976931348623157e309` | true | Unsupported `STRING.float2string` |
+| 101 / 102 | 2,1 | `0.20e1p2x1` | true | Unsupported `FLOAT.maxValue` at p2x1 |
+
+**Source.** LLVM's generated input parser calls `init_float` for a Float token. Both `init_float` and `hook_STRING_string2float` call `init_float2`.
+It stores the suffix's exponent width in `result->exp`, initializes MPFR at the suffix's precision and calls `mpfr_set_str` in base 10 with `MPFR_RNDN`.
+The static Float literal emitter also uses `mpfr_init2` and `mpfr_set_str`. Both readers leave MPFR's current exponent range in effect. [Input parser][p12-input] · [Runtime literal][p12-init] · [String hooks][p12-hooks] · [Shared reader][p12-reader] · [Static literals][p12-static]
+
+The interpreter links MPFR 4.2.1. Its `src/set_str.c` lines 25–34 call `mpfr_strtofr` with the destination, base and rounding mode, then check that the whole string was consumed.
+In `src/strtofr.c` the finite conversion calls `mpfr_check_range` on the rounded result (line 918).
+LLVM's arithmetic helpers explicitly set MPFR's exponent limits on entry, check the range and subnormalize on exit, then restore the saved limits.
+`FLOAT.maxValue` enters that range, sets positive infinity, takes `mpfr_nextbelow` and leaves the range. [MPFR 4.2.1 source][p12-mpfr] · [Range helpers][p12-range] · [Maximum][p12-max]
+
+LLVM's `STRING.float2string` calls `float_to_string`. For finite values it requests base 10, digit count 0 and `MPFR_RNDN` from `mpfr_get_str`, then writes `0.`, the digits, `e`, the returned exponent and the suffix.
+The suffix is `f` for binary32, empty for binary64 and `p2x1` for the measured thin format. [String hooks][p12-hooks] · [Printer][p12-print]
+
+krust's literal reader selects binary32 or binary64 from the suffix and passes the decimal body to Rust's `parse::<f32>` or `parse::<f64>` through the return type of `parse_f32` or `parse_f64`.
+A format field of 1 returns `UncomputedFormat`. The maximum hook returns `f32::MAX` or `f64::MAX` for the two native formats and declines other positive formats.
+`STRING.string2float` and `STRING.float2string` are both listed in `NOT_EVALUATED`. [Literal dispatch][p12-canon] · [Format check][p12-format] · [Native parsing][p12-native] · [Maximum hook][p12-rmax] · [Hook registry][p12-reg]
+
+**Reproduction.** Use the full program from a stdout label as `program`. Each label records the case number and process exit status.
+Stderr labels appear only for nonempty diagnostics. The Haskell capture normalizes its log timestamp and temporary run paths as in PROBE10.
+
+```bash
+root=$PWD
+scratch=$(mktemp -d "$root/.probe12.XXXXXX")
+fixture="$root/crates/k-rust/tests/fixtures/reference/hooks/evidence-floatband12-cases.k"
+main=EVIDENCE-FLOATBAND12-CASES
+modules=(--main-module "$main" --syntax-module "$main-SYNTAX")
+export PATH="$root/k/result/bin:$PATH" K_KOMPILE="$root/k/result/bin/kompile"
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export KRUST_READING_MODE=default CARGO_TARGET_DIR="$scratch/target" CARGO_BUILD_JOBS=4 RUSTC_WRAPPER=
+guard=(systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0)
+preflight() {
+  free -g | awk '{print > "/dev/stderr"} /^Mem:/ {ok=($NF >= 20)} END {exit !ok}'
+}
+"${guard[@]}" with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$CARGO_TARGET_DIR/debug/krust"
+cd "$scratch"
+for backend in llvm haskell; do
+  preflight && "${guard[@]}" kompile "$fixture" --backend "$backend" "${modules[@]}" -o "$backend" || exit 1
+done
+preflight && "${guard[@]}" "$krust" kcompile "$fixture" "${modules[@]}" -o krust || exit 1
+program='compare(literal(3.4028235e38f),24,8,Infinityf)'
+printf '%s\n' "$program" > INPUT
+for backend in llvm haskell; do
+  "${guard[@]}" krun --temp-dir . --no-exc-wrap --color off -d "$backend" INPUT
+done
+"${guard[@]}" "$krust" krun --definition krust --sort Pgm --expression "$program"
+```
+
+[p12-input]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/codegen/EmitConfigParser.cpp#L573-L584
+[p12-init]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/util/ConfigurationParser.cpp#L43-L46
+[p12-hooks]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L255-L264
+[p12-reader]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L446-L480
+[p12-static]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/lib/codegen/CreateStaticTerm.cpp#L208-L248
+[p12-mpfr]: https://www.mpfr.org/mpfr-4.2.1/mpfr-4.2.1.tar.xz
+[p12-range]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L23-L52
+[p12-max]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/arithmetic/float.cpp#L270-L287
+[p12-print]: https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/numeric.cpp#L10-L54
+[p12-hreg]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin.hs#L91-L104
+[p12-hstr]: https://github.com/runtimeverification/haskell-backend/blob/38afc81fc9414f1e11e609b01a43a436b613bd2d/kore/src/Kore/Builtin/String.hs#L423-L439
+[p12-canon]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-domain/src/float/canonical.rs#L99-L109
+[p12-format]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-domain/src/float/canonical.rs#L175-L193
+[p12-native]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-domain/src/float.rs#L157-L175
+[p12-rmax]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-backend/src/builtin/float.rs#L1030-L1046
+[p12-reg]: https://github.com/midnightntwrk/k-rust/blob/31f15c36864157749584061aa985ed61cb300db8/crates/k-rust-backend/src/builtin/evaluated.rs#L86-L95
