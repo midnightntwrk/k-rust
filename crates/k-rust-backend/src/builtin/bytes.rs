@@ -566,7 +566,7 @@ fn get_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
             },
         ));
     }
-    Ok(BuiltinResult::Value(Term::mint_of_residue(sort, &value)))
+    Ok(BuiltinResult::Value(super::mint::word_term(&sort, &value)))
 }
 
 /// `B[INDEX <- VALUE]` at an `MInt{W}` index and value: [`update`]'s operation at the integers
@@ -716,7 +716,7 @@ fn length_mint(
             },
         ));
     }
-    Ok(BuiltinResult::Value(Term::mint_of_residue(*sort, &length)))
+    Ok(BuiltinResult::Value(super::mint::word_term(sort, &length)))
 }
 
 fn reverse(arguments: &[Term]) -> HookResult<BuiltinResult> {

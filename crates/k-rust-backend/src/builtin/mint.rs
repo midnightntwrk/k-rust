@@ -177,8 +177,9 @@ fn read_pair(hook: &str, arguments: &[Term]) -> HookResult<Option<(Word, Word)>>
     Ok(Some((left, right)))
 }
 
-/// The literal of `sort` whose residue is `residue`, in canonical text.
-fn word_term(sort: &Sort, residue: &BigUint) -> Term {
+/// The literal of `sort` whose residue is `residue`, in canonical text: the one route by which
+/// a hook writes an `MInt` value (the `BYTES` MInt variants' results included).
+pub(super) fn word_term(sort: &Sort, residue: &BigUint) -> Term {
     Term::mint_of_residue(*sort, residue)
 }
 
