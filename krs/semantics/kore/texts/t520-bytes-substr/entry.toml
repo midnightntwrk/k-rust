@@ -1,0 +1,62 @@
+id = "t520-bytes-substr"
+kind = "text"
+family = "strings"
+subject = '''substrBytes(Bytes, Int, Int) (BYTES.substr, function and not total): what K's text states of its value. Here substrBytes(b"abc", 0, 2), substrBytes(b"abc", 1, 3), substrBytes(b"abc", 1, 1), substrBytes(b"abc", 3, 3), and substrBytes(b"abc", -1, 1), substrBytes(b"abc", 2, 1) and substrBytes(b"abc", 1, 4). The MInt variant (BYTES.substrMInt) is not ruled here.'''
+rests_on = ["kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:2132 (K 7.1.337)", quote = "syntax Bytes ::= substrBytes(Bytes, startIndex: Int, endIndex: Int) [function, hook(BYTES.substr)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["BYTES.substr"]
+statement = '''At 0 <= startIndex <= endIndex <= lengthBytes(B), substrBytes(B, startIndex, endIndex) is the Bytes of the bytes of B at the positions startIndex to endIndex - 1, in their order, a Bytes of endIndex - startIndex bytes: substrBytes(b"abc", 0, 2) is b"ab" and substrBytes(b"abc", 1, 3) is b"bc". Where startIndex = endIndex the range holds no byte and the value is .Bytes, at every such index from 0 to the length: substrBytes(b"abc", 1, 1) and substrBytes(b"abc", 3, 3) are .Bytes. At every other argument, startIndex < 0, endIndex < startIndex or lengthBytes(B) < endIndex, substrBytes has no value: substrBytes(b"abc", -1, 1), substrBytes(b"abc", 2, 1) and substrBytes(b"abc", 1, 4) denote nothing. The three conditions and the range cover every pair of indices, so no argument is left unstated.'''
+points = [
+  { at = 'substrBytes(b"abc", 0, 2), substrBytes(b"abc", 1, 3)', value = 'b"ab", b"bc"' },
+  { at = 'substrBytes(b"abc", 1, 1), substrBytes(b"abc", 3, 3)', value = ".Bytes, .Bytes" },
+  { at = 'substrBytes(b"abc", -1, 1), substrBytes(b"abc", 2, 1), substrBytes(b"abc", 1, 4)', value = "no value" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) The sentences. "You can get a new `Bytes` object containing a range of bytes from the input `Bytes`", and "The range of bytes included is `[startIndex..endIndex)`" (2124-2126). The declaration carries the hook BYTES.substr, function and not total (2132): at most one value at each argument (user_manual.md:540-544). The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). The paragraph after the declaration names the arguments without a value: "The function is not total: `substrBytes(B, startIndex, endIndex)` is `#Bottom` if" startIndex <Int 0, endIndex <Int startIndex, or lengthBytes(B) <Int endIndex (2136-2139). #Bottom denotes nothing, so at those arguments substrBytes has no value, stated in words, as K's text states the absence of a value where it means it.
+(2) The range. [startIndex..endIndex) is the half-open range of positions from startIndex, included, to endIndex, excluded, and the bytes "included" are B's bytes at those positions; the result is "a new `Bytes` object containing" them, so it holds them in B's order and nothing else: a Bytes of endIndex - startIndex bytes. Where none of the three conditions holds, 0 <= startIndex <= endIndex <= lengthBytes(B), every position of the range is a position of B, 0 to lengthBytes(B) - 1, so the range names bytes of B at every such argument, and the value is stated: substrBytes(b"abc", 0, 2) holds the bytes at 0 and 1, b"ab", and substrBytes(b"abc", 1, 3) those at 1 and 2, b"bc".
+(3) The empty range, the step most open to reversal. Where startIndex = endIndex, [startIndex..endIndex) holds no position, so the Bytes holds no byte: the byte array of length zero, .Bytes (2030). None of the three conditions holds there at 0 <= startIndex <= lengthBytes(B), endIndex <Int startIndex being false at equal indices and lengthBytes(B) <Int endIndex false at endIndex = lengthBytes(B): the #Bottom list excludes neither substrBytes(b"abc", 1, 1) nor substrBytes(b"abc", 3, 3), and the range sentence gives each .Bytes. The conditions are strict, <Int, and the range is closed at its start, so equal indices and an end at the length are inside the stated domain. If "a range of bytes" were held to presume at least one byte, an empty range would be no range, and at equal indices the text would state neither a value nor its absence; no sentence of K's text gives the word that sense, and the #Bottom list, which names exactly the arguments without a value, does not name them.
+(4) The other arguments. Every pair of integer indices either satisfies 0 <= startIndex <= endIndex <= lengthBytes(B) or one of startIndex < 0, endIndex < startIndex, lengthBytes(B) < endIndex: so (2), (3) and (1)'s list together state the value or its absence at every argument. substrBytes(b"abc", -1, 1) has a negative start, substrBytes(b"abc", 2, 1) an end below its start, substrBytes(b"abc", 1, 4) an end beyond the length 3: each is #Bottom.
+(5) Sentences checked against the ruling, none of which states another value: "in O(N) time", and "The resulting `Bytes` is a copy and mutations to it do not affect mutations to the original `Bytes`" (2124-2127), which speak of cost and of storage; "Both `startIndex` and `endIndex` can be either `Int` or `MInt` values, but, currently, only 64-bit and 256-bit `MInt` types are supported" (2128-2129), which is of the MInt variant, substrBytes at MInt indices (2133, BYTES.substrMInt), not ruled here: how an MInt index is read, signed or unsigned, its paragraph does not say.
+(6) A KORE text: the entry has no [ruling.kore]. Coverage: read domains.md 1995-2144 (BYTES-SYNTAX to the head of multiple bytes update).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2124-2129 (K 7.1.337)"
+quote = '''You can get a new `Bytes` object containing a range of bytes from the input
+`Bytes` in O(N) time (where N is the length of the substring). The range
+of bytes included is `[startIndex..endIndex)`. The resulting `Bytes` is
+a copy and mutations to it do not affect mutations to the original `Bytes`.
+Both `startIndex` and `endIndex` can be either `Int` or `MInt` values, but,
+currently, only 64-bit and 256-bit `MInt` types are supported.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2132-2133 (K 7.1.337)"
+quote = '''  syntax Bytes ::= substrBytes(Bytes, startIndex: Int, endIndex: Int) [function, hook(BYTES.substr)]
+  syntax {Width} Bytes ::= substrBytes(Bytes, startIndex: MInt{Width}, endIndex: MInt{Width}) [function, hook(BYTES.substrMInt)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2136-2139 (K 7.1.337)"
+quote = '''The function is not total: `substrBytes(B, startIndex, endIndex)` is `#Bottom` if
+* `startIndex <Int 0` or
+* `endIndex <Int startIndex` or
+* `lengthBytes(B) <Int endIndex`.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2030 (K 7.1.337)"
+quote = "The byte array of length zero is represented by `.Bytes`."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = "Semantically, it means that evaluation of that symbol will result in at most one return value (that is, the symbol is a *partial function*)."
