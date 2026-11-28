@@ -6656,8 +6656,9 @@ module KORE-NATIVE
   // 255) are host calls inside kore.k's own guards. The six MInt variants that take an MInt
   // argument (getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt, padRightMInt) are read
   // below (KDBYTES5): each MInt argument by the integer kk:t538-bytes-mint-signedness's decided
-  // default names, then the Int variant's points, the host's MInt hook inside them, which krust does
-  // not evaluate (its host ticket). lengthMInt, whose MInt is its result, is not read.
+  // default names, then the Int variant's points, the host's MInt hook inside them (KDMINTHOOKS).
+  // lengthMInt, whose MInt is its result, is not read: no argument carries the result's width, and
+  // which width a KORE sort writes is not ruled (t454 (6)).
   syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
                 | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its symbol attribute
   syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
@@ -6923,8 +6924,9 @@ module KORE-NATIVE
   // Each MInt argument is read as one integer (mintArg, t538's decided default), and the Int
   // variant's points apply at it unchanged (t538 (3): t177, t520, t178, t181 and the memset-free
   // rest of BYTESSLICE's guards, each decided as at the Int arguments). Inside the Int variant's
-  // domain (h2In) the value is the host's MInt hook, which krust, kore.k's host, does not evaluate
-  // (e1's E4 inventory): the hook's host ticket, never the Int hook's value at the integer read.
+  // domain (h2In) the value is the host's MInt hook at the MInt arguments (bMIntCall, below), never
+  // the Int hook's value at the integer read; krust evaluates the six since e1's
+  // krust-bytes-mint-hooks (main 7170951b0a), which retired their host tickets (KDMINTHOOKS).
   rule hookSig("BYTES.getMInt")       => msig(ListItem("BYTES.Bytes") ListItem("MINT.MInt"), "MINT.MInt")
   rule hookSig("BYTES.updateMInt")    => msig(ListItem("BYTES.Bytes") ListItem("MINT.MInt") ListItem("MINT.MInt"), "BYTES.Bytes")
   rule hookSig("BYTES.substrMInt")    => msig(ListItem("BYTES.Bytes") ListItem("MINT.MInt") ListItem("MINT.MInt"), "BYTES.Bytes")
@@ -6941,14 +6943,13 @@ module KORE-NATIVE
                 | bMIntAt(String, HDom, List) [function, total, symbol(bMIntAt)]   // the MInt hook, the Int variant's domain, the arguments read
   syntax HDom ::= bIntDom(String, List)       [function, total, symbol(bIntDom)]   // the Int variant's domain
   syntax String ::= bIntOf(String)            [function, total, symbol(bIntOf)]    // the Int variant's hook
-                  | bMIntHost(String)         [function, total, symbol(bMIntHost)] // the MInt hook's host ticket
   syntax List ::= mintInts(List)              [function, total, symbol(mintInts)]
   syntax Set ::= mintWidths(List)             [function, total, symbol(mintWidths)]
   syntax Int ::= mintArg(Int, Int)            [function, total, symbol(mintArg)]   // the width, the unsigned reading
   rule bMInt(_, L) => hTicket(ticketMIntWidth()) requires size(mintWidths(L)) >Int 1
-  rule bMInt(H, L) => bMIntAt(H, bIntDom(bIntOf(H), mintInts(L)), mintInts(L)) requires size(mintWidths(L)) <=Int 1
-  rule bMIntAt(H, h2In, _) => hTicket(bMIntHost(H))
-  rule bMIntAt(H, D, L) => h2Value(D, bIntOf(H), L) [owise]
+  rule bMInt(H, L) => bMIntAt(H, bIntDom(bIntOf(H), mintInts(L)), L) requires size(mintWidths(L)) <=Int 1
+  rule bMIntAt(H, h2In, L) => bMIntCall(H, L)
+  rule bMIntAt(H, D, L) => h2Value(D, bIntOf(H), mintInts(L)) [owise]
   rule mintWidths(.List) => .Set
   rule mintWidths(ListItem(hMInt(N, _)) L) => SetItem(N) |Set mintWidths(L)
   rule mintWidths(ListItem(_) L) => mintWidths(L) [owise]
@@ -6974,13 +6975,51 @@ module KORE-NATIVE
   rule bIntDom("BYTES.padLeft", L)   => padDom(L)
   rule bIntDom("BYTES.padRight", L)  => padDom(L)
   rule bIntDom(_, _) => h2None [owise]
-  rule bMIntHost("BYTES.getMInt")       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-GETMINT"
-  rule bMIntHost("BYTES.updateMInt")    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-UPDATEMINT"
-  rule bMIntHost("BYTES.substrMInt")    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-SUBSTRMINT"
-  rule bMIntHost("BYTES.replaceAtMInt") => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-REPLACEATMINT"
-  rule bMIntHost("BYTES.padLeftMInt")   => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADLEFTMINT"
-  rule bMIntHost("BYTES.padRightMInt")  => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADRIGHTMINT"
-  rule bMIntHost(_) => "" [owise]
+  // The host calls (KDMINTHOOKS), inside the Int variant's domain at the integers read: the host's
+  // MInt hook at the held arguments, each MInt made a host MInt at its width by MINTSLICE's bridge
+  // (Int2MInt(U) at a width kore.k writes as a sort, kept where MInt2Unsigned of it is U), its
+  // result read back at once (getMInt's MInt by MInt2Unsigned into hMInt; a Bytes as it is). The
+  // host reads each MInt argument as its unsigned value (t538's decided default, the reading
+  // kore.k's guards were judged at), so the call and the guards read one integer. At a width
+  // kore.k does not write as a sort, ticketMIntHostWidth.
+  syntax HVal ::= bMIntCall(String, List) [function, total, symbol(bMIntCall)]   // the MInt hook, the held arguments
+  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I))) => hMInt(8, MInt2Unsigned(B[mi8(I)]))
+    requires MInt2Unsigned(mi8(I)) ==Int I
+  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I))) => hMInt(64, MInt2Unsigned(B[mi64(I)]))
+    requires MInt2Unsigned(mi64(I)) ==Int I
+  rule bMIntCall("BYTES.getMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I))) => hMInt(256, MInt2Unsigned(B[mi256(I)]))
+    requires MInt2Unsigned(mi256(I)) ==Int I
+  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(8, I)) ListItem(hMInt(8, V))) => hBytes(B[mi8(I) <- mi8(V)])
+    requires MInt2Unsigned(mi8(I)) ==Int I andBool MInt2Unsigned(mi8(V)) ==Int V
+  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(64, I)) ListItem(hMInt(64, V))) => hBytes(B[mi64(I) <- mi64(V)])
+    requires MInt2Unsigned(mi64(I)) ==Int I andBool MInt2Unsigned(mi64(V)) ==Int V
+  rule bMIntCall("BYTES.updateMInt", ListItem(hBytes(B)) ListItem(hMInt(256, I)) ListItem(hMInt(256, V))) => hBytes(B[mi256(I) <- mi256(V)])
+    requires MInt2Unsigned(mi256(I)) ==Int I andBool MInt2Unsigned(mi256(V)) ==Int V
+  rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(8, X)) ListItem(hMInt(8, Y))) => hBytes(substrBytes(B, mi8(X), mi8(Y)))
+    requires MInt2Unsigned(mi8(X)) ==Int X andBool MInt2Unsigned(mi8(Y)) ==Int Y
+  rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(64, X)) ListItem(hMInt(64, Y))) => hBytes(substrBytes(B, mi64(X), mi64(Y)))
+    requires MInt2Unsigned(mi64(X)) ==Int X andBool MInt2Unsigned(mi64(Y)) ==Int Y
+  rule bMIntCall("BYTES.substrMInt", ListItem(hBytes(B)) ListItem(hMInt(256, X)) ListItem(hMInt(256, Y))) => hBytes(substrBytes(B, mi256(X), mi256(Y)))
+    requires MInt2Unsigned(mi256(X)) ==Int X andBool MInt2Unsigned(mi256(Y)) ==Int Y
+  rule bMIntCall("BYTES.replaceAtMInt", ListItem(hBytes(D)) ListItem(hMInt(8, I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, mi8(I), S))
+    requires MInt2Unsigned(mi8(I)) ==Int I
+  rule bMIntCall("BYTES.replaceAtMInt", ListItem(hBytes(D)) ListItem(hMInt(64, I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, mi64(I), S))
+    requires MInt2Unsigned(mi64(I)) ==Int I
+  rule bMIntCall("BYTES.replaceAtMInt", ListItem(hBytes(D)) ListItem(hMInt(256, I)) ListItem(hBytes(S))) => hBytes(replaceAtBytes(D, mi256(I), S))
+    requires MInt2Unsigned(mi256(I)) ==Int I
+  rule bMIntCall("BYTES.padLeftMInt", ListItem(hBytes(B)) ListItem(hMInt(8, N)) ListItem(hMInt(8, V))) => hBytes(padLeftBytes(B, mi8(N), mi8(V)))
+    requires MInt2Unsigned(mi8(N)) ==Int N andBool MInt2Unsigned(mi8(V)) ==Int V
+  rule bMIntCall("BYTES.padLeftMInt", ListItem(hBytes(B)) ListItem(hMInt(64, N)) ListItem(hMInt(64, V))) => hBytes(padLeftBytes(B, mi64(N), mi64(V)))
+    requires MInt2Unsigned(mi64(N)) ==Int N andBool MInt2Unsigned(mi64(V)) ==Int V
+  rule bMIntCall("BYTES.padLeftMInt", ListItem(hBytes(B)) ListItem(hMInt(256, N)) ListItem(hMInt(256, V))) => hBytes(padLeftBytes(B, mi256(N), mi256(V)))
+    requires MInt2Unsigned(mi256(N)) ==Int N andBool MInt2Unsigned(mi256(V)) ==Int V
+  rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(8, N)) ListItem(hMInt(8, V))) => hBytes(padRightBytes(B, mi8(N), mi8(V)))
+    requires MInt2Unsigned(mi8(N)) ==Int N andBool MInt2Unsigned(mi8(V)) ==Int V
+  rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(64, N)) ListItem(hMInt(64, V))) => hBytes(padRightBytes(B, mi64(N), mi64(V)))
+    requires MInt2Unsigned(mi64(N)) ==Int N andBool MInt2Unsigned(mi64(V)) ==Int V
+  rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(256, N)) ListItem(hMInt(256, V))) => hBytes(padRightBytes(B, mi256(N), mi256(V)))
+    requires MInt2Unsigned(mi256(N)) ==Int N andBool MInt2Unsigned(mi256(V)) ==Int V
+  rule bMIntCall(_, _) => hTicket(ticketMIntHostWidth()) [owise]
 
   // KDBYTES5: encodeBytes and decodeBytes (domains.md:2012-2016), function and neither total.
   //   - An encoding String none of "UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE" (codecName):

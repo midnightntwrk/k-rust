@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c803-minthooks-replaceatmint-host (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C803-MINTHOOKS-REPLACEATMINT-HOST"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
+hook{}("MINT.MInt") at one parameter and a plain sort 8; plain sorts E and G with BE and Unsigned
+declared with the symbol attributes of K's BE and Unsigned; i2b, b2i and ratm declared with the
+hooks BYTES.int2bytes, bytes2int and replaceAtMInt, ratm at (B, M{8}, B) : B, an instance of K's
+{Width} declaration (domains.md:2153; kk:t454-sort-parametric-hook-signature, per instance); the
+one-value axioms of go, every c-term, BE and Unsigned; go and c apart; and the one rewrite axiom
+go => c(b2i(ratm(i2b(4, 1633837924, BE), 1p8, i2b(1, 120, BE)), BE, Unsigned)). The run starts at go.
+The values. 1633837924 is 97 * 2^24 + 98 * 2^16 + 99 * 2^8 + 100, so i2b(4, 1633837924, BE) is the
+four bytes 97, 98, 99, 100, and i2b(1, 120, BE) the one byte 120 (kk:t180-int2bytes-length (2)). 1p8
+is in range under both readings of a literal's value (kk:t427-mint-literal-width (2)).
+- ratm at index 1p8 and a src of 1 byte: the top bit is 0, so the unsigned and the signed reading
+  agree (kk:t538-bytes-mint-signedness (3)): replaceAtMInt is the Int replaceAt at index 1, where
+  0 <= 1 and index + N = 2 is a valid index of the 4 bytes, the run inside dest, short of the end
+  (domains.md:2143-2149; not kk:t178-replaceat-end-bound's point, which is index + N equal to the
+  length): dest with byte 1 replaced by src, 97, 120, 99, 100, the host's replaceAtMInt.
+- b2i of 97, 120, 99, 100, most significant first, unsigned (2059-2063): 97 * 2^24 + 120 * 2^16 +
+  99 * 2^8 + 100 = 1635279716.
+So go steps to c(1635279716), which no rule rewrites (kk:t06-final-configuration).
+What this control tells. kore.k applies the host's BYTES.replaceAtMInt where the run lies inside
+dest (bMIntCall); before KDMINTHOOKS the same run answered
+KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-REPLACEATMINT. c750 meets replaceAtMInt at t178's end bound,
+which kore.k decides before any host call.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("1635279716"))']

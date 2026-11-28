@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c804-minthooks-padleftmint-host (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from
+# this file.
+module = "C804-MINTHOOKS-PADLEFTMINT-HOST"
+argument = '''
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
+hook{}("MINT.MInt") at one parameter and a plain sort 64; plain sorts E and G with BE and Unsigned
+declared with the symbol attributes of K's BE and Unsigned; i2b, b2i and plm declared with the hooks
+BYTES.int2bytes, bytes2int and padLeftMInt, plm at (B, M{64}, M{64}) : B, an instance of K's {Width}
+declaration (domains.md:2186; kk:t454-sort-parametric-hook-signature, per instance); the one-value
+axioms of go, every c-term, BE and Unsigned; go and c apart; and the one rewrite axiom
+go => c(b2i(plm(i2b(2, 24930, BE), 4p64, 7p64), BE, Unsigned)). The run starts at go.
+The values. 24930 is 97 * 2^8 + 98, so i2b(2, 24930, BE) is the two bytes 97, 98
+(kk:t180-int2bytes-length (2)). 4p64 and 7p64 are in range under both readings of a literal's value
+(kk:t427-mint-literal-width (2)).
+- plm at length 4p64 and value 7p64: both top bits are 0, so the unsigned and the signed reading
+  agree (kk:t538-bytes-mint-signedness (3)): padLeftMInt is the Int padLeft at length 4 and value 7,
+  a length >= 0 and a value in 0..255 (domains.md:2172-2177, kk:t181-pad-at-least's settled part),
+  the input padded on the left with 7 to at least 4 bytes. How many bytes are added is t181's point,
+  carried over unchanged, which the registry decides (bytes-pad-added-length, fewest; rule
+  t181-pad-fewest): 2, so 7, 7, 97, 98, the host's padLeftMInt.
+- b2i of 7, 7, 97, 98, most significant first, unsigned (2059-2063): 7 * 2^24 + 7 * 2^16 + 97 * 2^8
+  + 98 = 117924194.
+So go steps to c(117924194), which no rule rewrites (kk:t06-final-configuration).
+What this control tells. kore.k applies the host's BYTES.padLeftMInt inside the Int padLeft's guard
+(bMIntCall); before KDMINTHOOKS the same run answered KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADLEFTMINT.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("117924194"))']

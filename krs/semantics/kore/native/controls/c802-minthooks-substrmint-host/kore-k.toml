@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c802-minthooks-substrmint-host.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
+#   hook{}("MINT.MInt") at one parameter and a plain sort 64; plain sorts E and G with BE and Unsigned
+#   declared with the symbol attributes of K's BE and Unsigned; i2b, b2i and sm declared with the hooks
+#   BYTES.int2bytes, bytes2int and substrMInt, sm at (B, M{64}, M{64}) : B, an instance of K's {Width}
+#   declaration (domains.md:2133; kk:t454-sort-parametric-hook-signature, per instance); the one-value
+#   axioms of go, every c-term, BE and Unsigned; go and c apart; and the one rewrite axiom
+#   go => c(b2i(sm(i2b(3, 6382179, BE), 1p64, 3p64), BE, Unsigned)). The run starts at go.
+#   The values. i2b(3, 6382179, BE) is the three bytes 97, 98, 99 (kk:t180-int2bytes-length (2)). 1p64
+#   and 3p64 are in range under both readings of a literal's value (kk:t427-mint-literal-width (2)).
+#   - sm at bounds 1p64 and 3p64: both top bits are 0, so the unsigned and the signed reading agree
+#     (kk:t538-bytes-mint-signedness (3)): substrMInt is the Int substring at 1 and 3, where
+#     0 <= 1 <= 3 <= 3, the length (domains.md:2136-2139, kk:t520-bytes-substr): the bytes at 1 and 2,
+#     98, 99, the host's substrMInt.
+#   - b2i of 98, 99, most significant first, unsigned (2059-2063): 98 * 2^8 + 99 = 25187.
+#   So go steps to c(25187), which no rule rewrites (kk:t06-final-configuration).
+#   What this control tells. kore.k applies the host's BYTES.substrMInt inside the Int substring's
+#   domain (bMIntCall); before KDMINTHOOKS the same run answered
+#   KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-SUBSTRMINT.
+
+[inputs]
+DEF = { "$file" = "c802-minthooks-substrmint-host.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C802-MINTHOOKS-SUBSTRMINT-HOST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"25187\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
