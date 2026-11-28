@@ -158,13 +158,13 @@ def digitsNat (s : String) : Option Nat :=
   if cs.isEmpty || !cs.all Char.isDigit then none
   else some (cs.foldl (fun a ch => a * 10 + (ch.toNat - 48)) 0)
 
-/-- The equation number checked by `prios` and `findEqn`. Owise states 200 and
-beside a single explicit number N uses the registry's min N 200, as in `Parse.eqnPrio`.
-An ordinary equation uses its explicit number or the default 50. -/
+/-- The equation number checked by `prios` and `findEqn`. Readable marks give the least
+stated number, including 200 for owise. An unread ordinary mark keeps the string-argument
+fallback. -/
 def prioOf (as : List Kore.AppPattern) : Nat :=
-  if has as "owise" then (Spec.numOf as).equationPolicy.least else match (strArg as "priority").bind digitsNat with
-    | some n => n
-    | none => 50
+  match Spec.numOf as with
+  | .unread _ => if has as "owise" then 50 else ((strArg as "priority").bind digitsNat).getD 50
+  | n => n.least
 
 /-- The symbol at the head of an equation's left side: `\implies{R}(prem, \equals{s, R}(f(…), _))`
 or `\equals{s, R}(f(…), _)`. -/

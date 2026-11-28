@@ -242,7 +242,8 @@ inductive RefusalReason where
   kk:t409-priority-not-numeral (a `priority` attribute that is no decimal numeral). Where every
   pair of the text's rewrite axioms is ordered alike under every reading, the axiom is read at its
   least stated number (`Spec.Num.least`, `Spec.settled_lt_iff`). The detail cites the entry and the
-  two rules' numbers. -/
+  two rules' numbers. Several explicit numbers on an equation also give this refusal when their
+  readings change its order against a sibling (`eqnPriorityGuard`). -/
   | priorityConflict
   /-- A quantifier or a `\floor` of a term over a sort the text may leave unconfined (no sentence
   of the text states which elements it has), in a condition: its truth at given values differs
@@ -3232,15 +3233,18 @@ def srcOver (msrc : String) (attrs : List Kore.AppPattern) : Option String :=
   | some s => if s == msrc then none else some s
   | none => some ""
 
-/-- The explicit number for the presentation and the number used for restriction.
-Owise states 200, and beside an explicit number the registry selects the lesser number.
+/-- The least explicit number for the presentation and the number used for restriction.
+Owise contributes 200 to the candidates for the latter.
 A selector-domain clause has its synthetic priority 200 and a symbol-overload clause has 0. -/
 def eqnPrio (e : RawEqn) : Option Nat × Nat :=
-  -- `digitsVal`, not `String.toNat?` (`ruleBody`)
-  let explicit := (attrStr? e.attrs "priority").bind fun s => digitsVal s.toList 0
+  let n := Spec.numOf e.attrs
+  let explicit := match n with
+    | .clash ns _ => some (Spec.Num.clash ns false).least
+    | .is p => if hasAttr e.attrs "priority" then some p else none
+    | .unread _ => (attrStr? e.attrs "priority").bind fun s => digitsVal s.toList 0
   let prio := if (overloadSyms? e.attrs).isSome then 0
     else if e.dom then explicit.getD 200
-    else if hasAttr e.attrs "owise" then (Spec.numOf e.attrs).equationPolicy.least
+    else if hasAttr e.attrs "owise" then n.equationPolicy.least
     else explicit.getD 50
   (explicit, prio)
 
@@ -4987,12 +4991,25 @@ def withWrittenExclusion (N : Names) (ds : List Kore.Pattern) (x : Clause × Cla
   canonBinderNameGuard cl.vars.length [pre] (cp.names ++ cp.exclNames)
   return ({ cl with pre }, cp)
 
+/-- Check the numbered equation axioms of one function. After the single-number owise policy,
+only several explicit numbers can clash. Either strict comparison can change at a tied endpoint. -/
+def eqnPriorityGuard (own : List RawEqn) : Rd Unit := do
+  let numbered := (own.filter fun e => (overloadSyms? e.attrs).isNone).zipIdx.map
+    fun (e, i) => (e, i, (Spec.numOf e.attrs).equationPolicy)
+  for (e, i, n) in numbered do
+    if let .clash _ ow := n then
+      if let some (_, _, q) := numbered.find? fun (_, j, q) =>
+          i != j && (Spec.below n q == .unsure || Spec.below q n == .unsure) then
+        Rd.within (.attrs e.attrs) (fail .priorityConflict
+          s!"an equation of {e.fn} stating the numbers {n.cands.getD []} ({Spec.eqClashEntry ow}) beside another equation of that function with least number {q.least}: the readings order the equations differently")
+
 /-- The function `label`, from its clauses `cl`, equation by equation (`fnClauses`, or a list
 proved equal to it). -/
 def fnFrom (N : Names) (msrc : String) (fsrc : Option String) (eqs : List RawEqn)
     (cl : Rd (List (List (Clause × ClausePres)))) (label : String) (kywd : Option String)
     (args : List String) (res : String) (l : KoreAML.Loc) (total : Bool) : Rd (Fn × FnPres) := do
   let own := eqs.filter fun e => e.fn == label && !e.dom
+  eqnPriorityGuard own
   -- the clauses read from selector-domain axioms (`ReadingNote.projectionDomainAsClause`)
   let doms := eqs.filter fun e => e.fn == label && e.dom
   -- the `[owise]` equations, in text order
@@ -5017,7 +5034,7 @@ def fnFrom (N : Names) (msrc : String) (fsrc : Option String) (eqs : List RawEqn
     if explicitGuards || hasAttr e.attrs "owise" then
       if e.attrs.any (fun a => a.head.ident.name == "owise" && !(a.sorts.isEmpty && a.args.isEmpty)) then
         Rd.within (.attrs e.attrs) (fail .owisePriority "malformed owise attribute")
-      unless ((Spec.numOf e.attrs).equationPolicy matches .is _) do
+      if Spec.numOf e.attrs matches .unread _ then
         Rd.within (.attrs e.attrs) (fail .owisePriority "unresolved equation number")
     if nonExec e && (markedRank || explicitGuards || (!ows.isEmpty && 200 ≤ (eqnPrio e).2)) &&
         own.any (fun o => (eqnPrio o).2 != (eqnPrio e).2) then
