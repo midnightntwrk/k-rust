@@ -199,3 +199,68 @@ ref krun --temp-dir . --no-exc-wrap --color off -d "$backend" INPUT
 krust kcompile evidence-mint4-cases.k "${modules[@]}" -o krust-dir
 KRUST_READING_MODE=default krust krun --definition krust-dir --sort Pgm --expression "$program"
 ```
+
+## PROBE5 · Float bounds at thin formats
+
+K 7.1.337 (`4a46d12314`) compiled the same definition for LLVM and Haskell. krust 0.8.0 used the CLI build at `1b32ae4e3e` in default reading mode.
+`lo(P,E)` calls `minValueFloat(P,E)`, `hi(P,E)` calls `maxValueFloat(P,E)`, and `literal(F)` takes a Float from the input program.
+Each stdout label gives the program and exit code. Each stderr label identifies a run that emitted a diagnostic. Local paths use `<scratch-target>`. [Definition](evidence-float5-cases.k) · [LLVM stdout](evidence-float5-cases.llvm.out) · [LLVM stderr](evidence-float5-cases.llvm.err) · [Haskell stdout](evidence-float5-cases.haskell.out) · [Haskell stderr](evidence-float5-cases.haskell.err) · [krust stdout](evidence-float5-cases.krust.out) · [krust stderr](evidence-float5-cases.krust.err)
+
+The table gives minimum / maximum. The integer column gives LLVM's two `Float2Int` results, which krust also produced for the controls.
+For every returned bound the precision and exponent width matched the input. At p1x1 LLVM classified the minimum as positive, unequal to zero, infinite and non-NaN, and the maximum as equal to zero, nonpositive, noninfinite and non-NaN.
+Every other returned bound compared greater than zero and unequal to zero, with both `isInfinite` and `isNaN` false. The raw results, predicates and integers occur consecutively for each bound in the captures.
+
+| P,E | LLVM min / max | Haskell min / max | krust min / max | Float2Int min / max |
+|---|---|---|---|---|
+| 1,1 | [`Infinityp1x1`](evidence-float5-cases.llvm.out#L3) ([facts](evidence-float5-cases.llvm.out#L7), [int](evidence-float5-cases.llvm.err#L3)) / [`0.00e0p1x1`](evidence-float5-cases.llvm.out#L12) ([facts](evidence-float5-cases.llvm.out#L16), [int](evidence-float5-cases.llvm.out#L20)) | [missing](evidence-float5-cases.haskell.err#L7) / [missing](evidence-float5-cases.haskell.err#L39) | [two-zero refusal](evidence-float5-cases.krust.err#L2) / [unsupported](evidence-float5-cases.krust.err#L8) | abort / 0 |
+| 1,2 | [`0.10e1p1x2`](evidence-float5-cases.llvm.out#L24) ([facts](evidence-float5-cases.llvm.out#L28), [int](evidence-float5-cases.llvm.out#L32)) / [`0.20e1p1x2`](evidence-float5-cases.llvm.out#L36) ([facts](evidence-float5-cases.llvm.out#L40), [int](evidence-float5-cases.llvm.out#L44)) | [missing](evidence-float5-cases.haskell.err#L71) / [missing](evidence-float5-cases.haskell.err#L103) | [unsupported](evidence-float5-cases.krust.err#L14) / [unsupported](evidence-float5-cases.krust.err#L20) | 1 / 2 |
+| 2,1 | [`0.10e1p2x1`](evidence-float5-cases.llvm.out#L48) ([facts](evidence-float5-cases.llvm.out#L52), [int](evidence-float5-cases.llvm.out#L56)) / [`0.20e1p2x1`](evidence-float5-cases.llvm.out#L60) ([facts](evidence-float5-cases.llvm.out#L64), [int](evidence-float5-cases.llvm.out#L68)) | [missing](evidence-float5-cases.haskell.err#L135) / [missing](evidence-float5-cases.haskell.err#L167) | [unsupported](evidence-float5-cases.krust.err#L26) / [unsupported](evidence-float5-cases.krust.err#L32) | 1 / 2 |
+| 1,3 | [`0.25e0p1x3`](evidence-float5-cases.llvm.out#L72) ([facts](evidence-float5-cases.llvm.out#L76), [int](evidence-float5-cases.llvm.out#L80)) / [`0.80e1p1x3`](evidence-float5-cases.llvm.out#L84) ([facts](evidence-float5-cases.llvm.out#L88), [int](evidence-float5-cases.llvm.out#L92)) | [missing](evidence-float5-cases.haskell.err#L199) / [missing](evidence-float5-cases.haskell.err#L231) | [unsupported](evidence-float5-cases.krust.err#L38) / [unsupported](evidence-float5-cases.krust.err#L44) | 0 / 8 |
+| 3,1 | [`0.50e0p3x1`](evidence-float5-cases.llvm.out#L96) ([facts](evidence-float5-cases.llvm.out#L100), [int](evidence-float5-cases.llvm.out#L104)) / [`0.20e1p3x1`](evidence-float5-cases.llvm.out#L108) ([facts](evidence-float5-cases.llvm.out#L112), [int](evidence-float5-cases.llvm.out#L116)) | [missing](evidence-float5-cases.haskell.err#L263) / [missing](evidence-float5-cases.haskell.err#L295) | [unsupported](evidence-float5-cases.krust.err#L50) / [unsupported](evidence-float5-cases.krust.err#L56) | 0 / 2 |
+| 2,2 | [`0.50e0p2x2`](evidence-float5-cases.llvm.out#L120) ([facts](evidence-float5-cases.llvm.out#L124), [int](evidence-float5-cases.llvm.out#L128)) / [`0.30e1p2x2`](evidence-float5-cases.llvm.out#L132) ([facts](evidence-float5-cases.llvm.out#L136), [int](evidence-float5-cases.llvm.out#L140)) | [missing](evidence-float5-cases.haskell.err#L327) / [missing](evidence-float5-cases.haskell.err#L359) | [unsupported](evidence-float5-cases.krust.err#L62) / [unsupported](evidence-float5-cases.krust.err#L68) | 0 / 3 |
+| 24,8 | [`0.140129846e-44f`](evidence-float5-cases.llvm.out#L144) ([facts](evidence-float5-cases.llvm.out#L148), [int](evidence-float5-cases.llvm.out#L152)) / [`0.340282347e39f`](evidence-float5-cases.llvm.out#L156) ([facts](evidence-float5-cases.llvm.out#L160), [int](evidence-float5-cases.llvm.out#L164)) | [missing](evidence-float5-cases.haskell.err#L391) / [missing](evidence-float5-cases.haskell.err#L423) | [`1.40129846e-45p24x8`](evidence-float5-cases.krust.out#L16) ([facts](evidence-float5-cases.krust.out#L25), [int](evidence-float5-cases.krust.out#L39)) / [`3.40282347e+38p24x8`](evidence-float5-cases.krust.out#L45) ([facts](evidence-float5-cases.krust.out#L54), [int](evidence-float5-cases.krust.out#L70)) | 0 / (2²⁴−1)·2¹⁰⁴ |
+| 53,11 | [`0.49406564584124654e-323`](evidence-float5-cases.llvm.out#L168) ([facts](evidence-float5-cases.llvm.out#L172), [int](evidence-float5-cases.llvm.out#L176)) / [`0.17976931348623157e309`](evidence-float5-cases.llvm.out#L180) ([facts](evidence-float5-cases.llvm.out#L184), [int](evidence-float5-cases.llvm.out#L188)) | [missing](evidence-float5-cases.haskell.err#L455) / [missing](evidence-float5-cases.haskell.err#L487) | [`4.9406564584124654e-324p53x11`](evidence-float5-cases.krust.out#L80) ([facts](evidence-float5-cases.krust.out#L91), [int](evidence-float5-cases.krust.out#L105)) / [`1.7976931348623157e+308p53x11`](evidence-float5-cases.krust.out#L112) ([facts](evidence-float5-cases.krust.out#L123), [int](evidence-float5-cases.krust.out#L140)) | 0 / (2⁵³−1)·2⁹⁷¹ |
+
+Haskell's `kore-exec` reported missing hooks `FLOAT.minValue` and `FLOAT.maxValue` at all eight formats, including the controls. krun exited 1 on each.
+At p1x1 krust's minimum diagnostic says its finite values are the two zeros and names `float-min-value-off-domain`. The maximum diagnostic says krust computes only binary32 and binary64. The other five small formats hit the same implementation limit at both bounds.
+Only the controls produced krust values. In particular, the binary32 and binary64 minima now return the least subnormals measured in PROBE3 case 207.
+
+For the literal inputs, the six facts in order are `>Float` same-format zero, `==Float` that zero, `isInfinite`, `isNaN`, `precisionFloat` and `exponentBitsFloat`.
+Haskell accepted and printed each spelling. Each of the seven individual operations failed with a missing hook, including `FLOAT.precision` while evaluating `isInfinite`.
+Each linked Haskell stderr group starts with the combined call, followed by separate calls for `Float2Int` and the six facts in order.
+krust's input reader refused each literal because a format field was 1.
+
+| Literal | LLVM value | LLVM facts | LLVM Float2Int | Haskell | krust |
+|---|---|---|---|---|---|
+| `1.0p1x1` | [`0.10e1p1x1`](evidence-float5-cases.llvm.out#L192) | [true, false, true, false, 1, 1](evidence-float5-cases.llvm.out#L196) | [1](evidence-float5-cases.llvm.out#L200) | [`1.0p1x1`](evidence-float5-cases.haskell.out#L19), [missing hooks](evidence-float5-cases.haskell.err#L513) | [literal refused](evidence-float5-cases.krust.err#L74) |
+| `0.0p1x1` | [`0.00e0p1x1`](evidence-float5-cases.llvm.out#L204) | [false, true, false, false, 1, 1](evidence-float5-cases.llvm.out#L208) | [0](evidence-float5-cases.llvm.out#L212) | [`0.0p1x1`](evidence-float5-cases.haskell.out#L31), [missing hooks](evidence-float5-cases.haskell.err#L769) | [literal refused](evidence-float5-cases.krust.err#L76) |
+| `Infinityp1x1` | [`Infinityp1x1`](evidence-float5-cases.llvm.out#L216) | [true, false, true, false, 1, 1](evidence-float5-cases.llvm.out#L220) | [abort](evidence-float5-cases.llvm.err#L13) | [`Infinityp1x1`](evidence-float5-cases.haskell.out#L43), [missing hooks](evidence-float5-cases.haskell.err#L1025) | [literal refused](evidence-float5-cases.krust.err#L78) |
+| `NaNp1x1` | [`NaNp1x1`](evidence-float5-cases.llvm.out#L225) | [false, false, false, true, 1, 1](evidence-float5-cases.llvm.out#L229) | [abort](evidence-float5-cases.llvm.err#L23) | [`NaNp1x1`](evidence-float5-cases.haskell.out#L55), [missing hooks](evidence-float5-cases.haskell.err#L1281) | [literal refused](evidence-float5-cases.krust.err#L80) |
+
+**The p1x1 contradiction.** LLVM's minimum equals the infinity literal, exceeds its maximum and aborts when converted to an integer. Its maximum compares equal to zero and converts to 0. [Minimum comparisons](evidence-float5-cases.llvm.out#L232) · [Minimum conversion](evidence-float5-cases.llvm.err#L3) · [Maximum observations](evidence-float5-cases.llvm.out#L10)
+LLVM reads the literal `1.0p1x1` as a positive value strictly between that maximum and the infinity literal, and converts it to integer 1.
+Yet `isInfinite` returns true for this same value. Its defining rule in `domains.md` line 1673 compares the operand against the bounds, so the zero maximum explains that answer. [Literal observations](evidence-float5-cases.llvm.out#L190) · [Above maximum](evidence-float5-cases.llvm.out#L242) · [Unequal to infinity](evidence-float5-cases.llvm.out#L246) · [Below infinity](evidence-float5-cases.llvm.out#L250)
+Haskell's four printed tokens supply no numeric classification. krust's minimum refusal states the two-zero interpretation, but no successful thin bound or literal observation tests it. [Haskell](evidence-float5-cases.haskell.err#L513) · [krust](evidence-float5-cases.krust.err#L1)
+The format fields in these cases are positive. The bounds at p1x1 are left open by [t141](../../../../../../krs/semantics/kore/texts/t141-float-thin-formats/entry.toml). [t442](../../../../../../krs/semantics/kore/texts/t442-float-nonpositive-format-field/entry.toml) concerns zero or negative fields.
+
+**Reproduction.** From the repository root, set `target` to a fresh scratch directory and put the reference K binaries on `PATH`.
+Check `free -g` for at least 20 GiB available immediately before each kompile. Compile and run one reference job at a time.
+Use the program from each stdout label as `program`. Selector 0 returns the Float, 1 the six facts, and 2 the integer. Selectors 3–8 ask the six questions separately. Selector 9 compares with the computed maximum.
+
+```bash
+fixture=crates/k-rust/tests/fixtures/reference/hooks/evidence-float5-cases.k
+main=EVIDENCE-FLOAT5-CASES
+target='<scratch-target>'
+guard=(systemd-run --user --scope -q -p MemoryMax=16G -p MemorySwapMax=0)
+
+# Run once with backend=llvm and once with backend=haskell.
+free -g
+"${guard[@]}" kompile "$fixture" --backend "$backend" --main-module "$main" --syntax-module "$main-SYNTAX" -o "$target/$backend"
+printf '%s\n' "$program" > "$target/input"
+"${guard[@]}" krun --color off -d "$target/$backend" "$target/input"
+
+CARGO_TARGET_DIR="$target" RUSTC_WRAPPER= with-z3-static-5.3.3 cargo build -p k-rust --no-default-features --features cli --locked
+krust="$target/debug/krust"
+"$krust" kcompile "$fixture" --main-module "$main" --syntax-module "$main-SYNTAX" -o "$target/krust"
+KRUST_READING_MODE=default "$krust" krun --definition "$target/krust" --sort Pgm --expression "$program"
+```
