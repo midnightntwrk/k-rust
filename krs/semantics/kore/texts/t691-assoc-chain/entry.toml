@@ -1,0 +1,44 @@
+id = "t691-assoc-chain"
+kind = "text"
+family = "validity"
+subject = "The patterns \\left-assoc{}(foo(P1, ..., Pn)) and \\right-assoc{}(foo(P1, ..., Pn)) of a KORE text: what chain of binary applications each stands for, and whether the inner application, which has the arguments of no declared arity, meets the application condition on the number of arguments."
+
+[text]
+declaration = { source = "kore-syntax", locator = "haskell-backend/docs/kore-syntax.md:216-219 (K 7.1.337)", quote = 'The `left-assoc` (resp. `right-assoc`) construct allows a chain of applications of left associative (resp. right associative) binary symbols to be flattened. For example, `foo(foo(P1, P2), P3)` can be represented as `\left-assoc(foo(P1, P2, P3))`.' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = '''The text column is settled on the one example the text gives, and records where it is silent (no readings are named at a silent point).
+(1) Stated. For a left associative binary symbol foo, \left-assoc{}(foo(P1, P2, P3)) stands for the chain foo(foo(P1, P2), P3): the construct "allows a chain of applications ... to be flattened", and "can be represented as" says that the flat form and the chain denote one pattern. The resp. sentence says the same of \right-assoc and right associative binary symbols; the chain it stands for is not written in the text.
+(2) Not stated.
+  (a) The expansion of \right-assoc: no example is given, and the text does not say whether \right-assoc{}(foo(P1, P2, P3)) is foo(P1, foo(P2, P3)). Reading it as the mirror of the left example is the natural sense of "resp.", but the text does not write it.
+  (b) Other arities: with four or more arguments the chain is the nested one by the sense of "a chain", though the text gives only three; with two it would be the application itself; with one or none the text says nothing.
+  (c) A head that is not binary: the construct is stated for binary symbols, and the text does not say whether a head of another arity is invalid or is read as the application of its own arity.
+  (d) What makes a symbol "left associative": kore-syntax.md has no declaration of associativity (the attributes' meaning is implementation-defined, kore-syntax.md:228), so whether the construct requires an attribute of the symbol, and which, is not stated.
+  (e) Validity. Condition 1b of the application patterns (kore-syntax.md:327) says the number and the sort of the arguments agree with the declaration; read literally, the inner application foo(P1, P2, P3) of the example has three arguments for a binary symbol and fails it. Either the condition is read of the expansion (the chain), or the construct is an exception to it; the text states neither. No reading is named: no sentence carries either sense.
+  (f) The sort parameters: the construct has none (\left-assoc{}), and its sort is that of the inner application's result, which the text does not say.'''
+reason = '''(1) The one stated meaning is the sentence quoted with its example (kore-syntax.md:216-219), which is a statement about what a pattern can be represented as, so it states an equality of denotations for that example, for the left variant.
+(2) The grammar line (kore-syntax.md:212-213) takes an application pattern as the argument; the arity of the example is 3, and the validity condition on applications (kore-syntax.md:325-327) takes the arity from the declaration. The two cannot both be read of the same pattern unless the condition is read of the expansion or the construct is outside it; the text is silent on which, and no sentence in it, in the matching logic text or in the implicits' table (kore-implicits.md gives the sorts of the connectives only) speaks of it. So the point is recorded with no reading, the catalogue's form for a point the text leaves unstated.
+(3) The Applicative-Kore design note says the left-assoc and right-assoc attributes of that language carry "only syntactic meaning" (2019-04-23-Applicative-Kore.md:168). It is a design proposal for another language, which its own text sets apart from this KORE, so it is not read as a sentence of this text; it is mentioned only because it is the one place in the repository that says that the flattening is syntactic. This is the reviewer's to judge.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:212-213 (K 7.1.337)"
+quote = '''| "\left-assoc" "{" "}" "(" <application-pattern> ")" | "\right-assoc" "{" "}" "(" <application-pattern> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:216-219 (K 7.1.337)"
+quote = '''The `left-assoc` (resp. `right-assoc`) construct allows a chain of applications of left associative (resp. right associative) binary symbols to be flattened. For example, `foo(foo(P1, P2), P3)` can be represented as `\left-assoc(foo(P1, P2, P3))`.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:325-327 (K 7.1.337)"
+quote = "1. In any application pattern, a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. Some attributes express syntactic information, while others express semantic information. All semantic information contained in attributes should correspond to axioms declared explicitly. The hints indicate when the backend may use faster algorithms, more efficent data structures, and so on. The meaning of particular attributes is implementation-defined."
