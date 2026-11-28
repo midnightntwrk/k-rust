@@ -9399,17 +9399,21 @@ module KORE-NATIVE
   // zero literal by t290's decided written-sign throughout (fZeroLit, the writer), so 0.0pNxM is the
   // positive zero, sign false, and -0.0pNxM the negative one, sign true. At a NaN literal, which
   // NaN: its ticket (no registry row names the NaN literal's identity, float-nan-literal-identity).
-  // At a token (KDFLOAT8): kk:t144-float-comparisons's point, decided ends (registry parameter
-  // float-infinity-token-order): Infinity and +Infinity name the infinite value of the suffix's
-  // format above every other, -Infinity the one below every other (the reading's statement; t90
-  // (3) reads the token so, Infinity with its sign naming that value). signFloat retrieves a
-  // Float's sign bit, true where it is set (1532-1536), and the format is represented like an
-  // IEEE754 type (1481-1490), a value the representation states (kk:t140-float-ieee-references (1),
-  // (7)): there the sign bit is the value's sign, set below zero and clear above it, so it is clear
-  // at the value above every other and set at the value below every other. kore.k reads that bit
-  // from the token's written sign (fInf's Bool, fBody: "-" alone sets it), computing nothing of
-  // IEEE 754. Alternative: t144's rest, under which the token names some value of its format and
-  // the bit is stated by no sentence (t144-infinity-sign-rest-taken).
+  // At a token (KDFLOAT8; a8's ruling of 2026-11-28): two grounds together fix the bit.
+  // (a) The registry row float-infinity-token-order, t144's decided ends: Infinity and +Infinity
+  // name the value above every other Float value and -Infinity the value below every other, each an
+  // infinite value of the suffix's format (the reading's statement). (b) The format's representation:
+  // a value of the format is represented like an IEEE754 type (1481-1490), a value the
+  // representation states (kk:t140-float-ieee-references (1), (7)), and signFloat retrieves its sign
+  // bit, true where it is set (1532-1536). In that representation the value above every other is
+  // +infinity, whose sign bit is clear, and the value below every other is -infinity, whose sign bit
+  // is set. kore.k reads that bit from the token's written sign (fInf's Bool, fBody: "-" alone sets
+  // it), computing nothing of IEEE 754. t90 (3) alone does not carry it. A catalogue point, not
+  // decided here: t144 (6) finds that no sentence states that the token names an infinite value or
+  // that its sign puts -Infinity below and Infinity above, while t90 (3) reads Infinity with its sign
+  // as naming that value of the suffix's format; the rule rests on the row, which decides ends, and
+  // on the representation. Alternative: t144's rest, under which the token names some value of its
+  // format and the bit is stated by no sentence (t144-infinity-sign-rest-taken).
   rule fSign(fVal(F)) => hBool(signFloat(F))
   rule fSign(fNaN(_, _)) => hTicket(ticketFloatNaN())
   rule [t144-infinity-sign-ends]: fSign(fInf(Neg, _, _)) => hBool(Neg)
