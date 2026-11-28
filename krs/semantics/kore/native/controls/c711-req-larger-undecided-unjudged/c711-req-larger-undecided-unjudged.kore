@@ -1,0 +1,32 @@
+[]
+module C711-REQ-LARGER-UNDECIDED-UNJUDGED
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}(SortN{}) : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // plus is INT.add by its hook, at (N, N) : N
+  hooked-symbol Lblplus{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.add")]
+  // loop is a function symbol of no hook; its one equation below
+  symbol Lblloop{}(SortN{}) : SortB{} [function{}()]
+  // f is a function symbol of no hook and no equation
+  symbol Lblf{}(SortN{}) : SortB{} [function{}()]
+  // every go-term, b and c denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  // no element is two of a go-term, b and c
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  // e: loop(X) = loop(X +Int 1), as kompile writes it
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortN{}, R} (X0:SortN{}, X:SortN{}), \top{R} ())), \equals{SortB{}, R} (Lblloop{}(X0:SortN{}), \and{SortB{}} (Lblloop{}(Lblplus{}(X:SortN{}, \dv{SortN{}}("1"))), \top{SortB{}} ()))) []
+  // r1: go(X) => b (no priority attribute: 50)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(X:SortN{}), Lblb{}()) []
+  // r2: go(X) => c requires loop(X), of priority 60, as kompile writes it
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblloop{}(X:SortN{}), \dv{SortB{}}("true"))), Lblc{}()) [priority{}("60")]
+  // r3: go(X) => c requires f(X), of priority 60, as kompile writes it
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblf{}(X:SortN{}), \dv{SortB{}}("true"))), Lblc{}()) [priority{}("60")]
+endmodule []

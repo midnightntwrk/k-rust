@@ -201,3 +201,9 @@ t401-inj-inj-common-lower-ignored = ["conventions"]
 rhs-empty-axiom-alone = ["final"]
 lhs-top-matches-nothing = ["final"]
 t01-requires-ignored-taken = ["final"]
+# t01-requires-judged-eagerly is a probe, not a reading (KDREQ2, a8's ruling 2026-11-28): the
+# priority text and the written axioms try a rule of a larger number only after every rule of a
+# smaller number has failed (kk:t01-rule-applies [ruling] and reason (1), [ruling.kore]), and no
+# evidence makes judging its requires first a reading. It breaks numbers' "a rule applies only where
+# no rule of a smaller number at its sort applies", read as "is tried only there".
+t01-requires-judged-eagerly = ["numbers"]
