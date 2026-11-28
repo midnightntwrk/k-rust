@@ -868,15 +868,15 @@ fn deferred_operand_obligations(
 }
 
 /// Whether the keys (elements) a summary covers share one header and repeat none, so that every
-/// two of them are apart. Keys holding a hookless literal are apart only under
-/// kk:t440-hookless-token-dv's sentence (a), which the pairwise walk reads
-/// ([`elements_are_apart`]), so the summary does not decide them.
+/// two of them are apart. Keys holding a domain value whose separation rests on a reading
+/// (`head::ReadingPair`: a hookless literal, a Float zero token) are apart only under it,
+/// which the pairwise walk reads ([`elements_are_apart`]), so the summary does not decide them.
 fn keys_apart<I: crate::term::chunked::Item<Summary = crate::term::items::ItemSummary>>(
     summary: &crate::term::chunked::NodeSummary<I>,
 ) -> bool {
     summary.extra.keys_share_one_header()
         && !summary.collision
-        && !summary.extra.holds_hookless_key()
+        && !summary.extra.holds_reading_pair_key()
 }
 
 /// Fewest keys of one map or set for which [`KeyGroups`] computes skeletons: below it the keys
@@ -924,10 +924,10 @@ impl<'a, 't> KeyGroups<'a, 't> {
         let mut by_hash = FxHashMap::<u64, Vec<usize>>::default();
         let mut last_of_key = FxHashMap::<&Term, usize>::default();
         for (index, key) in keys.iter().enumerate() {
-            // Two keys of one skeleton that differ at a hookless literal are apart only under
-            // kk:t440-hookless-token-dv's sentence (a): such a key is decided pairwise
-            // ([`elements_are_apart`]), which reads the point.
-            if key.holds_hookless_literal() {
+            // Two keys of one skeleton that differ at a domain value whose separation rests on
+            // a reading (`head::ReadingPair`) are apart only under it: such a key is decided
+            // pairwise ([`elements_are_apart`]), which reads the point.
+            if key.holds_reading_pair_value() {
                 groups.loose.push(index);
                 continue;
             }
@@ -1094,6 +1094,18 @@ pub(crate) fn terms_apart_reading_free(
     right: &Term,
 ) -> Option<Apart> {
     left.apart_reading_free(right, &|left, right| {
+        injection_comparison(sorts, left, right)
+    })
+}
+
+/// [`terms_apart_reading_free`], and where it decides nothing, the route of the pair whose
+/// reading would separate the terms (`Term::apart_reading_free_or_pair`).
+pub(crate) fn terms_apart_reading_free_or_pair(
+    sorts: Option<&SortGraph>,
+    left: &Term,
+    right: &Term,
+) -> Result<Apart, Option<crate::term::head::ReadingPair>> {
+    left.apart_reading_free_or_pair(right, &|left, right| {
         injection_comparison(sorts, left, right)
     })
 }

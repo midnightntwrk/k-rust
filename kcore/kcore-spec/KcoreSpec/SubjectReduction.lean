@@ -771,10 +771,10 @@ theorem thinHooks_sorted_ftw {f : Sym} {g : List GroundTerm → Option GroundTer
   · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnHeld?_datum' p e) h) hev
   · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnHeld?_datum' p e) h) hev
   · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnHeld?_datum' p e) h) hev
-  · exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.tnQuot?_datum h) hev
+  · exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.divWithZero_datum (fun _ _ _ => KFloat.tnQuot?_datum) h) hev
   · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.remainderBy_datum (KFloat.tnHeld?_datum' p e) h) hev
   · exact tfl1_sorted (fun _ _ u _ _ hu h => by
-      unfold KFloat.neg? at h; split at h <;> cases h <;> exact KFloat.tnIsDatum_neg hu) hev
+      cases h; exact KFloat.tnIsDatum_neg hu) hev
   · exact tfl1_sorted (fun _ _ u _ _ hu h => by
       unfold KFloat.abs? at h; split at h <;> cases h <;> exact KFloat.tnIsDatum_abs hu) hev
   · exact tfl1_sorted (fun p e _ _ _ hu h => KFloat.roundToIntegralBy_datum (KFloat.tnHeld?_datum' p e) hu h) hev
@@ -827,10 +827,10 @@ theorem floatHook_sorted {f : Sym} {g : List GroundTerm → Option GroundTerm} {
            | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnHeld?_datum' p e) h) h
            | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnHeld?_datum' p e) h) h
            | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnHeld?_datum' p e) h) h
-           | exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.tnQuot?_datum h) h
+           | exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.divWithZero_datum (fun _ _ _ => KFloat.tnQuot?_datum) h) h
            | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.remainderBy_datum (KFloat.tnHeld?_datum' p e) h) h
            | exact tfl1_sorted (fun _ _ u _ _ hu h => by
-               unfold KFloat.neg? at h; split at h <;> cases h <;> exact KFloat.tnIsDatum_neg hu) h
+               cases h; exact KFloat.tnIsDatum_neg hu) h
            | exact tfl1_sorted (fun _ _ u _ _ hu h => by
                unfold KFloat.abs? at h; split at h <;> cases h <;> exact KFloat.tnIsDatum_abs hu) h
            | exact tfl1_sorted (fun p e _ _ _ hu h => KFloat.roundToIntegralBy_datum (KFloat.tnHeld?_datum' p e) hu h) h
@@ -923,7 +923,7 @@ theorem stringHook_sorted {f : Sym} {g : List GroundTerm → Option GroundTerm} 
     (hk : lookupSig hookSigs f = some k) (hws : c.sortsOf ws = some k.args)
     (hev : g ws = some v) : c.sortOf v = some k.result := by
   simp only [stringHooks, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hmem
-  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
   · rw [show lookupSig hookSigs stringConcat = some ⟨stringConcat, [Srt.string, Srt.string], Srt.string⟩ by decide] at hk
     cases hk
     dsimp only at hws hev ⊢
@@ -1122,6 +1122,7 @@ theorem stringHook_sorted {f : Sym} {g : List GroundTerm → Option GroundTerm} 
       | rw [show lookupSig hookSigs stringChr = some ⟨stringChr, [Srt.int], Srt.string⟩ by decide] at hk
       | rw [show lookupSig hookSigs int2String = some ⟨int2String, [Srt.int], Srt.string⟩ by decide] at hk
       | rw [show lookupSig hookSigs bool2String = some ⟨bool2String, [Srt.bool], Srt.string⟩ by decide] at hk
+      | rw [show lookupSig hookSigs base2String = some ⟨base2String, [Srt.int, Srt.int], Srt.string⟩ by decide] at hk
     cases hk
     dsimp only at hws hev ⊢
     split at hev

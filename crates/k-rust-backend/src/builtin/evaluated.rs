@@ -30,14 +30,7 @@ use crate::{
 /// (`every_hook_of_the_builtin_modules_agrees_with_the_dispatch`).
 const NOT_EVALUATED: &[&str] = &[
     "BYTES.bytes2hex",
-    "BYTES.getMInt",
-    "BYTES.lengthMInt",
     "BYTES.memset",
-    "BYTES.padLeftMInt",
-    "BYTES.padRightMInt",
-    "BYTES.replaceAtMInt",
-    "BYTES.substrMInt",
-    "BYTES.updateMInt",
     "FLOAT.acos",
     "FLOAT.asin",
     "FLOAT.atan",
@@ -83,6 +76,18 @@ const NOT_EVALUATED: &[&str] = &[
     "MINT.smin",
     "MINT.umax",
     "MINT.umin",
+    // A range map has no term of its own: `.RangeMap` is left as the range map it is, and the
+    // hooks that build a range map, a `Set` or a `List` from one have no evaluator yet
+    // (`rangemap`).
+    "RANGEMAP.difference",
+    "RANGEMAP.keys",
+    "RANGEMAP.keys_list",
+    "RANGEMAP.removeAll",
+    "RANGEMAP.removeRng",
+    "RANGEMAP.unit",
+    "RANGEMAP.updateAll",
+    "RANGEMAP.updateRng",
+    "RANGEMAP.values",
     "STRING.category",
     "STRING.directionality",
     "STRING.findChar",

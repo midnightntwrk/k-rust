@@ -1245,22 +1245,22 @@ mod tests {
         Backend::new(definition, "MAIN", BackendOptions::default()).unwrap()
     }
 
-    /// One step from `initial` to `done` of `base2string(255, 16)`: its letter digits' case is
-    /// open (`letter-case`), so the step reads a value k-rust picks and marks.
+    /// One step from `initial` to `done` of `Float2Int(2.5)`: the tie's rounding is open
+    /// (`float-rounding`), so the step reads a value k-rust picks and marks.
     fn marked_backend() -> Backend {
         let definition = r#"[]
             module MAIN
                 hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-                hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
                 sort SortState{} []
-                hooked-symbol Lblbase2string{}(SortInt{}, SortInt{}) : SortString{}
-                    [function{}(), hook{}("STRING.base2string")]
+                hooked-symbol LblFloat2Int{}(SortFloat{}) : SortInt{}
+                    [function{}(), hook{}("FLOAT.float2int")]
                 symbol initial{}() : SortState{} [constructor{}()]
-                symbol done{}(SortString{}) : SortState{} [constructor{}()]
+                symbol done{}(SortInt{}) : SortState{} [constructor{}()]
                 axiom{} \rewrites{SortState{}}(
                     \and{SortState{}}(initial{}(), \top{SortState{}}()),
-                    done{}(Lblbase2string{}(\dv{SortInt{}}("255"), \dv{SortInt{}}("16")))
-                ) [label{}("hex")]
+                    done{}(LblFloat2Int{}(\dv{SortFloat{}}("2.5")))
+                ) [label{}("tie")]
             endmodule []"#;
         Backend::new(definition, "MAIN", BackendOptions::default()).unwrap()
     }
@@ -1268,7 +1268,7 @@ mod tests {
     #[test]
     fn retaining_responses_keep_the_open_values_the_run_read() {
         let marks = json!([{
-            "hook": "STRING.base2string", "class": "letter-case", "row": "base2string-letter-case"
+            "hook": "FLOAT.float2int", "class": "float-rounding", "row": "float-rounding"
         }]);
         let mut backend = marked_backend();
         let request = json!({"id": "run", "operation": "execute", "pattern": "initial{}()"});

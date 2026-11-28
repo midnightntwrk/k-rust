@@ -1345,15 +1345,20 @@ fn literal_collection(
             Folded::Term(_) | Folded::Bottom(_) => return Ok(None),
         }
     }
-    // Pairwise different literals are pairwise apart, except hookless literals, which are apart
-    // only under kk:t440-hookless-token-dv's sentence (a) (and have an element under (b)).
-    if folded
+    // Pairwise different literals are pairwise apart, except a pair whose separation rests on a
+    // reading (`head::ReadingPair`: hookless literals, apart only under
+    // kk:t440-hookless-token-dv's sentence (a), and the two zero tokens of a Float format, apart
+    // only under `written-sign`), which is apart only where the work takes it.
+    let reading_keys: Vec<&Term> = folded
         .iter()
-        .filter(|key| key.holds_hookless_literal())
-        .nth(1)
-        .is_some()
-        && crate::hookless::decides().is_none()
-    {
+        .filter(|key| key.holds_reading_pair_value())
+        .collect();
+    if reading_keys.iter().enumerate().any(|(index, left)| {
+        reading_keys[index + 1..].iter().any(|right| {
+            crate::term::head::ReadingPair::of_domain_values(left, right)
+                .is_some_and(|pair| pair.separates().is_none())
+        })
+    }) {
         return Ok(None);
     }
     Ok(Some(DeferredDecision::Established))

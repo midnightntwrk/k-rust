@@ -20,8 +20,8 @@
   one NaN under one code whichever field is 1. Their data are read (FloatThin.lean `tnUnpack`) and every operation computes on them, by the
   formulas here over the data of that format (Hooks.lean `asDatum`, `thinHooks`).
 
-  **Operations.** An operation has a value here exactly where K's text (domains.md, FLOAT) states
-  one; elsewhere it gives none, and Γ states the interpretation's value (`silentTable`, Hooks.lean).
+  **Operations.** The fixed graph uses the FLOAT prose (domains.md) and the measured readings of
+  kk:t143-float-special-operands. At silent points Γ states the interpretation's value (`silentTable`, Hooks.lean).
   The text names IEEE 754 for the representation of a format's data (1481-1490) and for equality at
   NaN and the zeros (1636-1638); its general reference ("based on a generalization of the IEEE 754
   standard", 1464-1466) names no operation and is taken to state no value, and an `smt-hook`
@@ -29,15 +29,10 @@
   (kk:t140-float-ieee-references, settled as its reading `scoped`).
   Γ so states less than the IEEE 754 meaning the section probably intends (its heading, the "for
   example" of 1553, the "because" of 1636-1638): that omission is recorded, by name, in t140. So:
-  an arithmetic result has a value where the exact result is a nonzero datum of the format
-  (`held?`): the sentences of `+ - * /Float` (1556-1559) name the exact result and no rounding, so
-  an inexact result is not stated; positive zero at `0.0 -Float 0.0` (1553); `roundFloat`,
-  `Int2Float`, the three roundings to an integer and `%Float` likewise have a value where the value
-  the text describes is a nonzero datum of the format. The sign of a zero is stated at `0.0 -Float
-  0.0`, `--Float 0.0` (1553-1554) and `--Float -0.0`, the negation of `--Float 0.0` (negation undoes
-  itself), and nowhere else: a zero result of any other operation has no value here. No arithmetic
-  operation has a value at an infinity or NaN, nor a division at a zero divisor. The datum of a
-  value is found by Lean core's rounding (`normalize`, `div`, `ofScientific`, on the unpacked datum,
+  finite arithmetic computes an exact result where the format holds it. The measured readings of
+  kk:t143-float-special-operands also give the signs of zero sums and differences, division at a
+  signed zero divisor, floor at either infinity, and negation and absolute value at infinity and NaN.
+  The datum of a value is found by Lean core's rounding (`normalize`, `div`, `ofScientific`, on the unpacked datum,
   `unpack`, `pack`), kept where it is the value itself; the regions and the exact values are written
   here over Nat and Int. Comparisons (`cmpExact`) are by the exact values of two data of any formats.
 
@@ -210,42 +205,46 @@ def held? (s : Format) (a q : Int) : Option UnpackedFloat :=
 /-- `--Float` (domains.md 1552-1554): the datum of the other sign, of a finite datum, a zero
 ("`--Float 0.0` is negative zero"; and `--Float -0.0` is positive zero: unary negation undoes
 itself, so the negation of `--Float 0.0` is `0.0`) or an infinity (the infinities are the signed
-ends of the order, 1541, kk:t144-float-comparisons). `none` at NaN, of which the text says
-nothing. -/
-def neg? : UnpackedFloat → Option UnpackedFloat
-  | .notANumber => none
-  | u => some u.neg
+ends of the order, 1541, kk:t144-float-comparisons). At NaN the result is the format's NaN
+(kk:t143-float-special-operands, neg-nan). -/
+def neg? (u : UnpackedFloat) : Option UnpackedFloat := some u.neg
 
-/-- `absFloat` (domains.md 1578): the datum of the same magnitude and the positive sign, of a finite
-nonzero datum or an infinity. `none` at NaN and at both zeros: "the absolute value" of `-0.0` is
-`-0.0` read as "x where x ≥ 0" (`-0.0 >=Float 0.0`, 1638) and `0.0` read as "x without its
-sign", and the text gives no sign of a zero result here. -/
+/-- Absolute value at a finite nonzero datum, infinity, or NaN (float-abs-infinity, float-abs-nan).
+The sign at a zero operand remains open here. -/
 def abs? : UnpackedFloat → Option UnpackedFloat
-  | .notANumber => none
   | .zero _ => none
   | u => some u.abs
 
-/-- `+Float` (domains.md 1559: "Compute the sum `+Float` … of two floats") at two zero or finite
-data: their exact sum, where the format holds it (`held?`). `none` at an infinity or NaN and where
-`held?` gives none: a sum the format does not hold (the text names no rounding), a zero sum (the
-text gives it no sign). -/
-def sum? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat :=
+theorem unary_nan : neg? .notANumber = some .notANumber ∧ abs? .notANumber = some .notANumber :=
+  ⟨rfl, rfl⟩
+
+/-- Exact addition over the format's finite-result function. At an exact zero sum the
+float-zero-result-sign reading gives negative zero only for two negative zeros. -/
+def sumBy (nr : Int → Int → Option UnpackedFloat) (u v : UnpackedFloat) : Option UnpackedFloat :=
   match exact u, exact v with
   | some (a, qa), some (b, qb) =>
-    held? s (a * 2 ^ (qa - min qa qb).toNat + b * 2 ^ (qb - min qa qb).toNat) (min qa qb)
+    let q := min qa qb
+    let total := a * 2 ^ (qa - q).toNat + b * 2 ^ (qb - q).toNat
+    if total = 0 then
+      some (.zero (match u, v with
+        | .zero .negative, .zero .negative => .negative
+        | _, _ => .positive))
+    else nr total q
   | _, _ => none
 
-/-- `-Float` (domains.md 1559) at two zero or finite data: their exact difference, where the format
-holds it (`held?`); and positive zero at two positive zeros ("`0.0 -Float 0.0` is positive zero",
-1553), the one zero difference the text gives a sign. `none` elsewhere. -/
-def diff? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat :=
-  match u, v with
-  | .zero .positive, .zero .positive => some (.zero .positive)
-  | _, _ =>
-    match exact u, exact v with
-    | some (a, qa), some (b, qb) =>
-      held? s (a * 2 ^ (qa - min qa qb).toNat - b * 2 ^ (qb - min qa qb).toNat) (min qa qb)
-    | _, _ => none
+/-- Subtraction adds the negation of the second operand, including its zero sign. -/
+def diffBy (nr : Int → Int → Option UnpackedFloat) (u v : UnpackedFloat) : Option UnpackedFloat :=
+  sumBy nr u v.neg
+
+theorem negative_zero_results (held : Int → Int → Option UnpackedFloat) :
+    sumBy held (.zero .negative) (.zero .negative) = some (.zero .negative) ∧
+    diffBy held (.zero .negative) (.zero .positive) = some (.zero .negative) := ⟨rfl, rfl⟩
+
+/-- The exact sum in format `s`. -/
+def sum? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat := sumBy (held? s) u v
+
+/-- The exact difference in format `s`. -/
+def diff? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat := diffBy (held? s) u v
 
 /-- `*Float` (domains.md 1556) at two zero or finite data: their exact product, where the format
 holds it (`held?`). `none` elsewhere (a product the format does not hold; a zero factor among them:
@@ -277,13 +276,32 @@ def quotExact (u v r : UnpackedFloat) : Bool :=
   | some (a, qa), some (b, qb), some (c, qc) => cmpScaled (c * b) (qc + qb) a qa == .eq
   | _, _, _ => false
 
-/-- `/Float` (domains.md 1556: "Compute the … quotient `/Float` … of two floats") at two finite
+/-- The finite quotient used by `/Float` after `divWithZero` handles a zero divisor. At two finite
 nonzero data: their exact quotient, where the format holds it (`quotNearest?`, kept where it is the
 quotient itself, `quotExact`). `none` elsewhere: a quotient the format does not hold (the text names
 no rounding), an infinity or NaN, a zero divisor, a zero dividend (a zero quotient has no sign in
 the text). -/
 def quot? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat :=
   (quotNearest? s u v).filter (quotExact u v)
+
+/-- The float-zero-divisor reading precedes the finite quotient on both hook paths. -/
+def divWithZero (quot : UnpackedFloat → UnpackedFloat → Option UnpackedFloat)
+    (u v : UnpackedFloat) : Option UnpackedFloat :=
+  match v with
+  | .zero sy => some (match u with
+    | .finite sx _ _ _ | .infinity sx => .infinity (sx / sy)
+    | .zero _ | .notANumber => .notANumber)
+  | _ => quot u v
+
+theorem divWithZero_finite (quot) (sx sy : Sign) (m : Nat) (q : Int) (hm : 0 < m) :
+    divWithZero quot (.finite sx m q hm) (.zero sy) = some (.infinity (sx / sy)) := rfl
+
+theorem divWithZero_infinity (quot) (sx sy : Sign) :
+    divWithZero quot (.infinity sx) (.zero sy) = some (.infinity (sx / sy)) := rfl
+
+theorem divWithZero_nan (quot) (sx sy : Sign) :
+    divWithZero quot (.zero sx) (.zero sy) = some .notANumber ∧
+    divWithZero quot .notANumber (.zero sy) = some .notANumber := ⟨rfl, rfl⟩
 
 /-- `%Float` (domains.md 1557-1558: "computed based on rounding the quotient of the two floats to
 the nearest integer") at two finite nonzero data `x` and `y`: `x − y·n` for `n` the integer nearest
@@ -309,11 +327,11 @@ next lowest / next highest / next closest, in the direction of zero, floating-po
 an integer"). A finite datum `±m·2^q` with `q ≥ 0` is an integer and its own result. Otherwise the
 magnitude's integer part is `m / 2^(−q)`, raised by one when the direction points away from zero
 and a fraction is dropped; the result is the datum of that integer with the operand's sign, where it
-is not zero and the format holds it (`held?`). `none` elsewhere: an infinity or NaN (the sentence
-names no value), a zero (the sentence picks a value, and both zeros have the value 0: it gives no
+is not zero and the format holds it. Floor fixes both infinities (float-floor-infinity).
+`none` elsewhere: an infinity for ceil or trunc, NaN, a zero (the sentence picks a value, and both zeros have the value 0: it gives no
 sign), a zero result of a nonzero operand (no sign in the text), an integer the format does not
 hold. -/
-def roundToIntegral (s : Format) (d : Dir) : UnpackedFloat → Option UnpackedFloat
+def roundToIntegralBy (hd : Int → Int → Option UnpackedFloat) (d : Dir) : UnpackedFloat → Option UnpackedFloat
   | .zero _ => none
   | .finite sg m q h =>
     if 0 ≤ q then some (.finite sg m q h)
@@ -323,8 +341,15 @@ def roundToIntegral (s : Format) (d : Dir) : UnpackedFloat → Option UnpackedFl
         | .down, .negative => true
         | .up, .positive => true
         | _, _ => false
-      held? s (sg.apply (if up && m % 2 ^ k != 0 then m / 2 ^ k + 1 else m / 2 ^ k : Nat)) 0
-  | _ => none
+      hd (sg.apply (if up && m % 2 ^ k != 0 then m / 2 ^ k + 1 else m / 2 ^ k : Nat)) 0
+  | .infinity sg => if d = .down then some (.infinity sg) else none
+  | .notANumber => none
+
+theorem floor_infinity (held) (sg : Sign) :
+    roundToIntegralBy held .down (.infinity sg) = some (.infinity sg) := rfl
+
+/-- Integral rounding in format `s`. -/
+def roundToIntegral (s : Format) (d : Dir) : UnpackedFloat → Option UnpackedFloat := roundToIntegralBy (held? s) d
 
 /-- `roundFloat` (domains.md 1579-1582) to the format `s`: the datum of `s` with the operand's
 value, where `s` holds it (`held?`). `none` elsewhere: a value `s` does not hold (the text gives no

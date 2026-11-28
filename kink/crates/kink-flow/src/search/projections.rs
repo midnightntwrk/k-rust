@@ -736,7 +736,7 @@ impl Search<'_, '_> {
             let causes = entry_causes(
                 &call,
                 self.runner.end_reader(),
-                self.spec.result.slots(),
+                &self.slot_names(),
                 self.manifest.budget,
             );
             let opens = entry_opens(&call);
@@ -768,7 +768,7 @@ impl Search<'_, '_> {
             for mut entry in executed_entries(
                 &call,
                 self.runner.end_reader(),
-                self.spec.result.slots(),
+                &self.slot_names(),
                 self.manifest.budget,
                 None,
             ) {

@@ -90,9 +90,24 @@
 //!   with constructor-like arguments is excluded by its list. Since kink27 R3-CENSUS-RUNLEVEL it
 //!   does not read k-rust's classes either ([`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`]): a run that
 //!   reads one is excluded by its `implementationChosenValues` list
-//!   ([`Exclusion::ImplementationChosenValue`]), so the census reads only the
-//!   `String2Bytes`/`Bytes2String` pair and [`UNDOCUMENTED_EVALUATED_HOOKS`], the open hooks
-//!   k-rust evaluates with no run-level record of the value it chooses. Since rtb2 RTB2-1 it does
+//!   ([`Exclusion::ImplementationChosenValue`]), so the census reads only the open hooks k-rust
+//!   evaluates with no run-level record of the value it chooses: [`UNDOCUMENTED_EVALUATED_HOOKS`],
+//!   and until definition-exclusion v11 the `String2Bytes`/`Bytes2String` pair. Since v11 it does
+//!   not read the pair: the definition's text names no map between a byte and a character, but
+//!   KCore's open-point registry decides one (`kcore/open-points.toml`, row
+//!   `bytes-string-char-map`, `status = "decided"`, default `latin1`: each byte is the character
+//!   whose code point is its value, and each character of code point at most 255 is the byte of
+//!   its value), and k-rust evaluates exactly that map (k-rust-backend `builtin/bytes.rs`). Above
+//!   code point 255 the map names no byte sequence and k-rust gives `String2Bytes` no value: it
+//!   leaves the application unevaluated and lists it on the run's `unsupportedHooks`, which
+//!   excludes a run that meets it ([`Exclusion::UnsupportedHook`]). So a run that evaluates the
+//!   pair reads the decided value or none, and nothing k-rust picks; a kill through it holds under
+//!   the decided readings, as every verdict does (kink's `trust.md`, "The readings of K's open
+//!   points a verdict holds under"). k-rust takes the map as a fixed function, not as a reading
+//!   at a point, so no leaf records it: it is a standing premise of every verdict, as the Float
+//!   premises are. At v11 no hook is left that the census reads (every other open hook is a
+//!   k-rust class or a run-list hook, and [`UNDOCUMENTED_EVALUATED_HOOKS`] is empty); the census
+//!   stays fail-closed for a hook k-rust comes to evaluate that no text documents. Since rtb2 RTB2-1 it does
 //!   not read the `KRYPTO`, `HASH` and `SECP256K1` hooks k-rust evaluates
 //!   ([`K_RUST_CRYPTO_CONTRACT_HOOKS`]): k-rust's crypto contract (`docs/compatibility.md`,
 //!   "Cryptographic hooks") determines every digest, and the ECDSA and BN128 values on their
@@ -255,7 +270,7 @@ use crate::execution::{AdaptedExecution, AdaptedLeaf, HaltClass, RunFacts};
 /// names it (kink-campaign `identity`), and every store keys on that identity: the campaign
 /// manifest's `kink` member, kink-flow's result key and its tier-1 context (packet CACHE-ID). Bump
 /// it whenever this module changes what it excludes. Its history is in git.
-pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion/v10";
+pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion/v11";
 
 /// The hooks for which k-rust 8f8ad57c5 says it may compute a value the definition leaves open,
 /// the hooks for which its classifier `chosen_value` (`k-rust-backend/src/builtin.rs`;
@@ -323,9 +338,9 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 ];
 
 /// The hooks whose value k-rust's prelude text (`k-rust/builtin/domains.md` at 501f18b9) leaves
-/// to the backend, the implementation or the environment, beyond k-rust's own list: kink-side
-/// additions to decision 1's census (`BYTES.string2bytes` since re-pin R0b, finding E-11; the
-/// rest from re-pin R0c's sweep of domains.md, R0b review 1 major 2). Each is given with the
+/// to the backend, the implementation or the environment, beyond k-rust's own list and what
+/// KCore's open-point registry decides: kink-side additions to decision 1's census (from re-pin
+/// R0c's sweep of domains.md, R0b review 1 major 2). Each is given with the
 /// domains.md lines and a phrase of them that says so; the kink-native test
 /// `domains_md_leaves_these_hook_values_open` checks every phrase against the file and pins the
 /// file's digest, so a re-pin sweeps it again. The line numbers are those of the pinned K
@@ -334,9 +349,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// (re-pin R1-PINS) and GAP AM-12 had moved every line after 1394 by two and every line after
 /// 1398 by three, and none of the three changes moved the set of open hooks.
 ///
-/// - The pair `String2Bytes`/`Bytes2String` names no encoding (domains.md names one only for
-///   `encodeBytes`/`decodeBytes`, which take it as an argument, line 2012); k-rust reads each
-///   byte as the code point of the same number, "its chosen reading" (`bytes.rs:64-73`).
 /// - `Float2String`'s string is "determined by the backend"; with a format it is what
 ///   `mpfr_printf` gives.
 /// - `RangeMap`'s `choice` is "arbitrarily chosen", and its `keys_list` and `values` state no
@@ -351,6 +363,16 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// re-pin L-1; k-rust's classifier names both since KINK-17/2, so they are on
 /// [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`] (each hook is on one list).
 ///
+/// Not on the list since definition-exclusion v11, though domains.md names no map for it
+/// (2089-2095, "You can convert between a `Bytes` and a `String`"): the pair
+/// `String2Bytes`/`Bytes2String` (both were here, `BYTES.string2bytes` since re-pin R0b, finding
+/// E-11). KCore's registry decides its map (row
+/// `bytes-string-char-map`, default `latin1`: each byte the character of its value, each
+/// character of code point at most 255 the byte of its value), k-rust evaluates exactly that map,
+/// and above 255, where the map names no byte sequence, k-rust gives `String2Bytes` no value and
+/// lists the application on the run's `unsupportedHooks`. So no value of the pair is one k-rust
+/// picks, and a run is judged by its own lists (see the module documentation).
+///
 /// Not added, because domains.md fixes the value: `encodeBytes`/`decodeBytes` (a named
 /// encoding), the logging hooks (`IO.log`, `IO.logString`, `IO.traceTerm`, which return `.K`),
 /// `#sort` and `getsymbol` (read off the term), `Float2Int`, `replace` with a negative count and
@@ -359,16 +381,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// where a Float value is left open, k-rust's classes name it and a run marks it, as at the `rest`
 /// rows of `kk:t143-float-special-operands` since floatrows, so no census entry is needed).
 pub const DOMAINS_OPEN_HOOKS: &[(&str, &str, &str)] = &[
-    (
-        "BYTES.string2bytes",
-        "2089-2095",
-        "You can convert between a `Bytes` and a `String`",
-    ),
-    (
-        "BYTES.bytes2string",
-        "2089-2095",
-        "You can convert between a `Bytes` and a `String`",
-    ),
     (
         "STRING.float2string",
         "1801-1804",
@@ -785,8 +797,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "FLOAT.min",
     "FLOAT.max",
     "FLOAT.sign",
-    "BYTES.string2bytes",
-    "BYTES.bytes2string",
     "STRING.float2string",
     "STRING.floatFormat",
     "STRING.category",
@@ -858,8 +868,9 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// on it is a branch the definition has; a comparison that sorts or heads alone decide reads no
 /// value of it. So no value of one can steer a compared run without the run's list naming it,
 /// and a census entry only duplicated that list. The census keeps the hooks k-rust evaluates
-/// without a record: the `String2Bytes`/`Bytes2String` pair and the hooks no builtin file and no
-/// k-rust contract documents ([`UNDOCUMENTED_EVALUATED_HOOKS`], empty since rtb2 RTB2-1).
+/// without a record: the hooks no builtin file and no k-rust contract documents
+/// ([`UNDOCUMENTED_EVALUATED_HOOKS`], empty since rtb2 RTB2-1), and until definition-exclusion
+/// v11 the `String2Bytes`/`Bytes2String` pair, whose map KCore's registry decides since.
 ///
 /// The premise is k-rust's contract, `docs/compatibility.md` line 117 ("Backend scope", the
 /// console paragraph), which the kink-native test
@@ -1018,6 +1029,43 @@ impl Exclusion {
             Self::UnsupportedHook => "unsupported-hook",
             Self::PassedStop => "passed-stop",
         }
+    }
+}
+
+/// How a run stands toward the values its definition leaves open (kink `trust.md`, "What a
+/// determinacy kill trusts"; [`DefinitionExclusions::determinacy`]).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Determinacy {
+    /// Not read: the run timed out, failed, or has an exclusion besides an open value, so it is
+    /// no evidence of whether the definition reaches one. The value of a run nothing judged.
+    #[default]
+    Unread,
+    /// The run read no value the definition leaves open: no entry on its
+    /// `implementationChosenValues` list and no open-point leaf, and nothing else excludes it.
+    Decided,
+    /// The run reached a value the definition leaves open, and nothing else excludes it.
+    Open,
+}
+
+/// [`Determinacy`] from a run's exclusions `exclusions` ([`DefinitionExclusions::exclusions_of`]),
+/// its initial state's `state_exclusion`, and whether a leaf of it stopped at an open point
+/// (`open`).
+#[must_use]
+pub fn determinacy_of(
+    exclusions: &[Exclusion],
+    state_exclusion: Option<Exclusion>,
+    open: bool,
+) -> Determinacy {
+    let other = exclusions
+        .iter()
+        .chain(&state_exclusion)
+        .any(|exclusion| *exclusion != Exclusion::ImplementationChosenValue);
+    if other {
+        Determinacy::Unread
+    } else if open || !exclusions.is_empty() || state_exclusion.is_some() {
+        Determinacy::Open
+    } else {
+        Determinacy::Decided
     }
 }
 
@@ -1697,31 +1745,97 @@ impl DefinitionExclusions {
         stack_stops: usize,
         leaves: &[AdaptedLeaf],
     ) -> Option<Exclusion> {
+        self.exclusions_of(facts, stack_stops, leaves)
+            .first()
+            .copied()
+    }
+
+    /// Every exclusion of a run on this definition, or of a part of one, in
+    /// [`Self::exclusion_of`]'s order, whose first element it is: the one list both read, so the
+    /// first exclusion and the set of them cannot part. The definition's own is the only one
+    /// read when present, since a run on an excluded definition is no run of the definition the
+    /// list could describe.
+    #[must_use]
+    pub fn exclusions_of(
+        &self,
+        facts: &RunFacts,
+        stack_stops: usize,
+        leaves: &[AdaptedLeaf],
+    ) -> Vec<Exclusion> {
         if let Some(exclusion) = self.definition_exclusion() {
-            return Some(exclusion);
+            return vec![exclusion];
         }
+        let mut exclusions = Vec::new();
         if stack_stops > 0 {
-            return Some(Exclusion::StackStop);
+            exclusions.push(Exclusion::StackStop);
         }
         if self.contradiction_on_leaves(leaves) || !facts.contradicted_claims.is_empty() {
-            return Some(Exclusion::ContradictedClaim);
+            exclusions.push(Exclusion::ContradictedClaim);
         }
         if !facts.implementation_chosen_values.is_empty() {
-            return Some(Exclusion::ImplementationChosenValue);
+            exclusions.push(Exclusion::ImplementationChosenValue);
         }
         if self.short_circuit_excludes(facts) {
-            return Some(Exclusion::ShortCircuitReading);
+            exclusions.push(Exclusion::ShortCircuitReading);
         }
         if leaves.iter().any(allowance_refusal) || !facts.allowance_refusals.is_empty() {
-            return Some(Exclusion::AllowanceRefusal);
+            exclusions.push(Exclusion::AllowanceRefusal);
         }
         if !facts.unsupported_hooks.is_empty() {
-            return Some(Exclusion::UnsupportedHook);
+            exclusions.push(Exclusion::UnsupportedHook);
         }
         if !facts.passed_stops.is_empty() {
-            return Some(Exclusion::PassedStop);
+            exclusions.push(Exclusion::PassedStop);
         }
-        None
+        exclusions
+    }
+
+    /// How `execution`, a run on this definition whose initial state's exclusion is
+    /// `state_exclusion` ([`Self::state_exclusion`]), stands toward the values the definition
+    /// leaves open ([`Determinacy`]): [`Determinacy::Open`] where the run is ground and its only
+    /// obstacles to judgement are reads of such values (an entry of its `implementationChosenValues` list, an
+    /// open-point leaf, `crate::bridge::open_point_leaf`, which is also the shape of a leaf whose
+    /// path took a reading that is not decided, `crate::execution::AdaptedLeaf::of`), at least
+    /// one of them; [`Determinacy::Decided`] where it has no obstacle of either kind; and
+    /// [`Determinacy::Unread`] where it has another exclusion (every exclusion of
+    /// [`Self::exclusions_of`] but the open value, the state's included) or timed out.
+    ///
+    /// Every other exclusion puts the run outside k-rust's determinism promise (a stack stop, a
+    /// load's, an allowance refusal, the clock) or makes it no run of a consistent theory or of
+    /// the system its stop states (a contradicted claim, a short-circuit reading, an unsupported
+    /// hook, a passed stop), so a run with one says nothing about what every model computes, an
+    /// open read included. A bound of polls or of work is a function of the request, so it
+    /// leaves a run inside the promise; whether the run is complete is the caller's to read from
+    /// its sides.
+    #[must_use]
+    pub fn determinacy(
+        &self,
+        execution: &AdaptedExecution,
+        state_exclusion: Option<Exclusion>,
+    ) -> Determinacy {
+        if execution.timed_out() {
+            return Determinacy::Unread;
+        }
+        let exclusions = self.exclusions_of(
+            execution.facts(),
+            execution.stack_stops(),
+            execution.leaves(),
+        );
+        let open = execution
+            .leaves()
+            .iter()
+            .any(crate::bridge::open_point_leaf);
+        match determinacy_of(&exclusions, state_exclusion, open) {
+            // A read on a run with free variables can be on a path whose condition no instance
+            // meets (a leaf's feasibility kink may leave undecided), so only a ground run, on a
+            // definition with no rule that introduces a variable, shows the read reached.
+            Determinacy::Open
+                if !(execution.facts().ground && self.existential_rules.is_empty()) =>
+            {
+                Determinacy::Unread
+            }
+            determinacy => determinacy,
+        }
     }
 
     /// Whether a leaf of `execution` contradicts a trusted claim by decision 2's leaf rule

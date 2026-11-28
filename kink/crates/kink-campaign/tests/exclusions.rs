@@ -436,7 +436,13 @@ mod kink_tier {
     /// the census until GK-1), but this state no longer reaches it. GAP A1: `String2Bytes` is one
     /// byte per code point (k-rust `docs/amendments.md` AM-1), so k-rust marks no value of it and
     /// the run's lists are empty again; the initial-state check, whose census still holds the hook,
-    /// refuses the baseline as before K1 (`implementation-chosen-hook`).
+    /// refuses the baseline as before K1 (`implementation-chosen-hook`). definition-exclusion v11:
+    /// KCore's registry decides that map (row `bytes-string-char-map`, default `latin1`) and k-rust
+    /// evaluates exactly it, so the pair left the census and the initial-state check: the state's
+    /// normalization reads `String2Bytes("a")` as the one byte 97, a determined value, and the
+    /// baseline is admitted. The check's positive controls (`#read`, `Float2String`, which take no
+    /// value in an execute request) are kink-native `run_facts.rs`'s
+    /// `every_k_rust_class_is_judged_per_run`.
     ///
     /// Re-pin for k-rust's collection-member-order (`58cf0652cf`): a listing of two keys is no
     /// longer a class an execution marks (a strict run, as kink's are, stops at the open point
@@ -509,25 +515,20 @@ mod kink_tier {
                 )
                 .unwrap_or_else(|failure| panic!("{id}: {failure}"));
             }
-            // An initial state that applies `String2Bytes` is refused by the initial-state check,
-            // whose census holds the hook: since GAP A1 its run lists no mark.
+            // An initial state that applies `String2Bytes` is admitted: the hook reads the decided
+            // latin1 map, so the state's value is determined and its run lists nothing.
             let encoded = parse_pattern(
                 r#"Lblval{}(LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes{}(LblString2Bytes'LParUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'String{}(\dv{SortString{}}("a"))))"#,
             )
             .unwrap();
             let validator = a1_validator("refusals");
             let tests = [test("t", encoded)];
-            let failure = run_campaign(
+            run_campaign(
                 &campaign(&validator, "REFUSALS", &tests),
                 &no_mutant(validator.baseline()),
                 ScheduleMode::Full,
             )
-            .expect_err("an initial state applying String2Bytes is refused");
-            assert_eq!(failure.kind(), CampaignFailureKind::BaselineOracleFailed);
-            assert!(
-                failure.to_string().contains("implementation-chosen-hook"),
-                "{failure}"
-            );
+            .unwrap_or_else(|failure| panic!("an initial state applying String2Bytes: {failure}"));
         });
     }
 
@@ -586,6 +587,111 @@ mod kink_tier {
                 );
                 assert_clean(&run, mutant, "go");
             }
+        });
+    }
+
+    /// definition-exclusion v11: the `String2Bytes`/`Bytes2String` pair is off decision 1's
+    /// census. KCore's registry decides the map between a byte and a character (row
+    /// `bytes-string-char-map`, default `latin1`: each byte is the character whose code point is
+    /// its value, each character of code point at most 255 the byte of its value), and k-rust
+    /// evaluates exactly that map, so a kill through a value of the pair rests on the decided map
+    /// and on nothing k-rust picks. `a1/latin1.k`'s `enc` and `dec`, with the rule's `1` respelled
+    /// to `0`, are killed by `enc(232)` ("é", the byte 0xe9, against "è", 0xe8) and `dec(232)`
+    /// (the byte 0xe9, "é", against 0xe8, "è"), in both schedules, by clean runs. Before, the
+    /// census refused every baseline of the definition (`implementation-chosen-hook`).
+    ///
+    /// Above 255 the map names no byte sequence, and k-rust gives `String2Bytes` no value there:
+    /// it leaves the application unevaluated. `enc` with its `1` respelled to `2` reads "Ā" on
+    /// `enc(254)`, where the baseline reads "ÿ" (`done(255)`); the mutant's end holds the
+    /// unevaluated application, which denotes some Bytes the definition does not name, and its run
+    /// lists it on `unsupportedHooks`, so the test is `Failed(UnsupportedHook)` and the mutant
+    /// `Unknown`, never a kill, in both schedules. A baseline that reads it (`enc(255)`) is refused
+    /// (`BaselineOracleFailed`, `unsupported-hook`) before any mutant runs.
+    #[test]
+    #[ignore = "kink"]
+    fn a_kill_through_the_latin1_map_stands() {
+        on_a_big_stack(|| {
+            let validator = a1_validator("latin1");
+            for (rule, program) in [("LATIN1.enc", "Lblenc"), ("LATIN1.dec", "Lbldec")] {
+                let generation = one_to_zero(validator.baseline(), rule);
+                let tests = [test("t", support::app(program, vec![support::int(232)]))];
+                for schedule in [ScheduleMode::Full, ScheduleMode::FirstKill] {
+                    let run = run_campaign(
+                        &campaign(&validator, "LATIN1", &tests),
+                        &generation,
+                        schedule,
+                    )
+                    .unwrap_or_else(|failure| panic!("{rule} {schedule:?}: {failure}"));
+                    let [mutant] = run.mutants.as_slice() else {
+                        panic!("one mutant")
+                    };
+                    assert_eq!(
+                        mutant.report.status,
+                        MutantStatus::Killed,
+                        "{rule} {schedule:?}"
+                    );
+                    assert_eq!(
+                        mutant.report.killing_test_ids,
+                        vec!["t".to_owned()],
+                        "{rule} {schedule:?}"
+                    );
+                    assert_clean(&run, mutant, "t");
+                }
+            }
+            let generation = respell(validator.baseline(), "LATIN1.enc", "1", "2", "Int");
+            let tests = [test(
+                "wide",
+                support::app("Lblenc", vec![support::int(254)]),
+            )];
+            for schedule in [ScheduleMode::Full, ScheduleMode::FirstKill] {
+                let run = run_campaign(
+                    &campaign(&validator, "LATIN1", &tests),
+                    &generation,
+                    schedule,
+                )
+                .unwrap_or_else(|failure| panic!("wide {schedule:?}: {failure}"));
+                let [mutant] = run.mutants.as_slice() else {
+                    panic!("one mutant")
+                };
+                assert_eq!(
+                    mutant.report.status,
+                    MutantStatus::Unknown,
+                    "wide {schedule:?}"
+                );
+                assert_eq!(
+                    mutant
+                        .plan
+                        .tests
+                        .iter()
+                        .map(|t| t.run.clone())
+                        .collect::<Vec<_>>(),
+                    [TestRun::Failed(ExecutionFailureKind::UnsupportedHook)],
+                    "wide {schedule:?}"
+                );
+                assert!(
+                    mutant.report.killing_test_ids.is_empty(),
+                    "wide {schedule:?}"
+                );
+            }
+            let tests = [test(
+                "wide",
+                support::app("Lblenc", vec![support::int(255)]),
+            )];
+            let failure = run_campaign(
+                &campaign(&validator, "LATIN1", &tests),
+                &no_mutant(validator.baseline()),
+                ScheduleMode::Full,
+            )
+            .expect_err("a baseline reading String2Bytes above 255");
+            assert_eq!(
+                failure.kind(),
+                CampaignFailureKind::BaselineOracleFailed,
+                "{failure}"
+            );
+            assert!(
+                failure.to_string().contains("unsupported-hook"),
+                "{failure}"
+            );
         });
     }
 

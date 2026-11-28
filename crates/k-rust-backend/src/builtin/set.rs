@@ -67,12 +67,12 @@ pub(super) fn evaluate(
                 ))
             });
         }
-        // A repeated element holding a hookless literal is `\bottom` only where the literal
-        // denotes at most one element (kk:t440-hookless-token-dv, sentence (b)).
+        // A repeated element is `\bottom` only where it denotes at most one element
+        // (`Term::at_most_one_element_read`: a hookless literal's sentence (b) of
+        // kk:t440-hookless-token-dv, a constructor's `one-value` of kk:t400).
         if repeat
             .repeated_set_element()
-            .is_some_and(Term::holds_hookless_literal)
-            && crate::hookless::decides().is_none()
+            .is_some_and(|element| !element.at_most_one_element_read())
         {
             return Ok(BuiltinResult::NotApplicable);
         }
@@ -207,6 +207,16 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
         return Ok(BuiltinResult::NotApplicable);
     }
     if united.summary().collision {
+        // The least element both hold, adjacent in the union, is shared only where it denotes
+        // at most one element (`Term::at_most_one_element_read`).
+        if united
+            .iter()
+            .zip(united.iter().skip(1))
+            .find(|(left, right)| left == right)
+            .is_some_and(|(shared, _)| !shared.at_most_one_element_read())
+        {
+            return Ok(BuiltinResult::NotApplicable);
+        }
         // At a sort where the overlap's value is the open point hook-at-declared-sort
         // (`SetSortKind`), the concatenation is the set holding the shared element twice, the
         // open term. Under the reading `hook-carries` the hook is the library's operation at
@@ -340,12 +350,14 @@ fn absent(
         compared_with_an_element();
         values_differ(sorts, element, existing)
     };
-    // A constructor-like element holding a hookless literal may differ from a constructor-like
-    // element of the set only there, where the two are apart only under
-    // kk:t440-hookless-token-dv's sentence (a): it is compared with every element.
+    // A constructor-like element holding a domain value whose separation rests on a reading
+    // (`head::ReadingPair`: a hookless literal, a Float zero token) may differ from a
+    // constructor-like element of the set only there, where the two are apart only under it: it
+    // is compared with every element.
     rest.is_none()
         && if element.attributes().constructor_like
-            && !(element.holds_hookless_literal() && elements.summary().extra.holds_hookless_key())
+            && !(element.holds_reading_pair_value()
+                && elements.summary().extra.holds_reading_pair_key())
         {
             elements.symbolic_keyed().all(differs)
         } else {
@@ -388,12 +400,23 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     let Some(into) = result.set(Some(definition)) else {
         return Ok(None);
     };
+    // An element both hold is removed, every element of it, only where it denotes at most one
+    // element (`Term::at_most_one_element_read`); a hookless literal's sentence (b) is asked
+    // above, so this asks a constructor's `one-value` only, at the first removed element that
+    // needs it.
+    let mut unread = false;
+    let mut removed = |element: &Term| {
+        unread = unread || !element.at_most_one_element_read();
+    };
     let kept = if right_elements.len() < left_elements.len() {
         right_elements
             .iter()
             .fold(left_elements.clone(), |kept, element| {
                 match kept.search(element) {
-                    Ok(index) => kept.remove_at(index).0,
+                    Ok(index) => {
+                        removed(element);
+                        kept.remove_at(index).0
+                    }
                     Err(_) => kept,
                 }
             })
@@ -401,11 +424,20 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
         Items::from_vec(
             left_elements
                 .iter()
-                .filter(|element| right_elements.search(element).is_err())
+                .filter(|element| {
+                    let found = right_elements.search(element).is_ok();
+                    if found {
+                        removed(element);
+                    }
+                    !found
+                })
                 .cloned()
                 .collect(),
         )
     };
+    if unread {
+        return Ok(None);
+    }
     Ok(into.build_from(kept, &definition.element_sort, None))
 }
 
@@ -1322,17 +1354,18 @@ mod tests {
             .unwrap()
     }
 
-    /// A constructor application `name(argument)` of sort `KItem` on an `Int`.
+    /// A constructor application `name(argument)` of sort `KItem` on an `Int`: an ordinary
+    /// constructor, its one value stated (form F1) as a kompiled text states it.
     fn applied(name: &str, argument: Term) -> Term {
-        Term::application(
-            Arc::new(crate::term::Symbol::constructor(
-                name,
-                vec![Sort::simple("SortInt")],
-                Sort::simple("SortKItem"),
-            )),
-            Vec::new(),
-            vec![argument],
-        )
+        let mut symbol = crate::term::Symbol::constructor(
+            name,
+            vec![Sort::simple("SortInt")],
+            Sort::simple("SortKItem"),
+        );
+        symbol.attributes = symbol.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, BTreeSet::new()),
+        );
+        Term::application(Arc::new(symbol), Vec::new(), vec![argument])
     }
 
     /// The constructor-like element `n` of the pool the union tests draw from: domain values

@@ -578,3 +578,28 @@ For an accepted row, `verdict` is unconditional exactly when `undischarged` is e
 The census summary counts only accepted rows.
 At main `197a758884`, the 110 accepted rows give **0 unconditional / 110 conditional**.
 All 110 still require the full domains and fallback schemas at their own pair. Individual certified literal graphs, singleton denotations and distinctions cover parts of the domains schema.
+
+## Amendment 2026-11-28 — registry rest at total library applications
+
+For C2 and C14, `TieCheck.quantifiedRestGraphs k c R` gives the own, sorted application equations at the registry points selected by `R`.
+For every admitted hook interpretation of a total Float2Int declaration, the result at either infinity or NaN is the interpretation's integer (`floatToInt_rest_graph`).
+The selector reads the declaration's hook, carrier sorts and total or functional attribute.
+Finite arguments stay in the original domain schema.
+
+At the empty needle, `count-empty-needle` and `search-at-length` leave one Boolean choice per interpretation.
+On a string of length n, counting gives n or n + 1 according as the endpoint is excluded or included.
+Replacing all occurrences inserts the replacement before every character and also at the end exactly when the endpoint is included.
+The same choice gives the two searches at the endpoint, reverse search beyond it, replacement beyond n occurrences, and first replacement on the empty haystack.
+Implemented declarations use their library arguments and lift the answer to their declared result sort.
+`registry_fixed_graph` gives each selected own application its chosen value in every model of the registry graph schemas.
+
+`fallbackSchema_split` and `domainsSchema_rest_split` partition the original schema occurrences by their application and argument witnesses.
+A guarded function fallback keeps its clause-failure condition, including at an uncovered application under `function-application-without-equation`.
+For each hook interpretation and AML interpretation, `schemas_of_quantifiedRestGraphs` transfers the remaining own schemas and the registry equations to the full own schemas when the evaluated answers agree at those occurrences.
+`ownC_of_registryGraphSchemas` uses this transfer at an accepted sound tie and retains the existing discharge for hookless token literals.
+That agreement is an obligation on the evaluator. On this base, for example, find at the empty needle and the length gives n even for an interpretation selecting exclusion of the endpoint.
+
+## Amendment 2026-11-28 — C8 part 3(d) certification step citation
+
+The C8 part 3(d) amendment about the `kore-native-documents` gate cites the `premises.ts (bun)` step of `krs/semantics/kore/native/check-documents.sh`.
+That step runs `bun native/tools/premises.ts`.

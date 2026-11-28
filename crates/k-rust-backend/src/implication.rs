@@ -981,6 +981,7 @@ impl ImplicationError {
             reason @ (UndecidedReason::SharedVariables(_)
             | UndecidedReason::OpenSorts(..)
             | UndecidedReason::HooklessLiteral
+            | UndecidedReason::ReadingPair(_)
             | UndecidedReason::UnstatedFact(_)) => Self::UndecidedMatch(reason),
         }
     }

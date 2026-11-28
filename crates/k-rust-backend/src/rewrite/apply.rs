@@ -1134,6 +1134,21 @@ fn apply_rule_phases(
             },
         )));
     }
+    // One that uses a variable bound to a term holding a constructor whose at most one value
+    // only kk:t400-ctor-functional's `one-value` gives more than once reads both copies as one
+    // element too: under `at-least-one` the copies may name different elements, and the result
+    // built would hold states no step reaches. Read here, where the step rests on it, so that a
+    // strict run stops naming the point before the general check below withholds.
+    if let Some(symbol) = repeated_constructor_resting_on_one_value(context.rule, &substitution)
+        && !symbol.attributes.constructor_one_value_read()
+    {
+        return Err(PhaseExit::Attempt(RuleAttempt::Indeterminate(
+            IndeterminateReason::OpenPoint {
+                rule_id: context.rule.attributes.unique_id.clone(),
+                point: crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+            },
+        )));
+    }
     // A variable bound to a pattern denotes one element of it: an instance that uses it twice,
     // or in a predicate, is the instance with the pattern written in its place only where the
     // pattern denotes at most one element (`matching::instance_missing_one_value`). Where that
@@ -1210,6 +1225,23 @@ pub(crate) fn reads_hookless_literal(rule: &RewriteRule, substitution: &Substitu
             substitution
                 .get(variable)
                 .is_some_and(Term::holds_hookless_literal)
+        })
+}
+
+/// The first constructor whose at most one value rests on kk:t400-ctor-functional's `one-value`
+/// (`Term::constructor_resting_on_one_value`) in the binding of a variable the rule uses more
+/// than once outside its left side (`hookless::repeated_variables`).
+fn repeated_constructor_resting_on_one_value<'a>(
+    rule: &RewriteRule,
+    substitution: &'a Substitution,
+) -> Option<&'a Arc<crate::term::Symbol>> {
+    rule.computed_attributes
+        .hookless_repeated
+        .iter()
+        .find_map(|variable| {
+            substitution
+                .get(variable)
+                .and_then(Term::constructor_resting_on_one_value)
         })
 }
 
@@ -1354,7 +1386,8 @@ fn dispatch_match(
                 UndecidedReason::SharedVariables(_)
                 | UndecidedReason::Subsorting(_)
                 | UndecidedReason::OpenSorts(..)
-                | UndecidedReason::HooklessLiteral => IndeterminateReason::Match {
+                | UndecidedReason::HooklessLiteral
+                | UndecidedReason::ReadingPair(_) => IndeterminateReason::Match {
                     rule_id,
                     substitution: Substitution::new(),
                     remainder: vec![(context.rule.lhs.clone(), context.pattern.term.clone())],

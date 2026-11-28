@@ -210,6 +210,7 @@ library symbols with fixed numbers (BuiltinNames.lean). -/
 @[match_pattern, reducible] def stringRfindChar : Sym := 271
 @[match_pattern, reducible] def string2Bool : Sym := 273
 @[match_pattern, reducible] def string2Int : Sym := 277
+@[match_pattern, reducible] def base2String : Sym := 279
 @[match_pattern, reducible] def string2Base : Sym := 280
 @[match_pattern, reducible] def stringReplaceAll : Sym := 281
 @[match_pattern, reducible] def stringReplace : Sym := 282
@@ -624,7 +625,8 @@ def hookSigs : List CtorSig :=
    ⟨stringCountAll, [Srt.string, Srt.string], Srt.int⟩,
    ⟨stringReplaceAll, [Srt.string, Srt.string, Srt.string], Srt.string⟩] ++
   ([stringEq, stringNe, stringLt, stringLe, stringGt, stringGe].map fun f => ⟨f, [Srt.string, Srt.string], Srt.bool⟩) ++
-  [⟨stringChr, [Srt.int], Srt.string⟩, ⟨int2String, [Srt.int], Srt.string⟩, ⟨bool2String, [Srt.bool], Srt.string⟩] ++
+  [⟨stringChr, [Srt.int], Srt.string⟩, ⟨int2String, [Srt.int], Srt.string⟩, ⟨bool2String, [Srt.bool], Srt.string⟩,
+   ⟨base2String, [Srt.int, Srt.int], Srt.string⟩] ++
   [⟨bytes2Int, [Srt.bytes, Srt.endianness, Srt.signedness], Srt.int⟩,
    ⟨bytesUpdate, [Srt.bytes, Srt.int, Srt.int], Srt.bytes⟩, ⟨bytesGet, [Srt.bytes, Srt.int], Srt.int⟩,
    ⟨bytesSubstr, [Srt.bytes, Srt.int, Srt.int], Srt.bytes⟩, ⟨bytesReplaceAt, [Srt.bytes, Srt.int, Srt.bytes], Srt.bytes⟩,
@@ -656,7 +658,8 @@ def floatResBool : List Sym := [floatLe, floatLt, floatGe, floatGt, floatEq, flo
 def floatResInt : List Sym := [floatPrecision, floatExponentBits]
 
 /-- STRING's and BYTES' interpreted symbols that are partial: `hook` gives no value off valid indices or digits,
-at a negative count or length, at a byte outside 0–255, at an integer that is no code point. There STRING's, `memsetBytes` and `Int2Bytes` have the interpretation's value (silent points, `silentTable`), and BYTES' others have none.
+at an invalid radix, at a negative count or length, at a byte outside 0–255, at an integer that is no code point.
+At the points in `silentTable` the interpretation supplies the result. The integer/string conversions have no silent points.
 `substrString` and `Int2Bytes`, declared `total` by the library's text, are among them
 (findings/KN-4-string-bytes.md §1.4, §3), and so are `countAllOccurrences` and `replaceAll`, declared
 `total` and without a `hook` value at the empty needle. `Bytes2Int` is not: `hook` gives it no value only at an Endianness
@@ -664,7 +667,7 @@ or Signedness value that is no constructor of BYTES (a silent point: the interpr
 those sorts have only BYTES' constructors (`enumShapesOK`). -/
 def stringPartial : List Sym :=
   [stringOrd, stringSubstr, stringFind, stringRfind, stringFindChar, stringRfindChar, string2Bool, string2Int,
-   string2Base, stringReplace, stringChr, stringCountAll, stringReplaceAll]
+   base2String, string2Base, stringReplace, stringChr, stringCountAll, stringReplaceAll]
 def bytesPartial : List Sym :=
   [bytesUpdate, bytesGet, bytesSubstr, bytesReplaceAt, bytesMemset, bytesPadRight, bytesPadLeft, int2Bytes]
 
@@ -678,7 +681,7 @@ the truncating remainder of the power), `bitRangeInt` and
 `_Map_` and `_Set_` (undefined where the two collections share a key or a member), `Map:lookup` (undefined off the keys),
 `List:get` and `List:range` (the interpretation's off the list), and FLOAT's (the interpretation's on two formats, off the region the text states, or at a format without a model
 that `thinAt` does not name; those FLOAT declares `total` are listed too, so no check counts on
-their totality: the six of `totalSilentKeys` have silent points, and `isNaN`, `precisionFloat` and `exponentBitsFloat` have a
+their totality: the five in `totalSilentKeys` have silent points, and `--Float`, `isNaN`, `precisionFloat` and `exponentBitsFloat` have a
 value at every Float literal and none at a value of sort Float that is no literal, a constructor,
 injection or token of that sort, which only `floatShapeOK` excludes), and STRING's and BYTES' partial ones
 (`stringPartial`, `bytesPartial`), and RANGEMAP's seven that the text does not declare `total`: the
@@ -795,6 +798,7 @@ def regHookNames : List (Sym × String) :=
    (stringFindChar, "STRING.findChar"),
    (stringRfindChar, "STRING.rfindChar"),
    (string2Int, "STRING.string2int"),
+   (base2String, "STRING.base2string"),
    (string2Base, "STRING.string2base"),
    (stringReplace, "STRING.replace"),
    (stringReplaceFirst, "STRING.replaceFirst"),

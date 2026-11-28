@@ -6,11 +6,12 @@ use k_rust_backend::evaluation::{EvaluationMode, with_evaluation};
 use k_rust_backend::{
     definition::BackendDefinition,
     matching::*,
+    open_point::{ReadingMode, ReadingScope},
     simplify::SimplificationOptions,
     substitution::Substitution,
     term::{
         CollectionSymbols, FunctionType, HeadRole, ListDefinition, MapDefinition, Name, Sort,
-        SortNode, Symbol, SymbolAttributes, SymbolType, Term, Variable,
+        SortNode, StatedSymbolFacts, Symbol, SymbolAttributes, SymbolType, Term, Variable,
     },
 };
 use k_rust_kore::kore::parser::parse_definition;
@@ -54,8 +55,19 @@ fn domain_value(sort: Sort, value: &str) -> Term {
     Term::raw_domain_value(sort, value)
 }
 
+/// An ordinary constructor, its one value stated as a kompiled text states it (form F1), so no
+/// match over it rests on kk:t400-ctor-functional's reading.
 fn constructor() -> Arc<Symbol> {
-    Arc::new(Symbol::constructor("con1", vec![sort()], sort()))
+    let mut symbol = Symbol::constructor("con1", vec![sort()], sort());
+    let one_way = symbol.attributes.stated_facts().one_way();
+    symbol.attributes = symbol
+        .attributes
+        .with_stated_facts(StatedSymbolFacts::new(
+            true,
+            one_way,
+            std::collections::BTreeSet::new(),
+        ));
+    Arc::new(symbol)
 }
 
 fn function() -> Arc<Symbol> {
@@ -979,6 +991,7 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
         ),
     );
 
+    let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
         MatchResult::Success(Substitution::from([(
@@ -986,10 +999,28 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
             Term::injection(Sort::simple("SortSub"), Sort::simple("SortTop"), value,),
         )]))
     );
+    assert_eq!(scope.readings(), [function_overload_equal()]);
 }
 
+/// The reading the lift of an application of the function `lower` to the constructor `upper`
+/// overloading it rests on: `upper(inj(V)) = inj(lower(V))` is the overload equation at
+/// covered arguments, which `distinct` denies (kk:t330-ovl-fun-ctor, its decided default
+/// `overload-equal`). A default-mode scope, as a run's, takes and records it; outside every
+/// scope the lift withholds, the definition's load recording no reading of that row.
+fn function_overload_equal() -> k_rust_backend::open_point::ParameterReading {
+    k_rust_backend::open_point::ParameterReading {
+        parameter: "constructor-overloading-function",
+        reading: "overload-equal",
+    }
+}
+
+/// `upper(X)` on a rule's left side against `inj(value)`: `upper` is a constructor overloading
+/// the function `lower`, and whether `upper(X)` is `inj(value)` for some `X` turns on whether
+/// `lower` takes some element of `Sub` to `value`, which nothing in the text states
+/// (kk:t332-ovl-fun-lhs-int, decided `rest`). So no reading refutes the pair: the match is left
+/// indeterminate, outside every scope as in one.
 #[test]
-fn rejects_a_rigid_domain_value_outside_an_overload_family() {
+fn leaves_an_overloading_constructor_pattern_against_a_rigid_domain_value_open() {
     let definition = overload_definition();
     let pattern = Term::application(
         definition.symbols()["upper"].clone(),
@@ -1004,7 +1035,7 @@ fn rejects_a_rigid_domain_value_outside_an_overload_family() {
 
     assert!(matches!(
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
-        MatchResult::Failed(FailReason::DifferentSymbols(..))
+        MatchResult::Indeterminate { .. }
     ));
 }
 
@@ -1036,8 +1067,6 @@ fn lowers_a_normalized_ground_overload_for_sort_membership() {
 
 #[test]
 fn refutes_sort_membership_when_a_ground_overload_cannot_lower() {
-    // As in `anywhere_heads_are_rigid_only_for_rewrite_matching`.
-    let _run = crate::support::default_run_taking_functional_axiom();
     let definition = ground_overload_definition();
     let pattern = internal_term(
         &definition,
@@ -1048,9 +1077,33 @@ fn refutes_sort_membership_when_a_ground_overload_cannot_lower() {
         "inj{SortExps{}, SortKItem{}}(exps{}(fun{}(), inj{SortVals{}, SortExps{}}(dotVals{}())))",
     );
 
+    // That `exps(fun(), .Vals)` is no `KResult` is its distinctness at arguments no lesser
+    // production covers, overload-equal of overload-uncovered-arguments (kk:t407, a family
+    // closed under meets): a default-mode scope, as a run's, refutes and records it; outside
+    // every scope the pair is withheld.
+    let scope = ReadingScope::enter(ReadingMode::Default);
     assert!(matches!(
         match_terms_in_definition(MatchMode::Evaluate, &definition, &pattern, &subject),
         MatchResult::Failed(FailReason::DifferentSorts(..))
+    ));
+    // As in `anywhere_heads_are_rigid_only_for_rewrite_matching`, the refutation also uses the
+    // rigid normal forms of an anywhere head, which rest on `functional{}()` alone, so the
+    // default scope records kk:t397's `functional-axiom` beside it; outside every scope both
+    // withhold.
+    assert_eq!(
+        scope.readings(),
+        [
+            crate::support::FUNCTIONAL_AXIOM,
+            k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }
+        ]
+    );
+    drop(scope);
+    assert!(matches!(
+        match_terms_in_definition(MatchMode::Evaluate, &definition, &pattern, &subject),
+        MatchResult::Indeterminate { .. }
     ));
 }
 
@@ -1133,10 +1186,12 @@ fn lifts_a_direct_overload_in_the_pattern_orientation() {
         )],
     );
 
+    let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
         MatchResult::Success(Substitution::from([(variable, value)]))
     );
+    assert_eq!(scope.readings(), [function_overload_equal()]);
 }
 
 #[test]
@@ -2716,6 +2771,8 @@ fn algebraic_argument_definition(attributes: &str, axiom: &str) -> BackendDefini
             hooked-sort SortResult{} [hook{}("BOX.Box"), hasDomainValues{}()]
             symbol a{}() : SortE{} [constructor{}(), functional{}()]
             symbol b{}() : SortE{} [constructor{}(), functional{}()]
+            axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, a{}())) []
+            axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, b{}())) []
             symbol g{}(SortE{}, SortE{}) : SortE{} [functional{}()]
             symbol f{}(SortE{}) : SortResult{} [function{}()]
             axiom{R} \equals{SortE{}, R}(

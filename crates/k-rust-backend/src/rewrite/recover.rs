@@ -841,14 +841,14 @@ pub(super) fn recover_symbolic_map_key_matches(
             };
             // Pairing constructor-like pattern keys with the subject's variable keys alone reads
             // the subject's constructor-like keys as different values from them, which keys
-            // holding hookless literals are only under kk:t440-hookless-token-dv's sentence (a):
-            // such a pair is not recovered here.
+            // holding a domain value whose separation rests on a reading (`head::ReadingPair`)
+            // are only under it: such a pair is not recovered here.
             if pattern_definition != subject_definition
                 || pattern_entries.is_empty()
-                || (subject_entries.summary().extra.holds_hookless_key()
+                || (subject_entries.summary().extra.holds_reading_pair_key()
                     && pattern_entries
                         .iter()
-                        .any(|(key, _)| key.holds_hookless_literal()))
+                        .any(|(key, _)| key.holds_reading_pair_value()))
                 || !pattern_entries.iter().all(|(key, _)| {
                     key.attributes().constructor_like
                         || (!key.attributes().variables.is_empty()
@@ -1652,6 +1652,8 @@ mod tests {
                 sort SortC{} []
                 symbol c{}(SortKey{}) : SortC{} [constructor{}()]
                 symbol o{}(SortOdd{}) : SortC{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, c{}(K0:SortKey{}))) []
+                axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, o{}(K0:SortOdd{}))) []
             endmodule []"#,
         )
         .expect("the definition parses");
@@ -1708,12 +1710,14 @@ mod tests {
         let sort = Sort::simple("SortS");
         let element = Term::variable(Variable::new("X", sort));
         let set = Term::variable(Variable::set("Y", sort));
+        // An ordinary constructor, its one value stated (form F1) as a kompiled text states it.
+        let mut pair_symbol = Symbol::constructor("pair", vec![sort, sort], sort);
+        pair_symbol.attributes = pair_symbol.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, BTreeSet::new()),
+        );
+        let pair_symbol = Arc::new(pair_symbol);
         let pair = |left: Term, right: Term| {
-            Term::application(
-                Arc::new(Symbol::constructor("pair", vec![sort, sort], sort)),
-                Vec::new(),
-                vec![left, right],
-            )
+            Term::application(Arc::clone(&pair_symbol), Vec::new(), vec![left, right])
         };
 
         assert!(is_functional_pattern(&element));

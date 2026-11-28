@@ -125,6 +125,15 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         | "functional_axiom_alone: false,"
                         | "discharge_rests_on_functional_axiom: false,"
                         | "rigidity_reading: false,"
+                        // `SymbolAttributes::functional_constructor`, added later. Its unset
+                        // line is left out; the pins T1, T2, T7 and T15, whose definition
+                        // (`symbolic_remainder_definition`) declares its constructors
+                        // `functional{}()`, were re-taken with it set, their results unchanged.
+                        | "functional_constructor: false,"
+                        // `TermAttributes`' `reading_float`, added later: whether a term holds
+                        // a Float domain value whose identity rests on a reading (a zero token or
+                        // an above-range literal); these pins' definitions have no Float value.
+                        | "reading_float: false,"
                 )
         })
         .collect::<Vec<_>>()
@@ -657,10 +666,19 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
         (None, vec![])
     );
     let functional = crate::support::FUNCTIONAL_AXIOM;
+    // The repeated cell is at most one element only under kk:t400-ctor-functional's `one-value`
+    // (the fixture writes no one-value sentence of the cell), which the `hook-carries` step reads
+    // where it reports the set `\bottom`: every assignment gives it its default too.
+    let one_value = k_rust_backend::open_point::ParameterReading {
+        parameter: "constructor-term-value-count",
+        reading: "one-value",
+    };
     let assigned = || {
         Assignment::empty()
             .with(functional.parameter, functional.reading)
             .expect("a reading of kk:t397-functional-attribute-alone")
+            .with(one_value.parameter, one_value.reading)
+            .expect("a reading of kk:t400-ctor-functional")
     };
     assert_eq!(
         stopped(ReadingMode::explore(assigned())),
@@ -740,6 +758,7 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
             None,
             vec![],
             vec![
+                one_value,
                 functional,
                 k_rust_backend::open_point::ParameterReading {
                     parameter: point.parameter,
@@ -765,10 +784,27 @@ fn ground_non_result_overload_heats_without_a_remainder_branch() {
         constraints: Vec::new(),
     };
 
+    // That `exps(fun(), .Vals)` is no `KResult` is its distinctness at arguments no lesser
+    // production covers (overload-uncovered-arguments, a family closed under meets), which a
+    // run takes: the step runs in a default-mode scope, as a run's step does
+    // (`rewrite_step` opens none of its own).
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
     let RewriteResult::Finished(applied) = result else {
         panic!("the ground heating condition must be decided: {result:?}");
     };
+    assert!(
+        scope
+            .readings()
+            .contains(&k_rust_backend::open_point::ParameterReading {
+                parameter: "overload-uncovered-arguments",
+                reading: "overload-equal",
+            }),
+        "{:?}",
+        scope.readings()
+    );
     assert_eq!(applied.unique_id, "heat-non-result");
     assert_eq!(
         applied.pattern.term,
@@ -1374,10 +1410,22 @@ fn concrete_instantiation_coverage_is_checked_after_requires() {
         (r"\equals{SortS{},SortS{}}(id{}(), value{}())", false),
         (r"\equals{SortS{},SortS{}}(E:SortS{}, id{}())", true),
     ] {
-        let source = include_str!("../fixtures/rewrite-coverage.kore").replace(
-            r"state{}(box{}(E:SortS{})), \top{SortS{}}()",
-            &format!("state{{}}(ordinaryFunction{{}}(E:SortS{{}})), {requires}"),
-        );
+        // The constructors' one-value sentences (form F1), written as a kompiled text writes
+        // them: the binding of `E` to `id()` reads it as one element, which is not what this
+        // test is about.
+        let source = include_str!("../fixtures/rewrite-coverage.kore")
+            .replace(
+                r"state{}(box{}(E:SortS{})), \top{SortS{}}()",
+                &format!("state{{}}(ordinaryFunction{{}}(E:SortS{{}})), {requires}"),
+            )
+            .replace(
+                "endmodule []",
+                r"  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, id{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, value{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, state{}(K0:SortS{}))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, heated{}(K0:SortS{}))) []
+endmodule []",
+            );
         let definition =
             BackendDefinition::internalize(&parse_definition(&source).unwrap(), "REWRITE-COVERAGE")
                 .unwrap();
@@ -1938,6 +1986,11 @@ fn kequal_rewrite_definition(lhs: &str) -> BackendDefinition {
                 symbol state{}(SortBool{}) : SortState{} [constructor{}()]
                 symbol stateWithContext{}(SortBool{}, SortValue{}) : SortState{} [constructor{}()]
                 symbol done{}() : SortState{} [constructor{}()]
+                axiom{R} \exists{R}(Val:SortValue{}, \equals{SortValue{}, R}(Val:SortValue{}, chosen{}())) []
+                axiom{R} \exists{R}(Val:SortValue{}, \equals{SortValue{}, R}(Val:SortValue{}, rejected{}())) []
+                axiom{R} \exists{R}(Val:SortState{}, \equals{SortState{}, R}(Val:SortState{}, state{}(K0:SortBool{}))) []
+                axiom{R} \exists{R}(Val:SortState{}, \equals{SortState{}, R}(Val:SortState{}, stateWithContext{}(K0:SortBool{}, K1:SortValue{}))) []
+                axiom{R} \exists{R}(Val:SortState{}, \equals{SortState{}, R}(Val:SortState{}, done{}())) []
                 axiom{} \rewrites{SortState{}}(
                     \and{SortState{}}(
                         $LHS,
@@ -4225,7 +4278,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "2331704a96428a63f45685000914a3118188f621b92d37d3b1bc13d3c554b5fb",
+        "6254dadcf3d5b812ad459260f260d868740ce5d2b1017ee9aafbf36e40d5b69f",
     );
 }
 
@@ -4266,7 +4319,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "70dd57e27e2bb9447dbb54de337f145d6beb340ff0b2135a9d150e61e28306bb",
+        "967b9d90a56af538870a5f3ed716b093ad3d0b4c94db0a657e44aaeeb9de8df4",
     );
 }
 
@@ -4323,7 +4376,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "25fa7c5b60e489644cd1cd02cd47684371441fb250ba09073f9142b89419b6ee",
+        "64807aa1c129cfb0c9948429ea1794596215110d10da003681dc92a6c447413b",
     );
 }
 
@@ -4384,7 +4437,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "25f99b4ce5893dc59f80a6c700eb5c04b3157ea7a29c5bd465b2436d62dc1fb5",
+        "ef787f9c85c83a52831f2238011fde9d152c5f28158ba34fb4fe794d3ca014a4",
     );
 }
 
@@ -7702,6 +7755,9 @@ fn equation_requires_budget_definition(size: SizeEquations) -> BackendDefinition
             symbol size{}(SortStack{}) : SortInt{} [function{}(), total{}()]
             symbol prepare{}(SortStack{}) : SortC{} [function{}()]
             symbol stackState{}(SortStack{}) : SortC{} [constructor{}(), functional{}(), injective{}()]
+            axiom{R} \exists{R}(Val:SortStack{}, \equals{SortStack{}, R}(Val:SortStack{}, nil{}())) []
+            axiom{R} \exists{R}(Val:SortStack{}, \equals{SortStack{}, R}(Val:SortStack{}, cons{}(K0:SortInt{}, K1:SortStack{}))) []
+            axiom{R} \exists{R}(Val:SortC{}, \equals{SortC{}, R}(Val:SortC{}, stackState{}(K0:SortStack{}))) []
             SIZE_EQUATIONS
             axiom{R} \implies{R}(
                 \and{R}(

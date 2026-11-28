@@ -208,7 +208,7 @@ use kink_native::bridge::{
 use kink_native::consistency::{CompiledEquations, MutantFailure, UnjoinedEquations};
 use kink_native::coverage::{RuleAuthors, TestCoverage};
 use kink_native::data::{DataEnds, DataFacts, FreezerReadings, Freezers, data_ends};
-use kink_native::exclusion::{DefinitionExclusions, Exclusion};
+use kink_native::exclusion::{DefinitionExclusions, Determinacy, Exclusion};
 use kink_native::execution::{
     AdaptedExecution, AdaptedMark, DefinitionTables, ExecutionAdapter, ExecutionAdapterFailure,
     ExecutionBudget, HaltClass, MarkedExecution, RequestProbe, ResultModality, ResultRun,
@@ -515,6 +515,12 @@ pub struct RunNotes {
     /// there is the run without the bound (k-rust: a bound at least a run's count changes
     /// nothing in it). Decides nothing here.
     pub poll_bound: bool,
+    /// How the run stands toward the values its definition leaves open (kink-native
+    /// [`DefinitionExclusions::determinacy`]), read for every run whose bridge succeeded and
+    /// [`Determinacy::Unread`] for every other. Read only by the determinacy slot, which a pair
+    /// has only under [`RunOptions::determinacy`] ([`determinacy_outcome`]); not encoded in the
+    /// campaign report.
+    pub determinacy: Determinacy,
     /// On a mutant's run under an observation declaration: what its request found as far as it
     /// went ([`Outcome`]), the end slots, ends and channels a judgement that reads less than the
     /// run's own slots decides on. Its extent and, where the request went on past the run's first
@@ -654,6 +660,12 @@ pub struct RunOptions {
     /// ([`Observe`], [`crate::observation`]); [`Observe::NONE`] by default, under which every
     /// run, key and verdict is the one before observations existed.
     pub observe: Observe,
+    /// Whether every pair has a determinacy slot after its other slots ([`determinacy_outcome`];
+    /// kink `trust.md`, "What a determinacy kill trusts"): it distinguishes where the baseline's
+    /// complete run reads no value the definition leaves open and the mutant's run reaches one,
+    /// its only obstacle. `false` by default, under which every run, slot, key and verdict is the
+    /// one before the option existed.
+    pub determinacy: bool,
 }
 
 impl Default for RunOptions {
@@ -667,6 +679,7 @@ impl Default for RunOptions {
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: Stop::NONE,
             observe: Observe::NONE,
+            determinacy: false,
         }
     }
 }
@@ -685,7 +698,8 @@ impl RunOptions {
     /// `baseline_max_work` and `baseline_max_polls` each only when it is set, so the value of every option set without it, a
     /// kink-corpus index entry's included, is the value it had before the option existed, and
     /// absence means exactly `None`; `stop` likewise only with a stop ([`Stop::value`]), and
-    /// `observe` only with an observation declaration ([`Observe::value`]).
+    /// `observe` only with an observation declaration ([`Observe::value`]), and `determinacy`
+    /// only when it is set.
     /// `smt_resource_limit` is a member under the Z3 profile only: under the no-Z3 profile no
     /// backend reads it, so it decides nothing a store keeps, and the value is the one the options
     /// had before it existed. A store that records the options its runs were made with
@@ -704,6 +718,7 @@ impl RunOptions {
             smt_resource_limit,
             stop,
             observe,
+            determinacy,
         } = *self;
         let work = match work {
             WorkBudget::Unbounded => Value::Null,
@@ -730,6 +745,9 @@ impl RunOptions {
         }
         if let Some(observe) = observe.value() {
             value["observe"] = observe;
+        }
+        if determinacy {
+            value["determinacy"] = json!(true);
         }
         value
     }
@@ -1704,6 +1722,64 @@ struct MutantRuns {
     /// that runs only the first test of the caller's order ([`BaselineSession::with_mutant_test_limit`]).
     limit: Option<usize>,
     runs: Vec<StoredMutantRun>,
+    /// Whether the session's calls keep each mutant's load once its tests ran (a fork's lead
+    /// call, [`BaselineSession::with_mutant_load_kept`]).
+    keep_load: bool,
+    /// The kept or given loads ([`StoredLoad`]).
+    loads: Vec<StoredLoad>,
+    /// How many given loads the session's calls took in place of loading.
+    loads_taken: usize,
+}
+
+/// A mutant's load and check kept for another session's call (kink-flow `run --jobs`): the
+/// claim-free mutant prepared for its runs ([`prepare_mutant`]: its validation, compile,
+/// backend load, full critical-pair check and consistency check), and the claims it withdrew,
+/// under its key.
+///
+/// The claim-free mutant, its load's value claims and definedness discharge, its data facts and
+/// its consistency verdict are functions of the patch, the baseline and the admission (the
+/// validator's, one per command) and of the load's module, budget and solver options, under
+/// k-rust's promise for a load that met no stop for lack of stack (`docs/compatibility.md`,
+/// "Determinism and concurrency"): so a load is kept only where its runtime is
+/// [`MutantRuns::shareable`] (no definition-level exclusion, whose stack stops of the
+/// discharge and of the critical-pair check's value claims are one, and a full critical-pair
+/// check with no stack stop). Its backend has run the lead's tests; k-rust promises an execute
+/// result is the same on a fresh or a used backend for a run with no stack stop, and the adopting
+/// caller takes a load only where every run kept from it is inside the promise
+/// ([`BaselineSession::adopt_mutant_runs`]). The call that takes it makes it ready for its own
+/// options and observation as for a load of its own ([`ready_mutant_runtime`]).
+struct StoredLoad {
+    key: MutantLoadKey,
+    sides: MutantSides,
+    claims: Withdrawal,
+}
+
+/// Every input of one mutant load ([`StoredLoad`]) besides the validator, its baseline and the
+/// admission, which every session that shares loads has from one command.
+#[derive(Clone, Debug, PartialEq)]
+struct MutantLoadKey {
+    patch: Patch,
+    module: String,
+    budget: ExecutionBudget,
+    solver: BackendOptions,
+    declarations: bool,
+}
+
+impl MutantLoadKey {
+    fn of(
+        campaign: &Campaign<'_>,
+        patch: &Patch,
+        admission: &MutantAdmission,
+        options: &CampaignOptions,
+    ) -> Self {
+        Self {
+            patch: patch.clone(),
+            module: campaign.module.to_owned(),
+            budget: campaign.budget,
+            solver: admission.solver,
+            declarations: options.run.stop.when().is_some() || !options.run.observe.is_none(),
+        }
+    }
 }
 
 /// One kept mutant run ([`MutantRuns`]).
@@ -1820,8 +1896,7 @@ impl<'v> BaselineSession<'v> {
             capture: None,
             mutants: MutantRuns {
                 keep: true,
-                limit: None,
-                runs: Vec::new(),
+                ..MutantRuns::default()
             },
         }
     }
@@ -1829,18 +1904,48 @@ impl<'v> BaselineSession<'v> {
     /// The session, each mutant of its calls running at most `limit` tests of its order, the
     /// rest left skipped (a fork's lead call, kink-flow `run --jobs`: the first test of the
     /// caller's order, whose plan then names that order). A call made under a limit is no
-    /// mutant's verdict: only its kept runs and its order are read.
+    /// mutant's verdict: only its kept runs and its order are read, and its report is of the
+    /// tests it ran alone ([`limited_report`]), so that a lead that did not kill is read too.
     #[must_use]
     pub fn with_mutant_test_limit(mut self, limit: usize) -> Self {
         self.mutants.limit = Some(limit);
         self
     }
 
+    /// The session, each mutant of its calls kept once its tests ran, its load and check
+    /// ([`StoredLoad`]) for [`Self::adopt_mutant_runs`] (a fork's lead call, kink-flow `run
+    /// --jobs`), where the load is shareable.
+    #[must_use]
+    pub fn with_mutant_load_kept(mut self) -> Self {
+        self.mutants.keep_load = true;
+        self
+    }
+
+    /// Whether the session holds a mutant's load ([`Self::with_mutant_load_kept`]).
+    #[must_use]
+    pub fn holds_mutant_load(&self) -> bool {
+        !self.mutants.loads.is_empty()
+    }
+
+    /// Drops every mutant load the session holds, its runs kept.
+    pub fn drop_mutant_loads(&mut self) {
+        self.mutants.loads.clear();
+    }
+
+    /// How many given mutant loads this session's calls took in place of loading, since the
+    /// last [`Self::clear_mutant_runs`].
+    #[must_use]
+    pub const fn mutant_loads_taken(&self) -> usize {
+        self.mutants.loads_taken
+    }
+
     /// Takes the mutant runs `other` (a [`Self::fork`] of this session) kept for which `inside`
     /// holds, after this session's, so that this session's calls take them in place of running
     /// them; a run whose key this session already holds is not taken twice. The caller passes
     /// only runs inside k-rust's promise (no stack stop, no refused segment, nothing unjudged).
-    /// Returns how many were taken.
+    /// Each load `other` kept ([`StoredLoad`]) is taken too where every run it kept of that
+    /// mutant is inside, so that this session's next call of the mutant takes it in place of
+    /// loading and checking again. Returns how many runs were taken.
     ///
     /// # Panics
     ///
@@ -1855,6 +1960,19 @@ impl<'v> BaselineSession<'v> {
             "a session adopts only the runs of a session of its own validator"
         );
         let mut taken = 0;
+        for load in other.mutants.loads {
+            let digest = load.sides.runtime.digest;
+            if other
+                .mutants
+                .runs
+                .iter()
+                .filter(|stored| stored.key.digest == digest)
+                .all(|stored| inside(&stored.evidence))
+                && !self.mutants.loads.iter().any(|held| held.key == load.key)
+            {
+                self.mutants.loads.push(load);
+            }
+        }
         for stored in other.mutants.runs {
             if inside(&stored.evidence)
                 && !self.mutants.runs.iter().any(|run| run.key == stored.key)
@@ -1869,6 +1987,8 @@ impl<'v> BaselineSession<'v> {
     /// Drops every mutant run the session was given ([`Self::adopt_mutant_runs`]).
     pub fn clear_mutant_runs(&mut self) {
         self.mutants.runs.clear();
+        self.mutants.loads.clear();
+        self.mutants.loads_taken = 0;
     }
 
     /// The test ids of the mutant runs the session holds, in the order it took or kept them.
@@ -1991,6 +2111,14 @@ impl<'v> BaselineSession<'v> {
     #[must_use]
     pub const fn stored_runs(&self) -> usize {
         self.runs.len()
+    }
+
+    /// Whether the session stores a live baseline run of the test `test_id`: one a fork for the
+    /// test holds ([`Self::fork`]), so that a fork's call of the test whose request is the
+    /// stored run's runs no baseline of it live.
+    #[must_use]
+    pub fn holds_baseline_run_of(&self, test_id: &str) -> bool {
+        self.runs.iter().any(|stored| stored.key.test_id == test_id)
     }
 
     /// Takes `other`'s stored live runs after this session's, and its counts of live and reused
@@ -2568,8 +2696,11 @@ fn prepare_call(
         .iter()
         .map(|test| ManifestTest {
             test_id: test.id.clone(),
-            // The observation slot comes after the end slots.
-            slot_count: test.oracles.len() + usize::from(!options.run.observe.is_none()),
+            // The observation slot comes after the end slots, and the determinacy slot after
+            // every other ([`RunOptions::determinacy`]).
+            slot_count: test.oracles.len()
+                + usize::from(!options.run.observe.is_none())
+                + usize::from(options.run.determinacy),
         })
         .collect::<Vec<_>>();
     check_manifest(&manifest)?;
@@ -2973,8 +3104,11 @@ fn run_campaign_session(
             inconsistent_pairs: execution.inconsistent_pairs,
             selection: execution.selection,
         };
-        let report = derive_mutant_report(&plan, manifest, schedule)?;
-        if let Some(earlier) = same_as {
+        let report = match session.mutants.limit {
+            None => derive_mutant_report(&plan, manifest, schedule)?,
+            Some(_) => limited_report(&plan, manifest, schedule)?,
+        };
+        if let Some(earlier) = same_as.filter(|_| session.mutants.limit.is_none()) {
             assert_eq!(
                 report.status, runs[earlier.0].report.status,
                 "STOP: same_as statuses differ"
@@ -3005,6 +3139,56 @@ fn run_campaign_session(
             .all(CandidateGeneration::scored)
             .then(|| score(&statuses)),
     })
+}
+
+/// The report of a mutant of a call made under a mutant test limit
+/// ([`BaselineSession::with_mutant_test_limit`]), whose `plan` lists the tests past the limit as
+/// skipped although none of the tests before them may have killed. No schedule admits such a skip
+/// ([`derive_mutant_report`] refuses it as fabricated), and none should: those tests never ran,
+/// so the call is no mutant's verdict, and its caller reads only the plan's order, whether the
+/// mutant was refused and what the tests it ran gave. The report is the one of the tests that ran
+/// alone: the plan cut before its first skip, over the manifest's same tests in the plan's order,
+/// checked under `schedule` as every plan is. A plan with no skip, or whose skips follow a
+/// first-kill kill, is a plan the call could make with no limit, and is derived as such.
+fn limited_report(
+    plan: &MutantPlan,
+    manifest: &[ManifestTest],
+    schedule: ScheduleMode,
+) -> Result<MutantReport, CampaignFailure> {
+    let ran = plan
+        .tests
+        .iter()
+        .take_while(|test| test.run != TestRun::SkippedAfterKill)
+        .count();
+    let killed = plan.tests[..ran].iter().any(|test| test.run.kills());
+    if ran == plan.tests.len() || (schedule == ScheduleMode::FirstKill && killed) {
+        return derive_mutant_report(plan, manifest, schedule);
+    }
+    let tests = plan.tests[..ran].to_vec();
+    let cut = tests
+        .iter()
+        .map(|test| {
+            manifest
+                .iter()
+                .find(|declared| declared.test_id == test.test_id)
+                .cloned()
+                .ok_or_else(|| {
+                    CampaignFailure::new(
+                        CampaignFailureKind::InvalidManifest,
+                        "mutant tests differ from the selected-test manifest",
+                    )
+                })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    derive_mutant_report(
+        &MutantPlan {
+            selection: None,
+            tests,
+            ..plan.clone()
+        },
+        &cut,
+        schedule,
+    )
 }
 
 /// The campaign's observation declaration `observe` as every side's runs observe it, on the
@@ -3786,13 +3970,23 @@ fn run_mutant(
     first: Option<&mut FirstTests<'_>>,
     mutants: &mut MutantRuns,
 ) -> MutantExecution {
-    match mutant_sides(
+    let load_key = MutantLoadKey::of(campaign, patch, admission, options);
+    let given = mutants
+        .loads
+        .iter()
+        .position(|load| load.key == load_key)
+        .map(|at| mutants.loads.remove(at));
+    if given.is_some() {
+        mutants.loads_taken += 1;
+    }
+    match mutant_sides_given(
         campaign,
         patch,
         compiled_baseline,
         options,
         admission,
         observations.runtime.observe.clone(),
+        given.map(|load| (load.sides, load.claims)),
     ) {
         Err(refusal) => {
             let MutantRefusal {
@@ -3848,6 +4042,13 @@ fn run_mutant(
                 observations,
                 mutants,
             );
+            if mutants.keep && mutants.keep_load && MutantRuns::shareable(&sides.runtime) {
+                mutants.loads.push(StoredLoad {
+                    key: load_key,
+                    sides,
+                    claims: claims.clone(),
+                });
+            }
             MutantExecution {
                 tests,
                 failure: None,
@@ -3875,6 +4076,28 @@ fn mutant_sides(
     admission: &MutantAdmission,
     observe: Option<Arc<Observing>>,
 ) -> Result<(MutantSides, Withdrawal), Box<MutantRefusal>> {
+    mutant_sides_given(
+        campaign,
+        patch,
+        compiled_baseline,
+        options,
+        admission,
+        observe,
+        None,
+    )
+}
+
+/// [`mutant_sides`], the claim-free mutant and its claims taken from `given` (a load another
+/// session kept, [`StoredLoad`]) in place of [`prepare_mutant`] where given.
+fn mutant_sides_given(
+    campaign: &Campaign<'_>,
+    patch: &Patch,
+    compiled_baseline: &ValidatedDefinition,
+    options: &CampaignOptions,
+    admission: &MutantAdmission,
+    observe: Option<Arc<Observing>>,
+    given: Option<(MutantSides, Withdrawal)>,
+) -> Result<(MutantSides, Withdrawal), Box<MutantRefusal>> {
     // fz26 KINK-BASELINE-FINDINGS: no end of a baseline with a finding left is data, so no
     // comparison on it can kill, and the mutant is unknown before it compiles.
     let (mut sides, claims) = match &admission.data {
@@ -3882,13 +4105,16 @@ fn mutant_sides(
             MutantScopeFailure::BaselineFindings,
             Withdrawal::default(),
         )),
-        _ => prepare_mutant(
-            campaign,
-            patch,
-            compiled_baseline,
-            admission,
-            options.run.stop.when().is_some() || !options.run.observe.is_none(),
-        ),
+        _ => match given {
+            Some(given) => Ok(given),
+            None => prepare_mutant(
+                campaign,
+                patch,
+                compiled_baseline,
+                admission,
+                options.run.stop.when().is_some() || !options.run.observe.is_none(),
+            ),
+        },
     }?;
     match ready_mutant_runtime(&mut sides.runtime, options, admission, observe) {
         Some(failure) => Err(MutantRefusal::new(failure, claims)),
@@ -3908,6 +4134,7 @@ fn ready_mutant_runtime(
     runtime.modality = options.run.result_modality;
     runtime.one_sided = options.run.one_sided;
     runtime.stop = options.run.stop;
+    runtime.determinacy = options.run.determinacy;
     // The stop names the observation on this side too: a name that labels no rewrite rule of the
     // claim-free mutant leaves it undefined there, and the mutant is not run without it.
     let failure = match resolve_stop(options.run.stop, &mut runtime.backend) {
@@ -4053,6 +4280,12 @@ fn prepare_mutant(
     let mut runtime = Runtime::from_loaded(campaign, &side, loaded, declarations)
         .map_err(|_| fail(MutantScopeFailure::Infrastructure))?;
     runtime.data = Some(data);
+    // A unit test can make the load read as one that met a stack stop
+    // (`tests::STACK_STOPPED_MUTANT_LOADS`).
+    #[cfg(test)]
+    if tests::STACK_STOPPED_MUTANT_LOADS.with(std::cell::Cell::get) {
+        runtime.exclusions.load_stack_stops += 1;
+    }
     Ok((
         MutantSides {
             runtime,
@@ -4643,6 +4876,13 @@ fn run_tests_sharing(
                 _ => OracleOutcome::Unknown,
             }
         });
+        // The determinacy slot, after every other ([`determinacy_outcome`]), on the baseline's
+        // own run, before the pair judged its ends under the mutant's definition: whether it read
+        // an open value is a fact of its run alone.
+        let determinacy = sides
+            .runtime
+            .determinacy
+            .then(|| determinacy_outcome(baseline, &mutant));
         let run = compared_run(
             test,
             &paired_baseline,
@@ -4650,6 +4890,7 @@ fn run_tests_sharing(
             prefix,
             &one_sided,
             observed,
+            determinacy,
             diverged(&mutant, prefix),
         );
         complete_outcome(
@@ -4693,6 +4934,40 @@ fn diverged(evidence: &TestEvidence, prefix: bool) -> bool {
         )
 }
 
+/// The determinacy slot of a pair (kink `trust.md`, "What a determinacy kill trusts"): whether
+/// the baseline's run `baseline` and the mutant's `mutant` differ in reaching a value the
+/// definition leaves open.
+///
+/// - `Distinguish` where the baseline's run is judged, complete (every side a value or a crash,
+///   which only a run whose every path is complete gives) and decided ([`Determinacy::Decided`]:
+///   it read no open value and nothing excludes it), and the mutant's run is judged and open
+///   ([`Determinacy::Open`]: it is ground and reached one, and that is its only obstacle). The
+///   baseline's run reads no choice, so it is the same run in every model of the definition's
+///   decisions; the mutant's run up to its first open read reads none, so every model reaches
+///   that read. The observation "the run reaches a value the decision leaves open" is then false
+///   of the baseline and true of the mutant in every model.
+/// - `Agree` where both runs are judged, complete and decided.
+/// - `Unknown` otherwise: a baseline that reads an open value, is excluded or is incomplete, a
+///   mutant run with another exclusion, outside the determinism promise or not judged, or a
+///   decided mutant run that is incomplete, whose unexplored part could still reach one. So the
+///   slot never makes a test that agrees on its other slots anything but `Survived` or `Unknown`.
+fn determinacy_outcome(baseline: &TestEvidence, mutant: &TestEvidence) -> OracleOutcome {
+    let complete = |evidence: &TestEvidence| {
+        !evidence.notes.unjudged
+            && matches!(&evidence.run, SideRun::Sides { sides } if sides.iter().all(|side| {
+                matches!(side, OracleSide::Normal(_) | OracleSide::SemanticCrash(_))
+            }))
+    };
+    if baseline.notes.determinacy != Determinacy::Decided || !complete(baseline) {
+        return OracleOutcome::Unknown;
+    }
+    match mutant.notes.determinacy {
+        Determinacy::Open if !mutant.notes.unjudged => OracleOutcome::Distinguish,
+        Determinacy::Decided if complete(mutant) => OracleOutcome::Agree,
+        _ => OracleOutcome::Unknown,
+    }
+}
+
 /// The test run of a pair: the end slots of `test` compared on the paired sides `baseline` and
 /// `mutant`, followed by the observation slot's outcome `observation` under a declaration; or the
 /// failure that leaves the test uncompared. An end slot agrees where the baseline is a prefix
@@ -4700,7 +4975,10 @@ fn diverged(evidence: &TestEvidence, prefix: bool) -> bool {
 /// where the baseline's side is no value; a state slot of a mutant whose run is proven to have no
 /// end (`diverged`) compares the empty set of ends, the projection of no end, with the baseline's
 /// side; and a state slot that compared `Unknown` distinguishes where it does one-sidedly from the
-/// mutant run's kept terminals `one_sided` (re-pin L1-2).
+/// mutant run's kept terminals `one_sided` (re-pin L1-2). Under [`RunOptions::determinacy`] the
+/// determinacy slot's outcome `determinacy` ([`determinacy_outcome`]) follows every other slot,
+/// and a mutant run whose only obstacle is reaching an open value, which gives no side, is
+/// compared on it: its other slots are `Unknown`, and the determinacy slot distinguishes.
 ///
 /// A proven divergence is a fact of the run, which every instance of its initial state follows
 /// forever (`crate::observation`, "Cycles"): the run has no final configuration, so the set of
@@ -4715,12 +4993,27 @@ fn compared_run(
     prefix: bool,
     one_sided: &[ExecutionTerminal],
     observation: Option<OracleOutcome>,
+    determinacy: Option<OracleOutcome>,
     diverged: bool,
 ) -> TestRun {
     match (&baseline.run, &mutant.run) {
         // Admission keeps a baseline run that contradicts a claim: the test is unknown.
         (SideRun::Failed(ExecutionFailureKind::ContradictedClaim), _) => {
             TestRun::Failed(ExecutionFailureKind::ContradictedClaim)
+        }
+        // The mutant's run reached an open value, its only obstacle, where the baseline's read
+        // none: no end slot has a side, and the determinacy slot decides the test.
+        (SideRun::Sides { .. }, SideRun::Failed(_))
+            if determinacy == Some(OracleOutcome::Distinguish) =>
+        {
+            TestRun::Compared(
+                test.oracles
+                    .iter()
+                    .map(|_| OracleOutcome::Unknown)
+                    .chain(observation)
+                    .chain(determinacy)
+                    .collect(),
+            )
         }
         (_, SideRun::Failed(kind)) => TestRun::Failed(*kind),
         (
@@ -4766,6 +5059,7 @@ fn compared_run(
                     }
                 })
                 .chain(observation)
+                .chain(determinacy)
                 .collect(),
         ),
         // Admission refused every other failed baseline run.
@@ -4830,6 +5124,7 @@ fn complete_outcome(
             request,
             prefix,
             &one_sided,
+            None,
             None,
             outcome.diverged,
         ) {
@@ -5431,6 +5726,9 @@ struct Runtime {
     /// Where the side's result runs end besides their own end ([`RunOptions::stop`]), resolved on
     /// the side's definition before it runs anything ([`resolve_stop`]).
     stop: Stop,
+    /// Whether the side's pairs have a determinacy slot ([`RunOptions::determinacy`]; a mutant's
+    /// only).
+    determinacy: bool,
     /// The `max_work` of the side's result runs a [`BaselineSession`] makes
     /// ([`RunOptions::baseline_max_work`]; the baseline's only, a mutant's runs take
     /// [`WorkBudget`]).
@@ -5599,6 +5897,7 @@ impl Runtime {
             modality: ResultModality::default(),
             one_sided: OneSided::Off,
             stop: Stop::NONE,
+            determinacy: false,
             baseline_max_work: None,
             baseline_max_polls: None,
             exclusions,
@@ -5961,6 +6260,7 @@ impl Runtime {
                 polls: Some(execution.polls()),
                 max_polls: executed.cache.max_polls,
                 poll_bound: execution.poll_bound(),
+                determinacy: Determinacy::Unread,
                 outcome: None,
             },
             _ => RunNotes::default(),
@@ -6097,6 +6397,7 @@ impl Runtime {
                 // (re-pin R0b): an excluded run gives no side to any slot, on the baseline as on
                 // a mutant, live or reused from a baseline session.
                 Ok((Ok(bridged), state_exclusion, one_sided)) => {
+                    notes.determinacy = exclusions.determinacy(execution, state_exclusion);
                     match exclusions.run_exclusion(execution).or(state_exclusion) {
                         Some(exclusion) => SideRun::Failed(exclusion.into()),
                         None => {
@@ -7176,6 +7477,10 @@ mod tests {
         /// backend's.
         pub(super) static STACK_STOP_JUDGEMENTS: std::cell::Cell<bool> =
             const { std::cell::Cell::new(false) };
+        /// Whether every mutant load prepared on this thread ([`prepare_mutant`]) reads as one
+        /// that met a stack stop (`load_stack_stops`), a definition-level exclusion.
+        pub(super) static STACK_STOPPED_MUTANT_LOADS: std::cell::Cell<bool> =
+            const { std::cell::Cell::new(false) };
     }
 
     /// CF-33d: a judgement of a run the backend refuses leaves its slots unknown for a reason
@@ -7956,6 +8261,7 @@ mod tests {
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
             stop: Stop::NONE,
             observe: Observe::NONE,
+            determinacy: false,
         };
         assert_eq!(
             options.value(),
@@ -8076,6 +8382,21 @@ mod tests {
             json!({"before": ["CLOCK.frame"], "after": [], "count": 3})
         );
         assert!(RunOptions::default().value().get("stop").is_none());
+    }
+
+    /// The determinacy option is in the options' value only when it is set, so the value of every
+    /// option set without it, and every store keyed on it, is the one before it existed.
+    #[test]
+    fn determinacy_is_in_the_options_value_only_when_set() {
+        assert!(RunOptions::default().value().get("determinacy").is_none());
+        let options = RunOptions {
+            determinacy: true,
+            ..RunOptions::default()
+        };
+        assert_eq!(options.value()["determinacy"], json!(true));
+        let mut without = options.value();
+        without.as_object_mut().unwrap().remove("determinacy");
+        assert_eq!(without, RunOptions::default().value());
     }
 
     /// Re-pin L1-2 (decision 6, finding A-15): a run's one-sided evidence is read only on a side
@@ -9696,6 +10017,212 @@ mod tests {
                             ],
                             "candidate {n}"
                         );
+                    }
+                })
+                .unwrap()
+                .join()
+                .unwrap();
+        }
+
+        /// kink-flow `run --jobs`'s leads ([`BaselineSession::with_mutant_test_limit`],
+        /// [`BaselineSession::with_mutant_load_kept`]): under each schedule, a fork's call of one
+        /// mutant over two tests that runs only the first is read (its plan lists the second as
+        /// skipped although the first did not kill, [`limited_report`]) and keeps the mutant's load
+        /// and its run; the session that adopts them ([`BaselineSession::adopt_mutant_runs`]) runs
+        /// the call with no backend build and no consistency check of the mutant, taking the load,
+        /// and gives the run a fresh session gives. A load that met a stack stop
+        /// (`STACK_STOPPED_MUTANT_LOADS`, a definition-level exclusion) is refused by the worker's
+        /// own gate ([`MutantRuns::shareable`]): the fork keeps neither it nor its runs, and the
+        /// adopting call loads and checks the mutant itself.
+        #[test]
+        #[ignore = "kink"]
+        fn a_lead_keeps_its_mutant_load_for_the_call_that_adopts_it() {
+            use k_rust::{
+                definition::Sentence,
+                kast::{Sort, Term},
+            };
+            use kink_patch::{Discovery, Edit, SiteSelector, derive_sites, select};
+            use stage_log::Stage;
+            std::thread::Builder::new()
+                .stack_size(16 * 1024 * 1024)
+                .spawn(|| {
+                    let validator = NativeValidator::bind(
+                        input_test_support::load("counter.k"),
+                        k_rust::kompile::CompileOptions::default(),
+                    );
+                    let baseline = validator.baseline();
+                    let at = input_test_support::rule(baseline, "COUNTER.branch");
+                    let mut replacement = baseline.sentence(&at).unwrap().clone();
+                    let Sentence::Rule { requires, .. } = &mut replacement else {
+                        panic!("rule");
+                    };
+                    *requires = Term::Token {
+                        token: "false".into(),
+                        sort: Sort::new("Bool"),
+                    };
+                    let discovery = Discovery::empty(baseline, false, false)
+                        .union(
+                            &derive_sites(
+                                baseline,
+                                "site",
+                                &[
+                                    SiteSelector::RuleLabel("COUNTER.branch".into()),
+                                    SiteSelector::Path(vec![0]),
+                                ],
+                            )
+                            .unwrap(),
+                        )
+                        .unwrap();
+                    let generations = [select(&discovery, kink_patch::SelectionPolicy::Each, 1)
+                        .unwrap()
+                        .fold("requires-false", |_| {
+                            Patch::new(vec![Edit::ReplaceSentence {
+                                at: at.clone(),
+                                replacement: replacement.clone(),
+                            }])
+                            .unwrap()
+                        })
+                        .unwrap()];
+                    let z = |b: &str| Pattern::DomainValue {
+                        sort: k_rust::kompile::initial_configuration::kore_sort("SortBool"),
+                        value: b.into(),
+                    };
+                    let tests = ["true", "false"].map(|b| TestCase {
+                        id: format!("choose-{b}"),
+                        initial_state: input_test_support::initial_state(
+                            input_test_support::app("Lblchoose", vec![z(b)]),
+                            "SortControl",
+                        ),
+                        oracles: vec![
+                            OracleDeclaration::new(
+                                CrashPolicy::CompareIdentity,
+                                Projection::State(StateProjection::WholeTerm),
+                            )
+                            .unwrap(),
+                        ],
+                    });
+                    let ids = tests
+                        .iter()
+                        .map(|test| test.id.as_str())
+                        .collect::<Vec<_>>();
+                    let campaign = Campaign {
+                        validator: &validator,
+                        module: "COUNTER",
+                        observation: &[],
+                        classify: &|_| ExecutionTerminalKind::Normal,
+                        tests: &tests,
+                        budget: ExecutionBudget {
+                            time: std::time::Duration::from_secs(30),
+                            max_depth: Some(32),
+                            max_simplification_iterations: 1000,
+                            max_breadth: None,
+                        },
+                    };
+                    let address = std::ptr::from_ref(&campaign).addr();
+                    let thread = std::thread::current().id();
+                    // The stages of the mutant's turn of the calls since `start`.
+                    let mutant_stages = |start: usize| {
+                        let log = stage_log::LOG.lock().unwrap()[start..]
+                            .iter()
+                            .filter(|(at, _, on)| *at == address && *on == thread)
+                            .map(|(_, stage, _)| *stage)
+                            .collect::<Vec<_>>();
+                        let turn = log
+                            .iter()
+                            .position(|stage| *stage == Stage::Mutant(0))
+                            .expect("the mutant's turn");
+                        log[turn + 1..].to_vec()
+                    };
+                    for schedule in [ScheduleMode::Full, ScheduleMode::FirstKill] {
+                        let options = CampaignOptions {
+                            schedule,
+                            selection: SelectionPolicy::None,
+                            share_evidence: false,
+                            run: RunOptions::default(),
+                            compile_workers: 1,
+                        };
+                        let serial = run_campaign_multi_with(
+                            &campaign,
+                            &generations,
+                            &options,
+                            &mut BaselineSession::new(&validator),
+                        )
+                        .unwrap();
+                        let first = &serial.mutants[0].plan.tests[0];
+                        // Whether the call runs the second test once the first ran.
+                        let second = schedule == ScheduleMode::Full || !first.run.kills();
+                        for stopped in [false, true] {
+                            let case = format!("{schedule:?}, stack-stopped load {stopped}");
+                            let mut session = BaselineSession::new(&validator);
+                            let mut lead = session
+                                .fork(&ids)
+                                .with_mutant_test_limit(1)
+                                .with_mutant_load_kept();
+                            STACK_STOPPED_MUTANT_LOADS.with(|loads| loads.set(stopped));
+                            let led = run_campaign_multi_with(
+                                &campaign,
+                                &generations,
+                                &options,
+                                &mut lead,
+                            );
+                            STACK_STOPPED_MUTANT_LOADS.with(|loads| loads.set(false));
+                            let led = led.unwrap_or_else(|failure| {
+                                panic!("{case}: a lead's call is read: {failure:?}")
+                            });
+                            let plan = &led.mutants[0].plan;
+                            assert_eq!(plan.mutant_failure, None, "{case}");
+                            assert_eq!(
+                                plan.tests
+                                    .iter()
+                                    .map(|test| test.test_id.as_str())
+                                    .collect::<Vec<_>>(),
+                                ids,
+                                "{case}"
+                            );
+                            assert_eq!(plan.tests[1].run, TestRun::SkippedAfterKill, "{case}");
+                            if !stopped {
+                                assert_eq!(plan.tests[0].run, first.run, "{case}");
+                            }
+                            assert_eq!(lead.holds_mutant_load(), !stopped, "{case}");
+                            assert_eq!(
+                                lead.mutant_runs(),
+                                if stopped { vec![] } else { vec!["choose-true"] },
+                                "{case}"
+                            );
+                            assert_eq!(
+                                session.adopt_mutant_runs(lead, &|_| true),
+                                usize::from(!stopped),
+                                "{case}"
+                            );
+                            let start = stage_log::LOG.lock().unwrap().len();
+                            let run = run_campaign_multi_with(
+                                &campaign,
+                                &generations,
+                                &options,
+                                &mut session,
+                            )
+                            .unwrap();
+                            assert_eq!(
+                                session.mutant_loads_taken(),
+                                usize::from(!stopped),
+                                "{case}"
+                            );
+                            let mut made = if stopped {
+                                vec![Stage::Backend, Stage::Consistency, Stage::Execute]
+                            } else {
+                                Vec::new()
+                            };
+                            if second {
+                                made.push(Stage::Execute);
+                            }
+                            assert_eq!(
+                                mutant_stages(start),
+                                made,
+                                "{case}: the call loads, checks and runs only what it was not \
+                                 given"
+                            );
+                            assert_eq!(run, serial, "{case}");
+                        }
                     }
                 })
                 .unwrap()

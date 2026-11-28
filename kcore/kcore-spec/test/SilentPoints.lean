@@ -9,7 +9,7 @@
     `silentTable` calls silent, two interpretations (the one giving nothing, `HookParams.none`, and
     one giving a value `v` of the result sort) both have models of Γ, and the models differ there:
     the application is ⊥ in every model of the first and `v` in every model of the second.
-  - The schema at one point of every key of `silentTable` (`pts`; the six Float comparisons and
+  - The schema at one point of every key of `silentTable` (`pts`; the six Float comparisons, negation and
     `isNaN` have a value at every Float literal and are no keys: `fltValued`), in the semantics of
     `f2-examples/strbytes.kompile.kore` (`coreOK`, no function): `hook` gives no value, the point is
     silent, its arguments have the signature's sorts and `v` has exactly the result sort (decided),
@@ -208,7 +208,7 @@ def f18 (n : Nat) : GroundTerm := .dv Srt.float (.float 1 8 n)
 def be : GroundTerm := .ctor bigEndianBytes []
 /-- `0.0p1x1` and `NaNp1x1` (codes 0 and 4), values of the format of precision 1 and one exponent
 bit, whose finite data are the two zeros: `maxValueFloat(1, 1)`, and with it `isInfinite`, has no
-value there (`thinAt`, `tflInf`); `--Float` and the roundings to an integer have none at a NaN. -/
+value there (`thinAt`, `tflInf`); the roundings to an integer have none at a NaN. -/
 def z11 : GroundTerm := .dv Srt.float (.float 1 1 0)
 def n11 : GroundTerm := .dv Srt.float (.float 1 1 4)
 def sig (f : Sym) : CtorSig := (lookupSig hookSigs f).getD default
@@ -248,8 +248,6 @@ def pts : List Pt :=
    ⟨stringRfind, [s "abc", s "b", int 3], int 0⟩,
    ⟨stringFindChar, [s "abc", s "b", int 7], int 0⟩,
    ⟨stringRfindChar, [s "abc", s "b", int 7], int 0⟩,
-   ⟨string2Int, [s "x"], int 0⟩,
-   ⟨string2Base, [s "10", int 1], int 0⟩,
    ⟨stringReplace, [s "a", s "a", s "b", int (-1)], s ""⟩,
    ⟨string2Bool, [s "x"], bool true⟩,
    ⟨stringCountAll, [s "a", s ""], int 0⟩,
@@ -257,7 +255,7 @@ def pts : List Pt :=
    ⟨bytesMemset, [b "abc", int 0, int 1, int 200], b ""⟩,
    ⟨int2Bytes, [int (-1), int 0, be], b ""⟩,
    ⟨floatSqrt, [f64 0x8000000000000000], f64 0⟩, ⟨floatSqrt, [f64 0], f64 0⟩,
-   ⟨floatNeg, [n11], f64 0⟩, ⟨floatAbs, [n11], f64 0⟩, ⟨floatFloor, [n11], f64 0⟩,
+   ⟨floatAbs, [z11], f64 0⟩, ⟨floatFloor, [n11], f64 0⟩,
    ⟨floatCeil, [n11], f64 0⟩, ⟨floatTrunc, [n11], f64 0⟩,
    ⟨floatIsInfinite, [z11], bool true⟩,
    ⟨intPowMod, [int 2, int (-1), int 5], int 0⟩,
@@ -270,9 +268,9 @@ def pts : List Pt :=
 /-- RANGEMAP's seven keys of `silentTable`. -/
 def rmKeysSilent : List Sym := [rmElem, rmConcat, rmLookup, rmFindRange, rmUpdate, rmRemove, rmRemoveAll]
 
-/-- The six Float comparisons and `isNaN`: a value at every Float literal (`asDatum` has a datum at
+/-- The six Float comparisons, negation and `isNaN`: a value at every Float literal (`asDatum` has a datum at
 every format), and no key of `silentTable`. -/
-def fltValued : List Sym := [floatLe, floatLt, floatGe, floatGt, floatEq, floatNe, floatIsNaN]
+def fltValued : List Sym := [floatLe, floatLt, floatGe, floatGt, floatEq, floatNe, floatIsNaN, floatNeg]
 
 theorem fltValued_notKey : fltValued.all (fun f => !silentKey f) = true := by decide +kernel
 
@@ -305,13 +303,16 @@ theorem pts_undetermined : ∀ p ∈ pts,
 
 /-! ## `Bytes2Int` and `Int2Bytes` at an Endianness that is no constructor of BYTES -/
 
-/-- The next symbol number of `strbytes`. -/
-noncomputable def midN : Sym := c.symBase + (c.symNames.length - c.sortNames.length)
+/-- The next constructor number of `strbytes`, before its two `ite` parameters (`idsOK`). -/
+noncomputable def midN : Sym := c.symBase + (c.ctors.filter fun k => nRegSyms ≤ k.name).length
 
 /-- `strbytes` with one more constructor of sort Endianness: `coreOK` admits it (`c2_coreOK`), and
 `enumShapesOK` does not (the deciders count on `Bytes2Int`'s totality only under it). -/
 noncomputable def c2 : Semantics :=
-  { c with ctors := c.ctors ++ [⟨midN, [], Srt.endianness⟩], symNames := c.symNames ++ ["LblmidEndianBytes"] }
+  { c with ctors := c.ctors ++ [⟨midN, [], Srt.endianness⟩]
+           symNames := c.symNames.insertIdx (midN - nRegSyms) "LblmidEndianBytes"
+           params := c.params.map fun p =>
+             if midN ≤ p.sig.name then { p with sig.name := p.sig.name + 1 } else p }
 
 theorem c2_coreOK : c2.coreOK = true := by decide_cheap
 theorem c2_enumShapes : c2.enumShapesOK = false := by decide +kernel
@@ -432,6 +433,9 @@ def vals : List Pt :=
    ⟨stringFindChar, [s "abc", s "", int 7], int (-1)⟩,
    ⟨string2Int, [s "-12"], int (-12)⟩,
    ⟨string2Base, [s "ff", int 16], int 255⟩,
+   -- The sign follows kk:t466-string-int-conversions-off-syntax (7). The letters follow
+   -- kk:t466-string-int-conversions-off-syntax#lowercase.
+   ⟨base2String, [int (-5), int 2], s "-101"⟩, ⟨base2String, [int 255, int 16], s "ff"⟩,
    ⟨stringReplace, [s "aa", s "a", s "b", int 1], s "ba"⟩,
    ⟨string2Bool, [s "false"], bool false⟩,
    ⟨bytesReplaceAt, [b "ab", int 1, b "c"], b "ac"⟩,
@@ -469,13 +473,26 @@ theorem vals_hookRes : ∀ p ∈ vals, ∀ H : HookParams, (c.withHooks H).hookR
 and `replaceAtBytes(b"abc", -1, b"xy")`, a negative index (2146-2147: a range that leaves `dest`);
 `2 ^%Int 3 0`, `(2 ^Int 3) %Int 0` (1229-1231, 1233-1234); `bitRangeInt(1, -1, 1)` and
 `signExtendBitRangeInt(1, 0, 0)`, whose equations (1438, 1440) apply a shift by a negative amount
-(1238-1242). -/
+(1238-1242).
+String2Int off INT's syntax, Base2String outside radixes 2 … 36, and String2Base with invalid
+or missing digits have no value (kk:t466-string-int-conversions-off-syntax (5), (6), (8)).
+String2Base outside radixes 2 … 36 has no value for any input (kk:t173-string2base-sign (3)). -/
 def bots : List Pt :=
   [⟨intTDiv, [int 7, int 0], int 0⟩, ⟨intTMod, [int 7, int 0], int 0⟩,
    ⟨intEDiv, [int 7, int 0], int 0⟩, ⟨intEMod, [int 7, int 0], int 0⟩,
    ⟨mapLookup, [mp [(ki 1, ki 2)], ki 3], int 0⟩,
    ⟨mapConcat, [mp [(ki 1, ki 2)], mp [(ki 1, ki 3)]], int 0⟩,
    ⟨setConcat, [st [ki 1], st [ki 1]], int 0⟩,
+   ⟨string2Int, [s "abc"], int 0⟩, ⟨string2Int, [s "x"], int 0⟩,
+   ⟨string2Int, [s ""], int 0⟩, ⟨string2Int, [s "-"], int 0⟩,
+   ⟨string2Base, [s "12", int 2], int 0⟩, ⟨string2Base, [s "g", int 16], int 0⟩,
+   ⟨string2Base, [s "", int 10], int 0⟩, ⟨string2Base, [s "", int 16], int 0⟩,
+   ⟨string2Base, [s "-", int 2], int 0⟩, ⟨string2Base, [s "+", int 36], int 0⟩,
+   ⟨string2Base, [s "+12", int 2], int 0⟩, ⟨string2Base, [s "--1", int 10], int 0⟩,
+   ⟨string2Base, [s "10", int 1], int 0⟩, ⟨string2Base, [s "10", int 37], int 0⟩,
+   ⟨string2Base, [s "5", int 37], int 0⟩, ⟨string2Base, [s "", int 1], int 0⟩,
+   ⟨string2Base, [s "-", int 37], int 0⟩,
+   ⟨base2String, [int 5, int 37], s ""⟩,
    ⟨bytesUpdate, [b "ab", int 2, int 0], int 0⟩, ⟨bytesUpdate, [b "ab", int 0, int 256], int 0⟩,
    ⟨bytesGet, [b "ab", int 2], int 0⟩,
    ⟨bytesSubstr, [b "abc", int 2, int 1], int 0⟩,
@@ -489,13 +506,19 @@ theorem bots_ok : bots.all (fun p => (sig p.f) ∈ hookSigs && (sig p.f).name ==
     c.sortsOf p.vs == some (sig p.f).args && hook p.f p.vs == some none && !silent p.f p.vs) = true := by
   decide +kernel
 
-/-- **At each, Γ states ⊥.** -/
-theorem bots_gamma : ∀ p ∈ bots, Γ c (appP c (sig p.f) p.vs ≡ ⊥) := by
-  intro p hp
+/-- At each point Γ states ⊥ under every hook interpretation. -/
+theorem bots_gamma : ∀ p ∈ bots, ∀ H : HookParams,
+    Γ (c.withHooks H) (appP (c.withHooks H) (sig p.f) p.vs ≡ ⊥) := by
+  intro p hp H
   have h := List.all_eq_true.mp bots_ok p hp
   simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Bool.not_eq_true'] at h
   obtain ⟨⟨⟨⟨hk, hname⟩, hvs⟩, hh⟩, hs⟩ := h
-  exact gamma_bot c hk hvs (by rw [hname]; exact hh) (by rw [hname]; exact hs)
+  exact gamma_bot (c.withHooks H) hk (by rw [Semantics.sortsOf_withHooks _ _ noRaw]; exact hvs)
+    (by rw [hname]; exact hh) (by rw [hname]; exact hs)
+
+theorem bots_entailed (p : Pt) (hp : p ∈ bots) (H : HookParams) :
+    Γ (c.withHooks H) ⊧ (appP (c.withHooks H) (sig p.f) p.vs ≡ ⊥) :=
+  fun hΓ => hΓ _ (bots_gamma p hp H)
 
 /-! ## `replaceAtBytes`, `isInfinite`'s equation, the surrogate residual -/
 

@@ -20,6 +20,7 @@ mod krypto;
 mod list;
 mod map;
 mod mint;
+mod rangemap;
 mod result_collection;
 mod set;
 mod string;
@@ -55,7 +56,10 @@ use crate::{
     term::{
         DomainKind, Items, Sort, Term, TermKind, Variable,
         domain::BuiltDomainValues,
-        head::{Fixed, FixedRoot, Head, NoEvidence, RootComparison, classify_value, compare_roots},
+        head::{
+            Fixed, FixedRoot, Head, NoEvidence, ReadingPair, ReadingPairs, RootComparison,
+            classify_value, compare_roots,
+        },
         names::{HookName, HookNamespace},
     },
     transition::ExecutionEvaluationContext,
@@ -213,6 +217,11 @@ pub enum UnsupportedHookReason {
     /// An evaluator reports it only where the hook is defined (after its undefinedness checks),
     /// so the simplifier takes the application's `\ceil` to hold, unlike a partial
     /// [`NotImplemented`](Self::NotImplemented) application's.
+    ///
+    /// The `RANGEMAP` constructors report it too, at arguments their description gives a value
+    /// (`r|->` at a proper Int range, the concatenation of two ground range maps whose ranges do
+    /// not overlap): the value is a range map, for which the backend has no term of its own, so
+    /// the application is left as the term that denotes it (`builtin::rangemap`).
     ResultTooLarge {
         detail: String,
     },
@@ -726,16 +735,14 @@ impl<'a> HookOutcome<'a> {
 ///   binary32 and a binary64 operand are the exact result rounded to some destination format,
 ///   which no text names (`float::mixed_destination`, the reading the evaluator widens).
 /// - `NanSign`: `signFloat` of a NaN, of any format, reads a sign bit no text gives
-///   (`float::nan_sign`); and `absFloat` and `--Float` of a NaN of binary32 or binary64, whose
-///   value no sentence states (the points abs-nan and neg-nan of kk:t143-float-special-operands,
-///   rows `float-abs-nan` and `float-neg-nan`).
+///   (`float::nan_sign`). (`absFloat` and `--Float` of a NaN are no class: they are the points
+///   abs-nan and neg-nan of kk:t143-float-special-operands, registry readings.)
 /// - `LetterCase`: `Base2String` with a radix above 10 whose result holds a letter digit; the
 ///   case "is determined by the backend", one case for every application in a model.
 /// - `SignedZero`: `minFloat` and `maxFloat` of `+0.0` and `-0.0` in either order, one format,
-///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`); and
-///   `-Float` of two equal finite operands of one format but binary64's `0.0 -Float 0.0`, whose
-///   zero result no sentence gives a sign (`float::zero_difference`; the point zero-result-sign of
-///   kk:t143-float-special-operands, row `float-zero-result-sign`).
+///   which their `smt-hook`s `fp.min` and `fp.max` leave unspecified (`float::signed_zeros`). (A
+///   zero result of `+Float` or `-Float` is no class: it is the point zero-result-sign of
+///   kk:t143-float-special-operands, a registry reading.)
 /// - `FreshName`: `substOne` whenever the term it substitutes into holds an application of a
 ///   `binder` production, renamed or not: KORE terms are not quotiented by renaming and the
 ///   contract fixes no names (`substitution::substitutes_under_a_binder`).
@@ -753,16 +760,13 @@ impl<'a> HookOutcome<'a> {
 ///   where its two directions differ, are no class either: they are the parameters
 ///   substr-start-after-end, substr-empty-range-inside, substr-negative-start,
 ///   substr-end-past-length, find-negative-index, rfind-below-zero, search-at-length and
-///   rfind-direction); and the
-///   IEEE 754 values the evaluator gives at the
-///   points of kk:t143-float-special-operands where the description states none: `absFloat`,
-///   `--Float` and `floorFloat` of an infinity and `/Float` at a zero divisor
-///   (`float::special_operand_outside_domain`; rows `float-abs-infinity`, `float-neg-infinity`,
-///   `float-floor-infinity`, `float-zero-divisor`).
+///   rfind-direction). (`absFloat`, `--Float` and `floorFloat` of an infinity and `/Float` at a
+///   zero divisor are no class: they are points of kk:t143-float-special-operands, registry
+///   readings.)
 /// - `FloatRounding`: `Float2Int` at a tie (`float::float2int_tie`). `Int2Float`, `roundFloat`,
 ///   an inexact root and `floorFloat`, `ceilFloat` and `truncFloat` are determined
-///   (`docs/amendments.md`, AM-4 to AM-6), but `floorFloat` of an infinity, which the registry
-///   row `float-floor-infinity` leaves open (`outside-domain` above).
+///   (`docs/amendments.md`, AM-4 to AM-6), but `floorFloat` of an infinity, the point
+///   floor-infinity of kk:t143-float-special-operands.
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
@@ -819,12 +823,9 @@ pub fn chosen_value(
             Some(ChosenClass::FloatDestination)
         }
         _ if float::nan_sign(hook, arguments).is_some() => Some(ChosenClass::NanSign),
-        _ if float::special_operand_outside_domain(hook, arguments) => {
-            Some(ChosenClass::OutsideDomain)
-        }
         _ => fires(
             ChosenClass::SignedZero,
-            float::signed_zeros(hook, arguments) || float::zero_difference(hook, arguments),
+            float::signed_zeros(hook, arguments),
         ),
     }?;
     Some(ChosenValue::of_application(hook.into(), class, total))
@@ -1190,10 +1191,22 @@ pub(crate) fn evaluated_definedness(
     else {
         return Ok(Ok(HookDefinedness::Unknown));
     };
+    // A range map is the application of the `RANGEMAP` constructors, never constructor-like, and
+    // the `RANGEMAP` evaluator reads an argument only where it is a ground range map written
+    // with Int bounds and constructor-like values, answering `NotApplicable` (here `Unknown`)
+    // elsewhere (`rangemap`): its evaluation is the same one hook evaluation on literal
+    // arguments.
+    let range_map = symbol
+        .attributes
+        .hook
+        .as_deref()
+        .and_then(HookName::parse)
+        .is_some_and(|name| name.kind() == HookNamespace::RangeMap);
     if symbol.attributes.hook.is_none()
-        || !arguments
-            .iter()
-            .all(|argument| argument.attributes().constructor_like)
+        || !(range_map
+            || arguments
+                .iter()
+                .all(|argument| argument.attributes().constructor_like))
     {
         return Ok(Ok(HookDefinedness::Unknown));
     }
@@ -1279,6 +1292,8 @@ fn evaluate_with_context(
         return Ok(BuiltinResult::NotApplicable);
     };
     let unread = crate::hookless::unread_mark();
+    let unread_pair = crate::term::head::unread_pair_mark();
+    let constructor_unread = crate::open_point::constructor_unread_mark();
     let stops = crate::open_point::stops();
     let outcome = evaluate_composed(
         hook,
@@ -1311,12 +1326,28 @@ fn evaluate_with_context(
         }),
         stop => stop,
     })?;
+    // The point of a reading the evaluation's result rests on, left unread since the
+    // evaluation began: what a hookless literal denotes at any site (`crate::hookless`), the
+    // separation of a pair the pair-level route asked (`head::ReadingPair`), or a constructor
+    // term's at most one value (kk:t400-ctor-functional's `one-value`,
+    // `Term::at_most_one_element_read`). Where several are unread, every one of them is a true
+    // reason the value is left open, and the answer names one: the first of that order,
+    // whichever source's site asked first. The two readings of what a value denotes come
+    // before the count of a term's values, which counts the values of terms holding them.
+    let unread_point = if crate::hookless::unread_since(unread) {
+        Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL)
+    } else {
+        crate::term::head::unread_pair_since(unread_pair).or_else(|| {
+            crate::open_point::constructor_unread_since(constructor_unread)
+                .then_some(crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        })
+    };
     Ok(match outcome {
-        // An evaluator that reduced nothing because its result rests on what a hookless
-        // literal denotes, and took no reading of it (`crate::hookless`), did not leave the
-        // application unreduced for want of an evaluation: a strict run stops there, and work
-        // that withholds the point leaves the value open, as the text does.
-        BuiltinResult::NotApplicable if crate::hookless::unread_since(unread) => {
+        // An evaluator that reduced nothing because its result rests on such a reading, and
+        // took none, did not leave the application unreduced for want of an evaluation: a
+        // strict run stops there, and work that withholds the point leaves the value open, as
+        // the text does.
+        BuiltinResult::NotApplicable if let Some(unread_point) = unread_point => {
             if let Some(point) = crate::open_point::stopped_since(&stops) {
                 return Err(BuiltinError::OpenPoint {
                     point,
@@ -1326,8 +1357,7 @@ fn evaluate_with_context(
             }
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 detail: format!(
-                    "the value rests on the open point {}, read by no reading",
-                    crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL
+                    "the value rests on the open point {unread_point}, read by no reading"
                 ),
                 // Whether a value exists at all may rest on the reading too (a `Map`
                 // concatenation whose keys differ only in hookless literals has one under
@@ -1335,7 +1365,7 @@ fn evaluate_with_context(
                 // fact of `defined_at_defined_arguments` is shown.
                 defined: false,
                 defined_at_defined_arguments: false,
-                point: Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL),
+                point: Some(unread_point),
             })
         }
         outcome => outcome,
@@ -1634,6 +1664,7 @@ fn reads_builtin_values(hook: &str) -> bool {
                     | HookNamespace::List
                     | HookNamespace::Map
                     | HookNamespace::Set
+                    | HookNamespace::RangeMap
                     | HookNamespace::Substitution
             )
         )
@@ -1945,7 +1976,7 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Set) => {
                     set::evaluate(hook, arguments, sort_graph, result_collection)
                 }
-                Some(HookNamespace::Bytes) => bytes::evaluate(hook, arguments),
+                Some(HookNamespace::Bytes) => bytes::evaluate(hook, arguments, result_sort, total),
                 Some(HookNamespace::Float) => float::evaluate(hook, arguments),
                 Some(HookNamespace::MInt) => mint::evaluate(hook, arguments, result_sort, total),
                 Some(HookNamespace::String) => string::evaluate(
@@ -1960,6 +1991,7 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Substitution) => {
                     substitution::evaluate(hook, arguments, definition)
                 }
+                Some(HookNamespace::RangeMap) => rangemap::evaluate(hook, arguments, sort_graph),
                 _ => Ok(BuiltinResult::Unsupported(
                     UnsupportedHookReason::NotImplemented,
                 )),
@@ -2728,7 +2760,13 @@ pub(crate) enum Stated {
 /// is: [`total_at_defined_arguments`]), holds under each of them: at an argument with no value
 /// the application has none under every reading alike, so no step depends on the parameter
 /// there either. No reading is taken or recorded, and nothing stops, in
-/// every reading mode and scope; the point is not answered. Where the choice gives a value, or
+/// every reading mode and scope; the point is not answered. The exception is krust's own pick
+/// at a row decided `rest` ([`crate::open_point::chosen_or_picked`], taken only in an unassigned
+/// default-mode scope): the declaration excludes it as any other, and the same unevaluated
+/// application is then krust's answer there, not the registry's, which the run takes and
+/// records by the name `unspecified` (a krust pick, `crate::open_point::UNSPECIFIED`), so that
+/// it names the row it answered; a strict run, which takes the row's `rest`, still stops, and
+/// work in no scope withholds. Where the choice gives a value, or
 /// takes no reading (an undecided parameter), the declaration excludes nothing that is read, and
 /// the point is answered as above. An Explore assignment of a reading that gives no value here
 /// is answered exactly so, as default mode answers the same reading were it the choice: the
@@ -2778,6 +2816,29 @@ fn at_open_points(
         // The outcome is a function of the readings alone: computing it takes and records none.
         let outcome = outcome();
         if let Some(Stated::Answer(BuiltinResult::Bottom(_))) = outcome {
+            use crate::open_point::{UNSPECIFIED, is_krust_pick};
+            if readings
+                .iter()
+                .any(|(of, reading)| is_krust_pick(*of, *reading))
+            {
+                // The declaration excludes krust's own pick, taken in default mode at a row
+                // decided `rest`: krust's answer is then the value the declaration gives, which
+                // no reading names, the application left unevaluated. That answer is krust's,
+                // not the registry's, and is recorded as the pick `unspecified` in place of the
+                // excluded one, so that the run names the row it answered there.
+                let readings: Vec<_> = readings
+                    .iter()
+                    .map(|(of, reading)| {
+                        let reading = if is_krust_pick(*of, *reading) {
+                            Some(UNSPECIFIED)
+                        } else {
+                            *reading
+                        };
+                        (*of, reading)
+                    })
+                    .collect();
+                return answered_at_open_point(point, &readings, at, || Some(Stated::Nothing));
+            }
             // The declaration excludes the reading, an Explore assignment's as a default's, at
             // defined arguments; at an argument with no value every reading gives none.
             return Ok(BuiltinResult::Unsupported(
@@ -3064,10 +3125,12 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::LIST_OFF_RANGE,
         OpenPoint::MINT_DIVISION_BY_ZERO,
         OpenPoint::CHR_ORD_OFF_RANGE,
+        OpenPoint::CHRCHAR_SURROGATE_NUMBER,
         OpenPoint::COLLECTION_ORDER_AND_CHOICE,
         OpenPoint::COLLECTION_MEMBER_ORDER,
         OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD,
         OpenPoint::FLOAT_MIN_VALUE_OFF_DOMAIN,
+        OpenPoint::FLOAT_TO_INT_NON_FINITE,
         OpenPoint::BYTES_TO_INT_EMPTY,
         OpenPoint::REPLACEAT_END_BOUND,
         OpenPoint::BYTES_NEGATIVE_START,
@@ -3646,14 +3709,15 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
         right.sort(),
         "values_differ compares operands of one sort: {left:?} and {right:?}"
     );
-    // Two different constructor-like terms holding a hookless literal may differ only there,
-    // where they are apart under kk:t440-hookless-token-dv's sentence (a) alone: the apartness
-    // search decides them, reading the point where no other pair does.
+    // Two different constructor-like terms holding a value whose separation rests on a reading
+    // (a hookless literal, a Float zero token or above-range literal: `head::ReadingPair`) may
+    // differ only there: the apartness search decides them, reading the point where no other
+    // pair does.
     (left.attributes().constructor_like
         && right.attributes().constructor_like
         && left != right
-        && !left.holds_hookless_literal()
-        && !right.holds_hookless_literal())
+        && !left.holds_reading_pair_value()
+        && !right.holds_reading_pair_value())
         || crate::definedness::terms_apart(sorts, left, right).is_some()
 }
 
@@ -3667,7 +3731,24 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
 /// fixed root too: different roots are different values, and two applications of one
 /// free symbol are equal exactly when their arguments are.
 fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
-    if left.holds_hookless_literal() || right.holds_hookless_literal() {
+    let equal = equality_by_shape(left, right, sort_graph)?;
+    // `true` reads the operands as one element each, which a term holding a constructor no
+    // written sentence states one value of is only under kk:t400-ctor-functional's `one-value`
+    // (`Term::constructor_resting_on_one_value`): asked here, where the answer rests on it;
+    // not read, the application is left unevaluated. A hookless literal's sentence (b) is
+    // asked where its pair is compared (`evaluate_hookless_equality`); the other reading pairs'
+    // values are one value each in every reading.
+    let one_value = || {
+        left.constructor_resting_on_one_value()
+            .or_else(|| right.constructor_resting_on_one_value())
+            .is_none_or(|symbol| symbol.attributes.constructor_one_value_read())
+    };
+    (!equal || one_value()).then_some(equal)
+}
+
+/// [`evaluate_equality`]'s answer before `true` asks what it reads of the operands' value count.
+fn equality_by_shape(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
+    if left.holds_reading_pair_value() || right.holds_reading_pair_value() {
         return evaluate_hookless_equality(left, right, sort_graph);
     }
     if left.attributes().constructor_like && right.attributes().constructor_like {
@@ -3687,6 +3768,11 @@ fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) 
 /// element (sentence (b)): `false` needs the first where no other pair separates the operands,
 /// `true` the second where the operands are equal through a literal. Each reads the point
 /// ([`crate::hookless`]); a pair that decides in every reading decides first.
+///
+/// The other values whose separation rests on a reading ([`ReadingPair`]: the two zero tokens
+/// of a Float format, a Float pair with an above-range side) are compared here too, through the
+/// same pair-level route: `false` at such a pair needs its reading, and a value equal to itself
+/// is one value in every reading, so `true` reads nothing there.
 fn evaluate_hookless_equality(
     left: &Term,
     right: &Term,
@@ -3695,17 +3781,30 @@ fn evaluate_hookless_equality(
     if crate::definedness::terms_apart_reading_free(sort_graph, left, right).is_some() {
         return Some(false);
     }
-    let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph);
-    match (equal, hookless) {
-        (Some(equal), false) => Some(equal),
-        (Some(_), true) => crate::hookless::decides().and(equal),
-        (None, _) => None,
+    let (equal, rests_on) = hookless_equality_by_roots(left, right, sort_graph);
+    match equal {
+        Some(equal) if rests_on.is_empty() => Some(equal),
+        Some(equal) => rests_on.read_all().then_some(equal),
+        None => None,
     }
 }
 
 /// What [`hookless_equality_by_roots`] answers for a pair: whether its terms are equal under
-/// `distinct-elements` (`None` where undecided), and whether that rests on a hookless literal.
-type PairAnswer = (Option<bool>, bool);
+/// the readings of the pairs whose separation rests on one (`None` where undecided), and which
+/// of those readings the answer rests on (none where it holds in every reading).
+type PairAnswer = (Option<bool>, ReadingPairs);
+
+/// Of two sets of readings, each enough for an answer, the one to ask: one that no above-range
+/// pair is in comes first, since no reading separates such a pair.
+fn preferred_readings(first: Option<ReadingPairs>, second: ReadingPairs) -> ReadingPairs {
+    first.map_or(second, |first| {
+        if second.without_above_range() && !first.without_above_range() {
+            second
+        } else {
+            first
+        }
+    })
+}
 
 /// [`evaluate_equality_by_roots`], keeping the pairs of hookless literals: the answer under
 /// `distinct-elements` (`None` where undecided), and whether it rests on a hookless literal.
@@ -3801,7 +3900,9 @@ struct PairFrame {
     pair: (Term, Term),
     pending: Vec<(Term, Term)>,
     undecided: bool,
-    differ_at_hookless: bool,
+    /// The readings under which some pair compared so far differs, the preferred of those found
+    /// ([`preferred_readings`]).
+    differ_at: Option<ReadingPairs>,
     equal_at_hookless: bool,
     /// Whether some pair of sets of one size was compared element by element.
     through_sets: bool,
@@ -3819,10 +3920,15 @@ impl PairFrame {
             pending: vec![pair.clone()],
             pair,
             undecided: false,
-            differ_at_hookless: false,
+            differ_at: None,
             equal_at_hookless: false,
             through_sets: false,
         }
+    }
+
+    /// Notes that a pair compared differs under `readings`.
+    fn differs_at(&mut self, readings: ReadingPairs) {
+        self.differ_at = Some(preferred_readings(self.differ_at, readings));
     }
 
     /// Compares the pending pairs until the answer is known or two sets of one size are to be
@@ -3835,16 +3941,19 @@ impl PairFrame {
             }
         }
         while let Some((left, right)) = self.pending.pop() {
-            let hookless = left.holds_hookless_literal() || right.holds_hookless_literal();
             if left == right {
-                self.equal_at_hookless |= hookless;
+                // One term is one value where it denotes at most one element: a hookless
+                // literal's sentence (b), and in every reading for any other value.
+                self.equal_at_hookless |=
+                    left.holds_hookless_literal() || right.holds_hookless_literal();
                 continue;
             }
-            if !hookless
+            if !left.holds_reading_pair_value()
+                && !right.holds_reading_pair_value()
                 && left.attributes().constructor_like
                 && right.attributes().constructor_like
             {
-                return PairStep::Answer((Some(false), false));
+                return PairStep::Answer((Some(false), ReadingPairs::default()));
             }
             if let (Some(left_root), Some(right_root)) = (fixed(&left), fixed(&right)) {
                 match compare_roots(left_root, right_root) {
@@ -3852,7 +3961,7 @@ impl PairFrame {
                         if left_root.root() == FixedRoot::FreeConstructor
                             || right_root.root() == FixedRoot::FreeConstructor =>
                     {
-                        return PairStep::Answer((Some(false), false));
+                        return PairStep::Answer((Some(false), ReadingPairs::default()));
                     }
                     RootComparison::SameApplication(same)
                         if left_root.root() == FixedRoot::FreeConstructor =>
@@ -3864,9 +3973,15 @@ impl PairFrame {
                         continue;
                     }
                     RootComparison::DomainValues => {
-                        // Different texts of one sort: hookless literals here, since a pair of
-                        // other literals was apart above.
-                        self.differ_at_hookless = true;
+                        // Different texts of one sort, one of which holds a value whose
+                        // separation may rest on a reading, since a pair of other literals was
+                        // apart above: its route says which.
+                        match ReadingPair::of_domain_values(&left, &right) {
+                            Some(pair) => self.differs_at(ReadingPairs::of(pair)),
+                            None => {
+                                return PairStep::Answer((Some(false), ReadingPairs::default()));
+                            }
+                        }
                         continue;
                     }
                     RootComparison::Collections(_) => {
@@ -3894,7 +4009,7 @@ impl PairFrame {
                             | InjectionEquality::Split(left, right),
                         ) => self.pending.push((left, right)),
                         Some(InjectionEquality::Distinct) => {
-                            return PairStep::Answer((Some(false), false));
+                            return PairStep::Answer((Some(false), ReadingPairs::default()));
                         }
                         Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
                             self.undecided = true;
@@ -3904,12 +4019,14 @@ impl PairFrame {
                 _ => self.undecided = true,
             }
         }
-        PairStep::Answer(if self.differ_at_hookless {
-            (Some(false), true)
+        PairStep::Answer(if let Some(readings) = self.differ_at {
+            (Some(false), readings)
         } else if self.undecided {
-            (None, false)
+            (None, ReadingPairs::default())
+        } else if self.equal_at_hookless {
+            (Some(true), ReadingPairs::of(ReadingPair::HooklessTexts))
         } else {
-            (Some(true), self.equal_at_hookless)
+            (Some(true), ReadingPairs::default())
         })
     }
 
@@ -3917,8 +4034,8 @@ impl PairFrame {
     /// decides it.
     fn take(&mut self, comparison: CollectionComparison) -> Option<PairAnswer> {
         match comparison {
-            CollectionComparison::Differ => return Some((Some(false), false)),
-            CollectionComparison::DifferAtHookless => self.differ_at_hookless = true,
+            CollectionComparison::Differ => return Some((Some(false), ReadingPairs::default())),
+            CollectionComparison::DifferAt(readings) => self.differs_at(readings),
             CollectionComparison::Pairs(pairs) => self.pending.extend(pairs),
             CollectionComparison::Undecided => self.undecided = true,
             CollectionComparison::Elements => {
@@ -3933,9 +4050,10 @@ impl PairFrame {
 enum CollectionComparison {
     /// Different values in every reading of what the hookless literals they hold denote.
     Differ,
-    /// Different values where distinct hookless literals denote distinct elements; what is
-    /// compared here decides them in no other reading.
-    DifferAtHookless,
+    /// Different values where the work takes every one of these readings ([`ReadingPairs`]):
+    /// distinct hookless literals denote distinct elements, the two zero tokens of a Float
+    /// format two zeros; what is compared here decides them in no other reading.
+    DifferAt(ReadingPairs),
     /// Equal exactly when the two terms of every pair are.
     Pairs(Vec<(Term, Term)>),
     /// Two sets of one size, compared element by element ([`SetElements`]).
@@ -4056,15 +4174,18 @@ struct SetElements {
     other: Option<usize>,
     /// How the element differs from the other set's elements compared with it so far.
     outside: Outside,
-    differ_at_hookless: bool,
+    /// The readings under which some element found outside the other set is so, the
+    /// preferred of those found ([`preferred_readings`]).
+    differ_at: Option<ReadingPairs>,
 }
 
 /// How an element is outside a set ([`SetElements`]).
 enum Outside {
     /// It differs from each of the set's elements in every reading.
     EveryReading,
-    /// It differs from each of them under `distinct-elements`, from some only there.
-    AtHookless,
+    /// It differs from each of them where the work takes every one of these readings, from
+    /// some only there.
+    At(ReadingPairs),
 }
 
 /// What a [`SetElements`] needs next: its answer, or the answer of a pair of elements.
@@ -4082,7 +4203,7 @@ impl SetElements {
             element: 0,
             other: None,
             outside: Outside::EveryReading,
-            differ_at_hookless: false,
+            differ_at: None,
         }
     }
 
@@ -4111,10 +4232,9 @@ impl SetElements {
                     self.element = 0;
                     continue;
                 }
-                return SetStep::Answer(if self.differ_at_hookless {
-                    CollectionComparison::DifferAtHookless
-                } else {
-                    CollectionComparison::Undecided
+                return SetStep::Answer(match self.differ_at {
+                    Some(readings) => CollectionComparison::DifferAt(readings),
+                    None => CollectionComparison::Undecided,
                 });
             };
             let next = match self.other {
@@ -4131,7 +4251,9 @@ impl SetElements {
             let Some(other) = others.get(next) else {
                 match self.outside {
                     Outside::EveryReading => return SetStep::Answer(CollectionComparison::Differ),
-                    Outside::AtHookless => self.differ_at_hookless = true,
+                    Outside::At(readings) => {
+                        self.differ_at = Some(preferred_readings(self.differ_at, readings));
+                    }
                 }
                 self.element += 1;
                 self.other = None;
@@ -4157,8 +4279,13 @@ impl SetElements {
             unreachable!("an answer comes for an element being compared")
         };
         match answer {
-            (Some(false), false) => {}
-            (Some(false), true) => self.outside = Outside::AtHookless,
+            (Some(false), readings) if readings.is_empty() => {}
+            (Some(false), readings) => {
+                self.outside = Outside::At(match self.outside {
+                    Outside::EveryReading => readings,
+                    Outside::At(before) => before.with(readings),
+                });
+            }
             (Some(true) | None, _) => {
                 self.element += 1;
                 self.other = None;
@@ -4451,14 +4578,23 @@ mod tests {
         )
     }
 
+    /// `symbol`, an ordinary constructor, with its one value stated (form F1) as a kompiled text
+    /// states it: no equality over it rests on kk:t400-ctor-functional's reading.
+    fn stated(mut symbol: Symbol) -> Symbol {
+        symbol.attributes = symbol.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+        );
+        symbol
+    }
+
     #[test]
     fn fu17_equality_checks_every_constructor_argument() {
         let int = Sort::simple("SortInt");
-        let p = Arc::new(Symbol::constructor(
+        let p = Arc::new(stated(Symbol::constructor(
             "p",
             vec![int, int],
             Sort::simple("SortPair"),
-        ));
+        )));
         let pair = |name, value| {
             Term::application(
                 p.clone(),
@@ -4476,6 +4612,44 @@ mod tests {
         assert_eq!(evaluate_equality(&pair("B", 2), &left, None), Some(false));
     }
 
+    /// `KEQUAL`'s `true` on two copies of a term holding a constructor no written sentence
+    /// states one value of reads each copy as one element, which kk:t400-ctor-functional's
+    /// `one-value` states: a default-mode scope takes it and records it, a strict one stops
+    /// there, and work outside a run leaves the equality undecided. `false` on different
+    /// constructor terms rests on no confusion, not on the count, and asks nothing; a constructor
+    /// whose one-value sentence (F1) is written asks nothing either.
+    #[test]
+    fn equality_of_identical_constructor_terms_reads_one_value() {
+        use crate::open_point::{ONE_VALUE, ReadingMode, ReadingScope};
+        let k = Sort::simple("SortK");
+        let dotk = Arc::new(Symbol::constructor("dotk", vec![], k));
+        let other = Arc::new(Symbol::constructor("other", vec![], k));
+        let term = |symbol: &Arc<Symbol>| Term::application(symbol.clone(), vec![], vec![]);
+        let (left, right) = (term(&dotk), term(&other));
+        assert_eq!(evaluate_equality(&left, &left, None), None);
+        assert_eq!(evaluate_equality(&left, &right, None), Some(false));
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(evaluate_equality(&left, &left, None), Some(true));
+            assert_eq!(scope.readings(), [ONE_VALUE]);
+        }
+        {
+            let stops = crate::open_point::stops();
+            let _scope = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(evaluate_equality(&left, &left, None), None);
+            assert_eq!(
+                crate::open_point::stopped_since(&stops),
+                Some(crate::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+            );
+        }
+        let mut stated = Symbol::constructor("unit", vec![], k);
+        stated.attributes = stated.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+        );
+        let stated = term(&Arc::new(stated));
+        assert_eq!(evaluate_equality(&stated, &stated, None), Some(true));
+    }
+
     /// `KEQUAL` over operands 20,000 free-constructor applications deep, on a 256 KiB thread:
     /// the equality walks the common spine with its pending pairs on the heap (a recursion per
     /// level overflowed here in every build). The operands share no node and end in a variable,
@@ -4489,7 +4663,7 @@ mod tests {
             .stack_size(64 << 20)
             .spawn(|| {
                 let sort = Sort::simple("SortS");
-                let wrap = Arc::new(Symbol::constructor("w", vec![sort], sort));
+                let wrap = Arc::new(stated(Symbol::constructor("w", vec![sort], sort)));
                 let chain = |name: &str| {
                     (0..LEVELS).fold(Term::variable(Variable::new(name, sort)), |term, _| {
                         Term::application(wrap.clone(), Vec::new(), vec![term])
@@ -4522,7 +4696,7 @@ mod tests {
         let sort = Sort::simple("SortElem");
         let constant = |name| {
             Term::application(
-                Arc::new(Symbol::constructor(name, Vec::new(), sort)),
+                Arc::new(stated(Symbol::constructor(name, Vec::new(), sort))),
                 Vec::new(),
                 Vec::new(),
             )
@@ -4561,11 +4735,11 @@ mod tests {
     #[test]
     fn fu17_equality_leaves_algebraic_argument_mismatches_undecided() {
         let sort = Sort::simple("SortElem");
-        let c = Arc::new(Symbol::constructor(
+        let c = Arc::new(stated(Symbol::constructor(
             "c",
             vec![Sort::simple("SortInt")],
             sort,
-        ));
+        )));
         let constant =
             |value| Term::application(c.clone(), Vec::new(), vec![int_term(BigInt::from(value))]);
         for (axioms, associative) in [
@@ -4700,6 +4874,65 @@ mod tests {
             evaluate(&decided),
             Ok(BuiltinResult::Value(value)) if value == bool_term(false)
         ));
+        assert_eq!(withholding.opened(), None);
+        assert!(withholding.readings().is_empty());
+    }
+
+    /// float-zero-literal-sign at `KEQUAL`: `0.0 ==K -0.0` is `false` only where the work takes
+    /// `written-sign`. A default-mode run takes and records it, a strict run stops there, and
+    /// withholding work leaves the value open. `0.0 ==K 0.0` is `true` and `0.0 ==K 1.0` is
+    /// `false` in every scope with no reading, and so is `true` of one application holding a
+    /// zero.
+    #[test]
+    fn kequal_of_the_two_zero_tokens_reads_written_sign() {
+        use crate::open_point::{
+            OpenPoint, ParameterReading, ReadingMode, ReadingScope, WRITTEN_SIGN,
+        };
+        use open_point_scopes::in_mode;
+        let point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+        let at = |left, right| hooked("KEQUAL.eq", Sort::simple("SortBool"), vec![left, right]);
+        let float = |text: &str| {
+            Term::domain_value_of(DomainKind::Float, Sort::builtin(BuiltinSort::Float), text)
+        };
+        let evaluate = |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        let zeros = at(float("0.0"), float("-0.0"));
+        let decided = [
+            (at(float("0.0"), float("0.0")), true),
+            (at(float("-0.0"), float("-0.0")), true),
+            (at(float("0.0"), float("1.0")), false),
+            (at(float("0.0"), float("-0.0f")), false),
+        ];
+        assert_eq!(in_mode(ReadingMode::Strict, || evaluate(&zeros)), Err(point));
+        assert_eq!(
+            in_mode(ReadingMode::Default, || evaluate(&zeros)),
+            Ok((
+                BuiltinResult::Value(bool_term(false)),
+                vec![ParameterReading::of(point, WRITTEN_SIGN)]
+            ))
+        );
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            for (term, expected) in &decided {
+                assert_eq!(
+                    in_mode(mode, || evaluate(term)),
+                    Ok((BuiltinResult::Value(bool_term(*expected)), Vec::new())),
+                    "{mode:?} {term:?}"
+                );
+            }
+        }
+        let withholding = ReadingScope::withholding();
+        assert!(matches!(
+            evaluate(&zeros),
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                point: Some(unread),
+                ..
+            })) if unread == point
+        ));
+        for (term, expected) in &decided {
+            assert!(matches!(
+                evaluate(term),
+                Ok(BuiltinResult::Value(value)) if value == bool_term(*expected)
+            ));
+        }
         assert_eq!(withholding.opened(), None);
         assert!(withholding.readings().is_empty());
     }
@@ -5042,9 +5275,11 @@ mod tests {
         );
         let seq =
             |item: Term, tail: Term| Term::application(kseq.clone(), Vec::new(), vec![item, tail]);
+        // `kseq` and `dotk` are the prelude's, which no sentence gives one value; the items and
+        // the user's constructors are ordinary ones, their one value stated (form F1).
         let item = |name: &str| {
             Term::application(
-                Arc::new(Symbol::constructor(name, Vec::new(), k_item)),
+                Arc::new(stated(Symbol::constructor(name, Vec::new(), k_item))),
                 Vec::new(),
                 Vec::new(),
             )
@@ -5066,7 +5301,7 @@ mod tests {
         let user = |name: &str, sort: &Sort, arguments: Vec<Term>| {
             let argument_sorts = arguments.iter().map(Term::sort).collect();
             Term::application(
-                Arc::new(Symbol::constructor(name, argument_sorts, *sort)),
+                Arc::new(stated(Symbol::constructor(name, argument_sorts, *sort))),
                 Vec::new(),
                 arguments,
             )
@@ -5128,13 +5363,30 @@ mod tests {
             (x.clone(), bare_z, None),
             (a.clone(), seq(a.clone(), dotk.clone()), None),
         ]);
+        // `true` on equal operands holding `kseq` or `dotk`, which no written sentence gives one
+        // value, reads each as one element, kk:t400-ctor-functional's `one-value`: each hook
+        // runs in a default-mode scope, which takes it and records it there and nowhere else.
         for (left, right, expected) in cases {
             for (left, right) in [(&left, &right), (&right, &left)] {
                 let arguments = [left.clone(), right.clone()];
-                let result = |hook| match evaluate_hook(hook, &arguments) {
-                    Ok(Ok(BuiltinResult::Value(value))) => read_bool(&value),
-                    Ok(Ok(BuiltinResult::NotApplicable)) => None,
-                    other => panic!("{hook} on {left:?} and {right:?}: {other:?}"),
+                let reads_one_value = expected == Some(true)
+                    && left.constructor_resting_on_one_value().is_some();
+                let result = |hook| {
+                    let scope = crate::open_point::ReadingScope::enter(
+                        crate::open_point::ReadingMode::Default,
+                    );
+                    let value = match evaluate_hook(hook, &arguments) {
+                        Ok(Ok(BuiltinResult::Value(value))) => read_bool(&value),
+                        Ok(Ok(BuiltinResult::NotApplicable)) => None,
+                        other => panic!("{hook} on {left:?} and {right:?}: {other:?}"),
+                    };
+                    let expected_readings: &[_] = if reads_one_value {
+                        &[crate::open_point::ONE_VALUE]
+                    } else {
+                        &[]
+                    };
+                    assert_eq!(scope.readings(), expected_readings, "{hook} on {left:?}");
+                    value
                 };
                 assert_eq!(result("KEQUAL.eq"), expected, "{left:?} ==K {right:?}");
                 assert_eq!(
@@ -5999,6 +6251,42 @@ mod tests {
         Term::raw_domain_value(Sort::simple("SortFloat"), value)
     }
 
+    /// `hook` at `arguments`, whose value rests on which zero a zero token among them names
+    /// (float-zero-literal-sign, kk:t290-float-literal-neg-zero): a default-mode run takes
+    /// `written-sign`, records it and gives `expected`, and work in no scope leaves the
+    /// application unevaluated at that point.
+    fn assert_written_sign(hook: &str, arguments: &[Term], expected: BuiltinResult) {
+        use crate::open_point::{
+            OpenPoint, ParameterReading, ReadingMode, ReadingScope, WRITTEN_SIGN,
+        };
+        const POINT: OpenPoint = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(
+                evaluate_hook(hook, arguments),
+                Ok(Ok(expected)),
+                "{hook}{arguments:?}"
+            );
+            assert_eq!(
+                scope.readings(),
+                [ParameterReading::of(POINT, WRITTEN_SIGN)],
+                "{hook}{arguments:?}"
+            );
+        }
+        assert!(
+            matches!(
+                evaluate_hook(hook, arguments),
+                Ok(Ok(BuiltinResult::Unsupported(
+                    UnsupportedHookReason::Unspecified {
+                        point: Some(POINT),
+                        ..
+                    }
+                )))
+            ),
+            "{hook}{arguments:?} in no scope"
+        );
+    }
+
     #[test]
     fn float_representation_hooks_use_canonical_k_tokens() {
         // `--Float 0.0f` is the point neg-zero, whose default `neg-flip-zero` a default-mode
@@ -6092,7 +6380,6 @@ mod tests {
             ("FLOAT.sign", "NaNp113x15", boolean(false)),
             ("FLOAT.isNaN", "NaNp113x15", boolean(true)),
             ("FLOAT.sign", "-1e-30p11x5", boolean(true)),
-            ("FLOAT.sign", "0e0p2x2", boolean(false)),
             ("FLOAT.precision", "1.0p2x2", int(2)),
             ("FLOAT.precision", "1.0p053x011", int(53)),
             ("FLOAT.exponentBits", "1.0p024x008", int(8)),
@@ -6104,6 +6391,9 @@ mod tests {
                 "{hook}({token})"
             );
         }
+        // The sign of a zero token of a format the evaluator reads from the token alone is that
+        // of the zero it names.
+        assert_written_sign("FLOAT.sign", &[float_term("0e0p2x2")], boolean(false));
         assert_eq!(
             evaluate_hook("FLOAT.precision", &[float_term("1.0p99999999999x8")]),
             Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(
@@ -6295,8 +6585,6 @@ mod tests {
                 "0.0f",
                 "1.40129846e-45p24x8",
             ),
-            ("FLOAT.div", "1.0", "0.0", "Infinityp53x11"),
-            ("FLOAT.div", "0.0", "0.0", "NaNp53x11"),
             ("FLOAT.mul", "Infinityf", "0.0f", "NaNp24x8"),
         ];
 
@@ -6305,6 +6593,46 @@ mod tests {
                 evaluate_hook(hook, &[float_term(left), float_term(right)]),
                 Ok(Ok(BuiltinResult::Value(float_term(expected)))),
                 "{hook}({left}, {right})"
+            );
+        }
+        // `/Float` at a zero divisor is the point zero-divisor of
+        // kk:t143-float-special-operands, whose policy `per-case` picks `signed-limits` at a
+        // nonzero dividend and `nan-and-negative-zero` at a zero one: a strict run stops there,
+        // and only a default-mode run takes the pick. `0.0 /Float 0.0` is NaN at either zero
+        // the one token names, so it reads no zero's sign.
+        open_point_scopes::assert_reads(
+            crate::open_point::OpenPoint::FLOAT_ZERO_DIVISOR,
+            crate::open_point::NAN_AND_NEGATIVE_ZERO,
+            &BuiltinResult::Value(float_term("NaNp53x11")),
+            || float::evaluate("FLOAT.div", &[float_term("0.0"), float_term("0.0")]),
+        );
+        // 1/+0 is +inf and 1/-0 is -inf under `signed-limits`: the quotient also rests on which
+        // zero `0.0` names, so the run reads float-zero-literal-sign beside zero-divisor.
+        {
+            use crate::open_point::{OpenPoint, ParameterReading, ReadingMode};
+            let evaluation =
+                || float::evaluate("FLOAT.div", &[float_term("1.0"), float_term("0.0")]);
+            assert_eq!(
+                open_point_scopes::in_mode(ReadingMode::Strict, evaluation),
+                Err(OpenPoint::FLOAT_ZERO_DIVISOR),
+                "strict"
+            );
+            assert_eq!(
+                open_point_scopes::in_mode(ReadingMode::Default, evaluation),
+                Ok((
+                    BuiltinResult::Value(float_term("Infinityp53x11")),
+                    vec![
+                        ParameterReading::of(
+                            OpenPoint::FLOAT_ZERO_DIVISOR,
+                            crate::open_point::SIGNED_LIMITS
+                        ),
+                        ParameterReading::of(
+                            OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+                            crate::open_point::WRITTEN_SIGN
+                        ),
+                    ]
+                )),
+                "default"
             );
         }
     }
@@ -6325,9 +6653,6 @@ mod tests {
             ("NaN", 2, "NaNp53x11"),
             ("Infinityf", 2, "Infinityp24x8"),
             ("-Infinity", 2, "NaNp53x11"),
-            ("0.0", 2, "0e+00p53x11"),
-            ("-0.0f", 2, "0e+00p24x8"),
-            ("-0.0", 2, "0e+00p53x11"),
             ("8.0f", 3, "2.00000000e+00p24x8"),
             ("-8.0", 3, "-2.0000000000000000e+00p53x11"),
             ("27.0", 3, "3.0000000000000000e+00p53x11"),
@@ -6336,10 +6661,6 @@ mod tests {
             ("2.0", 0, "NaNp53x11"),
             ("2.0", 1, "2.0000000000000000e+00p53x11"),
             ("4.0", -1, "2.5000000000000000e-01p53x11"),
-            ("-0.0", 3, "-0e+00p53x11"),
-            ("-0.0", -3, "-Infinityp53x11"),
-            ("-0.0", -2, "Infinityp53x11"),
-            ("0.0f", -3, "Infinityp24x8"),
             ("Infinity", -3, "0e+00p53x11"),
             ("-Infinity", 3, "-Infinityp53x11"),
             ("-Infinity", -3, "-0e+00p53x11"),
@@ -6355,6 +6676,25 @@ mod tests {
                 "root({value}, {degree})"
             );
         }
+        // The root of a zero token rests on which zero it names: in an odd degree the root has
+        // the zero's sign; in an even positive degree +0's root is +0 and -0's is left open
+        // (outside the described domain), and in a degree of 0 or below both are left open, so
+        // the two zeros have no one datum every model gives.
+        for (value, degree, expected) in [
+            ("0.0", 2, "0e+00p53x11"),
+            ("-0.0f", 2, "0e+00p24x8"),
+            ("-0.0", 2, "0e+00p53x11"),
+            ("-0.0", -2, "Infinityp53x11"),
+            ("-0.0", 3, "-0e+00p53x11"),
+            ("-0.0", -3, "-Infinityp53x11"),
+            ("0.0f", -3, "Infinityp24x8"),
+        ] {
+            assert_written_sign(
+                "FLOAT.root",
+                &[float_term(value), int_term(BigInt::from(degree))],
+                BuiltinResult::Value(float_term(expected)),
+            );
+        }
     }
 
     #[test]
@@ -6362,14 +6702,24 @@ mod tests {
         let float_cases = [
             ("FLOAT.min", "NaNf", "2.0f", "2.00000000e+00p24x8"),
             ("FLOAT.max", "2.0", "NaN", "2.0000000000000000e+00p53x11"),
-            ("FLOAT.min", "-0.0f", "0.0f", "-0e+00p24x8"),
-            ("FLOAT.max", "-0.0", "0.0", "0e+00p53x11"),
         ];
         for (hook, left, right, expected) in float_cases {
             assert_eq!(
                 evaluate_hook(hook, &[float_term(left), float_term(right)]),
                 Ok(Ok(BuiltinResult::Value(float_term(expected)))),
                 "{hook}({left}, {right})"
+            );
+        }
+        // Were both tokens to name one zero, min and max would be that zero: the evaluator's
+        // -0 and +0 rest on the written signs.
+        for (hook, left, right, expected) in [
+            ("FLOAT.min", "-0.0f", "0.0f", "-0e+00p24x8"),
+            ("FLOAT.max", "-0.0", "0.0", "0e+00p53x11"),
+        ] {
+            assert_written_sign(
+                hook,
+                &[float_term(left), float_term(right)],
+                BuiltinResult::Value(float_term(expected)),
             );
         }
 
@@ -6417,17 +6767,27 @@ mod tests {
             ("FLOAT.max", "2.0", "0.1f", "2.0000000000000000e+00p53x11"),
             ("FLOAT.min", "0.1f", "2.0", "1.0000000149011612e-01p53x11"),
             ("FLOAT.min", "2.0", "0.1f", "1.0000000149011612e-01p53x11"),
-            ("FLOAT.min", "-0.0f", "0.0", "-0e+00p53x11"),
-            ("FLOAT.min", "0.0", "-0.0f", "-0e+00p53x11"),
             ("FLOAT.max", "NaNf", "2.0", "2.0000000000000000e+00p53x11"),
             ("FLOAT.add", "Infinityf", "1.0", "Infinityp53x11"),
-            ("FLOAT.div", "1.0p24x8", "0.0p53x11", "Infinityp53x11"),
         ];
         for (hook, left, right, expected) in cases {
             assert_eq!(
                 evaluate_hook(hook, &[float_term(left), float_term(right)]),
                 Ok(Ok(BuiltinResult::Value(float_term(expected)))),
                 "{hook}({left}, {right})"
+            );
+        }
+        // Results that rest on which zero a zero token names: the minimum of the two zeros, and
+        // 1 over a zero.
+        for (hook, left, right, expected) in [
+            ("FLOAT.min", "-0.0f", "0.0", "-0e+00p53x11"),
+            ("FLOAT.min", "0.0", "-0.0f", "-0e+00p53x11"),
+            ("FLOAT.div", "1.0p24x8", "0.0p53x11", "Infinityp53x11"),
+        ] {
+            assert_written_sign(
+                hook,
+                &[float_term(left), float_term(right)],
+                BuiltinResult::Value(float_term(expected)),
             );
         }
         // Comparisons need no destination: they compare the exact values.
@@ -6463,7 +6823,6 @@ mod tests {
                 "1.00000024e+00p24x8",
             ),
             ("0.1f", 53, 11, "1.0000000149011612e-01p53x11"),
-            ("-0.0", 24, 8, "-0e+00p24x8"),
             ("Infinity", 24, 8, "Infinityp24x8"),
             ("NaN", 24, 8, "NaNp24x8"),
         ];
@@ -6481,6 +6840,16 @@ mod tests {
                 "round({value}, {precision}, {exponent_bits})"
             );
         }
+        // A zero converts to the zero of its sign: the result rests on which zero `-0.0` names.
+        assert_written_sign(
+            "FLOAT.round",
+            &[
+                float_term("-0.0"),
+                int_term(BigInt::from(24)),
+                int_term(BigInt::from(8)),
+            ],
+            BuiltinResult::Value(float_term("-0e+00p24x8")),
+        );
     }
 
     /// A format argument names a format when both its fields are positive: binary32 and
@@ -6537,7 +6906,6 @@ mod tests {
             ),
             ("FLOAT.int2float", vec![int(1), int(11), int(5)], "p11x5"),
             ("FLOAT.maxValue", vec![int(113), int(15)], "p113x15"),
-            ("FLOAT.maxValue", vec![int(1), int(1)], "p1x1"),
             ("FLOAT.minValue", vec![int(113), int(15)], "p113x15"),
             ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
         ];
@@ -7282,9 +7650,15 @@ mod tests {
         let apply = |symbol: &Arc<Symbol>, arguments: Vec<Term>| {
             Term::application(symbol.clone(), Vec::new(), arguments)
         };
-        let c = symbol("c", 1, &|_| {});
-        let d = symbol("d", 1, &|_| {});
-        let k = symbol("k", 1, &|_| {});
+        // The free constructors are ordinary ones, their one value stated (form F1).
+        let ordinary = |attributes: &mut SymbolAttributes| {
+            *attributes = attributes.clone().with_stated_facts(
+                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+            );
+        };
+        let c = symbol("c", 1, &ordinary);
+        let d = symbol("d", 1, &ordinary);
+        let k = symbol("k", 1, &ordinary);
         let assoc = symbol("g", 2, &|attributes| {
             attributes.set_symbol_type(SymbolType::Function(FunctionType::Total));
             *attributes = attributes
@@ -7361,7 +7735,13 @@ mod tests {
         let mut answers = [0_usize; 3];
         for left in &terms {
             for right in &terms {
-                let expected = role_equality(left, right);
+                // `wrap` and the macro `m` are written `constructor{}()` with no one-value
+                // sentence (F1), so `true` on operands holding one reads each as one element,
+                // kk:t400-ctor-functional's `one-value`, which work outside a run withholds.
+                let expected = match role_equality(left, right) {
+                    Some(true) if left.constructor_resting_on_one_value().is_some() => None,
+                    expected => expected,
+                };
                 assert_eq!(
                     evaluate_equality(left, right, None),
                     expected,
@@ -7378,8 +7758,12 @@ mod tests {
     }
 
     /// The value `hook` gives `arguments` in the context-free evaluation, which computes the
-    /// evaluator's own value in every class.
+    /// evaluator's own value in every class, in a default-mode run: at an open point it takes
+    /// the default reading (a zero token's `written-sign` of float-zero-literal-sign, among
+    /// them), where work in no scope would leave the application unevaluated.
     fn evaluator_value(hook: &str, arguments: &[Term]) -> Term {
+        let _default =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         match evaluate_hook(hook, arguments) {
             Ok(Ok(BuiltinResult::Value(value))) => value,
             other => panic!("{hook} is evaluated: {other:?}"),
@@ -7466,12 +7850,23 @@ mod tests {
             ("FLOAT.min", "NaN", "0.0"),
             ("FLOAT.max", "0.0", "0.0"),
             ("FLOAT.max", "-0.0", "-0.0"),
-            ("FLOAT.add", "0.0", "-0.0"),
         ] {
             assert_eq!(
                 chosen_class(hook, &[float_term(left), float_term(right)]),
                 None,
                 "{hook}({left}, {right})"
+            );
+        }
+        // A zero result of `+Float` is the point zero-result-sign of
+        // kk:t143-float-special-operands, which only a run reads (no context-free value), and no
+        // class: whatever zero a run's reading gives, nothing marks it.
+        for zero in ["0.0", "-0.0"] {
+            let arguments = [float_term("0.0"), float_term("-0.0")];
+            let value = float_term(zero);
+            assert_eq!(
+                chosen_value("FLOAT.add", &arguments, HookOutcome::Value(&value), false),
+                None,
+                "FLOAT.add(0.0, -0.0) = {zero}"
             );
         }
         assert_eq!(

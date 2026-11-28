@@ -681,6 +681,15 @@ impl RequestLiterals {
 /// as a constraint on the one set variable it holds ([`Admitted::as_match_target`]): an equation
 /// `t = v` (either way round) of terms of total symbols ([`denotes_one_element`]) where `t` holds
 /// one set variable once and `v` holds none.
+///
+/// Each `t[e]` has a value, which every reading of kk:t400-ctor-functional gives a constructor
+/// term, so `⋃_{e ∈ S} t[e] = v` gives `t[e] = v` at each `e` exactly where `v` is at most one
+/// element: were `v` the two elements `{a, b}`, `t[e1] = {a}` and `t[e2] = {b}` would satisfy
+/// it at `S = {e1, e2}` and neither element alone. So `v` holding a constructor no written
+/// sentence states one value of (`Term::constructor_resting_on_one_value`) would rest on the
+/// reading `one-value`; the admission is decided where the pattern is internalized, outside a
+/// run, where no reading is taken, so such an equation is not admitted, which holds in every
+/// reading.
 fn holds_at_each_element(predicate: &crate::rule::Predicate) -> bool {
     let crate::rule::Predicate::Equals(left, right) = predicate else {
         return false;
@@ -699,6 +708,7 @@ fn holds_at_each_element(predicate: &crate::rule::Predicate) -> bool {
         && occurrences.values().all(|count| *count == 1)
         && denotes_one_element(with)
         && denotes_one_element(without)
+        && without.constructor_resting_on_one_value().is_none()
 }
 
 /// Whether `term` denotes exactly one element when each of its set variables is read at one
@@ -1398,10 +1408,26 @@ pub struct DischargeCounts {
 /// where it does (`open_point::rests_on_functional_axiom`), so none of these readings is needed
 /// for it. The load lists no reading of kk:t397 (a8 ruling 2026-11-28: a reading is recorded
 /// where an answer rests on it, nowhere else).
+///
+/// Last, `kk:t197-overload-ctor#overload-equal` (`open_point::OVERLOAD_COVERED_EQUAL`, the
+/// registry's decided default of `overload-covered-arguments`) where some constructor production
+/// overloads a lesser constructor production in `overloads`, neither declared a function
+/// (`open_point::covered_overload_point`): lifting a term to a greater production of such a
+/// family, or lowering one to a lesser constructor, through the overload equation is that
+/// reading, and the load's verdicts and a client's analyses outside a run
+/// (`BackendDefinition::data_heads`) take it there (`open_point::takes_overload_equations`).
+/// It is listed at every such definition, whether or not any verdict of the load in fact rests on
+/// it: telling those apart would take a second full critical-pair check without the reading at
+/// every load. An over-listed decided reading is sound; it says the answers hold under it. A run's
+/// own scope asks the reading at each lift and lowering as at any other point, so a strict run
+/// stops there and a default run records it there too. This is interim (orchestrator ruling a8,
+/// 2026-11-28); ticket krust-load-claims-carry-readings replaces it with readings carried by
+/// each load claim and asked again in the run's scope.
 fn load_readings(
     value_productions: &BTreeSet<Name>,
     totals: &BTreeSet<Name>,
     symbols: &BTreeMap<Name, Arc<Symbol>>,
+    overloads: &OverloadGraph,
 ) -> Vec<crate::open_point::ParameterReading> {
     let owes_definedness = |name: &Name| {
         symbols.get(name).is_some_and(|symbol| {
@@ -1426,6 +1452,20 @@ fn load_readings(
     }) {
         readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
     }
+    let covered_constructor_overload = overloads.greater_than.iter().any(|(greater, lessers)| {
+        symbols.get(greater).is_some_and(|greater| {
+            lessers
+                .iter()
+                .filter_map(|lesser| symbols.get(lesser))
+                .any(|lesser| {
+                    crate::open_point::covered_overload_point(greater, lesser)
+                        == Some(crate::open_point::OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
+                })
+        })
+    });
+    if covered_constructor_overload {
+        readings.push(crate::open_point::OVERLOAD_COVERED_EQUAL);
+    }
     readings.sort();
     readings
 }
@@ -1441,8 +1481,11 @@ fn load_readings(
 ///   writes one for every K production it marks `functional`, so in a kompiled text this leaves
 ///   the prelude's symbols declared without it;
 /// - `constructor{}()` or `sortInjection{}()`: krust reads the one value of a constructed symbol
-///   from that role (`term::SymbolAttributes::exactly_one_value`, the reading `one-value` of
-///   `constructor-term-value-count`, and injections' embedding), not from `functional{}()`;
+///   from that role (`term::SymbolAttributes::exactly_one_value`, and injections' embedding),
+///   not from `functional{}()` alone; where no sentence states a constructor's one value, a
+///   step that uses its at most one value records `one-value` of
+///   `constructor-term-value-count`, and `functional-axiom` beside it where the constructor is
+///   declared `functional{}()` (`term::SymbolAttributes::one_value_rests_on_constructor_reading`);
 /// - `function{}()` beside `total{}()`, which states exactly one value by itself
 ///   (kk:t465-total-with-function, settled).
 fn functional_attribute_alone(symbol: &Symbol, declared_total: bool) -> bool {
@@ -3993,15 +4036,20 @@ impl BackendDefinition {
         // Before any term is built from these symbols, as above: a symbol whose one value rests
         // on `functional{}()` alone states no one value in its attributes, and the step that
         // uses that one value asks kk:t397's reading where it does
-        // (`SymbolAttributes::one_value_rests_on_functional_axiom`).
+        // (`SymbolAttributes::one_value_rests_on_functional_axiom`). A constructor declared
+        // `functional{}()` too gives a step that uses its at most one value both rows' readings
+        // to record (`SymbolAttributes::one_value_rests_on_constructor_reading`).
         for name in declared_with(KoreAttribute::Functional) {
-            if let Some(symbol) = symbols.get_mut(&name)
-                && functional_attribute_alone(symbol, totals.contains(&name))
-            {
-                Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+            if let Some(symbol) = symbols.get_mut(&name) {
+                if functional_attribute_alone(symbol, totals.contains(&name)) {
+                    Arc::make_mut(symbol).attributes.functional_axiom_alone = true;
+                }
+                if symbol.attributes.declares_constructor() {
+                    Arc::make_mut(symbol).attributes.functional_constructor = true;
+                }
             }
         }
-        let load_readings = load_readings(&value_productions, &totals, &symbols);
+        let load_readings = load_readings(&value_productions, &totals, &symbols, &overloads);
         let impure_symbols = declared_with(KoreAttribute::Impure);
         let builtin_domain_kinds =
             BuiltinSort::ALL.map(|builtin| domain_kind_in(&sorts, &Sort::builtin(builtin)));
@@ -4337,6 +4385,17 @@ impl BackendDefinition {
     /// a functional axiom, which is a translation mutant of kompile's (KK-ANYWHERE-VALUE), not
     /// the ruled translation. `kk:t490`'s fact that `anywhere` adds no sentence is settled text
     /// and is recorded nowhere.
+    ///
+    /// And `overload-equal` of `overload-covered-arguments` (kk:t197-overload-ctor#overload-equal,
+    /// the row's decided default), recorded at every definition where a constructor production
+    /// overloads a constructor production (`load_readings`): the load's critical-pair check and
+    /// a client's [`Self::data_heads`] lift and lower through those overload equations under it
+    /// (`open_point::takes_overload_equations`). It is listed whether or not a verdict in fact
+    /// rests on it; an over-listed decided reading is sound. A strict run takes it nowhere and
+    /// stops at each lift or lowering of its own steps that rests on it; a verdict of the load
+    /// that rested on it (a value claim it admitted) is not yet marked, and is read by a strict
+    /// run as by any other until ticket krust-load-claims-carry-readings carries readings on
+    /// each load claim.
     ///
     /// `functional-axiom` of `functional-attribute-meaning`
     /// (kk:t397-functional-attribute-alone#functional-axiom) is not among them: a symbol

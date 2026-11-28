@@ -99,6 +99,9 @@ use crate::smt::SmtType;
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) mod chunked;
 pub(crate) mod domain;
+// Consumed by the term layer and the Float representation once their lanes land.
+#[allow(dead_code)]
+pub(crate) mod float_class;
 pub mod head;
 pub mod items;
 pub mod names;
@@ -475,6 +478,12 @@ pub struct SymbolAttributes {
     /// Not part of the declaration: it is read from the definition's sentences once every
     /// symbol is known, so it is false until then.
     pub(crate) functional_axiom_alone: bool,
+    /// The symbol is declared `constructor{}()` beside `functional{}()` (the prelude's `kseq`
+    /// and `dotk`): where no written sentence states its one value, its at most one value rests
+    /// on kk:t400-ctor-functional's `one-value` and on kk:t397's `functional-axiom` both, and a
+    /// step that uses it records both ([`Self::one_value_rests_on_constructor_reading`]). Read
+    /// from the definition's sentences as `functional_axiom_alone` is, false until then.
+    pub(crate) functional_constructor: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -542,6 +551,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             functional_axiom_alone: false,
+            functional_constructor: false,
         }
     }
 }
@@ -572,6 +582,7 @@ impl SymbolAttributes {
             cell_collection_instance: false,
             overload_family: None,
             functional_axiom_alone: false,
+            functional_constructor: false,
         }
     }
 
@@ -586,9 +597,11 @@ impl SymbolAttributes {
         self.symbol_type = symbol_type;
     }
 
-    /// Every application has exactly one value wherever its arguments do. A constructor's (the
-    /// reading built in today, kk:t400-ctor-functional, `docs/compatibility.md` "Backend
-    /// scope") and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
+    /// Every application has exactly one value wherever its arguments do. A constructor's
+    /// (kk:t400-ctor-functional: its application has a value in both readings, and its one
+    /// value is the reading `one-value` where no written sentence states it, which a step that
+    /// uses it asks through [`Self::has_one_value`]; this form serves definedness and
+    /// classification, which hold in both readings) and a total function's (`function{}()` beside `total{}()`, or `functional{}()`
     /// beside a written one-value sentence) are attribute readings; a plain symbol's is a
     /// written sentence, form F1, and nothing else. Not a symbol whose one value rests on
     /// `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]): that one value is
@@ -609,6 +622,45 @@ impl SymbolAttributes {
     #[must_use]
     pub(crate) fn one_value_rests_on_functional_axiom(&self) -> bool {
         self.functional_axiom_alone
+    }
+
+    /// The symbol is a declared constructor whose at most one value at every argument no
+    /// written sentence states (form F1): kk:t400-ctor-functional gives its application a value
+    /// in both readings, and at most one only under the default `one-value` (under
+    /// `at-least-one` a constructor term may denote several elements). In a kompiled text
+    /// every constructor but the prelude's `kseq` and `dotk` has its F1 sentence written. A step
+    /// that uses that at most one value asks the reading where it does
+    /// ([`Self::has_one_value`] with [`OneValue::AtMost`],
+    /// `open_point::rests_on_constructor_one_value`); where the symbol is also declared
+    /// `functional{}()` it asks kk:t397's `functional-axiom` beside it.
+    #[must_use]
+    pub(crate) fn one_value_rests_on_constructor_reading(&self) -> bool {
+        self.symbol_type == SymbolType::Constructor
+            && self.declared_constructor
+            && !self.stated.one_value
+    }
+
+    /// Asks kk:t400-ctor-functional's `one-value` where a step uses this constructor's at most
+    /// one value ([`Self::one_value_rests_on_constructor_reading`]): a default-mode run takes
+    /// it and records it, a strict run stops there (`open(constructor-term-value-count)`), and
+    /// work that must hold in every reading answers no. Elsewhere it answers yes, asking
+    /// nothing.
+    #[must_use]
+    pub(crate) fn constructor_one_value_read(&self) -> bool {
+        !self.one_value_rests_on_constructor_reading()
+            || crate::open_point::rests_on_constructor_one_value(self.functional_constructor)
+    }
+
+    /// [`Self::constructor_one_value_read`]'s answer itself
+    /// ([`crate::open_point::Answer::Read`] where nothing is
+    /// asked), for a caller that reports a stop apart from a withheld decision.
+    #[must_use]
+    pub(crate) fn constructor_one_value_answer(&self) -> crate::open_point::Answer {
+        if self.one_value_rests_on_constructor_reading() {
+            crate::open_point::constructor_one_value_answer(self.functional_constructor)
+        } else {
+            crate::open_point::Answer::Read
+        }
     }
 
     /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
@@ -676,8 +728,16 @@ impl SymbolAttributes {
     /// serve classification that concludes nothing, and attributes stored with a term or a rule
     /// (`ceil_free`, a rule's undefined symbols), whose obligation is discharged later by a step
     /// that asks here.
+    ///
+    /// At a constructor whose one value no written sentence states, exactly one value is asked
+    /// nothing: its callers conclude definedness, which kk:t400-ctor-functional gives in both
+    /// readings. At most one value rests on that row's `one-value` and is asked
+    /// ([`Self::constructor_one_value_read`]).
     #[must_use]
     pub fn has_one_value(&self, count: OneValue) -> bool {
+        if count == OneValue::AtMost && self.one_value_rests_on_constructor_reading() {
+            return self.constructor_one_value_read();
+        }
         let (stated, rests) = match count {
             OneValue::Exactly => (self.exactly_one_value(), self.functional_axiom_alone),
             OneValue::AtMost => (
@@ -930,6 +990,8 @@ impl SymbolAttributes {
             overload_family: _,
             // Read from the definition's sentences, not declared by this symbol.
             functional_axiom_alone: _,
+            // Read from the definition's sentences, not declared by this symbol.
+            functional_constructor: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -1184,6 +1246,9 @@ pub struct TermAttributes {
     /// See [`TermAttributes::holds_hookless_literal`]; set only by `Term::allocate`: from the
     /// kind for every node but a domain value, whose builder gives it.
     hookless_literal: bool,
+    /// See [`TermAttributes::holds_reading_float`]; set only by `Term::allocate`, as
+    /// `hookless_literal` is.
+    reading_float: bool,
     /// Some application in this term has a head whose rigid normal forms rest on kk:t397's
     /// reading `functional-axiom` ([`SymbolAttributes::rigidity_rests_on_functional_axiom`]), so
     /// that a value claim the term carries rests on it too ([`TermAttributes::value_claimed`]).
@@ -1215,6 +1280,7 @@ impl Default for TermAttributes {
             ceil_free: false,
             has_macro_or_alias: false,
             hookless_literal: false,
+            reading_float: false,
             rigidity_reading: false,
             k_cells: 0,
             may_be_rigid: false,
@@ -1243,6 +1309,7 @@ impl fmt::Debug for TermAttributes {
             .field("ceil_free", &self.ceil_free)
             .field("has_macro_or_alias", &self.has_macro_or_alias)
             .field("hookless_literal", &self.hookless_literal)
+            .field("reading_float", &self.reading_float)
             .field("rigidity_reading", &self.rigidity_reading)
             .field("k_cells", &self.k_cells)
             .field("may_be_rigid", &self.may_be_rigid)
@@ -1312,6 +1379,20 @@ impl TermAttributes {
     /// scan).
     pub fn holds_hookless_literal(&self) -> bool {
         self.hookless_literal
+    }
+
+    /// Whether some node of this term is a Float domain value whose identity with another
+    /// value rests on a reading: one whose class ([`float_class::FloatLiteralClass`]) has a
+    /// point, a zero token or an above-range literal. A pair of such values of different texts
+    /// is decided through the pair-level route ([`head::ReadingPair`]), so a step that would
+    /// separate two terms by their spelling alone does not where either holds one. Only the
+    /// separation of different texts rests on the reading: equal texts are one term in every
+    /// reading, which two copies of a hookless literal are not (`crate::hookless`, sentence (b)).
+    ///
+    /// Like [`Self::holds_hookless_literal`], set at the domain value's build from its kind,
+    /// which its sort and text do not give, and read by neither term equality nor hashing.
+    pub fn holds_reading_float(&self) -> bool {
+        self.reading_float
     }
 
     /// The number of `<k>` cells of this term that are not nested in a `<k>` cell, saturated at
@@ -1756,7 +1837,8 @@ impl Term {
         value: impl Into<KoreString>,
     ) -> Self {
         let value = canonical_text(kind, &sort, value.into());
-        let term = Self::new_domain_value(sort, value, kind == DomainKind::Token);
+        let marks = DomainMarks::of(kind, &value);
+        let term = Self::new_domain_value(sort, value, marks);
         domain::note_construction(&term, kind);
         term
     }
@@ -1774,7 +1856,8 @@ impl Term {
             canonical_text(kind, &sort, value.clone()) == value,
             "{value:?} is not in the canonical text of {kind:?}"
         );
-        let term = Self::new_domain_value(sort, value, kind == DomainKind::Token);
+        let marks = DomainMarks::of(kind, &value);
+        let term = Self::new_domain_value(sort, value, marks);
         domain::note_construction(&term, kind);
         term
     }
@@ -1796,7 +1879,7 @@ impl Term {
             "{residue} is no residue of {sort:?}"
         );
         let value = format!("{residue}p{digits}").into();
-        let term = Self::new_domain_value(sort, value, false);
+        let term = Self::new_domain_value(sort, value, DomainMarks::NONE);
         domain::note_construction(&term, DomainKind::MInt(width));
         term
     }
@@ -1909,7 +1992,7 @@ impl Term {
     /// ([`Term::int`], [`Term::bool`], [`Term::string`], [`Term::bytes`]).
     #[cfg(any(test, feature = "raw-domain-values"))]
     pub fn raw_domain_value(sort: Sort, value: impl Into<KoreString>) -> Self {
-        Self::new_domain_value(sort, value.into(), false)
+        Self::new_domain_value(sort, value.into(), DomainMarks::NONE)
     }
 
     /// Whether some node of this term is a hookless literal
@@ -1919,9 +2002,30 @@ impl Term {
         self.attributes().holds_hookless_literal()
     }
 
+    /// Whether some node of this term is a Float value whose identity rests on a reading
+    /// ([`TermAttributes::holds_reading_float`]).
+    #[inline]
+    pub fn holds_reading_float(&self) -> bool {
+        self.attributes().holds_reading_float()
+    }
+
+    /// Whether some node of this term is a domain value whose separation from another of a
+    /// different text rests on a reading: a hookless literal or a reading-dependent Float value
+    /// ([`head::ReadingPair`]). A step that separates two terms by their spelling alone holds in
+    /// every reading only where neither does.
+    #[inline]
+    pub fn holds_reading_pair_value(&self) -> bool {
+        let attributes = self.attributes();
+        attributes.hookless_literal || attributes.reading_float
+    }
+
     /// The leaf a dropped handle is left on ([`DETACHED`]): no value of any sort.
     fn sentinel() -> Self {
-        Self::new_domain_value(Sort::variable(Name::from("")), KoreString::from(""), false)
+        Self::new_domain_value(
+            Sort::variable(Name::from("")),
+            KoreString::from(""),
+            DomainMarks::NONE,
+        )
     }
 
     pub fn variable(variable: Variable) -> Self {
@@ -2597,6 +2701,44 @@ impl Term {
             .map(head::Distinct::of_concrete)
     }
 
+    /// The first application in this term, in pre-order, of a constructor whose at most one
+    /// value rests on kk:t400-ctor-functional's `one-value`
+    /// ([`SymbolAttributes::one_value_rests_on_constructor_reading`]), asking nothing: a step
+    /// that reads two occurrences of this term as one element asks the reading of that symbol
+    /// ([`SymbolAttributes::constructor_one_value_read`]). A term with no variable-free part to
+    /// walk is not skipped: the fact is of the symbols, not of the variables.
+    #[must_use]
+    pub(crate) fn constructor_resting_on_one_value(&self) -> Option<&Arc<Symbol>> {
+        let mut pending = vec![self];
+        while let Some(term) = pending.pop() {
+            if let TermKind::Application { symbol, .. } = term.kind()
+                && symbol.attributes.one_value_rests_on_constructor_reading()
+            {
+                return Some(symbol);
+            }
+            let children = immediate_children(term.kind());
+            pending.extend(children.into_iter().rev());
+        }
+        None
+    }
+
+    /// Whether work that reads this term as at most one element (a key seen twice, a binding
+    /// replaced or removed in place, `KEQUAL`'s `true` on equal operands) takes the readings that
+    /// state it, asking each where the term needs it: kk:t440-hookless-token-dv's sentence (b)
+    /// at a hookless literal (`hookless::decides`), and kk:t400-ctor-functional's `one-value`
+    /// at a constructor no written sentence states one value of
+    /// ([`Self::constructor_resting_on_one_value`],
+    /// [`SymbolAttributes::constructor_one_value_read`]). False where one is not taken: the work
+    /// stopped there or withholds it, and the caller leaves its decision undecided, which holds
+    /// in every reading.
+    #[must_use]
+    pub(crate) fn at_most_one_element_read(&self) -> bool {
+        (!self.holds_hookless_literal() || crate::hookless::decides().is_some())
+            && self
+                .constructor_resting_on_one_value()
+                .is_none_or(|symbol| symbol.attributes.constructor_one_value_read())
+    }
+
     /// [`TermAttributes::ceil_free`] under kk:t397's reading `functional-axiom`, asking nothing:
     /// the term is ceil-free, or every obligation in it is the one value of a symbol whose one
     /// value rests on `functional{}()` alone
@@ -2686,40 +2828,53 @@ impl Term {
     /// subterms, and a pair below them by [`apart_on_work_list`], which keeps the pairs above
     /// the one being tried on the heap.
     ///
-    /// A pair of hookless literals of different texts ([`head::Apart::hookless_pair`]) decides
-    /// only where the search finds no other apart pair, and then only where the work takes the
-    /// reading of kk:t440-hookless-token-dv that states its sentence (a) ([`crate::hookless`]):
-    /// `f(1, k1)` and `f(2, k2)` are apart by their first arguments, with no reading.
+    /// A pair of domain values whose separation rests on a reading ([`head::ReadingPair`]: two
+    /// hookless literals of different texts, the two zero tokens of a Float format, a Float pair
+    /// with an above-range side) decides only where the search finds no other apart pair, and
+    /// then only where the work takes the reading that separates it
+    /// ([`head::ReadingPair::separates`]): `f(1, k1)` and `f(2, k2)` are apart by their first
+    /// arguments, with no reading, and so are `f(1, 0.0)` and `f(2, -0.0)`. Where the search met
+    /// several, the one a reading may separate is asked.
     #[must_use]
     pub(crate) fn apart_with(
         &self,
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Option<head::Apart> {
-        let outer = HOOKLESS_PAIR.replace(false);
+        let outer = READING_PAIR.replace(None);
         let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
-        let hookless = HOOKLESS_PAIR.replace(outer);
+        let pair = READING_PAIR.replace(outer);
         found.or_else(|| {
-            hookless
-                .then(crate::hookless::decides)
-                .flatten()
-                .map(head::Apart::of_hookless_literals)
+            pair.and_then(head::ReadingPair::separates)
+                .map(head::Apart::of_reading_pair)
         })
     }
 
-    /// [`Self::apart_with`] without a reading: a pair of hookless literals of different texts
-    /// decides nothing ([`head::Apart::hookless_pair`]), so the answer holds in every reading of
-    /// kk:t440-hookless-token-dv and no point is answered.
+    /// [`Self::apart_with`] without a reading: a pair whose separation rests on one
+    /// ([`head::ReadingPair`]) decides nothing, so the answer holds in every reading of its
+    /// parameter and no point is answered.
     #[must_use]
     pub(crate) fn apart_reading_free(
         &self,
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Option<head::Apart> {
-        let outer = HOOKLESS_PAIR.replace(false);
+        self.apart_reading_free_or_pair(other, injections).ok()
+    }
+
+    /// [`Self::apart_reading_free`], and where it finds no apart pair, the route of the pair
+    /// whose separation rests on a reading that [`Self::apart_with`] would ask (`Err(Some(_))`):
+    /// the terms are then apart exactly where the work takes that pair's reading. `Err(None)`
+    /// where the search met no such pair.
+    pub(crate) fn apart_reading_free_or_pair(
+        &self,
+        other: &Self,
+        injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
+    ) -> Result<head::Apart, Option<head::ReadingPair>> {
+        let outer = READING_PAIR.replace(None);
         let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
-        HOOKLESS_PAIR.set(outer);
-        found
+        let pair = READING_PAIR.replace(outer);
+        found.ok_or(pair)
     }
 
     pub fn sort(&self) -> Sort {
@@ -2751,10 +2906,10 @@ impl Term {
     /// The node of a domain value, for its three builders only: [`Self::domain_value_of`] (every
     /// value, with its kind), `raw_domain_value` (test builds) and the drop sentinel. The source
     /// scan of `term::domain` counts its callers.
-    fn new_domain_value(sort: Sort, value: KoreString, hookless: bool) -> Self {
+    fn new_domain_value(sort: Sort, value: KoreString, marks: DomainMarks) -> Self {
         Self::allocate(TermAllocation::DomainValue(
             TermKind::DomainValue { sort, value },
-            hookless,
+            marks,
         ))
     }
 
@@ -2768,10 +2923,11 @@ impl Term {
                 validate_attributes(&kind, &attributes, EvaluatedCache::Structural);
                 (kind, attributes)
             }
-            TermAllocation::DomainValue(kind, hookless) => {
+            TermAllocation::DomainValue(kind, marks) => {
                 let (mut attributes, _) = synthesize_attributes(&kind);
                 set_kind_attributes(&kind, &mut attributes);
-                attributes.hookless_literal = hookless;
+                attributes.hookless_literal = marks.hookless;
+                attributes.reading_float = marks.reading_float;
                 #[cfg(debug_assertions)]
                 validate_attributes(&kind, &attributes, EvaluatedCache::Structural);
                 (kind, attributes)
@@ -2780,6 +2936,7 @@ impl Term {
                 let kind = source.kind().clone();
                 let mut attributes = marked_attributes(source, &kind, value);
                 attributes.hookless_literal = source.attributes().hookless_literal;
+                attributes.reading_float = source.attributes().reading_float;
                 #[cfg(debug_assertions)]
                 validate_attributes(&kind, &attributes, EvaluatedCache::Marked);
                 (kind, attributes)
@@ -2834,6 +2991,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.ceil_free = ceil_free(kind);
     attributes.has_macro_or_alias = has_macro_or_alias(kind);
     attributes.hookless_literal = holds_hookless_literal(kind);
+    attributes.reading_float = holds_reading_float(kind);
     attributes.rigidity_reading = rigidity_reading(kind);
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
@@ -3036,17 +3194,19 @@ fn ceil_free(kind: &TermKind) -> bool {
         TermKind::DomainValue { .. } => true,
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         // The entries' summary: each key and value `ceil_free`, the keys' one header, and no
-        // repeated key (adjacent keys differ). Two keys that differ at a hookless literal are
-        // apart only under a reading of kk:t440-hookless-token-dv (its sentence (a)), so a map
-        // with two keys or more one of which holds one owes its definedness, which the
-        // definedness walk decides, reading the point there (`definedness::keys_apart`).
+        // repeated key (adjacent keys differ). Two keys that differ at a domain value whose
+        // separation rests on a reading (`head::ReadingPair`: a hookless literal, under sentence
+        // (a) of kk:t440-hookless-token-dv; a Float zero token, under `written-sign`) are apart
+        // only under it, so a map with two keys or more one of which holds one owes its
+        // definedness, which the definedness walk decides pair by pair, reading the point
+        // there (`definedness::keys_apart`).
         TermKind::Map { entries, rest, .. } => {
             let summary = entries.summary();
             rest.is_none()
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
-                && (entries.len() < 2 || !summary.extra.holds_hookless_key())
+                && (entries.len() < 2 || !summary.extra.holds_reading_pair_key())
         }
         // The items' summaries; a list has no obligation of its own.
         TermKind::List { heads, rest, .. } => {
@@ -3060,7 +3220,7 @@ fn ceil_free(kind: &TermKind) -> bool {
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
-                && (elements.len() < 2 || !summary.extra.holds_hookless_key())
+                && (elements.len() < 2 || !summary.extra.holds_reading_pair_key())
         }
     }
 }
@@ -3171,31 +3331,45 @@ fn rigidity_reading(kind: &TermKind) -> bool {
 /// The `hookless_literal` attribute of a node with this kind, a domain value aside (its builder
 /// gives it): whether some child's, or some item's of a collection, holds.
 fn holds_hookless_literal(kind: &TermKind) -> bool {
+    held_below(
+        kind,
+        |attributes| attributes.hookless_literal,
+        items::ItemSummary::holds_hookless_literal,
+    )
+}
+
+/// The `reading_float` attribute of a node with this kind, a domain value aside (its builder
+/// gives it), as [`holds_hookless_literal`] gives `hookless_literal`.
+fn holds_reading_float(kind: &TermKind) -> bool {
+    held_below(
+        kind,
+        |attributes| attributes.reading_float,
+        items::ItemSummary::holds_reading_float,
+    )
+}
+
+/// Whether `node` holds of some child of a node with this kind, or `items` of some item of a
+/// collection, read from the items' summaries.
+fn held_below(
+    kind: &TermKind,
+    node: impl Fn(&TermAttributes) -> bool,
+    items: impl Fn(&items::ItemSummary) -> bool,
+) -> bool {
     if let TermKind::List { heads, rest, .. } = kind {
-        return heads.summary().extra.holds_hookless_literal()
+        return items(&heads.summary().extra)
             || rest.as_ref().is_some_and(|(middle, tails)| {
-                middle.attributes().hookless_literal
-                    || tails.summary().extra.holds_hookless_literal()
+                node(middle.attributes()) || items(&tails.summary().extra)
             });
     }
-    let items = match kind {
-        TermKind::Map { entries, rest, .. } => {
-            Some((entries.summary().extra.holds_hookless_literal(), rest))
-        }
-        TermKind::Set { elements, rest, .. } => {
-            Some((elements.summary().extra.holds_hookless_literal(), rest))
-        }
+    let held = match kind {
+        TermKind::Map { entries, rest, .. } => Some((items(&entries.summary().extra), rest)),
+        TermKind::Set { elements, rest, .. } => Some((items(&elements.summary().extra), rest)),
         _ => None,
     };
-    if let Some((items, rest)) = items {
-        return items
-            || rest
-                .as_ref()
-                .is_some_and(|rest| rest.attributes().hookless_literal);
+    if let Some((held, rest)) = held {
+        return held || rest.as_ref().is_some_and(|rest| node(rest.attributes()));
     }
-    fold_children(kind, false, |found, child| {
-        found || child.attributes().hookless_literal
-    })
+    fold_children(kind, false, |found, child| found || node(child.attributes()))
 }
 
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
@@ -3685,9 +3859,11 @@ impl<'t> ArgumentPairs<'t> {
 }
 
 std::thread_local! {
-    /// Whether the innermost [`Term::apart_with`] search on this thread met a pair of hookless
-    /// literals of different texts, which it leaves to the end of the search.
-    static HOOKLESS_PAIR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The first, in [`head::ReadingPair`]'s order, of the pairs whose separation rests on a
+    /// reading that the innermost [`Term::apart_with`] search on this thread met, which it
+    /// leaves to the end of the search.
+    static READING_PAIR: std::cell::Cell<Option<head::ReadingPair>> =
+        const { std::cell::Cell::new(None) };
 }
 
 /// What one pair of [`Term::apart_with`]'s search decides at its roots.
@@ -3813,8 +3989,10 @@ fn apart_step<'t>(
         head::RootComparison::DomainValues => head::Apart::of_domain_values(left_root, right_root)
             .map_or_else(
                 || {
-                    if head::Apart::hookless_pair(left_root, right_root) {
-                        HOOKLESS_PAIR.set(true);
+                    if let Some(pair) = head::Apart::reading_pair(left_root, right_root) {
+                        READING_PAIR.set(Some(
+                            READING_PAIR.get().map_or(pair, |met| met.min(pair)),
+                        ));
                     }
                     ApartStep::Undecided
                 },
@@ -4170,13 +4348,43 @@ enum EvaluatedCache {
     Marked,
 }
 
+/// What a domain value's domain kind says of it that its sort and text do not: whether it is a
+/// hookless literal ([`TermAttributes::holds_hookless_literal`]), and whether it is a Float value
+/// whose identity rests on a reading ([`TermAttributes::holds_reading_float`]).
+#[derive(Clone, Copy)]
+struct DomainMarks {
+    hookless: bool,
+    reading_float: bool,
+}
+
+impl DomainMarks {
+    /// A value built without a kind (a test build, the drop sentinel) or of a kind that marks
+    /// nothing.
+    const NONE: Self = Self {
+        hookless: false,
+        reading_float: false,
+    };
+
+    /// The marks of the value of `kind` whose canonical text is `value`.
+    fn of(kind: DomainKind, value: &KoreString) -> Self {
+        Self {
+            hookless: kind == DomainKind::Token,
+            reading_float: kind == DomainKind::Float
+                && value.as_utf8().is_ok_and(|text| {
+                    float_class::FloatLiteralClass::of_canonical(text)
+                        .point()
+                        .is_some()
+                }),
+        }
+    }
+}
+
 /// Ordinary construction supplies only a kind. Cache reconstruction supplies an immutable
 /// source, never caller-selected attributes or a kind that could disagree with that source.
 enum TermAllocation<'a> {
     Structural(TermKind),
-    /// A domain value's kind, and whether it is a hookless literal
-    /// ([`TermAttributes::holds_hookless_literal`]), which its kind does not say.
-    DomainValue(TermKind, bool),
+    /// A domain value's kind, and what its domain kind says of it that its term kind does not.
+    DomainValue(TermKind, DomainMarks),
     /// The source, and whether the mark certifies its value ([`TermAttributes::value_claimed`]).
     Marked(&'a Term, bool),
 }
@@ -5089,7 +5297,14 @@ impl Term {
     pub(crate) fn unshared_copy(&self) -> Self {
         let copy = |term: &Self| term.unshared_copy();
         if let TermKind::DomainValue { sort, value } = self.kind() {
-            return Self::new_domain_value(*sort, value.clone(), self.holds_hookless_literal());
+            return Self::new_domain_value(
+                *sort,
+                value.clone(),
+                DomainMarks {
+                    hookless: self.holds_hookless_literal(),
+                    reading_float: self.holds_reading_float(),
+                },
+            );
         }
         Self::new(match self.kind() {
             TermKind::And(left, right) => TermKind::And(copy(left), copy(right)),
@@ -6017,6 +6232,75 @@ mod tests {
             Term::domain_value_of_canonical(DomainKind::Float, float_sort, "1e0p11x5"),
             canonical_term
         );
+    }
+
+    /// float-zero-literal-sign at apartness: the two zero tokens of one format are apart only
+    /// where the work takes `written-sign`. A default-mode run takes and records it, a strict run
+    /// stops there, and work in no scope withholds. Equal zero tokens, and a zero against a
+    /// nonzero value or a zero of another format, decide with no reading, and so does a pair
+    /// of applications apart at another argument.
+    #[test]
+    fn float_zero_tokens_are_apart_only_under_written_sign() {
+        use crate::open_point::{
+            OpenPoint, ParameterReading, ReadingMode, ReadingScope, WRITTEN_SIGN,
+        };
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let float = |source: &str| Term::domain_value_of(DomainKind::Float, float_sort, source);
+        let pair = Arc::new(Symbol::constructor(
+            "pair",
+            vec![float_sort, float_sort],
+            Sort::simple("Pair"),
+        ));
+        let pair_of = |left: &str, right: &str| {
+            Term::application(Arc::clone(&pair), Vec::new(), vec![float(left), float(right)])
+        };
+        let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
+        let apart = |left: &Term, right: &Term| left.apart_with(right, &undecided).is_some();
+        let (zero, negative_zero) = (float("0.0"), float("-0.0"));
+        assert!(zero.holds_reading_float() && negative_zero.holds_reading_float());
+        assert!(!float("1.0").holds_reading_float());
+        assert!(pair_of("1.0", "-0.0").holds_reading_float());
+
+        let point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+        let reading_free = [
+            (zero.clone(), zero.clone(), false),
+            (zero.clone(), float("1.0"), true),
+            (negative_zero.clone(), float("-1.0e-300"), true),
+            (zero.clone(), float("-0.0f"), true),
+            (pair_of("1.0", "0.0"), pair_of("2.0", "-0.0"), true),
+            (pair_of("1.0", "0.0"), pair_of("1.0", "0.0"), false),
+        ];
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            for (left, right, expected) in &reading_free {
+                assert_eq!(apart(left, right), *expected, "{left:?} {right:?}");
+            }
+            assert_eq!(scope.opened(), None);
+            assert_eq!(scope.readings(), Vec::new());
+        }
+
+        for (left, right) in [
+            (zero.clone(), negative_zero.clone()),
+            (float("-0.0f"), float("0.0f")),
+            (float("0.0p11x5"), float("-0.0p11x5")),
+            (pair_of("1.0", "0.0"), pair_of("1.0", "-0.0")),
+        ] {
+            assert!(!apart(&left, &right), "no scope withholds: {left:?}");
+            assert!(left.apart_reading_free(&right, &undecided).is_none());
+            {
+                let scope = ReadingScope::enter(ReadingMode::Strict);
+                assert!(!apart(&left, &right));
+                assert_eq!(scope.opened(), Some(point));
+                assert_eq!(scope.readings(), Vec::new());
+            }
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert!(apart(&left, &right), "{left:?} {right:?}");
+            assert_eq!(scope.opened(), None);
+            assert_eq!(
+                scope.readings(),
+                vec![ParameterReading::of(point, WRITTEN_SIGN)]
+            );
+        }
     }
 
     /// A `MInt{W}` literal denotes its signed decimal reduced modulo `2^W`, so every spelling of

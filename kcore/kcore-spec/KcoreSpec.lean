@@ -17,6 +17,7 @@ import KcoreSpec.Kore.SelectedScope
 import KcoreSpec.ScopedInert
 import KcoreSpec.ScopedValues
 import KcoreSpec.ScopedExecution
+import KcoreSpec.ScopedNativeFinals
 import KcoreSpec.Kore.Signature
 import KcoreSpec.Kore.Translate
 import KcoreSpec.NoModel
@@ -109,6 +110,8 @@ import KcoreSpec.AgreeInst
 import KcoreSpec.ParamsTotal
 import KcoreSpec.TotalsG
 import KcoreSpec.FnObligations
+import KcoreSpec.ClausePredicateWitness
+import KcoreSpec.ClauseWitnessObstructions
 import KcoreSpec.Tie
 import KcoreSpec.Hooks
 import KcoreSpec.HooksApart

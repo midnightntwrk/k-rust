@@ -23,9 +23,12 @@ fn general(body: &str, precision: u64, exponent_bits: u64) -> Result<String, Flo
     .text()
 }
 
-/// The exact value of a canonical text: `None` for NaN and the infinities, otherwise the sign and
-/// `num/den`.
+/// The exact value of a canonical text: `None` for NaN, the infinities and an above-range text
+/// (no value), otherwise the sign and `num/den`.
 fn decoded(text: &str) -> Option<(bool, BigUint, BigUint)> {
+    if above_range_sign(text).is_some() {
+        return None;
+    }
     let body = &text[..text.rfind('p').expect("a suffix")];
     let (negative, body) = match body.strip_prefix('-') {
         Some(rest) => (true, rest),
@@ -203,7 +206,7 @@ fn binary32_and_binary64_texts_are_the_texts_the_hooks_write() {
         ("NaNd", "NaNp53x11"),
         ("NaNf", "NaNp24x8"),
         ("0.1", "1.0000000000000001e-01p53x11"),
-        ("1e400", "Infinityp53x11"),
+        ("1e400", "1.e400p53x11"),
         ("-1e-400", "-0e+00p53x11"),
         ("1e-45f", "1.40129846e-45p24x8"),
     ] {
@@ -223,12 +226,13 @@ fn other_formats_are_rounded_and_written_as_exact_decimals() {
         ("0.1p11x5", "999755859375e-13p11x5"),
         // the least subnormal 2^-24 is the nearest to 6e-8
         ("6e-8p11x5", "59604644775390625e-24p11x5"),
-        // the largest finite value is 65504; 65520 = max + 1/2 ulp ties to infinity
+        // the largest finite value is 65504; 65520 = max + 1/2 ulp ties to the even 65536, above
+        // it, so it and every larger literal is above range, written as its exact rational
         ("65504p11x5", "65504e0p11x5"),
         ("65519.99p11x5", "65504e0p11x5"),
-        ("65520p11x5", "Infinityp11x5"),
-        ("70000p11x5", "Infinityp11x5"),
-        ("-70000p11x5", "-Infinityp11x5"),
+        ("65520p11x5", "6552.e1p11x5"),
+        ("70000p11x5", "7.e4p11x5"),
+        ("-70000p11x5", "-7.e4p11x5"),
         // ties to even: 2049 lies between 2048 and 2050, 2051 between 2050 and 2052
         ("2049p11x5", "2048e0p11x5"),
         ("2051p11x5", "2052e0p11x5"),
@@ -249,7 +253,8 @@ fn other_formats_are_rounded_and_written_as_exact_decimals() {
         ("1.3p2x2", "15e-1p2x2"),
         ("2.5p2x2", "2e0p2x2"),
         ("3.4p2x2", "3e0p2x2"),
-        ("3.5p2x2", "Infinityp2x2"),
+        ("3.49p2x2", "3e0p2x2"),
+        ("3.5p2x2", "35.e-1p2x2"),
         ("0.25p2x2", "0e0p2x2"),
         ("0.26p2x2", "5e-1p2x2"),
     ] {
@@ -289,7 +294,10 @@ fn a_huge_precision_is_computed_only_for_values_it_represents_exactly() {
         Err(FloatTextRefusal::BeyondBound { .. })
     ));
     // Decided by exponent bounds alone, however long the exponent.
-    assert_eq!(canonical("1e99999999999999999999p53x30"), "Infinityp53x30");
+    assert_eq!(
+        canonical("1e99999999999999999999p53x30"),
+        "1.e99999999999999999999p53x30"
+    );
     assert_eq!(canonical("-1e-99999999999999999999p53x30"), "-0e0p53x30");
 }
 
@@ -302,7 +310,10 @@ fn fields_of_zero_name_no_format_and_fields_of_one_are_not_computed() {
             "{token}"
         );
     }
-    for token in ["1.0p1x8", "1.0p8x1", "NaNp1x1", "1.0p01x8"] {
+    // p2x1 and p1x1 among them: their above-range test is not reached either.
+    for token in [
+        "1.0p1x8", "1.0p8x1", "NaNp1x1", "1.0p01x8", "1.25p2x1", "1.26p2x1", "1.0p1x1",
+    ] {
         let refusal = canonical_float_text(token).expect_err(token);
         assert_eq!(refusal, FloatTextRefusal::UncomputedFormat, "{token}");
         assert!(!refusal.names_no_element());
@@ -493,21 +504,22 @@ fn every_accepted_literal_has_an_accepted_canonical_text_at_the_bound() {
 }
 
 /// An exponent of more than twenty digits is decided from its length and sign, without parsing
-/// it: a ten-million-digit exponent gives the infinity or the zero of a format whose exponent
-/// field is at most 64 bits, and is refused otherwise, as is a tiny value within the subnormal
-/// range of a huge precision.
+/// it: a ten-million-digit exponent gives the zero of a format whose exponent field is at most 64
+/// bits, and is refused otherwise, as is a tiny value within the subnormal range of a huge
+/// precision. A large one is above range at such a field, and refused: its above-range text would
+/// normalise the exponent.
 #[test]
 fn a_remote_exponent_is_decided_from_its_length() {
     let nines = "9".repeat(10_000_000);
     let started = std::time::Instant::now();
-    assert_eq!(canonical(&format!("1e{nines}p11x5")), "Infinityp11x5");
-    assert_eq!(
-        canonical(&format!("-1.5e+{nines}p53x64")),
-        "-Infinityp53x64"
-    );
     assert_eq!(canonical(&format!("-1e-{nines}p113x15")), "-0e0p113x15");
     assert_eq!(canonical(&format!("0e{nines}p11x5")), "0e0p11x5");
+    assert_eq!(canonical(&format!("-1e-{nines}")), "-0e+00p53x11");
     for token in [
+        format!("1e{nines}p11x5"),
+        format!("-1.5e+{nines}p53x64"),
+        format!("1e{nines}"),
+        format!("-1e{nines}f"),
         format!("1e{nines}p53x65"),
         format!("1e-{nines}p53x65"),
         // 10^-(10^24) lies within the subnormal range of a precision of 10^40 - 1 bits.
@@ -519,7 +531,7 @@ fn a_remote_exponent_is_decided_from_its_length() {
                 Err(FloatTextRefusal::BeyondBound { .. })
             ),
             "{}",
-            &token[token.rfind('p').unwrap()..]
+            &token[token.len().saturating_sub(48)..]
         );
     }
     // Below the least subnormal of that format, however wide.
@@ -531,4 +543,152 @@ fn a_remote_exponent_is_decided_from_its_length() {
     assert_eq!(canonical("1e-99999999999999999999p11x5"), "0e0p11x5");
     // Parsing a ten-million-digit exponent takes minutes; deciding it is linear.
     assert!(started.elapsed() < std::time::Duration::from_secs(60));
+}
+
+/// float-literal-above-range: a literal above range is its own term, keyed by its format and its
+/// exact rational. Literals of one format and one exact rational give one text, every other pair
+/// two; the text keeps the sign, reads back as itself, and is recognised by its shape.
+#[test]
+fn an_above_range_literal_is_keyed_by_its_format_and_exact_rational() {
+    for (token, expected) in [
+        ("1.0e400", "1.e400p53x11"),
+        ("10.0e399", "1.e400p53x11"),
+        ("0.001e403d", "1.e400p53x11"),
+        ("1e400p053x011", "1.e400p53x11"),
+        ("2.0e400", "2.e400p53x11"),
+        ("-1.0e400", "-1.e400p53x11"),
+        ("1.0e400f", "1.e400p24x8"),
+        ("1.0e39f", "1.e39p24x8"),
+        ("123.4500e398", "12345.e396p53x11"),
+        ("1.0e400p11x5", "1.e400p11x5"),
+    ] {
+        assert_eq!(canonical(token), expected, "{token}");
+        assert_eq!(canonical(expected), expected, "{expected} is a fixed point");
+        assert_eq!(
+            above_range_sign(expected),
+            Some(token.starts_with('-')),
+            "{expected}"
+        );
+    }
+    assert_ne!(canonical("1.0e400"), canonical("2.0e400"));
+    assert_ne!(canonical("1.0e400"), canonical("1.0e400f"));
+    assert_ne!(canonical("1.0e400"), canonical("-1.0e400"));
+    // No value's canonical text takes the shape.
+    for token in [
+        "0.0",
+        "-0.0",
+        "1.0",
+        "-2.5f",
+        "Infinity",
+        "-Infinityf",
+        "NaN",
+        "1.0p11x5",
+        "0.1p11x5",
+        "65504p11x5",
+        "-0.0p11x5",
+        "1e-45f",
+    ] {
+        assert_eq!(above_range_sign(&canonical(token)), None, "{token}");
+    }
+    // The shape is exact: a non-canonical spelling of one is not recognised as stored.
+    for text in [
+        "1.e400",
+        "10.e399p53x11",
+        "01.e400p53x11",
+        "1.e+400p53x11",
+        "1.e0400p53x11",
+        "1.e-0p53x11",
+        "1.0e400p53x11",
+        "1.e400p1x8",
+        "1.e400p053x11",
+        "+1.e400p53x11",
+    ] {
+        assert_eq!(above_range_sign(text), None, "{text}");
+    }
+    // Its digits are its own, so its estimate is theirs.
+    let long = "1".repeat(400);
+    assert!(float_canonical_bits_estimate(&long).unwrap() > 64);
+    assert_eq!(canonical(&long), format!("{long}.e0p53x11"));
+}
+
+/// The boundary at binary32 and binary64 is IEEE 754's overflow condition: a literal is above
+/// range when it rounds, at the format's precision with an unbounded exponent, above `MAX`. At
+/// `T = MAX + 1/2 ulp` the tie goes to the even `2^(emax + 1)`, so `T` is above range; the
+/// largest decimals below `T` read as `MAX`, and so does `MAX`'s shortest spelling, which lies
+/// above `MAX` at binary32. Rust's correctly rounded parse is the oracle: it reads exactly the
+/// above-range literals as an infinity.
+#[test]
+fn the_above_range_boundary_is_the_overflow_condition() {
+    for format in [(24_u64, 8_u64), (53, 11)] {
+        let (n, m) = (format.0 as i64, format.1 as i64);
+        let emax = (1_i64 << (m - 1)) - 1;
+        let all_ones = |bits: i64| (BigUint::one() << bits as u64) - 1_u8;
+        let max_text = if n == 24 {
+            canonical_f32(f32::MAX)
+        } else {
+            canonical_f64(f64::MAX)
+        };
+        let threshold = literal(false, &all_ones(n + 1), emax - n, format);
+        let max = literal(false, &all_ones(n), emax - n + 1, format);
+        for (token, above) in [
+            (threshold.clone(), true),
+            (nudged(&threshold, 1, true), true),
+            (nudged(&threshold, 1, false), false),
+            (nudged(&threshold, 30, false), false),
+            (max.clone(), false),
+            (nudged(&max, 3, true), false),
+            (format!("-{threshold}"), true),
+            (format!("-{}", nudged(&threshold, 30, false)), false),
+        ] {
+            let text = canonical(&token);
+            let negative = token.starts_with('-');
+            if above {
+                assert_eq!(above_range_sign(&text), Some(negative), "{token}: {text}");
+            } else {
+                let expected = if negative {
+                    format!("-{max_text}")
+                } else {
+                    max_text.clone()
+                };
+                assert_eq!(text, expected, "{token}");
+            }
+            let body = &token[..token.rfind('p').unwrap()];
+            let native_infinite = if n == 24 {
+                body.parse::<f32>().unwrap().is_infinite()
+            } else {
+                body.parse::<f64>().unwrap().is_infinite()
+            };
+            assert_eq!(native_infinite, above, "{token}");
+        }
+        // MAX's own canonical text and its shortest spelling read back as MAX, in range.
+        let shortest = if n == 24 {
+            format!("{:e}f", f32::MAX)
+        } else {
+            format!("{:e}", f64::MAX)
+        };
+        for token in [max_text.clone(), shortest] {
+            assert_eq!(canonical(&token), max_text, "{token}");
+            assert_eq!(above_range_sign(&canonical(&token)), None, "{token}");
+        }
+    }
+    assert!(canonical_f32(f32::MAX).starts_with("3.40282347e+38"));
+    // Spellings of binary32's MAX in the band above it, and binary64's, read back as MAX.
+    for token in [
+        "3.4028235e38f",
+        "3.40282347e38f",
+        "3.4028235677973366e38f",
+        "0.340282347e39f",
+    ] {
+        assert_eq!(canonical(token), canonical_f32(f32::MAX), "{token}");
+        assert_eq!(
+            parse_f32(&token[..token.len() - 1]),
+            Some(f32::MAX),
+            "{token}"
+        );
+    }
+    assert_eq!(canonical("1.7976931348623158e308"), canonical_f64(f64::MAX));
+    assert_eq!(parse_f64("1.7976931348623158e308"), Some(f64::MAX));
+    assert_eq!(parse_f64("1.0e400"), None);
+    assert_eq!(parse_f64("-1.0e400"), None);
+    assert_eq!(parse_f32("1.0e39"), None);
 }

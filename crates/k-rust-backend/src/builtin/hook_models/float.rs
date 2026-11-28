@@ -592,6 +592,18 @@ fn token(draw: &mut Draw<'_>, format: Format, bits: u64) -> Term {
                 }
                 _ => scientific(format, bits),
             };
+            // A shortened decimal of a value near the largest finite one may lie above range,
+            // where it names no value (float-literal-above-range) and every hook withholds: the
+            // model's rounding overflows there. Such a token is the shortest form instead, which
+            // reads back as the value.
+            let overflows = parse_token(&format!("{text}{suffix}")).is_some_and(|(_, rounded)| {
+                matches!(classify(format, rounded), Exact::Infinite(_))
+            });
+            let text = if overflows {
+                scientific(format, bits)
+            } else {
+                text
+            };
             if draw.chance(1) && !text.starts_with(['-', '+', '.']) {
                 format!("+{text}")
             } else {

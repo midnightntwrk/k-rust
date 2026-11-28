@@ -256,6 +256,18 @@ fn the_backend_canonical_float_text_agrees_with_mpfr() {
         let value = mpfr_value(&literal);
         if value.is_nan() {
             assert!(text.starts_with("NaN"), "{literal}: {text}");
+        } else if value.is_infinite()
+            && !literal
+                .trim_start_matches(['+', '-'])
+                .starts_with("Infinity")
+        {
+            // MPFR overflows a literal above range; the canonicalizer keeps it as its own term
+            // (float-literal-above-range), its above-range text, with the literal's sign.
+            assert_eq!(
+                super::above_range_sign(&text),
+                Some(value.is_sign_negative()),
+                "{literal}: {text}"
+            );
         } else if value.is_infinite() {
             assert_eq!(
                 text,

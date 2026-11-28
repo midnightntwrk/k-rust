@@ -1,5 +1,6 @@
 import KcoreSpec.FaithOK
 import KcoreSpec.Parse
+import KcoreSpec.RegistryRest
 import Lake.Toml.Load
 
 /-! Audit of reading-dependent hook graphs and the adjacent silent points.
@@ -13,6 +14,7 @@ open KCore.Faithful
 
 private inductive Answer where
   | value (v : GroundTerm)
+  | nan (v : GroundTerm)
   | bottom
   | fallback
 
@@ -45,12 +47,17 @@ private def points : List Point :=
    ⟨bytesMemset, [bytes "a", int 0, int 2, int 0], .fallback,
       "kk:t179-memset-bounds", some "memset-bounds"⟩,
    ⟨bytesPadLeft, [bytes "a", int 2, int 120], .value (bytes "xa"),
-      "kk:t181-pad-at-least", none⟩,
+      "kk:t181-pad-at-least", some "bytes-pad-added-length"⟩,
    ⟨bytesPadRight, [bytes "a", int 2, int 120], .value (bytes "ax"),
-      "kk:t181-pad-at-least", none⟩,
-   ⟨string2Base, [str "-10", int 2], .value (int (-2)), "kk:t173-string2base-sign", none⟩,
-   ⟨floatLt, [f32 0xff800000, f32 0x7f800000], .value (bool true), "kk:t144-float-comparisons", none⟩,
-   ⟨floatIsInfinite, [f32 0x7f800000], .value (bool true), "kk:t147-float-defined-ops", none⟩,
+      "kk:t181-pad-at-least", some "bytes-pad-added-length"⟩,
+   ⟨base2String, [int 255, int 16], .value (str "ff"),
+      "kk:t466-string-int-conversions-off-syntax", some "base2string-letter-case"⟩,
+   ⟨string2Base, [str "-10", int 2], .value (int (-2)),
+      "kk:t173-string2base-sign", none⟩,
+   ⟨string2Base, [str "5", int 37], .bottom,
+      "kk:t173-string2base-sign", none⟩,
+   ⟨floatLt, [f32 0xff800000, f32 0x7f800000], .value (bool true), "kk:t144-float-comparisons", some "float-infinity-token-order"⟩,
+   ⟨floatIsInfinite, [f32 0x7f800000], .value (bool true), "kk:t147-float-defined-ops", some "float-isinfinite-at-infinity-tokens"⟩,
    ⟨floatNeg, [f32 0x7f800000], .value (f32 0xff800000), "kk:t143-float-special-operands", some "float-neg-infinity"⟩,
    ⟨floatAbs, [f32 0xff800000], .value (f32 0x7f800000), "kk:t143-float-special-operands", some "float-abs-infinity"⟩,
    ⟨floatSub, [f32 0, f32 0], .value (f32 0), "kk:t143-float-special-operands", some "float-zero-result-sign"⟩,
@@ -66,14 +73,73 @@ private def points : List Point :=
    ⟨int2Float, [int 1, int 0, int 11], .fallback,
       "kk:t442-float-nonpositive-format-field", some "float-format-nonpositive-field"⟩]
 
+/-- The measured kk:t143-float-special-operands calls on the data of one format.
+The sign bit also distinguishes the two zeros when Float comparison equates them. -/
+private def specialOperands (p e one inf nan : Nat) : List Point := Id.run do
+  let f (bits : Nat) := GroundTerm.dv Srt.float (.float p e bits)
+  let sign := 2 ^ (p + e - 1)
+  let point (row : String) (op : Sym) (args : List Nat) (out : Nat) : Point :=
+    ⟨op, args.map f, if out = nan then .nan (f out) else .value (f out),
+      "kk:t143-float-special-operands", some row⟩
+  let div := point "float-zero-divisor" floatDiv
+  let add := point "float-zero-result-sign" floatAdd
+  let sub := point "float-zero-result-sign" floatSub
+  let floor := point "float-floor-infinity" floatFloor
+  return [
+    point "float-abs-nan" floatAbs [nan] nan, point "float-neg-nan" floatNeg [nan] nan,
+    point "float-abs-infinity" floatAbs [inf] inf, point "float-abs-infinity" floatAbs [sign + inf] inf,
+    point "float-neg-infinity" floatNeg [inf] (sign + inf), point "float-neg-infinity" floatNeg [sign + inf] inf,
+    div [one, 0] inf, div [sign + one, 0] (sign + inf), div [one, sign] (sign + inf), div [sign + one, sign] inf,
+    div [inf, 0] inf, div [sign + inf, 0] (sign + inf), div [inf, sign] (sign + inf), div [sign + inf, sign] inf,
+    div [0, 0] nan, div [0, sign] nan, div [sign, 0] nan, div [sign, sign] nan,
+    div [nan, 0] nan, div [nan, sign] nan, floor [inf] inf, floor [sign + inf] (sign + inf),
+    add [one, sign + one] 0, add [sign + one, one] 0, sub [one, one] 0, sub [sign + one, sign + one] 0,
+    add [0, 0] 0, add [0, sign] 0, add [sign, 0] 0, add [sign, sign] sign,
+    sub [0, 0] 0, sub [0, sign] 0, sub [sign, 0] sign, sub [sign, sign] 0]
+
+private def measured : List Point :=
+  specialOperands 53 11 0x3ff0000000000000 0x7ff0000000000000 0x7ff8000000000000 ++
+  specialOperands 24 8 0x3f800000 0x7f800000 0x7fc00000 ++
+  specialOperands 1 3 3 7 16 ++ specialOperands 3 1 2 4 16
+
 private def agrees (p : Point) : Bool :=
   match hook p.symbol p.args, p.answer with
   | some (some v), .value expected => GroundTerm.cmp v expected == .eq
+  | some (some v), .nan expected =>
+    GroundTerm.cmp v expected == .eq && ((hook floatIsNaN [v]).join.any fun b => GroundTerm.cmp b (bool true) == .eq)
   | some none, .bottom => !silent p.symbol p.args
   | some none, .fallback => silent p.symbol p.args
   | _, _ => false
 
 #guard points.all agrees
+#guard measured.all agrees
+
+-- One interpretation fixes the three total results together with their search and
+-- bounded-replacement projections. The haystack length is two code points.
+private def endpointAnswers (atEnd : Bool) : List (Option GroundTerm) := Id.run do
+  let answer := RegistryRest.emptyNeedleAnswer atEnd
+  return [answer stringFind [str "ab", str "", int 2],
+   answer stringRfind [str "ab", str "", int 5],
+   answer stringCountAll [str "ab", str ""],
+   answer stringReplace [str "ab", str "", str "x", int 3],
+   answer stringReplaceAll [str "ab", str "", str "x"],
+   answer stringReplaceFirst [str "", str "", str "x"]]
+
+private def endpointAgrees (atEnd : Bool) (expected : List GroundTerm) : Bool :=
+  ((endpointAnswers atEnd).mapM id).any fun actual => GroundTerm.cmpList actual expected == .eq
+
+#guard endpointAgrees false [int (-1), int 1, int 2, str "xaxb", str "xaxb", str ""]
+#guard endpointAgrees true [int 2, int 2, int 3, str "xaxbx", str "xaxbx", str "x"]
+#guard [false, true].all fun b =>
+  let answer := RegistryRest.emptyNeedleAnswer b
+  (answer stringFind [str "ab", str "", int 1]).isNone &&
+    (answer stringRfind [str "ab", str "", int (-1)]).isNone &&
+    (answer stringReplace [str "ab", str "", str "x", int 2]).isNone &&
+    (answer stringCountAll [str "ab", str "a"]).isNone &&
+    (answer stringReplaceFirst [str "ab", str "", str "x"]).isNone &&
+    (answer floatAbs [f32 0xff800000]).isNone &&
+    (answer floatAbs [f32 0x7fc00000]).isNone
+
 
 /-- Points supplied by literal interpretation, declaration reach or library parameters. -/
 private structure OtherPoint where
@@ -84,8 +150,8 @@ private structure OtherPoint where
 
 private def otherPoints : List OtherPoint :=
   [⟨"domain literal", "hookless token sort", "kk:t440-hookless-token-dv", some "hookless-token-literal"⟩,
-   ⟨"Float literal", "negative zero", "kk:t290-float-literal-neg-zero", none⟩,
-   ⟨"Float literal", "exponent without decimal point", "kk:t90-float-literal-forms", none⟩,
+   ⟨"Float literal", "negative zero", "kk:t290-float-literal-neg-zero", some "float-zero-literal-sign"⟩,
+   ⟨"Float literal", "exponent without decimal point", "kk:t90-float-literal-forms", some "float-literal-forms"⟩,
    ⟨"MINT.literal", "out of range", "kk:t427-mint-literal-width", some "mint-literal-out-of-range"⟩,
    ⟨"MINT.srem / MINT.urem / MINT.sdiv / MINT.udiv", "zero divisor",
      "kk:t441-mint-division-by-zero", some "mint-division-by-zero"⟩,
@@ -121,10 +187,8 @@ private def checkRegistry : IO Unit := do
     return (entry, name)
   -- An entry of several points has one registry row per point (kk:t143-float-special-operands's
   -- nine): a point names the row of its own point, which must be among the entry's rows; a point
-  -- naming none requires the entry to have no row. The pinned answers above are KCore's hook
-  -- values; where a row's default differs (float-neg-infinity, float-abs-infinity,
-  -- float-zero-result-sign: rest), the row's lean column records the differ.
-  let entries := otherPoints.map (fun p => (p.entry, p.parameter)) ++ points.map (fun p => (p.entry, p.parameter))
+  -- naming none requires the entry to have no row.
+  let entries := otherPoints.map (fun p => (p.entry, p.parameter)) ++ (points ++ measured).map (fun p => (p.entry, p.parameter))
   for (entry, name) in entries.eraseDups do
     let actual := (bindings.filter (·.1 == entry)).map Prod.snd
     match name with

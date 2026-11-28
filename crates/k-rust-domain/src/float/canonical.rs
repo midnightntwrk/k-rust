@@ -1,7 +1,7 @@
 //! ```toml algorithm
 //! id = "backend.float.canonical"
 //! name = "exact Float literal rounding and canonical decimal encoding"
-//! sites = ["canonical_float_text", "float_canonical_bits_estimate", "Literal::parse", "Magnitude::parse", "Other::plan", "Other::remote", "Other::range", "Plan::text", "dyadic", "round", "exact_decimal"]
+//! sites = ["canonical_float_text", "float_canonical_bits_estimate", "binary_above_range_text", "Literal::parse", "Magnitude::parse", "Other::plan", "Other::remote", "Other::range", "Plan::text", "dyadic", "round", "exact_decimal"]
 //! variable = "B = input bytes; O = output bytes; e = decimal input exponent; q = rounded binary quantum; w = largest bigint operand size in bits; A(w) = cost bound for a bigint arithmetic operation at that size; D(w) = bigint decimal parsing/formatting cost"
 //! counters = []
 //! no_counter = "This procedure has no dedicated counter; its callees retain their own measurements."
@@ -10,7 +10,7 @@
 //!
 //! [[cost]]
 //! mode = "binary32 or binary64"
-//! bound = "lexical/suffix parsing plus Rust's correctly rounded native float parser and canonical formatter; input cost depends on B, even though the result format is fixed"
+//! bound = "lexical/suffix parsing plus Rust's correctly rounded native float parser and canonical formatter; input cost depends on B, even though the result format is fixed. A literal the native parser reads as the largest finite value or an infinity is classified against the above-range boundary by the other-format plan (Other::plan, round), whose operands near that boundary are O(B + 2^M) bits"
 //!
 //! [[cost]]
 //! mode = "other format admitted by the size estimate"
@@ -25,24 +25,45 @@
 //!
 //! A Float literal's mantissa and exponent name a rational number, rounded to nearest
 //! (`domains.md`, "Floating-point numbers") as IEEE 754's correctly rounded decimal-to-binary
-//! conversion under roundTiesToEven: ties to even, past the overflow threshold to the infinity of
-//! the sign, a nonzero value rounding to a zero to the zero of its sign, and an `Infinity`
-//! lexeme the infinity of its sign (`docs/amendments.md`, AM-8), in the format its suffix names:
-//! no suffix, `d` or `D` is binary64 (`p53x11`), `f` or `F` is binary32 (`p24x8`), and `pNxM` has `N` bits of
-//! precision (the implicit bit included) and `M` exponent bits, represented like an IEEE 754
-//! format: `emax = 2^(M-1) - 1`, `emin = 1 - emax`, with subnormals and overflow to the infinity
-//! of the sign. The format is part of the value (`0.5f` and `0.5` are two values), the zeros of
-//! the two signs are two values, and the literal syntax names one NaN per format.
+//! conversion under roundTiesToEven: ties to even, a nonzero value rounding to a zero to the zero
+//! of its sign, and an `Infinity` lexeme the infinity of its sign (`docs/amendments.md`, AM-8),
+//! in the format its suffix names: no suffix, `d` or `D` is binary64 (`p53x11`), `f` or `F` is
+//! binary32 (`p24x8`), and `pNxM` has `N` bits of precision (the implicit bit included) and `M`
+//! exponent bits, represented like an IEEE 754 format: `emax = 2^(M-1) - 1`, `emin = 1 - emax`,
+//! with subnormals. The format is part of the value (`0.5f` and `0.5` are two values), the zeros
+//! of the two signs are two values, and the literal syntax names one NaN per format.
+//!
+//! A literal is above range when its exact value, rounded to the format's precision with an
+//! unbounded exponent under roundTiesToEven, exceeds the format's largest finite value `MAX` in
+//! magnitude: IEEE 754's overflow condition ([`exceeds_largest_finite`]; at every format k-rust
+//! computes, `|x| >= T = MAX + 1/2 ulp(MAX)`, inclusive). Such a literal names no value of the
+//! format: the registry row `float-literal-above-range` (kk:t90-float-literal-forms,
+//! `out-of-range-literal`) is decided `rest`, under which a consumer computes no value for it.
+//! It is classified when it is read, on its exact rational, never on a canonical decimal, and is
+//! kept as a term of its own, keyed by its format and its exact rational: its above-range text
+//! (below). It is never read as an infinity. Every other literal rounds to nearest, so one
+//! between `MAX` and `T` reads as `MAX`.
 //!
 //! The canonical text of a value is:
 //! - binary32 and binary64: the text the Float hooks write (`canonical_f32`, `canonical_f64`:
 //!   `2.0000000000000000e+00p53x11`, `-0e+00p53x11`, `Infinityp53x11`, `NaNp24x8`), which
-//!   round-trips; Rust's correctly rounded parse is the rounding;
+//!   round-trips; Rust's correctly rounded parse is the rounding. Each finite text reads back as
+//!   its value, so it is in range, also at `MAX` (binary32's `3.40282347e+38` lies above `MAX`,
+//!   below `T`, and reads back as `MAX`);
 //! - every other format: the exact decimal `[-]De<Q>p<N>x<M>` of the rounded value `D * 10^Q`,
 //!   with `D` a decimal integer without trailing zeros, the zeros `0e0p<N>x<M>` and
 //!   `-0e0p<N>x<M>`, the specials `Infinityp<N>x<M>`, `-Infinityp<N>x<M>` and `NaNp<N>x<M>`, and
 //!   `N` and `M` in canonical decimal. Every binary value has a finite decimal expansion, so the
 //!   text is exact, unique, and itself a literal of the value.
+//!
+//! The above-range text of a literal, in every format, is `[-]D.e<Q>p<N>x<M>`: its exact rational
+//! `D * 10^Q`, `D` a decimal integer without leading or trailing zeros and `Q` an integer in
+//! canonical decimal (`-` for a negative one, no `+`), followed by a `.` and no fraction digit,
+//! and the canonical suffix of its format. It is in FLOAT-SYNTAX and a literal of that same
+//! rational, so it is its own canonical text and reads back as itself; two literals of one format
+//! give one text exactly when their exact rationals are equal (`1.0e400` and `10.0e399` give
+//! `1.e400p53x11`). No value's canonical text takes it: a value's text has either no `.` or a `.`
+//! followed by digits, never `.e` ([`above_range_sign`] recognises it by that shape alone).
 //!
 //! A format whose precision or exponent-bits field is 0 names no format, so its literals name no
 //! element. One whose field is 1 has no IEEE-like parameters (no trailing significand bit, or
@@ -53,7 +74,10 @@
 //! text, and the exact arithmetic that finds it, are bounded by [`MAX_FLOAT_CANONICAL_BITS`],
 //! estimated from the literal's digit count, its decimal exponent and the format before any
 //! arithmetic beyond that size ([`float_canonical_bits_estimate`]); a literal beyond it is
-//! refused (fail-closed), never read as another value.
+//! refused (fail-closed), never read as another value. An above-range text holds the literal's
+//! own digits, bounded the same way; one whose decimal exponent has more than
+//! `REMOTE_EXPONENT_DIGITS` digits (and is not tiny) is refused too, since normalising that
+//! exponent is arithmetic on a decimal of its length.
 
 use num_bigint::{BigInt, BigUint, Sign};
 use num_traits::{One, Signed, ToPrimitive, Zero};
@@ -98,14 +122,91 @@ impl FloatTextRefusal {
 /// `2.0000000000000000e+00p53x11`; `1.0p11x5` and `1.0001p11x5` both give `1e0p11x5`.
 pub fn canonical_float_text(token: &str) -> Result<String, FloatTextRefusal> {
     match Literal::parse(token)? {
-        Literal::Binary32(body) => parse_f32(body)
-            .map(canonical_f32)
-            .ok_or(FloatTextRefusal::NotALiteral),
-        Literal::Binary64(body) => parse_f64(body)
-            .map(canonical_f64)
-            .ok_or(FloatTextRefusal::NotALiteral),
+        Literal::Binary32(body) => match parse_f32(body) {
+            Some(value) => Ok(canonical_f32(value)),
+            None => binary_above_range_text(body, 24, 8)?.ok_or(FloatTextRefusal::NotALiteral),
+        },
+        Literal::Binary64(body) => match parse_f64(body) {
+            Some(value) => Ok(canonical_f64(value)),
+            None => binary_above_range_text(body, 53, 11)?.ok_or(FloatTextRefusal::NotALiteral),
+        },
         Literal::Other(other) => other.plan()?.text(),
     }
+}
+
+/// The sign of the Float domain value whose canonical text is `text` when that text is an
+/// above-range text (`[-]D.e<Q>p<N>x<M>`, the module documentation): `Some(true)` for a negative
+/// one, `None` for every other text. It reads the shape alone, which no value's canonical text
+/// takes; the literal was classified on its exact rational when it was read.
+pub fn above_range_sign(text: &str) -> Option<bool> {
+    let natural = |text: &str| {
+        !text.is_empty() && !text.starts_with('0') && text.bytes().all(|byte| byte.is_ascii_digit())
+    };
+    let (negative, unsigned) = match text.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, text),
+    };
+    let (digits, rest) = unsigned.split_once(".e")?;
+    let (exponent, suffix) = rest.split_once('p')?;
+    let (precision, exponent_bits) = suffix.split_once('x')?;
+    let exponent_canonical = match exponent.strip_prefix('-') {
+        Some(magnitude) => natural(magnitude),
+        None => exponent == "0" || natural(exponent),
+    };
+    let field = |text: &str| natural(text) && text != "1";
+    (natural(digits)
+        && !digits.ends_with('0')
+        && exponent_canonical
+        && field(precision)
+        && field(exponent_bits))
+    .then_some(negative)
+}
+
+/// The above-range text of the binary32 or binary64 literal body `body` (of the format of
+/// `precision` and `exponent_bits`) when its exact value is at or above the format's above-range
+/// boundary in magnitude, `None` when it names a value, or why it has no text. The
+/// other-format plan decides it, on the literal's exact rational; [`super::parse_f32`] and
+/// [`super::parse_f64`] ask it only of a body Rust's parse reads as the largest finite value or
+/// an infinity, the only ones that can lie at the boundary or above it.
+pub(super) fn binary_above_range_text(
+    body: &str,
+    precision: u32,
+    exponent_bits: u32,
+) -> Result<Option<String>, FloatTextRefusal> {
+    let text = binary_other(body, precision, exponent_bits)
+        .plan()?
+        .text()?;
+    Ok(above_range_sign(&text).is_some().then_some(text))
+}
+
+/// The binary32 or binary64 literal body `body` as a literal of the general rounding.
+fn binary_other(body: &str, precision: u32, exponent_bits: u32) -> Other<'_> {
+    let (negative, magnitude) = Magnitude::parse(body);
+    Other {
+        negative,
+        magnitude,
+        precision: precision.into(),
+        exponent_bits: exponent_bits.into(),
+        _body: body,
+    }
+}
+
+/// [`float_canonical_bits_estimate`] of a binary32 or binary64 literal body: 64 bits, but for a
+/// body Rust's parse reads as the largest finite value or an infinity (`near`), whose canonical
+/// text may be its above-range text, holding its own digits: the general plan's estimate.
+fn binary_estimate(
+    body: &str,
+    near: bool,
+    precision: u32,
+    exponent_bits: u32,
+) -> Result<u64, FloatTextRefusal> {
+    if !near || body.strip_prefix(['+', '-']).unwrap_or(body) == "Infinity" {
+        return Ok(64);
+    }
+    Ok(binary_other(body, precision, exponent_bits)
+        .plan()?
+        .estimate_bits
+        .max(64))
 }
 
 /// An upper bound, in bits, on the canonical text of the Float literal `token` (its decimal
@@ -117,7 +218,18 @@ pub fn canonical_float_text(token: &str) -> Result<String, FloatTextRefusal> {
 /// the backend would refuse.
 pub fn float_canonical_bits_estimate(token: &str) -> Result<u64, FloatTextRefusal> {
     match Literal::parse(token)? {
-        Literal::Binary32(_) | Literal::Binary64(_) => Ok(64),
+        Literal::Binary32(body) => {
+            let near = body
+                .parse::<f32>()
+                .is_ok_and(|value| value.is_infinite() || value.abs() == f32::MAX);
+            binary_estimate(body, near, 24, 8)
+        }
+        Literal::Binary64(body) => {
+            let near = body
+                .parse::<f64>()
+                .is_ok_and(|value| value.is_infinite() || value.abs() == f64::MAX);
+            binary_estimate(body, near, 53, 11)
+        }
         Literal::Other(other) => Ok(other.plan()?.estimate_bits),
     }
 }
@@ -284,9 +396,10 @@ struct Plan<'a> {
 }
 
 enum Outcome {
-    /// The text is final: a special, a zero, or an overflow or underflow decided by exponent
-    /// bounds alone.
+    /// The text is final: a special, a zero, or an underflow decided by exponent bounds alone.
     Text(String),
+    /// The literal is above range, decided by exponent bounds alone: its above-range text.
+    AboveRange,
     /// The value is exactly representable: its exact decimal is the literal's own digits and
     /// exponent.
     Exact,
@@ -307,6 +420,15 @@ impl Other<'_> {
     fn signed(&self, text: &str) -> String {
         let sign = if self.negative { "-" } else { "" };
         format!("{sign}{text}{}", self.suffix())
+    }
+
+    /// The above-range text of this finite literal: its own trimmed digits and normalised
+    /// exponent, `[-]D.e<Q>p<N>x<M>`.
+    fn above_range_text(&self) -> String {
+        let Magnitude::Finite { digits, exponent } = &self.magnitude else {
+            unreachable!("an above-range literal is finite")
+        };
+        self.signed(&format!("{digits}.e{exponent}"))
     }
 
     fn plan(&self) -> Result<Plan<'_>, FloatTextRefusal> {
@@ -342,15 +464,11 @@ impl Other<'_> {
         let e2_low = scale_floor(&d10, LOG2_10) - 1;
         let e2_high = scale_ceil(&(&d10 + 1), LOG2_10);
         let range = self.range(&e2_low, &e2_high);
-        if let Range::Bounded { emax, emin } = &range {
-            // `v >= 2^(emax + 1)`, beyond the overflow threshold `2^(emax+1) - 2^(emax-N)`.
-            if e2_low > *emax {
-                return small(Outcome::Text(self.signed("Infinity")));
-            }
-            // `v < 2^(emin - N)`, below half the least subnormal `2^(emin - N + 1)`.
-            if e2_high < emin - &precision {
-                return small(Outcome::Text(self.signed("0e0")));
-            }
+        // `v < 2^(emin - N)`, below half the least subnormal `2^(emin - N + 1)`.
+        if let Range::Bounded { emin, .. } = &range
+            && e2_high < emin - &precision
+        {
+            return small(Outcome::Text(self.signed("0e0")));
         }
         let bound = BigInt::from(MAX_FLOAT_CANONICAL_BITS);
         let refuse = |estimate: &BigInt| FloatTextRefusal::BeyondBound {
@@ -368,6 +486,17 @@ impl Other<'_> {
         let digit_bits = BigInt::from(value.bits());
         if digit_bits > bound {
             return Err(refuse(&digit_bits));
+        }
+        // `v >= 2^(emax + 1)`, beyond the above-range boundary `(2^(N+1) - 1) * 2^(emax - N)`:
+        // its above-range text is its own digits.
+        if let Range::Bounded { emax, .. } = &range
+            && e2_low > *emax
+        {
+            return Ok(Plan {
+                other: self,
+                estimate_bits: digit_bits.to_u64().expect("within the bound"),
+                outcome: Outcome::AboveRange,
+            });
         }
         // An exactly representable value is written with the literal's own digits; whether it
         // is one is decided on its binary form `odd * 2^shift`, computed within the bound.
@@ -449,10 +578,11 @@ impl Other<'_> {
     /// The text of a value whose decimal exponent has more than `REMOTE_EXPONENT_DIGITS` digits,
     /// decided from the exponent's length and sign. Its binary exponent `e2` is beyond
     /// `3 * 10^19` in magnitude, so its exact decimal, or the arithmetic that would find it, has
-    /// more bits than the bound unless the value overflows or underflows. With an exponent field
-    /// `M <= 64` (`emax < 2^63`), a large value overflows; a small one underflows when `e2` is
-    /// below `emin - N`, decided with the exponent's magnitude taken as at least
-    /// `10^(min(digits - 1, digits of N + 22))`. Every other case is refused.
+    /// more bits than the bound unless the value underflows. With an exponent field `M <= 64`
+    /// (`emax < 2^63`), a small one underflows when `e2` is below `emin - N`, decided with the
+    /// exponent's magnitude taken as at least `10^(min(digits - 1, digits of N + 22))`. Every
+    /// other case is refused: a large value (above range at such a field) among them, since its
+    /// above-range text normalises an exponent of that many digits.
     fn remote(
         &self,
         tiny: bool,
@@ -466,7 +596,7 @@ impl Other<'_> {
             return refused;
         };
         if !tiny {
-            return Ok(self.signed("Infinity"));
+            return refused;
         }
         let emax = (BigInt::one() << (exponent_bits - 1)) - 1;
         let emin = 1 - emax;
@@ -498,6 +628,7 @@ impl Plan<'_> {
         let other = self.other;
         Ok(match self.outcome {
             Outcome::Text(text) => text,
+            Outcome::AboveRange => other.above_range_text(),
             Outcome::Exact => {
                 let Magnitude::Finite { digits, exponent } = &other.magnitude else {
                     unreachable!("an exact plan is of a finite literal")
@@ -511,7 +642,7 @@ impl Plan<'_> {
                 range,
             } => match round(significand, &exponent, precision, &range) {
                 Rounded::Zero => other.signed("0e0"),
-                Rounded::Infinity => other.signed("Infinity"),
+                Rounded::AboveRange => other.above_range_text(),
                 Rounded::Finite(significand, quantum) => {
                     other.signed(&exact_decimal(significand, quantum))
                 }
@@ -551,13 +682,14 @@ fn dyadic(value: BigUint, exponent: &BigInt) -> Option<(BigUint, BigInt)> {
 
 enum Rounded {
     Zero,
-    Infinity,
+    /// At or above the format's above-range boundary in magnitude: no value.
+    AboveRange,
     /// `significand * 2^quantum`.
     Finite(BigUint, BigInt),
 }
 
 /// `digits * 10^exponent` rounded to nearest, ties to even, with `precision` significant bits in
-/// `range`, with subnormals and overflow to infinity.
+/// `range`, with subnormals; above range where [`exceeds_largest_finite`] says.
 fn round(digits: BigUint, exponent: &BigInt, precision: u64, range: &Range) -> Rounded {
     let power = exponent.magnitude().to_u32().expect("within the bound");
     let tens = BigUint::from(10_u8).pow(power);
@@ -602,11 +734,29 @@ fn round(digits: BigUint, exponent: &BigInt, precision: u64, range: &Range) -> R
         return Rounded::Zero;
     }
     if let Range::Bounded { emax, .. } = range
-        && BigInt::from(quantum + significand.bits() as i64 - 1) > *emax
+        && exceeds_largest_finite(&significand, quantum, emax)
     {
-        return Rounded::Infinity;
+        return Rounded::AboveRange;
     }
     Rounded::Finite(significand, BigInt::from(quantum))
+}
+
+/// The above-range test of a format whose fields are both at least 2, IEEE 754's overflow
+/// condition: a literal is above range when its exact value, rounded to the format's precision
+/// `p` with an unbounded exponent under roundTiesToEven, exceeds the format's largest finite value
+/// `MAX = (2^p - 1) * 2^(emax - p + 1)` in magnitude. `significand * 2^quantum` is that rounded
+/// magnitude, `significand` of at most `p` bits, as [`round`] computes it: its grid is the
+/// unbounded exponent's wherever the value's binade is at least `emin`; below `emin` the value is
+/// below `2^emin <= MAX` and rounds to at most `2^emin`, in range on either grid.
+///
+/// A `p`-bit significand whose top bit is at most `2^emax` is at most `MAX`, so the test is that
+/// the rounded value's top bit exceeds `emax`. Such a format's `MAX` is normal (`emax >= 1 >=
+/// emin`), so the test is `|x| >= T` with `T = (2^(p+1) - 1) * 2^(emax - p)`, inclusive: at `T` the
+/// tie goes to the even neighbour `2^(emax + 1)`, which exceeds `MAX`. This is the one statement
+/// of the boundary, which the early decision of [`Other::plan`] (`|x| >= 2^(emax + 1)`) only
+/// shortcuts.
+fn exceeds_largest_finite(significand: &BigUint, quantum: i64, emax: &BigInt) -> bool {
+    BigInt::from(quantum + significand.bits() as i64 - 1) > *emax
 }
 
 /// The exact decimal `D e Q` of `significand * 2^quantum`, `D` without trailing zeros.

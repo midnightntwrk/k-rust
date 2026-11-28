@@ -743,6 +743,9 @@ pub struct BaselineRunner<'a> {
     /// `[observe]`: the observation channels every result run of the command is compared by
     /// (`FlowManifest::campaign_observe`).
     observe: kink_campaign::Observe,
+    /// `[run] determinacy`: whether every pair of the command has a determinacy slot
+    /// (`FlowManifest::run_determinacy`, kink-campaign `RunOptions::determinacy`).
+    determinacy: bool,
     authors: RuleAuthors,
     /// The command's session (every call uses the all-normal classifier; the session re-applies
     /// a call's classifier on every reused baseline run, flow F-16).
@@ -805,6 +808,7 @@ impl<'a> BaselineRunner<'a> {
             smt_resource_limit: manifest.budget.smt_resource_limit,
             stop: manifest.campaign_stop(),
             observe: manifest.campaign_observe(),
+            determinacy: manifest.run_determinacy,
             authors: RuleAuthors::of(&spec.compiled),
             session: RefCell::new(
                 BaselineSession::new(&spec.validator)
@@ -860,6 +864,12 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow().fork(ids)
     }
 
+    /// Whether this runner's session stores a live baseline run of the program `id`, which a
+    /// fork for it holds (kink-campaign `BaselineSession::holds_baseline_run_of`).
+    pub(crate) fn holds_baseline_run_of(&self, id: &str) -> bool {
+        self.session.borrow().holds_baseline_run_of(id)
+    }
+
     /// The session of this runner, given back by a worker thread.
     pub(crate) fn into_session(self) -> BaselineSession<'a> {
         self.session.into_inner()
@@ -874,6 +884,13 @@ impl<'a> BaselineRunner<'a> {
         inside: &dyn Fn(&kink_campaign::TestEvidence) -> bool,
     ) -> usize {
         self.session.borrow_mut().adopt_mutant_runs(session, inside)
+    }
+
+    /// How many mutant loads given to this runner's session its calls took in place of loading
+    /// (kink-campaign `BaselineSession::mutant_loads_taken`); the kill search's tests read it.
+    #[cfg(test)]
+    pub(crate) fn mutant_loads_taken(&self) -> usize {
+        self.session.borrow().mutant_loads_taken()
     }
 
     /// Drops every mutant run this runner's session was given; returns the programs they were
@@ -985,6 +1002,7 @@ impl<'a> BaselineRunner<'a> {
         options.run.smt_resource_limit = self.smt_resource_limit;
         options.run.stop = self.stop;
         options.run.observe = self.observe;
+        options.run.determinacy = self.determinacy;
         let options = &options;
         let campaign = Campaign {
             validator: &self.spec.validator,
@@ -1079,6 +1097,7 @@ impl<'a> BaselineRunner<'a> {
             .fold(self.observe, |observe, (test, channels)| {
                 observe.with_test_stops(test, channels.iter().cloned())
             });
+        options.run.determinacy = self.determinacy;
         let campaign = Campaign {
             validator: &self.spec.validator,
             module: &self.module,
@@ -1117,6 +1136,7 @@ impl<'a> BaselineRunner<'a> {
         options.run.smt_resource_limit = self.smt_resource_limit;
         options.run.stop = self.stop;
         options.run.observe = self.observe;
+        options.run.determinacy = self.determinacy;
         let campaign = Campaign {
             validator: &self.spec.validator,
             module: &self.module,
@@ -2974,6 +2994,15 @@ thread_local! {
     /// program, call after call.
     pub(crate) static ADOPTED_MUTANT_RUNS: std::cell::RefCell<Vec<String>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// How many leads made ahead across mutations (`run --jobs`, `search::ahead::Leads`) a call
+    /// of the kill search adopted a run of.
+    pub(crate) static ADOPTED_LEADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many mutant loads of leads made ahead across mutations (`run --jobs`) a call of the
+    /// kill search took in place of loading and checking the mutant again.
+    pub(crate) static ADOPTED_LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Every worker's mutant load is read as one that met a stack stop, so none is adopted.
+    pub(crate) static STACK_STOPPED_LOADS: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
 }
 
 impl<'r> BaselineAnswer<'r> {

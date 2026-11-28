@@ -54,7 +54,7 @@
   kernel against the text.
 
   The declared symbols Γ lacks (`lackedDeclared`, decided by the kernel on the text's declarations:
-  `lackedDeclared_eq`) are 47 declarations of domains.md: 42 hooked ones, 4 of them with sort
+  `lackedDeclared_eq`) are 46 declarations of domains.md: 41 hooked ones, 4 of them with sort
   parameters, and `#open(_)`, `#stderr`, `#stdin`, `#stdout` and `_dividesInt_`
   (`lackedDeclared_split`). The same model gives K-IO's 17 hooked ones beside `#open(_,_)` and
   `#traceK` (`kioHooked`: `#accept`, `#close`, `#lock`, `#log`, `#logToFile`, `#mkstemp`, `#putc`,
@@ -444,7 +444,7 @@ theorem kio_consts : names.contains stdinN = true ∧ names.contains stdoutN = t
 /-! ## The declarations Γ lacks, and K-IO's hooked ones in the model -/
 
 /-- The text's symbol declarations that are hooked or carry a `Source` and whose name no symbol of Γ
-bears, in text order: 47 declarations of domains.md (the text has no other hooked or `Source`d
+bears, in text order: 46 declarations of domains.md (the text has no other hooked or `Source`d
 declaration Γ lacks). -/
 def lackedDeclared : List String :=
   ["Lbl'Hash'accept'LParUndsRParUnds'K-IO'Unds'IOInt'Unds'Int",
@@ -471,7 +471,6 @@ def lackedDeclared : List String :=
    "Lbl'Hash'traceK",
    "Lbl'Hash'unlock'LParUndsCommUndsRParUnds'K-IO'Unds'K'Unds'Int'Unds'Int",
    "Lbl'Hash'unparseKORE'LParUndsRParUnds'K-REFLECTION'Unds'String'Unds'Sort",
-   "LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int",
    "LblFloatFormat",
    "LblList'Coln'getMInt",
    "LblList'Coln'setMInt",
@@ -497,18 +496,18 @@ def lackedDeclared : List String :=
 
 def dividesIntN : String := "Lbl'Unds'dividesInt'UndsUnds'INT-COMMON'Unds'Bool'Unds'Int'Unds'Int"
 
-/-- **The declared symbols Γ lacks are those 47.** -/
+/-- **The declared symbols Γ lacks are those 46.** -/
 theorem lackedDeclared_eq :
     (kore.symbolDecls.filter (fun sd => nodLackedB c sd.name &&
       (sd.hooked || sd.attributes.contains "org'Stop'kframework'Stop'attributes'Stop'Source"))).map (·.name) =
       lackedDeclared := by
   rw [show nodLackedB c = _ from funext lacked_codes]; decide +kernel
 
-/-- **Of the 47, 42 are hooked (4 of them with sort parameters) and 5 are not**: `#open(_)`,
+/-- **Of the 46, 41 are hooked (4 of them with sort parameters) and 5 are not**: `#open(_)`,
 `#stderr`, `#stdin`, `#stdout` and `_dividesInt_`, none with sort parameters. -/
 theorem lackedDeclared_split :
-    lackedDeclared.length = 47 ∧
-    (kore.symbolDecls.filter (fun sd => lackedDeclared.contains sd.name && sd.hooked)).length = 42 ∧
+    lackedDeclared.length = 46 ∧
+    (kore.symbolDecls.filter (fun sd => lackedDeclared.contains sd.name && sd.hooked)).length = 41 ∧
     (kore.symbolDecls.filter (fun sd => lackedDeclared.contains sd.name && sd.hooked && !sd.params.isEmpty)).length = 4 ∧
     (kore.symbolDecls.filter (fun sd => lackedDeclared.contains sd.name && !sd.hooked)).map
       (fun sd => (sd.name, sd.params.isEmpty)) =

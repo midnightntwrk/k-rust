@@ -1,20 +1,18 @@
 //! What krust's K frontend does at the registry rows it answers
 //! (`k_rust_backend::registry_rows::FRONTEND_ROWS`), on the catalogue's committed texts, each
-//! beside a contrast that shows the cause, and the disposition krust states there; and at a
-//! settled frontend text that has no row.
+//! beside a contrast that shows the cause; and at a settled frontend text that has no row.
 //!
 //! - `literal-equal-prec-regex` (`kk:t434-literal-equal-prec-regex`, default literal-first): a
 //!   literal token production and a regex matching it at its whole length, both at `prec(2)`.
 //!   The program parser lexes `abc` as the literal by the default, parsing `kw(abc)` and
 //!   failing to parse `name(abc)` as an ordinary failure, and records the reading on both
 //!   answers (`ParsedProgram::readings`, `ProgramParseError::readings`); views that carry no
-//!   record still stop at the tie, so krust answers fewer texts than literal-first does
-//!   (`weaker`).
-//! - `literal-two-token-productions` (`kk:t430-literal-two-prec`, default rest, the text
+//!   record still stop at the tie, so krust answers fewer texts than literal-first does.
+//! - `literal-two-token-productions` (`kk:t430-literal-two-prec`, decided rest, the text
 //!   unsettled): one literal in two token productions at two precedences. A program every
 //!   reading parses alike parses with no reading recorded, and one where they part stops at the
-//!   literal, citing the entry as unsettled; krust records no `rest` (`weaker`), as at
-//!   `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`) and
+//!   literal, the halt naming the row and refusing as the frontend's choice at it ([`REFUSED`]),
+//!   as at `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`) and
 //!   `literal-own-prec-below-regex` (`kk:t433-literal-own-prec-before-regex`), whose texts
 //!   keep their stops.
 //! - `kk:t112-prio-owise-written-rejected`, settled at sentences-as-written, so no registry row:
@@ -31,9 +29,8 @@ use k_rust::{
     k_rust_backend::{
         open_point::{Parameter, ParameterReading},
         registry_rows::{
-            Disposition, FRONTEND_ROWS, LITERAL_EQUAL_PREC_REGEX,
-            LITERAL_KEYWORD_AND_TOKEN_PRODUCTION, LITERAL_OWN_PREC_BELOW_REGEX,
-            LITERAL_TWO_TOKEN_PRODUCTIONS, disposition,
+            FRONTEND_ROWS, LITERAL_EQUAL_PREC_REGEX, LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+            LITERAL_OWN_PREC_BELOW_REGEX, LITERAL_TWO_TOKEN_PRODUCTIONS,
         },
     },
     kast::Sort,
@@ -76,15 +73,13 @@ fn load(file: &str, source: &str, module: &str) -> LoadedDefinition {
     .unwrap_or_else(|error| panic!("{file}: the text loads: {error}"))
 }
 
-/// The disposition krust states at a frontend row.
-fn frontend_disposition(row: &str) -> Disposition {
-    assert!(
-        FRONTEND_ROWS.iter().any(|frontend| frontend.name == row),
-        "{row} is a frontend row"
-    );
-    let stated = disposition(row).unwrap_or_else(|| panic!("{row} has a disposition"));
-    Disposition::parse(stated.krust).expect("a disposition token")
-}
+/// The frontend rows, decided rest, where the frontend's choice is to refuse: a lexing halt at
+/// the row's point names the row (`inner::HaltReason`).
+const REFUSED: [&str; 3] = [
+    LITERAL_TWO_TOKEN_PRODUCTIONS,
+    LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+    LITERAL_OWN_PREC_BELOW_REGEX,
+];
 
 /// What the program parser does at a program of a lexer point's inputs, with the readings of
 /// registry rows the answer records.
@@ -135,7 +130,23 @@ fn outcomes(
             Err(error) => match &*error.error {
                 ParseError::LexingHalt(halt) => {
                     assert_eq!(halt.token, "abc", "{program}: {error}");
-                    assert!(error.to_string().contains(halt_entry), "{program}: {error}");
+                    let message = error.to_string();
+                    assert!(message.contains(halt_entry), "{program}: {error}");
+                    // A row the frontend refuses at is named in the halt, decided rest, as
+                    // the frontend's choice.
+                    if let Some(row) = FRONTEND_ROWS
+                        .iter()
+                        .find(|row| row.entry == halt_entry && REFUSED.contains(&row.name))
+                    {
+                        assert!(
+                            message.contains(&format!("{} ({halt_entry}, decided rest", row.name))
+                                && message.contains(
+                                    "the frontend's choice there is to refuse, as kompile \
+                                     refuses the row's text"
+                                ),
+                            "{program}: {error}"
+                        );
+                    }
                     Outcome::Halt(halt_entry)
                 }
                 ParseError::NoParse { .. } => {
@@ -172,8 +183,8 @@ const T434_PROGRAMS: [&str; 3] = ["kw(abc)", "name(abc)", "name(cab)"];
 /// `kw` of the `Kw` token, and fails to parse `name(abc)` as an ordinary failure that names no
 /// entry, recording the reading at both, whose answers rest on it (under prec-order the lexer
 /// may give `Name`'s token, and the answers swap); the control `name(cab)`, a `Name` under every
-/// reading, parses with no reading recorded. The disposition stays `weaker`: the record reaches
-/// a caller of the program parser only, the rule and configuration views and the Bison exporter
+/// reading, parses with no reading recorded. krust still answers fewer texts than literal-first
+/// does, contradicting none: the record reaches a caller of the program parser only, the rule and configuration views and the Bison exporter
 /// still stop at the tie, and so does a literal at `prec(0)` level with the layout. The contrast
 /// at the cause: the regex at `prec(3)`, one above the literal's, where lexing still stops at
 /// `abc`, citing `kk:t433-literal-own-prec-before-regex`, in both programs that write it.
@@ -192,10 +203,6 @@ fn a_literal_level_with_a_regex_lexes_by_literal_first_and_records_it() {
             Outcome::NoParse(literal_first),
             Outcome::Parses(applied_to_token("name", "Name", "cab"), Vec::new()),
         ]
-    );
-    assert_eq!(
-        frontend_disposition(LITERAL_EQUAL_PREC_REGEX),
-        Disposition::Weaker
     );
 
     let higher = "module T434-LITERAL-EQUAL-PREC-REGEX\n  syntax Name ::= r\"[a-c]+\" \
@@ -334,12 +341,11 @@ fn a_literal_at_two_precedences_parses_where_every_reading_parses_alike() {
         [Outcome::Halt(T433_ENTRY), Outcome::Halt(T433_ENTRY)]
     );
 
-    for row in [
-        LITERAL_TWO_TOKEN_PRODUCTIONS,
-        LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
-        LITERAL_OWN_PREC_BELOW_REGEX,
-    ] {
-        assert_eq!(frontend_disposition(row), Disposition::Weaker, "{row}");
+    for row in REFUSED {
+        assert!(
+            FRONTEND_ROWS.iter().any(|frontend| frontend.name == row),
+            "{row} is a frontend row"
+        );
     }
 }
 
@@ -424,7 +430,7 @@ fn leaf(result: &KoreExecutionResult) -> (String, Vec<String>) {
 /// unmarked one (priority 50), the reading rule-owise-beside-priority's policy picks at 40
 /// (priority-attribute), which the leaf records. That is sentences-as-written's consequence (a
 /// consumer reads the text and names the reading of the two marks it takes); the entry is settled
-/// there, so it has no registry row and krust states no disposition at it, and no frontend row
+/// there, so it has no registry row, and no frontend row
 /// or backend parameter names it. Compiling the text is the control that kills the evidence mutant
 /// `t112-not-a-definition-evidence` (a consumer that refuses the text, as kompile does). A
 /// strict run takes no reading of the two marks and stops at the step, the open-point halt

@@ -822,6 +822,10 @@ fn is_k_result_decides_ground_overloads_and_preserves_symbolic_cases() {
         ),
     ];
 
+    // Deciding the ground cases lowers `exps` to `vals` through its overload equation
+    // (overload-covered-arguments) or refutes the lowering by its distinctness at uncovered
+    // arguments (overload-uncovered-arguments): the simplification runs in a default-mode scope,
+    // as a run's, which takes and records those readings.
     for (list, expected) in cases {
         let input = term(
             &definition,
@@ -829,9 +833,17 @@ fn is_k_result_decides_ground_overloads_and_preserves_symbolic_cases() {
                 "isKResult{{}}(kseq{{}}(inj{{SortExps{{}}, SortKItem{{}}}}({list}), dotk{{}}()))"
             ),
         );
+        let scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
         let result = simplify(&definition, &input, SimplificationOptions::default())
             .expect("isKResult should simplify");
-        assert_eq!(result.term, expected.unwrap_or(&input).clone(), "{list}");
+        assert_eq!(
+            result.term,
+            expected.unwrap_or(&input).clone(),
+            "{list}: {:?}",
+            scope.readings()
+        );
     }
 }
 
@@ -914,13 +926,15 @@ fn unimplemented_partial_hook_on_constructor_like_arguments_stays_unevaluated() 
 
 /// A `total` hook whose value the definition does not give on its arguments, such as `chrChar`
 /// of a surrogate code point (which K's string syntax writes and KORE's string literals cannot),
-/// is not an unsupported hook: the application denotes that value and stays as it is, with a
-/// diagnostic, and a context that does not depend on the value still simplifies (`false andBool
-/// _` is `false`).
+/// is not an unsupported hook: the application denotes that value and stays as it is, and a
+/// context that does not depend on the value still simplifies (`false andBool _` is `false`).
 ///
 /// (Moved: the source was `substrString("hello", 3, 1)`, now the open point
 /// substr-start-after-end, whose remaining readings all give a value at a `total` symbol, so it
-/// is left unevaluated by design and warned of no more.)
+/// is left unevaluated by design and warned of no more. Moved again: `chrChar` of a surrogate is
+/// now the open point chrchar-surrogate-number, where outside a run's scope the application at a
+/// `total` symbol is left unevaluated, defined at defined arguments and naming the point, so it
+/// is warned of no more either.)
 #[test]
 fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
     let definition = definition(
@@ -946,16 +960,7 @@ fn an_unspecified_hook_value_stays_unevaluated_without_an_error() {
         result.expect("an unspecified value is not an error").term,
         input
     );
-    assert!(
-        matches!(
-            diagnostics.as_slice(),
-            [BackendDiagnostic::UnsupportedHookUnevaluated {
-                hook,
-                reason: UnsupportedHookReason::Unspecified { .. },
-            }] if hook == "STRING.chr"
-        ),
-        "{diagnostics:?}"
-    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
 
     let guarded = term(
         &definition,
@@ -3056,6 +3061,17 @@ fn a_match_target_admits_a_set_variable_its_term_holds_once_and_constraints_read
         (
             r#"\and{SortFoo{}}(mk{}(@X:SortInt{}), \equals{SortBool{}, SortFoo{}}(\dv{SortBool{}}("true"), gtInt{}(@X:SortInt{}, \dv{SortInt{}}("0"))))"#.to_owned(),
             None,
+        ),
+        // A constructor on the side holding it: each `mk(e)` has a value in every reading.
+        (
+            r#"\and{SortFoo{}}(pair{}(@X:SortInt{}, \dv{SortInt{}}("2")), \equals{SortFoo{}, SortFoo{}}(mk{}(@X:SortInt{}), Y:SortFoo{}))"#.to_owned(),
+            None,
+        ),
+        // On the other side, `mk(1)` is at most one element only under kk:t400-ctor-functional's
+        // `one-value` (`mk` has no one-value sentence), which the admission does not take.
+        (
+            r#"\and{SortFoo{}}(pair{}(@X:SortInt{}, \dv{SortInt{}}("2")), \equals{SortFoo{}, SortFoo{}}(mk{}(@X:SortInt{}), mk{}(\dv{SortInt{}}("1"))))"#.to_owned(),
+            Some("@X"),
         ),
         // The same through a partial symbol, twice in the equation, or on both sides.
         (
@@ -6132,7 +6148,8 @@ fn a_k_comparison_is_read_on_the_goal_side_only_of_injected_one_item_sequences()
 /// A Boolean fact of a comparison whose values are no (dis)equality of its operands states none.
 ///
 /// `==Float` is the IEEE 754 comparison, and partial: `-0.0 ==Float 0.0` is `true` though the
-/// two are different `Float` elements (`\equals` of them is `\bottom`), so `(F ==Float G) = true`
+/// two are different `Float` elements (`\equals` of them is `\bottom` under float-zero-literal-sign's
+/// `written-sign`, and undecided where no reading is taken), so `(F ==Float G) = true`
 /// does not state `F = G`, and `NaN ==Float NaN` is `false` though `\equals(NaN, NaN)` holds, so
 /// `(F ==Float G) = false` does not state `\not(F = G)`: knowing either, `F = G` and
 /// `\not(F = G)` stay exactly as they are with no fact. `X >=Int Y` is no equality comparison:
@@ -6151,15 +6168,32 @@ fn a_bool_fact_of_a_comparison_that_is_not_value_equality_states_nothing() {
     )
     .unwrap();
     assert_eq!(compared.term, Term::bool(true), "-0.0 ==Float 0.0");
+    // Which zero each token names is the open point float-zero-literal-sign: the two tokens are
+    // different elements under its decided reading `written-sign`, which a default-mode scope, as
+    // a run's, takes and records; work outside every scope holds in every reading, takes none,
+    // and leaves the equation undecided.
+    let zeros = Predicate::Equals(term(&definition, minus_zero), term(&definition, zero));
     assert_eq!(
-        simplified_knowing(
-            &definition,
-            &Predicate::Equals(term(&definition, minus_zero), term(&definition, zero)),
-            &[]
-        ),
-        Predicate::False,
-        "-0.0 and 0.0 are different Float elements"
+        simplified_knowing(&definition, &zeros, &[]),
+        zeros,
+        "-0.0 = 0.0 outside a run"
     );
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
+    assert_eq!(
+        simplified_knowing(&definition, &zeros, &[]),
+        Predicate::False,
+        "-0.0 and 0.0 are different Float elements under written-sign"
+    );
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: "float-zero-literal-sign",
+            reading: "written-sign",
+        }]
+    );
+    drop(scope);
 
     let equality = Predicate::Equals(
         term(&definition, "F:SortFloat{}"),
@@ -8234,8 +8268,22 @@ fn reflexive_k_equality_keeps_the_operand_definedness() {
 fn k_equality_of_whole_sequences_keeps_the_operand_definedness() {
     let item = "inj{SortInt{}, SortKItem{}}($D)";
     let pair = format!("kseq{{}}({item}, kseq{{}}({item}, dotk{{}}()))");
-    assert_hook_keeps_argument_definedness(&format!("eqK{{}}({pair}, {pair})"), TRUE);
-    assert_hook_keeps_argument_definedness(&format!("neK{{}}({pair}, {pair})"), FALSE);
+    // `true` on equal operands reads each as one element, which the prelude's `kseq` and `dotk`
+    // (no one-value sentence) are under kk:t400-ctor-functional's `one-value`: a default run
+    // takes it and records it. `false` rests on no-confusion and asks nothing.
+    {
+        let scope = crate::support::default_run();
+        assert_hook_keeps_argument_definedness(&format!("eqK{{}}({pair}, {pair})"), TRUE);
+        assert_hook_keeps_argument_definedness(&format!("neK{{}}({pair}, {pair})"), FALSE);
+        assert!(
+            scope
+                .readings()
+                .iter()
+                .any(|reading| reading.parameter == "constructor-term-value-count"),
+            "{:?}",
+            scope.readings()
+        );
+    }
     assert_hook_keeps_argument_definedness(
         &format!("eqK{{}}(kseq{{}}({item}, dotk{{}}()), dotk{{}}())"),
         FALSE,
@@ -9410,9 +9458,12 @@ fn a_builtin_named_sort_is_its_builtin_by_its_hook_only() {
             );
         }
         // KEQUAL.eq gives a Boolean, which is a value of its declared result sort only where
-        // that sort is hooked `BOOL.Bool`.
+        // that sort is hooked `BOOL.Bool`. Its `true` on `dotk`, which no sentence gives one
+        // value, reads kk:t400-ctor-functional's `one-value`, which a default run takes.
         let equality = term(&definition, r#"eqK{}(dotk{}(), dotk{}())"#);
+        let run = crate::support::default_run();
         let result = simplify(&definition, &equality, SimplificationOptions::default()).unwrap();
+        drop(run);
         if hooked {
             assert_eq!(result.term, term(&definition, r#"\dv{SortBool{}}("true")"#));
         } else {

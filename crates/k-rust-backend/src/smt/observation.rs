@@ -830,6 +830,24 @@ mod tests {
         BackendDefinition::internalize(&parse_definition(source).unwrap(), "MAIN").unwrap()
     }
 
+    /// A default-mode scope for work over `typed_source`, whose `kseq` and `dotk` are the
+    /// prelude's, with no one-value sentence (F1): a read of `project(kseq(t, dotk))` as `t`'s
+    /// one element rests on `one-value` of constructor-term-value-count
+    /// (kk:t400-ctor-functional), which work outside a run withholds. Checked by
+    /// [`took_one_value`].
+    fn one_value_scope() -> crate::open_point::ReadingScope {
+        crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default)
+    }
+
+    /// The work in `scope` ([`one_value_scope`]) took `one-value` and recorded it.
+    fn took_one_value(scope: &crate::open_point::ReadingScope) {
+        let readings = scope.readings();
+        assert!(
+            readings.contains(&crate::open_point::ONE_VALUE),
+            "{readings:?}"
+        );
+    }
+
     fn term(definition: &BackendDefinition, text: &str) -> Term {
         definition
             .internalize_term(&parse_pattern(text).unwrap(), &[])
@@ -996,6 +1014,7 @@ mod tests {
     fn nested_typed_key_reads_share_source_facts_across_image_witnesses() {
         use crate::smt::{SmtPrelude, SmtSolver, Validity, Z3Solver};
         use crate::term::{Sort, Variable, Variables};
+        let scope = one_value_scope();
         let source = typed_source().replace("endmodule",r#"hooked-symbol add{}(SortInt{},SortInt{}) : SortInt{} [function{}(),total{}(),hook{}("INT.add"),smt-hook{}("+")] endmodule"#);
         let definition = self::definition(&source);
         let subject = term(&definition, "M:SortMap{}");
@@ -1057,6 +1076,7 @@ mod tests {
             );
             key = Term::injection(int, stored, next);
         }
+        took_one_value(&scope);
     }
 
     #[cfg(feature = "z3")]
@@ -1598,8 +1618,9 @@ mod tests {
     #[test]
     fn typed_observations_preserve_compiler_embeddings_and_quantifier_scopes() {
         use super::super::Validity;
+        let scope = one_value_scope();
         let definition = definition(&typed_source());
-        let inject = |name: &str| format!("inj{{SortInt{{}},SortKItem{{}}}}({name}:SortInt{{}})");
+        let inject =|name: &str| format!("inj{{SortInt{{}},SortKItem{{}}}}({name}:SortInt{{}})");
         let (k, q, v, w) = (inject("K"), inject("Q"), inject("V"), inject("W"));
         let put = format!("put{{}}(M:SortMap{{}},{k},{v})");
         let read = term(&definition, &format!("get{{}}({put},{q})"));
@@ -1635,6 +1656,7 @@ mod tests {
         let key = crate::term::Variable::new("K", crate::term::Sort::simple("SortInt"));
         let quantified = Predicate::Forall(key, Arc::new(Predicate::Ceil(read)));
         assert_eq!(check(&definition, &[], quantified), Validity::Valid);
+        took_one_value(&scope);
     }
 
     #[test]
@@ -1663,6 +1685,7 @@ mod tests {
 
     #[test]
     fn typed_storage_reconstruction_requires_the_checked_inverse_and_free_singleton() {
+        let scope = one_value_scope();
         let definition = definition(&typed_source());
         let raw_text = "get{}(M:SortMap{},inj{SortInt{},SortKItem{}}(K:SortInt{}))";
         let project_text = format!("project{{}}(kseq{{}}({raw_text},dotk{{}}()))");
@@ -1724,6 +1747,7 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+        took_one_value(&scope);
     }
 
     #[cfg(feature = "z3")]

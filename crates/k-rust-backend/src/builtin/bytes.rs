@@ -1,17 +1,19 @@
 //! Deterministic `BYTES` hooks: per-call operations on byte strings.
 
 use super::Undefinedness;
-use num_bigint::{BigInt, Sign};
+use num_bigint::{BigInt, BigUint, Sign};
 use num_traits::{ToPrimitive, Zero};
 
 use k_rust_kore::names::BuiltinSort;
 
+use super::mint::{Word, read_mint};
 use super::{
     BYTES_RESULT_PEAK_FACTOR, BuiltinResult, HookResult, ResultCap, TARGET_BYTES_RESULT_LEN,
     UnsupportedHookReason, describe_int, expect_arity, int_term, read_int,
 };
 use crate::allowance::Allowance;
-use crate::term::{Term, TermKind};
+use crate::open_point::{OpenPoint, SIGNED, UNSIGNED, chosen_reading};
+use crate::term::{MIntWidth, Sort, Term, TermKind, mint_width};
 
 #[derive(Clone, Copy)]
 enum Endianness {
@@ -25,7 +27,14 @@ enum Signedness {
     Unsigned,
 }
 
-pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+/// `result_sort` and `total`: the application's declared result sort and whether its symbol is
+/// declared `total`, which `lengthBytes` at `MInt{Width}` reads ([`length_mint`]).
+pub(super) fn evaluate(
+    hook: &str,
+    arguments: &[Term],
+    result_sort: Option<&Sort>,
+    total: bool,
+) -> HookResult<BuiltinResult> {
     match hook {
         "BYTES.empty" => empty(arguments),
         "BYTES.bytes2string" => bytes_to_string(arguments),
@@ -33,13 +42,20 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         "BYTES.decodeBytes" => decode_bytes(arguments),
         "BYTES.encodeBytes" => encode_bytes(arguments),
         "BYTES.update" => update(arguments),
+        "BYTES.updateMInt" => update_mint(arguments),
         "BYTES.get" => get(arguments),
+        "BYTES.getMInt" => get_mint(arguments),
         "BYTES.substr" => substring(arguments),
+        "BYTES.substrMInt" => substring_mint(arguments),
         "BYTES.replaceAt" => replace_at(arguments),
+        "BYTES.replaceAtMInt" => replace_at_mint(arguments),
         "BYTES.padRight" => pad(arguments, false, Allowance::of_process()),
+        "BYTES.padRightMInt" => pad_mint(arguments, false, Allowance::of_process()),
         "BYTES.padLeft" => pad(arguments, true, Allowance::of_process()),
+        "BYTES.padLeftMInt" => pad_mint(arguments, true, Allowance::of_process()),
         "BYTES.reverse" => reverse(arguments),
         "BYTES.length" => length(arguments),
+        "BYTES.lengthMInt" => length_mint(arguments, result_sort, total),
         "BYTES.concat" => concatenate(arguments),
         "BYTES.int2bytes" => int_to_bytes(arguments, Allowance::of_process()),
         "BYTES.bytes2int" => bytes_to_int(arguments),
@@ -144,39 +160,53 @@ fn encode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// end bound ([`replace_at`]).
 fn update(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.update", arguments, 3)?;
-    let Some(mut bytes) = read_bytes(&arguments[0]) else {
+    let Some(bytes) = bytes_value(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some(index) = read_index(&arguments[1]) else {
+    let Some(index) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some(index) = index else {
+    // An index beyond every position is no valid index of any `Bytes`, whatever the value.
+    if index.to_usize().is_none() {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
-    };
-    let Some(value) = read_byte(&arguments[2]) else {
+    }
+    let Some(value) = read_int(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some((slot, value)) = bytes.get_mut(index).zip(value) else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    Ok(updated(bytes, &index, &value))
+}
+
+/// `B[INDEX <- VALUE]` at the integers `index` and `value` ([`update`]).
+fn updated(bytes: &[u8], index: &BigInt, value: &BigInt) -> BuiltinResult {
+    let mut bytes = bytes.to_vec();
+    let slot = index.to_usize().and_then(|index| bytes.get_mut(index));
+    let Some((slot, value)) = slot.zip(value.to_u8()) else {
+        return BuiltinResult::Bottom(Undefinedness::Stated);
     };
     *slot = value;
-    Ok(BuiltinResult::Value(bytes_term(&bytes)))
+    BuiltinResult::Value(bytes_term(&bytes))
 }
 
 /// `B[INDEX]` is "`#False` if `index` is not a valid index (see above)", the index of one byte
 /// as `B[INDEX <- VALUE]` defines it ([`update`]): its `\bottom` is stated.
 fn get(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.get", arguments, 2)?;
-    let Some(bytes) = read_bytes(&arguments[0]) else {
+    let Some(bytes) = bytes_value(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some(index) = read_index(&arguments[1]) else {
+    let Some(index) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some(value) = index.and_then(|index| bytes.get(index)) else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
-    };
-    Ok(BuiltinResult::Value(int_term(BigInt::from(*value))))
+    Ok(byte_at(bytes, &index).map_or(
+        BuiltinResult::Bottom(Undefinedness::Stated),
+        |value| BuiltinResult::Value(int_term(BigInt::from(value))),
+    ))
+}
+
+/// `B[INDEX]` at the integer `index` ([`get`]): the byte there, or none where `index` is no
+/// valid index.
+fn byte_at(bytes: &[u8], index: &BigInt) -> Option<u8> {
+    index.to_usize().and_then(|index| bytes.get(index)).copied()
 }
 
 /// `substrBytes(B, START, END)` "is `#Bottom` if `startIndex <Int 0` or `endIndex <Int
@@ -185,19 +215,25 @@ fn get(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// at the end (`START == END == lengthBytes(B)`) is the empty `Bytes`.
 fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.substr", arguments, 3)?;
-    let Some(bytes) = read_bytes(&arguments[0]) else {
+    let Some(bytes) = bytes_value(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some((start, end)) = read_index(&arguments[1]).zip(read_index(&arguments[2])) else {
+    let Some((start, end)) = read_int(&arguments[1]).zip(read_int(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
+    Ok(substring_of(bytes, &start, &end))
+}
+
+/// `substrBytes(B, START, END)` at the integers `start` and `end` ([`substring`]).
+fn substring_of(bytes: &[u8], start: &BigInt, end: &BigInt) -> BuiltinResult {
     let Some(slice) = start
-        .zip(end)
+        .to_usize()
+        .zip(end.to_usize())
         .and_then(|(start, end)| bytes.get(start..end))
     else {
-        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+        return BuiltinResult::Bottom(Undefinedness::Stated);
     };
-    Ok(BuiltinResult::Value(bytes_term(slice)))
+    BuiltinResult::Value(bytes_term(slice))
 }
 
 /// Where an application `replaceAtBytes(DEST, INDEX, SRC)` falls, `L` the length of `DEST` and
@@ -264,26 +300,38 @@ impl Replacement {
 ///   nothing ([`empty_off_range`]); a strict run stops at a step that depends on it.
 fn replace_at(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.replaceAt", arguments, 3)?;
-    let Some(mut bytes) = read_bytes(&arguments[0]) else {
+    let Some(bytes) = bytes_value(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     let Some(index) = read_int(&arguments[1]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some(replacement) = read_bytes(&arguments[2]) else {
+    let Some(replacement) = bytes_value(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let region = Replacement::of(bytes.len(), &index, replacement.len());
-    let mut replaced = |start: usize| {
-        bytes[start..start + replacement.len()].copy_from_slice(&replacement);
+    replaced_at(bytes, &index, replacement, &arguments[1])
+}
+
+/// `replaceAtBytes(DEST, INDEX, SRC)` at the integer `index`, held by the argument `at`
+/// ([`replace_at`]).
+fn replaced_at(
+    bytes: &[u8],
+    index: &BigInt,
+    replacement: &[u8],
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    let region = Replacement::of(bytes.len(), index, replacement.len());
+    let replaced = |start: usize| {
+        let mut bytes = bytes.to_vec();
+        bytes[start..start + replacement.len()].copy_from_slice(replacement);
         BuiltinResult::Value(bytes_term(&bytes))
     };
     match region {
         Replacement::Within(start) => Ok(replaced(start)),
-        Replacement::EndBound(start) => end_bound(&arguments[1], || replaced(start)),
+        Replacement::EndBound(start) => end_bound(at, || replaced(start)),
         Replacement::NoValue => Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
-        Replacement::NegativeStart => negative_start(&arguments[1]),
-        Replacement::EmptyOffRange => empty_off_range(&arguments[1]),
+        Replacement::NegativeStart => negative_start(at),
+        Replacement::EmptyOffRange => empty_off_range(at),
     }
 }
 
@@ -324,27 +372,38 @@ fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<
 /// point replaceat-empty-off-range (kk:t448-replaceat-empty-off-range), whose default is `rest`.
 /// Two sentences conflict there (the `#False` gives no value, the description gives `DEST`), so
 /// the text states nothing and each interpretation gives its own value or none. `rest` names no
-/// value, so krust computes none here: what `rest` lets work conclude is only what holds under
-/// every interpretation, the application left unevaluated with its definedness unknown, and
-/// that is what `super::at_open_point` gives where the reading taken states nothing (`None`).
-/// The reading the parameter's choice takes is read as `super::at_open_point` says: a
-/// default-mode run takes `rest` and records it (`kk:t448-replaceat-empty-off-range#rest`),
-/// leaving the application so; a strict run stops; work no run answers with leaves it so taking
-/// no reading. Under an Explore assignment the assigned reading is taken and, computing nothing
-/// here, is a gap of the run.
+/// value, and krust picks the entry's reading `letter`, no value: a default-mode run takes it,
+/// records it (`kk:t448-replaceat-empty-off-range#letter`) and gives `\bottom`, which every
+/// model of that reading gives, the recorded reading naming the choice (`Undefinedness::Stated`,
+/// as a `no-value` reading's at `super::absent_at_open_point`: an undescribed `\bottom` is the
+/// chosen-value class `outside-domain`'s, `super::chosen_value`); a strict run stops; work no
+/// run answers with leaves the application unevaluated, taking no reading
+/// (`super::at_open_point`). At a symbol a definition declares `total` the declaration excludes
+/// `letter`, and gives the application a value no reading krust computes names: the
+/// application is left unevaluated, defined where its arguments are and naming the point, with
+/// no reading recorded, `rest` included, and no stop in default mode (`super::at_open_points`'s
+/// total rule); a strict run there still takes the row's `rest` and stops. Under an Explore
+/// assignment the assigned reading is taken and, computing nothing here, is a gap of the run
+/// (`rest`'s is not).
 fn empty_off_range(at: &Term) -> HookResult<BuiltinResult> {
-    let point = crate::open_point::OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
-    let reading = crate::open_point::chosen_reading(point, false);
-    super::at_open_point(point, &[reading], at, || None)
+    use crate::open_point::{OpenPoint, chosen_or_picked, is_krust_pick};
+    let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
+    let reading = chosen_or_picked(point, false, "letter");
+    super::at_open_point(point, &[reading], at, || {
+        is_krust_pick(point, reading).then_some(super::Stated::Answer(BuiltinResult::Bottom(
+            Undefinedness::Stated,
+        )))
+    })
 }
 
 /// `padRightBytes` (`left` false) or `padLeftBytes` (`left` true) under the cap that `allowance`
 /// sets ([`bytes_result_cap`]). "The result is `#False` if `value` is not in the range
 /// `[0..255]`, or if the length is negative" names the undefined arguments, and no index, so its
 /// `\bottom` is stated. The `MInt` variants of these hooks and of `replaceAtBytes`, `substrBytes`,
-/// `B[I]` and `B[I <- V]` have no evaluator (`evaluated::NOT_EVALUATED`), nor does
-/// `memsetBytes`, whose sites are catalogued apart: a count of at least 1 whose run leaves `dest`
-/// (kk:t179-memset-bounds, registry parameter memset-bounds), the end bound, settled with the
+/// `B[I]` and `B[I <- V]` are each this operation at the integers their `MInt` arguments stand
+/// for ([`mint_integers`], [`pad_mint`]). `memsetBytes` has no evaluator
+/// (`evaluated::NOT_EVALUATED`); its sites are catalogued apart: a count of at least 1 whose run
+/// leaves `dest` (kk:t179-memset-bounds, registry parameter memset-bounds), the end bound, settled with the
 /// description's value (kk:t449-memset-end-bound), and a value `v` outside `-128..127`
 /// (kk:t450-memset-value-range).
 fn pad(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult<BuiltinResult> {
@@ -354,13 +413,28 @@ fn pad(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult<Buil
         "BYTES.padRight"
     };
     expect_arity(hook, arguments, 3)?;
-    let Some(input) = bytes_value(&arguments[0]) else {
+    if bytes_value(&arguments[0]).is_none() {
+        return Ok(BuiltinResult::NotApplicable);
+    }
+    let Some((length, value)) = read_int(&arguments[1]).zip(read_int(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some((length, value)) = read_int(&arguments[1]).zip(read_byte(&arguments[2])) else {
-        return Ok(BuiltinResult::NotApplicable);
-    };
-    let Some(value) = value.filter(|_| length.sign() != Sign::Minus) else {
+    padded(hook, &arguments[0], &length, &value, left, allowance)
+}
+
+/// `padRightBytes` (`left` false) or `padLeftBytes` (`left` true) of the `Bytes` value `input`
+/// at the integers `length` and `value`, under the cap that `allowance` sets; `hook` names the
+/// application's hook in a refusal ([`pad`]).
+fn padded(
+    hook: &str,
+    input: &Term,
+    length: &BigInt,
+    value: &BigInt,
+    left: bool,
+    allowance: &Allowance,
+) -> HookResult<BuiltinResult> {
+    let bytes = bytes_value(input).expect("the caller read a Bytes value");
+    let Some(value) = value.to_u8().filter(|_| length.sign() != Sign::Minus) else {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
     // Padding to a length the input already reaches leaves it as it is: the result is the
@@ -368,19 +442,12 @@ fn pad(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult<Buil
     // applies to it.
     if length
         .to_usize()
-        .is_some_and(|length| length <= input.len())
+        .is_some_and(|length| length <= bytes.len())
     {
-        return Ok(BuiltinResult::Value(arguments[0].clone()));
+        return Ok(BuiltinResult::Value(input.clone()));
     }
-    let length = match bounded_length(
-        if left {
-            "BYTES.padLeft"
-        } else {
-            "BYTES.padRight"
-        },
-        &length,
-        &bytes_result_cap(allowance),
-    ) {
+    let input = bytes;
+    let length = match bounded_length(hook, length, &bytes_result_cap(allowance)) {
         Ok(length) => length,
         Err(reason) => return Ok(BuiltinResult::Unsupported(reason)),
     };
@@ -395,6 +462,271 @@ fn pad(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult<Buil
         padded.resize(length, value);
     }
     Ok(BuiltinResult::Value(bytes_term(&padded)))
+}
+
+/// The integers that the `MInt` arguments `words` of one of the six `BYTES` `MInt` variants
+/// stand for, each with the argument that holds it, in order; `Err` holds the application's
+/// answer where the run takes no integers.
+///
+/// An `MInt{W}` is a pattern of `W` bits with no sign of its own, which an operator reads as its
+/// unsigned or as its signed value (`domains.md`:2911-2915, [`super::mint`]), and the variant is
+/// its Int operation at the integer so read. BYTES' sentences do not say which
+/// (kk:t538-bytes-mint-signedness (5)): that is the open point bytes-mint-argument-signedness.
+/// Where every argument's top bit is 0, its two values are one integer, so the integers are
+/// those and nothing is read.
+///
+/// Where some argument's top bit is 1, the point is read only where the answer rests on it.
+/// `agree(unsigned, signed)`, which the caller decides from the two tuples of integers and the
+/// concrete `Bytes` lengths before any Int code runs, says whether the Int operation gives the
+/// same answer at both, by the Int operation's own domain checks. Where they agree (no value at
+/// both: `B200[m8(255)]`, kk:t538-bytes-mint-signedness (4)), the answer rests on no reading:
+/// the unsigned integers are taken and nothing is read. Elsewhere the point is read as
+/// `super::at_open_point` says, at the first top-bit argument: a default-mode run takes
+/// `unsigned` and records it, a strict run stops, and work that must hold in every reading
+/// leaves the application unevaluated with its definedness unknown; an Explore assignment of
+/// `signed` gives the signed values. Every caller reads its `Bytes` arguments as values first,
+/// so a length is always seen and no site falls back to the coarser top-bit read.
+fn mint_integers(
+    words: &[(Word, &Term)],
+    agree: impl FnOnce(&[BigInt], &[BigInt]) -> bool,
+) -> HookResult<Result<Vec<BigInt>, BuiltinResult>> {
+    let unsigned = || -> Vec<BigInt> {
+        words
+            .iter()
+            .map(|(word, _)| BigInt::from(word.residue.clone()))
+            .collect()
+    };
+    let signed = || -> Vec<BigInt> { words.iter().map(|(word, _)| word.signed()).collect() };
+    let Some((_, at)) = words
+        .iter()
+        .find(|(word, _)| word.signed().sign() == Sign::Minus)
+    else {
+        return Ok(Ok(unsigned()));
+    };
+    if agree(&unsigned(), &signed()) {
+        return Ok(Ok(unsigned()));
+    }
+    let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+    let reading = chosen_reading(point, false);
+    // Each reading names the integers, at which the Int operation then answers (the caller): the
+    // outcome here only marks the reading as taken.
+    let taken = super::at_open_point(point, &[reading], at, || {
+        matches!(reading?, UNSIGNED | SIGNED)
+            .then_some(super::Stated::Answer(BuiltinResult::NotApplicable))
+    })?;
+    if !matches!(taken, BuiltinResult::NotApplicable) {
+        return Ok(Err(taken));
+    }
+    Ok(Ok(if reading == Some(SIGNED) {
+        signed()
+    } else {
+        unsigned()
+    }))
+}
+
+// Where some argument's top bit is 1, `get`, `update`, `substr` and the pads give no value
+// under `signed`: such an argument is negative there, and each of these Int operations states
+// no value at a negative argument. An index below 0 is no valid index of `B[I]` and
+// `B[I <- V]` (kk:t177-bytes-valid-index), a value below 0 is outside `[0..255]` (the update,
+// and kk:t181-pad-at-least's pads), a negative length is `#False` (kk:t181-pad-at-least), and
+// `startIndex <Int 0`, or an `endIndex` below a nonnegative start, is `#Bottom`
+// (kk:t520-bytes-substr). So for them the two readings agree exactly where the unsigned
+// integers give no value either, which each caller's `agree` checks.
+
+/// The machine integer `term` holds, with `term`, when it is a literal of an `MInt` sort with a
+/// numeral width.
+fn read_word(term: &Term) -> Option<(Word, &Term)> {
+    read_mint(term).map(|word| (word, term))
+}
+
+/// `B[INDEX]` at an `MInt{W}` index: [`get`]'s operation at the integer the index stands for
+/// ([`mint_integers`]), the byte there given as the `MInt{W}` of its value, the sort the
+/// declaration gives (`domains.md`:2119). At a width below 8, a byte of `2^W` or more is the
+/// value of no element of `MInt{W}`, and no sentence names one, so the application is left
+/// unevaluated there.
+fn get_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("BYTES.getMInt", arguments, 2)?;
+    let Some(bytes) = bytes_value(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let Some(index) = read_word(&arguments[1]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let (sort, width) = (index.0.sort, index.0.width);
+    // No valid index at the unsigned value (kk:t177-bytes-valid-index): no value either way.
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| byte_at(bytes, &unsigned[0]).is_none();
+    let integers = match mint_integers(&[index], agree)? {
+        Ok(integers) => integers,
+        Err(answer) => return Ok(answer),
+    };
+    let Some(value) = byte_at(bytes, &integers[0]) else {
+        return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
+    };
+    let value = BigUint::from(value);
+    if width.is_some_and(|width| value.bits() > width) {
+        return Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "getMInt of the byte {value} at a width below 8, which no element of the \
+                     result sort has as its value"
+                ),
+                defined: super::total_at_defined_arguments(),
+                defined_at_defined_arguments: super::declared_total(),
+                point: None,
+            },
+        ));
+    }
+    Ok(BuiltinResult::Value(super::mint::word_term(&sort, &value)))
+}
+
+/// `B[INDEX <- VALUE]` at an `MInt{W}` index and value: [`update`]'s operation at the integers
+/// they stand for ([`mint_integers`]).
+fn update_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("BYTES.updateMInt", arguments, 3)?;
+    let Some(bytes) = bytes_value(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let Some((index, value)) = read_word(&arguments[1]).zip(read_word(&arguments[2])) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    // No valid index, or a value outside `[0..255]`, at the unsigned values: no value either way.
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| {
+        byte_at(bytes, &unsigned[0]).is_none() || unsigned[1].to_u8().is_none()
+    };
+    Ok(match mint_integers(&[index, value], agree)? {
+        Ok(integers) => updated(bytes, &integers[0], &integers[1]),
+        Err(answer) => answer,
+    })
+}
+
+/// `substrBytes(B, START, END)` at `MInt{W}` bounds: [`substring`]'s operation at the integers
+/// they stand for ([`mint_integers`]).
+fn substring_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("BYTES.substrMInt", arguments, 3)?;
+    let Some(bytes) = bytes_value(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let Some((start, end)) = read_word(&arguments[1]).zip(read_word(&arguments[2])) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    // Not `START <= END <= lengthBytes(B)` at the unsigned values (kk:t520-bytes-substr): no
+    // value either way.
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| {
+        unsigned[0]
+            .to_usize()
+            .zip(unsigned[1].to_usize())
+            .is_none_or(|(start, end)| start > end || end > bytes.len())
+    };
+    Ok(match mint_integers(&[start, end], agree)? {
+        Ok(integers) => substring_of(bytes, &integers[0], &integers[1]),
+        Err(answer) => answer,
+    })
+}
+
+/// `replaceAtBytes(DEST, INDEX, SRC)` at an `MInt{W}` index: [`replace_at`]'s operation at the
+/// integer it stands for ([`mint_integers`]), its open points read at the index's argument.
+fn replace_at_mint(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("BYTES.replaceAtMInt", arguments, 3)?;
+    let Some(bytes) = bytes_value(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let Some(index) = read_word(&arguments[1]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let Some(replacement) = bytes_value(&arguments[2]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    // The two readings agree where the Int operation's regions ([`Replacement`]) at the two
+    // indices give one answer: no value at both (kk:t178-replaceat-end-bound's `#False`), or
+    // both an empty replacement off the range, the one point replaceat-empty-off-range
+    // (kk:t448-replaceat-empty-off-range), whose every reading answers alike at both. A negative
+    // start under `signed` is bytes-negative-start's point (kk:t447), whose readings differ, so
+    // there the answer rests on the signedness.
+    let agree = |unsigned: &[BigInt], signed: &[BigInt]| {
+        let region = |index: &BigInt| Replacement::of(bytes.len(), index, replacement.len());
+        matches!(
+            (region(&unsigned[0]), region(&signed[0])),
+            (Replacement::NoValue, Replacement::NoValue)
+                | (Replacement::EmptyOffRange, Replacement::EmptyOffRange)
+        )
+    };
+    match mint_integers(&[index], agree)? {
+        Ok(integers) => replaced_at(bytes, &integers[0], replacement, &arguments[1]),
+        Err(answer) => Ok(answer),
+    }
+}
+
+/// `padRightBytes` (`left` false) or `padLeftBytes` (`left` true) at an `MInt{W}` length and
+/// value: [`pad`]'s operation at the integers they stand for ([`mint_integers`]), under the cap
+/// that `allowance` sets.
+fn pad_mint(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult<BuiltinResult> {
+    let hook = if left {
+        "BYTES.padLeftMInt"
+    } else {
+        "BYTES.padRightMInt"
+    };
+    expect_arity(hook, arguments, 3)?;
+    if bytes_value(&arguments[0]).is_none() {
+        return Ok(BuiltinResult::NotApplicable);
+    }
+    let Some((length, value)) = read_word(&arguments[1]).zip(read_word(&arguments[2])) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    // A pad value outside `[0..255]` at the unsigned values (kk:t181-pad-at-least; an unsigned
+    // length is never negative): no value either way.
+    let agree = |unsigned: &[BigInt], _: &[BigInt]| unsigned[1].to_u8().is_none();
+    match mint_integers(&[length, value], agree)? {
+        Ok(integers) => padded(
+            hook,
+            &arguments[0],
+            &integers[0],
+            &integers[1],
+            left,
+            allowance,
+        ),
+        Err(answer) => Ok(answer),
+    }
+}
+
+/// `lengthBytes(B)` at `MInt{W}`, `W` the width of the application's sort `result_sort`: the
+/// length as the `MInt{W}` of that value, which reads no argument as an integer. The symbol is
+/// declared `total` (`domains.md`:2206), so it has a value at every `B`; where the length is
+/// `2^W` or more, no element of `MInt{W}` has it as its value and no sentence names which
+/// element the application is, so it is left unevaluated, defined where `total` is declared.
+/// The same holds at a sort that names no width ([`super::mint::no_width`]).
+fn length_mint(
+    arguments: &[Term],
+    result_sort: Option<&Sort>,
+    total: bool,
+) -> HookResult<BuiltinResult> {
+    expect_arity("BYTES.lengthMInt", arguments, 1)?;
+    let Some(sort) = result_sort else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let width = match mint_width(sort) {
+        None => return Ok(BuiltinResult::NotApplicable),
+        Some(MIntWidth::NoWidth) => return Ok(super::mint::no_width("lengthMInt", total)),
+        Some(MIntWidth::Bits(width)) => Some(width),
+        Some(MIntWidth::Unrepresentable) => None,
+    };
+    let Some(bytes) = bytes_value(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let length = BigUint::from(bytes.len());
+    if let Some(width) = width.filter(|width| length.bits() > *width) {
+        return Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "lengthMInt of a Bytes of {length} bytes at width {width}, which no element \
+                     of the sort has as its value"
+                ),
+                defined: total && super::arguments_defined(),
+                defined_at_defined_arguments: total,
+                point: None,
+            },
+        ));
+    }
+    Ok(BuiltinResult::Value(super::mint::word_term(sort, &length)))
 }
 
 fn reverse(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -536,13 +868,6 @@ fn bytes_value(term: &Term) -> Option<&[u8]> {
     Some(value.as_bytes())
 }
 
-/// A concrete `Int` argument as a position: `Some(None)` when it is negative or beyond every
-/// position a `Bytes` value has, `None` when the argument is not a concrete `Int`, whose value
-/// the hook cannot decide on.
-fn read_index(term: &Term) -> Option<Option<usize>> {
-    read_int(term).map(|value| value.to_usize())
-}
-
 /// A nonnegative `length` as the length of a `Bytes` result, or `ResultTooLarge` above `cap`, or
 /// above the caller's result bound (`super::result_bound`): the value exists, and the backend
 /// does not build it.
@@ -607,12 +932,6 @@ fn bytes_result_cap_on(allowance: &Allowance, target: u64) -> ResultCap<'_> {
         target,
         "a sixteenth of the largest allocation on this target, so that the result can be rendered",
     )
-}
-
-/// A concrete `Int` argument as a byte value: `Some(None)` when it is outside `[0..255]`, `None`
-/// when the argument is not a concrete `Int`.
-fn read_byte(term: &Term) -> Option<Option<u8>> {
-    read_int(term).map(|value| value.to_u8())
 }
 
 fn read_endianness(term: &Term) -> Option<Endianness> {
@@ -731,6 +1050,363 @@ mod tests {
 
     fn integer(value: i64) -> Term {
         int_term(BigInt::from(value))
+    }
+
+    /// The dispatch at an application with no declared result sort, of a symbol not declared
+    /// `total`.
+    fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
+        super::evaluate(hook, arguments, None, false)
+    }
+
+    fn mint_sort(width: u32) -> Sort {
+        Sort::application(
+            k_rust_kore::names::MINT_SORT,
+            vec![Sort::simple(format!("Sort{width}"))],
+        )
+    }
+
+    /// The element of `MInt{width}` whose unsigned value is `residue`.
+    fn word(width: u32, residue: impl Into<BigUint>) -> Term {
+        Term::mint_of_residue(mint_sort(width), &residue.into())
+    }
+
+    /// The `Bytes` of `length` zero bytes.
+    fn zeros(length: usize) -> Term {
+        bytes_term(&vec![0; length])
+    }
+
+    /// At arguments whose top bit is 0, each `MInt` variant is its Int operation at the
+    /// arguments' one integer value, through the same code, with the same open points: in a
+    /// default-mode run both give the same result and record the same readings, none of
+    /// bytes-mint-argument-signedness (`replaceAtBytes(abc, 2, Z)` is replaceat-end-bound's
+    /// point under both). `getMInt` and `lengthMInt` give the `MInt` of the Int variant's value.
+    #[test]
+    fn mint_variants_at_low_bit_arguments_are_their_int_operations() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        let abc = || bytes_term(b"abc");
+        for width in [8, 64] {
+            let m = |value: u32| word(width, value);
+            let n = |value: i64| integer(value);
+            let same: Vec<(&str, Vec<Term>, &str, Vec<Term>)> = vec![
+                ("BYTES.getMInt", vec![abc(), m(3)], "BYTES.get", vec![abc(), n(3)]),
+                (
+                    "BYTES.updateMInt",
+                    vec![abc(), m(1), m(90)],
+                    "BYTES.update",
+                    vec![abc(), n(1), n(90)],
+                ),
+                (
+                    "BYTES.updateMInt",
+                    vec![abc(), m(3), m(90)],
+                    "BYTES.update",
+                    vec![abc(), n(3), n(90)],
+                ),
+                (
+                    "BYTES.substrMInt",
+                    vec![abc(), m(0), m(2)],
+                    "BYTES.substr",
+                    vec![abc(), n(0), n(2)],
+                ),
+                (
+                    "BYTES.substrMInt",
+                    vec![abc(), m(2), m(1)],
+                    "BYTES.substr",
+                    vec![abc(), n(2), n(1)],
+                ),
+                (
+                    "BYTES.substrMInt",
+                    vec![abc(), m(3), m(3)],
+                    "BYTES.substr",
+                    vec![abc(), n(3), n(3)],
+                ),
+                (
+                    "BYTES.replaceAtMInt",
+                    vec![abc(), m(1), bytes_term(b"Z")],
+                    "BYTES.replaceAt",
+                    vec![abc(), n(1), bytes_term(b"Z")],
+                ),
+                (
+                    "BYTES.replaceAtMInt",
+                    vec![abc(), m(2), bytes_term(b"Z")],
+                    "BYTES.replaceAt",
+                    vec![abc(), n(2), bytes_term(b"Z")],
+                ),
+                (
+                    "BYTES.replaceAtMInt",
+                    vec![abc(), m(3), bytes_term(b"Z")],
+                    "BYTES.replaceAt",
+                    vec![abc(), n(3), bytes_term(b"Z")],
+                ),
+                (
+                    "BYTES.padLeftMInt",
+                    vec![bytes_term(b"ab"), m(4), m(90)],
+                    "BYTES.padLeft",
+                    vec![bytes_term(b"ab"), n(4), n(90)],
+                ),
+                (
+                    "BYTES.padRightMInt",
+                    vec![bytes_term(b"ab"), m(4), m(90)],
+                    "BYTES.padRight",
+                    vec![bytes_term(b"ab"), n(4), n(90)],
+                ),
+                (
+                    "BYTES.padLeftMInt",
+                    vec![bytes_term(b"ab"), m(1), m(90)],
+                    "BYTES.padLeft",
+                    vec![bytes_term(b"ab"), n(1), n(90)],
+                ),
+            ];
+            for (mint_hook, mint_arguments, int_hook, int_arguments) in same {
+                let int = in_mode(ReadingMode::Default, || evaluate(int_hook, &int_arguments));
+                assert_eq!(
+                    in_mode(ReadingMode::Default, || evaluate(mint_hook, &mint_arguments)),
+                    int,
+                    "{mint_hook} at width {width}"
+                );
+            }
+            assert_eq!(
+                in_mode(ReadingMode::Default, || evaluate(
+                    "BYTES.getMInt",
+                    &[abc(), m(1)]
+                )),
+                Ok((BuiltinResult::Value(m(98)), vec![]))
+            );
+            assert_eq!(
+                super::evaluate("BYTES.lengthMInt", &[abc()], Some(&mint_sort(width)), true),
+                Ok(BuiltinResult::Value(m(3)))
+            );
+        }
+    }
+
+    /// kk:t538-bytes-mint-signedness at width 64: `H`, the machine integer whose top bit alone is
+    /// set, is `2^63` unsigned and `-2^63` signed. `b"abc"[H]` has no value under both, the
+    /// index past the end and below 0 (kk:t177-bytes-valid-index), so the answer rests on no
+    /// reading: it is the Int operation's at `2^63`, no value, in every mode and with no scope,
+    /// recording nothing. `b"abc"[H <- 90p64]` and `substrBytes(b"abc", H, 2p64)` likewise.
+    #[test]
+    fn a_top_bit_mint_index_off_range_under_both_readings_reads_nothing() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        let top = BigUint::from(1_u8) << 63_u32;
+        let h = word(64, top.clone());
+        let at_unsigned = evaluate(
+            "BYTES.get",
+            &[bytes_term(b"abc"), int_term(BigInt::from(top))],
+        )
+        .unwrap();
+        assert_eq!(at_unsigned, BuiltinResult::Bottom(Undefinedness::Stated));
+        for (hook, arguments) in [
+            ("BYTES.getMInt", vec![bytes_term(b"abc"), h.clone()]),
+            (
+                "BYTES.updateMInt",
+                vec![bytes_term(b"abc"), h.clone(), word(64, 90_u32)],
+            ),
+            (
+                "BYTES.substrMInt",
+                vec![bytes_term(b"abc"), h.clone(), word(64, 2_u32)],
+            ),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &arguments)),
+                    Ok((at_unsigned.clone(), vec![])),
+                    "{hook} {mode:?}"
+                );
+            }
+            assert_eq!(
+                evaluate(hook, &arguments),
+                Ok(at_unsigned.clone()),
+                "{hook}"
+            );
+        }
+    }
+
+    /// The pads at `H = 2^63` under `unsigned`: a length above the length 2 of `b"ab"`. With the
+    /// pad byte 256 there is no value under either reading (the byte is outside `[0..255]`), so
+    /// nothing is read. With the byte 0, `unsigned` gives a value of `2^63` bytes, which exists
+    /// and the backend does not build (the refusal of the Int pad at the same integers), and
+    /// `signed` a negative length, no value: a default-mode run records `unsigned`, a strict run
+    /// stops, and an Explore assignment of `signed` gives no value.
+    #[test]
+    fn the_pads_at_a_top_bit_length_are_the_int_pads_at_its_unsigned_value() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{Assignment, ParameterReading, ReadingMode};
+        let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let top = BigUint::from(1_u8) << 63_u32;
+        let signed = ReadingMode::explore(
+            Assignment::empty()
+                .with(point.parameter, SIGNED)
+                .expect("a reading of bytes-mint-argument-signedness"),
+        );
+        for (mint_hook, int_hook) in [
+            ("BYTES.padLeftMInt", "BYTES.padLeft"),
+            ("BYTES.padRightMInt", "BYTES.padRight"),
+        ] {
+            let mint = |value: u32| [bytes_term(b"ab"), word(64, top.clone()), word(64, value)];
+            let int = |value: i64| {
+                [
+                    bytes_term(b"ab"),
+                    int_term(BigInt::from(top.clone())),
+                    integer(value),
+                ]
+            };
+            // The byte 256 is outside `[0..255]` and the length `-2^63` negative: no value under
+            // both readings, so nothing is read.
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(mint_hook, &mint(256))),
+                    Ok((BuiltinResult::Bottom(Undefinedness::Stated), vec![])),
+                    "{mint_hook} {mode:?}"
+                );
+            }
+            assert_eq!(
+                in_mode(ReadingMode::Strict, || evaluate(mint_hook, &mint(0))),
+                Err(point),
+                "{mint_hook} strict"
+            );
+            let refused = evaluate(int_hook, &int(0)).unwrap();
+            assert!(
+                matches!(
+                    refused,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { .. })
+                ),
+                "{int_hook}: {refused:?}"
+            );
+            let (result, readings) =
+                in_mode(ReadingMode::Default, || evaluate(mint_hook, &mint(0))).unwrap();
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { .. })
+                ),
+                "{mint_hook}: {result:?}"
+            );
+            assert_eq!(readings, [ParameterReading::of(point, UNSIGNED)]);
+            let explored = in_mode(signed, || evaluate(mint_hook, &mint(0)));
+            assert_eq!(
+                explored.map(|(result, _)| result),
+                Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+                "{mint_hook} signed"
+            );
+        }
+    }
+
+    /// At width 8 (kk:t538-bytes-mint-signedness (6), `B200` the 200 zero bytes): `B200[150p8]`
+    /// is the byte at 150, `0p8`, under `unsigned` and none under `signed` (-106); the same for
+    /// the update, the substrings and the replacement at 150; `B256[200p8]` is the byte at 200
+    /// under `unsigned` (-56 under `signed`). A strict run stops at each, and a default-mode run
+    /// records `unsigned`. `B200[255p8]` has no value under either (255 past the end, -1 below
+    /// 0), and `replaceAtBytes(abc, 200p8, x)` neither (the end 201 past the length, -55 below 0), so
+    /// nothing is read there, in either mode. At width 4 a byte above 15 is the value of no
+    /// element, so `getMInt` is left unevaluated there; `lengthMInt` of 300 bytes at width 8
+    /// likewise, defined where the symbol is declared `total`.
+    #[test]
+    fn mint_arguments_at_width_8_are_read_by_the_point() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{Assignment, ReadingMode};
+        let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let m = |value: u32| word(8, value);
+        let signed = ReadingMode::explore(
+            Assignment::empty()
+                .with(point.parameter, SIGNED)
+                .expect("a reading of bytes-mint-argument-signedness"),
+        );
+        let mut updated = vec![0; 200];
+        updated[150] = 9;
+        let mut replaced = vec![0; 200];
+        replaced[150..152].copy_from_slice(b"ab");
+        let cases = [
+            (
+                "BYTES.getMInt",
+                vec![zeros(200), m(150)],
+                BuiltinResult::Value(m(0)),
+            ),
+            (
+                "BYTES.getMInt",
+                vec![zeros(256), m(200)],
+                BuiltinResult::Value(m(0)),
+            ),
+            (
+                "BYTES.updateMInt",
+                vec![zeros(200), m(150), m(9)],
+                BuiltinResult::Value(bytes_term(&updated)),
+            ),
+            (
+                "BYTES.updateMInt",
+                vec![bytes_term(b"abc"), m(1), m(200)],
+                BuiltinResult::Value(bytes_term(&[b'a', 200, b'c'])),
+            ),
+            (
+                "BYTES.substrMInt",
+                vec![zeros(200), m(0), m(150)],
+                BuiltinResult::Value(zeros(150)),
+            ),
+            (
+                "BYTES.substrMInt",
+                vec![zeros(200), m(150), m(180)],
+                BuiltinResult::Value(zeros(30)),
+            ),
+            (
+                "BYTES.replaceAtMInt",
+                vec![zeros(200), m(150), bytes_term(b"ab")],
+                BuiltinResult::Value(bytes_term(&replaced)),
+            ),
+            (
+                "BYTES.padLeftMInt",
+                vec![bytes_term(b"ab"), m(4), m(200)],
+                BuiltinResult::Value(bytes_term(&[200, 200, b'a', b'b'])),
+            ),
+        ];
+        for (hook, arguments, unsigned) in cases {
+            assert_reads(point, UNSIGNED, &unsigned, || evaluate(hook, &arguments));
+            assert_eq!(
+                in_mode(signed, || evaluate(hook, &arguments)).map(|(result, _)| result),
+                Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
+                "{hook} signed"
+            );
+        }
+        for (hook, arguments) in [
+            ("BYTES.getMInt", vec![zeros(200), m(255)]),
+            (
+                "BYTES.replaceAtMInt",
+                vec![bytes_term(b"abc"), m(200), bytes_term(b"x")],
+            ),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(hook, &arguments)),
+                    Ok((BuiltinResult::Bottom(Undefinedness::Stated), vec![])),
+                    "{hook} {mode:?}"
+                );
+            }
+        }
+        let mut left = vec![0; 198];
+        left.extend_from_slice(b"ab");
+        assert_reads(point, UNSIGNED, &BuiltinResult::Value(bytes_term(&left)), || {
+            evaluate("BYTES.padLeftMInt", &[bytes_term(b"ab"), m(200), m(0)])
+        });
+        assert!(matches!(
+            in_mode(ReadingMode::Default, || evaluate(
+                "BYTES.getMInt",
+                &[bytes_term(&[200]), word(4, 0_u32)]
+            )),
+            Ok((
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                    point: None,
+                    ..
+                }),
+                readings
+            )) if readings.is_empty()
+        ));
+        assert!(matches!(
+            super::evaluate("BYTES.lengthMInt", &[zeros(300)], Some(&mint_sort(8)), true),
+            Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                defined_at_defined_arguments: true,
+                point: None,
+                ..
+            }))
+        ));
     }
 
     #[test]
@@ -869,18 +1545,21 @@ mod tests {
     /// application unevaluated, its definedness unknown, while a strict run stops (moved: it
     /// stopped in default mode too, taking no reading, after DECIDE4 first landed; rest:
     /// recorded). Outside a scope either application is left unevaluated, its definedness
-    /// unknown.
+    /// unknown. Moved: at replaceat-empty-off-range a default-mode run took `rest` and left the
+    /// application unevaluated; it takes krust's pick `letter` and gives `\bottom`, undescribed
+    /// (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a
+    /// `rest` row in default mode).
     #[test]
     fn replace_at_answers_by_region() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{NO_VALUE, OpenPoint, ParameterReading, REST, ReadingMode};
+        use crate::open_point::{NO_VALUE, OpenPoint, ParameterReading, ReadingMode};
         let replace = |index: i64, source: &[u8]| {
             replace_at(&[bytes_term(b"abc"), integer(index), bytes_term(source)])
         };
         let stated = || Some(BuiltinResult::Bottom(Undefinedness::Stated));
         let value = |bytes: &[u8]| Some(BuiltinResult::Value(bytes_term(bytes)));
         let negative_start = || Err((OpenPoint::BYTES_NEGATIVE_START, NO_VALUE));
-        let empty_off_range = || Err((OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, REST));
+        let empty_off_range = || Err((OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, "letter"));
         type Expected = Result<Option<BuiltinResult>, (OpenPoint, &'static str)>;
         let cases: [(i64, &[u8], Expected); 14] = [
             (1, b"", Ok(value(b"abc"))),
@@ -918,7 +1597,7 @@ mod tests {
                         [ParameterReading::of(point, reading)],
                         "{case} default"
                     );
-                    if reading == NO_VALUE {
+                    if reading == NO_VALUE || reading == "letter" {
                         assert_eq!(
                             result,
                             BuiltinResult::Bottom(Undefinedness::Stated),

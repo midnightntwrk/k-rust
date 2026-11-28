@@ -22,11 +22,11 @@ use k_rust::kore::{
 use k_rust::names::KoreAttribute;
 use k_rust_backend::nesting::with_simplification_stack_budget;
 use kink_native::exclusion::{
-    BUILTIN_OPEN_HOOKS, CauseLink, CausePart, DOMAINS_OPEN_HOOKS, DefinitionExclusions, Exclusion,
-    IMPLEMENTATION_CHOSEN_HOOKS, K_RUST_CRYPTO_CONTRACT_HOOKS, K_RUST_IMPLEMENTATION_CHOSEN_HOOKS,
-    RUN_LIST_HOOKS, ReadingDependence, SHORT_CIRCUIT_HOOKS, SentenceLink, ShortCircuitCause,
-    ShortCircuitEffect, UNDOCUMENTED_EVALUATED_HOOKS, census_hook, provided_hook, provided_hooks,
-    state_references_implementation_chosen,
+    BUILTIN_OPEN_HOOKS, CauseLink, CausePart, DOMAINS_OPEN_HOOKS, DefinitionExclusions,
+    Determinacy, Exclusion, IMPLEMENTATION_CHOSEN_HOOKS, K_RUST_CRYPTO_CONTRACT_HOOKS,
+    K_RUST_IMPLEMENTATION_CHOSEN_HOOKS, RUN_LIST_HOOKS, ReadingDependence, SHORT_CIRCUIT_HOOKS,
+    SentenceLink, ShortCircuitCause, ShortCircuitEffect, UNDOCUMENTED_EVALUATED_HOOKS, census_hook,
+    determinacy_of, provided_hook, provided_hooks, state_references_implementation_chosen,
 };
 use kink_native::execution::{
     AdaptedExecution, ExecutionAdapter, ExecutionBudget, HaltClass, RunFacts, SolverProfile,
@@ -325,6 +325,15 @@ fn k_rust_backend() -> PathBuf {
 /// and it is the census at 501f18b9 less exactly those twenty: a definition that applies one is
 /// now judged run by run, and no other hook left.
 ///
+/// definition-exclusion v11: the byte conversions leave the census too. KCore's registry decides
+/// the map between a byte and a character (`kcore/open-points.toml`, row `bytes-string-char-map`,
+/// `status = "decided"`, default `latin1`), k-rust evaluates exactly that map (each byte the
+/// character of its value, each character of code point at most 255 the byte of its value), and
+/// above 255 the map names no byte sequence and k-rust gives `String2Bytes` no value. So a run
+/// that evaluates the pair reads the decided value or none, and a verdict holds under the decided
+/// readings (kink's `trust.md`). No K1 hook is a census hook any more, and the census is the one
+/// at 501f18b9 less the crypto hooks and the pair.
+///
 /// hook-modules HM-10d: a hook k-rust's hook table serves is classified by its outcome, never by
 /// its name: `chosen_value` returns the class a served outcome carries (`HookOutcome::Served`,
 /// its first statement) and loses its arms of the six crypto hooks with open values (the BN128
@@ -423,6 +432,19 @@ fn k_rust_backend() -> PathBuf {
 /// such an input carried a mark and was excluded by its list; it now goes on under the recorded
 /// reading, and its leaves hold under that decided reading (kink `trust.md`, "What every verdict
 /// holds under").
+///
+/// Re-pin for the decided t143 rows (2026-11-28; k-rust krust-float-rows `16b80909f3`, KCore
+/// FLOATM's seven rows): every point of `kk:t143-float-special-operands` is a decided registry
+/// row read at its hook (`absFloat`, `--Float` and `floorFloat` of an infinity or a NaN,
+/// `/Float` at a zero divisor, a zero result of `+Float` or `-Float`): a strict run stops at it
+/// with an `open(<parameter>)` halt and a default-mode run, as kink's are, takes the decided
+/// reading and records it. So `chosen_value` loses the `special_operand_outside_domain` arm and
+/// the `zero_difference` disjunct, both helpers are gone from `builtin/float.rs`, and `nan_sign`
+/// reads `FLOAT.sign` alone again; the floatrows paragraph above is history. The classifier's
+/// set loses exactly [`K_RUST_FLOATROWS_HOOKS`] (`FLOAT.div` and `FLOAT.sub` stay, as two of
+/// `BinaryOperation::of`'s six), none of which is a census hook, so no definition-level status
+/// moves. A run that read one of those values carried its mark and was excluded by its list; it
+/// now goes on under the recorded reading.
 #[test]
 fn implementation_chosen_hooks_are_k_rusts() {
     let backend = k_rust_backend();
@@ -438,8 +460,10 @@ fn implementation_chosen_hooks_are_k_rusts() {
     );
     let nan = function(&float, "nan_sign");
     let zeros = function(&float, "signed_zeros");
-    let special = function(&float, "special_operand_outside_domain");
-    let difference = function(&float, "zero_difference");
+    // The decided t143 rows: floatrows' two helpers are gone from `builtin/float.rs`.
+    for gone in ["special_operand_outside_domain", "zero_difference"] {
+        assert!(!float.contains(&format!("fn {gone}(")), "{gone}");
+    }
     // The exact texts at k-rust 8f8ad57c5, `chosen_value`'s at GAP A1 on A2 (e3a79aae ->
     // 111edafc at A2, the Float arms narrowed; -> c25b0d29 at A1, the arms A1 removed; -> 82d32941
     // at hook-modules HM-10d, the served hooks classified by their outcome; -> 3d555a30 at G9, the
@@ -447,12 +471,14 @@ fn implementation_chosen_hooks_are_k_rusts() {
     // and `replaceAtBytes` out of the `\bottom` arm, the collection classes documented as
     // outside an execution only; -> ca8c5b52 at floatrows, the `special_operand_outside_domain`
     // arm and the `zero_difference` disjunct; -> adce228c at the decided String rows, the
-    // `STRING.substr` and `STRING.find`/`STRING.rfind` arms gone; as the doc above says),
+    // `STRING.substr` and `STRING.find`/`STRING.rfind` arms gone; -> 9ab42e4f at the decided t143
+    // rows, the `special_operand_outside_domain` arm and the `zero_difference` disjunct gone; as
+    // the doc above says), and
     // `float::nan_sign`'s at GAP K6 (c17041cf -> f7e3a96f: only its reason string changed,
     // "k-rust's reading, false" to "k-rust's pick, false", so it classifies the same hook on the
     // same arguments and the list derived from it is unchanged; -> f446cc37 at floatrows, which
-    // adds `FLOAT.abs` and `FLOAT.neg` of a NaN), and `float::special_operand_outside_domain`'s
-    // and `float::zero_difference`'s as floatrows wrote them; a changed text needs the hook list
+    // adds `FLOAT.abs` and `FLOAT.neg` of a NaN; -> f7e3a96f again at the decided t143 rows,
+    // which removes them: GAP K6's text, `FLOAT.sign` alone); a changed text needs the hook list
     // re-derived from it.
     let digests = [
         ("chosen_value", chosen),
@@ -460,8 +486,6 @@ fn implementation_chosen_hooks_are_k_rusts() {
         ("BinaryOperation::of", of),
         ("float::nan_sign", nan),
         ("float::signed_zeros", zeros),
-        ("float::special_operand_outside_domain", special),
-        ("float::zero_difference", difference),
     ]
     .map(|(name, text)| (name, kink_patch::sha256(text.as_bytes()).to_string()));
     assert_eq!(
@@ -469,7 +493,7 @@ fn implementation_chosen_hooks_are_k_rusts() {
         [
             (
                 "chosen_value",
-                "adce228c439d06c78b55330d5784987eaf721cdf0f6dba3c6c1296a078c34675".to_owned()
+                "9ab42e4f8d2ff226a5073c364b94b001097b56b9ec5be7ea49413d98c3d56676".to_owned()
             ),
             (
                 "float::mixed_destination",
@@ -481,30 +505,22 @@ fn implementation_chosen_hooks_are_k_rusts() {
             ),
             (
                 "float::nan_sign",
-                "f446cc377a8fde4800f66ad01ffb0203c13e706e53bf3b1d398d92028f574a8e".to_owned()
+                "f7e3a96f5d8dc29cbfc5cc41ba43f23a173225448e6758d0604d21dd4ae3c25b".to_owned()
             ),
             (
                 "float::signed_zeros",
                 "4f3a6a28b4aa2a95fb9ef1d2c1b87a638bec25f8f459507ba5d48191a90566ff".to_owned()
             ),
-            (
-                "float::special_operand_outside_domain",
-                "1a3093b5b94d8986483c38337a1347a473a471255b69c2fcf870690942f7fb24".to_owned()
-            ),
-            (
-                "float::zero_difference",
-                "50b1bedd1df6f0247bc88781f56169e0ee5715a0007fdb9d27d99d0ecd8a61cc".to_owned()
-            ),
         ]
     );
-    // The fallthrough arms are exactly the five Float helpers (floatrows added the last two).
+    // The fallthrough arms are exactly the three Float helpers (floatrows added two more, and
+    // the decided t143 rows removed them).
     assert!(
         chosen.contains("_ if float::mixed_destination(hook, arguments).is_some() =>")
             && chosen.contains("_ if float::nan_sign(hook, arguments).is_some() =>")
-            && chosen.contains("_ if float::special_operand_outside_domain(hook, arguments) =>")
-            && chosen.contains(
-                "float::signed_zeros(hook, arguments) || float::zero_difference(hook, arguments),"
-            ),
+            && !chosen.contains("special_operand_outside_domain")
+            && !chosen.contains("zero_difference")
+            && chosen.contains("            float::signed_zeros(hook, arguments),\n        ),"),
         "{chosen}"
     );
     // HM-10d: a served outcome's class is the provider's, before any arm, and no arm names a
@@ -537,43 +553,31 @@ fn implementation_chosen_hooks_are_k_rusts() {
     let operations = arm_hooks(of);
     assert_eq!(operations.len(), 6, "{operations:?}");
     hooks.extend(operations);
+    // The decided t143 rows: `nan_sign` reads `FLOAT.sign` alone again.
     assert!(
-        nan.contains(r#"if matches!(hook, "FLOAT.abs" | "FLOAT.neg") {"#)
+        !nan.contains("FLOAT.abs")
+            && !nan.contains("FLOAT.neg")
             && nan.contains(r#"if hook != "FLOAT.sign" {"#),
         "{nan}"
     );
-    hooks.extend([
-        "FLOAT.abs".to_owned(),
-        "FLOAT.neg".to_owned(),
-        "FLOAT.sign".to_owned(),
-    ]);
+    hooks.insert("FLOAT.sign".to_owned());
     assert!(
         zeros.contains(r#"if !matches!(hook, "FLOAT.min" | "FLOAT.max") {"#),
         "{zeros}"
     );
     hooks.extend(["FLOAT.min".to_owned(), "FLOAT.max".to_owned()]);
-    // floatrows: the infinities of `absFloat`, `--Float` and `floorFloat` and the zero divisor of
-    // `/Float`, every other match `false`; and `-Float`'s zero difference.
-    let special_hooks = arm_hooks(special);
-    assert_eq!(
-        special_hooks,
-        ["FLOAT.abs", "FLOAT.div", "FLOAT.floor", "FLOAT.neg"]
-            .map(str::to_owned)
-            .into(),
-        "{special}"
-    );
-    assert!(special.contains("_ => false,"), "{special}");
-    hooks.extend(special_hooks);
-    assert!(
-        difference.contains(r#"if hook != "FLOAT.sub" {"#),
-        "{difference}"
-    );
-    hooks.insert("FLOAT.sub".to_owned());
+    // The decided t143 rows: the hooks floatrows added left the classifier's set again.
+    // (`FLOAT.div` and `FLOAT.sub`, whose rows floatrows widened, stay `BinaryOperation::of`'s.)
+    for hook in K_RUST_FLOATROWS_HOOKS {
+        assert!(
+            !hooks.contains(hook),
+            "{hook}: a registry reading, no class"
+        );
+    }
     let k_rust = K_RUST_IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
         .chain(&K_RUST_GAP_K1_HOOKS)
         .chain(&K_RUST_GAP_K2_HOOKS)
-        .chain(&K_RUST_FLOATROWS_HOOKS)
         .filter(|hook| {
             !K_RUST_GAP_A1_HOOKS.contains(*hook)
                 && !K_RUST_LIST_OFF_RANGE_HOOKS.contains(*hook)
@@ -588,13 +592,13 @@ fn implementation_chosen_hooks_are_k_rusts() {
         K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.len()
             + K_RUST_GAP_K1_HOOKS.len()
             + K_RUST_GAP_K2_HOOKS.len()
-            + K_RUST_FLOATROWS_HOOKS.len()
             - K_RUST_GAP_A1_HOOKS.len()
             - K_RUST_LIST_OFF_RANGE_HOOKS.len()
             - K_RUST_SILENT_POINT_HOOKS.len()
             - K_RUST_STRING_ROWS_HOOKS.len()
     );
-    // floatrows: its hooks were on no list before, and none is a census hook.
+    // floatrows: its hooks were on no list before, and none is a census hook, so their leaving
+    // at the decided t143 rows moves no definition-level status either.
     for hook in K_RUST_FLOATROWS_HOOKS {
         assert!(
             !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook)
@@ -644,13 +648,13 @@ fn implementation_chosen_hooks_are_k_rusts() {
             "{hook}: K2 moves no hook into the census"
         );
     }
-    // GAP K1: the census reads exactly the K1 hooks it read before but the crypto hooks
-    // (RTB2-1): the byte conversions; the Float conversions and roots were never census hooks.
+    // GAP K1: no K1 hook is a census hook. The Float conversions and roots never were, RTB2-1
+    // took the crypto hooks out and definition-exclusion v11 the byte conversions, whose map the
+    // registry decides (`DECIDED_BYTE_CONVERSIONS`).
     for hook in K_RUST_GAP_K1_HOOKS {
-        assert_eq!(
-            census_hook(hook),
-            !hook.starts_with("FLOAT.") && !K_RUST_CRYPTO_CONTRACT_HOOKS.contains(&hook),
-            "{hook}: K1 moves no hook into or out of the census, RTB2-1 the crypto ones out"
+        assert!(
+            !census_hook(hook),
+            "{hook}: K1 moves no hook into the census, RTB2-1 and v11 took the rest out"
         );
     }
     let all = K_RUST_IMPLEMENTATION_CHOSEN_HOOKS
@@ -668,7 +672,8 @@ fn implementation_chosen_hooks_are_k_rusts() {
     );
     // Re-pin L-1: the census is a superset of the one judged at 501f18b9 (a hook that left it
     // would let a definition that reads it be compared), but the hooks a judged change took out:
-    // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, and no other.
+    // since rtb2 RTB2-1 the crypto hooks k-rust's contract determines, since definition-exclusion
+    // v11 the byte conversions whose map the registry decides, and no other.
     let census = IMPLEMENTATION_CHOSEN_HOOKS
         .iter()
         .copied()
@@ -680,14 +685,57 @@ fn implementation_chosen_hooks_are_k_rusts() {
         .collect::<BTreeSet<_>>();
     assert_eq!(crypto.len(), 20);
     assert!(crypto.is_subset(&at_501f18b9));
+    let decided = DECIDED_BYTE_CONVERSIONS
+        .into_iter()
+        .collect::<BTreeSet<_>>();
+    assert!(decided.is_subset(&at_501f18b9));
     assert_eq!(
         census,
         at_501f18b9
             .difference(&crypto)
             .copied()
             .collect::<BTreeSet<_>>()
+            .difference(&decided)
+            .copied()
+            .collect::<BTreeSet<_>>()
     );
-    assert_eq!(census.len(), CENSUS_AT_501F18B9.len() - crypto.len());
+    assert_eq!(
+        census.len(),
+        CENSUS_AT_501F18B9.len() - crypto.len() - decided.len()
+    );
+}
+
+/// The byte conversions definition-exclusion v11 took off the census: KCore's registry decides
+/// their map (`the_registry_decides_the_byte_conversions_map`).
+const DECIDED_BYTE_CONVERSIONS: [&str; 2] = ["BYTES.string2bytes", "BYTES.bytes2string"];
+
+/// definition-exclusion v11's premise: KCore's registry decides the map between a byte and a
+/// character, row `bytes-string-char-map`, `status = "decided"` with the default `latin1` (each
+/// byte the character whose code point is its value, each character of code point at most 255
+/// the byte of its value). This test checks the row through k-rust's own by-name lookup of a
+/// parameter's decision (the one kink-native's `reading_decided` uses, which k-rust holds to the
+/// registry), so kink reads no registry text of its own, and the lists; that k-rust evaluates exactly
+/// that map (`Bytes2String` of the byte 0xe9 is "é", `String2Bytes` of "é" the byte 0xe9, and
+/// `String2Bytes` of "Ā", U+0100, to which the map gives no byte, no value but an entry on the
+/// run's `unsupportedHooks`) is `run_facts.rs`'s `the_decided_bytes_string_map_is_judged_per_run`.
+/// If the row is reopened, or k-rust's evaluation leaves it, the pair goes back on the census.
+#[test]
+fn the_registry_decides_the_byte_conversions_map() {
+    let parameter = k_rust_backend::open_point::Parameter::named("bytes-string-char-map")
+        .expect("the registry row");
+    assert!(
+        matches!(
+            parameter.choice,
+            k_rust_backend::open_point::Choice::Default("latin1")
+        ),
+        "{}",
+        parameter.name
+    );
+    for hook in DECIDED_BYTE_CONVERSIONS {
+        assert!(!IMPLEMENTATION_CHOSEN_HOOKS.contains(&hook), "{hook}");
+        assert!(!census_hook(hook), "{hook}");
+        assert!(K_RUST_EVALUATED_HOOKS.contains(&hook), "{hook}");
+    }
 }
 
 /// The hooks GAP K1 added to k-rust's `chosen_value`, whose classes kink's census has not
@@ -757,7 +805,8 @@ const K_RUST_STRING_ROWS_HOOKS: [&str; 3] = ["STRING.substr", "STRING.find", "ST
 /// marked `rest` rows of `kk:t143-float-special-operands`, `absFloat`, `--Float` and `floorFloat`
 /// of an infinity (`outside-domain`) and `absFloat` and `--Float` of a NaN (`nan-sign`); its
 /// `/Float` and `-Float` rows widen hooks already named. The census has not adopted them
-/// (`implementation_chosen_hooks_are_k_rusts`).
+/// (`implementation_chosen_hooks_are_k_rusts`). The decided t143 rows removed them from
+/// `chosen_value` again: each such application is now a decided registry reading.
 const K_RUST_FLOATROWS_HOOKS: [&str; 3] = ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor"];
 
 /// The hooks GAP K2 added to k-rust's `chosen_value` (its `outside-domain` `\bottom`s, and the
@@ -944,7 +993,13 @@ fn domains_md_leaves_these_hook_values_open() {
             .all(|hook| !K_RUST_IMPLEMENTATION_CHOSEN_HOOKS.contains(hook))
     );
     // Deliverable 8 rests on `encodeBytes` with a named encoding: domains.md names its
-    // encodings (line 2012), so it is not on the list.
+    // encodings (line 2012), so it is not on the list. definition-exclusion v11: domains.md names
+    // no map for `String2Bytes`/`Bytes2String` (2089-2095), but KCore's registry decides it
+    // (`the_registry_decides_the_byte_conversions_map`), so the pair is no longer on the list.
+    for hook in DECIDED_BYTE_CONVERSIONS {
+        assert!(!kink.contains(hook), "{hook}");
+        assert!(text.contains(&format!("hook({hook})")), "{hook}");
+    }
     assert!(lines[2011].contains("using `UTF-8`"), "{}", lines[2011]);
     assert!(!IMPLEMENTATION_CHOSEN_HOOKS.contains(&"BYTES.encodeBytes"));
 }
@@ -1120,7 +1175,10 @@ fn builtin_files_leave_these_hook_values_open() {
 /// Every hook k-rust 501f18b9's builtin dispatch evaluates: each hook literal written before a
 /// match arm's `=>` or `|` in k-rust-backend `src/builtin.rs` and `src/builtin/**/*.rs`, and
 /// (hook-modules HM-13) each name its default hook table serves, `hook_table::default_table_names`.
-const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
+/// k-rust `83dd8e9b0b` added the seven `BYTES` MInt variants (`getMInt` .. `updateMInt`), which
+/// `domains.md` documents and which answer through their Int operations' code, so their open
+/// points are the Int variants' and t538's `bytes-mint-argument-signedness`, judged per run.
+const K_RUST_EVALUATED_HOOKS: [&str; 204] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1137,15 +1195,22 @@ const K_RUST_EVALUATED_HOOKS: [&str; 197] = [
     "BYTES.empty",
     "BYTES.encodeBytes",
     "BYTES.get",
+    "BYTES.getMInt",
     "BYTES.int2bytes",
     "BYTES.length",
+    "BYTES.lengthMInt",
     "BYTES.padLeft",
+    "BYTES.padLeftMInt",
     "BYTES.padRight",
+    "BYTES.padRightMInt",
     "BYTES.replaceAt",
+    "BYTES.replaceAtMInt",
     "BYTES.reverse",
     "BYTES.string2bytes",
     "BYTES.substr",
+    "BYTES.substrMInt",
     "BYTES.update",
+    "BYTES.updateMInt",
     "FLOAT.abs",
     "FLOAT.add",
     "FLOAT.ceil",
@@ -1874,8 +1939,9 @@ fn unsupported_hook_cases(source: &str) -> Vec<String> {
 /// For every open hook the inventory does hold, both readings agree. Every census hook has a
 /// dispatch arm (`K_RUST_EVALUATED_HOOKS`), and a run-list hook has none unless it is a console
 /// operation or on `NOT_EVALUATED` (an arm that answers unsupported, as `substMany`'s). What stays
-/// in the census is exactly the `String2Bytes`/`Bytes2String` pair and the hooks no builtin file
-/// documents: since kink27 R3-CENSUS-RUNLEVEL k-rust's `chosen_value` hooks are judged per run by
+/// in the census is exactly the hooks no builtin file documents (empty since rtb2 RTB2-1; the
+/// `String2Bytes`/`Bytes2String` pair left it at definition-exclusion v11, its map decided by
+/// KCore's registry, `the_registry_decides_the_byte_conversions_map`): since kink27 R3-CENSUS-RUNLEVEL k-rust's `chosen_value` hooks are judged per run by
 /// the run's `implementationChosenValues` list (`IO.read`, a console operation, by its
 /// `unsupportedHooks` list where the request has no console), so each open hook is on exactly one
 /// of the census, `RUN_LIST_HOOKS` and `K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`. Every run-list hook
@@ -1982,9 +2048,9 @@ fn the_run_list_hooks_are_k_rusts_unevaluated_open_hooks() {
     }
     assert_eq!(
         census,
-        ["BYTES.string2bytes", "BYTES.bytes2string"]
-            .into_iter()
-            .chain(UNDOCUMENTED_EVALUATED_HOOKS.iter().copied())
+        UNDOCUMENTED_EVALUATED_HOOKS
+            .iter()
+            .copied()
             .collect::<BTreeSet<_>>()
     );
     for hook in K_RUST_IMPLEMENTATION_CHOSEN_HOOKS {
@@ -2210,6 +2276,16 @@ fn the_passages_the_census_leaves_to_the_run_list_are_pinned() {
 /// this list; the ECDSA and BN128 clauses of the row are byte-identical. So the crypto hooks' open
 /// values are still exactly class `outside-domain`, and the census reads the same.
 ///
+/// Re-pin for the decided t143 rows (2026-11-28; k-rust krust-float-rows; text only): the
+/// `outside-domain` row (39c3bc24 -> 911afa44) drops its clause of `absFloat`, `--Float` and
+/// `floorFloat` of an infinity and `/Float` at a zero divisor, with its reason, and the "Not
+/// open" line (b7e6e172 -> cd16990f) names a zero result of `+Float` and `-Float`, `/Float` at a
+/// zero divisor and `floorFloat` of an infinity as registry readings: those inputs are decided
+/// rows (`implementation_chosen_hooks_are_k_rusts`). Both changes name `FLOAT` hooks, none of
+/// this list; the ECDSA and BN128 clauses of the row and the crypto clauses of the line are
+/// byte-identical. So the crypto hooks' open values are still exactly class `outside-domain`,
+/// their other values a text's, and the census reads the same.
+///
 /// Where these hold, a run that reads an open value of one of these hooks lists it on its
 /// `implementationChosenValues` and is excluded by it (`every_crypto_open_value_is_judged_per_run`
 /// in `tests/run_facts.rs` runs each), and every other value it reads is the contract's.
@@ -2254,13 +2330,13 @@ fn the_crypto_contract_the_census_leaves_to_the_run_list_is_pinned() {
                 "## Implementation-chosen hook values",
                 "| `outside-domain` |",
                 1,
-                "39c3bc244a251b4f1bf83ea7621df99cd169084a4d2dec5ab2c7cca0b0c7a41f",
+                "911afa44e4e60a63c83f9aacc6c0e8ee8ec4207008fac736cf815fda2c7dfb22",
             ),
             passage(
                 "## Implementation-chosen hook values",
                 "Not open, because a text fixes them",
                 1,
-                "b7e6e1721b36cd28a2fada2d1cc9cabc10660314a33861f1131623b03f4b71b5",
+                "cd16990f57068acca6387642cccb8075ed97e7126c5df6e627e6366de6d43874",
             ),
         ],
     );
@@ -3814,8 +3890,87 @@ fn a_base2string_rule_excludes_the_runs_that_read_a_letter_digit() {
                 marked.then_some(Exclusion::ImplementationChosenValue),
                 "start({argument})"
             );
+            // The open read is the run's only obstacle, so its determinacy is open; the run that
+            // reads a determined value is decided (kink `trust.md`, "What a determinacy kill
+            // trusts").
+            assert_eq!(
+                exclusions.determinacy(&execution, None),
+                if marked {
+                    Determinacy::Open
+                } else {
+                    Determinacy::Decided
+                },
+                "start({argument})"
+            );
         }
     });
+}
+
+/// A run's determinacy is open only where reading an open value is its one obstacle: an open
+/// value beside any other exclusion, which [`DefinitionExclusions::exclusion_of`] can mask by
+/// order (an allowance refusal, an unsupported hook, a passed stop come after it) or which masks
+/// it (a stack stop, a contradicted claim), or beside an excluded initial state, is no evidence of
+/// what every model computes; an open-point leaf alone is open; no obstacle is decided.
+#[test]
+fn a_runs_determinacy_is_open_only_where_an_open_value_is_its_one_obstacle() {
+    let open = Exclusion::ImplementationChosenValue;
+    assert_eq!(determinacy_of(&[], None, false), Determinacy::Decided);
+    assert_eq!(determinacy_of(&[], None, true), Determinacy::Open);
+    assert_eq!(determinacy_of(&[open], None, false), Determinacy::Open);
+    assert_eq!(determinacy_of(&[open], None, true), Determinacy::Open);
+    for other in [
+        Exclusion::StackStop,
+        Exclusion::LoadStackStop,
+        Exclusion::ContradictedClaim,
+        Exclusion::ImplementationChosenHook,
+        Exclusion::ShortCircuitReading,
+        Exclusion::AllowanceRefusal,
+        Exclusion::EqualsCondition,
+        Exclusion::UnsupportedHook,
+        Exclusion::PassedStop,
+    ] {
+        for exclusions in [vec![other], vec![open, other], vec![other, open]] {
+            for leaf in [false, true] {
+                assert_eq!(
+                    determinacy_of(&exclusions, None, leaf),
+                    Determinacy::Unread,
+                    "{exclusions:?}, open-point leaf {leaf}"
+                );
+            }
+        }
+        assert_eq!(
+            determinacy_of(&[open], Some(other), false),
+            Determinacy::Unread,
+            "state {other:?}"
+        );
+    }
+    // The set of exclusions starts with the one `exclusion_of` names: on facts with an open value
+    // and an unsupported hook, both are listed, the open value first.
+    let mut facts = RunFacts::default();
+    facts
+        .implementation_chosen_values
+        .push(k_rust::backend::ChosenValueOutput {
+            hook: "STRING.base2string".to_owned(),
+            class: "letter-case".to_owned(),
+            row: None,
+        });
+    facts
+        .unsupported_hooks
+        .push(k_rust::backend::UnevaluatedHookOutput {
+            hook: "X.y".to_owned(),
+            reason: "unsupported".to_owned(),
+            observed_in: k_rust::backend::ObservedInOutput::Run,
+        });
+    let exclusions = DefinitionExclusions::default();
+    assert_eq!(
+        exclusions.exclusions_of(&facts, 0, &[]),
+        [open, Exclusion::UnsupportedHook]
+    );
+    assert_eq!(exclusions.exclusion_of(&facts, 0, &[]), Some(open));
+    assert_eq!(
+        exclusions.exclusions_of(&facts, 1, &[]),
+        [Exclusion::StackStop, open, Exclusion::UnsupportedHook]
+    );
 }
 
 /// Decision 1, re-pinned by kink27 R3-CENSUS-RUNLEVEL: a rule that lists a map's keys excludes
@@ -4641,7 +4796,10 @@ mod kink_tier {
     ///   definition exclusion (before: `IO.getc` and `IO.write`, `implementation-chosen-hook`);
     /// - `lhsio` applies `#getc` in a left-hand-side map key: the same (before: `IO.getc`);
     /// - `iop` (`iopw` with a rule applying `Bytes2String(String2Bytes("ab"))`) and `lhs` (the pair
-    ///   in a left-hand-side map key) stay excluded by the bytes pair alone;
+    ///   in a left-hand-side map key): nothing in the census, no definition exclusion (before
+    ///   definition-exclusion v11: the bytes pair, `implementation-chosen-hook`; KCore's registry
+    ///   decides the pair's map, `bytes-string-char-map` = `latin1`, and k-rust evaluates exactly
+    ///   it, so a run is judged by its own lists);
     /// - stock SIMPLE (untyped, K's pl-tutorial `simple-untyped.md`, unedited), whose stream cells
     ///   get the prelude's stream rules: no definition exclusion (before: `IO.getc`, `IO.write` and
     ///   `STRING.float2string` in the copied rules).
@@ -4658,22 +4816,11 @@ mod kink_tier {
                     .collect::<BTreeSet<_>>();
                 (hooks, exclusions.definition_exclusion())
             };
-            let bytes =
-                BTreeSet::from(["BYTES.bytes2string", "BYTES.string2bytes"].map(str::to_owned));
-            for (name, expected) in [
-                ("iopw", BTreeSet::new()),
-                ("lhsio", BTreeSet::new()),
-                ("iop", bytes.clone()),
-                ("lhs", bytes.clone()),
-            ] {
+            for name in ["iopw", "lhsio", "iop", "lhs"] {
                 let (side, module) = fixture("runlist", name);
                 let (hooks, exclusion) = census(&side, &module);
-                assert_eq!(hooks, expected, "{name}");
-                assert_eq!(
-                    exclusion,
-                    (!expected.is_empty()).then_some(Exclusion::ImplementationChosenHook),
-                    "{name}"
-                );
+                assert!(hooks.is_empty(), "{name}: {hooks:?}");
+                assert_eq!(exclusion, None, "{name}");
             }
             let loaded = support::load_path(
                 &Path::new(support::DIR).join("runlist/simple-untyped.md"),

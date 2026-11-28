@@ -442,6 +442,7 @@ mod tests {
       symbol first{}(SortPair{}) : SortInt{} [function{}()]
       symbol second{}(SortPair{}) : SortInt{} [function{}()]
       symbol context{}(SortPair{}) : SortInt{} [function{}()]
+      axiom{R} \exists{R}(Val:SortPair{},\equals{SortPair{},R}(Val:SortPair{},pair{}(K0:SortInt{},K1:SortInt{}))) []
       axiom{R} \implies{R}(\top{R}(),\equals{SortInt{},R}(first{}(pair{}(A:SortInt{},B:SortInt{})),\and{SortInt{}}(A:SortInt{},\top{SortInt{}}()))) [simplification{}()]
       axiom{R} \implies{R}(\top{R}(),\equals{SortInt{},R}(second{}(pair{}(A:SortInt{},B:SortInt{})),\and{SortInt{}}(B:SortInt{},\top{SortInt{}}()))) [simplification{}()]
     endmodule []"#;
@@ -655,6 +656,8 @@ mod tests {
           sort SortTag{} []
           symbol tag0{}() : SortTag{} [constructor{}()]
           symbol tag1{}() : SortTag{} [constructor{}()]
+          axiom{R} \exists{R}(Val:SortTag{},\equals{SortTag{},R}(Val:SortTag{},tag0{}())) []
+          axiom{R} \exists{R}(Val:SortTag{},\equals{SortTag{},R}(Val:SortTag{},tag1{}())) []
           symbol partial{}(SortInt{}) : SortInt{} [function{}()]
           hooked-symbol add{}(SortInt{},SortInt{}) : SortInt{} [function{}(),total{}(),hook{}("INT.add"),smt-hook{}("+")]
           symbol helper{}(SortTag{},SortInt{}) : SortInt{} [function{}()]

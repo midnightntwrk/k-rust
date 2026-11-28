@@ -12,6 +12,7 @@ backend_namespaces = [
   "LIST",
   "MAP",
   "MINT",
+  "RANGEMAP",
   "SECP256K1",
   "SET",
   "STRING",
@@ -34,15 +35,22 @@ implemented = [
   "BYTES.empty",
   "BYTES.encodeBytes",
   "BYTES.get",
+  "BYTES.getMInt",
   "BYTES.int2bytes",
   "BYTES.length",
+  "BYTES.lengthMInt",
   "BYTES.padLeft",
+  "BYTES.padLeftMInt",
   "BYTES.padRight",
+  "BYTES.padRightMInt",
   "BYTES.replaceAt",
+  "BYTES.replaceAtMInt",
   "BYTES.reverse",
   "BYTES.string2bytes",
   "BYTES.substr",
+  "BYTES.substrMInt",
   "BYTES.update",
+  "BYTES.updateMInt",
   "FLOAT.abs",
   "FLOAT.add",
   "FLOAT.ceil",
@@ -156,6 +164,15 @@ implemented = [
   "MINT.urem",
   "MINT.uvalue",
   "MINT.xor",
+  "RANGEMAP.choice",
+  "RANGEMAP.concat",
+  "RANGEMAP.elementRng",
+  "RANGEMAP.find_range",
+  "RANGEMAP.in_keys",
+  "RANGEMAP.inclusion",
+  "RANGEMAP.lookup",
+  "RANGEMAP.lookupOrDefault",
+  "RANGEMAP.size",
   "SET.choice",
   "SET.concat",
   "SET.difference",
@@ -227,17 +244,10 @@ reason = "declared only in STRING-BUFFER-HOOKED, a [concrete] module that --back
 hooks = ["BUFFER.concat", "BUFFER.empty", "BUFFER.toString"]
 
 [[unsupported]]
-reason = "MInt-specialized and utility byte operations are not implemented"
+reason = "utility byte operations are not implemented"
 hooks = [
   "BYTES.bytes2hex",
-  "BYTES.getMInt",
-  "BYTES.lengthMInt",
   "BYTES.memset",
-  "BYTES.padLeftMInt",
-  "BYTES.padRightMInt",
-  "BYTES.replaceAtMInt",
-  "BYTES.substrMInt",
-  "BYTES.updateMInt",
 ]
 
 # FLOAT.root evaluates IEEE 754 rootn of every integer degree for binary32 and
@@ -320,22 +330,13 @@ hooks = [
 ]
 
 [[unsupported]]
-reason = "range-map values have no in-process backend representation"
+reason = "range-map values have no in-process backend term: .RangeMap is left unevaluated, and the hooks that build a range map, a Set or a List from one are not implemented"
 hooks = [
-  "RANGEMAP.choice",
-  "RANGEMAP.concat",
   "RANGEMAP.difference",
-  "RANGEMAP.elementRng",
-  "RANGEMAP.find_range",
-  "RANGEMAP.in_keys",
-  "RANGEMAP.inclusion",
   "RANGEMAP.keys",
   "RANGEMAP.keys_list",
-  "RANGEMAP.lookup",
-  "RANGEMAP.lookupOrDefault",
   "RANGEMAP.removeAll",
   "RANGEMAP.removeRng",
-  "RANGEMAP.size",
   "RANGEMAP.unit",
   "RANGEMAP.updateAll",
   "RANGEMAP.updateRng",
