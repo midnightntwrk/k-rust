@@ -19,7 +19,13 @@
 //! - `Hit`: some reached state is matched, decided, shown to exist and reached on a path whose
 //!   existence rests on nothing undecided. A value the definition leaves open on that path
 //!   (`implementation-chosen-value`) does not refuse it: the value k-rust chose is one model of
-//!   the definition, and the claim is existential.
+//!   the definition, and the claim is existential. A reading of KCore's open parameters the
+//!   reach rests on (its `readings`: those its path took and those its match took) is another
+//!   matter: the reach exists and matches under those readings, so it is a hit only where each
+//!   is decided (kink-native `reading_decided`). A reading no registry choice takes is a kore.k
+//!   mutant's, not the definition's, and the definition need not reach the state at all; such a
+//!   reach is [`MatchUnknown::UndecidedReading`], unless another reach the run reports is
+//!   decided.
 //! - `No`: in every model of the definition, no state of the truncated system matches. The
 //!   matcher refuted every state the run reached in execution mode and in proof mode, and the
 //!   run is a complete and decided exploration of the truncated system: every leaf an end of it
@@ -83,8 +89,8 @@ use kink_native::bridge::diagnosed;
 use kink_native::exclusion::{DefinitionExclusions, Exclusion, allowance_refusal};
 use kink_native::execution::{
     AdaptedExecution, ChainCompletion, ChainPartOutput, ChainRequest, DefinitionTables,
-    ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass, MatchedState, ResultRun,
-    StateMatchRequest, UndecidedMatchReasonOutput,
+    ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass, MatchedState,
+    ReadingOutput, ResultRun, StateMatchRequest, UndecidedMatchReasonOutput, undecided_reading,
 };
 
 use crate::runner::Stop;
@@ -182,6 +188,11 @@ pub enum MatchUnknown<R = MatchedState> {
     /// Every reach's term (or some step state's term of every completion) holds a term-level
     /// `\and`, which is no configuration of the definition's own making.
     TermConjunction(R),
+    /// The first reach (or completion) that would be a hit rests on `reading`, a reading of its
+    /// `readings` that no choice of KCore's registry takes (kink-native `reading_decided`), and
+    /// no other reach the run reports would be one: the reach exists under a reading that is not
+    /// the definition's, so in the definition it may not.
+    UndecidedReading { reach: R, reading: ReadingOutput },
     /// The run left an application unevaluated, as an unsupported hook or a `Bytes` result the
     /// memory allowance refused: where it is undefined, the state holding it denotes no
     /// configuration, which k-rust did not compute.
@@ -240,6 +251,7 @@ impl<R> MatchUnknown<R> {
             Self::PassedStop(_) => "passed-stop",
             Self::DirtyReach(_) => "dirty-reach",
             Self::TermConjunction(_) => "term-conjunction",
+            Self::UndecidedReading { .. } => "undecided-reading",
             Self::UnevaluatedHook => "unevaluated-hook",
             Self::UndecidedMatch(_) => "undecided-match",
             Self::ChainPartialCap(_) => "chain-partial-cap",
@@ -419,11 +431,17 @@ trait Reached: Clone {
     /// Whether the state's term, or some step state's term of the completion, holds a
     /// term-level `\and`.
     fn term_conjunction(&self) -> bool;
+    /// The readings the reach, or the completion, rests on.
+    fn readings(&self) -> &[ReadingOutput];
 }
 
 impl Reached for MatchedState {
     fn diagnostics(&self) -> &[BackendDiagnosticOutput<Pattern>] {
         &self.diagnostics
+    }
+
+    fn readings(&self) -> &[ReadingOutput] {
+        &self.readings
     }
 
     fn term_conjunction(&self) -> bool {
@@ -436,6 +454,10 @@ impl Reached for ChainCompletion {
         &self.diagnostics
     }
 
+    fn readings(&self) -> &[ReadingOutput] {
+        &self.readings
+    }
+
     fn term_conjunction(&self) -> bool {
         self.term_conjunction
     }
@@ -443,25 +465,44 @@ impl Reached for ChainCompletion {
 
 /// The answer the reaches give, where they give one: the first clean reach, else the first
 /// dirty reach whose path carries only values the definition leaves open, whose term holds no
-/// term-level `\and`, is a hit, unless the run left an application unevaluated (`unevaluated`);
-/// such a reach whose term holds one is [`MatchUnknown::TermConjunction`]; any other dirty
-/// reach is [`MatchUnknown::DirtyReach`]. `None` when there is no reach.
+/// term-level `\and` and whose readings are all decided (kink-native `reading_decided`), is a
+/// hit, unless the run left an application unevaluated (`unevaluated`). Where each of those
+/// reaches whose term holds no `\and` rests on a reading that is not decided, the first of them
+/// is [`MatchUnknown::UndecidedReading`], with its first such reading: whether the run left an
+/// application unevaluated then changes nothing, since no reach is a hit either way. Where each
+/// of them holds a term-level `\and`, the first is [`MatchUnknown::TermConjunction`]; any other
+/// dirty reach is [`MatchUnknown::DirtyReach`]. `None` when there is no reach. Where every
+/// reading of the reaches is decided, the reach read is the one the order gives without them.
 fn reached<R: Reached>(
     clean: Option<&R>,
     dirty: Option<&R>,
     unevaluated: bool,
 ) -> Option<MatchAnswer<R>> {
     let open = dirty.filter(|reach| reach.diagnostics().iter().all(open_value));
-    if let Some(reach) = clean
+    let mut undecided = None;
+    for reach in clean
         .into_iter()
         .chain(open)
-        .find(|reach| !reach.term_conjunction())
+        .filter(|reach| !reach.term_conjunction())
     {
-        return Some(if unevaluated {
-            MatchAnswer::Unknown(MatchUnknown::UnevaluatedHook)
-        } else {
-            MatchAnswer::Hit(reach.clone())
-        });
+        match undecided_reading(reach.readings()) {
+            Some(reading) => {
+                undecided.get_or_insert((reach, reading));
+            }
+            None => {
+                return Some(if unevaluated {
+                    MatchAnswer::Unknown(MatchUnknown::UnevaluatedHook)
+                } else {
+                    MatchAnswer::Hit(reach.clone())
+                });
+            }
+        }
+    }
+    if let Some((reach, reading)) = undecided {
+        return Some(MatchAnswer::Unknown(MatchUnknown::UndecidedReading {
+            reach: reach.clone(),
+            reading: reading.clone(),
+        }));
     }
     if let Some(reach) = clean.or(open) {
         return Some(MatchAnswer::Unknown(MatchUnknown::TermConjunction(
@@ -580,8 +621,10 @@ pub fn judge_matches(
 ///
 /// It is [`judge_matches`] with the chain's summary in place of the pattern's:
 /// - a hit is the first clean completion, else the first dirty completion whose path carries
-///   only values the definition leaves open, no step state of which holds a term-level `\and`,
-///   in a run that left no application unevaluated;
+///   only values the definition leaves open, no step state of which holds a term-level `\and`
+///   and whose path's readings are all decided ([`MatchUnknown::UndecidedReading`] where only
+///   one that rests on an undecided reading would be a hit), in a run that left no application
+///   unevaluated;
 /// - a `No` needs, beyond the premises of the run's exploration, that the chain's matcher
 ///   completed no chain, left no step's and no `unless`'s match undecided, evicted no partial
 ///   occurrence beyond its cap ([`MatchUnknown::ChainPartialCap`]), stopped for no lack of
@@ -684,7 +727,7 @@ mod tests {
     use kink_native::execution::{
         AdaptedExecution, ChainBinding, ChainCompletion, ChainRequest, ChainStepMatch,
         ChainStepRequest, ExecutionAdapter, ExecutionAdapterFailure, ExecutionBudget, HaltClass,
-        RecordedRun, RunBounds, StateMatchRequest,
+        ReadingOutput, RecordedRun, RunBounds, StateMatchRequest, reading_decided,
     };
     use kink_native::feasibility::LeafFeasibility;
 
@@ -877,6 +920,7 @@ mod tests {
                 depth: 1,
                 state: int(1),
                 diagnostics: vec![chosen()],
+                readings: Vec::new(),
                 term_conjunction: false,
             })
         );
@@ -914,6 +958,114 @@ mod tests {
             observed_in: ObservedInOutput::Run,
         });
         assert_eq!(judge(result), unknown(MatchUnknown::UnevaluatedHook));
+    }
+
+    fn reading(parameter: &str, reading: &str) -> ReadingOutput {
+        ReadingOutput {
+            parameter: parameter.to_owned(),
+            reading: reading.to_owned(),
+        }
+    }
+
+    /// `start-counter`'s registry default, which the registry decides.
+    fn decided() -> ReadingOutput {
+        let decided = reading("start-counter", "initializer-value");
+        assert!(reading_decided(&decided));
+        decided
+    }
+
+    /// A reading of `start-counter` no choice of the registry takes.
+    fn open() -> ReadingOutput {
+        let open = reading("start-counter", "counter-unstated");
+        assert!(!reading_decided(&open));
+        open
+    }
+
+    /// [`reach`] resting on `readings`.
+    fn reach_on(
+        depth: u64,
+        diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
+        readings: Vec<ReadingOutput>,
+    ) -> StateMatchOutput<Pattern> {
+        StateMatchOutput {
+            readings,
+            ..reach(depth, diagnostics)
+        }
+    }
+
+    /// A reach is a hit only under readings that are all decided: one on a decided reading is a
+    /// hit carrying it, and one on a reading no registry choice takes is named with the reading,
+    /// in a run that left an application unevaluated too, since no reach is a hit there either
+    /// way.
+    #[test]
+    fn a_reach_is_a_hit_only_under_decided_readings() {
+        let mut result = refuted();
+        matches(&mut result).first_clean_reach = Some(reach_on(1, Vec::new(), vec![decided()]));
+        assert_eq!(
+            judge(result),
+            MatchAnswer::Hit(super::MatchedState {
+                depth: 1,
+                state: int(1),
+                diagnostics: Vec::new(),
+                readings: vec![decided()],
+                term_conjunction: false,
+            })
+        );
+        let on_open = || {
+            let mut result = refuted();
+            matches(&mut result).first_clean_reach =
+                Some(reach_on(1, Vec::new(), vec![decided(), open()]));
+            result
+        };
+        let named = |answer: MatchAnswer| {
+            assert!(
+                matches!(
+                    &answer,
+                    MatchAnswer::Unknown(MatchUnknown::UndecidedReading { reach, reading })
+                        if reach.depth == 1 && *reading == open()
+                ),
+                "{answer:?}"
+            );
+        };
+        named(judge(on_open()));
+        let mut result = on_open();
+        result.unsupported_hooks.push(UnevaluatedHookOutput {
+            hook: "BYTES.x".to_owned(),
+            reason: "unsupported".to_owned(),
+            observed_in: ObservedInOutput::Run,
+        });
+        named(judge(result));
+        // A dirty reach on open values only is read alike.
+        let mut result = refuted();
+        matches(&mut result).first_dirty_reach = Some(reach_on(2, vec![chosen()], vec![open()]));
+        matches(&mut result).dirty_reaches = 1;
+        assert!(matches!(
+            judge(result),
+            MatchAnswer::Unknown(MatchUnknown::UndecidedReading { reach, .. }) if reach.depth == 2
+        ));
+    }
+
+    /// Where the first clean reach rests on a reading that is not decided and the first dirty
+    /// reach, on open values only, rests on decided ones, the dirty reach is the hit; where both
+    /// rest on decided ones, the clean reach is, as without readings.
+    #[test]
+    fn a_decided_reach_is_the_hit_beside_an_undecided_one() {
+        let both = |clean: Vec<ReadingOutput>| {
+            let mut result = refuted();
+            matches(&mut result).first_clean_reach = Some(reach_on(1, Vec::new(), clean));
+            matches(&mut result).first_dirty_reach =
+                Some(reach_on(2, vec![chosen()], vec![decided()]));
+            matches(&mut result).dirty_reaches = 1;
+            judge(result)
+        };
+        assert!(matches!(
+            both(vec![open()]),
+            MatchAnswer::Hit(reach) if reach.depth == 2 && reach.readings == [decided()]
+        ));
+        assert!(matches!(
+            both(vec![decided()]),
+            MatchAnswer::Hit(reach) if reach.depth == 1
+        ));
     }
 
     /// An undecided verdict, listed or only counted, loses a `No`.
@@ -1083,6 +1235,7 @@ mod tests {
                 })
                 .collect(),
             diagnostics,
+            readings: Vec::new(),
             term_conjunction: false,
         }
     }
@@ -1305,6 +1458,70 @@ mod tests {
                 term_conjunction: true,
                 ..completed([1, 2], Vec::new())
             }))
+        );
+    }
+
+    /// [`completion`] on a path that took `readings`.
+    fn completion_on(
+        depths: [u64; 2],
+        diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
+        readings: Vec<ReadingOutput>,
+    ) -> ChainCompletionOutput<Pattern> {
+        ChainCompletionOutput {
+            readings,
+            ..completion(depths, diagnostics)
+        }
+    }
+
+    /// [`completed`] on a path that took `readings`.
+    fn completed_on(
+        depths: [u64; 2],
+        diagnostics: Vec<BackendDiagnosticOutput<Pattern>>,
+        readings: Vec<ReadingOutput>,
+    ) -> ChainCompletion {
+        ChainCompletion {
+            readings,
+            ..completed(depths, diagnostics)
+        }
+    }
+
+    /// A completion is a hit only on a path whose readings are all decided: one on a decided
+    /// reading is a hit carrying it, and one on a reading no registry choice takes is named with
+    /// the reading.
+    #[test]
+    fn a_completion_is_a_hit_only_under_decided_readings() {
+        let mut result = chain_refuted();
+        chain(&mut result).first_clean_completion =
+            Some(completion_on([1, 2], Vec::new(), vec![decided()]));
+        assert_eq!(
+            judge_chain(result),
+            MatchAnswer::Hit(completed_on([1, 2], Vec::new(), vec![decided()]))
+        );
+        let mut result = chain_refuted();
+        chain(&mut result).first_clean_completion =
+            Some(completion_on([1, 2], Vec::new(), vec![decided(), open()]));
+        assert_eq!(
+            judge_chain(result),
+            chain_unknown(MatchUnknown::UndecidedReading {
+                reach: completed_on([1, 2], Vec::new(), vec![decided(), open()]),
+                reading: open(),
+            })
+        );
+    }
+
+    /// Where the first clean completion rests on a reading that is not decided and the first
+    /// dirty completion, on open values only, on decided ones, the dirty completion is the hit.
+    #[test]
+    fn a_decided_completion_is_the_hit_beside_an_undecided_one() {
+        let mut result = chain_refuted();
+        chain(&mut result).first_clean_completion =
+            Some(completion_on([1, 2], Vec::new(), vec![open()]));
+        chain(&mut result).first_dirty_completion =
+            Some(completion_on([1, 3], vec![chosen()], vec![decided()]));
+        chain(&mut result).dirty_completions = 1;
+        assert_eq!(
+            judge_chain(result),
+            MatchAnswer::Hit(completed_on([1, 3], vec![chosen()], vec![decided()]))
         );
     }
 
