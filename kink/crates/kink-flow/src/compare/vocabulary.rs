@@ -14,10 +14,14 @@ pub struct CompareOptions {
     pub lock: Option<PathBuf>,
     /// `--locked`: compare the section the run would write with the file's, and write nothing.
     pub locked: bool,
-    /// `--jobs N`: the most runs of the implementations in flight at once; `None` is one, each
-    /// run after the one before ([`super::jobs`]). The caller chooses it; compare never caps
-    /// or picks it.
+    /// `--jobs N` (or `auto`, the host's available parallelism, which the caller resolves):
+    /// the most runs of the implementations in flight at once; `None` is one, each run after
+    /// the one before ([`super::jobs`]). Above one, a run also waits until the host's memory
+    /// admits it beside the runs in flight.
     pub jobs: Option<std::num::NonZeroUsize>,
+    /// `--memory-reserve GIB`, in KiB: the memory admission keeps free with `jobs` above one;
+    /// `None`, a tenth of the host's total.
+    pub memory_reserve_kib: Option<u64>,
     /// `--explain`: explain each difference by the mutants whose recorded end matches the
     /// answer ([`explain`]).
     pub explain: bool,
