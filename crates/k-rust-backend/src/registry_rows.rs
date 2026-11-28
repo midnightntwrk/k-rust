@@ -828,6 +828,11 @@ pub const DISPOSITIONS: &[RowDisposition] = &[
         "weaker",
         "term::head::rigid_occurrence, occurs_rigidly and occurs_rigidly_below_k_sequence take an injection as no path of a cycle (head.rs:1146, :1186, :1117), so the unifier's bind keeps X = c(inj(X)) and X = inj(c(X)) as an equation (unification.rs:462-468) and the matcher's binding defers the pair to its caller (matching/mod.rs:3533-3536), in every reading mode, recording nothing: krust refutes no cycle through an injection, where injection-inclusion refutes those along written subsort pairs, so it answers fewer, contradicting none (ticket krust-injection-cycle-at-subsort-pairs, which folds into krust-constructor-attribute-sites)",
     ),
+    row(
+        "string-code-point-above-255",
+        "follows",
+        "builtin::string above_255 (string.rs:705-725) reads OpenPoint::STRING_CODE_POINT_ABOVE_255 wherever a String involved holds a code point above U+00FF and the hook's answer differs under the mutant utf8-bytes (byte_spelling, string.rs:618): lengthString (:282), substrString at valid indices (:183-189), findString and rfindString where the directions agree (:468-471), ordChar of one such character (:890), chrChar of a number above 255 that is no surrogate (:874), the six comparisons (:90-92), countAllOccurrences (:314-316) and replaceAll (:360-375); a strict run stops there and work outside a run withholds, rest's answer; a default-mode run takes krust's own pick, the code-point answer (krust column, mutant code-points), unrecorded until Parameter::krust_pick lands (branch krust-rest-rows-krust-picks), counting the point answered; the term layer (==K, matching, unification, apartness) still separates two String values whose byte spellings agree with no record, and rfindString where the directions differ stops at rfind-direction, not here",
+    ),
     // The frontend rows, in FRONTEND_ROWS' order: the site is in crates/k-rust.
     row(
         LITERAL_EQUAL_PREC_REGEX,

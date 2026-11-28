@@ -467,10 +467,26 @@ meaning_test!(
 meaning_test!(the_meaning_of_string_le_is_the_order, "STRING.le");
 meaning_test!(the_meaning_of_string_gt_is_the_order, "STRING.gt");
 meaning_test!(the_meaning_of_string_ge_is_the_order, "STRING.ge");
-meaning_test!(
-    the_meaning_of_string_count_all_occurrences_counts_from_the_left,
-    "STRING.countAllOccurrences"
-);
+/// [`failures`] in a default-mode run's scope. A written meaning by `findString`,
+/// `substrString` and `lengthString` meets string-code-point-above-255 at a haystack holding a
+/// code point above U+00FF (`"日a日"`) even where the builtin's own answer is the same in both
+/// senses; the meanings are equations of the code-point sense, krust's pick there, which a
+/// default-mode run takes (unrecorded until `Parameter::krust_pick` lands) and work outside a
+/// run withholds.
+fn failures_by_default(definition: &BackendDefinition, hook: &str) -> (usize, Vec<String>) {
+    let _scope = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    failures(definition, hook)
+}
+
+/// Moved: outside a run's scope (cause: KCore's row string-code-point-above-255, decided rest,
+/// where the meaning's `findString` rests on it): in a default-mode run's scope.
+#[test]
+fn the_meaning_of_string_count_all_occurrences_counts_from_the_left() {
+    let definition = prelude();
+    let (checked, failures) = failures_by_default(&definition, "STRING.countAllOccurrences");
+    assert!(checked > 0);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
 meaning_test!(
     the_meaning_of_string_replace_all_replaces_each_occurrence,
     "STRING.replaceAll"
@@ -478,13 +494,15 @@ meaning_test!(
 meaning_test!(the_meaning_of_set_union_is_union, "SET.union");
 
 /// `replaceAll`'s meaning where no `replace` qualifies for the lemma: its two cases written by
-/// `findString`, `substrString`, `lengthString` and `+String`, against the builtin.
+/// `findString`, `substrString`, `lengthString` and `+String`, against the builtin, in a
+/// default-mode run's scope (moved, as at
+/// [`the_meaning_of_string_count_all_occurrences_counts_from_the_left`]).
 #[test]
 fn the_meaning_of_string_replace_all_without_the_lemma_is_its_two_cases() {
     let definition = prelude();
     let (checked, failures) = hooks::without_replace_lemma(|| {
         assert_eq!(written(&definition, "STRING.replaceAll").len(), 2);
-        failures(&definition, "STRING.replaceAll")
+        failures_by_default(&definition, "STRING.replaceAll")
     });
     assert!(checked > 0);
     assert!(failures.is_empty(), "{}", failures.join("\n"));

@@ -1122,6 +1122,76 @@ fn an_empty_range_inside_a_string_is_the_point_substr_empty_range_inside() {
     }
 }
 
+/// kk:t713-string-code-point-above-255, decided `rest`: `findString("aĀb", "b", 0)` is 2
+/// by code points and 3 under the mutant `utf8-bytes`, `ordChar("Ā")` 256 and no value,
+/// `chrChar(256)` the string of U+0100 and no value. A strict run stops before the step at the
+/// row; a default-mode run gives krust's own pick, the code-point answer, with no reading
+/// recorded (moves to a recorded `code-points` when `Parameter::krust_pick` lands). The runs
+/// alternate on one thread and one definition, so no result a default run computed is served to
+/// the strict run that follows it.
+#[test]
+fn an_answer_on_code_points_above_255_stops_strict_and_is_krusts_pick_by_default() {
+    let point = OpenPoint::STRING_CODE_POINT_ABOVE_255;
+    for (wrap, application, value) in [
+        ("doneI", find("a\\u0100b", "b", 0), int(2)),
+        (
+            "doneI",
+            format!("ordChar{{}}({})", text("\\u0100")),
+            int(256),
+        ),
+        ("doneS", format!("chrChar{{}}({})", int(256)), text("\\u0100")),
+    ] {
+        let definition = definition(&format!(
+            "{STRINGS}\n{SCALARS}\n{}",
+            go("go{}()", wrap, &application)
+        ));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let start = printed("go{}()");
+        let end = printed(&format!("{wrap}{{}}({value})"));
+        for mode in [
+            ReadingMode::Default,
+            ReadingMode::Strict,
+            ReadingMode::Default,
+            ReadingMode::Strict,
+        ] {
+            let expected = match mode {
+                ReadingMode::Strict => (start.clone(), vec![], Some(point)),
+                _ => (end.clone(), vec![], None),
+            };
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [expected],
+                "{application}: {mode:?}"
+            );
+        }
+    }
+}
+
+/// A String of code points all at most U+00FF rests on nothing of
+/// string-code-point-above-255: `"a\xc4\x80b"` is four code points, the byte spelling of
+/// `"aĀb"`, and `findString` of `"b"` in it is 3 in every mode, recording nothing; so is a
+/// search in `"aĀb"` that both senses answer alike.
+#[test]
+fn a_string_of_code_points_up_to_255_reads_nothing_of_the_row() {
+    for (application, value) in [
+        (find("a\\xc4\\x80b", "b", 0), 3),
+        (find("a\\u0100b", "a", 0), 0),
+    ] {
+        let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+        let end = format!(
+            "{:?}",
+            internal_term(&definition, &format!("doneI{{}}({})", int(value)))
+        );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&run(&definition, "go{}()", mode)),
+                [(end.clone(), vec![], None)],
+                "{application} {mode:?}"
+            );
+        }
+    }
+}
+
 /// kk:t172-find-out-of-range: `findString` from a start past the end, `I > n`, is -1 at a
 /// nonempty and at the empty needle alike, in both modes, with no reading: no occurrence starts
 /// past the length, which the text settles, so it is no open point. One leaf, `doneI(-1)`, and

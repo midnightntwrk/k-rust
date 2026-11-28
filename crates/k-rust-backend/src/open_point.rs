@@ -400,6 +400,14 @@ impl OpenPoint {
         parameter: "substr-end-past-length",
     };
 
+    /// kk:t713-string-code-point-above-255: a `STRING` hook whose answer at a String holding a
+    /// code point above U+00FF differs between the code-point sense and the UTF-8-bytes sense
+    /// (`builtin::string`'s `above_255`). Decided `rest`: a strict run stops there, and work that
+    /// must hold in every reading withholds.
+    pub const STRING_CODE_POINT_ABOVE_255: Self = Self {
+        parameter: "string-code-point-above-255",
+    };
+
     /// kk:t183-substr-negative-start: `substrString(S, START, END)` at `START < 0` and
     /// `START < END`, whatever `END` is (`builtin::string`). Its pairs and
     /// [`Self::SUBSTR_END_PAST_LENGTH`]'s are disjoint, so an instance meets one of the two.
