@@ -2090,8 +2090,8 @@ fn run_backend_in_execution(
         // The match of the final states is part of the run's answer, so it reads the
         // registry's open parameters as the run's steps do, in a scope of the run's mode (the
         // run's own has closed): a default run takes a parameter's default reading and reports
-        // it beside the run's other readings, a strict run stops the match there, taking none,
-        // and an Explore run follows its assignment.
+        // it beside the run's other readings, and a strict run stops the match there, taking
+        // none.
         let readings = k_rust_backend::open_point::ReadingScope::enter(options.reading_mode);
         let matches = match_disjunction_with_solver(
             backend,

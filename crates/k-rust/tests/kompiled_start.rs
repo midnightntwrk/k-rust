@@ -5,13 +5,7 @@
 //! refusal's cause is one written sentence; each refusal has a contrast that differs only there.
 
 use k_rust::{
-    k_rust_backend::{
-        definition::BackendDefinition,
-        open_point::{
-            Assignment, ExploreGap, GapCause, OpenPoint, ParameterReading, ReadingMode,
-            ReadingScope,
-        },
-    },
+    k_rust_backend::{definition::BackendDefinition, open_point::ReadingMode},
     kompile::{ConfigurationError, ContentReading, KompiledStart, StartRefusal},
     kore::{
         ast::Pattern,
@@ -226,100 +220,6 @@ fn the_map_passed_to_another_symbol_is_refused() {
             symbol: "LblsizeMap".to_owned(),
         },
     );
-}
-
-/// What an Explore admission of `start` under `assignment` gave, with what an enclosing Explore
-/// scope recorded of it: the readings taken, the point needed, and the gaps.
-type Explored = (
-    Result<Pattern, ConfigurationError>,
-    Vec<ParameterReading>,
-    Option<OpenPoint>,
-    Vec<ExploreGap>,
-);
-
-fn admit_explored(
-    definition: &BackendDefinition,
-    start: &KompiledStart,
-    assignment: Assignment,
-) -> Explored {
-    let mode = ReadingMode::explore(assignment);
-    let scope = ReadingScope::enter(mode);
-    let admitted = start
-        .admit(definition, mode)
-        .map(|admitted| admitted.pattern);
-    (admitted, scope.readings(), scope.needed(), scope.gaps())
-}
-
-/// The map passed whole to `size`, so the start is no constructor start, admitted in an Explore
-/// mode. The application is the start only where the run reads the evaluation of the map's
-/// `KConfigVar` keys, which krust computes under `hookless-token-literal`'s `distinct-elements`
-/// alone:
-///
-/// - assigned `distinct-elements`: the start is the application, and the reading is recorded;
-/// - assigned `distinct-texts`, a reading the evaluation does not compute: refused for the cause
-///   the constructor start names, the assigned reading recorded as a gap, no point needed;
-/// - unassigned: refused, the point recorded as needed, no gap.
-///
-/// The contrast is a constructor start, which rests on no reading of the point: admitted as the
-/// constructor pattern under the empty assignment, recording nothing.
-#[test]
-fn an_explore_admission_of_the_application_reads_the_point_as_assigned() {
-    const POINT: OpenPoint = OpenPoint::HOOKLESS_TOKEN_LITERAL;
-    let definition = definition(
-        TOP,
-        "inj{SortInt{}, SortKItem{}}(LblsizeMap{}(VarInit:SortMap{}))",
-        "",
-    );
-    let start = start(&[("PGM", 1), ("MODE", 2)]);
-    let assigned = |reading: &str| {
-        Assignment::empty()
-            .with(POINT.parameter, reading)
-            .expect("a reading of the entry")
-    };
-    let refusal = StartRefusal::MapPassedWhole {
-        symbol: "LblsizeMap".to_owned(),
-    };
-
-    let refused = |admitted: &Result<Pattern, ConfigurationError>| match admitted {
-        Err(ConfigurationError::StartUnsupported(cause)) => cause == &refusal,
-        _ => false,
-    };
-
-    let (admitted, readings, needed, gaps) =
-        admit_explored(&definition, &start, assigned("distinct-elements"));
-    assert_eq!(admitted.unwrap(), start.pattern);
-    assert_eq!(
-        readings,
-        [ParameterReading {
-            parameter: POINT.parameter,
-            reading: "distinct-elements",
-        }]
-    );
-    assert_eq!((needed, gaps), (None, vec![]));
-
-    let (admitted, readings, needed, gaps) =
-        admit_explored(&definition, &start, assigned("distinct-texts"));
-    assert!(refused(&admitted), "{admitted:?}");
-    assert_eq!((readings, needed), (vec![], None));
-    assert_eq!(
-        gaps,
-        [ExploreGap {
-            point: POINT,
-            reading: "distinct-texts",
-            cause: GapCause::NotComputed,
-        }]
-    );
-
-    let (admitted, readings, needed, gaps) =
-        admit_explored(&definition, &start, Assignment::empty());
-    assert!(refused(&admitted), "{admitted:?}");
-    assert_eq!((readings, needed, gaps), (vec![], Some(POINT), vec![]));
-
-    let constructor_start = self::definition(TOP, LOOKUP_MODE, "");
-    let (admitted, readings, needed, gaps) =
-        admit_explored(&constructor_start, &start, Assignment::empty());
-    assert_eq!(admitted.unwrap(), constructor(1, 2));
-    assert_eq!((readings, needed, gaps), (vec![], None, vec![]));
 }
 
 /// A lookup at a key that is no configuration variable (an `Int`).

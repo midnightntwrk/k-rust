@@ -3632,9 +3632,6 @@ fn kore_rpc(options: KoreRpcArgs) -> Result<(), Box<dyn Error>> {
         k_rust_backend::open_point::ReadingMode::Default => {
             k_rust::backend::ReadingModeArg::Default
         }
-        k_rust_backend::open_point::ReadingMode::Explore(_) => {
-            unreachable!("the command line names no Explore mode")
-        }
     };
     rpc::serve(backend, (options.host.as_str(), options.port), reading_mode)
 }
@@ -4623,9 +4620,9 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         if result.status == ProofStatus::Proven {
             // A proof that rests only on decided readings proves the claim under the semantics'
             // answers at those points (the saved-proof digest keys the registry), and is saved
-            // listing them; one that rests on a reading no registry choice admits (an Explore
-            // assignment, a load reading that only withholds) is no such proof, and its claim is
-            // not saved (a8 ruling 2026-11-28).
+            // listing them; one that rests on a reading no registry choice admits (a load
+            // reading that only withholds) is no such proof, and its claim is not saved (a8
+            // ruling 2026-11-28).
             if result
                 .readings
                 .iter()
