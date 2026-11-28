@@ -6640,10 +6640,11 @@ module KORE-NATIVE
   // no sentence names (KK-WAVE0-S2-STR-UNNAMED). padLeft and padRight (no value at a negative
   // length or a value off 0..255, t181's settled part; elsewhere t181's decided fewest, the host's)
   // and bytes2string and string2bytes (t461's decided latin1, the host's at code points at most
-  // 255) are host calls inside kore.k's own guards. The MInt variants (getMInt, lengthMInt,
-  // padLeftMInt, padRightMInt, replaceAtMInt, substrMInt, updateMInt) are not read: no hookSig row
-  // names them, and how an MInt index, length or value is read, and at which widths, no entry rules
-  // (HOOK-PLAN.md gap G15), so no value of theirs is stated for kore.k to take from the host.
+  // 255) are host calls inside kore.k's own guards. The six MInt variants that take an MInt
+  // argument (getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt, padRightMInt) are read
+  // below (KDBYTES5): each MInt argument by the integer kk:t538-bytes-mint-signedness's decided
+  // default names, then the Int variant's points, the host's MInt hook inside them, which krust does
+  // not evaluate (its host ticket). lengthMInt, whose MInt is its result, is not read.
   syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
                 | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its symbol attribute
   syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
@@ -6899,6 +6900,204 @@ module KORE-NATIVE
   rule h2Value(h2In, "BYTES.memset", _) => hTicket(ticketMemsetHost())
   rule h2Value(h2In, "BYTES.padLeft", ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => hBytes(padLeftBytes(B, N:Int, V:Int))
   rule h2Value(h2In, "BYTES.padRight", ListItem(hBytes(B)) ListItem(hInt(N)) ListItem(hInt(V))) => hBytes(padRightBytes(B, N:Int, V:Int))
+
+  // KDBYTES5: the MInt variants (domains.md:2101-2186), {Width} over MInt{Width}, read at an
+  // instance (t454): each place the library writes MInt{Width} a sort hooked MINT.MInt, all one sort
+  // (msig). Each is "a variant of" its Int operation (2178), taking the same arguments in another
+  // sort (kk:t538-bytes-mint-signedness (3)); the remark that only widths 64 and 256 are supported
+  // states no value and no absence (t538 (1)), so the reading holds at every width. Two MInt
+  // arguments of different widths (their literals' suffixes) are t427 (4)'s point (ticketMIntWidth).
+  // Each MInt argument is read as one integer (mintArg, t538's decided default), and the Int
+  // variant's points apply at it unchanged (t538 (3): t177, t520, t178, t181 and the memset-free
+  // rest of BYTESSLICE's guards, each decided as at the Int arguments). Inside the Int variant's
+  // domain (h2In) the value is the host's MInt hook, which krust, kore.k's host, does not evaluate
+  // (e1's E4 inventory): the hook's host ticket, never the Int hook's value at the integer read.
+  rule hookSig("BYTES.getMInt")       => msig(ListItem("BYTES.Bytes") ListItem("MINT.MInt"), "MINT.MInt")
+  rule hookSig("BYTES.updateMInt")    => msig(ListItem("BYTES.Bytes") ListItem("MINT.MInt") ListItem("MINT.MInt"), "BYTES.Bytes")
+  rule hookSig("BYTES.substrMInt")    => msig(ListItem("BYTES.Bytes") ListItem("MINT.MInt") ListItem("MINT.MInt"), "BYTES.Bytes")
+  rule hookSig("BYTES.replaceAtMInt") => msig(ListItem("BYTES.Bytes") ListItem("MINT.MInt") ListItem("BYTES.Bytes"), "BYTES.Bytes")
+  rule hookSig("BYTES.padLeftMInt")   => msig(ListItem("BYTES.Bytes") ListItem("MINT.MInt") ListItem("MINT.MInt"), "BYTES.Bytes")
+  rule hookSig("BYTES.padRightMInt")  => msig(ListItem("BYTES.Bytes") ListItem("MINT.MInt") ListItem("MINT.MInt"), "BYTES.Bytes")
+  rule hookValue("BYTES.getMInt", L)       => bMInt("BYTES.getMInt", L)
+  rule hookValue("BYTES.updateMInt", L)    => bMInt("BYTES.updateMInt", L)
+  rule hookValue("BYTES.substrMInt", L)    => bMInt("BYTES.substrMInt", L)
+  rule hookValue("BYTES.replaceAtMInt", L) => bMInt("BYTES.replaceAtMInt", L)
+  rule hookValue("BYTES.padLeftMInt", L)   => bMInt("BYTES.padLeftMInt", L)
+  rule hookValue("BYTES.padRightMInt", L)  => bMInt("BYTES.padRightMInt", L)
+  syntax HVal ::= bMInt(String, List)         [function, total, symbol(bMInt)]     // the MInt hook, its arguments
+                | bMIntAt(String, HDom, List) [function, total, symbol(bMIntAt)]   // the MInt hook, the Int variant's domain, the arguments read
+  syntax HDom ::= bIntDom(String, List)       [function, total, symbol(bIntDom)]   // the Int variant's domain
+  syntax String ::= bIntOf(String)            [function, total, symbol(bIntOf)]    // the Int variant's hook
+                  | bMIntHost(String)         [function, total, symbol(bMIntHost)] // the MInt hook's host ticket
+  syntax List ::= mintInts(List)              [function, total, symbol(mintInts)]
+  syntax Set ::= mintWidths(List)             [function, total, symbol(mintWidths)]
+  syntax Int ::= mintArg(Int, Int)            [function, total, symbol(mintArg)]   // the width, the unsigned reading
+  rule bMInt(_, L) => hTicket(ticketMIntWidth()) requires size(mintWidths(L)) >Int 1
+  rule bMInt(H, L) => bMIntAt(H, bIntDom(bIntOf(H), mintInts(L)), mintInts(L)) requires size(mintWidths(L)) <=Int 1
+  rule bMIntAt(H, h2In, _) => hTicket(bMIntHost(H))
+  rule bMIntAt(H, D, L) => h2Value(D, bIntOf(H), L) [owise]
+  rule mintWidths(.List) => .Set
+  rule mintWidths(ListItem(hMInt(N, _)) L) => SetItem(N) |Set mintWidths(L)
+  rule mintWidths(ListItem(_) L) => mintWidths(L) [owise]
+  rule mintInts(.List) => .List
+  rule mintInts(ListItem(hMInt(N, U)) L) => ListItem(hInt(mintArg(N, U))) mintInts(L)
+  rule mintInts(ListItem(V) L) => ListItem(V) mintInts(L) [owise]
+  // kk:t538-bytes-mint-signedness, decided default unsigned (bytes-mint-argument-signedness): each
+  // MInt argument of the six is its unsigned value, MInt2Unsigned's (domains.md:2911-2915), which is
+  // the held reading U itself (MINTSLICE's bridge). So a top-bit-1 index, bound, length or byte
+  // value is a non-negative integer of 2^(N-1) or more, and the Int variant's points meet it there.
+  rule [t538-bytes-mint-unsigned]: mintArg(_, U) => U
+  rule bIntOf("BYTES.getMInt")       => "BYTES.get"
+  rule bIntOf("BYTES.updateMInt")    => "BYTES.update"
+  rule bIntOf("BYTES.substrMInt")    => "BYTES.substr"
+  rule bIntOf("BYTES.replaceAtMInt") => "BYTES.replaceAt"
+  rule bIntOf("BYTES.padLeftMInt")   => "BYTES.padLeft"
+  rule bIntOf("BYTES.padRightMInt")  => "BYTES.padRight"
+  rule bIntOf(_) => "" [owise]
+  rule bIntDom("BYTES.get", L)       => bGetDom(L)
+  rule bIntDom("BYTES.update", L)    => bUpdateDom(L)
+  rule bIntDom("BYTES.substr", L)    => bSubstrDom(L)
+  rule bIntDom("BYTES.replaceAt", L) => replaceAtDom(L)
+  rule bIntDom("BYTES.padLeft", L)   => padDom(L)
+  rule bIntDom("BYTES.padRight", L)  => padDom(L)
+  rule bIntDom(_, _) => h2None [owise]
+  rule bMIntHost("BYTES.getMInt")       => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-GETMINT"
+  rule bMIntHost("BYTES.updateMInt")    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-UPDATEMINT"
+  rule bMIntHost("BYTES.substrMInt")    => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-SUBSTRMINT"
+  rule bMIntHost("BYTES.replaceAtMInt") => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-REPLACEATMINT"
+  rule bMIntHost("BYTES.padLeftMInt")   => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADLEFTMINT"
+  rule bMIntHost("BYTES.padRightMInt")  => "KK-WAVE0-S2-BYTES-HOST-UNEVALUATED-PADRIGHTMINT"
+  rule bMIntHost(_) => "" [owise]
+
+  // KDBYTES5: encodeBytes and decodeBytes (domains.md:2012-2016), function and neither total.
+  //   - An encoding String none of "UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE" (codecName):
+  //     no value, whatever the other argument (kk:t540-bytes-encoding-unlisted-name, settled).
+  //   - encodeBytes at a listed name: the host's encodeBytes (kk:t539-bytes-encode-decode-wellformed,
+  //     settled, at a String of scalar values). A String holding a surrogate code point,
+  //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: a
+  //     surrogate escape in a literal is no escape of KORE's and is not read (decodeLit: decBad,
+  //     ticketDv), chrChar at a surrogate answers KK-WAVE0-S2-STR-SURROGATE before any String is made
+  //     (t405 (12)'s point, which the registry row string-surrogate-code-points decides
+  //     scalar-values-only: no String holds a surrogate), and the host's String holds scalar values
+  //     only. So t543's point has no instance here and no rule (native/UNMUTATED.toml).
+  //   - decodeBytes at a listed name (decDom): .Bytes is "" (t539), the host's. A length that is no
+  //     whole number of the scheme's code units (cuSize) is kk:t542-decodebytes-partial-code-unit's
+  //     point, decided default no-value (decodebytes-partial-code-unit). At whole code units, a
+  //     sequence that is ill-formed in the encoding form is kk:t541-decodebytes-ill-formed's point,
+  //     decided default no-value (decodebytes-ill-formed-input), and a well-formed one is t539's value,
+  //     the host's decodeBytes. kore.k decides which, before any call, by a recogniser of the code
+  //     units' values (decUnits), as digitsOnly guards String2Int: it decides the domain and computes no
+  //     character. It is t539 (10)'s scan, from the rows t539 quotes whole: at UTF-32 a unit is
+  //     well-formed where it is a scalar value (D90, t541 external_quote[3]); at UTF-16 (Table 3-5,
+  //     t539 external_quote[21]) a unit outside D800..DFFF is one, and a unit of D800..DBFF followed by
+  //     one of DC00..DFFF is a pair, and any other unit of D800..DFFF is ill-formed (u16Ok); at UTF-8
+  //     the nine rows of Table 3-7 (t539 external_quote[9], [22]), the first byte naming the row
+  //     (u8Ok, u8Row). Well-formed goes to the host's hook; every other B of whole code units is
+  //     t541's point, no value by rule t541-decodebytes-ill-formed-no-value.
+  // Code unit values are the host's Bytes2Int of each unit's bytes in the scheme's order, unsigned.
+  rule hookSig("BYTES.decodeBytes") => hsig(ListItem("STRING.String") ListItem("BYTES.Bytes"), "STRING.String")
+  rule hookSig("BYTES.encodeBytes") => hsig(ListItem("STRING.String") ListItem("STRING.String"), "BYTES.Bytes")
+  rule hookValue("BYTES.encodeBytes", ListItem(hStr(E)) ListItem(hStr(_))) => hNoValue requires notBool codecName(E)
+  rule hookValue("BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(_))) => hNoValue requires notBool codecName(E)
+  rule hookValue("BYTES.encodeBytes", ListItem(hStr(E)) ListItem(hStr(T))) => hBytes(encodeBytes(E, T)) requires codecName(E)
+  rule hookValue("BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(B))) => h2Value(decDom(E, B), "BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(B)))
+    requires codecName(E)
+  rule h2Value(h2In, "BYTES.decodeBytes", ListItem(hStr(E)) ListItem(hBytes(B))) => hStr(decodeBytes(E, B))
+  syntax Bool ::= codecName(String) [function, total, symbol(codecName)]
+  rule codecName(E) => E ==String "UTF-8" orBool E ==String "UTF-16LE" orBool E ==String "UTF-16BE"
+                       orBool E ==String "UTF-32LE" orBool E ==String "UTF-32BE"
+  syntax Int ::= cuSize(String) [function, total, symbol(cuSize)]   // the bytes of one code unit
+  rule cuSize(E) => 2 requires E ==String "UTF-16LE" orBool E ==String "UTF-16BE"
+  rule cuSize(E) => 4 requires E ==String "UTF-32LE" orBool E ==String "UTF-32BE"
+  rule cuSize(_) => 1 [owise]
+  syntax Endianness ::= cuEnd(String) [function, total, symbol(cuEnd)]
+  rule cuEnd(E) => LE requires E ==String "UTF-16LE" orBool E ==String "UTF-32LE"
+  rule cuEnd(_) => BE [owise]
+  syntax HDom ::= decDom(String, Bytes)   [function, total, symbol(decDom)]
+                | decUnits(String, Bytes) [function, total, symbol(decUnits)]
+  rule decDom(_, B) => h2In requires lengthBytes(B) ==Int 0
+  // kk:t542-decodebytes-partial-code-unit, decided default no-value (decodebytes-partial-code-unit).
+  rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2None
+    requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) =/=Int 0
+  rule decDom(E, B) => decUnits(E, B) requires lengthBytes(B) >Int 0 andBool lengthBytes(B) %Int cuSize(E) ==Int 0
+  rule decUnits(E, B) => h2In requires cuSize(E) ==Int 1 andBool u8Ok(B, 0)
+  rule decUnits(E, B) => h2In requires cuSize(E) ==Int 4 andBool cuAll32(B, cuEnd(E), 0)
+  rule decUnits(E, B) => h2In requires cuSize(E) ==Int 2 andBool u16Ok(B, cuEnd(E), 0)
+  // kk:t541-decodebytes-ill-formed, decided default no-value (decodebytes-ill-formed-input).
+  rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None
+    requires (cuSize(E) ==Int 1 andBool notBool u8Ok(B, 0)) orBool (cuSize(E) ==Int 4 andBool notBool cuAll32(B, cuEnd(E), 0))
+             orBool (cuSize(E) ==Int 2 andBool notBool u16Ok(B, cuEnd(E), 0))
+  // The code unit J of K bytes, by the host's Bytes2Int; -1 at an index off the units, so that every
+  // neighbour test is defined.
+  syntax Int ::= cuAt(Bytes, Endianness, Int, Int) [function, total, symbol(cuAt)]   // the Bytes, the order, K, J
+  rule cuAt(B, En, K, J) => Bytes2Int(substrBytes(B, J *Int K, J *Int K +Int K), En, Unsigned)
+    requires 0 <=Int J andBool J *Int K +Int K <=Int lengthBytes(B)
+  rule cuAt(B, _, K, J) => -1 requires J <Int 0 orBool J *Int K +Int K >Int lengthBytes(B)
+  syntax Bool ::= cuAll32(Bytes, Endianness, Int) [function, total, symbol(cuAll32)]   // every unit from J a scalar value
+                | u16Ok(Bytes, Endianness, Int)   [function, total, symbol(u16Ok)]     // the 16-bit units from J partition by Table 3-5
+                | u8Ok(Bytes, Int)                [function, total, symbol(u8Ok)]      // the bytes from J partition by Table 3-7
+                | u8In(Bytes, Int, Int, Int)      [function, total, symbol(u8In)]      // the byte at J in Lo..Hi
+                | cuScalar(Int) [function, total, symbol(cuScalar)]
+                | cuSur(Int)    [function, total, symbol(cuSur)]
+                | cuHigh(Int)   [function, total, symbol(cuHigh)]
+                | cuLow(Int)    [function, total, symbol(cuLow)]
+  rule cuAll32(B, _, J) => true requires J *Int 4 >=Int lengthBytes(B)
+  rule cuAll32(B, En, J) => cuScalar(cuAt(B, En, 4, J)) andBool cuAll32(B, En, J +Int 1) requires J *Int 4 <Int lengthBytes(B)
+  // 0..D7FF and E000..10FFFF; D800..DFFF; D800..DBFF, top six bits 110110; DC00..DFFF, top six bits
+  // 110111 (Table 3-5's pair, t539 external_quote[21]).
+  rule cuScalar(V) => (0 <=Int V andBool V <=Int 55295) orBool (57344 <=Int V andBool V <=Int 1114111)
+  rule cuSur(V)  => 55296 <=Int V andBool V <=Int 57343
+  rule cuHigh(V) => 55296 <=Int V andBool V <=Int 56319
+  rule cuLow(V)  => 56320 <=Int V andBool V <=Int 57343
+  // UTF-16, kk:t539-bytes-encode-decode-wellformed (10): Table 3-5's two rows, scanned from the left.
+  // A unit outside D800..DFFF is its own scalar value (row xxxxxxxxxxxxxxxx); a unit of D800..DBFF
+  // then one of DC00..DFFF is a pair (row 000uuuuuxxxxxxxxxxxxxxxx, wwww = uuuuu - 1 over all sixteen
+  // values); any other unit of D800..DFFF is part of no well-formed subsequence.
+  rule u16Ok(B, _, J) => true requires J *Int 2 >=Int lengthBytes(B)
+  rule [t539-utf16-unit]: u16Ok(B, En, J) => u16Ok(B, En, J +Int 1)
+    requires J *Int 2 <Int lengthBytes(B) andBool notBool cuSur(cuAt(B, En, 2, J))
+  rule [t539-utf16-pair]: u16Ok(B, En, J) => u16Ok(B, En, J +Int 2)
+    requires J *Int 2 <Int lengthBytes(B) andBool cuHigh(cuAt(B, En, 2, J)) andBool cuLow(cuAt(B, En, 2, J +Int 1))
+  rule u16Ok(B, En, J) => false
+    requires J *Int 2 <Int lengthBytes(B) andBool cuSur(cuAt(B, En, 2, J))
+             andBool notBool (cuHigh(cuAt(B, En, 2, J)) andBool cuLow(cuAt(B, En, 2, J +Int 1)))
+  // UTF-8, kk:t539-bytes-encode-decode-wellformed (10): Table 3-7 lists all the well-formed byte
+  // sequences (t539 external_quote[9], [22]). No row's first byte is in 80..BF and the first-byte
+  // ranges are disjoint, so the byte at J names the one row that can start there; u8Row is that row's
+  // length where its later bytes are in its ranges, 0 where no row matches. Byte ranges in decimal.
+  syntax Int ::= u8Row(Bytes, Int) [function, total, symbol(u8Row)]
+  rule u8Ok(B, J) => true requires J >=Int lengthBytes(B)
+  rule u8Ok(B, J) => u8Ok(B, J +Int u8Row(B, J)) requires J <Int lengthBytes(B) andBool u8Row(B, J) >Int 0
+  rule u8Ok(B, J) => false requires J <Int lengthBytes(B) andBool u8Row(B, J) ==Int 0
+  rule u8In(B, J, Lo, Hi) => Lo <=Int cuAt(B, BE, 1, J) andBool cuAt(B, BE, 1, J) <=Int Hi
+  // U+0000..U+007F: 00..7F
+  rule [t539-utf8-row-1]: u8Row(B, J) => 1 requires u8In(B, J, 0, 127)
+  // U+0080..U+07FF: C2..DF 80..BF
+  rule [t539-utf8-row-2]: u8Row(B, J) => 2 requires u8In(B, J, 194, 223) andBool u8In(B, J +Int 1, 128, 191)
+  // U+0800..U+0FFF: E0 A0..BF 80..BF
+  rule [t539-utf8-row-3]: u8Row(B, J) => 3
+    requires u8In(B, J, 224, 224) andBool u8In(B, J +Int 1, 160, 191) andBool u8In(B, J +Int 2, 128, 191)
+  // U+1000..U+CFFF: E1..EC 80..BF 80..BF
+  rule [t539-utf8-row-4]: u8Row(B, J) => 3
+    requires u8In(B, J, 225, 236) andBool u8In(B, J +Int 1, 128, 191) andBool u8In(B, J +Int 2, 128, 191)
+  // U+D000..U+D7FF: ED 80..9F 80..BF
+  rule [t539-utf8-row-5]: u8Row(B, J) => 3
+    requires u8In(B, J, 237, 237) andBool u8In(B, J +Int 1, 128, 159) andBool u8In(B, J +Int 2, 128, 191)
+  // U+E000..U+FFFF: EE..EF 80..BF 80..BF
+  rule [t539-utf8-row-6]: u8Row(B, J) => 3
+    requires u8In(B, J, 238, 239) andBool u8In(B, J +Int 1, 128, 191) andBool u8In(B, J +Int 2, 128, 191)
+  // U+10000..U+3FFFF: F0 90..BF 80..BF 80..BF
+  rule [t539-utf8-row-7]: u8Row(B, J) => 4
+    requires u8In(B, J, 240, 240) andBool u8In(B, J +Int 1, 144, 191) andBool u8In(B, J +Int 2, 128, 191) andBool u8In(B, J +Int 3, 128, 191)
+  // U+40000..U+FFFFF: F1..F3 80..BF 80..BF 80..BF
+  rule [t539-utf8-row-8]: u8Row(B, J) => 4
+    requires u8In(B, J, 241, 243) andBool u8In(B, J +Int 1, 128, 191) andBool u8In(B, J +Int 2, 128, 191) andBool u8In(B, J +Int 3, 128, 191)
+  // U+100000..U+10FFFF: F4 80..8F 80..BF 80..BF
+  rule [t539-utf8-row-9]: u8Row(B, J) => 4
+    requires u8In(B, J, 244, 244) andBool u8In(B, J +Int 1, 128, 143) andBool u8In(B, J +Int 2, 128, 191) andBool u8In(B, J +Int 3, 128, 191)
+  rule u8Row(_, _) => 0 [owise]
+  syntax String ::= ticketDecodeSubst()     [function, total, symbol(ticketDecodeSubst)]   // only under t541-maximal-subparts-taken
+  rule ticketDecodeSubst()     => "KK-WAVE0-S2-DECODEBYTES-SUBST"
 
   // The BYTES tickets (native/TICKETS.toml).
   syntax String ::= ticketBytesEnd()         [function, total, symbol(ticketBytesEnd)]

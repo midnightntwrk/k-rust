@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c751-kdbytes5-t541-decode-ill-formed.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts B, N and T declared with hook{}("BYTES.Bytes"), hook{}("INT.Int") and
+#   hook{}("STRING.String"); a plain sort E with BE declared with the symbol attribute of K's BE; i2b, dec
+#   and slen declared with the hooks BYTES.int2bytes, decodeBytes and STRING.length at the sorts K's text
+#   states them at; the one-value axioms of go, every c-term and BE; go and c apart; and the one rewrite
+#   axiom go => c(slen(dec("UTF-16LE", i2b(4, 14172416, BE)))). The run starts at go.
+#   The values. i2b(4, 14172416, BE) is the bytes 00 D8 41 00 (kk:t180-int2bytes-length (2)). "UTF-16LE"
+#   is a listed name (kk:t540-bytes-encoding-unlisted-name), and four bytes are two whole UTF-16 code
+#   units, read little-endian: D800, then 0041. D800 is in D800..DFFF and 0041 is not, so D800 is an
+#   isolated surrogate code unit, ill-formed (kk:t541-decodebytes-ill-formed (2), external_quote[4]).
+#   That is t541's point, which the registry decides (decodebytes-ill-formed-input, default no-value;
+#   kore.k rule t541-decodebytes-ill-formed-no-value): dec has no value, and neither has the right side.
+#   So go has no successor and the end is {} (kk:t06-final-configuration).
+#   What this control tells. Under maximal-subparts the value is the String U+FFFD U+0041, which kore.k
+#   does not compute (t541-maximal-subparts-taken answers KK-WAVE0-S2-DECODEBYTES-SUBST); under rest the
+#   application stays, lengthString's argument (t541-rest-taken answers KK-WAVE0-S2-HOOK-ARG).
+
+[inputs]
+DEF = { "$file" = "c751-kdbytes5-t541-decode-ill-formed.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C751-KDBYTES5-T541-DECODE-ILL-FORMED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

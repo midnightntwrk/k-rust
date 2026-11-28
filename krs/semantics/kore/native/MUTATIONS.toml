@@ -97,7 +97,9 @@
 #     values (every reading's value), and its point's ticket where an unsettled entry leaves the
 #     point open and no registry row decides it (kk:t170-substr-invalid-indices,
 #     kk:t171-substr-empty-range, kk:t172-find-out-of-range, kk:t176-count-empty-needle,
-#     kk:t245-rfind-direction)
+#     kk:t245-rfind-direction); BYTES.decodeBytes (KDBYTES5, KDBYTES6) likewise, called only at Bytes
+#     whose code units kk:t539-bytes-encode-decode-wellformed (10)'s recogniser of the quoted rows of
+#     Tables 3-5 and 3-7 finds well-formed
 #   kequal: a symbol declared hook{}("KEQUAL.eq") at (SortK{}, SortK{}) to a sort declared with
 #     BOOL.Bool's sort hook is ==K: true where both arguments denote one element, false only where
 #     an apart fact says they denote different ones (literals of different values, written
@@ -2221,3 +2223,73 @@ misunderstanding = "A rule's requires is read as no part of its left side: the r
   file = "kore.k"
   find = '''reqRes(I, req(Q:KorePattern), matched(Th), R:KorePattern) => pend(I, Q, Th, R)'''
   replace = '''reqRes(I, req(_:KorePattern), matched(Th), R:KorePattern) => res(I, matched(Th), R)'''
+
+# --- KDBYTES5: the BYTES MInt variants and the codecs (kore.k BYTESSLICE)
+
+[[mutation]]
+id = "t538-signed-taken"
+misunderstanding = "kk:t538-bytes-mint-signedness's point (the integer an MInt index, bound, length or byte value of getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt and padRightMInt is read as) is taken at its text reading signed, MInt2Signed's value, against the registry's decided default unsigned (kcore/open-points.toml bytes-mint-argument-signedness). The edit is at the labelled rule t538-bytes-mint-unsigned (kore.k BYTESSLICE, KDBYTES5), which then reads a top-bit-1 argument of width N as U - 2^N. native/controls/c750-kdbytes5-t538-mint-unsigned kills it: c(200) under the default (index 150p8 is 150, at t178's end bound); {} under signed (index -106, no value)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t538-bytes-mint-unsigned]: mintArg(_, U) => U'''
+  replace = '''rule [t538-bytes-mint-unsigned]: mintArg(N, U) => #if U >=Int 2 ^Int (N -Int 1) #then U -Int 2 ^Int N #else U #fi'''
+
+[[mutation]]
+id = "t541-maximal-subparts-taken"
+misunderstanding = "kk:t541-decodebytes-ill-formed's point (decodeBytes at whole code units ill-formed in the named encoding form) is taken at its text reading maximal-subparts, a String with one U+FFFD per maximal subpart, against the registry's decided default no-value (kcore/open-points.toml decodebytes-ill-formed-input). kore.k computes no substitution: the edit answers the ticket KK-WAVE0-S2-DECODEBYTES-SUBST, standing for the String that reading names, at the labelled rule t541-decodebytes-ill-formed-no-value (kore.k BYTESSLICE, KDBYTES5). native/controls/c751-kdbytes5-t541-decode-ill-formed kills it: {} under the default (UTF-16LE <00 D8 41 00>, an isolated D800); the ticket under the edit. So does native/controls/c754-kdbytes6-t541-utf8-ill-formed at UTF-8 <C2 41 42>, the input t541's [default] names: {} under the default, the ticket under the edit (krust krun of the mutant's own kcompile, KDBYTES6)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None'''
+  replace = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2Open(ticketDecodeSubst())'''
+
+[[mutation]]
+id = "t541-rest-taken"
+misunderstanding = "kk:t541-decodebytes-ill-formed's point is read by rest, a String or none per interpretation, so the application stays a residual (h2Rest), against the registry's decided default no-value (decodebytes-ill-formed-input). The edit is at the labelled rule t541-decodebytes-ill-formed-no-value (kore.k BYTESSLICE, KDBYTES5). native/controls/c751-kdbytes5-t541-decode-ill-formed kills it: {} under the default; under rest the residual is lengthString's argument, KK-WAVE0-S2-HOOK-ARG. So does native/controls/c754-kdbytes6-t541-utf8-ill-formed at UTF-8 <C2 41 42>, the input t541's [default] names: KK-WAVE0-S2-HOOK-ARG under the edit (krust krun of the mutant's own kcompile, KDBYTES6)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2None'''
+  replace = '''rule [t541-decodebytes-ill-formed-no-value]: decUnits(E, B) => h2Rest'''
+
+[[mutation]]
+id = "t542-rest-taken"
+misunderstanding = "kk:t542-decodebytes-partial-code-unit's point (decodeBytes at a UTF-16 or UTF-32 name and a length that is no whole number of code units) is read by rest, the text's column, so the application stays a residual (h2Rest), against the registry's decided departure no-value (decodebytes-partial-code-unit). The edit is at the labelled rule t542-decodebytes-partial-no-value (kore.k BYTESSLICE, KDBYTES5). native/controls/c752-kdbytes5-t542-decode-partial kills it: {} under the default (UTF-16LE <41>); under rest KK-WAVE0-S2-HOOK-ARG"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2None'''
+  replace = '''rule [t542-decodebytes-partial-no-value]: decDom(E, B) => h2Rest'''
+
+[[mutation]]
+id = "t539-utf8-non-shortest-taken"
+misunderstanding = "decodeBytes' domain at UTF-8 (kk:t539-bytes-encode-decode-wellformed (10), settled for Unicode 18.0) is widened to the non-shortest forms: first byte C0..C1 in the two-byte row, second byte 80..9F after E0 and 80..8F after F0, sequences Table 3-6's bit distribution maps to a code point but Table 3-7 does not list. The evidence for it: D92 names both tables as specifying UTF-8, and its bullet 3 (t539 external_quote[24]) says that before Version 3.1 these were byte sequences in which BMP characters could be represented in more than one way, while K names no version of Unicode (t539 (3)). The edit widens rules t539-utf8-row-2, -3 and -7 (kore.k BYTESSLICE, KDBYTES6), so such bytes reach the host's hook. native/controls/c757-kdbytes6-t539-utf8-non-shortest kills it: {} under kore.k (<C0 AF>, the standard's own example, t541's no-value); under the edit the host's decodeBytes has no value there and the run ends in \\bottom with no answer (krust krun of the mutant's own kcompile, KDBYTES6)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''u8Row(B, J) => 2 requires u8In(B, J, 194, 223)'''
+  replace = '''u8Row(B, J) => 2 requires u8In(B, J, 192, 223)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''u8In(B, J, 224, 224) andBool u8In(B, J +Int 1, 160, 191)'''
+  replace = '''u8In(B, J, 224, 224) andBool u8In(B, J +Int 1, 128, 191)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''u8In(B, J, 240, 240) andBool u8In(B, J +Int 1, 144, 191)'''
+  replace = '''u8In(B, J, 240, 240) andBool u8In(B, J +Int 1, 128, 191)'''
+
+[[mutation]]
+id = "t539-utf8-surrogates-taken"
+misunderstanding = "decodeBytes' domain at UTF-8 (kk:t539-bytes-encode-decode-wellformed (10)) is widened to the three-byte sequences ED A0..BF 80..BF, which Table 3-6's bit distribution maps to the surrogate code points U+D800..U+DFFF and Table 3-7's row ED (80..9F) excludes. The evidence for it: D92 names Table 3-6 as specifying UTF-8, and its bullet 4 (t539 external_quote[24]) says such sequences \"would otherwise map\" to those code points. The edit widens rule t539-utf8-row-5 (kore.k BYTESSLICE, KDBYTES6). native/controls/c758-kdbytes6-t539-utf8-surrogate kills it: {} under kore.k (<ED A0 80>, t541's no-value); under the edit the host's decodeBytes has no value there and the run ends in \\bottom with no answer (krust krun of the mutant's own kcompile, KDBYTES6)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''u8In(B, J, 237, 237) andBool u8In(B, J +Int 1, 128, 159)'''
+  replace = '''u8In(B, J, 237, 237) andBool u8In(B, J +Int 1, 128, 191)'''
+
+[[mutation]]
+id = "t539-utf16-adjacent-surrogates-taken"
+misunderstanding = "decodeBytes' domain at UTF-16 (kk:t539-bytes-encode-decode-wellformed (10)) reads D91 bullet 2's \"isolated UTF-16 code units in the range D800..DFFF are ill-formed\" (kk:t541-decodebytes-ill-formed external_quote[4]) with isolated as having no neighbour in D800..DFFF, so any two adjacent units of that range pass as a pair, whatever their order; the word is not defined in the passage, and kore.k at KDBYTES5 (20b0165a09) read it so. Table 3-5 (t539 external_quote[21]) admits a pair only as a unit of D800..DBFF followed by one of DC00..DFFF. The edit changes rule t539-utf16-pair and the scan's ill-formed rule (kore.k BYTESSLICE, KDBYTES6). native/controls/c756-kdbytes6-t541-utf16-unpaired kills it: {} under kore.k (UTF-16BE <DC 00 D8 00>, t541's no-value); under the edit the host's decodeBytes has no value there and the run ends in \\bottom with no answer (krust krun of the mutant's own kcompile, KDBYTES6)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    requires J *Int 2 <Int lengthBytes(B) andBool cuHigh(cuAt(B, En, 2, J)) andBool cuLow(cuAt(B, En, 2, J +Int 1))'''
+  replace = '''    requires J *Int 2 <Int lengthBytes(B) andBool cuSur(cuAt(B, En, 2, J)) andBool cuSur(cuAt(B, En, 2, J +Int 1))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''             andBool notBool (cuHigh(cuAt(B, En, 2, J)) andBool cuLow(cuAt(B, En, 2, J +Int 1)))'''
+  replace = '''             andBool notBool cuSur(cuAt(B, En, 2, J +Int 1))'''
