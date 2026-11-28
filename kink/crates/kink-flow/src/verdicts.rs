@@ -188,7 +188,9 @@
 //! diff of a set that changed is exactly the lines of the values that joined or left it, in the
 //! set's order, and no other line moves. A `waived` entry is an inline table, one per line, so that each item's
 //! line carries its standing: a standing that moves changes that item's line alone, and an
-//! waiver added moves its item's line from `open` to `waived`.
+//! waiver added moves its item's line from `open` to `waived`. A compare row's `assumes` and a
+//! check row's `classes` and `incomplete` are written inline instead, on their key's one line:
+//! each belongs to its row's block, whose lines a change moves together.
 
 use serde_json::{Value, json};
 use std::fmt::Write as _;
@@ -1096,7 +1098,9 @@ fn projection_counts(text: &mut String, rows: &[Value]) {
 /// A compare section's rows (`[[compare.verdict]]`), in the order [`crate::compare::verdict_rows`]
 /// gives them: each row's `implementation`, `program`, `view`, `required` and `verdict`, then its
 /// `reason`, `difference`, `horizon`, `refused`, `outcome` (with `failure`, a failed run's kind),
-/// `request_sha256` and `identity_sha256` where it has them.
+/// `assumes` (written inline, `assumes = ["free-constructors"]`, and only where nonempty, so a row
+/// whose answer states no hypothesis is the bytes it was before the member), `request_sha256` and
+/// `identity_sha256` where it has them.
 /// The rows are `document`'s `verdicts` where a lock set them ([`crate::compare::keep`]), else its
 /// live rows.
 fn compare(text: &mut String, document: &Value) {
@@ -1135,6 +1139,14 @@ fn compare(text: &mut String, document: &Value) {
             if let Some(value) = row[key].as_str() {
                 line(text, key, &string(value));
             }
+        }
+        if let Some(names) = row["assumes"].as_array().filter(|names| !names.is_empty()) {
+            let names = names
+                .iter()
+                .map(|name| string(name.as_str().unwrap_or_default()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            line(text, "assumes", &format!("[{names}]"));
         }
         for key in ["request_sha256", "identity_sha256"] {
             if let Some(digest) = row[key].as_str() {

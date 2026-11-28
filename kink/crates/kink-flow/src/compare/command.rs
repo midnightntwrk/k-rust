@@ -1023,7 +1023,7 @@ fn compared_selected(
                     }
                     Ok((stated, refused)) if held.is_some() => {
                         sides[position] = Some((stated.clone(), refused));
-                        out["answer"] = stated.value();
+                        with_answer(&mut out, &stated);
                         out["views"] = held.take().unwrap_or_default();
                     }
                     Err(failure) => {
@@ -1148,7 +1148,7 @@ fn compared_selected(
                                         .value();
                             }
                             Err(Trouble::Command(reason, detail)) => {
-                                out["answer"] = stated.value();
+                                with_answer(&mut out, &stated);
                                 document["refusal"] = json!({
                                     "stage": "compare",
                                     "reason": reason,
@@ -1156,7 +1156,7 @@ fn compared_selected(
                                 });
                             }
                             Ok(side) => {
-                                out["answer"] = stated.value();
+                                with_answer(&mut out, &stated);
                                 // The refusal's comparison, where the answer names one and the
                                 // definition rejects the program.
                                 // What a snapshot stores of the answer: on a K flow, its
