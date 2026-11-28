@@ -4520,6 +4520,7 @@ Each program's baseline is `{id, class, cause, cached, not_cached, cache_error}`
 `lock`, with `--lock`, is the lock's state as `run`'s and `coverage`'s is ("The corpus record"), with `failed`.
 `--output text` prints one line per verdict (`IMPLEMENTATION PROGRAM VIEW (required|reported): VERDICT`, with where a difference is or why a view is not compared), per failure (`IMPLEMENTATION PROGRAM: failed (KIND): DETAIL`; an `exhausted` run `IMPLEMENTATION PROGRAM: exhausted: REASON`) and per rejected answer with a `message` (`IMPLEMENTATION PROGRAM: rejected: MESSAGE`), each before the row's verdicts, one line per (implementation, view) (`IMPLEMENTATION VIEW (required|reported): A of C programs compared agree`), then the counts; `--output verdicts` prints the record's header and the `[compare]` section the run would write.
 A trace view's entry also has `horizon` (null but for `agree-up-to`) and `correspondence`; an end view's entry has neither key.
+An entry judged against the definition also has `registry`, `[{row, pick}, ...]`, where its answer states `picks` and the entry is a gap the definition leaves or `different` ("The protocol"); every other entry has no such key.
 An `agree-up-to` entry's `status` is its own, 0 or 3 ("Exit status").
 A text line of a trace view ends with `(testing: that element k is the definition's point k is NAME's claim)`.
 A value run that does not reproduce the recorded baseline refuses the command (stage `compare`, reason `trace-capture`).
