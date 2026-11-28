@@ -8023,8 +8023,12 @@ def envRead (m : Kore.Module) (S : Scan) : Rd Env := do
   -- On K sequences they define a fresh function by structural recursion on its first argument.
   -- At `dotk` it returns the second sequence. At `kseq(I, KS)` it keeps `I` and recurses on `KS`.
   -- Every finite sequence reaches `dotk`, so the definition is total and terminates.
-  -- This definitional extension preserves answers about terms in the old signature.
-  -- The reader can therefore omit the clauses when no sentence uses `append`.
+  -- So the clauses are a definitional extension, and that is the reason the reader may omit them
+  -- when no sentence applies `append`: adding them should change no answer about a term without it.
+  -- That conservativity is not yet proved (ticket K3S3-CONS: for every judgement φ over the old
+  -- signature, Γ c ∪ E ⊧ φ ↔ Γ c ⊧ φ). The direction ⇒ needs every model of Γ c to expand to one
+  -- of E, which recursion on finite sequences alone does not give where a model's K carrier holds
+  -- elements no finite kseq/dotk term names, or kseq is not injective.
   let genFnNames := (if (heads.flatten).contains "append" then ["append"] else []) ++
     (if unboxFn then [unboxName] else []) ++ treeFns
   -- a sort's projection `project:X` that a user sentence or such an initializer applies: a function
