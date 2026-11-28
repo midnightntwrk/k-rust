@@ -2307,6 +2307,25 @@ endmodule
                 let (reused, with_reuse) = answer();
                 let (fresh, without_reuse) = without_unspecified_reuse(answer);
                 let context = format!("{program} under {strategy:?}");
+                // The memo is the request's own (opened by the run's outermost scope and cleared
+                // when it closes), so a backend that already served the request answers it again
+                // in full, polls included: the poll count does not depend on what the backend
+                // served before (`stop::counting_run_polls`).
+                let mut served = super::observed::backend(&kore);
+                let mut request = || {
+                    serde_json::to_value(
+                        served
+                            .execute_kore(ExecuteRequest {
+                                strategy,
+                                ..ExecuteRequest::new(initial.clone())
+                            })
+                            .unwrap(),
+                    )
+                    .unwrap()
+                };
+                let first = request();
+                assert_eq!(first, run().0, "{context}: fresh backends");
+                assert_eq!(request(), first, "{context}: a backend that served it before");
                 assert_eq!(
                     run_records(&reused),
                     expected,
