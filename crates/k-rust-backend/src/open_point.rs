@@ -145,8 +145,9 @@ impl OpenPoint {
         parameter: "collection-member-order",
     };
 
-    /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float` and `maxValueFloat` at
-    /// a precision or an exponent width that is not positive (`builtin::float`).
+    /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float`, `maxValueFloat` and
+    /// `minValueFloat` at a precision or an exponent width that is not positive
+    /// (`builtin::float`).
     pub const FLOAT_FORMAT_NONPOSITIVE_FIELD: Self = Self {
         parameter: "float-format-nonpositive-field",
     };

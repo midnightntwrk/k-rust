@@ -1138,14 +1138,15 @@ fn match_terms_with_context(
 
 /// [`match_terms_with_context`], taking a match by one instance at a non-free head
 /// ([`Matcher::instance_application`]) where `instances` allows it, with the [`Bindings`] of a
-/// successful match and the head of the instance it was found by (`None` where its bindings are
-/// forced, and for every `Sufficient` match of an equation's algebraic decomposition, which no
-/// instance pair gives). The collection solver is the one caller: each of its solutions carries
-/// both (`collections::CollectionSolution`), so an equation's instances and a rule's or a
-/// claim's collection solutions (`rewrite::apply`, `rewrite::recover`, `proof::apply_claim`)
-/// read them, as a rule's initial match does (`match_rule_reporting_instance`). The solver
-/// withholds the instance where its narrowing may answer the pair exactly, and takes it only
-/// where no exact answer is found (`collections::solve_term_pair_as_bound`).
+/// successful match and the instance it was found by (`None` where its bindings are forced, and
+/// for every `Sufficient` match of an equation's algebraic decomposition, which no instance pair
+/// gives). The collection solver is the one caller: each of its solutions carries both
+/// (`collections::CollectionSolution`), so an equation's instances and a rule's or a claim's
+/// collection solutions (`rewrite::apply`, `rewrite::recover`, `proof::apply_claim`) read them,
+/// as a rule's initial match does (`match_rule_reporting_instance`), each by
+/// [`TakenInstance::read_head`]. The solver withholds the instance where its narrowing may
+/// answer the pair exactly, and takes it only where no exact answer is found
+/// (`collections::solve_term_pair_as_bound`).
 fn match_terms_with_context_reporting_bindings(
     mode: MatchMode,
     sorts: &SortGraph,
@@ -1154,8 +1155,8 @@ fn match_terms_with_context_reporting_bindings(
     subject: &Term,
     equation_root: bool,
     instances: Instances,
-) -> (MatchResult, Bindings, Option<Name>) {
-    let (result, bindings, instance) = match_terms_reporting_instance(
+) -> (MatchResult, Bindings, Option<TakenInstance>) {
+    match_terms_reporting_instance(
         mode,
         sorts,
         definition,
@@ -1165,8 +1166,7 @@ fn match_terms_with_context_reporting_bindings(
         &NO_FRAMES,
         Scopes::Unknown,
         instances,
-    );
-    (result, bindings, instance.map(|instance| instance.head))
+    )
 }
 
 /// Whether a match may succeed by one instance of a pair of applications of one non-free
@@ -1292,23 +1292,43 @@ pub(crate) fn match_rule_reporting_instance(
         Scopes::Apart,
         Instances::Taken,
     );
-    let head = instance
-        .filter(|instance| {
-            instance
-                .open
-                .iter()
-                .any(|variable| !unread.contains(variable))
-        })
-        .map(|instance| instance.head);
+    let head = instance.and_then(|instance| instance.read_head(unread));
     (result, head)
 }
 
 /// The instance a `Sufficient` match took at a non-free head ([`Matcher::instance_application`]).
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) struct TakenInstance {
     /// The head of the first pair compared as an instance ([`Matcher::instance_head`]).
     pub(crate) head: Name,
     /// The variables another instance may bind otherwise ([`Matcher::instance_open`]).
     pub(crate) open: BTreeSet<Variable>,
+}
+
+impl TakenInstance {
+    /// The head, where the sentence applied by this instance reads one of its open variables:
+    /// some open variable is not among `unread`, the variables whose binding no part of the
+    /// sentence reads (a rule's `ComputedRuleAttributes::unread_variables`). Another instance
+    /// differs from this one only in its open variables, so where the sentence reads none of
+    /// them every instance gives the same conditions and the same result, and this one decides
+    /// the attempt as a forced match does: `None`, no head and no missing fact.
+    pub(crate) fn read_head(&self, unread: &BTreeSet<Variable>) -> Option<Name> {
+        self.open
+            .iter()
+            .any(|variable| !unread.contains(variable))
+            .then(|| self.head.clone())
+    }
+
+    /// Merge a later part's instance into `taken`, the instance of the parts before it: the
+    /// first head an instance was taken at, and the open variables of both, since another
+    /// instance of the whole may bind any of them otherwise.
+    pub(crate) fn merge(taken: &mut Option<Self>, later: Option<Self>) {
+        match (taken.as_mut(), later) {
+            (_, None) => {}
+            (None, later) => *taken = later,
+            (Some(taken), Some(later)) => taken.open.extend(later.open),
+        }
+    }
 }
 
 /// [`match_terms_reporting_bindings`], and the instance a `Sufficient` match was found by.

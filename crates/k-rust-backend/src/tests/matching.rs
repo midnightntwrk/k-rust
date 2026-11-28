@@ -223,7 +223,7 @@ fn symmetrically_unifies_a_closed_list_with_an_open_list() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 }
@@ -254,7 +254,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -266,7 +266,7 @@ fn symmetrically_enumerates_set_selections_from_a_closed_set() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
     ];
     expected.sort();
@@ -312,7 +312,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
         CollectionSolution {
             matched: MatchSolution::new(Substitution::from([
@@ -328,7 +328,7 @@ fn symmetrically_enumerates_map_selections_from_a_closed_map() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         },
     ];
     expected.sort();
@@ -510,7 +510,7 @@ fn cancels_common_opaque_set_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 }
@@ -546,7 +546,7 @@ fn cancels_common_opaque_map_chunks_before_solving_the_residual_frame() {
             ])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 }
@@ -853,7 +853,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -868,7 +868,7 @@ fn solves_a_closed_map_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -904,7 +904,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -929,7 +929,7 @@ fn solves_a_closed_list_pattern_into_a_variable_frame() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -981,7 +981,7 @@ fn solves_one_sided_residuals_between_variable_list_frames() {
             )])),
             fresh: BTreeSet::new(),
             bindings: Bindings::Forced,
-            instance_head: None,
+            instance: None,
         }])
     );
 
@@ -3434,13 +3434,22 @@ fn a_rewrite_collection_solution_by_one_instance_names_its_head() {
             );
             assert_eq!(
                 solution
-                    .instance_head
+                    .instance
                     .as_ref()
-                    .map(ToString::to_string)
+                    .map(|instance| instance.head.to_string())
                     .as_deref(),
                 instance_head,
                 "{head}, narrowed {narrowed}: {solution:#?}"
             );
+            // Another instance may bind `X` otherwise, and nothing else: `K` and `REST` are
+            // bound by the entry the solution places, not by the instance.
+            if let Some(instance) = &solution.instance {
+                assert_eq!(
+                    instance.open,
+                    BTreeSet::from([x.clone()]),
+                    "{head}, narrowed {narrowed}: {solution:#?}"
+                );
+            }
         }
     }
 }

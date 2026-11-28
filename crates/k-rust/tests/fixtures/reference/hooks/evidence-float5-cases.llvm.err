@@ -1,0 +1,30 @@
+=== sample(lo(1,1),2,0.0) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: Infinityp1x1
+<scratch-target>/k/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2270511 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch-target>/.krun-2026-11-28-09-36-09-FPfD637XW2/tmp.in.1bd6gNBFCu -1 
+<scratch-target>/.krun-2026-11-28-09-36-09-FPfD637XW2/result.kore
+Syntax error at <scratch-target>/.krun-2026-11-28-09-36-09-FPfD637XW2/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch-target>/.krun-2026-11-28-09-36-09-FPfD637XW2/result.kore --color off
+=== sample(literal(Infinityp1x1),2,0.0) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: Infinityp1x1
+<scratch-target>/k/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2330176 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch-target>/.krun-2026-11-28-09-40-21-SHajGPKAqU/tmp.in.eF3J6qpORb -1 
+<scratch-target>/.krun-2026-11-28-09-40-21-SHajGPKAqU/result.kore
+Syntax error at <scratch-target>/.krun-2026-11-28-09-40-21-SHajGPKAqU/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch-target>/.krun-2026-11-28-09-40-21-SHajGPKAqU/result.kore --color off
+=== sample(literal(NaNp1x1),2,0.0) (exit 255) ===
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_FLOAT_float2int]: Not a finite number: NaNp1x1
+<scratch-target>/k/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2334522 Aborted                 (core dumped) "$@"
+[Error] krun: llvm/interpreter 
+<scratch-target>/.krun-2026-11-28-09-40-39-oMZGlu3DWw/tmp.in.CEFLghyOuB -1 
+<scratch-target>/.krun-2026-11-28-09-40-39-oMZGlu3DWw/result.kore
+Syntax error at <scratch-target>/.krun-2026-11-28-09-40-39-oMZGlu3DWw/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition llvm --output pretty 
+<scratch-target>/.krun-2026-11-28-09-40-39-oMZGlu3DWw/result.kore --color off

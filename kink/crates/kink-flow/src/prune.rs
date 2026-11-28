@@ -1737,7 +1737,7 @@ fn asked(
 /// The mutation list of the lists `manifest` names ([`FlowManifest::mutation_lists`]), each
 /// read as a list operand is, their mutations in the order the lists are named; an id two lists
 /// give is refused, since an obligation is named by its mutation's id.
-fn declared_list(manifest: &FlowManifest) -> Result<MutationList, String> {
+pub(crate) fn declared_list(manifest: &FlowManifest) -> Result<MutationList, String> {
     if manifest.mutation_lists.is_empty() {
         return Err(
             "the flow names no mutation list: a flow that prune is given by its manifest alone \

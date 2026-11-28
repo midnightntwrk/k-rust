@@ -1,0 +1,17 @@
+# Mutations of the compare --explain fixture (FLOW.toml): two readings of what `print` leaves.
+
+[[mutation]]
+id = "adds-four"
+misunderstanding = "print I ; leaves I + 4 in <out>"
+  [[mutation.edit]]
+  file = "explain.k"
+  find = "<out> _ => I </out>"
+  replace = "<out> _ => I +Int 4 </out>"
+
+[[mutation]]
+id = "doubles"
+misunderstanding = "print I ; leaves 2 I in <out>"
+  [[mutation.edit]]
+  file = "explain.k"
+  find = "<out> _ => I </out>"
+  replace = "<out> _ => I *Int 2 </out>"
