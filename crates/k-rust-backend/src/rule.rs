@@ -1459,8 +1459,13 @@ impl std::fmt::Display for AxiomError {
                 "the equation's argument condition is not \\top or \\in memberships of \
                  variables joined by \\and",
             ),
-            Self::Unexpected => formatter
-                .write_str("the axiom is an implication whose conclusion is not an equation"),
+            // Every form no arm of the classification reads: an implication whose conclusion is
+            // no equation, and as well a bare `\equals`, `\or` or other pattern whose attributes
+            // give it no role the backend reads (kk:t413-inj-no-subsort-pair's two axioms).
+            Self::Unexpected => formatter.write_str(
+                "the axiom has no form the backend reads: no rewrite, no equation under an \
+                 implication, and no sentence its attributes give a role",
+            ),
             Self::ConflictingPriorities(attributes) => write!(
                 formatter,
                 "unsupported: the attributes {} each state an equation's number, and no catalogue \
