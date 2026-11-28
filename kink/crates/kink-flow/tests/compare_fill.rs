@@ -14,12 +14,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// A definition with a finished end (`print N ;` ran) and a refused one (`fail N` has no rule).
+/// A definition with a finished end (`print N ;` ran), a refused one (`fail N` has no rule), and
+/// a program with no end (`spin N` counts up forever, so its baseline is cut by the budget).
 const ENDS_K: &str = r#"
 module ENDS-SYNTAX
   imports INT-SYNTAX
   syntax Stmt ::= "print" Int ";" [symbol(print)]
                 | "fail" Int [symbol(fail)]
+                | "spin" Int [symbol(spin)]
 endmodule
 
 module ENDS
@@ -30,6 +32,7 @@ module ENDS
   configuration <T> <k> $PGM:Stmt </k> <out> 0 </out> </T>
 
   rule [run]: <k> print I ; => .K ... </k> <out> _ => I </out>
+  rule [spin]: <k> spin I => spin (I +Int 1) ... </k>
 
   syntax Bool ::= done(TCell) [function, total, symbol(done)]
   rule done(<T> <k> .K </k> _:OutCell </T>) => true
@@ -55,7 +58,9 @@ esac
 
 /// Two implementations, `run` and `other`, each recording its answers, and the check that they
 /// agree on acceptance: a compare of the flow asks both on every program, whatever the
-/// definition's runs give.
+/// definition's runs give. Beside a finished and a refused program, `spin` has no end (its
+/// baseline is cut by `baseline_max_work`: `unknown`), and `rejected` is rejected at parse
+/// before it runs, as its entry states.
 fn manifest(check: bool) -> String {
     let implementation = |name: &str| {
         format!(
@@ -75,6 +80,9 @@ fn manifest(check: bool) -> String {
          [[end]]\nclass = \"refused\"\nfunction = \"failed\"\n\n\
          [[program]]\nid = \"print\"\ntext = \"print 3 ;\"\n\n\
          [[program]]\nid = \"fail\"\ntext = \"fail 4\"\n\n\
+         [[program]]\nid = \"spin\"\ntext = \"spin 0\"\n\n\
+         [[program]]\nid = \"rejected\"\ntext = \"print 4\"\nexpect = {{ rejected = \"parse\" }}\n\n\
+         [budget]\nbaseline_max_work = 2000\n\n\
          [[projection]]\nname = \"acc\"\nkind = \"accepts\"\n\n{}{}{check}",
         implementation("run"),
         implementation("other"),
@@ -184,21 +192,37 @@ fn entry<'d>(document: &'d Value, name: &str) -> &'d Value {
 /// the fill runs no baseline of the definition: the cache holds the answers alone.
 #[test]
 fn a_fill_then_a_compare_is_a_compare() {
+    // The cold compare alone, and the runs it makes of each implementation.
+    let plain = flow("plain", true);
+    let (cold, cold_status) = compare(&plain, &[]);
+    assert!(cold["refusal"].is_null(), "{cold:#}");
+    let spin = cold["programs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|program| program["id"] == "spin")
+        .unwrap();
+    assert_eq!(spin["class"], "unknown", "{cold:#}");
+    let cold_runs = ["run", "other"].map(|name| runs(&plain, name));
+    // Every program is asked: `spin`, which has no end, for the check, and `rejected` for its
+    // acceptance.
+    assert_eq!(cold_runs, [4, 4], "{cold:#}");
+    let cold_kept = kept(&plain);
+
     let filled = flow("filled", true);
     let (fill, status) = compare(&filled, &["--fill"]);
     assert_eq!(status, EXIT_YES, "{fill:#}");
     assert_eq!(fill["schema"], "kink-flow-compare-fill", "{fill:#}");
     assert_eq!(fill["format"], "kink-compare-fill/1", "{fill:#}");
-    for name in ["run", "other"] {
+    for (name, made) in ["run", "other"].into_iter().zip(cold_runs) {
+        let counts = &entry(&fill, name)["counts"];
         assert_eq!(
-            entry(&fill, name)["counts"],
-            json!({"ran": 2, "present": 0, "refused": 0, "failed": 0}),
+            json!([counts["ran"], counts["present"], counts["failed"]]),
+            json!([made, 0, 0]),
             "{fill:#}"
         );
-        assert_eq!(entry(&fill, name)["ran"], json!(["print", "fail"]));
-        assert_eq!(runs(&filled, name), 2);
+        assert_eq!(runs(&filled, name), made);
     }
-    assert_eq!(fill["records"]["written"].as_array().unwrap().len(), 4);
     // No baseline record, no definition trace: the cache holds the implementations' answers.
     let cache = fs::read_dir(filled.join(".kink-flow"))
         .unwrap()
@@ -206,37 +230,39 @@ fn a_fill_then_a_compare_is_a_compare() {
         .collect::<Vec<_>>();
     assert_eq!(cache, vec!["implementation-answers".to_owned()]);
     let after_fill = kept(&filled);
+    assert_eq!(after_fill, cold_kept);
 
     // A second fill finds every answer kept and runs nothing.
     let (again, status) = compare(&filled, &["--fill", "--only", "other"]);
     assert_eq!(status, EXIT_YES, "{again:#}");
-    assert_eq!(
-        entry(&again, "other")["present"],
-        json!([{"program": "print", "source": "record"}, {"program": "fail", "source": "record"}])
-    );
-    assert_eq!(runs(&filled, "other"), 2);
-
-    let (after, status) = compare(&filled, &[]);
-    assert_eq!(status, EXIT_YES, "{after:#}");
-    for name in ["run", "other"] {
-        assert_eq!(runs(&filled, name), 2, "{after:#}");
-    }
+    assert_eq!(entry(&again, "other")["counts"]["ran"], 0, "{again:#}");
     assert!(
-        after["rows"]
+        entry(&again, "other")["present"]
             .as_array()
             .unwrap()
             .iter()
-            .all(|row| row["answer_source"] == "record"),
+            .all(|present| present["source"] == "record"),
+        "{again:#}"
+    );
+    assert_eq!(runs(&filled, "other"), cold_runs[1]);
+
+    // The compare after the fill runs nothing and reads every answer from its record.
+    let (after, status) = compare(&filled, &[]);
+    assert_eq!(status, cold_status, "{after:#}");
+    assert_eq!(["run", "other"].map(|name| runs(&filled, name)), cold_runs);
+    let asked = after["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| !row["answer_source"].is_null())
+        .collect::<Vec<_>>();
+    assert_eq!(asked.len(), 8, "{after:#}");
+    assert!(
+        asked.iter().all(|row| row["answer_source"] == "record"),
         "{after:#}"
     );
     assert_eq!(after["records"]["written"], json!([]), "{after:#}");
-
-    let plain = flow("plain", true);
-    let (cold, status) = compare(&plain, &[]);
-    assert_eq!(status, EXIT_YES, "{cold:#}");
     assert_eq!(judged(&after), judged(&cold));
-    let cold_kept = kept(&plain);
-    assert_eq!(after_fill, cold_kept);
     assert_eq!(kept(&filled), cold_kept);
 }
 
@@ -250,7 +276,8 @@ fn a_fill_keeps_the_same_answers_at_any_number_of_jobs() {
     let (document, status) = compare(&four, &["--fill", "--jobs", "4"]);
     assert_eq!(status, EXIT_YES, "{document:#}");
     assert_eq!(kept(&one), kept(&four));
-    assert_eq!(kept(&one).len(), 8);
+    // Four programs asked of two implementations: a record and a cached answer each.
+    assert_eq!(kept(&one).len(), 16);
 }
 
 /// An implementation whose asking rests on the definition's runs is refused before anything
@@ -306,7 +333,7 @@ fn a_fill_takes_no_option_of_a_judgement() {
     assert!(!dir.join("kink.lock").exists());
     let text = kink_flow::cli::text(&document).unwrap();
     assert!(
-        text.contains("run: 2 ran, 0 present, 0 refused, 0 failed\n"),
+        text.contains("run: 4 ran, 0 present, 0 refused, 0 failed\n"),
         "{text}"
     );
 }
