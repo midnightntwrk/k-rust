@@ -822,6 +822,10 @@ fn is_k_result_decides_ground_overloads_and_preserves_symbolic_cases() {
         ),
     ];
 
+    // Deciding the ground cases lowers `exps` to `vals` through its overload equation
+    // (overload-covered-arguments) or refutes the lowering by its distinctness at uncovered
+    // arguments (overload-uncovered-arguments): the simplification runs in a default-mode scope,
+    // as a run's, which takes and records those readings.
     for (list, expected) in cases {
         let input = term(
             &definition,
@@ -829,9 +833,17 @@ fn is_k_result_decides_ground_overloads_and_preserves_symbolic_cases() {
                 "isKResult{{}}(kseq{{}}(inj{{SortExps{{}}, SortKItem{{}}}}({list}), dotk{{}}()))"
             ),
         );
+        let scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
         let result = simplify(&definition, &input, SimplificationOptions::default())
             .expect("isKResult should simplify");
-        assert_eq!(result.term, expected.unwrap_or(&input).clone(), "{list}");
+        assert_eq!(
+            result.term,
+            expected.unwrap_or(&input).clone(),
+            "{list}: {:?}",
+            scope.readings()
+        );
     }
 }
 
@@ -6132,7 +6144,8 @@ fn a_k_comparison_is_read_on_the_goal_side_only_of_injected_one_item_sequences()
 /// A Boolean fact of a comparison whose values are no (dis)equality of its operands states none.
 ///
 /// `==Float` is the IEEE 754 comparison, and partial: `-0.0 ==Float 0.0` is `true` though the
-/// two are different `Float` elements (`\equals` of them is `\bottom`), so `(F ==Float G) = true`
+/// two are different `Float` elements (`\equals` of them is `\bottom` under float-zero-literal-sign's
+/// `written-sign`, and undecided where no reading is taken), so `(F ==Float G) = true`
 /// does not state `F = G`, and `NaN ==Float NaN` is `false` though `\equals(NaN, NaN)` holds, so
 /// `(F ==Float G) = false` does not state `\not(F = G)`: knowing either, `F = G` and
 /// `\not(F = G)` stay exactly as they are with no fact. `X >=Int Y` is no equality comparison:
@@ -6151,15 +6164,32 @@ fn a_bool_fact_of_a_comparison_that_is_not_value_equality_states_nothing() {
     )
     .unwrap();
     assert_eq!(compared.term, Term::bool(true), "-0.0 ==Float 0.0");
+    // Which zero each token names is the open point float-zero-literal-sign: the two tokens are
+    // different elements under its decided reading `written-sign`, which a default-mode scope, as
+    // a run's, takes and records; work outside every scope holds in every reading, takes none,
+    // and leaves the equation undecided.
+    let zeros = Predicate::Equals(term(&definition, minus_zero), term(&definition, zero));
     assert_eq!(
-        simplified_knowing(
-            &definition,
-            &Predicate::Equals(term(&definition, minus_zero), term(&definition, zero)),
-            &[]
-        ),
-        Predicate::False,
-        "-0.0 and 0.0 are different Float elements"
+        simplified_knowing(&definition, &zeros, &[]),
+        zeros,
+        "-0.0 = 0.0 outside a run"
     );
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
+    assert_eq!(
+        simplified_knowing(&definition, &zeros, &[]),
+        Predicate::False,
+        "-0.0 and 0.0 are different Float elements under written-sign"
+    );
+    assert_eq!(
+        scope.readings(),
+        [k_rust_backend::open_point::ParameterReading {
+            parameter: "float-zero-literal-sign",
+            reading: "written-sign",
+        }]
+    );
+    drop(scope);
 
     let equality = Predicate::Equals(
         term(&definition, "F:SortFloat{}"),

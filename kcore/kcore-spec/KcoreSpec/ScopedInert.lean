@@ -60,15 +60,17 @@ theorem inactive_slot_valuePremises (d : DeclarationRead text) (rs : List Spec.R
     (other : ∀ σ, σ ≠ slot.head → I.evalSymb σ = J.evalSymb σ) :
     I ⊧ᴵP d.valuePremises rs ↔ J ⊧ᴵP d.valuePremises rs := by
   apply inert_of_active _ slot off app other
-  rintro φ (h | ⟨it, rfl, h⟩)
+  rintro φ (h | ⟨it, rfl, h⟩ | dom)
   · exact fun _ => d.active_of_mem h
-  have mem : it ∈ declarationLawItems text := by
-    simp only [declarationLawItems, List.mem_append]
-    rcases h with h | ⟨_, h⟩ | ⟨_, h⟩
-    · exact .inl (.inl h)
-    · exact .inl (.inr h)
-    · exact .inr h
-  rw [← d.names_eq]
-  exact List.all_eq_true.mp (List.all_eq_true.mp d.lawsInScope it mem)
+  · have mem : it ∈ declarationLawItems text := by
+      simp only [declarationLawItems, List.mem_append]
+      rcases h with h | ⟨_, h⟩ | ⟨_, h⟩
+      · exact .inl (.inl h)
+      · exact .inl (.inr h)
+      · exact .inr h
+    rw [← d.names_eq]
+    exact List.all_eq_true.mp (List.all_eq_true.mp d.lawsInScope it mem)
+  · rw [← d.names_eq]
+    exact List.all_eq_true.mp dom.1
 
 end KCore.Parse.DeclarationRead

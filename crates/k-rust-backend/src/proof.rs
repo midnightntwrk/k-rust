@@ -901,7 +901,16 @@ fn search_claim(
                 Err(stop) => publish_stop!(stop.into_cause()),
             };
             finish_if_interrupted!();
-            let implication = implication.map_err(ProofError::Implication)?;
+            // A destination whose match fails only at two Float values whose separation rests
+            // on a reading no evaluation here takes (`head::ReadingPair`) is matched in some
+            // reading and not in another: the check is undecided at this state, which ends the
+            // branch as the `Coverage::Undecided` arm below argues, rather than the proof.
+            let implication = match implication {
+                Err(crate::implication::ImplicationError::UndecidedMatch(
+                    crate::matching::UndecidedReason::ReadingPair(_),
+                )) => Coverage::Undecided,
+                implication => implication.map_err(ProofError::Implication)?,
+            };
             current_target_refuted = match implication {
                 Coverage::PartialCoverage { .. } | Coverage::ConditionRefuted { .. } => {
                     Some(TargetRefuted::OnPart)

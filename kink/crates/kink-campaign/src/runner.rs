@@ -1704,6 +1704,64 @@ struct MutantRuns {
     /// that runs only the first test of the caller's order ([`BaselineSession::with_mutant_test_limit`]).
     limit: Option<usize>,
     runs: Vec<StoredMutantRun>,
+    /// Whether the session's calls keep each mutant's load once its tests ran (a fork's lead
+    /// call, [`BaselineSession::with_mutant_load_kept`]).
+    keep_load: bool,
+    /// The kept or given loads ([`StoredLoad`]).
+    loads: Vec<StoredLoad>,
+    /// How many given loads the session's calls took in place of loading.
+    loads_taken: usize,
+}
+
+/// A mutant's load and check kept for another session's call (kink-flow `run --jobs`): the
+/// claim-free mutant prepared for its runs ([`prepare_mutant`]: its validation, compile,
+/// backend load, full critical-pair check and consistency check), and the claims it withdrew,
+/// under its key.
+///
+/// The claim-free mutant, its load's value claims and definedness discharge, its data facts and
+/// its consistency verdict are functions of the patch, the baseline and the admission (the
+/// validator's, one per command) and of the load's module, budget and solver options, under
+/// k-rust's promise for a load that met no stop for lack of stack (`docs/compatibility.md`,
+/// "Determinism and concurrency"): so a load is kept only where its runtime is
+/// [`MutantRuns::shareable`] (no definition-level exclusion, whose stack stops of the
+/// discharge and of the critical-pair check's value claims are one, and a full critical-pair
+/// check with no stack stop). Its backend has run the lead's tests; k-rust promises an execute
+/// result is the same on a fresh or a used backend for a run with no stack stop, and the adopting
+/// caller takes a load only where every run kept from it is inside the promise
+/// ([`BaselineSession::adopt_mutant_runs`]). The call that takes it makes it ready for its own
+/// options and observation as for a load of its own ([`ready_mutant_runtime`]).
+struct StoredLoad {
+    key: MutantLoadKey,
+    sides: MutantSides,
+    claims: Withdrawal,
+}
+
+/// Every input of one mutant load ([`StoredLoad`]) besides the validator, its baseline and the
+/// admission, which every session that shares loads has from one command.
+#[derive(Clone, Debug, PartialEq)]
+struct MutantLoadKey {
+    patch: Patch,
+    module: String,
+    budget: ExecutionBudget,
+    solver: BackendOptions,
+    declarations: bool,
+}
+
+impl MutantLoadKey {
+    fn of(
+        campaign: &Campaign<'_>,
+        patch: &Patch,
+        admission: &MutantAdmission,
+        options: &CampaignOptions,
+    ) -> Self {
+        Self {
+            patch: patch.clone(),
+            module: campaign.module.to_owned(),
+            budget: campaign.budget,
+            solver: admission.solver,
+            declarations: options.run.stop.when().is_some() || !options.run.observe.is_none(),
+        }
+    }
 }
 
 /// One kept mutant run ([`MutantRuns`]).
@@ -1820,8 +1878,7 @@ impl<'v> BaselineSession<'v> {
             capture: None,
             mutants: MutantRuns {
                 keep: true,
-                limit: None,
-                runs: Vec::new(),
+                ..MutantRuns::default()
             },
         }
     }
@@ -1836,11 +1893,40 @@ impl<'v> BaselineSession<'v> {
         self
     }
 
+    /// The session, each mutant of its calls kept once its tests ran, its load and check
+    /// ([`StoredLoad`]) for [`Self::adopt_mutant_runs`] (a fork's lead call, kink-flow `run
+    /// --jobs`), where the load is shareable.
+    #[must_use]
+    pub fn with_mutant_load_kept(mut self) -> Self {
+        self.mutants.keep_load = true;
+        self
+    }
+
+    /// Whether the session holds a mutant's load ([`Self::with_mutant_load_kept`]).
+    #[must_use]
+    pub fn holds_mutant_load(&self) -> bool {
+        !self.mutants.loads.is_empty()
+    }
+
+    /// Drops every mutant load the session holds, its runs kept.
+    pub fn drop_mutant_loads(&mut self) {
+        self.mutants.loads.clear();
+    }
+
+    /// How many given mutant loads this session's calls took in place of loading, since the
+    /// last [`Self::clear_mutant_runs`].
+    #[must_use]
+    pub const fn mutant_loads_taken(&self) -> usize {
+        self.mutants.loads_taken
+    }
+
     /// Takes the mutant runs `other` (a [`Self::fork`] of this session) kept for which `inside`
     /// holds, after this session's, so that this session's calls take them in place of running
     /// them; a run whose key this session already holds is not taken twice. The caller passes
     /// only runs inside k-rust's promise (no stack stop, no refused segment, nothing unjudged).
-    /// Returns how many were taken.
+    /// Each load `other` kept ([`StoredLoad`]) is taken too where every run it kept of that
+    /// mutant is inside, so that this session's next call of the mutant takes it in place of
+    /// loading and checking again. Returns how many runs were taken.
     ///
     /// # Panics
     ///
@@ -1855,6 +1941,19 @@ impl<'v> BaselineSession<'v> {
             "a session adopts only the runs of a session of its own validator"
         );
         let mut taken = 0;
+        for load in other.mutants.loads {
+            let digest = load.sides.runtime.digest;
+            if other
+                .mutants
+                .runs
+                .iter()
+                .filter(|stored| stored.key.digest == digest)
+                .all(|stored| inside(&stored.evidence))
+                && !self.mutants.loads.iter().any(|held| held.key == load.key)
+            {
+                self.mutants.loads.push(load);
+            }
+        }
         for stored in other.mutants.runs {
             if inside(&stored.evidence)
                 && !self.mutants.runs.iter().any(|run| run.key == stored.key)
@@ -1869,6 +1968,8 @@ impl<'v> BaselineSession<'v> {
     /// Drops every mutant run the session was given ([`Self::adopt_mutant_runs`]).
     pub fn clear_mutant_runs(&mut self) {
         self.mutants.runs.clear();
+        self.mutants.loads.clear();
+        self.mutants.loads_taken = 0;
     }
 
     /// The test ids of the mutant runs the session holds, in the order it took or kept them.
@@ -3786,13 +3887,23 @@ fn run_mutant(
     first: Option<&mut FirstTests<'_>>,
     mutants: &mut MutantRuns,
 ) -> MutantExecution {
-    match mutant_sides(
+    let load_key = MutantLoadKey::of(campaign, patch, admission, options);
+    let given = mutants
+        .loads
+        .iter()
+        .position(|load| load.key == load_key)
+        .map(|at| mutants.loads.remove(at));
+    if given.is_some() {
+        mutants.loads_taken += 1;
+    }
+    match mutant_sides_given(
         campaign,
         patch,
         compiled_baseline,
         options,
         admission,
         observations.runtime.observe.clone(),
+        given.map(|load| (load.sides, load.claims)),
     ) {
         Err(refusal) => {
             let MutantRefusal {
@@ -3848,6 +3959,13 @@ fn run_mutant(
                 observations,
                 mutants,
             );
+            if mutants.keep && mutants.keep_load && MutantRuns::shareable(&sides.runtime) {
+                mutants.loads.push(StoredLoad {
+                    key: load_key,
+                    sides,
+                    claims: claims.clone(),
+                });
+            }
             MutantExecution {
                 tests,
                 failure: None,
@@ -3875,6 +3993,28 @@ fn mutant_sides(
     admission: &MutantAdmission,
     observe: Option<Arc<Observing>>,
 ) -> Result<(MutantSides, Withdrawal), Box<MutantRefusal>> {
+    mutant_sides_given(
+        campaign,
+        patch,
+        compiled_baseline,
+        options,
+        admission,
+        observe,
+        None,
+    )
+}
+
+/// [`mutant_sides`], the claim-free mutant and its claims taken from `given` (a load another
+/// session kept, [`StoredLoad`]) in place of [`prepare_mutant`] where given.
+fn mutant_sides_given(
+    campaign: &Campaign<'_>,
+    patch: &Patch,
+    compiled_baseline: &ValidatedDefinition,
+    options: &CampaignOptions,
+    admission: &MutantAdmission,
+    observe: Option<Arc<Observing>>,
+    given: Option<(MutantSides, Withdrawal)>,
+) -> Result<(MutantSides, Withdrawal), Box<MutantRefusal>> {
     // fz26 KINK-BASELINE-FINDINGS: no end of a baseline with a finding left is data, so no
     // comparison on it can kill, and the mutant is unknown before it compiles.
     let (mut sides, claims) = match &admission.data {
@@ -3882,13 +4022,16 @@ fn mutant_sides(
             MutantScopeFailure::BaselineFindings,
             Withdrawal::default(),
         )),
-        _ => prepare_mutant(
-            campaign,
-            patch,
-            compiled_baseline,
-            admission,
-            options.run.stop.when().is_some() || !options.run.observe.is_none(),
-        ),
+        _ => match given {
+            Some(given) => Ok(given),
+            None => prepare_mutant(
+                campaign,
+                patch,
+                compiled_baseline,
+                admission,
+                options.run.stop.when().is_some() || !options.run.observe.is_none(),
+            ),
+        },
     }?;
     match ready_mutant_runtime(&mut sides.runtime, options, admission, observe) {
         Some(failure) => Err(MutantRefusal::new(failure, claims)),

@@ -5,7 +5,7 @@ import KcoreSpec.SchemaDomains
 
 /-! The forward tie for the declaration reader. The value schema states functionality at
 the active constructor heads. It does not enumerate all inhabitants or distinguish values.
-The closure check is separate: a declaration text has no rewrite rules at any sort. -/
+The closure check certifies a final only when the selected theory has no rewrite rules. -/
 
 set_option autoImplicit false
 
@@ -76,7 +76,7 @@ theorem schema_of_check {d : DeclarationRead text} {rs : List Spec.ReadingId} (o
     rcases List.mem_append.mp hit with hit | hit
     · exact .inl (.inl ⟨it, hit, rfl⟩)
     · split at hit
-      · next hr => exact .inr ⟨it, rfl, .inr (.inl ⟨hr, hit⟩)⟩
+      · next hr => exact .inr (.inl ⟨it, rfl, .inr (.inl ⟨hr, hit⟩)⟩)
       · contradiction
   have hD : DefOK (templateModel I) := defOK_of fun x =>
     hI _ (.inl (.inr ⟨x, rfl⟩))
@@ -87,16 +87,15 @@ theorem schema_of_check {d : DeclarationRead text} {rs : List Spec.ReadingId} (o
   intro e m
   exact interpret_written I _ e ▸ hf e m
 
-/-- Reuse the text-side closure checker. At a successful singleton read the scan has
-already excluded axioms. Keeping the guard here certifies closure even for a caller that
-constructs a declaration signature directly. -/
+/-- Reuse the text-side closure checker. At a successful singleton read the absence of
+rewrite rules suffices, including when the text states non-rewrite equations. -/
 def tieCheck (_d : DeclarationRead text) : Bool :=
-  text.axiomDecls.isEmpty && TieCheck.closureEntailed text
+  TieCheck.closureEntailed text
 
 theorem no_steps_of_tie {d : DeclarationRead text} (ok : d.tieCheck = true)
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M} (hI : I ⊧ᴵP Spec.specFull text)
     (a b : M) : ¬ SortedStep.Steps I a b := by
-  have ⟨hd, hr⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp ok).2
+  have ⟨hd, hr⟩ := Bool.and_eq_true_iff.mp ok
   have hcl := ClosureEntail.sat_closure_core (y := ⟨0⟩) (D := (.bottom : P))
     (e := val0) (m := a) hI (ClosureEntail.paramsDistinct_of hd) (fun S _ _ _ _ hasRule =>
       absurd (by rw [List.isEmpty_iff.mp hr]; rfl) hasRule)
@@ -134,7 +133,7 @@ open KoreAML
 variable {k : Kore.Definition} {d : DeclarationRead (selectedText k 0)} {rs : List Spec.ReadingId}
 
 /-- Transfer both the executable signature and its empty step from the requested module.
-The selected signature and laws in 1B already carry their witnesses in the source theory. -/
+The selected signature and laws carry their witnesses in the source theory. -/
 theorem sound_of_checks (tie : TieCheck.readTieCheck rs [] (.declarations (k := k) d) = true)
     (schema : TieCheck.readSchemaCheck rs [] (.declarations (k := k) d) = true)
     {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}

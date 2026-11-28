@@ -10,11 +10,11 @@
 //!   answers (`ParsedProgram::readings`, `ProgramParseError::readings`); views that carry no
 //!   record still stop at the tie, so krust answers fewer texts than literal-first does
 //!   (`weaker`).
-//! - `literal-two-token-productions` (`kk:t430-literal-two-prec`, default rest, the text
+//! - `literal-two-token-productions` (`kk:t430-literal-two-prec`, decided rest, the text
 //!   unsettled): one literal in two token productions at two precedences. A program every
 //!   reading parses alike parses with no reading recorded, and one where they part stops at the
-//!   literal, citing the entry as unsettled; krust records no `rest` (`weaker`), as at
-//!   `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`) and
+//!   literal, the halt naming the row and refusing as the frontend's choice at it (`refuses`),
+//!   as at `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`) and
 //!   `literal-own-prec-below-regex` (`kk:t433-literal-own-prec-before-regex`), whose texts
 //!   keep their stops.
 //! - `kk:t112-prio-owise-written-rejected`, settled at sentences-as-written, so no registry row:
@@ -135,7 +135,23 @@ fn outcomes(
             Err(error) => match &*error.error {
                 ParseError::LexingHalt(halt) => {
                     assert_eq!(halt.token, "abc", "{program}: {error}");
-                    assert!(error.to_string().contains(halt_entry), "{program}: {error}");
+                    let message = error.to_string();
+                    assert!(message.contains(halt_entry), "{program}: {error}");
+                    // A row the frontend refuses at is named in the halt, decided rest, as
+                    // the frontend's choice.
+                    if let Some(row) = FRONTEND_ROWS.iter().find(|row| {
+                        row.entry == halt_entry
+                            && frontend_disposition(row.name) == Disposition::Refuses
+                    }) {
+                        assert!(
+                            message.contains(&format!("{} ({halt_entry}, decided rest", row.name))
+                                && message.contains(
+                                    "the frontend's choice there is to refuse, as kompile \
+                                     refuses the row's text"
+                                ),
+                            "{program}: {error}"
+                        );
+                    }
                     Outcome::Halt(halt_entry)
                 }
                 ParseError::NoParse { .. } => {
@@ -339,7 +355,7 @@ fn a_literal_at_two_precedences_parses_where_every_reading_parses_alike() {
         LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
         LITERAL_OWN_PREC_BELOW_REGEX,
     ] {
-        assert_eq!(frontend_disposition(row), Disposition::Weaker, "{row}");
+        assert_eq!(frontend_disposition(row), Disposition::Refuses, "{row}");
     }
 }
 

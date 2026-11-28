@@ -415,13 +415,26 @@ fn names_overload_row(reason: &IndeterminateReason) -> bool {
 }
 
 /// Whether `leaves` is the one leaf `term`, an `Indeterminate` halt naming
-/// overload-uncovered-arguments, with no reading recorded.
+/// overload-uncovered-arguments, with no reading recorded, as a strict run's leaf is
+/// ([`open_at_overload_row_reading`] for a default run's).
 fn open_at_overload_row(leaves: &[ExecutionLeaf], term: &k_rust_backend::term::Term) -> bool {
+    open_at_overload_row_reading(leaves, term, &[])
+}
+
+/// [`open_at_overload_row`] with `readings` recorded, as a default run's leaf over a definition
+/// of the overload family is: its constructors overload constructors, so its load records
+/// overload-covered-arguments#overload-equal ([`COVERED_OVERLOAD_EQUAL`]), which every default
+/// run over it lists, open leaves included, beside what its own steps took.
+fn open_at_overload_row_reading(
+    leaves: &[ExecutionLeaf],
+    term: &k_rust_backend::term::Term,
+    readings: &[ParameterReading],
+) -> bool {
     matches!(
         leaves,
         [leaf] if leaf.pattern.term == *term
             && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason) if names_overload_row(reason))
-            && leaf.readings().is_empty()
+            && leaf.readings() == readings
     )
 }
 
@@ -432,7 +445,10 @@ fn open_at_overload_row(leaves: &[ExecutionLeaf], term: &k_rust_backend::term::T
 /// arguments `(c(), one())`, which no more specific production covers: overload-equal's
 /// distinctness. With `m(Int, Int)` the family is closed under meets, so a default run takes
 /// overload-equal and refutes the rule: `r(c(), one())` is stuck, recording the reading; a strict
-/// run stops at the point, taking none. Without it the policy picks overload-equal-covered-only,
+/// run stops at the point, taking none. (Every default run over the family also lists
+/// overload-covered-arguments#overload-equal, which its load records, its constructors
+/// overloading constructors: `BackendDefinition::load_readings`.) Without it the policy picks
+/// overload-equal-covered-only,
 /// which states nothing there: the rule's match neither refutes nor matches and names the point
 /// in both modes, taking no reading. (The run itself is not asserted there: `l` and `r` are then
 /// free constructors, which readers of constructor freeness outside the matcher and the unifier
@@ -443,9 +459,15 @@ fn open_at_overload_row(leaves: &[ExecutionLeaf], term: &k_rust_backend::term::T
 /// `q(inj(one()), inj(one())) = l(one(), inj(one()))`, and that of `q` over `r` at
 /// `(inj(one()), one())`, `q(inj(one()), inj(one())) = r(inj(one()), one())`. Each side's lift
 /// is at a tuple its own production covers, so `l(one(), inj(one())) = r(inj(one()), one())`
-/// holds in every model of the text, under both picks. `done()` holds no variable, so the
-/// successor does not depend on the binding being the only one. Both modes step to `done()`,
-/// recording nothing.
+/// holds under both picks. It holds only where those equations do, though: each equates an
+/// application of the constructor `q` with one of the constructor `l` or `r` at arguments they
+/// cover, which overload-covered-arguments' `distinct` denies (kk:t197-overload-ctor). `done()`
+/// holds no variable, so the successor does not depend on the binding being the only one. So a
+/// default run steps to `done()`, recording overload-covered-arguments#overload-equal and no
+/// reading of overload-uncovered-arguments. A strict run takes none and does not step: its
+/// match withholds the lift, and the unification it falls back on meets `l(X, E)` against
+/// `r(inj(one()), one())`, roots of the family without a meet, where it stops at the subject,
+/// open(overload-uncovered-arguments).
 #[test]
 fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     const UNCOVERED: &str = "go{}(r{}(c{}(), one{}()))";
@@ -454,29 +476,22 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     let subject = internal_term(&closed, UNCOVERED);
     let refuted = run(&closed, UNCOVERED, ReadingMode::Default);
     // `l`, `r` and `q` are rigid by `functional{}()` alone (kk:t397's `functional-axiom`): the
-    // refutation rests on their roots being values' roots as well as on overload-equal.
+    // refutation rests on their roots being values' roots as well as on overload-equal. The
+    // load's overload-covered-arguments#overload-equal is listed too.
     assert!(
         matches!(
             refuted.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
+                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
         ),
         "{refuted:#?}"
     );
-    // The strict run stops at the first point the refutation rests on, `functional-attribute-
-    // meaning`, taking no reading (moved from the overload row, which it no longer reaches).
+    // The strict run takes no reading and does not step. Its step rests on both points, so
+    // either is a valid stop; the run names the overload row's, at the subject. (A strict match
+    // scope alone, below, names `functional-attribute-meaning`.)
     let strict = run(&closed, UNCOVERED, ReadingMode::Strict);
-    assert!(
-        matches!(
-            strict.as_slice(),
-            [leaf] if leaf.pattern.term == subject
-                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-                    if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
-                && leaf.readings().is_empty()
-        ),
-        "{strict:#?}"
-    );
+    assert!(open_at_overload_row(&strict, &subject), "{strict:#?}");
 
     let open = overload_family_text(false);
     let subject = internal_term(&open, UNCOVERED);
@@ -508,29 +523,30 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
 
     let done = internal_term(&open, "done{}()");
     // The rule's root `l(X, E)` is read as a value's root against `r(...)` only because `l` is
-    // rigid, by `functional{}()` alone: the default run takes `functional-axiom` for it (moved
-    // from no reading), and the strict run stops there, taking none.
+    // rigid, by `functional{}()` alone: the default run takes `functional-axiom` for it, beside
+    // the load's overload-covered-arguments#overload-equal under which it lifts. The strict run
+    // takes neither: as above, its match withholds the lift and the unification it falls back on
+    // stops at the subject, open(overload-uncovered-arguments), taking none.
     let lifted = run(&open, MEET, ReadingMode::Default);
     assert!(
         matches!(
             lifted.as_slice(),
             [leaf] if leaf.pattern.term == done
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [FUNCTIONAL_AXIOM]
+                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL]
         ),
         "Default: {lifted:#?}"
     );
-    let lifted = run(&open, MEET, ReadingMode::Strict);
-    assert!(
-        matches!(
-            lifted.as_slice(),
-            [leaf] if matches!(&leaf.halt_reason, HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-                    if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
-                && leaf.readings().is_empty()
-        ),
-        "Strict: {lifted:#?}"
-    );
+    let subject = internal_term(&open, MEET);
+    let strict = run(&open, MEET, ReadingMode::Strict);
+    assert!(open_at_overload_row(&strict, &subject), "Strict: {strict:#?}");
 }
+
+/// The reading `overload-covered-arguments#overload-equal`.
+const COVERED_OVERLOAD_EQUAL: ParameterReading = ParameterReading {
+    parameter: "overload-covered-arguments",
+    reading: "overload-equal",
+};
 
 /// The matcher's `Clash::OverloadFamily` refutation follows the same split: the left side
 /// `q(X, Y)` of an equation, an equation head read in `Evaluate` mode with no evidence of a
@@ -595,12 +611,19 @@ fn an_overload_family_refutation_follows_the_family_closure() {
 /// `hold(k(r(c(), one())))` at most by one instance: equal applications of `k` need not have
 /// equal arguments, so a clash of `l(X, E)` against `r(c(), one())` under that instance refutes
 /// nothing, and the attempt's answer is the same whether `l` and `r` are separated there or not.
-/// So in both families and both modes no leaf records overload-equal or names the point.
+/// So in both families and both modes the rule's match takes no reading and names no point, and
+/// in the family without `m`, where `l` and `r` are constructors no equation rewrites, no leaf of
+/// the run records overload-equal or names the point either. In the closed family the run does
+/// take the reading, elsewhere: simplifying the subject's `r(c(), one())` tries `r`'s overload
+/// equation over `m`, `r(inj(X), Y) = m(X, Y)`, which does not apply there only by `r`'s
+/// distinctness at the uncovered arguments `(c(), one())` (site (i)). A default run records
+/// overload-equal for that, beside overload-covered-arguments#overload-equal, which its load
+/// records; a strict one stops there, at the subject.
 /// Contrast: in the same text the rule `go(l(X, E)) => done()` at `go(r(c(), one()))`, where
 /// the clash refutes the rule, still takes the reading in the closed family
 /// ([`a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`]).
 #[test]
-fn an_overload_separation_under_an_instance_of_a_non_free_head_takes_no_reading() {
+fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simplifier_does() {
     const WRAPPED: &str = r#"
   symbol hold{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
   symbol k{}(SortExp{}) : SortExp{} [functional{}(), injective{}()]
@@ -609,32 +632,102 @@ fn an_overload_separation_under_an_instance_of_a_non_free_head_takes_no_reading(
       \and{SortExp{}}(done{}(), \top{SortExp{}}())
   ) [label{}("held")]
 "#;
+    const HELD: &str = "hold{}(k{}(r{}(c{}(), one{}())))";
     for meet in [true, false] {
         let definition = overload_family_text_with(meet, WRAPPED);
+        let pattern = internal_term(&definition, "hold{}(k{}(l{}(X:SortInt{}, E:SortExp{})))");
+        let subject = internal_term(&definition, HELD);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            let leaves = run(&definition, "hold{}(k{}(r{}(c{}(), one{}())))", mode);
-            assert!(!leaves.is_empty(), "{meet} {mode:?}");
+            let scope = ReadingScope::enter(mode);
+            let result =
+                match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
             assert!(
-                leaves.iter().all(|leaf| !leaf.readings().contains(&OVERLOAD_EQUAL)
-                    && !matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason) if names_overload_row(reason))),
-                "{meet} {mode:?}: {leaves:#?}"
+                !matches!(result, MatchResult::Failed(_)),
+                "{meet} {mode:?}: {result:?}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), None),
+                "{meet} {mode:?}: {result:?}"
             );
         }
     }
+    let open = overload_family_text_with(false, WRAPPED);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = run(&open, HELD, mode);
+        assert!(!leaves.is_empty(), "{mode:?}");
+        assert!(
+            leaves.iter().all(|leaf| !leaf.readings().contains(&OVERLOAD_EQUAL)
+                && !matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason) if names_overload_row(reason))),
+            "{mode:?}: {leaves:#?}"
+        );
+    }
+    let closed = overload_family_text_with(true, WRAPPED);
+    let held = internal_term(&closed, HELD);
+    let leaves = run(&closed, HELD, ReadingMode::Default);
+    // The closed family's anywhere heads and `k` have their one value from `functional{}()`
+    // alone, so the run's steps also take kk:t397's `functional-axiom`.
+    assert!(
+        !leaves.is_empty()
+            && leaves
+                .iter()
+                .all(|leaf| leaf.readings()
+                    == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]),
+        "{leaves:#?}"
+    );
+    let strict = run(&closed, HELD, ReadingMode::Strict);
+    assert!(open_at_overload_row(&strict, &held), "{strict:#?}");
     let closed = overload_family_text_with(true, WRAPPED);
     let subject = internal_term(&closed, "go{}(r{}(c{}(), one{}()))");
     let refuted = run(&closed, "go{}(r{}(c{}(), one{}()))", ReadingMode::Default);
     // As in `a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`: the refutation
-    // rests on `functional-axiom` too.
+    // rests on `functional-axiom` too, and the load's reading is listed.
     assert!(
         matches!(
             refuted.as_slice(),
             [leaf] if leaf.pattern.term == subject
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [FUNCTIONAL_AXIOM, OVERLOAD_EQUAL]
+                && leaf.readings() == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
         ),
         "{refuted:#?}"
     );
+}
+
+/// The matcher's decomposition of two applications of one production of the family, site (i):
+/// that `l(X, c())` is not `l(one(), done())` is `l`'s injectivity at uncovered arguments
+/// (kk:t407-overload-uncovered). In the family without `m` the policy picks
+/// overload-equal-covered-only, which does not give it, so the free pair `p(l(X, c()), c())`
+/// against `p(l(one(), done()), c())` is left undecided and names the point in both modes.
+/// Against `p(l(one(), done()), done())`, though, the clash of `c()` and `done()` refutes the
+/// pair in every reading: the match fails in both modes, taking no reading and naming no point.
+#[test]
+fn an_overloaded_decomposition_asks_the_family_only_where_the_refutation_rests_on_it() {
+    let definition = overload_family_text_with(
+        false,
+        "  symbol p{}(SortExp{}, SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]\n",
+    );
+    let pattern = internal_term(&definition, "p{}(l{}(X:SortInt{}, c{}()), c{}())");
+    let attempt = |subject: &str, mode: ReadingMode| {
+        let subject = internal_term(&definition, subject);
+        let scope = ReadingScope::enter(mode);
+        let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
+        (result, scope.readings(), scope.opened())
+    };
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let (result, readings, opened) = attempt("p{}(l{}(one{}(), done{}()), c{}())", mode);
+        assert!(
+            matches!(result, MatchResult::Indeterminate { .. }),
+            "{mode:?}: {result:?}"
+        );
+        assert_eq!(
+            (readings, opened),
+            (Vec::new(), Some(OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS)),
+            "{mode:?}"
+        );
+        let (result, readings, opened) = attempt("p{}(l{}(one{}(), done{}()), done{}())", mode);
+        assert!(matches!(result, MatchResult::Failed(_)), "{mode:?}: {result:?}");
+        assert_eq!((readings, opened), (Vec::new(), None), "{mode:?}");
+    }
 }
 
 /// The run at an uncovered tuple of KCore's family without `m`, the family that is not closed
@@ -655,19 +748,232 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     let subject = internal_term(&open, UNCOVERED);
     // `l` and `r` are rigid by `functional{}()` alone: the default run takes kk:t397's
     // `functional-axiom` to read their roots as values' roots, which is what leaves the clash to
-    // the overload row, so the open leaf records it (moved from no reading).
+    // the overload row, so the open leaf records it, beside the load's
+    // overload-covered-arguments#overload-equal.
     let leaves = run(&open, UNCOVERED, ReadingMode::Default);
     assert!(
-        matches!(
-            leaves.as_slice(),
-            [leaf] if leaf.pattern.term == subject
-                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason) if names_overload_row(reason))
-                && leaf.readings() == [FUNCTIONAL_AXIOM]
+        open_at_overload_row_reading(
+            &leaves,
+            &subject,
+            &[FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL]
         ),
         "Default: {leaves:#?}"
     );
     let leaves = run(&open, UNCOVERED, ReadingMode::Strict);
     assert!(open_at_overload_row(&leaves, &subject), "Strict: {leaves:#?}");
+}
+
+/// kk:t332-ovl-fun-lhs-int's shape: the constructor `dblExp(Exp)` overloading the function
+/// `dblInt(Int)` (the overload axiom `dblExp(inj(K0)) = inj(dblInt(K0))`, `dblInt(one) = two`,
+/// `dblInt(two) = four`), the rule `run(dblExp(V)) => done0()` beside `run(X) => done1()`
+/// [owise].
+fn overloading_constructor_text() -> BackendDefinition {
+    overloading_constructor_text_with("")
+}
+
+/// [`overloading_constructor_text`] with the sentences `extra` added.
+fn overloading_constructor_text_with(extra: &str) -> BackendDefinition {
+    let mut sentences = String::from(
+        r#"
+  sort SortInt{} []
+  sort SortExp{} []
+  sort SortPgm{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol two{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol three{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol four{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol dblExp{}(SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+  symbol dblInt{}(SortInt{}) : SortInt{} [function{}()]
+  symbol run{}(SortExp{}) : SortPgm{} [constructor{}(), functional{}(), injective{}()]
+  symbol done0{}() : SortPgm{} [constructor{}(), functional{}()]
+  symbol done1{}() : SortPgm{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{},
+      \equals{SortExp{}, R}(Val:SortExp{}, inj{SortInt{}, SortExp{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \equals{SortExp{}, R}(
+      dblExp{}(inj{SortInt{}, SortExp{}}(K0:SortInt{})),
+      inj{SortInt{}, SortExp{}}(dblInt{}(K0:SortInt{}))
+  ) [symbol-overload{}(dblExp{}(), dblInt{}())]
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X:SortInt{}, one{}()), \top{R}())),
+      \equals{SortInt{}, R}(dblInt{}(X:SortInt{}), \and{SortInt{}}(two{}(), \top{SortInt{}}()))
+  ) []
+  axiom{R} \implies{R}(
+      \and{R}(\top{R}(), \and{R}(\in{SortInt{}, R}(X:SortInt{}, two{}()), \top{R}())),
+      \equals{SortInt{}, R}(dblInt{}(X:SortInt{}), \and{SortInt{}}(four{}(), \top{SortInt{}}()))
+  ) []
+  axiom{} \rewrites{SortPgm{}}(
+      \and{SortPgm{}}(run{}(dblExp{}(V:SortExp{})), \top{SortPgm{}}()),
+      \and{SortPgm{}}(done0{}(), \top{SortPgm{}}())
+  ) [label{}("dbl")]
+  axiom{} \rewrites{SortPgm{}}(
+      \and{SortPgm{}}(run{}(X:SortExp{}), \top{SortPgm{}}()),
+      \and{SortPgm{}}(done1{}(), \top{SortPgm{}}())
+  ) [label{}("other"), owise{}()]
+"#,
+    );
+    sentences.push_str(extra);
+    load(&sentences)
+}
+
+/// overloading-constructor-in-left-side (kk:t332-ovl-fun-lhs-int, default `rest`): whether
+/// `run(dblExp(V))` matches `run(inj(n))` turns on whether some element of Exp is taken by
+/// `dblExp` to `inj(n)`. At an even `n` the text states it (`V = inj(n / 2)`), at an odd one it
+/// does not; no step krust computes inverts `dblInt`, so krust refutes the left side at neither,
+/// and the run gives neither `done0()` nor `done1()`. `dblExp` here has its one value from
+/// `functional{}()` alone (no written one-value sentence), and reading its application as a
+/// value's root takes kk:t397's `functional-axiom`: a default run takes it and then stops at
+/// the point, open(overloading-constructor-in-left-side); a strict run stops first at
+/// `functional-attribute-meaning`. Neither takes a reading of the overload rows.
+#[test]
+fn an_overloading_constructor_in_a_left_side_gives_no_value() {
+    let definition = overloading_constructor_text();
+    for subject in [
+        "run{}(inj{SortInt{}, SortExp{}}(four{}()))",
+        "run{}(inj{SortInt{}, SortExp{}}(three{}()))",
+    ] {
+        let term = internal_term(&definition, subject);
+        for (mode, taken, stop) in [
+            (
+                ReadingMode::Default,
+                vec![FUNCTIONAL_AXIOM],
+                OpenPoint::OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE,
+            ),
+            (
+                ReadingMode::Strict,
+                Vec::new(),
+                OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING,
+            ),
+        ] {
+            let leaves = run(&definition, subject, mode);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == term
+                        && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
+                            IndeterminateReason::OpenPoint { point, .. })
+                            if *point == stop)
+                        && leaf.readings() == taken
+                ),
+                "{subject} {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// constructor-overloading-function (kk:t330-ovl-fun-ctor, default `overload-equal`): in
+/// [`overloading_constructor_text`] with a constructor `c()` of Exp, that the subject's
+/// `dblExp(c())` is not the pattern's `c()` is the constructor's distinctness at an argument
+/// `dblInt` does not cover, which `overload-equal` states and `distinct` states too, but only
+/// `overload-equal` is the decided reading: a default-mode match refutes the pair and records
+/// it, beside kk:t397's `functional-axiom`, by which `dblExp`'s application (one value from
+/// `functional{}()` alone) is read as a value's root; a strict one stops at the first of these
+/// points, `functional-attribute-meaning`; outside every scope the pair is left undecided.
+#[test]
+fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
+    let definition = overloading_constructor_text_with(
+        "  symbol c{}() : SortExp{} [constructor{}(), functional{}()]\n",
+    );
+    let pattern = internal_term(&definition, "c{}()");
+    let subject = internal_term(&definition, "dblExp{}(c{}())");
+    let point = OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION;
+    let attempt = |mode: Option<ReadingMode>| {
+        let scope = mode.map(ReadingScope::enter);
+        let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
+        (result, scope.map(|scope| (scope.readings(), scope.opened())))
+    };
+    let (result, recorded) = attempt(Some(ReadingMode::Default));
+    assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
+    assert_eq!(
+        recorded,
+        Some((
+            vec![
+                ParameterReading {
+                    parameter: point.parameter,
+                    reading: "overload-equal"
+                },
+                FUNCTIONAL_AXIOM
+            ],
+            None
+        ))
+    );
+    let (result, recorded) = attempt(Some(ReadingMode::Strict));
+    assert!(matches!(result, MatchResult::Indeterminate { .. }), "{result:?}");
+    assert_eq!(
+        recorded,
+        Some((Vec::new(), Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)))
+    );
+    let (result, recorded) = attempt(None);
+    assert!(matches!(result, MatchResult::Indeterminate { .. }), "{result:?}");
+    assert_eq!(recorded, None);
+}
+
+/// kk:t197-overload-ctor's shape: `sumEE(Exp, Exp)` overloading the constructor
+/// `sumEI(Exp, Int)`, and the rule `go(sumEE(X, Y)) => done()`.
+fn covered_overload_text() -> BackendDefinition {
+    load(
+        r#"
+  sort SortInt{} []
+  sort SortExp{} []
+  symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
+  symbol one{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol c{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol done{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol go{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol sumEE{}(SortExp{}, SortExp{}) : SortExp{} [anywhere{}(), functional{}(), injective{}()]
+  symbol sumEI{}(SortExp{}, SortInt{}) : SortExp{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortExp{},
+      \equals{SortExp{}, R}(Val:SortExp{}, inj{SortInt{}, SortExp{}}(From:SortInt{})))
+      [subsort{SortInt{}, SortExp{}}()]
+  axiom{R} \equals{SortExp{}, R}(
+      sumEE{}(X:SortExp{}, inj{SortInt{}, SortExp{}}(Y:SortInt{})),
+      sumEI{}(X:SortExp{}, Y:SortInt{})
+  ) [symbol-overload{}(sumEE{}(), sumEI{}())]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(go{}(sumEE{}(X:SortExp{}, Y:SortExp{})), \top{SortExp{}}()),
+      \and{SortExp{}}(done{}(), \top{SortExp{}}())
+  ) [label{}("sum")]
+"#,
+    )
+}
+
+/// overload-covered-arguments (kk:t197-overload-ctor, default `overload-equal`): the rule
+/// `go(sumEE(X, Y)) => done()` at `go(sumEI(c(), one()))` applies only by the overload equation
+/// `sumEE(c(), inj(one())) = sumEI(c(), one())`, which `distinct` drops. A default run lifts
+/// the subject, steps to `done()` and records `overload-equal`; a strict run stops at the point
+/// at the subject, taking no reading.
+#[test]
+fn a_lift_through_a_covered_overload_records_overload_equal() {
+    const SUBJECT: &str = "go{}(sumEI{}(c{}(), one{}()))";
+    let definition = covered_overload_text();
+    let done = internal_term(&definition, "done{}()");
+    let subject = internal_term(&definition, SUBJECT);
+    let leaves = run(&definition, SUBJECT, ReadingMode::Default);
+    eprintln!("{leaves:#?}");
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == done
+                && leaf.readings().contains(&ParameterReading {
+                    parameter: "overload-covered-arguments",
+                    reading: "overload-equal",
+                })
+        ),
+        "{leaves:#?}"
+    );
+    let strict = run(&definition, SUBJECT, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == subject
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(
+                    IndeterminateReason::OpenPoint { point, .. })
+                    if *point == OpenPoint::OVERLOAD_COVERED_ARGUMENTS)
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
 }
 
 /// A `Set` cell collection `<xs>` of `<x>` instances (`x()` and `y()`), with the written subsort

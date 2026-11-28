@@ -100,7 +100,8 @@ use crate::{
         TermKind, Variable,
         head::{
             Fixed, FixedRoot, Head, HeadClash, NormalEvidence, NormalForms, Open, PatternReading,
-            RecordedPatterns, ReleasedRoots, RigidCycle, RootComparison, Shape, classify_pattern,
+            ReadingPair, RecordedPatterns, ReleasedRoots, RigidCycle, RootComparison, Shape,
+            classify_pattern,
             classify_value, compare_roots, rigid_occurrence,
         },
     },
@@ -282,6 +283,11 @@ pub enum UndecidedReason {
     /// (a)), or it binds a variable twice to one term holding such a literal (at most one
     /// element), and the scope stopped there or withholds the point (`crate::hookless`).
     HooklessLiteral,
+    /// The match fails only at two Float values whose separation rests on the reading of this
+    /// point (`head::ReadingPair`: two zero tokens of one format, or an above-range side), and
+    /// the work took none: the scope stopped there or withholds the point, or no reading
+    /// separates the pair.
+    ReadingPair(crate::open_point::OpenPoint),
     /// The match needs a fact of a symbol that no sentence of the definition states: the named
     /// silence [`Silence::UNSTATED_SYMBOL_FACT`] ([`MissingFact::silence`]). The theory decides
     /// neither the fact nor its negation, so the match is neither established nor refuted.
@@ -1598,11 +1604,31 @@ struct Matcher<'a> {
     /// Algebraic function decomposition gives a sufficient instance only. Its bindings must
     /// not justify refutation elsewhere in this problem or escape an unresolved match.
     tentative_arguments: bool,
+    /// The rows of the overload equations the lifts of this match compared through
+    /// ([`Matcher::resolve_overloads`]): a success rests on their reading `overload-equal`, taken
+    /// when the match concludes ([`Matcher::conclude`]); a refutation holds under `distinct` too.
+    overload_lifts: Vec<crate::open_point::OpenPoint>,
+    /// Whether this match decomposed two applications of one production of a ruled overload
+    /// family, and if so whether every such family is closed under meets: a refutation, and the
+    /// bindings being the only ones, rest on its injectivity at uncovered arguments
+    /// (kk:t407-overload-uncovered), asked when the match concludes ([`Matcher::conclude`]),
+    /// and for a refutation only where it does not hold without them
+    /// ([`Matcher::refuted_without_overload_readings`]).
+    overloaded_decomposition: Option<bool>,
+    /// Whether such a pair is left undecided rather than decomposed: set on the matcher
+    /// [`Matcher::refuted_without_overload_readings`] runs, which asks whether a refutation
+    /// holds without that injectivity.
+    defers_overloaded_decomposition: bool,
     /// The first pair the matcher refuted only at hookless literals of different texts, which
     /// refutes the problem under kk:t440-hookless-token-dv's sentence (a) alone. Matching goes on
     /// past it, as a refutation of another pair refutes the problem in every reading
     /// ([`crate::hookless`]).
     hookless_clash: Option<FailReason>,
+    /// The first pair the matcher refuted only at two Float values whose separation rests on a
+    /// reading (`head::ReadingPair`: the two zero tokens of a format, or an above-range side),
+    /// with its route; one a reading may separate is kept over one none does. Matching goes on
+    /// past it, as past `hookless_clash`.
+    float_clash: Option<(FailReason, ReadingPair)>,
     /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
     /// name one element only where the literal denotes at most one.
     hookless_shared: bool,
@@ -1752,8 +1778,12 @@ impl<'a> Matcher<'a> {
             indeterminate: Vec::new(),
             undecided: None,
             hookless_clash: None,
+            float_clash: None,
             hookless_shared: false,
             tentative_arguments: false,
+            overload_lifts: Vec::new(),
+            overloaded_decomposition: None,
+            defers_overloaded_decomposition: false,
             instance_arm: false,
             instance_candidate: false,
             instance_head: None,
@@ -1819,6 +1849,33 @@ impl<'a> Matcher<'a> {
         result: Result<(), FailReason>,
         original: impl FnOnce() -> Vec<(Term, Term)>,
     ) -> (MatchResult, Bindings) {
+        // A decomposition of an overloaded production read its injectivity at uncovered
+        // arguments (kk:t407-overload-uncovered): where the family's reading does not give it, a
+        // refutation refutes nothing and the bindings only suffice, as past a tentative
+        // decomposition.
+        // A success is not asked: its bindings are given as sufficient only, which holds in
+        // every reading. Nor is a refutation that holds with no such pair decomposed and no
+        // overload reading taken, which is one in every reading.
+        if let Some(meet_closed) = self.overloaded_decomposition
+            && !self.tentative_arguments
+        {
+            if let Err(reason) = result {
+                let pairs = original();
+                if !self.refuted_without_overload_readings(pairs.clone())
+                    && !crate::open_point::separates_overload_family(meet_closed)
+                {
+                    return (
+                        MatchResult::Indeterminate {
+                            substitution: Substitution::new(),
+                            remainder: pairs,
+                        },
+                        Bindings::Forced,
+                    );
+                }
+                return (MatchResult::Failed(reason), Bindings::Forced);
+            }
+            self.tentative_arguments = true;
+        }
         let tentative = || {
             (
                 MatchResult::Indeterminate {
@@ -1849,6 +1906,20 @@ impl<'a> Matcher<'a> {
                 ),
             };
         }
+        // The same of a refutation only at Float values whose separation rests on a reading
+        // ([`ReadingPair::separates`]).
+        if let Some((reason, pair)) = self.float_clash.take() {
+            if self.tentative_arguments {
+                return tentative();
+            }
+            return match pair.separates() {
+                Some(_) => (MatchResult::Failed(reason), Bindings::Forced),
+                None => (
+                    MatchResult::Undecided(UndecidedReason::ReadingPair(pair.point())),
+                    Bindings::Forced,
+                ),
+            };
+        }
         if self.hookless_shared && self.undecided.is_none() && crate::hookless::decides().is_none()
         {
             return (
@@ -1860,6 +1931,12 @@ impl<'a> Matcher<'a> {
             return (MatchResult::Undecided(reason), Bindings::Forced);
         }
         if self.tentative_arguments && !self.indeterminate.is_empty() {
+            return tentative();
+        }
+        // A success compared lifted terms through overload equations at covered arguments,
+        // which `distinct` denies of a constructor production (kk:t197-overload-ctor,
+        // kk:t330-ovl-fun-ctor): it stands only where their reading `overload-equal` is taken.
+        if self.indeterminate.is_empty() && !self.takes_overload_equations(&self.overload_lifts) {
             return tentative();
         }
         if self.indeterminate.is_empty() {
@@ -1978,14 +2055,17 @@ impl<'a> Matcher<'a> {
             self.enqueue(pattern, right.clone());
             return Ok(());
         }
-        if let Some((lifted_pattern, lifted_subject)) = self.resolve_overloads(&pattern, &subject) {
+        if let Some((lifted_pattern, lifted_subject, covered)) =
+            self.resolve_overloads(&pattern, &subject)
+        {
             // The lift is the overload equations' own statement, so a match of the lifted pair is
-            // one in every reading. Its refutation separates two productions of the family at the
-            // arguments the subject reduces to, which the more specific side does not cover
-            // (kk:t407-overload-uncovered): it is made only where the family's reading separates
-            // them, and the pair is left undecided elsewhere. Past a tentative decomposition a
-            // refutation refutes nothing ([`Matcher::tentative_arguments`]), so no answer rests
-            // on the separation and the reading is not consulted.
+            // one in every reading of kk:t407-overload-uncovered. Its refutation separates two
+            // productions of the family at the arguments the subject reduces to, which the more
+            // specific side does not cover (kk:t407-overload-uncovered): it is made only where
+            // the family's reading separates them, and the pair is left undecided elsewhere. Past
+            // a tentative decomposition a refutation refutes nothing
+            // ([`Matcher::tentative_arguments`]), so no answer rests on the separation and the
+            // reading is not consulted.
             if let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
                 && let Some(reason) = self.refutes_lifted(&lifted_pattern, &lifted_subject)
             {
@@ -1997,6 +2077,11 @@ impl<'a> Matcher<'a> {
                     self.defer(pattern, subject)
                 };
             }
+            // Comparing the lifted pair equates each lifted side with its own term through the
+            // overload equation at covered arguments, which `distinct` denies of a constructor
+            // production (kk:t197-overload-ctor, kk:t330-ovl-fun-ctor): a success rests on
+            // those rows' reading `overload-equal`, taken when the match concludes.
+            self.overload_lifts.extend(covered);
             self.enqueue(lifted_pattern, lifted_subject);
             return Ok(());
         }
@@ -2052,16 +2137,20 @@ impl<'a> Matcher<'a> {
                 },
             ) => {
                 if pattern_value != subject_value {
-                    // Hookless literals of different texts are apart only under sentence (a)
-                    // of kk:t440-hookless-token-dv, unless their sorts already are.
-                    if (pattern.holds_hookless_literal() || subject.holds_hookless_literal())
-                        && sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
-                    {
-                        self.hookless_clash
-                            .get_or_insert(FailReason::DifferentValues(pattern, subject));
-                        Ok(())
-                    } else {
-                        Err(FailReason::DifferentValues(pattern, subject))
+                    // Values whose separation rests on a reading (`head::ReadingPair`) are
+                    // apart only under it, unless their sorts already are: hookless literals
+                    // of different texts under sentence (a) of kk:t440-hookless-token-dv, the
+                    // two zero tokens of a Float format under `written-sign`, and a pair with
+                    // an above-range Float side under none.
+                    let route = ReadingPair::of_domain_values(&pattern, &subject).filter(|_| {
+                        sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
+                    });
+                    match route {
+                        Some(pair) => {
+                            self.reading_clash(FailReason::DifferentValues(pattern, subject), pair);
+                            Ok(())
+                        }
+                        None => Err(FailReason::DifferentValues(pattern, subject)),
                     }
                 } else {
                     match sort_relation(pattern_sort, subject_sort) {
@@ -2142,6 +2231,22 @@ impl<'a> Matcher<'a> {
                     SortRelation::Open => {
                         return self.undecided(UndecidedReason::OpenSorts(pattern, subject));
                     }
+                }
+                // Two applications of one production of a ruled overload family share an element
+                // only at equal arguments by its injectivity at uncovered arguments
+                // (kk:t407-overload-uncovered). Where the family's reading does not give it, the
+                // arguments' match is a sufficient instance only: it binds what suffices, and a
+                // refutation of the arguments refutes nothing. The reading is asked when the
+                // match concludes ([`Matcher::conclude`]), so a nested refutation of a lift
+                // ([`Matcher::refutes_lifted`]) asks nothing of its own.
+                if pattern != subject
+                    && let Some(meet_closed) = ruled_overload_family(&[&pattern, &subject])
+                {
+                    if self.defers_overloaded_decomposition {
+                        return self.defer(pattern, subject);
+                    }
+                    self.overloaded_decomposition =
+                        Some(self.overloaded_decomposition.unwrap_or(true) && meet_closed);
                 }
                 self.match_subterms(
                     pattern_arguments,
@@ -2640,6 +2745,17 @@ impl<'a> Matcher<'a> {
                     .any(|(name, _)| definition.overloads().is_overloading(candidate, name))
             })
         {
+            // The lowered term is `term` through the overload equation of `symbol` over the
+            // least production, at arguments it covers: a reading of the rows
+            // `covered_overload_point` names (kk:t197-overload-ctor, kk:t330-ovl-fun-ctor).
+            let covered = minimal
+                .iter()
+                .filter_map(|(name, _)| definition.symbols().get(name))
+                .filter_map(|lesser| crate::open_point::covered_overload_point(symbol, lesser))
+                .collect::<Vec<_>>();
+            if !self.takes_overload_equations(&covered) {
+                return OverloadLowering::Indeterminate;
+            }
             return OverloadLowering::Lowered(first.clone());
         }
         if minimal.is_empty() && indeterminate.is_empty() {
@@ -2652,15 +2768,50 @@ impl<'a> Matcher<'a> {
     /// No production of the overload family represents `term` in the requested sort. That
     /// refutes only when `term` is concrete and its root is the root of every value it denotes:
     /// an equation may rewrite an equation-head application that is not a normal form on every
-    /// instance to one that lowers, and a macro or alias application denotes its expansion.
+    /// instance to one that lowers, and a macro or alias application denotes its expansion. For
+    /// an application of an overloaded production it is also a separation by its root, made only
+    /// where the family's reading gives it ([`Matcher::separates_overloaded_subject`]).
     fn no_lowering(&mut self, term: &Term) -> OverloadLowering {
         if !term.concrete_after_normalization() {
             return OverloadLowering::Indeterminate;
         }
         match classify_value(term, &mut self.normal_forms) {
-            Head::Fixed(_) => OverloadLowering::Impossible,
-            Head::Open(_) | Head::Residual => OverloadLowering::Indeterminate,
+            Head::Fixed(_) if self.separates_overloaded_subject(term) => {
+                OverloadLowering::Impossible
+            }
+            Head::Fixed(_) | Head::Open(_) | Head::Residual => OverloadLowering::Indeterminate,
         }
+    }
+
+    /// Whether the subject's term `term` may be separated by its root from a term of another
+    /// root, as far as overloads go: at a production of a family kk:t407-overload-uncovered
+    /// rules, where the family's reading separates it
+    /// ([`crate::open_point::separates_overload_family`]); at a constructor production
+    /// overloading a function, where `constructor-overloading-function`'s `overload-equal`, its
+    /// constructor sentences at uncovered arguments, is taken
+    /// ([`Matcher::separates_overloading_constructor`]). Past a tentative decomposition no answer
+    /// rests on it and nothing is consulted.
+    fn separates_overloaded_subject(&self, term: &Term) -> bool {
+        match ruled_overload_family(&[term]) {
+            Some(_) if self.tentative_arguments => false,
+            Some(meet_closed) => crate::open_point::separates_overload_family(meet_closed),
+            None if !self.overloads_function(term) => true,
+            None if self.tentative_arguments => false,
+            None => self.takes_overload_equations(&[
+                crate::open_point::OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION,
+            ]),
+        }
+    }
+
+    /// [`crate::open_point::takes_overload_equations`] over this matcher's definition: outside
+    /// a run's own scope it answers by a reading the definition's load records
+    /// ([`crate::definition::BackendDefinition::load_readings`]).
+    fn takes_overload_equations(&self, points: &[crate::open_point::OpenPoint]) -> bool {
+        crate::open_point::takes_overload_equations(
+            points,
+            self.definition
+                .map_or(&[], |definition| definition.load_readings()),
+        )
     }
 
     /// Lift a pair of distinct heads of one overload family to their least common production.
@@ -2670,7 +2821,13 @@ impl<'a> Matcher<'a> {
     /// with head `common` is an instance of the lifted pattern exactly when the arguments match.
     /// A subject whose head is not fixed is not lifted, and its lifted form, which an overload
     /// equation rewrites by construction, is given its head ([`GivenHeads::overload_lift`]).
-    fn resolve_overloads(&mut self, pattern: &Term, subject: &Term) -> Option<(Term, Term)> {
+    /// Beside the lifted pair it gives the rows whose reading each lift is
+    /// ([`crate::open_point::covered_overload_point`]), one per side lifted.
+    fn resolve_overloads(
+        &mut self,
+        pattern: &Term,
+        subject: &Term,
+    ) -> Option<(Term, Term, Vec<crate::open_point::OpenPoint>)> {
         let definition = self.definition?;
         let pattern_symbol = overload_head(pattern)?;
         let subject_symbol = overload_head(subject)?;
@@ -2743,24 +2900,100 @@ impl<'a> Matcher<'a> {
         {
             return None;
         }
+        let covered = [&pattern_view.symbol, &subject_view.symbol]
+            .into_iter()
+            .filter(|lesser| lesser.name != common.name)
+            .filter_map(|lesser| crate::open_point::covered_overload_point(&common, lesser))
+            .collect();
         let pattern = pattern_view.lift(common.clone(), sort_arguments, self.sorts)?;
         let subject = subject_view.lift(common, sort_arguments, self.sorts)?;
         if let Some(lifted) = overload_application(&subject) {
             self.normal_forms.given.overload_lift(lifted.clone());
         }
-        Some((pattern, subject))
+        Some((pattern, subject, covered))
     }
 
     /// [`crate::open_point::separates_overloaded`] for a pair this matcher meets: past a
     /// tentative decomposition a refutation refutes nothing ([`Matcher::tentative_arguments`]),
     /// so no answer rests on separating an overloaded production there, and the reading is not
     /// consulted: the pair is left undecided, and nothing is recorded or stopped at.
+    ///
+    /// Outside the families kk:t407-overload-uncovered rules, the pair is `pattern` and
+    /// `subject` in that order ([`Matcher::separates_overloading_constructor`]).
     fn separates_overloaded_roots(&self, left: &Term, right: &Term) -> bool {
         match ruled_overload_family(&[left, right]) {
-            None => true,
+            None => self.separates_overloading_constructor(left, right),
             Some(_) if self.tentative_arguments => false,
             Some(meet_closed) => crate::open_point::separates_overload_family(meet_closed),
         }
+    }
+
+    /// Whether the root refutation of `pattern` against `subject` may separate an application
+    /// of a constructor production that overloads a function production (kk:t330-ovl-fun-ctor,
+    /// [`Matcher::overloads_function`]) from a term of another root. On the pattern's side it
+    /// never may: whether the left side's application is that term turns on elements of its
+    /// arguments' sorts the text leaves unconfined (kk:t332-ovl-fun-lhs-int, default `rest`),
+    /// so the pair is left undecided and the point named
+    /// ([`crate::open_point::separates_overloading_constructor_pattern`]). On the subject's
+    /// side alone, the subject is a term of the constructor, and separating it is its
+    /// constructor sentences at the arguments the function does not cover, the reading
+    /// `overload-equal` of `constructor-overloading-function`
+    /// ([`crate::open_point::takes_overload_equations`]). Past a tentative decomposition no
+    /// answer rests on the separation and nothing is consulted.
+    fn separates_overloading_constructor(&self, pattern: &Term, subject: &Term) -> bool {
+        let pattern_side = self.overloads_function(pattern);
+        if !pattern_side && !self.overloads_function(subject) {
+            return true;
+        }
+        if self.tentative_arguments {
+            return false;
+        }
+        if pattern_side {
+            crate::open_point::separates_overloading_constructor_pattern()
+        } else {
+            self.takes_overload_equations(&[
+                crate::open_point::OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION,
+            ])
+        }
+    }
+
+    /// Whether `term` is an application, directly or under one injection, of a constructor
+    /// production (one not declared `function{}()`) of an overload family that a function
+    /// production overloads.
+    fn overloads_function(&self, term: &Term) -> bool {
+        let (Some(definition), Some(symbol)) = (self.definition, overload_head(term)) else {
+            return false;
+        };
+        matches!(
+            symbol.attributes.overload_family,
+            Some(crate::definition::FamilyClosure::Unruled)
+        ) && !crate::open_point::declared_function(symbol)
+            && definition
+                .overloads()
+                .overloaded_by(&symbol.name)
+                .iter()
+                .filter_map(|lesser| definition.symbols().get(lesser))
+                .any(|lesser| crate::open_point::declared_function(lesser))
+    }
+
+    /// Whether the problem `pairs`, this matcher's own, is refuted with no pair of applications
+    /// of one overloaded production decomposed ([`Matcher::defers_overloaded_decomposition`]) and
+    /// in a scope that takes no reading: a refutation in every reading of the family, which
+    /// [`Matcher::conclude`] gives without asking the family's. It is run only where this
+    /// matcher decomposed such a pair and was refuted, with its mode and evidence.
+    fn refuted_without_overload_readings(&self, pairs: Vec<(Term, Term)>) -> bool {
+        let _withheld = crate::open_point::ReadingScope::withholding();
+        let mut nested = Matcher::new(self.mode, self.sorts, self.definition, pairs);
+        nested.normal_forms.settled = self.normal_forms.settled;
+        nested
+            .normal_forms
+            .given
+            .0
+            .clone_from(&self.normal_forms.given.0);
+        nested.unread_frames = self.unread_frames;
+        nested.instance_arm = self.instance_arm;
+        nested.defers_overloaded_decomposition = true;
+        nested.run().is_err() && !nested.tentative_arguments
     }
 
     /// The refutation of the lifted pair ([`Matcher::resolve_overloads`]) taken on its own, with
@@ -3075,9 +3308,10 @@ impl<'a> Matcher<'a> {
             && (subject.attributes().constructor_like
                 || found.others_constructor_like(subject_entries))
         {
-            if self.absent_only_by_hookless(key, subject_entries.iter().map(|(key, _)| key)) {
-                self.hookless_clash
-                    .get_or_insert(FailReason::KeyNotFound(key.clone()));
+            if let Some(pair) =
+                self.absent_only_by_reading(key, subject_entries.iter().map(|(key, _)| key))
+            {
+                self.reading_clash(FailReason::KeyNotFound(key.clone()), pair);
                 return Ok(());
             }
             return Err(FailReason::KeyNotFound(key.clone()));
@@ -3254,9 +3488,8 @@ impl<'a> Matcher<'a> {
             .find(|element| element.attributes().constructor_like)
         {
             if subject_rest.is_none() && found.others_constructor_like(subject_elements) {
-                if self.absent_only_by_hookless(element, subject_elements.iter()) {
-                    self.hookless_clash
-                        .get_or_insert(FailReason::KeyNotFound(element.clone()));
+                if let Some(pair) = self.absent_only_by_reading(element, subject_elements.iter()) {
+                    self.reading_clash(FailReason::KeyNotFound(element.clone()), pair);
                     return Ok(());
                 }
                 return Err(FailReason::KeyNotFound(element.clone()));
@@ -3542,20 +3775,43 @@ impl<'a> Matcher<'a> {
         Err(reason)
     }
 
-    /// Whether the constructor-like `key`, which none of the constructor-like `keys` is
-    /// syntactically, is apart from some of them only at hookless literals: its absence then
-    /// rests on sentence (a) of kk:t440-hookless-token-dv.
-    fn absent_only_by_hookless<'k>(
+    /// The route of the pair, if any, through which the constructor-like `key`, which none of
+    /// the constructor-like `keys` is syntactically, is apart from some of them only by a
+    /// reading (`head::ReadingPair`: hookless literals under sentence (a) of
+    /// kk:t440-hookless-token-dv, the two zero tokens of a Float format under `written-sign`):
+    /// its absence then rests on that reading. Of several, the one a search keeps
+    /// (`ReadingPair`'s order).
+    fn absent_only_by_reading<'k>(
         &self,
         key: &Term,
-        mut keys: impl Iterator<Item = &'k Term>,
-    ) -> bool {
-        key.holds_hookless_literal()
-            && keys.any(|other| {
-                other.holds_hookless_literal()
-                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), key, other)
-                        .is_none()
+        keys: impl Iterator<Item = &'k Term>,
+    ) -> Option<ReadingPair> {
+        if !key.holds_reading_pair_value() {
+            return None;
+        }
+        keys.filter(|other| other.holds_reading_pair_value())
+            .filter_map(|other| {
+                crate::definedness::terms_apart_reading_free_or_pair(Some(self.sorts), key, other)
+                    .err()
+                    .flatten()
             })
+            .min()
+    }
+
+    /// Keep `reason`, a refutation that holds only where the work takes the reading separating
+    /// `pair`, for the end of the match, which answers it after every other pair had its chance
+    /// to refute the problem in every reading.
+    fn reading_clash(&mut self, reason: FailReason, pair: ReadingPair) {
+        match pair {
+            ReadingPair::HooklessTexts => {
+                self.hookless_clash.get_or_insert(reason);
+            }
+            pair => {
+                if self.float_clash.as_ref().is_none_or(|(_, met)| pair < *met) {
+                    self.float_clash = Some((reason, pair));
+                }
+            }
+        }
     }
 
     fn bind(&mut self, variable: Variable, term: Term) -> Result<(), FailReason> {
@@ -3579,6 +3835,15 @@ impl<'a> Matcher<'a> {
                     self.hookless_clash
                         .get_or_insert(FailReason::VariableConflict(variable, old, term));
                     return Ok(());
+                }
+                // Two bindings that differ, where they differ in every reading, only at Float
+                // values whose separation rests on a reading: the predicate layer decides
+                // their equation through the pair-level route (`definedness::terms_apart`).
+                if (old.holds_reading_float() || term.holds_reading_float())
+                    && crate::definedness::terms_apart_reading_free(Some(self.sorts), &old, &term)
+                        .is_none()
+                {
+                    return self.defer(old, term);
                 }
                 return Err(FailReason::VariableConflict(variable, old, term));
             }
@@ -3655,7 +3920,7 @@ impl<'a> Matcher<'a> {
                 let Some(definition) = self.definition else {
                     return false;
                 };
-                definition
+                let through_lesser = definition
                     .overloads()
                     .overloaded_by(&symbol.name)
                     .iter()
@@ -3669,7 +3934,20 @@ impl<'a> Matcher<'a> {
                         };
                         &result == lower
                             || !matches!(self.sorts.check_subsort(&result, lower), Ok(false))
-                    })
+                    });
+                // Refuting an application of an overloaded production as an injection is its
+                // distinctness at the arguments no lesser production covers: at a family
+                // kk:t407-overload-uncovered rules, made only where the family's reading
+                // separates it, and never at a constructor overloading a function, whose side
+                // this test does not know (kk:t332-ovl-fun-lhs-int on a left side).
+                through_lesser
+                    || match ruled_overload_family(&[term]) {
+                        Some(_) if self.tentative_arguments => true,
+                        Some(meet_closed) => {
+                            !crate::open_point::separates_overload_family(meet_closed)
+                        }
+                        None => self.overloads_function(term),
+                    }
             }
             _ => false,
         }

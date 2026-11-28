@@ -34,15 +34,22 @@ implemented = [
   "BYTES.empty",
   "BYTES.encodeBytes",
   "BYTES.get",
+  "BYTES.getMInt",
   "BYTES.int2bytes",
   "BYTES.length",
+  "BYTES.lengthMInt",
   "BYTES.padLeft",
+  "BYTES.padLeftMInt",
   "BYTES.padRight",
+  "BYTES.padRightMInt",
   "BYTES.replaceAt",
+  "BYTES.replaceAtMInt",
   "BYTES.reverse",
   "BYTES.string2bytes",
   "BYTES.substr",
+  "BYTES.substrMInt",
   "BYTES.update",
+  "BYTES.updateMInt",
   "FLOAT.abs",
   "FLOAT.add",
   "FLOAT.ceil",
@@ -227,17 +234,10 @@ reason = "declared only in STRING-BUFFER-HOOKED, a [concrete] module that --back
 hooks = ["BUFFER.concat", "BUFFER.empty", "BUFFER.toString"]
 
 [[unsupported]]
-reason = "MInt-specialized and utility byte operations are not implemented"
+reason = "utility byte operations are not implemented"
 hooks = [
   "BYTES.bytes2hex",
-  "BYTES.getMInt",
-  "BYTES.lengthMInt",
   "BYTES.memset",
-  "BYTES.padLeftMInt",
-  "BYTES.padRightMInt",
-  "BYTES.replaceAtMInt",
-  "BYTES.substrMInt",
-  "BYTES.updateMInt",
 ]
 
 # FLOAT.root evaluates IEEE 754 rootn of every integer degree for binary32 and

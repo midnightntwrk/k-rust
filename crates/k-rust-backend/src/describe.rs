@@ -601,6 +601,11 @@ impl Display for UndecidedReason {
                 "the match rests on what a domain value of a sort with no hook denotes \
                  (hookless-token-literal), and no reading of it was taken",
             ),
+            Self::ReadingPair(point) => write!(
+                formatter,
+                "the match fails only at two Float values whose separation rests on {point}, \
+                 and no reading of it separating them was taken"
+            ),
             Self::UnstatedFact(fact) => write!(
                 formatter,
                 "the match needs {fact}, which no sentence states (the named silence {})",
