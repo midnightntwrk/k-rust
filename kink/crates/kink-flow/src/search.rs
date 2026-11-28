@@ -115,6 +115,33 @@
 //!   `executed` lists every program of O in corpus order, cached and live; the document carries
 //!   the per-program `matrix` ([`crate::report::matrix`]).
 //!
+//! A selection of programs (`run --full --program ID`, `--programs-from SUMMARY`;
+//! [`RunOptions::programs`]) asks some cells of the kill matrix, such as those `compare --explain`
+//! lacks, without the rest:
+//!
+//! - Every program's baseline runs, or is read from the result cache, as in any run, and every
+//!   comparable program stays a candidate: the floor `P_max` of the bound of polls, the stop sets
+//!   and every key are the full run's. Only O changes: it holds the selected candidates, in
+//!   corpus order, as a cell asked alone holds one ([`Search::within`]); a grammar mutation's
+//!   stated cases are the selected ones. A live call is the full call restricted to them, through
+//!   the same `--jobs` pools, so each test it executes has the request, the sides and the slots a
+//!   full call gives it (a program's outcome does not depend on which programs ran before it
+//!   wherever tier 1 is on, step 2), and each tier-1 record and mutant ends record it writes is
+//!   the one a full run writes for that cell, under the same key; no other is written.
+//! - A mutation some selected program kills is `killed`, its `killed_by` the selected killers. One
+//!   none of them kills is [`NOT_KILLED_ON_SELECTION`], never `survived` (a program left out may
+//!   kill it), in its own status and under each listed projection; its kill check is not run and
+//!   its expectation not checked. An O with no program, where the corpus has comparable ones, is
+//!   such a row ([`NO_SELECTED_PROGRAM`]). `timeout` and `unknown` keep their meaning, of the
+//!   selected cells.
+//! - The lock's killers are read (a row's `recorded_killer`, and its killer where that program
+//!   is selected and kills), but the lock's verdicts are of the whole corpus: it is neither
+//!   compared nor written (`lock.reason` `programs`), and `--locked` and `--verify` are refused
+//!   with a selection. krs adds `--lock` to a run of the corpus's own list, so `--lock` itself is
+//!   accepted.
+//! - The document names the selection ([`PROGRAMS_SELECTED`]), counts its
+//!   [`NOT_KILLED_ON_SELECTION`] rows, and its `matrix` holds the selected programs alone.
+//!
 //! A tier-1 record is the outcome of one executed test, and the schedule decides only whether a
 //! test is executed, never what an executed test's request, sides or slots are; wherever tier 1
 //! is on, a program's outcome does not depend on which programs ran before it in the call
@@ -416,6 +443,18 @@ pub const STATUSES: [&str; 9] = [
     INVALID_MUTATION,
 ];
 
+/// The status of a mutation that no selected program kills, where `run --full` runs its mutants
+/// on a selection of programs ([`RunOptions::programs`]): a program left out might kill it, so it
+/// is no survivor of the corpus (`survived` is never given under a selection), and nothing was
+/// asked of the corpus, so its kill check is not run (exit 0, `reference/checks.toml`) and its
+/// expectation is not checked. Not in [`STATUSES`]: a document without a selection counts no
+/// such row, and its `counts` stay as they are; a document with one counts it too.
+pub const NOT_KILLED_ON_SELECTION: &str = "not-killed-on-selection";
+
+/// The reason of a [`NOT_KILLED_ON_SELECTION`] row whose O holds no program: no selected program
+/// is comparable.
+pub const NO_SELECTED_PROGRAM: &str = "no-selected-comparable-program";
+
 /// The runner's mutant status as the run document names it.
 pub const fn status_name(status: MutantStatus) -> &'static str {
     match status {
@@ -465,6 +504,22 @@ pub struct RunOptions {
     /// `--memory-reserve GIB`, in KiB: the memory `--jobs` keeps free when admitting a job
     /// (`None`: a tenth of the host's total).
     pub memory_reserve_kib: Option<u64>,
+    /// `--program ID` (repeatable), with [`ScheduleMode::Full`] only: the mutants run on these
+    /// programs alone, joined with those of [`RunOptions::programs_from`] (module documentation,
+    /// "A selection of programs"). Empty with no `programs_from`: every comparable program.
+    pub programs: Vec<String>,
+    /// `--programs-from SUMMARY`, with [`ScheduleMode::Full`] only: a saved `compare --summary`
+    /// document whose unexplained and open differences name the programs selected
+    /// ([`crate::compare::summary::selected_programs`]).
+    pub programs_from: Option<PathBuf>,
+}
+
+impl RunOptions {
+    /// Whether the run selects programs ([`RunOptions::programs`], [`RunOptions::programs_from`]).
+    #[must_use]
+    pub fn selects_programs(&self) -> bool {
+        !self.programs.is_empty() || self.programs_from.is_some()
+    }
 }
 
 // `ScheduleMode` has no default of its own: a campaign schedule is not something kink-campaign's
@@ -481,6 +536,8 @@ impl Default for RunOptions {
             locked: false,
             jobs: None,
             memory_reserve_kib: None,
+            programs: Vec::new(),
+            programs_from: None,
         }
     }
 }
@@ -569,6 +626,15 @@ fn candidate<'r>(index: usize, id: &'r str, row: &'r ProgramRow) -> Option<Candi
         matches: sentences("sentences"),
         applies: sentences("applied_sentences"),
     })
+}
+
+/// `run --full`'s selection of programs ([`RunOptions::programs`], [`Search::selection`]).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct Selection {
+    /// The selected programs that are candidates, by candidate index.
+    candidates: BTreeSet<usize>,
+    /// Every selected program's id, in corpus order.
+    ids: Vec<String>,
 }
 
 /// A corpus error: no verdict for the mutation, and the run stops.
@@ -664,6 +730,11 @@ struct Search<'a, 's> {
     /// mutant's run alone judges. A grammar mutation's cases are then that program's alone
     /// ([`Search::grammar_cases`]); `None` for the search.
     within_case: Option<String>,
+    /// `run --full --program`'s selection ([`RunOptions::programs`]): the candidates O may hold,
+    /// and the ids of every selected program, a stated case's included; `None` for every other
+    /// search. Like [`Search::within`], it changes only which programs O holds, never the floor
+    /// of the bound of polls, the baselines, the stop sets or any key.
+    selection: Option<Selection>,
     /// The baseline's claim support, for each row's `removed_claims` (the runner builds every
     /// mutant with the same function, re-pin R0c-fix-2).
     support: ClaimSupport,

@@ -2287,9 +2287,11 @@ pub enum ConditionIndeterminacy {
     /// The SMT encoding could not pose the query. The limit belongs to the encoding, not to
     /// the pattern: the predicates are still constraints, and the verdict is open.
     Untranslatable(TranslationError),
-    /// The match binds an element variable to a pattern that contains a set variable, so the
-    /// binding is not known to be functional and the equation's instance is not justified;
-    /// see `binds_element_variable_to_set_pattern`.
+    /// The match binds an element variable to a pattern that contains a set variable, or to a
+    /// pattern not known to denote at most one element that the instance uses twice or in a
+    /// predicate, so the binding is not known to be functional and the equation's instance is
+    /// not justified; see `binds_element_variable_to_set_pattern` and
+    /// `matching::instance_missing_one_value`.
     NonFunctionalBinding,
     /// The equation's right-hand side or `ensures` has variables, named here as the definition
     /// spells them, that its left-hand side does not bind
@@ -12071,7 +12073,9 @@ pub(crate) enum Instance {
     /// equation reads it as `Unused`.
     SetAside(Substitution),
     /// The matching binds an element variable to a pattern with a set variable
-    /// ([`binds_element_variable_to_set_pattern`]), which does not justify the instance.
+    /// ([`binds_element_variable_to_set_pattern`]), or to a pattern not known to denote at most
+    /// one element that the instance uses twice or in a predicate
+    /// (`matching::instance_missing_one_value`), which does not justify the instance.
     NonFunctionalBinding,
     /// The matchings that matching modulo the map and set axioms could not decide, beside the
     /// decided instances before it: there may be more instances of the equation than those. It
@@ -12224,6 +12228,12 @@ fn classify_equation_instance(
         Instance::NonFunctionalBinding
     } else if check_concreteness(rule, &substitution).is_some() {
         Instance::SetAside(substitution)
+    } else if crate::matching::instance_missing_one_value(rule, &substitution).is_some() {
+        // After the attributes, so that the one-value fact is asked only of an instance the
+        // evaluator would use: the instance uses a binding twice or in a predicate, and is the
+        // equation's instance with the bound pattern written in place of the variable only
+        // where that pattern denotes at most one element.
+        Instance::NonFunctionalBinding
     } else {
         Instance::Usable(substitution)
     }
