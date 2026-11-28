@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c952-kdunnamed-not-of-range-sign (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C952-KDUNNAMED-NOT-OF-RANGE-SIGN"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"), B with hook{}("BOOL.Bool"); not and sign
+declared with hook{}("BOOL.not") and hook{}("FLOAT.sign"), each a function and total, at the sorts
+K's text declares notBool and signFloat (domains.md:1120, 1536), with the functional axioms kompile
+writes for a symbol declared total; constants go and c of one argument; the one-value axioms of go and
+of every c-term; the apart axiom; and the one rewrite axiom go => c(not(sign(1.0e39f))), the literal a
+\dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literal. 1.0e39f is 10^39 in binary32, above its format's overflow threshold: t90's point
+out-of-range-literal, decided rest, value some, one datum of the format no sentence names, one element
+(rule t90-out-of-range-one-value).
+sign(1.0e39f). kk:t296-total-silent-hook: sign is declared total, so it has one value there, and no
+sentence states the literal's datum, so none its sign bit: the unnamed application (rule
+t296-range-sign-unnamed), one element, true or false.
+not(sign(1.0e39f)). t296 again, at not's own application: not is declared total and its functional
+axiom states one value there. notBool is one-to-one on Bool (domains.md:1120 with the BOOL literals'
+facts, t405 [ruling.kore] (3)), so its value is false or true as its argument is true or false, and
+no sentence names which (t296 (5)). The application is the unnamed one, written as itself (rule
+t296-hook-arg-unnamed), one element. c's one-value axiom gives the c-term one value and nothing
+applies to c-terms, so the end is {c(not(sign(1.0e39f)))}.
+What this control tells. A total hook outside FLOAT over an unnamed argument reads it as the FLOAT
+hooks do. Before KDUNNAMED kore.k answered KK-WAVE0-S2-HOOK-ARG here; the ticket kept (mutation
+hook-arg-unnamed-ticket-kept) answers it again.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblnot{}(Lblsign{}(\dv{SortF{}}("1.0e39f"))))']

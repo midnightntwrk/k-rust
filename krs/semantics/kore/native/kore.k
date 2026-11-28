@@ -4907,7 +4907,8 @@ module KORE-NATIVE
   rule resultOf(ali(_, _, R:KoreSort)) => R
   rule hookApp(Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
     => hookRestBy(F, Vs, hookBy(notBool cxUnread(Cx, F) andBool cxEqs(Cx, F) ==K .List andBool cxEqualities(Cx, F) ==K .List,
-              hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl), hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs)))
+              hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
+              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))))
     requires F in_keys(cxSy(Cx))
   // A hook's point decided rest (h2Rest, section 11): F(Vs) is none or one element, as each
   // interpretation gives, and the run carries the application itself, a residual of unknown
@@ -5926,10 +5927,10 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(_, _, _, At, _), H, Vs:KorePatterns) => argsOf(At, Vs) requires notBool isKequal(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, argsOf(At, Vs)) requires notBool isKequal(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H)
   rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
-    => keqBy(worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
+    => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
   rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
   rule keqBy(noWhy, matched(_)) => hargs(ListItem(hEqK(true)))
   rule keqBy(noWhy, apart) => hargs(ListItem(hEqK(false)))
@@ -5937,6 +5938,78 @@ module KORE-NATIVE
   rule keqBy(why(A:Answer), apart) => hargsStop(A)
   rule keqBy(W, undecided(A:Answer)) => hargsStop(whyAnswer(worse(W, why(A))))
   rule hookBy(true, _, _, hargsStop(A:Answer)) => evStop(A)
+
+  // An application at an unnamed value (KDUNNAMED; k-rust-a8's ruling of 2026-11-29 on the NaN
+  // slice). An unnamed value is the application itself of a hook whose value at its arguments the
+  // text states as one element and names no datum of (hUnnamed: a decided row's value some, as
+  // t143-nan-sign-after-negation-rest gives --Float at a NaN literal, or kk:t296-total-silent-hook's
+  // value, as t296-range-sign-unnamed gives signFloat at a past-range literal). It is read as such
+  // where hookUnnamedAt (section 12, "the decided row's one value") reads its head's one value from
+  // that same answer, never from its spelling (unnamedArg). A residual of unknown definedness (rest,
+  // t13-rest) is no unnamed value: its head's value is no hUnnamed, so it keeps argTicket below and
+  // the arguments of sections 8 and 12 (residsKeptWhy, keptOf: every H1 hook but KEQUAL needs \dv
+  // arguments or unnamed values, one element each, and a residual is neither) stand unchanged.
+  //   A hook F at arguments each a literal of its domain or an unnamed value, one at least unnamed
+  // (hargsUnnamed): t296's reasoning applied to F's own application. Where F's one value is stated
+  // (oneValueWhy, the functional axiom kompile writes for a symbol declared total; t296 (1)), F at
+  // these arguments denotes exactly one element; which one depends on the unnamed argument's datum,
+  // which no sentence names, so where F's value is not the same at every datum the argument may be,
+  // no sentence names it either (t296 (5) rules only where none does), and the value is the unnamed
+  // application F(Vs) itself (unnValue: hUnnamed, which hookApp writes and headGuard reads as one
+  // element). Where F's one value is not stated (unnTotal: no functional axiom), nothing is ruled
+  // and F keeps its ticket. The hooks read so (unnamedThrough) are those whose value differs between
+  // the data an unnamed argument kore.k builds may be: FLOAT.sign (no unnamed Float's sign is
+  // stated: neg-nan's NaN, t143's zero of either sign, t90's past-range datum, t145's datum of
+  // either format), and FLOAT.neg and BOOL.not, one-to-one in their one argument. Any other hook
+  // keeps argTicket: there a sentence may name the value at an unnamed argument whatever its datum
+  // (FLOAT.precision and exponentBits read the format alone, which neg-nan states; isNaN is true at
+  // neg-nan's NaN and false at t143's zero; a comparison is false at a NaN, t144 (2); absFloat of
+  // either zero is the positive zero, abs-zero; andBool at false, orBool at true), and kore.k does not
+  // read which unnamed argument it is.
+  //   ==K (and =/=K) at two arguments of one value each (valuesIn) whose match the matcher's facts
+  // leave undecided, where an unnamed value is held in either (unnHeld): KEQUAL.eq is a function
+  // declared total (domains.md:2325), so its application is one element, true or false; the facts
+  // decide neither, and the unnamed value's datum, which no sentence names, is what an equality of
+  // it would need. The value is the unnamed application of ==K (rule t296-keq-unnamed). A match the
+  // facts decide (matched, apart) is read as before (keqBy).
+  syntax HArgs ::= "hargsUnnamed" [symbol(hargsUnnamed)]   // each argument a literal or an unnamed value, one at least unnamed
+  syntax HArgs ::= unnArgs(Facts, KorePatterns, HArgs)  [function, total, symbol(unnArgs)]
+                 | unnTotal(Bool, HArgs)                [function, total, symbol(unnTotal)]   // F's one value stated, its arguments read
+                 | keqUnnBy(Bool, Why, Match)           [function, total, symbol(keqUnnBy)]   // an unnamed value held, one value of both, their match
+  syntax Bool ::= unnAll(Facts, KorePatterns)    [function, total, symbol(unnAll)]
+                | unnOne(Facts, KorePattern)     [function, total, symbol(unnOne)]
+                | unnamedArg(Facts, KorePattern) [function, total, symbol(unnamedArg)]
+                | unnHeld(Facts, KorePattern)    [function, total, symbol(unnHeld)]
+                | unnHeldIn(Facts, KorePattern)  [function, total, symbol(unnHeldIn)]
+                | unnHeldAll(Facts, KorePatterns) [function, total, symbol(unnHeldAll)]
+                | hargsRead(HArgs)               [function, total, symbol(hargsRead)]
+                | unnamedThrough(String)         [function, total, symbol(unnamedThrough)]
+  syntax HVal ::= unnValue(String) [function, total, symbol(unnValue)]
+  rule unnArgs(Fa, Vs:KorePatterns, hargsNoDv) => #if unnAll(Fa, Vs) #then hargsUnnamed #else hargsNoDv #fi
+  rule unnArgs(_, _, A) => A [owise]
+  rule unnAll(_, .KorePatterns) => true
+  rule unnAll(Fa, `kore'Patterns`(V:KorePattern, Vs:KorePatterns)) => unnOne(Fa, V) andBool unnAll(Fa, Vs)
+  rule unnOne(facts(Fu, Di, In, At, Sy), V:KorePattern)
+    => unnamedArg(facts(Fu, Di, In, At, Sy), V) orBool hargsRead(argsOf(At, `kore'Patterns`(V, .KorePatterns)))
+  rule hargsRead(hargs(_)) => true
+  rule hargsRead(_) => false [owise]
+  rule unnamedArg(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => hookUnnamedAt(h1Sym(Sy, At, G), facts(Fu, Di, In, At, Sy), G, Ps)
+  rule unnamedArg(_, _) => false [owise]
+  rule unnHeld(Fa, P:KorePattern) => unnamedArg(Fa, P) orBool unnHeldIn(Fa, P)
+  rule unnHeldIn(Fa, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => unnHeldAll(Fa, Ps)
+  rule unnHeldIn(_, _) => false [owise]
+  rule unnHeldAll(_, .KorePatterns) => false
+  rule unnHeldAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => unnHeld(Fa, P) orBool unnHeldAll(Fa, Ps)
+  rule unnTotal(false, hargsUnnamed) => hargsNoDv
+  rule unnTotal(_, A) => A [owise]
+  rule unnamedThrough(H) => H ==String "FLOAT.sign" orBool H ==String "FLOAT.neg" orBool H ==String "BOOL.not" orBool isKequal(H)
+  rule hookBy(true, H, R:KoreSort, hargsUnnamed) => encodeH(R, unnValue(H))
+  rule [t296-hook-arg-unnamed]: unnValue(H) => hUnnamed requires unnamedThrough(H) andBool notBool isKequal(H)
+  rule [t296-keq-unnamed]: unnValue(H) => hUnnamed requires isKequal(H)
+  rule unnValue(H) => hTicket(argTicket(H)) requires notBool unnamedThrough(H)
+  rule keqUnnBy(true, noWhy, undecided(_)) => hargsUnnamed
+  rule keqUnnBy(_, W, M) => keqBy(W, M) [owise]
 
   // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
   syntax Gate ::= dvLhsGate(Bool) [function, total, symbol(dvLhsGate)]
@@ -7681,9 +7754,10 @@ module KORE-NATIVE
   rule unnamedBy(_, true) => noWhy
   rule unnamedBy(W, false) => W
   rule hookUnnamedAt(true, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
-    => hookUnnamedBy(hookOf(At, F), hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, F), Ps))
+    => hookUnnamedBy(hookOf(At, F), unnTotal(oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy, hookArgs(facts(Fu, Di, In, At, Sy), hookOf(At, F), Ps)))
   rule hookUnnamedAt(false, _, _, _) => false
   rule hookUnnamedBy(H, hargs(L)) => hookValue(H, L) ==K hUnnamed
+  rule hookUnnamedBy(H, hargsUnnamed) => unnValue(H) ==K hUnnamed   // at an unnamed argument (KDUNNAMED, section 11)
   rule hookUnnamedBy(_, _) => false [owise]
   rule guardBy(_, kApart) => noWhy
   rule guardBy(_, kUndec(W:Why)) => W
@@ -9665,7 +9739,9 @@ module KORE-NATIVE
   // t296-range-neg-unnamed), never the host's --Float, whose sign would be its own choice. The probe
   // alternative sign-kept (the literal's element) is t143-nan-sign-after-negation-sign-kept-taken;
   // sign-flips (a new element with the sign set) has no carrier in kore.k, which holds no negative
-  // NaN (a signed NaN is no literal, fBody), so it is not built.
+  // NaN (a signed NaN is no literal, fBody), so it is built where it shows: signFloat over the
+  // unnamed NaN answers true (t143-nan-sign-after-negation-sign-flips-taken, an edit of rule
+  // t296-hook-arg-unnamed, section 11, KDUNNAMED; control c950).
   rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(_, _)) => hUnnamed
   // At a token Infinity: kk:t143-float-special-operands's point neg-infinity, decided neg-infinity
   // (parameter float-neg-infinity, measured): the datum with the other sign, the one the token of
