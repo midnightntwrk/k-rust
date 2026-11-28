@@ -3,7 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: as c308's, with LE for BE (the symbol attribute of K's LE, domains.md:2044) and the one
+#   The text: as c308's, with LE for BE (the symbol attribute of K's LE, domains.md:2044; its KORE id LbllittleEndianBytes, the one
+#   kompile writes for that constant) and the one
 #   rewrite axiom go => c(bh(i2b(1, 171, LE))). The run starts at go.
 #   The value. i2b(1, 171, LE) is the one byte 0xab (kk:t180-int2bytes-length). Its two digits are the
 #   letters a and b, whose case no sentence names: kk:t477-bytes2hex-letter-case (4) (settled) gives

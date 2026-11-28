@@ -4,7 +4,8 @@
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E
-#   with BE declared with the symbol attribute of K's BE; i2b, len and rat declared with the hooks
+#   with BE declared with the symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile
+#   writes for that constant; i2b, len and rat declared with the hooks
 #   BYTES.int2bytes, length and replaceAt at the sorts K's text states them at, rat function{}() and no
 #   total{}(); the one-value axioms of go, every c-term and BE; go and c apart; and the one rewrite axiom
 #   go => c(len(rat(i2b(5, 0, BE), -1, i2b(2, 0, BE)))). The run starts at go.
