@@ -1928,7 +1928,14 @@ impl<'a> Solver<'a> {
     /// standing for arguments, and is at or above every concrete sort the slot reaches along
     /// its lower bounds and at or below every one it reaches along its upper bounds
     /// (`Solver::concrete_bounds`); and each parameter's argument is likewise within the
-    /// concrete sorts that parameter's slot reaches. Those are consequences of the
+    /// concrete sorts that parameter's slot reaches. A variable bounded by the slot is bounded
+    /// by its sort too: one below it (`A` in `bitwidthMInt(A)`, its argument `MInt{W}`) has a
+    /// sort at or below the slot's and within its own concrete bounds, so the slot's sort is
+    /// one that leaves such a sort (`Solver::has_sort_between`), and likewise for a variable
+    /// above it. Under `mintAt8(_, A, _)`, which bounds `A` by `MInt{8}`, no sort a variable can
+    /// have is below both `MInt{8}` and `MInt{64}`, so the slot is `MInt{8}`, though its own concrete
+    /// bounds name no width: the bound reaches it only through `A`, since a bound between two
+    /// variables is kept on the lesser one. Those are consequences of the
     /// constraints, so the instances that meet them include the slot's sort in every
     /// solution. When exactly one does, the slot and its parameters have that one value in
     /// every solution, and fixing them (constraining each both ways to its value) leaves the
@@ -1956,10 +1963,31 @@ impl<'a> Solver<'a> {
                         .filter(|bound| bound.in_inference_domain())
                         .all(|bound| order.less_than_eq(value, bound))
             };
+            let mut greater_than = vec![Vec::new(); self.bounds.len()];
+            for (variable, bounds) in self.bounds.iter().enumerate() {
+                for bound in &bounds.upper {
+                    if let SortRef::Variable(greater) = bound {
+                        greater_than[*greater].push(variable);
+                    }
+                }
+            }
             let mut fixes = Vec::new();
             let mut undetermined = Vec::new();
             for index in open {
                 let instance = &self.instances[index];
+                let below = self.related_variables(instance.slot, |variable| {
+                    greater_than[variable].clone()
+                });
+                let above = self.related_variables(instance.slot, |variable| {
+                    self.bounds[variable]
+                        .upper
+                        .iter()
+                        .filter_map(|bound| match bound {
+                            SortRef::Variable(greater) => Some(*greater),
+                            SortRef::Concrete(_) => None,
+                        })
+                        .collect()
+                });
                 let mut candidates = declared.iter().filter_map(|value| {
                     let mut arguments = BTreeMap::new();
                     (match_formal(
@@ -1970,6 +1998,17 @@ impl<'a> Solver<'a> {
                     ) && admits(instance.slot, value)
                         && arguments.iter().all(|(parameter, argument)| {
                             admits(instance.parameters[parameter], argument)
+                        })
+                        && below.iter().all(|variable| {
+                            self.has_sort_between(&lower[*variable], &upper[*variable], value, true)
+                        })
+                        && above.iter().all(|variable| {
+                            self.has_sort_between(
+                                &lower[*variable],
+                                &upper[*variable],
+                                value,
+                                false,
+                            )
                         }))
                     .then(|| ((*value).clone(), arguments))
                 });
@@ -2001,6 +2040,61 @@ impl<'a> Solver<'a> {
             open = undetermined;
         }
         Ok(())
+    }
+
+    /// The variables other than `start` reached from it along `next`, in no particular order.
+    fn related_variables(&self, start: usize, next: impl Fn(usize) -> Vec<usize>) -> Vec<usize> {
+        let mut seen = HashSet::from([start]);
+        let mut stack = vec![start];
+        let mut related = Vec::new();
+        while let Some(variable) = stack.pop() {
+            for successor in next(variable) {
+                if seen.insert(successor) {
+                    related.push(successor);
+                    stack.push(successor);
+                }
+            }
+        }
+        related
+    }
+
+    /// Whether a variable whose concrete bounds are `lower` and `upper` (`Solver::concrete_bounds`)
+    /// can have a sort at or below `value` (`below`), or at or above it (`!below`): some sort of
+    /// the order that is at or above every sort of `lower`, at or below every sort of `upper`,
+    /// on the side of `value` asked, and not at or below `KBott`, the sorts no variable is given
+    /// (`Solver::realize_variable`). Bounds outside the inference domain are not read, as in
+    /// `Solver::determine_instances`. Where `value` or a bound is not a sort of the order, the
+    /// order states nothing about it, and the answer is `true`: the question rules nothing out.
+    fn has_sort_between(
+        &self,
+        lower: &BTreeSet<Sort>,
+        upper: &BTreeSet<Sort>,
+        value: &Sort,
+        below: bool,
+    ) -> bool {
+        let lower = lower.iter().filter(|bound| bound.in_inference_domain());
+        let upper = upper.iter().filter(|bound| bound.in_inference_domain());
+        if !self.order.contains(value)
+            || !lower
+                .clone()
+                .chain(upper.clone())
+                .all(|bound| self.order.contains(bound))
+        {
+            return true;
+        }
+        let k_bottom = Sort::frontend(FrontendSort::KBott);
+        let candidates = if below {
+            self.order
+                .lower_bounds(std::iter::once(value).chain(upper.clone()))
+        } else {
+            self.order
+                .upper_bounds(std::iter::once(value).chain(lower.clone()))
+        };
+        candidates.iter().any(|sort| {
+            !self.order.less_than_eq(sort, &k_bottom)
+                && lower.clone().all(|bound| self.order.less_than_eq(bound, sort))
+                && upper.clone().all(|bound| self.order.less_than_eq(sort, bound))
+        })
     }
 
     /// Constrain `slot` to equal `value` and record it as fixed.
@@ -3287,24 +3381,32 @@ mod tests {
         Sort::with_parameters("MInt", vec![Sort::new(width)])
     }
 
-    /// The productions of `mint_grammar`.
+    /// The productions of `mint_grammar_at`.
     struct MintProductions {
         int2mint: usize,
         mint2unsigned: usize,
-        mi8: usize,
-        mi16: usize,
+        /// The function `MInt{N} ::= miN(Int)` of each width `N`.
+        mi: BTreeMap<&'static str, usize>,
+        /// The function `Int ::= at8(MInt{8})`, which fixes its argument at the first width.
+        at8: usize,
         rewrite: usize,
         rule_content: usize,
     }
 
-    /// The shape MINT gives its conversions, over the two declared instances `MInt{8}` and
-    /// `MInt{16}`: `{W} MInt{W} ::= Int2MInt(Int)`, whose parameter only its result writes,
+    /// `mint_grammar_at` over the two declared instances `MInt{8}` and `MInt{16}`.
+    fn mint_grammar() -> (Grammar, MintProductions) {
+        mint_grammar_at(&["8", "16"])
+    }
+
+    /// The shape MINT gives its conversions, over one declared instance `MInt{N}` per width
+    /// of `widths`: `{W} MInt{W} ::= Int2MInt(Int)`, whose parameter only its result writes,
     /// `{W} Int ::= MInt2Unsigned(MInt{W})`, whose parameter only its argument writes, the
-    /// functions `MInt{8} ::= mi8(Int)` and `MInt{16} ::= mi16(Int)`, the rule grammar's
+    /// functions `MInt{N} ::= miN(Int)` and `Int ::= at8(MInt{8})`, the rule grammar's
     /// `{S} S ::= S "=>" S` and `#RuleContent ::= K`, the node a rule's body is parsed at, and
     /// the semantic casts that record a variable's inferred sort. Each parametric production
     /// is added at one parse-time instance; inference reads its formal signature.
-    fn mint_grammar() -> (Grammar, MintProductions) {
+    fn mint_grammar_at(widths: &[&'static str]) -> (Grammar, MintProductions) {
+        assert_eq!(widths.first(), Some(&"8"), "at8 is at the first width");
         let mut grammar = Grammar::default();
         let add = |grammar: &mut Grammar,
                    result: Sort,
@@ -3369,23 +3471,26 @@ mod tests {
                 vec![Sort::with_parameters("MInt", vec![width])],
             )),
         );
-        let mi8 = add(
-            &mut grammar,
-            mint("8"),
-            vec![int.clone()],
-            Label::new("mi8"),
-            None,
-        );
-        let mi16 = add(
-            &mut grammar,
-            mint("16"),
-            vec![int.clone()],
-            Label::new("mi16"),
-            None,
-        );
-        for index in [mi8, mi16] {
+        let mut mi = BTreeMap::new();
+        for width in widths {
+            let index = add(
+                &mut grammar,
+                mint(width),
+                vec![int.clone()],
+                Label::new(format!("mi{width}")),
+                None,
+            );
             grammar.productions[index].function = true;
+            mi.insert(*width, index);
         }
+        let at8 = add(
+            &mut grammar,
+            int.clone(),
+            vec![mint("8")],
+            Label::new("at8"),
+            None,
+        );
+        grammar.productions[at8].function = true;
         let s = Sort::new("S");
         let rewrite = add(
             &mut grammar,
@@ -3401,13 +3506,14 @@ mod tests {
             Label::new("#ruleNoConditions"),
             None,
         );
-        for sort in [
-            int,
-            mint("8"),
-            mint("16"),
-            Sort::new("KItem"),
-            Sort::new("K"),
-        ] {
+        let sorts = std::iter::once(int)
+            .chain(widths.iter().map(|width| mint(width)))
+            .collect::<Vec<_>>();
+        for sort in sorts
+            .iter()
+            .cloned()
+            .chain([Sort::new("KItem"), Sort::new("K")])
+        {
             add(
                 &mut grammar,
                 sort.clone(),
@@ -3416,17 +3522,17 @@ mod tests {
                 None,
             );
         }
-        grammar.subsort_relations.extend([
-            (Sort::new("Int"), Sort::new("KItem")),
-            (mint("8"), Sort::new("KItem")),
-            (mint("16"), Sort::new("KItem")),
-            (Sort::new("KItem"), Sort::new("K")),
-        ]);
+        grammar.subsort_relations.extend(
+            sorts
+                .into_iter()
+                .map(|sort| (sort, Sort::new("KItem")))
+                .chain([(Sort::new("KItem"), Sort::new("K"))]),
+        );
         let productions = MintProductions {
             int2mint,
             mint2unsigned,
-            mi8,
-            mi16,
+            mi,
+            at8,
             rewrite,
             rule_content,
         };
@@ -3567,7 +3673,7 @@ mod tests {
         let (grammar, p) = mint_grammar();
         let rule = rule_body(
             &p,
-            production(p.mi8, vec![variable("U")]),
+            production(p.mi["8"], vec![variable("U")]),
             production(p.int2mint, vec![variable("U")]),
         );
         let inferred = infer_parametric(&grammar, rule, &Sort::frontend(FrontendSort::RuleContent));
@@ -3580,12 +3686,114 @@ mod tests {
         );
     }
 
+    /// The width a rule's context fixes stands through list completion beside three declared
+    /// instances: in `rule miN(U) => Int2MInt(U)` the rewrite's sides are completed at `K`,
+    /// below which `MInt{8}`, `MInt{64}` and `MInt{256}` all are, so `Int2MInt`'s position
+    /// leaves its width a choice among them, not a join of them (`ParameterBounds::choices`),
+    /// and inference made the choice: `N`.
+    #[test]
+    fn a_width_its_context_fixes_stands_beside_three_declared_instances() {
+        let (grammar, p) = mint_grammar_at(&["8", "64", "256"]);
+        let top = Sort::frontend(FrontendSort::RuleContent);
+        for width in ["8", "64", "256"] {
+            let rule = rule_body(
+                &p,
+                production(p.mi[width], vec![variable("U")]),
+                production(p.int2mint, vec![variable("U")]),
+            );
+            let inferred = infer_parametric(&grammar, rule, &top);
+            assert_eq!(
+                instantiations(&inferred),
+                [
+                    (p.int2mint, vec![Sort::new(width)]),
+                    (p.rewrite, vec![mint(width)])
+                ]
+            );
+            let completed = grammar
+                .add_empty_lists(inferred, &top)
+                .unwrap_or_else(|error| panic!("list completion at width {width}: {error}"));
+            assert_eq!(
+                instantiations(&completed),
+                [
+                    (p.int2mint, vec![Sort::new(width)]),
+                    (p.rewrite, vec![mint(width)])
+                ]
+            );
+        }
+    }
+
+    /// A variable the left-hand side fixes fixes the width of a parametric position it fills:
+    /// in `rule at8(A) => MInt2Unsigned(A)`, `A` is at or below `MInt{8}` and at or below
+    /// `MInt2Unsigned`'s argument `MInt{W}`, and no sort is below both `MInt{8}` and `MInt{64}`
+    /// or `MInt{256}`, so `W` is 8, though the bound reaches `W`'s position only through `A`.
+    #[test]
+    fn a_variable_its_left_side_fixes_fixes_the_width_of_the_position_it_fills() {
+        let (grammar, p) = mint_grammar_at(&["8", "64", "256"]);
+        let top = Sort::frontend(FrontendSort::RuleContent);
+        let rule = rule_body(
+            &p,
+            production(p.at8, vec![variable("A")]),
+            production(p.mint2unsigned, vec![variable("A")]),
+        );
+        let inferred = infer_parametric(&grammar, rule, &top);
+        assert_eq!(
+            instantiations(&inferred),
+            [
+                (p.mint2unsigned, vec![Sort::new("8")]),
+                (p.rewrite, vec![Sort::new("Int")])
+            ]
+        );
+        grammar
+            .add_empty_lists(inferred, &top)
+            .expect("list completion keeps the width");
+    }
+
+    /// Without a bound from its context the width stays a choice among three declared
+    /// instances, and the portable engine refuses it: `MInt2Unsigned(X)` and
+    /// `MInt2Unsigned(Int2MInt(U))`, also as the right-hand side of `at8(A) => ...`, where `A`
+    /// does not occur on the right.
+    #[test]
+    fn a_width_left_open_beside_three_declared_instances_is_refused() {
+        let (grammar, p) = mint_grammar_at(&["8", "64", "256"]);
+        let refused = ParseError::Z3InferenceRequired {
+            ambiguity: false,
+            parametric_sorts: true,
+        };
+        let open = [
+            production(p.mint2unsigned, vec![variable("X")]),
+            production(
+                p.mint2unsigned,
+                vec![production(p.int2mint, vec![variable("U")])],
+            ),
+        ];
+        for term in open.clone() {
+            assert_eq!(
+                grammar.infer_parametric_sorts_portable(term.clone(), &Sort::new("Int"), false),
+                Err(refused.clone()),
+                "{term:?}"
+            );
+        }
+        for rhs in open {
+            let rule = rule_body(&p, production(p.at8, vec![variable("A")]), rhs);
+            assert_eq!(
+                grammar.infer_parametric_sorts_portable(
+                    rule.clone(),
+                    &Sort::frontend(FrontendSort::RuleContent),
+                    false
+                ),
+                Err(refused.clone()),
+                "{rule:?}"
+            );
+        }
+    }
+
     /// One parametric production at two instantiations in one grammar: `Int2MInt` at 8 under
     /// `mi8` and at 16 under `mi16`, each fixed by its own rule's left-hand side.
     #[test]
     fn one_parametric_production_takes_two_widths_in_two_rules() {
         let (grammar, p) = mint_grammar();
-        for (function, width) in [(p.mi8, "8"), (p.mi16, "16")] {
+        for width in ["8", "16"] {
+            let function = p.mi[width];
             let rule = rule_body(
                 &p,
                 production(function, vec![variable("U")]),
@@ -3612,7 +3820,7 @@ mod tests {
         let (grammar, p) = mint_grammar();
         let unsigned = production(
             p.mint2unsigned,
-            vec![production(p.mi16, vec![variable("U")])],
+            vec![production(p.mi["16"], vec![variable("U")])],
         );
         let inferred = infer_parametric(&grammar, unsigned.clone(), &Sort::new("Int"));
         assert_eq!(
@@ -3621,7 +3829,7 @@ mod tests {
         );
         let rule = rule_body(
             &p,
-            production(p.mi8, vec![variable("U")]),
+            production(p.mi["8"], vec![variable("U")]),
             production(p.int2mint, vec![unsigned]),
         );
         let inferred = infer_parametric(&grammar, rule, &Sort::frontend(FrontendSort::RuleContent));
