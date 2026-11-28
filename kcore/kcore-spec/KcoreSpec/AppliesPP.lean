@@ -66,13 +66,13 @@ theorem applies_eqPP (r : Rule) :
       ((((List.range r.vars.length).filter r.leftVars.contains).map ((canonVars c r.vars).getD · default)).map
         KoreAML.Var.kore)
       (.and (srtOf c topCellSort) ([Term.kore c (canonVars c r.vars) r.lhs,
-        reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
+        reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
         Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre)) := by
   have he : applies c r (canonRulePres r) = KoreAML.existsAll (srtOf c topCellSort)
       ((((List.range r.vars.length).filter r.leftVars.contains).filterMap ((canonVars c r.vars)[·]?)).map
         KoreAML.Var.kore)
       (.and (srtOf c topCellSort) ([Term.kore c (canonVars c r.vars) r.lhs,
-        reqPat (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
+        reqPat c (srtOf c topCellSort) (r.req.map (Term.kore c (canonVars c r.vars)))] ++
         Cond.conj c (canonVars c r.vars) (srtOf c topCellSort) r.pre)) := rfl
   rw [he, filterMap_getElem?_of_lt]
   intro i hi

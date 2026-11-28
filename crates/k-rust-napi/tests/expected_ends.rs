@@ -385,13 +385,21 @@ fn catalogue() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../krs/semantics/kore")
 }
 
+/// The frozen copies of krs catalogue entries (`catalogue`) and native controls (`controls`),
+/// copied at c21cb6e922, so that a krs decision moving an end does not move a test of the reader.
+fn frozen() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("test/fixtures")
+}
+
 fn catalogue_ends(relative: &str) -> Value {
-    let json = expected_ends::read_entry_dir(&catalogue().join(relative))
+    let json = expected_ends::read_entry_dir(&frozen().join("catalogue").join(relative))
         .unwrap_or_else(|error| panic!("{error}"));
     println!("{relative}: {json}");
     serde_json::from_str(&json).unwrap()
 }
 
+/// The entries read here are frozen copies under `test/fixtures/catalogue` (see [`frozen`]), so
+/// that krs decisions do not move this test of the reader.
 #[test]
 fn catalogue_entries_give_their_ends() {
     assert_eq!(
@@ -419,8 +427,8 @@ fn catalogue_entries_give_their_ends() {
             },
         ])
     );
-    // c01's ruling states its finals in `def.k`'s syntax only; it has no `[ruling.kore.end]`.
-    assert_eq!(catalogue_ends("cases/c01-fn-prio"), Value::Null);
+    // t01 states a `[ruling]` and a `[ruling.kore]` but no `[ruling.kore.end]`.
+    assert_eq!(catalogue_ends("texts/t01-rule-applies"), Value::Null);
     assert_eq!(
         catalogue_ends("texts/t420-priority-numerals"),
         json!([strict("finals", &[], &["Lblc{}()"])])
@@ -662,25 +670,29 @@ fn control_end_toml_is_refused_where_its_blocks_are_malformed() {
 
 fn control_dir_end(name: &str, readings: &[&str]) -> Value {
     let json = expected_ends::read_control_dir(
-        &catalogue().join("native/controls").join(name),
+        &frozen().join("controls").join(name),
         &ids(readings),
     )
     .unwrap_or_else(|error| panic!("{error}"));
     serde_json::from_str(&json).unwrap()
 }
 
+/// The named controls are frozen copies under `test/fixtures/controls` (see [`frozen`]), so that
+/// krs decisions do not move this test of the reader; the sweep below reads every live control,
+/// stating no end of its own.
 #[test]
 fn native_controls_give_their_ends() {
     assert_eq!(
         control_dir_end("c1-t409-alone", &[]),
         json!({ "hypotheses": null, "kind": "finals", "ids": [], "finals": 1 })
     );
+    // c113's strict block is open on one id, written as a string.
     assert_eq!(
-        control_dir_end("c19-two-open-points", &[]),
+        control_dir_end("c113-t407-not-meet-closed", &[]),
         json!({
             "hypotheses": null,
             "kind": "open",
-            "ids": ["kk:t03-applied-rule-blocks", "kk:t425-eq-owise-beside-another-priority"],
+            "ids": ["kk:t407-overload-uncovered"],
             "finals": 0,
         })
     );

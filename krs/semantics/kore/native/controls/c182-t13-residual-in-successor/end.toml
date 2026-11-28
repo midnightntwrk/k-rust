@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c182-t13-residual-in-successor (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C182-T13-RESIDUAL-IN-SUCCESSOR"
+argument = '''
+The text: at the one sort SortS{}, the constants a, b, c and d and the unary e, each with
+constructor{}() and functional{}(); f a function symbol with function{}() alone (no functional{}(),
+no total{}(), and no one-value axiom for f); its one equation axiom, f(X0) = b where X0 is a; the
+rewrite axiom d => e(f(c)). The start is d.
+The symbols' facts. functional{}() states one value of each constructor under
+kk:t397-functional-attribute-alone's decided default functional-axiom, and constructor{}() makes
+the constructors of SortS pairwise apart under kk:t396-ctor-attribute-alone's decided default
+constructors-for-sort; so d and e(X) are apart at every X.
+At f(c). The equation's premise fails at c (a and c are apart), so no equation applies there:
+kk:t13-fn-no-equation's point; f carries function{}(), so f(c) denotes at most one element.
+The decided default. KCore's registry decides t13's point (parameter
+function-application-without-equation, default rest; KDEFAULTS, k-rust-a8's ruling (A) of
+2026-11-27). Rest computes nothing at f(c) (k-rust-a8, KDROWS3): the application stays as written,
+a residual that denotes, per interpretation, none or one element. The rule's left side d matches
+the start, and it has no requires, so it applies there whatever its right side denotes, under t03's
+decided default applied-blocks. In an interpretation where f(c) is one element v, e(f(c)) is the
+one element e(v), d's one successor; no rule applies to it, since d is apart from e(v), so it is
+final (kk:t06-final-configuration). Where f(c) is none, e(f(c)) is none too (an application whose
+argument denotes nothing denotes nothing, kk:t10-fn-innermost (2)): the rule applies at d and gives
+no successor (kk:t02-step-successors [ruling.kore] (3)), d is no final, and there is no final
+configuration. So in every model the pattern e(f(c)) denotes exactly the finals. Its condition,
+\ceil(f(c)), is absorbed: f(c) occurs in it under an application only (../SCHEMA.md 2.3's
+conditioned normal form, CONDNF, absorption; "The definedness of a residual application the state
+holds is not written"). No match inspects which element f(c) is. The end is finals
+[Lble{}(Lblf{}(Lblc{}()))], unconditioned.
+The alternatives part from it, which is what the control pins: under closure-none f(c) denotes
+nothing, d's right side has none, d applies and is no final, the end finals [] (mutation
+t13-closure-none-taken gives done of the empty set); under any-member f(c) is one unnamed element,
+which kore.k reads as resting on a one-value fact of f, and no sentence writes one, so the step
+answers KK-WAVE0-L3-UNSTATED (mutation t13-any-member-taken; the residual of rest rests on no such
+fact).
+'''
+
+[[end]]
+finals = ["Lble{}(Lblf{}(Lblc{}()))"]

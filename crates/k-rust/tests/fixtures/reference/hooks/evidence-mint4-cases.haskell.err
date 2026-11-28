@@ -1,0 +1,493 @@
+## 01 add8(255p8,1p8) (exit 1)
+kore-exec: [131460] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.add")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.add")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-34-zqbnJDmGvF/tmp.in.11SprHcLdL --output ./.krun-2026-11-28-09-26-34-zqbnJDmGvF/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 02 add8(64p8,64p8) (exit 1)
+kore-exec: [102378] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.add")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.add")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-37-If2IFtRqTu/tmp.in.fm3sucslnT --output ./.krun-2026-11-28-09-26-37-If2IFtRqTu/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 03 sub8(2p8,7p8) (exit 1)
+kore-exec: [111872] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.sub")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.sub")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-40-gywLuCA8sb/tmp.in.l8NPssKpuZ --output ./.krun-2026-11-28-09-26-40-gywLuCA8sb/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 04 mul8(16p8,16p8) (exit 1)
+kore-exec: [105584] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsStar'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.mul")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsStar'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsStar'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.mul")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsStar'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-43-qgYsMPgmJq/tmp.in.1W0Zax02ra --output ./.krun-2026-11-28-09-26-43-qgYsMPgmJq/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 05 neg8(1p8) (exit 1)
+kore-exec: [103464] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl--MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.neg")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl--MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl--MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.neg")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl--MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-46-tLkowqrjcC/tmp.in.b4sPOpY9u1 --output ./.krun-2026-11-28-09-26-46-tLkowqrjcC/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 06 shl8(1p8,8p8) (exit 1)
+kore-exec: [101539] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.shl")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.shl")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-48-HeGRrHJo2F/tmp.in.7tstiYaB9b --output ./.krun-2026-11-28-09-26-48-HeGRrHJo2F/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 07 shl8(1p8,9p8) (exit 1)
+kore-exec: [113139] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.shl")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.shl")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-51-FpKOzRjw8O/tmp.in.eMMLSgVDWO --output ./.krun-2026-11-28-09-26-51-FpKOzRjw8O/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 08 shl8(128p8,1p8) (exit 1)
+kore-exec: [99647] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.shl")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.shl")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-54-0kWDmap5d7/tmp.in.794Zc4PNNt --output ./.krun-2026-11-28-09-26-54-0kWDmap5d7/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 09 add8(2p8,3p8) (exit 1)
+kore-exec: [143257] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.add")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.add")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-57-EextjOSz7P/tmp.in.i5TzfOEOJr --output ./.krun-2026-11-28-09-26-57-EextjOSz7P/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 10 sub8(7p8,2p8) (exit 1)
+kore-exec: [116719] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.sub")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.sub")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-26-59-dNeeZARYhn/tmp.in.D2Zp0rP6W4 --output ./.krun-2026-11-28-09-26-59-dNeeZARYhn/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 11 mul8(3p8,5p8) (exit 1)
+kore-exec: [110556] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsStar'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.mul")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsStar'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsStar'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.mul")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsStar'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-27-03-IxXMspx3OO/tmp.in.sS11IQUVxm --output ./.krun-2026-11-28-09-27-03-IxXMspx3OO/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 12 neg8(0p8) (exit 1)
+kore-exec: [123871] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl--MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.neg")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl--MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl--MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.neg")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl--MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-27-05-N7iVOswJ4R/tmp.in.2xhqiCWqQi --output ./.krun-2026-11-28-09-27-05-N7iVOswJ4R/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 13 shl8(3p8,2p8) (exit 1)
+kore-exec: [136453] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    declared with attribute
+        hook{}("MINT.shl")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+declared with attribute
+    hook{}("MINT.shl")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort8{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-27-08-KTz8fLYJ5k/tmp.in.E4E1h837sx --output ./.krun-2026-11-28-09-27-08-KTz8fLYJ5k/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 14 add64(18446744073709551615p64,1p64) (exit 1)
+kore-exec: [97464] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+    declared with attribute
+        hook{}("MINT.add")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+declared with attribute
+    hook{}("MINT.add")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-27-11-FzqrENs3fx/tmp.in.63t4NW56Pb --output ./.krun-2026-11-28-09-27-11-FzqrENs3fx/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 15 sub64(0p64,1p64) (exit 1)
+kore-exec: [94613] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+    declared with attribute
+        hook{}("MINT.sub")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+declared with attribute
+    hook{}("MINT.sub")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds'-MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-27-14-yLWjDY1LGJ/tmp.in.7hLmsOUL53 --output ./.krun-2026-11-28-09-27-14-yLWjDY1LGJ/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 16 shl64(1p64,64p64) (exit 1)
+kore-exec: [116301] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+    declared with attribute
+        hook{}("MINT.shl")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+declared with attribute
+    hook{}("MINT.shl")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-27-17-eL0lAjL7lU/tmp.in.YssC4iBWl5 --output ./.krun-2026-11-28-09-27-17-eL0lAjL7lU/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1
+## 17 literalShift() (exit 1)
+kore-exec: [112990] Error (ErrorException):
+    Error: missing hook
+    Symbol
+        Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+    declared with attribute
+        hook{}("MINT.shl")
+    We don't recognize that hook and it was not given any rules.
+    Please open a feature request at
+        https://github.com/runtimeverification/haskell-backend/issues
+    and include the text of this message.
+    Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Error: missing hook
+Symbol
+    Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+declared with attribute
+    hook{}("MINT.shl")
+We don't recognize that hook and it was not given any rules.
+Please open a feature request at
+    https://github.com/runtimeverification/haskell-backend/issues
+and include the text of this message.
+Workaround: Give rules for Lbl'Unds-LT--LT-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt{Sort64{}}
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Function/Evaluator.hs:377:6 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Function.Evaluator
+Created bug report: kore-exec.tar.gz
+[Error] krun: kore-exec haskell/haskellDefinition.bin --module EVIDENCE-MINT4-CASES --pattern ./.krun-2026-11-28-09-27-20-HCunXkHlPW/tmp.in.5GsVUaP3Xn --output ./.krun-2026-11-28-09-27-20-HCunXkHlPW/result.kore
+[Error] krun: Backend crashed during rewriting with exit code 1

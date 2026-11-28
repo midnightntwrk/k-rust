@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c361-tokslice-hookless-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort K declared with hasDomainValues{}() and no hook{}(), the written form of a token
+#   sort with no hook (kk:t440-hookless-token-dv [ruling.kore] (3)), and the one rewrite axiom
+#   \dv{K}("k1") => \dv{K}("k3"). The run starts at \dv{K}("k2"). No name is read.
+#   The tokens. What a \dv of K denotes is t440's open point; the registry decides it, parameter
+#   hookless-token-literal, default distinct-elements: each \dv of K is one element ((4) (b)), and two of
+#   different decoded strings are different elements ((4) (a)). So the start is one element, and k1 and
+#   k2 are two different elements.
+#   The step at k2. The rule applies at the start's element exactly where it is k1's
+#   (kk:t02-step-successors [ruling.kore] (1) and (2)). k2 and k1 are apart, so the rule does not apply,
+#   and no other rule is written: k2 is final (kk:t06-final-configuration).
+#   The end. The finals pattern \dv{K}("k2"). It rests on the default's apart fact: under
+#   every-string-one-element and unconstrained k1 and k2 may be one element, so whether the rule applies
+#   is not stated, the missing fact's answer, KK-WAVE0-L3-UNSTATED (mutations
+#   t440-every-string-one-element-taken and t440-unconstrained-taken). Under distinct-texts the two
+#   share no element and the rule does not apply either; kore.k reads no one-value fact of a start that
+#   takes no step, so this control does not tell distinct-texts from the default (c360 and c362 do). The
+#   apart fact is what this control adds to c360-tokslice-hookless-value, whose end needs the
+#   one-element fact alone.
+
+[inputs]
+DEF = { "$file" = "c361-tokslice-hookless-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C361-TOKSLICE-HOOKLESS-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'Dv`(`kore'Sort'App`(#token(\"SortK\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"k2\\\"\",\"KoreString\"))))" } }]

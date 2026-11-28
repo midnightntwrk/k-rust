@@ -1,5 +1,6 @@
 id = "t448-replaceat-empty-off-range"
 kind = "text"
+family = "strings"
 subject = 'replaceAtBytes(dest, index, src) with src empty, N = 0, at an index outside dest, index < 0 or index greater than the length L of dest: here replaceAtBytes(b"abcd", 5, b"") and replaceAtBytes(b"abcd", -1, b""). replaceAtBytes is not total.'
 rests_on = ["kk:t177-bytes-valid-index", "kk:t405-hook-attribute"]
 
@@ -9,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["BYTES.replaceAt"]
 reason = '''
 (1) What is stated. replaceAtBytes(dest, index, src) is dest except the N elements starting at index replaced with the contents of src, N the length of src (domains.md:2143-2144, read so in kk:t178-replaceat-end-bound's reason), and it is #False if index + N is not a valid index (2146-2147). The production is declared function and not total (2152): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one. At N = 0 the end index + N is index itself. At index = 5 or index = -1 it is no valid index of a Bytes of length 4 (kk:t177-bytes-valid-index), so the #False sentence states by its letter that there is no value (a stated #False is no value, kk:t405-hook-attribute B).
 (2) What the description names. At N = 0 it names no element: the N elements starting at index are none, and dest except no element is dest. Whether "starting at index" still asks that dest hold a position at index, the start of the run, the text does not say. Read without that ask, the description names dest at every index; read with it, it names nothing at an index that is no position of dest. The paragraph speaks of N elements and gives no case of N = 0, and the update and lookup sentences, which define a valid index, speak of a position that holds a byte (2101-2105, 2115), not of the start of an empty run.
@@ -58,15 +60,24 @@ name = "letter"
 statement = "The application has no value: the #False sentence holds by its letter, whether the description names dest there and gives way, or names nothing."
 answer = 'replaceAtBytes(b"abcd", 5, b"") and replaceAtBytes(b"abcd", -1, b"") have no value'
 consequence = "Replacing nothing has a value only from a start that is a valid index of dest; at index = L it is kk:t178-replaceat-end-bound's point."
+value = "none"
 
 [[reading]]
 name = "description"
 statement = "At N = 0 the description names dest at every index, the empty run asking no position of dest, and it holds: the #False sentence is read of the replaced positions, of which there are none."
 answer = 'replaceAtBytes(b"abcd", 5, b"") = b"abcd" and replaceAtBytes(b"abcd", -1, b"") = b"abcd"'
 consequence = "replaceAtBytes(B, I, .Bytes) is B at every integer I."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not say what the description names at N = 0 off the range, nor which of its two sentences holds there: in each interpretation the application takes some value or none, and the text holds of it only what holds under every choice."
 answer = 'replaceAtBytes(b"abcd", 5, b"") and replaceAtBytes(b"abcd", -1, b"") are what each interpretation gives: b"abcd", another Bytes, or none'
 consequence = "A consumer may compute replaceAtBytes at N = 0 only from a start that is a valid index; off the range a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[default]
+parameter = "replaceat-empty-off-range"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Common-value: letter gives no value (the #False sentence), description gives dest (the vacuous replacement), and no outcome is allowed by both: two sentences of K's text conflict at the point (kk:t448-replaceat-empty-off-range (3)), and no meaning of their words makes both hold there, so the text states nothing and each interpretation gives its own value or none. At index = the length of dest the point is kk:t178-replaceat-end-bound's (row replaceat-end-bound).'''

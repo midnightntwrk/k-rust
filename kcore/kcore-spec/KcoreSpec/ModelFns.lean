@@ -289,14 +289,14 @@ theorem premise_iff (h : HypModelCore c) {vars args : List Srt} {req : Option Te
     (hreqOK : ∀ t, req = some t → TermOK c (· < vars.length) t)
     (hpatOK : ∀ p ∈ pats, PatOK c (· < vars.length) p) (hlen : pats.length = args.length)
     {ws : List GroundTerm} (hX : ArgsAt c tbl e args ws) (a : Elem) :
-    (KoreAML.tr ⟨tbl, []⟩ (premise (args.map c.sortName) (req.map (Term.kore c (canonVars c vars)))
+    (KoreAML.tr ⟨tbl, []⟩ (premise c (args.map c.sortName) (req.map (Term.kore c (canonVars c vars)))
       (Term.koreList c (canonVars c vars) pats))).interpret (stdI_T c T) e a ↔
       KoreAML.Inh (stdI_T c T) σR a ∧ (∀ t, req = some t → EvalTerm c σ t (some (bool true))) ∧ PatVals c σ pats ws := by
   have hn := h.namesK
   have hwl : ws.length = args.length := sortsOf_len hX.sorts
   unfold premise
   rw [tr_and2, KoreAML.interp_sAnd]
-  have hreq : (KoreAML.tr ⟨tbl, []⟩ (reqPat KoreAML.R (req.map (Term.kore c (canonVars c vars))))).interpret (stdI_T c T) e a ↔
+  have hreq : (KoreAML.tr ⟨tbl, []⟩ (reqPat c KoreAML.R (req.map (Term.kore c (canonVars c vars))))).interpret (stdI_T c T) e a ↔
       KoreAML.Inh (stdI_T c T) σR a ∧ ∀ t, req = some t → EvalTerm c σ t (some (bool true)) := by
     cases hq : req with
     | none =>
@@ -356,7 +356,7 @@ theorem premise_iff (h : HypModelCore c) {vars args : List Srt} {req : Option Te
     (hreqOK : ∀ t, req = some t → TermOK c (· < vars.length) t)
     (hpatOK : ∀ p ∈ pats, PatOK c (· < vars.length) p) (hlen : pats.length = args.length)
     {ws : List GroundTerm} (hX : ArgsAt c tbl e args ws) (a : Elem) :
-    (KoreAML.tr ⟨tbl, []⟩ (premise (args.map c.sortName) (req.map (Term.kore c (canonVars c vars)))
+    (KoreAML.tr ⟨tbl, []⟩ (premise c (args.map c.sortName) (req.map (Term.kore c (canonVars c vars)))
       (Term.koreList c (canonVars c vars) pats))).interpret (stdI c) e a ↔
       KoreAML.Inh (stdI c) σR a ∧ (∀ t, req = some t → EvalTerm c σ t (some (bool true))) ∧ PatVals c σ pats ws :=
   AtT.premise_iff (c := c) (T := StepM c) (h := h) (vars := vars) (args := args) (req := req) (pats := pats) (tbl := tbl) (e := e) (σR := σR) (hR := hR) (hRs := hRs) (σ := σ) (hvar := hvar) (hreqOK := hreqOK) (hpatOK := hpatOK) (hlen := hlen) (ws := ws) (hX := hX) (a := a)
@@ -480,7 +480,7 @@ theorem varOccsList_mem : ∀ {ts : List Term} {i : Nat}, i ∈ varOccsList ts �
 /-- A variable of a premise's patterns is free in the premise. -/
 theorem freeOf_premise_var {args : List Srt} {req : Option Kore.Pattern} {pats : List Term} {vars : List Srt}
     (hlen : pats.length = args.length) {i : Nat} (hi : i ∈ varOccsList pats) :
-    canonKey c vars i ∈ KoreAML.freeOf [] (premise (args.map c.sortName) req (Term.koreList c (canonVars c vars) pats)) := by
+    canonKey c vars i ∈ KoreAML.freeOf [] (premise c (args.map c.sortName) req (Term.koreList c (canonVars c vars) pats)) := by
   obtain ⟨n, t, ht, hit⟩ := varOccsList_mem hi
   have hlt : n < args.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp ht).1
   have hq : (c.sortName (args[n]'hlt), Term.kore c (canonVars c vars) t) ∈
@@ -603,9 +603,9 @@ theorem sat_eqnCl (h : HypModelCore c) {fn : Fn} (hfn : fn ∈ c.allFns) {vars :
     {prem : Kore.Pattern} {rhs : Term} (hrhsOK : TermOK c (· < vars.length) rhs)
     {ens : Option Term} (hensOK : ∀ t, ens = some t → TermOK c (· < vars.length) t)
     (hV : ∀ i < vars.length, canonKey c vars i ∈ KoreAML.freeOf [] (.implies KoreAML.R prem
-      (fnConcl c fn (Term.kore c (canonVars c vars) rhs) (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))))
+      (fnConcl c fn (Term.kore c (canonVars c vars) rhs) (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))))
     (hVv : ∀ i < vars.length, canonKey c vars i ∈ KoreAML.varsOf (.implies KoreAML.R prem
-      (fnConcl c fn (Term.kore c (canonVars c vars) rhs) (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))))
+      (fnConcl c fn (Term.kore c (canonVars c vars) rhs) (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))))
     (hread : ∀ (tbl : KoreAML.VarTable) (e : Valuation Elem) (ws : List GroundTerm) (a : Elem), EqnAt c T fn vars tbl e ws →
       (∀ k ∈ KoreAML.varsOf prem, k ∈ tbl) →
       KoreAML.Inh (stdI_T c T) (e.evalEvar (tbl.ev (.sortVar "R"))) a → (KoreAML.tr ⟨tbl, []⟩ prem).interpret (stdI_T c T) e a →
@@ -613,20 +613,20 @@ theorem sat_eqnCl (h : HypModelCore c) {fn : Fn} (hfn : fn ∈ c.allFns) {vars :
         ∀ t, ens = some t → EvalTerm c (substE c tbl vars e) t (some (bool true))) :
     stdI_T c T ⊧ᴵ (KoreAML.trAxiom [] [] ⟨0, "kernel", (⟨[KoreAML.Rv],
       .implies KoreAML.R prem (fnConcl c fn (Term.kore c (canonVars c vars) rhs)
-        (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars))))), []⟩ : Kore.Axiom)⟩).pat := by
+        (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars))))), []⟩ : Kore.Axiom)⟩).pat := by
   have hn := h.namesK
   have hfs := h.fnSorts hfn
   intro e m
   unfold KoreAML.trAxiom
   dsimp only
   have hsortP : KoreAML.sortOf [] (.implies KoreAML.R prem (fnConcl c fn (Term.kore c (canonVars c vars) rhs)
-        (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))) =
+        (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))) =
       some KoreAML.R := rfl
   simp only [hsortP]
   rw [interpret_impl]
   intro hgs
   generalize hP : (Kore.Pattern.implies KoreAML.R prem (fnConcl c fn (Term.kore c (canonVars c vars) rhs)
-        (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))) = P at hgs ⊢
+        (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))) = P at hgs ⊢
   have hPv : ∀ k ∈ KoreAML.varsOf prem, k ∈ KoreAML.varsOf P := fun k hk => by
     rw [← hP, KoreAML.varsOf]; exact List.mem_append_left _ (List.mem_append_right _ hk)
   generalize htb : KoreAML.tableOf [KoreAML.Rv] P = tbl at hgs ⊢
@@ -686,7 +686,7 @@ theorem sat_eqnCl (h : HypModelCore c) {fn : Fn} (hfn : fn ∈ c.allFns) {vars :
   intro a
   have hPtr : KoreAML.tr ⟨tbl, []⟩ P = KoreAML.sImp (KoreAML.trSort tbl KoreAML.R) (KoreAML.tr ⟨tbl, []⟩ prem)
       (KoreAML.tr ⟨tbl, []⟩ (fnConcl c fn (Term.kore c (canonVars c vars) rhs)
-        (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))) := by
+        (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))) := by
     rw [← hP, KoreAML.tr]
   rw [hPtr, KoreAML.interp_sImp]
   constructor
@@ -703,7 +703,7 @@ theorem sat_eqnCl (h : HypModelCore c) {fn : Fn} (hfn : fn ∈ c.allFns) {vars :
     refine ⟨ha, fun b hb => ?_⟩
     have hSres' : ∀ b, (KoreAML.trSort tbl (srtOf c fn.result)).interpret (stdI_T c T) e b ↔
         b = .srt fn.result := fun b => by unfold srtOf; exact hSres b
-    have hens : ((KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c fn.result)
+    have hens : ((KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c fn.result)
         (ens.map (Term.kore c (canonVars c vars))))).interpret (stdI_T c T) e b ↔
           ∀ t, ens = some t → EvalTerm c (substE c tbl vars e) t (some (bool true))) := by
       cases hq : ens with
@@ -735,9 +735,9 @@ theorem sat_eqnCl (h : HypModelCore c) {fn : Fn} (hfn : fn ∈ c.allFns) {vars :
     {prem : Kore.Pattern} {rhs : Term} (hrhsOK : TermOK c (· < vars.length) rhs)
     {ens : Option Term} (hensOK : ∀ t, ens = some t → TermOK c (· < vars.length) t)
     (hV : ∀ i < vars.length, canonKey c vars i ∈ KoreAML.freeOf [] (.implies KoreAML.R prem
-      (fnConcl c fn (Term.kore c (canonVars c vars) rhs) (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))))
+      (fnConcl c fn (Term.kore c (canonVars c vars) rhs) (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))))
     (hVv : ∀ i < vars.length, canonKey c vars i ∈ KoreAML.varsOf (.implies KoreAML.R prem
-      (fnConcl c fn (Term.kore c (canonVars c vars) rhs) (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))))
+      (fnConcl c fn (Term.kore c (canonVars c vars) rhs) (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars)))))))
     (hread : ∀ (tbl : KoreAML.VarTable) (e : Valuation Elem) (ws : List GroundTerm) (a : Elem), EqnAt c fn vars tbl e ws →
       (∀ k ∈ KoreAML.varsOf prem, k ∈ tbl) →
       KoreAML.Inh (stdI c) (e.evalEvar (tbl.ev (.sortVar "R"))) a → (KoreAML.tr ⟨tbl, []⟩ prem).interpret (stdI c) e a →
@@ -745,7 +745,7 @@ theorem sat_eqnCl (h : HypModelCore c) {fn : Fn} (hfn : fn ∈ c.allFns) {vars :
         ∀ t, ens = some t → EvalTerm c (substE c tbl vars e) t (some (bool true))) :
     stdI c ⊧ᴵ (KoreAML.trAxiom [] [] ⟨0, "kernel", (⟨[KoreAML.Rv],
       .implies KoreAML.R prem (fnConcl c fn (Term.kore c (canonVars c vars) rhs)
-        (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars))))), []⟩ : Kore.Axiom)⟩).pat :=
+        (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars))))), []⟩ : Kore.Axiom)⟩).pat :=
   AtT.sat_eqnCl (c := c) (T := StepM c) (h := h) (fn := fn) (hfn := hfn) (vars := vars) (hnum := hnum) (prem := prem) (rhs := rhs) (hrhsOK := hrhsOK) (ens := ens) (hensOK := hensOK) (hV := hV) (hVv := hVv)
     (hread := fun tbl e ws a hE => hread tbl e ws a ⟨hE.R, hE.Xk, hE.Vk, hE.Rs, hE.args, hE.vin⟩)
 
@@ -763,7 +763,7 @@ theorem sat_eqn (h : HypModelCore c) {fn : Fn} (hfn : fn ∈ c.allFns) {vars : L
         ∀ t, ens = some t → EvalTerm c (substE c tbl vars e) t (some (bool true))) :
     stdI c ⊧ᴵ (KoreAML.trAxiom [] [] ⟨0, "kernel", (⟨[KoreAML.Rv],
       .implies KoreAML.R prem (fnConcl c fn (Term.kore c (canonVars c vars) rhs)
-        (reqPat (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars))))), []⟩ : Kore.Axiom)⟩).pat :=
+        (reqPat c (srtOf c fn.result) (ens.map (Term.kore c (canonVars c vars))))), []⟩ : Kore.Axiom)⟩).pat :=
   sat_eqnCl h hfn hnum hrhsOK hensOK (fun i hi => by rw [KoreAML.freeOf]; exact List.mem_append_left _ (hV i hi))
     (fun i hi => by rw [KoreAML.varsOf]; exact List.mem_append_left _ (List.mem_append_right _ (hVv i hi))) hread
 
@@ -777,7 +777,7 @@ theorem varsOf_not_excl {fn : Fn} {cls : List Clause} {cl : Clause} (hcl : cl �
 
 theorem varsOf_premise_var {args : List Srt} {req : Option Kore.Pattern} {pats : List Term} {vars : List Srt}
     (hlen : pats.length = args.length) {i : Nat} (hi : i ∈ varOccsList pats) :
-    canonKey c vars i ∈ KoreAML.varsOf (premise (args.map c.sortName) req (Term.koreList c (canonVars c vars) pats)) := by
+    canonKey c vars i ∈ KoreAML.varsOf (premise c (args.map c.sortName) req (Term.koreList c (canonVars c vars) pats)) := by
   obtain ⟨n, t, ht, hit⟩ := varOccsList_mem hi
   have hlt : n < args.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp ht).1
   have hq : (c.sortName (args[n]'hlt), Term.kore c (canonVars c vars) t) ∈
@@ -862,19 +862,19 @@ theorem sat_fallbackItems (h : HypModelCore c) {fn : Fn} {vs : List GroundTerm} 
   have hmi := h.det
   generalize hpr : Kore.Pattern.and KoreAML.R [.not KoreAML.R
       (KoreAML.anyOf (fn.clauses.map fun cl => exclusion c fn cl (canonClausePres cl))),
-    premise (fn.args.map c.sortName) none (GroundTerm.koreList c vs)] = prem
+    premise c (fn.args.map c.sortName) none (GroundTerm.koreList c vs)] = prem
   change stdI_T c T ⊧ᴵ (KoreAML.trAxiom [] [] ⟨0, "kernel", (⟨[KoreAML.Rv],
-      .implies KoreAML.R prem (fnConcl c fn (restRhs c fn vs) (reqPat (srtOf c fn.result) none)), []⟩ : Kore.Axiom)⟩).pat
+      .implies KoreAML.R prem (fnConcl c fn (restRhs c fn vs) (reqPat c (srtOf c fn.result) none)), []⟩ : Kore.Axiom)⟩).pat
   intro e m
   unfold KoreAML.trAxiom
   dsimp only
   have hsortP : KoreAML.sortOf [] (.implies KoreAML.R prem (fnConcl c fn (restRhs c fn vs)
-      (reqPat (srtOf c fn.result) none))) = some KoreAML.R := rfl
+      (reqPat c (srtOf c fn.result) none))) = some KoreAML.R := rfl
   simp only [hsortP]
   rw [interpret_impl]
   intro hgs
   generalize hP : (Kore.Pattern.implies KoreAML.R prem (fnConcl c fn (restRhs c fn vs)
-      (reqPat (srtOf c fn.result) none))) = P at hgs ⊢
+      (reqPat c (srtOf c fn.result) none))) = P at hgs ⊢
   generalize htb : KoreAML.tableOf [KoreAML.Rv] P = tbl at hgs ⊢
   have hguard : ∀ k ∈ (([KoreAML.Rv].map KoreAML.sortVarKey) ++ KoreAML.freeOf [] P).eraseDups,
       (KoreAML.guardOf tbl k).interpret (stdI_T c T) e m := fun k hk =>
@@ -899,7 +899,7 @@ theorem sat_fallbackItems (h : HypModelCore c) {fn : Fn} {vs : List GroundTerm} 
   rw [KoreAML.interp_equal defOK_std]
   intro a
   have hPtr : KoreAML.tr ⟨tbl, []⟩ P = KoreAML.sImp (KoreAML.trSort tbl KoreAML.R) (KoreAML.tr ⟨tbl, []⟩ prem)
-      (KoreAML.tr ⟨tbl, []⟩ (fnConcl c fn (restRhs c fn vs) (reqPat (srtOf c fn.result) none))) := by
+      (KoreAML.tr ⟨tbl, []⟩ (fnConcl c fn (restRhs c fn vs) (reqPat c (srtOf c fn.result) none))) := by
     rw [← hP, KoreAML.tr]
   rw [hPtr, KoreAML.interp_sImp]
   constructor
@@ -935,7 +935,7 @@ theorem sat_fallbackItems (h : HypModelCore c) {fn : Fn} {vs : List GroundTerm} 
       refine ⟨ha, fun b hb => ?_⟩
       have hSres' : ∀ b, (KoreAML.trSort tbl (srtOf c fn.result)).interpret (stdI_T c T) e b ↔
           b = .srt fn.result := fun b => by unfold srtOf; exact hSres b
-      have hens : (KoreAML.tr ⟨tbl, []⟩ (reqPat (srtOf c fn.result) none)).interpret (stdI_T c T) e b := by
+      have hens : (KoreAML.tr ⟨tbl, []⟩ (reqPat c (srtOf c fn.result) none)).interpret (stdI_T c T) e b := by
         simp only [reqPat]
         rw [KoreAML.tr, KoreAML.interp_sTop defOK_std (by unfold srtOf; rw [trSort_srt]; rfl),
           KoreAML.interp_inhOf_of hSres']

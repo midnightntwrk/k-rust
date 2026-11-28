@@ -1,5 +1,6 @@
 id = "t214-eq-nonexec-owise"
 kind = "text"
+family = "priority"
 subject = "A non-executable equation, choose(b, Y) => Y, beside an executable one, choose(a, Y) => Y, and an [owise] one, choose(X, _) => X: whether the [owise] equation applies at choose(b, a), and what choose(b, a) is."
 retro = ["P7"]
 origin = "kcore-spec fixture e5-owise-nonexec"
@@ -29,12 +30,14 @@ name = "in-order"
 statement = "The non-executable equation counts among the equations the [owise] one waits on."
 answer = "choose(b, a) = a, by the non-executable equation; the [owise] equation states nothing."
 consequence = "The text has a model; choose(x, y) = y at every x and y."
+value = "not-a-value"
 
 [[reading]]
 name = "outside-order"
 statement = "The non-executable equation stands outside the priority order: the [owise] equation applies wherever the executable equations do not."
 answer = "No model: choose(b, a) = b by the [owise] equation and = a by the non-executable one."
 consequence = "Nothing is concluded about a configuration that needs choose(b, a)."
+value = "not-a-value"
 
 [ruling.kore]
 statement = "kompile writes the [owise] equation with a premise that negates the argument patterns of choose(a, Y) only (kore.txt:29-70), and the non-executable equation as a plain equation axiom with the attribute non-executable (kore.txt:95-114). So the [owise] axiom states choose(b, a) = b and the other choose(b, a) = a; with a and b distinct by the no-confusion axiom (kore.txt:18), the written sentences have no model. They follow the reading outside-order."
@@ -53,3 +56,9 @@ quote = '''axiom{}\not{SortFoo{}} (\and{SortFoo{}} (Lbla{}(), Lblb{}())) [constr
 source = "kore-syntax"
 locator = "haskell-backend/docs/kore-syntax.md:222-228 (K 7.1.337)"
 quote = "The meaning of particular attributes is implementation-defined."
+
+[default]
+parameter = "equation-nonexecutable-beside-owise"
+reading = "in-order"
+decided_by = "KCore"
+reason = '''The model check decides it. Under outside-order the [owise] equation's premise skips the non-executable equation, so at choose(b,a) both it and the [owise] equation apply with values a and b, which the text states distinct: the text has no model (kk:t214-eq-nonexec-owise [ruling.kore]). in-order has one (choose(b,a) = a, choose(x,y) = y elsewhere). non-executable is an attribute about a backend's use and no sentence gives it meaning in the theory, so kk:t12-eq-priority-owise's restriction applies to every equation by number.'''

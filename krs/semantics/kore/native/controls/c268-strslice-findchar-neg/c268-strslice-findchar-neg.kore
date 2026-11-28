@@ -1,0 +1,18 @@
+[]
+module C268-STRSLICE-FINDCHAR-NEG
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // fch is STRING.findChar, by its hook: function, not total, as K's text declares it (domains.md:1779)
+  hooked-symbol Lblfch{}(SortT{}, SortT{}, SortN{}) : SortN{} [function{}(), hook{}("STRING.findChar")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of a search for a character of "b" in "ab" from the index -1
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfch{}(\dv{SortT{}}("ab"), \dv{SortT{}}("b"), \dv{SortN{}}("-1")))) []
+endmodule []

@@ -1,5 +1,6 @@
 id = "t230-claim-reading"
 kind = "text"
+family = "frontend"
 subject = "The claim sum-spec of imp-semantics examples/specs/imp-sum-spec.k (module IMP-SUM-SPEC over IMP-VERIFICATION): its modality when it carries neither one-path nor all-path, whether $n + -1 holds the integer token -1 or unary minus over 1, what it states of a cell it does not mention (the generated counter), and the frame ... of its k cell."
 origin = "imp-semantics examples/specs/imp-sum-spec.k at commit 683a7734, with the four files it requires (src/kimp/kdist/imp-semantics: imp-verification.k, imp.k, calc.k, expr.k) written before it in the one file of the entry, their requires lines dropped and nothing else changed; the KORE text of its claims is kcore-spec fixture cs-sum-spec-kore (kcore-spec/examples/ref-kimp/claims/imp-sum-spec/spec.kore, the command in kprove.txt beside it)"
 rests_on = ["kk:t224-all-path-alias"]
@@ -104,27 +105,35 @@ quote = "alias weakExistsFinally{A}(A) : A where weakExistsFinally{A}(@X:A) := @
 
 [[reading]]
 name = "claim-all-path"
+points = ["claim-modality"]
 statement = "A claim with neither attribute is an all-path claim: every complete path from a configuration of the left side passes through a configuration of the right side."
 answer = "sum-spec states that every run from the left configuration with N >= 0, completed, reaches the right configuration."
 consequence = "The claim is AllPath of the step relation from the left pattern to the right one."
+value = {claim-modality = "not-a-value"}
 
 [[reading]]
 name = "claim-one-path"
+points = ["claim-modality"]
 statement = "A claim with neither attribute is a one-path claim: some path from a configuration of the left side reaches a configuration of the right side."
 answer = "sum-spec states that some run from the left configuration with N >= 0 reaches the right configuration."
 consequence = "The claim is the existence of a run; where the step relation branches it asks less than claim-all-path, and on a run that never ends it asks more."
+value = {claim-modality = "not-a-value"}
 
 [[reading]]
 name = "counter-unchanged"
+points = ["unmentioned-counter"]
 statement = "A cell the claim does not mention holds one value, the same on both sides, as the context the completion adds is the same on the left and the right."
 answer = "The generated counter is one variable C on both sides of sum-spec."
 consequence = "The right side fixes the counter: the target configuration has the counter of the start."
+value = {unmentioned-counter = "not-a-value"}
 
 [[reading]]
 name = "counter-any"
+points = ["unmentioned-counter"]
 statement = "A cell the claim does not mention is unconstrained on the right side: the target may hold any value there."
 answer = "The generated counter is C on the left and any value on the right of sum-spec."
 consequence = "The right side is a set over every counter value; the statement is weaker than counter-unchanged's."
+value = {unmentioned-counter = "not-a-value"}
 
 [[observe]]
 file = "kompile.txt"
@@ -141,3 +150,17 @@ text = "kprove 7.1.337 states its default in its option list, '--default-claim-t
 [[note]]
 implementation = "krust"
 text = "The k-rust snapshot module_to_kore__claims_rewrite_the_generated_counter_to_an_existential.snap writes a claim's generated counter on the right side as an existential, as kprove does."
+
+[[default]]
+parameter = "claim-without-path-attribute"
+point = "claim-modality"
+reading = "claim-all-path"
+decided_by = "KCore"
+reason = '''No sentence says which claim type applies when neither one-path nor all-path nor the command line option is given (user_manual.md:2317-2331; kk:t230-claim-reading (d)). The frontend states its default, --default-claim-type defaulting to ALL_PATH, and writes sum-spec with the all-path alias weakAlwaysFinally (kk:t230-claim-reading's kprove note; kcore/kcore-spec/examples/ref-kimp/claims/imp-sum-spec/spec.kore:21-29) [source of the option list, as the note records]. The proving backend reads that alias as an all-path claim (Haskell, Kore/Reachability/AllPathClaim.hs:174) [source]; LLVM proves no claim. No sentence and no implementation reads such a claim as one-path, so claim-one-path is a mutant. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "claim-unmentioned-counter"
+point = "unmentioned-counter"
+reading = "counter-any"
+decided_by = "KCore"
+reason = '''No sentence says whether a cell a claim does not mention, here the generated counter, holds one value on both sides or any value on the right (15_configurations/README.md:165-168, 183-189; kk:t230-claim-reading (e)). The frontend writes the right side's counter as a variable bound by an existential inside the right side, so the target admits any counter value (kk:t230-claim-reading [ruling.kore] (3); kcore/kcore-spec/examples/ref-kimp/claims/imp-sum-spec/spec.kore:21-29), and the Haskell backend proves the claim so written. krust writes the same, which is no evidence (it mirrors the frontend). No sentence and no implementation reads the counter as unchanged, so counter-unchanged is a mutant. A default names a hypothesis; it discharges nothing.'''

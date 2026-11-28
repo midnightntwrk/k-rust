@@ -1,5 +1,6 @@
 id = "t128-eq-rhs-bottom"
 kind = "text"
+family = "connectives"
 subject = "A function equation whose right side is #Bottom under a requires, f(X) => #Bottom requires X <Int 0, beside f(X) => X [owise]: what an empty right side of an equation states."
 retro = ["M7"]
 origin = "kcore-spec fixture e3-ml-eq-rhs-bottom"

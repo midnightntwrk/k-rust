@@ -1,5 +1,6 @@
 id = "t330-ovl-fun-ctor"
 kind = "text"
+family = "sorts"
 subject = "A constructor production overloading a function production: plus at Exp (a constructor) over plus at Int (a function with plusInt(I1, I2) => I1 +Int I2), and cap at Gas (a constructor) over cap at N (a total function with result Gas and cap(z) => inf). Whether the overload restriction makes the constructor's term at injected arguments the function's value, and how that stands with the constructor's own sentences."
 origin = "kcore-spec fixtures e5-ovl-fun (the plus productions) and e5-ovl-fun-keep (the cap productions), joined in one module"
 rests_on = ["kk:t197-overload-ctor", "kk:t228-ctor-distinct", "kk:t16-match-inj", "kk:t11-eq-applies"]
@@ -60,12 +61,14 @@ name = "overload-equal"
 statement = "The restriction holds: a constructor overloading a function takes the function's value at the arguments the overload covers, and its constructor sentences hold at the arguments it does not cover."
 answer = "plusExp(inj(i), inj(j)) is inj(i + j) for all integers i and j: plusExp(inj(1), inj(2)) and plusExp(inj(2), inj(1)) are one element, inj(3). capGas(inj(z)) is inf. plusExp and capGas are injective, and capGas apart from inf, at arguments that are not injected integers, resp. not the injected z."
 consequence = "A pattern plusExp(X, Y) matches inj(3) under several substitutions; a pattern capGas(G) matches inf with G = inj(z)."
+value = "not-a-value"
 
 [[reading]]
 name = "distinct"
 statement = "The constructor sentences hold at every argument and the restriction does not hold of a constructor overloading a function: plusExp and capGas build terms of their own."
 answer = "plusExp(inj(1), inj(2)) and plusExp(inj(2), inj(1)) are two elements, neither of them inj(3); capGas(inj(z)) is not inf. plusInt(1, 2) = 3 and capN(z) = inf hold of the functions alone."
 consequence = "A pattern plusExp(X, Y) does not match inj(3), and capGas(G) does not match inf."
+value = "not-a-value"
 
 [[note]]
 implementation = "kcore"
@@ -74,3 +77,9 @@ text = "Accounts of kcore-spec fixtures e5-ovl-fun and e5-ovl-fun-keep (test/con
 [[observe]]
 file = "kore.txt"
 contains = "symbol-overload{}(LblcapGas{}(),LblcapN{}())"
+
+[default]
+parameter = "constructor-overloading-function"
+reading = "overload-equal"
+decided_by = "KCore"
+reason = '''A constructor production overloading a function production: the restriction (user_manual.md:381-390) makes plusExp(inj(1), inj(2)) and plusExp(inj(2), inj(1)) one element and capGas(inj(z)) inf, the tutorial's constructor sentences deny both (kk:t330-ovl-fun-ctor (3)), and no sentence says which gives way. Both backends of K 7.1.337 take the restriction. kompile marks plusExp and capGas anywhere (kk:t330-ovl-fun-ctor kore.txt:8, :20). LLVM [source] compiles an anywhere symbol as a function (matching Parser.scala:138-145) whose equations include the unconditional overload axioms (Parser.scala:303), so plusExp(inj(i), inj(j)) evaluates to inj(plusInt(i, j)). Haskell [source] does not ignore overload equations in evaluation (Kore/Equation/Registry.hs:124-133). The text leaves a choice, so the evaluating backend's sense is taken, as at overload-covered-arguments. distinct is the mutant. A default names a hypothesis; it discharges nothing.'''

@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c208-strslice-t171-substr-edges (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C208-STRSLICE-T171-SUBSTR-EDGES"
+argument = '''
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
+declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constants go and
+c of two arguments at T; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(X0, X1))); and the one rewrite axiom go => c(sub("abc", 0, 0), sub("abc", 3, 3)).
+The run starts at go. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is
+String's domain and N Int's by their sort hooks, and sub passes t405 (2)'s test at the sorts K's
+text states STRING.substr at, (String, Int, Int) : String (domains.md:1758).
+The values. Both are empty ranges at the edges of a non-empty string, (0, 0) and (n, n) with n = 3.
+kk:t171-substr-empty-range leaves the empty range open only inside the string: its reason derives
+"" at the edges under every reading (the edge empty ranges, decided 2026-11-26). replaceFirst("abc",
+"abc", R) replaces the first occurrence of "abc" in "abc", the whole string, so its value is R
+(domains.md:1843-1845; total, 1854); its equation (1901-1903), whose requires findString("abc",
+"abc", 0) >= 0 holds (the occurrence at 0, 1763-1765), states it equal to substrString("abc", 0, 0)
++String R +String substrString("abc", 3, 3), each operand one string (substrString total, 1758);
+so both substrings are "". At the KORE level that is STRING.substr's value there, which the hook
+attribute carries (t405 A, reason (4); t171's reason, "At the KORE level"). So go steps to
+c("", ""), a c-term, which no rule rewrites: the end is {c("", "")} (kk:t06-final-configuration).
+What this control tells. kore.k answered the point's ticket KK-WAVE0-S2-SUBSTR-EMPTY at every empty
+range before (STRSLICE's first slice); this end is the same under each of t171's readings, so no
+reading of it is taken here and none is open.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortT{}}(""), \dv{SortT{}}(""))']

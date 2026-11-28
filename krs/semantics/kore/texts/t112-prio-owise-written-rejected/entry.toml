@@ -1,5 +1,6 @@
 id = "t112-prio-owise-written-rejected"
 kind = "text"
+family = "priority"
 subject = "A rule with [owise, priority(40)] beside a second rewrite rule: kompile writes a definition and then rejects it in validating it (exit 113). Whether the K text has a meaning."
 retro = ["T5", "P5"]
 origin = "kcore-spec fixture c3-rule-prio-owise-one-comp"
@@ -7,14 +8,18 @@ origin = "kcore-spec fixture c3-rule-prio-owise-one-comp"
 [text]
 files = ["t112-prio-owise-written-rejected.k"]
 kompile = "rejects"
-frontend = "manual-silent"
+frontend = "differs"
+frontend_difference = "The text is a definition, its two rules as written ([ruling]); kompile 7.1.337 writes a definition and then refuses it, kore-exec stopping on it with an error that asks to be reported (exit 113), and delivers no text."
 
 [ruling]
-status = "unsettled"
+status = "settled"
+form = "means"
+statement = "A K definition means what its sentences state, and the refusal says that the tool does not accept it: the K text is a definition, and its sentences are its two rules as written. The first rule carries two priority marks, 200 by owise and 40, beside the second rule, and the text has the meaning those sentences give. Which of the two marks holds, and so whether a(X) steps to b(X), to c() or to both, is no point of this entry: it is the point of a rule that carries both marks (retro row P5), which this entry does not rule."
 reason = """
 (1) A K definition becomes a matching logic theory, and the tools of the K framework are best-effort implementations of proof search in it (introduction-to-matching-logic.tex:1291-1294). No sentence of the manual says that a definition kompile rejects has no meaning, and none says that it has one; the manual says nothing of kompile's exit status or of a validation stage.
 (2) The refusal recorded here (kompile.txt) is a fact about the tool, its release and its stage: a definition was written and its validation rejected the combination of the two attributes on one axiom, with a message that asks to report the error.
-(3) Of the K sentences themselves: owise sets the priority of the rule to 200 (user_manual.md:1739-1741), and the rule also writes priority(40). No sentence says which of the two marks holds (retro row P5). That is what the text leaves open under the first reading; under the second there is nothing to read."""
+(3) Of the K sentences themselves: owise sets the priority of the rule to 200 (user_manual.md:1739-1741), and the rule also writes priority(40). No sentence says which of the two marks holds (retro row P5); that is the point of a rule carrying both marks, not this entry's.
+(4) So the text is read as its sentences state: by (1) no sentence makes a definition's meaning depend on a tool's acceptance, and by (2) the refusal is an observation of the tool. That a text kompile writes and then rejects is no definition rests on that refusal alone, and no sentence of the basis supports it: it is no reading of the text."""
 
 [[ruling.basis]]
 source = "matching-logic"
@@ -25,18 +30,6 @@ quote = '''That is, a \K language definition becomes a matching logic theory, an
 source = "manual"
 locator = "docs/user_manual.md:1739-1741 (K 7.1.337)"
 quote = "The number `200` is not chosen at random. In fact, when you use the `owise` attribute, what you are doing is implicitly setting the priority of the rule to `200`."
-
-[[reading]]
-name = "sentences-as-written"
-statement = "A K definition means what its sentences state; the refusal says that the tool does not accept it."
-answer = "The two rules are the text. The first carries two priority marks, 200 by owise and 40, and no sentence says which holds: a(X) steps to b(X), or to c(), or to both, as the mark that holds decides (row P5, not determined)."
-consequence = "A consumer may read the text, and must name the reading of the two marks it takes."
-
-[[reading]]
-name = "not-a-definition"
-statement = "A K definition is a text kompile accepts; a text it writes and then rejects is no definition."
-answer = "There is nothing to read: the K text has no meaning as a definition."
-consequence = "A consumer refuses the text, as it refuses a text the frontend rejects outright."
 
 [[observe]]
 file = "kompile.txt"

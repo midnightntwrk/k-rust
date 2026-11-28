@@ -13,7 +13,8 @@ Kinds:
   no-entry       no catalogue directory is named <dir> or starts with it
   no-reading     the entry defines no [[reading]] of that name
   reg-entry      a registry parameter's entry is no full id of an entry
-  reg-default    a decided default (or a policy pick) is no [[reading]] of the entry
+  reg-default    a decided default (or a policy pick) is no [[reading]] of the entry, other than, on a departure
+                 row, rest or an outcome a measured kompile, haskell or llvm column shows and agrees with
   reg-status     status and default/policy disagree (decided without either, undecided with one)
   reg-name       a parameter name repeats, or contains "kk:" or a t<digits> id
   reg-unlisted   a reading id KCore's Lean emits whose entry has no parameter
@@ -185,6 +186,18 @@ def depart_findings(row, where):
         yield "reg-no-departure", where
 
 
+def implementation_outcomes(row):
+    """The outcomes a departure row's measured kompile, haskell or llvm columns show and agree with.
+
+    krust is left out: krust is no evidence where it picks for itself."""
+    if row.get("kind") != "depart" or not isinstance(row.get("columns"), list):
+        return set()
+    return {c["outcome"] for c in row["columns"]
+            if isinstance(c, dict) and c.get("source") in ("kompile", "haskell", "llvm")
+            and c.get("relation") == "agrees" and nonempty(c.get("outcome"))
+            and c.get("outcome") != "unmeasured" and evidence_file(c.get("evidence"))}
+
+
 # The ids test/KkIds.lean prints.
 lean_readings = set()
 with open(emitted_path) as f:
@@ -240,8 +253,14 @@ for p in reg.get("parameter", []):
         findings.add(("reg-status", entry, where))
     if status not in ("decided", "undecided"):
         findings.add(("reg-status", entry, where))
+    shown = implementation_outcomes(p)
     for x in picks:
-        if x not in readings(d):
+        # rest is the decision's reserved outcome (a8, 2026-11-28): a departure row may name it with no
+        # [[reading]] of that name, where the text gives a value and the decision is rest. A departure row
+        # may also name an alternative that a measured implementation column shows and agrees with (a8,
+        # 2026-11-28, kk:t142's nearest-even): implementation-only alternatives live in the registry, and
+        # the catalogue holds them only as a [[note]].
+        if x not in readings(d) and not (p.get("kind") == "depart" and (x == "rest" or x in shown)):
             findings.add(("reg-default", f"{entry}#{x}", where))
     if "point" in p:
         pt = p["point"]

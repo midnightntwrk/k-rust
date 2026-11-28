@@ -80,6 +80,12 @@ fn a_sentence_outside_the_forms_is_not_read_as_a_fact() {
 /// exactly one value at every argument exactly when a sentence states it: the one-value form at
 /// the head's sorts is read into it, and its applications owe no definedness. The contrast
 /// differs only in that sentence: the head is the same equation head, and owes definedness.
+///
+/// Neither head has rigid normal forms. The role is operational (the head's equations fire);
+/// rigidity is the claim that two normal forms are different values, which `anywhere{}()` does
+/// not state (`kk:t490`: it adds no sentence), and the one-value sentence states that an
+/// application has one value, not that it differs from another's: a plain `anywhere` head is
+/// never rigid, with or without the sentence.
 #[test]
 fn an_anywhere_head_has_one_value_exactly_when_a_sentence_states_it() {
     let head = |sentence: &str| {
@@ -95,10 +101,12 @@ fn an_anywhere_head_has_one_value_exactly_when_a_sentence_states_it() {
     assert_eq!(stated.head_role(), HeadRole::EquationHead);
     assert!(stated.is_plain() && stated.stated_facts().one_value());
     assert!(stated.exactly_one_value() && stated.is_total_function());
+    assert!(!stated.has_rigid_normal_forms());
     let unstated = head("");
     assert_eq!(unstated.head_role(), HeadRole::EquationHead);
     assert!(unstated.is_plain() && !unstated.stated_facts().one_value());
     assert!(!unstated.exactly_one_value() && unstated.owes_definedness());
+    assert!(!unstated.has_rigid_normal_forms());
 }
 
 /// The fixtures whose anywhere heads mean one value at every argument state it by the written

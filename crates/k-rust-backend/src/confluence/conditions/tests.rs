@@ -832,6 +832,46 @@ fn a_negated_literal_is_read_only_where_its_term_is_shown_defined() {
     assert!(contradictory(d, &[not_equal_to_itself, nonzero]));
 }
 
+/// The guards as written: one term required true and false, directly, through `notBool` or as
+/// `\not` of the same requirement, holds on no instance. `\not(b = true)` beside `\not(b =
+/// false)` over the partial `b = X /Int Y >Int 0` holds where `Y` is 0 (both are `\not` of a
+/// literal whose term is undefined there), so it is not refuted; nor is a guard beside the
+/// negation of another.
+#[test]
+fn complementary_guards_as_written_are_read_with_the_not_caveat() {
+    use super::complementary_as_written;
+    let definition = definition();
+    let d = &definition;
+    let b_text = r#"gtInt{}(divInt{}(X:SortInt{}, Y:SortInt{}), \dv{SortInt{}}("0"))"#;
+    let c_text = "gtInt{}(X:SortInt{}, Y:SortInt{})";
+    let b = term(d, b_text);
+    let not_b = term(d, &format!("notBool{{}}({b_text})"));
+    let bool_value = |value: &str| term(d, &format!("\\dv{{SortBool{{}}}}(\"{value}\")"));
+    let requires = |t: &Term, value: &str| Predicate::Equals(t.clone(), bool_value(value));
+    let not = |p: Predicate| Predicate::Not(std::sync::Arc::new(p));
+    assert!(complementary_as_written(
+        d,
+        &[requires(&b, "true"), requires(&not_b, "true")]
+    ));
+    assert!(complementary_as_written(
+        d,
+        &[requires(&b, "true"), requires(&b, "false")]
+    ));
+    assert!(complementary_as_written(
+        d,
+        &[requires(&b, "true"), not(requires(&b, "true"))]
+    ));
+    assert!(!complementary_as_written(
+        d,
+        &[not(requires(&b, "true")), not(requires(&b, "false"))]
+    ));
+    let not_c = term(d, &format!("notBool{{}}({c_text})"));
+    assert!(!complementary_as_written(
+        d,
+        &[requires(&b, "true"), requires(&not_c, "true")]
+    ));
+}
+
 /// V7: merging the operands of a negative equality into one class refutes satisfiable
 /// conjunctions (`X =/=Int Y` beside `X ==Int 0` and `Y ==Int 1`), which the property test sees.
 #[test]

@@ -1,0 +1,20 @@
+[]
+module C321-FLOATSLICE-T143-ABS-ZERO
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortB{}, SortB{}, SortF{}, SortF{}, SortF{}) : SortS{} []
+  // --Float, absFloat and signFloat, by their hook attributes, total, as K's text declares them (domains.md:1536, 1562, 1608)
+  hooked-symbol Lblneg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg")]
+  hooked-symbol Lblabs{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.abs")]
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}, K2:SortF{}, K3:SortF{}, K4:SortF{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}, X2:SortF{}, X3:SortF{}, X4:SortF{}))) []
+  // go steps to c of signs and values of abs at the positive zeros, and of neg at 1.5
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsign{}(Lblabs{}(\dv{SortF{}}("0.0"))), Lblsign{}(Lblneg{}(\dv{SortF{}}("1.5"))), Lblabs{}(\dv{SortF{}}("0.0")), Lblabs{}(\dv{SortF{}}("0.0p24x8")), Lblneg{}(\dv{SortF{}}("1.5")))) []
+endmodule []

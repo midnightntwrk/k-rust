@@ -82,7 +82,8 @@ macro_rules! usage_line {
          [--no-confirm] [--no-filter]; MUTATIONS is a MUTATIONS.toml or a directory of \
          <topic>.toml files; PATTERNS.toml replaces the patterns FLOW.toml declares \
          ([[patterns]]) | kink-flow compare FLOW.toml [--only NAME]... [--lock FILE \
-         [--locked]] [--cache DIR] [--output json|text|verdicts] | kink-flow prune FLOW.toml \
+         [--locked]] [--cache DIR] [--explain [--mutations MUTATIONS]] [--output \
+         json|text|verdicts] | kink-flow prune FLOW.toml \
          (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock FILE] \
          [--compile-workers N] [--progress] [--cache DIR] [--output json|text] | kink-flow admit FLOW.toml FILE... [--found-by TEXT] \
          [--reason TEXT] [--cache DIR] [--mutations MUTATIONS [--lock FILE] [--only ID]...] \
@@ -858,6 +859,15 @@ const COMPARE_OPTIONS: &[VerbOption] = &[
          that declares identity (default: .kink-flow beside FLOW.toml)",
     ),
     option(
+        "--explain",
+        "list, beside each difference, the mutants whose recorded end at the program matches \
+         the answer (read from the mutant ends `run` keeps; report only)",
+    ),
+    option(
+        "--mutations MUTATIONS",
+        "with --explain: the mutation list (default: the flow's [mutations] lists)",
+    ),
+    option(
         "--output json|text|verdicts",
         "print the JSON document (default), one line per verdict and a summary, or the \
          deterministic verdicts rendering",
@@ -1090,7 +1100,7 @@ impl Verb {
             }
             Self::Compare => {
                 "compare FLOW.toml [--only NAME]... [--lock FILE [--locked]] [--cache DIR] \
-                 [--output json|text|verdicts]"
+                 [--explain [--mutations MUTATIONS]] [--output json|text|verdicts]"
             }
             Self::Prune => {
                 "prune FLOW.toml (MUTATIONS [PATTERNS.toml] | [FLOW.toml]...) [--full] [--lock \
@@ -2289,10 +2299,13 @@ fn mismatch_status(document: &Value) -> u8 {
 /// `equivalent`, `unkillable`), whatever verdict the mutation expects, which [`run_status`] joins
 /// apart ([`expectation_status`]); `timeout` and `unknown` have none ([`EXIT_UNANSWERED`]);
 /// `invalid-mutation` and `not-admitted` name a mutation its author must fix before it is judged
-/// ([`EXIT_UNASKED`]); `error` is a finding ([`EXIT_NO`]) when it reports a stored record
-/// `--verify` found different from the live one (`outcome-mismatch`, `resolution-mismatch`), and
-/// otherwise a failure that left the mutation unjudged ([`EXIT_UNASKED`]: a corpus error, no
-/// comparable program, a failed run).
+/// ([`EXIT_UNASKED`]), except `not-admitted` with reason [`CONSISTENCY_OPEN`], which has none
+/// ([`EXIT_UNANSWERED`]): k-rust's consistency check could not decide a pair of the mutant's
+/// equations, a limit of the check, not shown to be the author's error, so it is unjudged as a
+/// `timeout` is ([`run_status`] gives a waived one [`EXIT_UNASKED`]); `error` is a finding
+/// ([`EXIT_NO`]) when it reports a stored record `--verify` found different from the live one
+/// (`outcome-mismatch`, `resolution-mismatch`), and otherwise a failure that left the mutation
+/// unjudged ([`EXIT_UNASKED`]: a corpus error, no comparable program, a failed run).
 #[must_use]
 pub fn mutation_exit_status(status: &str, reason: Option<&str>) -> u8 {
     if status == "error"
@@ -2302,13 +2315,45 @@ pub fn mutation_exit_status(status: &str, reason: Option<&str>) -> u8 {
     {
         return EXIT_NO;
     }
+    if status == "not-admitted" && reason == Some(CONSISTENCY_OPEN) {
+        return EXIT_UNANSWERED;
+    }
     crate::determination::status("kill", "run", status).unwrap_or(EXIT_UNASKED)
+}
+
+/// The reason of a `not-admitted` mutation whose pairs k-rust's consistency check could not
+/// decide (kink-campaign `MutantScopeFailure::ConsistencyOpen`): no pair is shown to differ, so
+/// the refusal is a limit of the check, not shown to be the author's error
+/// ([`mutation_exit_status`]).
+pub const CONSISTENCY_OPEN: &str = "consistency-open";
+
+/// Whether a run document's row is a `not-admitted` mutation that a mutation waiver names: the
+/// waiver accepts a survival, and a mutant kink did not admit has no verdict to accept, so the
+/// waiver is the author's error ([`EXIT_UNASKED`]) whatever the reason, `consistency-open`
+/// included, whose row alone has no answer.
+fn waived_without_verdict(row: &Value) -> bool {
+    row["status"] == "not-admitted" && row["expectation"]["waiver"].is_object()
+}
+
+/// Whether a run document's row is a `not-admitted` mutation with reason [`CONSISTENCY_OPEN`]
+/// whose `pending` marker holds (`crate::report::pending_expectation`): the row has no answer, and
+/// the marker names the ticket whose work would let the check decide the mutant, so the row is
+/// accounted for ([`EXIT_YES`]) where it would otherwise be unanswered ([`EXIT_UNANSWERED`]). The
+/// row's status and reason are read again here, not only the marker's outcome, so that no other
+/// row is ever excused by a member that says it is pending.
+fn pending_accounted(row: &Value) -> bool {
+    row["status"] == "not-admitted"
+        && row["reason"] == CONSISTENCY_OPEN
+        && crate::report::pending_holds(&row["expectation"])
 }
 
 /// The exit status of a run document, which `run` prints and `report` prints again: the join of
 /// every mutation's ([`mutation_exit_status`]) and its expectation's ([`expectation_status`]: an
 /// unmet one [`EXIT_NO`], an inconclusive one [`EXIT_UNANSWERED`], checked from the row on every
-/// run, with or without `--locked`) and each program's baseline row's ([`baseline_status`]),
+/// run, with or without `--locked`; [`EXIT_UNASKED`] for a waiver of a `not-admitted` row,
+/// [`waived_without_verdict`]; [`EXIT_YES`] in place of the row's own [`EXIT_UNANSWERED`] for a
+/// consistency-open row whose `pending` marker holds, [`pending_accounted`], and [`EXIT_NO`] for
+/// a marker that has lapsed) and each program's baseline row's ([`baseline_status`]),
 /// [`EXIT_NO`] for a `--verify` mismatch and for a lock `--locked` found the run would change
 /// (`lock.status` `stale`: a stored record that differs from the live value, as `--verify`
 /// reports one), and [`EXIT_UNASKED`] for a refused specification or lock, or a record, report or
@@ -2329,17 +2374,28 @@ pub fn run_status(document: &Value) -> u8 {
         .into_iter()
         .flatten()
         .map(|row| {
-            let status = mutation_exit_status(
-                row["status"].as_str().unwrap_or_default(),
-                row["reason"].as_str(),
-            );
-            exit_join(
-                exit_join(
-                    status,
-                    expectation_status("mutation-expectation", "run", row),
-                ),
+            let status = if waived_without_verdict(row) {
+                EXIT_UNASKED
+            } else if pending_accounted(row) {
+                EXIT_YES
+            } else {
+                mutation_exit_status(
+                    row["status"].as_str().unwrap_or_default(),
+                    row["reason"].as_str(),
+                )
+            };
+            let lapsed = if crate::report::pending_lapsed(&row["expectation"]) {
+                EXIT_NO
+            } else {
+                EXIT_YES
+            };
+            [
+                expectation_status("mutation-expectation", "run", row),
+                lapsed,
                 record_status(row),
-            )
+            ]
+            .into_iter()
+            .fold(status, exit_join)
         })
         .fold(EXIT_YES, exit_join);
     exit_join(
@@ -2863,6 +2919,11 @@ fn compare_options(
                 options.lock = Some(PathBuf::from(file));
             }
             "--locked" if !options.locked => options.locked = true,
+            "--explain" if !options.explain => options.explain = true,
+            "--mutations" if options.mutations.is_none() => {
+                let list = args.next().ok_or("--mutations needs a mutation list")?;
+                options.mutations = Some(PathBuf::from(list));
+            }
             "--output" if output.is_none() => {
                 let value = args.next().ok_or("--output needs json, text or verdicts")?;
                 output = Some(match value.as_str() {
@@ -2881,6 +2942,9 @@ fn compare_options(
     }
     if options.locked && options.lock.is_none() {
         return Err("--locked compares the run with its lock: give --lock FILE".to_owned());
+    }
+    if options.mutations.is_some() && !options.explain {
+        return Err("--mutations names the list --explain reads: give --explain".to_owned());
     }
     Ok((options, output.unwrap_or_default()))
 }
@@ -3406,7 +3470,8 @@ pub fn report(manifest: &Path, options: &ReportOptions) -> (Value, u8) {
 /// `--locked` found that the run would change its lock; [`EXIT_UNANSWERED`] when a mutation is
 /// `timeout` or `unknown`; [`EXIT_UNASKED`] when the manifest, the mutation list, the lock, the
 /// specification or a program is refused, a selected mutation is invalid (`invalid-mutation` or
-/// `not-admitted`: [`invalid_mutations`]), a run failed, a cache file could not be written, no
+/// `not-admitted`: [`invalid_mutations`]; a `not-admitted` one with reason [`CONSISTENCY_OPEN`]
+/// is [`EXIT_UNANSWERED`] instead, unless a waiver names it), a run failed, a cache file could not be written, no
 /// program is comparable, or a baseline run no longer matches its cached result (the run then
 /// stops); a run with several of these exits with their [`exit_join`].
 pub fn run(manifest: &Path, mutations: &Path, options: &RunOptions) -> (Value, u8) {
@@ -3435,9 +3500,11 @@ pub fn run_mode(
 
 /// The number of a run document's rows whose mutation its author must fix before it is judged:
 /// status `invalid-mutation` (it does not resolve, or a front end refused it) or `not-admitted` (its
-/// mutant does not compile, may have no model: `inconsistent-mutant`, or declares a plain symbol
-/// with no stated one value: `plain-one-value`). Every other status is a
-/// verdict about the corpus or a fault of the tool or the host, not of the mutation.
+/// mutant does not compile, may have no model: `inconsistent-mutant` or `consistency-open`, or
+/// declares a plain symbol with no stated one value: `plain-one-value`). Every other status is a
+/// verdict about the corpus or a fault of the tool or the host, not of the mutation. A
+/// `consistency-open` row is counted here, as the document's counts are by status, though its
+/// exit status is [`EXIT_UNANSWERED`] ([`mutation_exit_status`]).
 pub fn invalid_mutations(document: &Value) -> u64 {
     [crate::search::INVALID_MUTATION, "not-admitted"]
         .iter()

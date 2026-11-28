@@ -1,5 +1,6 @@
 id = "t107-generated-names"
 kind = "text"
+family = "frontend"
 subject = "The names and attributes kompile generates (a symbol label holding the module name, generated variables, UNIQUE_ID, Source, Location) and the order of disjuncts and attributes: whether any of them is part of what a sentence states."
 retro = ["T2"]
 

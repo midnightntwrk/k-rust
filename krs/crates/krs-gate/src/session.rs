@@ -32,9 +32,13 @@ use std::{
 };
 
 /// How every run, search and proof of a gate session reads the parameters of KCore's registry:
-/// strict, since a gate compares against what every reading gives. A run stops at a step
-/// depending on a parameter, taking no reading of it, instead of taking its default.
-pub const GATE_READING_MODE: ReadingModeArg = ReadingModeArg::Strict;
+/// default, since a conformance gate compares decided answers. A step depending on a parameter
+/// takes the reading its default or policy gives and records it (`readings` on the leaf, state
+/// or proof), so the answer is reached under that reading and the gate reports it beside the
+/// answer; a step at an undecided parameter, or one default mode does not yet take, still stops
+/// there taking no reading (an `open-point` cause). No gate operation checks strict stops: that
+/// is a utility check of the reading modes, not conformance coverage.
+pub const GATE_READING_MODE: ReadingModeArg = ReadingModeArg::Default;
 
 fn required_string<'a>(request: &'a Value, key: &str) -> Result<&'a str, Box<dyn Error>> {
     request
@@ -91,12 +95,21 @@ fn execute(
             .leaves
             .iter()
             .map(|leaf| {
-                json!({
+                let mut summary = json!({
                     "reason": leaf.reason, "depth": leaf.depth, "detail": leaf.detail,
                     "trace": leaf.trace,
-                })
+                });
+                // As the full response spells them: the readings the leaf's path took and the
+                // stopped step's structured cause, each omitted when absent.
+                if !leaf.readings.is_empty() {
+                    summary["readings"] = json!(leaf.readings);
+                }
+                if let Some(cause) = &leaf.cause {
+                    summary["cause"] = serde_json::to_value(cause)?;
+                }
+                Ok(summary)
             })
-            .collect::<Vec<_>>();
+            .collect::<Result<Vec<_>, Box<dyn Error>>>()?;
         with_marks(
             json!({"modality": result.modality, "leaves": leaves}),
             &result.implementation_chosen_values,
@@ -112,6 +125,17 @@ fn execute(
 fn with_marks(mut summary: Value, marks: &[ChosenValueOutput]) -> Value {
     if !marks.is_empty() {
         summary["implementationChosenValues"] = json!(marks);
+    }
+    summary
+}
+
+/// A retaining search response's summary with its marks ([`with_marks`]) and the readings of
+/// parameters of KCore's registry the search took (`readings`), each spelled as the full response
+/// spells it: omitted when empty.
+fn with_search_choices(summary: Value, result: &k_rust::backend::KoreSearchResponse) -> Value {
+    let mut summary = with_marks(summary, &result.implementation_chosen_values);
+    if !result.readings.is_empty() {
+        summary["readings"] = json!(result.readings);
     }
     summary
 }
@@ -198,9 +222,9 @@ fn search(backend: &mut Backend, request: &Value) -> Result<SearchOutcome, Box<d
             .map(|state| state.state.clone())
             .collect::<Vec<_>>();
         return Ok((
-            with_marks(
+            with_search_choices(
                 json!({"modality": result.modality, "states": result.states.len()}),
-                &result.implementation_chosen_values,
+                &result,
             ),
             Some(retained),
         ));
@@ -215,9 +239,9 @@ fn search(backend: &mut Backend, request: &Value) -> Result<SearchOutcome, Box<d
         }
         let retained = result.states[0].state.clone();
         Ok((
-            with_marks(
+            with_search_choices(
                 json!({"modality": result.modality, "states": result.states.len()}),
-                &result.implementation_chosen_values,
+                &result,
             ),
             Some(vec![retained]),
         ))
@@ -1243,7 +1267,9 @@ mod tests {
 
     #[test]
     fn retaining_responses_keep_the_open_values_the_run_read() {
-        let marks = json!([{"hook": "STRING.base2string", "class": "letter-case"}]);
+        let marks = json!([{
+            "hook": "STRING.base2string", "class": "letter-case", "row": "base2string-letter-case"
+        }]);
         let mut backend = marked_backend();
         let request = json!({"id": "run", "operation": "execute", "pattern": "initial{}()"});
         let (full, _) = execute(&mut backend, &request).unwrap();
@@ -1268,6 +1294,91 @@ mod tests {
         )
         .unwrap();
         assert!(kept.get("implementationChosenValues").is_none());
+    }
+
+    /// One step from `initial` to `done` of `Set2List` of a two-item `Set` of `KItem`s: the
+    /// listing's order is the parameter collection-member-order, whose default reading,
+    /// `value-order`, the step takes.
+    fn reading_backend() -> Backend {
+        let definition = r#"[]
+            module MAIN
+                sort SortKItem{} []
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                symbol inj{From, To}(From) : To [sortInjection{}()]
+                axiom{R} \exists{R}(Value:SortKItem{},
+                    \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortInt{}, SortKItem{}}(From:SortInt{})))
+                    [subsort{SortInt{}, SortKItem{}}()]
+                hooked-sort SortList{}
+                    [hook{}("LIST.List"), unit{}(Lbl'Stop'List{}()), element{}(LblListItem{}()),
+                     concat{}(Lbl'Unds'List'Unds'{}())]
+                hooked-symbol Lbl'Stop'List{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+                hooked-symbol LblListItem{}(SortKItem{}) : SortList{}
+                    [function{}(), total{}(), hook{}("LIST.element")]
+                hooked-symbol Lbl'Unds'List'Unds'{}(SortList{}, SortList{}) : SortList{}
+                    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
+                hooked-sort SortSet{}
+                    [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+                hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+                hooked-symbol setItem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
+                hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
+                    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+                hooked-symbol setToList{}(SortSet{}) : SortList{}
+                    [function{}(), total{}(), hook{}("SET.set2list")]
+                sort SortState{} []
+                symbol initial{}() : SortState{} [constructor{}()]
+                symbol done{}(SortList{}) : SortState{} [constructor{}()]
+                axiom{} \rewrites{SortState{}}(
+                    \and{SortState{}}(initial{}(), \top{SortState{}}()),
+                    done{}(setToList{}(setConcat{}(
+                        setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))),
+                        setItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2")))
+                    )))
+                ) [label{}("list")]
+            endmodule []"#;
+        Backend::new(definition, "MAIN", BackendOptions::default()).unwrap()
+    }
+
+    /// A gate session runs in default mode: a step at collection-member-order takes the reading
+    /// and records it, rather than stopping there, and every response, retaining or full, reports
+    /// the reading as the full response spells it: on each execute leaf, and on the search.
+    #[test]
+    fn gate_runs_take_and_report_default_readings() {
+        let reading = json!([{"parameter": "collection-member-order", "reading": "value-order"}]);
+        let mut backend = reading_backend();
+        let request = json!({"id": "run", "operation": "execute", "pattern": "initial{}()"});
+        let (full, _) = execute(&mut backend, &request).unwrap();
+        let [leaf] = full["leaves"].as_array().unwrap().as_slice() else {
+            panic!("one leaf: {full:#}");
+        };
+        assert_eq!(leaf["readings"], reading, "{full:#}");
+        assert!(leaf.get("cause").is_none(), "{full:#}");
+        assert_eq!(leaf["depth"], 1, "{full:#}");
+        let mut keep = request.clone();
+        keep["keep"] = json!("list");
+        let (kept, retained) = execute(&mut backend, &keep).unwrap();
+        assert!(retained.is_some());
+        assert_eq!(kept["leaves"][0]["readings"], reading, "{kept:#}");
+        for (key, value) in [("keep", "search"), ("keep_each", "search#")] {
+            let (result, _) = search(
+                &mut backend,
+                &json!({"id": "search", "operation": "search", "pattern": "initial{}()", key: value}),
+            )
+            .unwrap();
+            assert_eq!(result["readings"], reading, "{key}: {result:#}");
+        }
+        let (full, _) = search(
+            &mut backend,
+            &json!({"id": "search", "operation": "search", "pattern": "initial{}()"}),
+        )
+        .unwrap();
+        assert_eq!(full["readings"], reading, "{full:#}");
+        // A run that takes no reading lists none.
+        let (kept, _) = execute(
+            &mut search_backend(),
+            &json!({"id": "run", "operation": "execute", "pattern": "left{}()", "keep": "case"}),
+        )
+        .unwrap();
+        assert!(kept["leaves"][0].get("readings").is_none(), "{kept:#}");
     }
 
     #[test]

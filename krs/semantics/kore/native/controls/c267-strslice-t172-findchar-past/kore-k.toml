@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c267-strslice-t172-findchar-past.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); fch
+#   declared with hook{}("STRING.findChar") at (T, T, N) : N, function{}() and no total{}(); constants
+#   go and c of one argument at N; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0))); and the one rewrite axiom go => c(fch("ab", "b", 2)). The run starts at go.
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
+#   by their sort hooks, and fch passes t405 (2)'s test at the sorts K's text states STRING.findChar at,
+#   (String, String, Int) : Int (domains.md:1779).
+#   The value of fch("ab", "b", 2). The search string is not empty, so 1892 (-1 at the empty one) does
+#   not apply, and findChar's equation (1891) is findString("ab", "b", 2) and findChar("ab", "", 2)
+#   combined. 2 is the length of "ab", and the length is no point of its own
+#   (kk:t245-rfind-direction (4)): findString(S, T, n) is the first occurrence of T at or after n, and a
+#   needle that is not empty occurs at no index at or after n (its occurrences are at indices from 0 to
+#   n, kk:t185-find-empty-needle (2), and one at n would need characters past the end), so
+#   findString("ab", "b", 2) = -1 (domains.md:1763-1765). findChar("ab", "", 2) = -1 by 1892. Both are
+#   -1, so 1891 gives -1. So go steps to c(-1), a c-term, which no rule rewrites: the end is that one
+#   final (kk:t06-final-configuration).
+#   What this control tells. A reader that answers a ticket at the length, as kore.k did while the length
+#   was read as kk:t172-find-out-of-range's point (KK-WAVE0-S2-FIND-PAST, now retired), does not end at
+#   {c(-1)}.
+
+[inputs]
+DEF = { "$file" = "c267-strslice-t172-findchar-past.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C267-STRSLICE-T172-FINDCHAR-PAST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

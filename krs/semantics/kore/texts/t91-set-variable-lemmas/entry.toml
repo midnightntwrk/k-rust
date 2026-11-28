@@ -1,5 +1,6 @@
 id = "t91-set-variable-lemmas"
 kind = "text"
+family = "connectives"
 subject = "What a [simplification] sentence with a set variable (@X) states: the range of the set variable, and, at that range, the library sentences of domains.md 1393 (#Ceil(@I1 %Int @I2)), 1177 ({notBool @B #Equals true}) and 449 ({false #Equals @Key in_keys(.Map)})."
 
 [text]

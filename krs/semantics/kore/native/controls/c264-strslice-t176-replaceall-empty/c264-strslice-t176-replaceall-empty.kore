@@ -1,0 +1,17 @@
+[]
+module C264-STRSLICE-T176-REPLACEALL-EMPTY
+  sort SortS{} []
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  // rpa is STRING.replaceAll, by its hook: function and total, as K's text declares it (domains.md:1852)
+  hooked-symbol Lblrpa{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceAll")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  // go steps to c of every occurrence of the empty string in "ab" replaced by "x"
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrpa{}(\dv{SortT{}}("ab"), \dv{SortT{}}(""), \dv{SortT{}}("x")))) []
+endmodule []

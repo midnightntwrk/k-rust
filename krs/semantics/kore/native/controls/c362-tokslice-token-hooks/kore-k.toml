@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c362-tokslice-token-hooks.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort K declared with hasDomainValues{}() and no hook{}(), the written form of a token
+#   sort with no hook (kk:t440-hookless-token-dv [ruling.kore] (3)); a sort T declared with
+#   hook{}("STRING.String"); t2s declared with hook{}("STRING.token2string") at (K) : T and s2t with
+#   hook{}("STRING.string2token") at (T) : K, each function{}() and total{}(); constants go and c of three
+#   arguments (T, K, T); the one-value axioms of go and of every c-term, the apart axiom
+#   \not(\and(go, c(X0, X1, X2))); and the rewrite axiom go => c(t2s(\dv{K}("k\x31")),
+#   s2t(\dv{T}("a b")), t2s(s2t(\dv{T}("\x41\n")))). No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The hooks. kk:t405-hook-attribute (A) gives STRING.token2string and STRING.string2token at any token
+#   sort, which the manual names (its reason (1); user_manual.md:620-631): token2string converts a token
+#   to a String holding its text (domains.md:2274, "a String containing its name"), string2token a String
+#   to the token of the sort with that text, with no parsing or validation (user_manual.md:634-635), so
+#   at every string. Both are declared total. K is a token sort with no hook, and T String's domain, so
+#   both pass t405 (2)'s test at (K) : T and (T) : K.
+#   The tokens. A token of K is given by its text (kk:t19-token-sort-pred (4)) and written as the \dv of
+#   its text; KORE decodes the escapes, so \dv{K}("k\x31") is the token k1 (t440 (1)). What a \dv of K
+#   denotes is t440's open point, decided by the registry, parameter hookless-token-literal, default
+#   distinct-elements: each \dv of K is one element, at every string literal ((4) (b)), "a b" included,
+#   whose text no regular expression of the written text excludes (none is written, [ruling.kore] (3)).
+#   The value. t2s(k1) is the string k1; s2t("a b") is the token of K with the text a b, the element
+#   \dv{K}("a b") denotes; s2t("A\n") is the token with text A followed by U+000A, and t2s of it that
+#   string again. go steps to the one c-term of those three values (kk:t02-step-successors [ruling.kore]
+#   (2) and (3)), final by the apart axiom (kk:t06-final-configuration).
+#   The end. The finals pattern c(\dv{T}("k1"), \dv{K}("a b"), \dv{T}("A\n")), each \dv in the one
+#   spelling of its decoded string. It rests on the default's one-element fact: under unconstrained and
+#   distinct-texts \dv{K}("k\x31") may denote no element or several, so it is no token the hook reads
+#   (the literal ticket, KK-WAVE0-S2-HOOK-LIT; mutations t440-unconstrained-taken and
+#   t440-distinct-texts-taken), and \dv{K}("a b") may denote none. The apart fact is not needed.
+
+[inputs]
+DEF = { "$file" = "c362-tokslice-token-hooks.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C362-TOKSLICE-TOKEN-HOOKS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"k1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortK\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"a b\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"A\\\\n\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

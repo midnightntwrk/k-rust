@@ -1,5 +1,6 @@
 id = "t147-float-defined-ops"
 kind = "text"
+family = "float"
 subject = "sqrtFloat, isInfinite and =/=Float, which have no hook: each is what one equation of FLOAT states over hooked symbols."
 retro = ["FL8"]
 rests_on = ["kk:t140-float-ieee-references", "kk:t144-float-comparisons"]
@@ -68,9 +69,17 @@ name = "ends"
 statement = "As kk:t144-float-comparisons reads ends: Infinity and -Infinity name the values above and below every other, so the equation's right side is true at both."
 answer = "isInfinite(Infinity) is true, isInfinite(-Infinity) is true."
 consequence = "isInfinite is true exactly at the two tokens' values and false at every other value, NaN included."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "As kk:t144-float-comparisons reads rest: the value the token names is the interpretation's, and so is the equation's right side at it."
 answer = "isInfinite(Infinity) and isInfinite(-Infinity): each the Bool the equation gives at the value an interpretation gives the token (isInfinite is total, so it has one), and the text does not say which."
 consequence = "isInfinite is stated false at every finite value and at a NaN, true at a value beyond the largest finite one, and unstated at the tokens."
+value = "some"
+
+[default]
+parameter = "float-isinfinite-at-infinity-tokens"
+reading = "ends"
+decided_by = "KCore"
+reason = "Composition: the entry's readings are kk:t144-float-comparisons's, restated at isInfinite's equation (domains.md:1673), and this batch's row float-infinity-token-order decides that entry on ends, a named value, so this point takes ends; the two stay coupled. Evidence at the point itself: isInfinite has no hook and LLVM evaluates its equation over >Float, <Float, --Float and maxValueFloat (llvm-backend runtime/arithmetic/float.cpp:270-287, 308-318, 362-368), at the tokens' MPFR infinities (lib/codegen/CreateStaticTerm.cpp:238-240), so isInfinite(Infinity) and isInfinite(-Infinity) are true there [source]. The Haskell backend has no FLOAT evaluator [source]. A default names a hypothesis; it discharges nothing."

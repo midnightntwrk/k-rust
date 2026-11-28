@@ -9,8 +9,8 @@ use k_rust_kore::kore::string::LiteralEncoding;
 use k_rust_kore::names::BuiltinSort;
 
 use super::{
-    BuiltinResult, DeclarationFacts, HookResult, UnsupportedHookReason, bool_term, expect_arity,
-    int_term, read_int,
+    BuiltinResult, DeclarationFacts, HookResult, Stated, UnsupportedHookReason, bool_term,
+    expect_arity, int_term, read_int,
 };
 use crate::{
     choice_sampling,
@@ -108,24 +108,37 @@ fn concatenate(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// indices the application is defined and the text gives it no value.
 /// - `0 <= START < END <= lengthString(S)`: the described substring.
 /// - `START == END`: `START < END` fails, so the empty range is outside this sentence, although
-///   `[START..END)` holds no code point. At `0` and at `lengthString(S)` `domains.md`'s own
-///   `replaceFirst` rule (STRING-COMMON, beside `substrString`'s declaration), part of the
-///   hook's specification, fixes it nonetheless: `replaceFirst(S, S, R)` "replaces exactly one
-///   ocurrence of the string, the first occurrence" (`domains.md`:1844-1845), which gives `R`,
-///   and its rule (:1901-1903) gives `substrString(S, 0, 0) +String R +String substrString(S,
-///   |S|, |S|)` (`findString(S, S, 0)` is 0), so both have length 0 and are `""` in every model.
-///   At `S = ""` that search starts at the length, so this rests on a search from
-///   `lengthString(S)` being described (the empty needle occurs at the length, [`find`]): the
-///   two readings stand or fall together. Strictly inside the string (`0 < START == END <
-///   lengthString(S)`) no `domains.md` text or rule reaches the application (the rules of
-///   `replaceFirst`, `replace`, `countAllOccurrences`, `findChar` and `rfindChar` take a prefix
-///   from 0 or a suffix up to the length): the text gives it no value. The evaluator gives
-///   `""`, which [`takes_an_empty_range`] makes class `outside-domain` for `chosen_value` there:
-///   an execution takes it, marked, and every other evaluation leaves the application
-///   unevaluated, defined.
-/// - Everywhere else (`END < START`, `END` past the length, a negative `START`; a negative
-///   `START` below `END` satisfies the words but names no code point at `[START..`): no value is
-///   computed on any route (`Unspecified`, defined), so nothing is picked.
+///   `[START..END)` holds no code point. At `0` and at `lengthString(S)` of a non-empty `S`,
+///   `domains.md`'s own `replaceFirst` rule (STRING-COMMON, beside `substrString`'s
+///   declaration), part of the hook's specification, fixes it nonetheless:
+///   `replaceFirst(S, S, R)` "replaces exactly one ocurrence of the string, the first
+///   occurrence" (`domains.md`:1844-1845), which gives `R`, and its rule (:1901-1903) gives
+///   `substrString(S, 0, 0) +String R +String substrString(S, |S|, |S|)` (`findString(S, S, 0)`
+///   is 0, a search from below the length), so both have length 0 and are `""` in every model
+///   (kk:t171-substr-empty-range, the edge empty ranges). Every other empty range is the open
+///   point substr-empty-range-inside (kk:t171-substr-empty-range), whose default `empty-range`
+///   gives `""` ([`empty_range_inside`]):
+///   - strictly inside the string (`0 < START == END < lengthString(S)`), where no `domains.md`
+///     text or rule reaches the application (the rules of `replaceFirst`, `replace`,
+///     `countAllOccurrences`, `findChar` and `rfindChar` take a prefix from 0 or a suffix up to
+///     the length);
+///   - `(0, 0)` of `""`, the empty string's one empty range: the edge derivation does not reach
+///     it, since at `S = ""` its search would start at the length, and `substrString` is no
+///     search, so its value there rests on `empty-range` and on no reading of a search from the
+///     length;
+///   - an empty range below 0 or past the length: kk:t182-substr-past-length and
+///     kk:t183-substr-negative-start both take `START < END` and leave `START == END` to
+///     kk:t171-substr-empty-range, whose reading `empty-range` speaks of every empty range.
+/// - `END < START`, at every such pair, below 0 or past the length included: the open point
+///   substr-start-after-end (kk:t170-substr-invalid-indices), whose default `empty-string` gives
+///   `""`, the interval `[START..END)` holding no index ([`start_after_end`]).
+/// - `START < 0` and `START < END`, whatever `END` is: the open point substr-negative-start
+///   (kk:t183-substr-negative-start); and `0 <= START < END` with `END` past the length: the
+///   open point substr-end-past-length (kk:t182-substr-past-length). The two sets of pairs are
+///   disjoint, so an instance meets one point. The default of each, `characters-in-range`, gives
+///   the code points of `S` at the indices of `[START..END)` that exist: both ends clamped into
+///   `[0, lengthString(S)]` ([`characters_in_range`]). The point is chosen from the indices as
+///   given, before any clamping.
 fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.substr", arguments, 3)?;
     let Some(value) = read_string(&arguments[0]) else {
@@ -134,72 +147,117 @@ fn substring(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some((start, end)) = read_int(&arguments[1]).zip(read_int(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // The byte offsets at which code points `start` and `end` begin, the end of the value
-    // being where the code point after the last would begin; scanning stops at `end`.
-    let mut offsets = (None, None);
-    if start.sign() != Sign::Minus
-        && start <= end
-        && let (Some(start), Some(end)) = (start.to_usize(), end.to_usize())
-    {
-        let boundaries = code_point_offsets(value).chain(std::iter::once(value.len()));
-        for (unit, offset) in boundaries.enumerate() {
-            if unit == start {
-                offsets.0 = Some(offset);
-            }
-            if unit == end {
-                offsets.1 = Some(offset);
-                break;
-            }
-        }
+    let length = BigInt::from(value.chars().count());
+    if start > end {
+        return start_after_end(&arguments[1]);
     }
-    let (Some(start_offset), Some(end_offset)) = offsets else {
-        return Ok(BuiltinResult::Unsupported(
-            UnsupportedHookReason::Unspecified {
-                defined: false,
-                detail: format!(
-                    "substrString from {start} to {end} on a string of length {}, outside 0 <= start <= end <= length",
-                    value.chars().count()
-                ),
-                point: None,
-            },
-        ));
-    };
-    // Under a `choice_sampling` seed, an empty range strictly inside the string, to which no
-    // text gives a value, takes the one the seed chooses (class `outside-domain`): k-rust's
-    // `""`, or the code point at `START`, a value of the sort another model may give.
-    if start_offset == end_offset
-        && start_offset > 0
-        && end_offset < value.len()
-        && let Some(seed) = choice_sampling::seed()
-    {
-        choice_sampling::taken(super::ChosenClass::OutsideDomain);
-        if choice_sampling::bit(seed) {
-            let next = value[start_offset..]
-                .chars()
-                .next()
-                .expect("a code point starts inside the string");
-            return Ok(BuiltinResult::Value(string_term(next.to_string())));
+    if start == end {
+        if length.sign() != Sign::NoSign && (start.sign() == Sign::NoSign || start == length) {
+            return Ok(BuiltinResult::Value(string_term("")));
         }
+        return empty_range_inside(&arguments[1]);
     }
-    Ok(BuiltinResult::Value(string_term(
-        &value[start_offset..end_offset],
-    )))
+    if start.sign() == Sign::Minus {
+        return characters_in_range(
+            crate::open_point::OpenPoint::SUBSTR_NEGATIVE_START,
+            value,
+            (&start, &end),
+            &arguments[1],
+        );
+    }
+    if end > length {
+        return characters_in_range(
+            crate::open_point::OpenPoint::SUBSTR_END_PAST_LENGTH,
+            value,
+            (&start, &end),
+            &arguments[1],
+        );
+    }
+    Ok(BuiltinResult::Value(string_term(code_points(
+        value, &start, &end,
+    ))))
 }
 
-/// Whether `substrString(S, START, END)` takes an empty range strictly inside `S`,
-/// `0 < START == END < lengthString(S)`, which the text's valid indices (`startIndex <
-/// endIndex`) leave out and no `domains.md` rule reaches ([`substring`]): the evaluator's
-/// `""` there is one model's value.
-pub(super) fn takes_an_empty_range(arguments: &[Term]) -> bool {
-    let [value, start, end] = arguments else {
-        return false;
+/// The code points of `value` at the indices of `[start..end)` that exist: both ends clamped
+/// into `[0, lengthString(value)]`, as integers of any size.
+fn code_points<'a>(value: &'a str, start: &BigInt, end: &BigInt) -> &'a str {
+    let offset = |index: &BigInt| {
+        if index.sign() == Sign::Minus {
+            return 0;
+        }
+        index
+            .to_usize()
+            .and_then(|unit| {
+                code_point_offsets(value)
+                    .chain(std::iter::once(value.len()))
+                    .nth(unit)
+            })
+            .unwrap_or(value.len())
     };
-    let (Some(value), Some(start), Some(end)) =
-        (read_string(value), read_int(start), read_int(end))
-    else {
-        return false;
-    };
-    start == end && start.sign() == Sign::Plus && start < BigInt::from(value.chars().count())
+    let (start, end) = (offset(start), offset(end));
+    if start >= end { "" } else { &value[start..end] }
+}
+
+/// `substrString(S, START, END)` at `START < END` off `0 <= START < END <= lengthString(S)`
+/// (`at` the start index): `point` is substr-negative-start or substr-end-past-length
+/// ([`substring`]). The reading `characters-in-range` gives the code points of `S` at the
+/// indices of `[START..END)` that exist ([`code_points`]), and `rest` names none; read as
+/// [`start_after_end`] is.
+fn characters_in_range(
+    point: crate::open_point::OpenPoint,
+    value: &str,
+    (start, end): (&BigInt, &BigInt),
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == crate::open_point::CHARACTERS_IN_RANGE)
+            .then(|| {
+                Stated::Answer(BuiltinResult::Value(string_term(code_points(
+                    value, start, end,
+                ))))
+            })
+    })
+}
+
+/// `substrString(S, START, END)` at `START > END` (`at` the start index): the open point
+/// substr-start-after-end (kk:t170-substr-invalid-indices). The symbol is total, and the range
+/// sentence's interval `[START..END)` holds no index there; under the default `empty-string`
+/// the value is `""`, and `rest` names none. The reading the parameter's choice takes is read
+/// as `super::at_open_point` says: a default-mode run takes it, records it and gives `""`; a
+/// strict run stops; work that must hold in every reading leaves the application unevaluated.
+fn start_after_end(at: &Term) -> HookResult<BuiltinResult> {
+    empty_at_open_point(
+        crate::open_point::OpenPoint::SUBSTR_START_AFTER_END,
+        crate::open_point::EMPTY_STRING,
+        at,
+    )
+}
+
+/// `substrString(S, I, I)` at every empty range but `0` and `lengthString(S)` of a non-empty `S`
+/// (`at` the start index): `0 < I < lengthString(S)`, `(0, 0)` of `""`, and any `I` below 0 or
+/// past the length; the open point substr-empty-range-inside
+/// (kk:t171-substr-empty-range) ([`substring`]). Under the default `empty-range` the
+/// value is `""`, and `rest` names none; read as [`start_after_end`] is.
+fn empty_range_inside(at: &Term) -> HookResult<BuiltinResult> {
+    empty_at_open_point(
+        crate::open_point::OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE,
+        crate::open_point::EMPTY_RANGE,
+        at,
+    )
+}
+
+/// `substrString` at `point`, where the reading `empty` gives `""` and every other reading
+/// names no value (`super::at_open_point`).
+fn empty_at_open_point(
+    point: crate::open_point::OpenPoint,
+    empty: &'static str,
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == empty).then(|| Stated::Answer(BuiltinResult::Value(string_term(""))))
+    })
 }
 
 fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -216,16 +274,21 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// each search starting after the previous match: the `domains.md` equations count one at the
 /// first occurrence and continue on the rest of `S` after it. For an empty `N` those equations
 /// give `countAllOccurrences(S, "") = 1 +Int countAllOccurrences(S, "")` (the empty needle is
-/// found at 0 and nothing is consumed), which no integer satisfies, so the `total` hook has a
-/// value the definition does not determine, whatever `S` is, a symbolic one included:
-/// `Unspecified`, which also keeps the simplifier from applying the diverging equations.
+/// found at 0 and nothing is consumed), which no integer satisfies, against the prose's count:
+/// the registry row count-empty-needle, a departure decided `rest`, read at [`empty_needle`]
+/// whatever `S` is, a symbolic one included; the unevaluated application also keeps the
+/// simplifier from applying the diverging equations.
 ///
 /// Matching the UTF-8 of `N` in the UTF-8 of `S` finds exactly the occurrences that start and end
 /// on code point boundaries, since no code point's encoding starts inside another's.
 fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.countAllOccurrences", arguments, 2)?;
-    if let Some(unspecified) = empty_needle("countAllOccurrences", &arguments[1]) {
-        return Ok(unspecified);
+    if let Some(answer) = empty_needle(
+        crate::open_point::OpenPoint::COUNT_EMPTY_NEEDLE,
+        &[],
+        &arguments[1],
+    ) {
+        return answer;
     }
     let Some((haystack, needle)) = read_string(&arguments[0]).zip(read_string(&arguments[1]))
     else {
@@ -242,8 +305,12 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// determined.
 fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.replaceAll", arguments, 3)?;
-    if let Some(unspecified) = empty_needle("replaceAll", &arguments[1]) {
-        return Ok(unspecified);
+    if let Some(answer) = empty_needle(
+        crate::open_point::OpenPoint::REPLACE_EMPTY_NEEDLE,
+        &[crate::open_point::OpenPoint::COUNT_EMPTY_NEEDLE],
+        &arguments[1],
+    ) {
+        return answer;
     }
     let (Some(haystack), Some(needle), Some(replacement)) = (
         read_string(&arguments[0]),
@@ -275,18 +342,45 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
     )))
 }
 
-/// `Unspecified` when `needle` is the empty string, whose occurrences `domains.md`'s counting
-/// equations do not determine.
-fn empty_needle(operation: &str, needle: &Term) -> Option<BuiltinResult> {
-    read_string(needle).is_some_and(str::is_empty).then(|| {
-        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-            defined: false,
-            detail: format!(
-                "{operation} with an empty needle: the domains.md equations give count = 1 + count"
-            ),
-            point: None,
-        })
-    })
+/// `countAllOccurrences(S, "")` (`point` count-empty-needle) or `replaceAll(S, "", R)` (`point`
+/// replace-empty-needle, `also` count-empty-needle: it is `replace` at that count,
+/// `domains.md`:1917), at every `S`, a symbolic one included; `None` at a needle that is not
+/// the empty string. Both rows are departures that take `rest` here, coupled to where `""`
+/// occurs: search-at-length's one shared choice, decided `rest`, whose two live senses (`""` at
+/// the length or not) give different counts at every `S` (`n + 1` by the text, `n` by LLVM).
+/// count-empty-needle's default is `rest`; replace-empty-needle's policy
+/// `description-within-length-else-rest` picks `rest` at `replaceAll`, whose count is that rest
+/// (no `description` states a value here, `chosen_reading`'s `stated` false). So the
+/// application has the value of each interpretation: a default-mode run records the rows'
+/// `rest` and search-at-length's, and leaves the application unevaluated, defined (the symbols
+/// are `total`) where its arguments are; a strict run stops at `point`
+/// (`super::at_open_points`). Under an Explore assignment of `description` it defers to
+/// search-at-length's rest, and computes nothing either; under another reading krust computes
+/// nothing here, a gap.
+fn empty_needle(
+    point: crate::open_point::OpenPoint,
+    also: &[crate::open_point::OpenPoint],
+    needle: &Term,
+) -> Option<HookResult<BuiltinResult>> {
+    use crate::open_point::{DESCRIPTION, OpenPoint, REST, chosen_reading};
+    if !read_string(needle).is_some_and(str::is_empty) {
+        return None;
+    }
+    let readings: Vec<_> = std::iter::once(point)
+        .chain(also.iter().copied())
+        .chain(std::iter::once(OpenPoint::SEARCH_AT_LENGTH))
+        .map(|of| (of, chosen_reading(of, false)))
+        .collect();
+    Some(super::at_open_points(point, &readings, needle, || {
+        readings
+            .iter()
+            .all(|(of, reading)| match *reading {
+                Some(REST) => true,
+                Some(DESCRIPTION) => *of != OpenPoint::SEARCH_AT_LENGTH,
+                _ => false,
+            })
+            .then_some(Stated::Nothing)
+    }))
 }
 
 /// `findString(S, N, I)` is the first occurrence of N in S starting at or after code point I,
@@ -297,16 +391,25 @@ fn empty_needle(operation: &str, needle: &Term) -> Option<BuiltinResult> {
 /// occurrence of a needle can start are `0..=lengthString(S)` (the empty needle occurs at the
 /// length), the same range the section's valid indices give an end index (`endIndex` "less than
 /// or equal to the string length"), so a start in it is a described search, the length
-/// included; `substrString("", 0, 0)` being `""` rests on this reading ([`substring`]). A
-/// negative `I`, or one past the length, is no position of the haystack, and the
-/// text does not say what a search from it is: no value is excluded, and neither is `\bottom`,
-/// both symbols being partial. The evaluator searches `find` from 0 and gives `rfind` -1 at a
-/// negative `I`, and gives `find` -1 and searches `rfind` from the end past the length; that
-/// value is one model's, which [`starts_outside_the_haystack`] makes class `outside-domain` for
-/// `chosen_value`: an execution takes it, marked, and every other evaluation leaves the
-/// application of unknown definedness. `findChar` and `rfindChar` have no evaluator: their
-/// `domains.md` equations pass `I` to these two hooks, so a start outside the haystack reaches
-/// one of them there and is marked through it.
+/// included. No value of `substrString` rests on this reading: `substrString("", 0, 0)` is the
+/// empty string's one empty range, read at substr-empty-range-inside ([`substring`]).
+/// The registry rows decide the rest:
+/// - `findString` past the length is -1 at every needle, the empty one included (no occurrence
+///   starts past the length, kk:t172-find-out-of-range, settled): no reading.
+/// - A negative `I` is the open point find-negative-index for `findString` and rfind-below-zero
+///   for `rfindString`, both decided `rest`, which names no value ([`rest_at`]).
+/// - Whether `""` occurs at the length `n` is search-at-length, decided `rest`, one shared
+///   choice: `findString(S, "", n)` and `rfindString(S, "", I)` at `I >= n` read it, and
+///   rfind also reads rfind-direction there ([`rest_at`]).
+/// - `rfindString` takes rfind-direction's `at-or-before` wherever the last occurrence at or
+///   before `I` and the last at or after it differ, past the length included, and records it
+///   ([`directed`]); where the two agree it takes no reading. `rfindString(S, "", I)` at
+///   `0 <= I < n` is such a place: `at-or-before` gives `I`, whether or not `""` occurs at the
+///   length, and `at-or-after` the last occurrence of `""` at or after `I` (`n` where `""`
+///   occurs at the length), so the reading is recorded there too.
+///
+/// `findChar` and `rfindChar` have no evaluator: their `domains.md` equations pass `I` to these
+/// two hooks, so their points are read through them.
 fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
     let hook = if reverse {
         "STRING.rfind"
@@ -321,28 +424,100 @@ fn find(arguments: &[Term], reverse: bool) -> HookResult<BuiltinResult> {
     let Some(start) = read_int(&arguments[2]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Under a `choice_sampling` seed, a start that is no position of the haystack takes the value
-    // the seed chooses (class `outside-domain`): k-rust's, or another value of the sort, -1 where
-    // k-rust's is a position and the start clamped to the haystack where k-rust's is -1.
-    if let Some(seed) = choice_sampling::seed()
-        && (start.sign() == Sign::Minus || start > BigInt::from(haystack.chars().count()))
-    {
-        choice_sampling::taken(super::ChosenClass::OutsideDomain);
-        if choice_sampling::bit(seed) {
-            let picked = search(haystack, needle, &start, reverse)?;
-            let clamped = if start.sign() == Sign::Minus {
-                0
-            } else {
-                i64::try_from(haystack.chars().count()).unwrap_or(i64::MAX)
-            };
-            return Ok(BuiltinResult::Value(int_term(BigInt::from(
-                if picked == -1 { clamped } else { -1 },
-            ))));
+    use crate::open_point::OpenPoint;
+    let at = &arguments[2];
+    let length = BigInt::from(haystack.chars().count());
+    let found = |index: i64| Ok(BuiltinResult::Value(int_term(BigInt::from(index))));
+    if start.sign() == Sign::Minus {
+        let point = if reverse {
+            OpenPoint::RFIND_BELOW_ZERO
+        } else {
+            OpenPoint::FIND_NEGATIVE_INDEX
+        };
+        return rest_at(point, &[], at);
+    }
+    if needle.is_empty() && start >= length {
+        if !reverse && start > length {
+            // `""` occurs at no index past the length, in every reading.
+            return found(-1);
+        }
+        // Whether `""` occurs at the length: search-at-length's one shared choice. rfind's
+        // value there turns on the direction too (at or after the length only that occurrence
+        // can be found).
+        let also: &[OpenPoint] = if reverse {
+            &[OpenPoint::RFIND_DIRECTION]
+        } else {
+            &[]
+        };
+        return rest_at(OpenPoint::SEARCH_AT_LENGTH, also, at);
+    }
+    if !reverse {
+        return found(search(haystack, needle, &start, false)?);
+    }
+    let before = search(haystack, needle, &start, true)?;
+    // `0 <= I < n` at the empty needle: `at-or-before` gives `I`, and `at-or-after` the last
+    // occurrence of `""`, which rests on whether it occurs at the length; the directions are
+    // read there whatever that choice is (KCore's search-at-length row).
+    if !needle.is_empty() && before == last_at_or_after(haystack, needle, &start)? {
+        return found(before);
+    }
+    directed(before, at)
+}
+
+/// `rfindString(S, N, I)` where its two directions differ (`at` the start index): the open point
+/// rfind-direction (kk:t245-rfind-direction, point direction), whose default `at-or-before`
+/// gives `before`, the last occurrence at or before `I`; `at-or-after` would give the last at or
+/// after it, a value krust does not compute (`super::at_open_point`).
+fn directed(before: i64, at: &Term) -> HookResult<BuiltinResult> {
+    let point = crate::open_point::OpenPoint::RFIND_DIRECTION;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == crate::open_point::AT_OR_BEFORE)
+            .then(|| Stated::Answer(BuiltinResult::Value(int_term(BigInt::from(before)))))
+    })
+}
+
+/// The application at `point`, whose parameter is decided `rest`, beside the parameters of
+/// `also`, whose readings the outcome rests on as well (`at` the argument holding the point): a
+/// default-mode run records every reading taken and leaves the application unevaluated, its
+/// definedness unknown (known defined at a `total` symbol over defined arguments); a strict run
+/// stops at `point`; work that must hold in every reading leaves the application unevaluated
+/// (`super::at_open_points`). Under `rest` each interpretation gives its own value or none, so
+/// with it taken no reading of `also` states more here ([`Stated::Nothing`]); under another
+/// reading of `point` (an Explore assignment) krust computes nothing, a gap.
+fn rest_at(
+    point: crate::open_point::OpenPoint,
+    also: &[crate::open_point::OpenPoint],
+    at: &Term,
+) -> HookResult<BuiltinResult> {
+    let own = crate::open_point::chosen_reading(point, false);
+    let readings: Vec<_> = std::iter::once((point, own))
+        .chain(
+            also.iter()
+                .map(|other| (*other, crate::open_point::chosen_reading(*other, false))),
+        )
+        .collect();
+    super::at_open_points(point, &readings, at, || {
+        (own? == crate::open_point::REST).then_some(Stated::Nothing)
+    })
+}
+
+/// The last occurrence of `needle` in `haystack` at a code point position at least `start`
+/// (`start >= 0`), or -1: `rfindString` under rfind-direction's `at-or-after` ([`find`]).
+fn last_at_or_after(haystack: &str, needle: &str, start: &BigInt) -> HookResult<i64> {
+    let start = usize::try_from(saturating_i64(start).max(0)).unwrap_or(usize::MAX);
+    let mut starts = code_point_offsets(haystack).collect::<Vec<_>>();
+    let units = starts.len();
+    starts.push(haystack.len());
+    for (step, unit) in (start.min(units + 1)..=units).rev().enumerate() {
+        if step % 1024 == 0 {
+            crate::stop::check()?;
+        }
+        if haystack[starts[unit]..].starts_with(needle) {
+            return Ok(i64::try_from(unit).unwrap_or(i64::MAX));
         }
     }
-    Ok(BuiltinResult::Value(int_term(BigInt::from(search(
-        haystack, needle, &start, reverse,
-    )?))))
+    Ok(-1)
 }
 
 /// k-rust's `findString(haystack, needle, start)` (`reverse` false) or `rfindString` ([`find`]):
@@ -380,18 +555,6 @@ fn search(haystack: &str, needle: &str, start: &BigInt, reverse: bool) -> HookRe
         .unwrap_or(-1))
 }
 
-/// Whether `findString(S, N, I)` or `rfindString(S, N, I)` searches from an `I` that is no
-/// position of `S`, below 0 or past `lengthString(S)` ([`find`]): the evaluator's value there is
-/// one model's.
-pub(super) fn starts_outside_the_haystack(arguments: &[Term]) -> bool {
-    let [haystack, _, start] = arguments else {
-        return false;
-    };
-    let (Some(haystack), Some(start)) = (read_string(haystack), read_int(start)) else {
-        return false;
-    };
-    start.sign() == Sign::Minus || start > BigInt::from(haystack.chars().count())
-}
 
 /// Byte offsets at which the code points of a `String` value, stored as UTF-8, start.
 fn code_point_offsets(value: &str) -> impl Iterator<Item = usize> + '_ {
@@ -503,9 +666,12 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// excludes `no-value`, and the application is a defined value left unevaluated, taking no
 /// reading (`super::at_open_point`).
 fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
+    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39), a gap
+    // under Explore; no reading states nothing here.
     super::absent_at_open_point(
         crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
         crate::open_point::NO_VALUE,
+        &[],
         at,
     )
 }
@@ -531,6 +697,7 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
         || {
             BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
                 defined: false,
+                defined_at_defined_arguments: false,
                 detail: format!(
                     "chrChar({value}): a surrogate code point, which K's string syntax writes \
                      and KORE's string literals cannot"
@@ -614,8 +781,10 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
                 ),
                 // The declaration is `total`: the application has a value of the result sort in
                 // every model of the definition, which only leaves open which one, so its
-                // `\ceil` holds.
+                // `\ceil` holds. Its one argument is a literal here (`read_string` above), so
+                // every argument is defined: no residual argument reaches this site.
                 defined: true,
+                defined_at_defined_arguments: true,
                 point: None,
             })
         } else {
@@ -872,13 +1041,21 @@ mod tests {
             ),
             BuiltinResult::Value(int_term(BigInt::from(2)))
         );
-        assert_eq!(
+        // Moved: the empty needle at the length gave 2 here; it is the open point
+        // search-at-length (cause: KCore's row search-at-length, default rest), which outside a
+        // run's scope takes no reading and leaves the application unevaluated.
+        assert!(matches!(
             evaluate(
                 "STRING.find",
                 vec![string_term("aé"), string_term(""), int_term(2.into())]
             ),
-            BuiltinResult::Value(int_term(BigInt::from(2)))
-        );
+            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                point: Some(crate::open_point::OpenPoint::SEARCH_AT_LENGTH),
+                ..
+            })
+        ));
+        // Past the length `""` occurs nowhere: -1 in every reading (moved back from the open
+        // point find-past-end, which the release drops).
         assert_eq!(
             evaluate(
                 "STRING.find",
@@ -1024,7 +1201,10 @@ mod tests {
                 assert!(
                     matches!(
                         in_mode(mode, || {
-                            let _application = crate::builtin::Application::enter(true);
+                            let _application = crate::builtin::Application::enter(
+                                true,
+                                std::slice::from_ref(&argument),
+                            );
                             super::evaluate(hook, std::slice::from_ref(&argument), total)
                         }),
                         Ok((
@@ -1042,28 +1222,26 @@ mod tests {
     }
 
     /// `substrString` has its value on the valid indices `0 <= start < end <= length`, and the
-    /// `replaceFirst` rule of `domains.md` fixes the empty range at 0 and at the length; on an
-    /// empty range strictly inside, which nothing describes, the evaluator gives `""`, which
-    /// `chosen_value` makes `outside-domain` ([`takes_an_empty_range`]); elsewhere the
-    /// application is left unevaluated.
+    /// `replaceFirst` rule of `domains.md` fixes the empty range at 0 and at the length of the
+    /// non-empty `"hello"`, taking no reading; outside a run's scope the open points substr-start-after-end (`start > end`)
+    /// and substr-empty-range-inside (`(2, 2)`) take no reading and leave the application
+    /// unevaluated, naming the point ([`substr_and_find_read_their_open_points`]); so do
+    /// substr-negative-start (`start < 0`, `start < end`) and substr-end-past-length (`0 <=
+    /// start < end`, `end` past the length), at indices of any size.
+    ///
+    /// Moved: `(2, 2)` gave `""` here, marked `outside-domain` by `chosen_value` in an execution;
+    /// it is now the open point substr-empty-range-inside, read only in a run's scope (cause:
+    /// KCore's registry row substr-empty-range-inside, default `empty-range`); `(3, 1)` is still
+    /// left unevaluated here, but now at the point substr-start-after-end (cause: that row,
+    /// default `empty-string`). Moved again: `(-2, 3)`, `(-3, -1)` and `(-2^100, 2^100)` named no
+    /// point and now name substr-negative-start, `(1, 10)` substr-end-past-length (cause: KCore's
+    /// registry rows of kk:t183-substr-negative-start and kk:t182-substr-past-length, default
+    /// `characters-in-range`); the empty ranges `(6, 6)` and `(2^100, 2^100)` past the length
+    /// named none and now name substr-empty-range-inside (cause: both entries leave `start ==
+    /// end` to kk:t171-substr-empty-range, whose `empty-range` speaks of every empty range).
     #[test]
     fn substr_is_unspecified_outside_valid_indices() {
-        for (start, end, expected) in [
-            (0, 0, ""),
-            (5, 5, ""),
-            (2, 2, ""),
-            (1, 3, "el"),
-            (0, 5, "hello"),
-        ] {
-            assert_eq!(
-                takes_an_empty_range(&[
-                    string_term("hello"),
-                    int_term(start.into()),
-                    int_term(end.into())
-                ]),
-                start == 2,
-                "substrString(hello, {start}, {end})"
-            );
+        for (start, end, expected) in [(0, 0, ""), (5, 5, ""), (1, 3, "el"), (0, 5, "hello")] {
             assert_eq!(
                 evaluate(
                     "STRING.substr",
@@ -1077,15 +1255,49 @@ mod tests {
                 "substrString(hello, {start}, {end})"
             );
         }
+        use crate::open_point::OpenPoint;
         let beyond_i64: BigInt = BigInt::from(1_u8) << 100;
-        for (start, end) in [
-            (BigInt::from(-2), BigInt::from(3)),
-            (BigInt::from(1), BigInt::from(10)),
-            (BigInt::from(3), BigInt::from(1)),
-            (BigInt::from(-3), BigInt::from(-1)),
-            (BigInt::from(6), BigInt::from(6)),
-            (-&beyond_i64, beyond_i64.clone()),
-            (beyond_i64.clone(), beyond_i64.clone()),
+        for (start, end, point) in [
+            (
+                BigInt::from(-2),
+                BigInt::from(3),
+                Some(OpenPoint::SUBSTR_NEGATIVE_START),
+            ),
+            (
+                BigInt::from(1),
+                BigInt::from(10),
+                Some(OpenPoint::SUBSTR_END_PAST_LENGTH),
+            ),
+            (
+                BigInt::from(3),
+                BigInt::from(1),
+                Some(OpenPoint::SUBSTR_START_AFTER_END),
+            ),
+            (
+                BigInt::from(2),
+                BigInt::from(2),
+                Some(OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE),
+            ),
+            (
+                BigInt::from(-3),
+                BigInt::from(-1),
+                Some(OpenPoint::SUBSTR_NEGATIVE_START),
+            ),
+            (
+                BigInt::from(6),
+                BigInt::from(6),
+                Some(OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE),
+            ),
+            (
+                -&beyond_i64,
+                beyond_i64.clone(),
+                Some(OpenPoint::SUBSTR_NEGATIVE_START),
+            ),
+            (
+                beyond_i64.clone(),
+                beyond_i64.clone(),
+                Some(OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE),
+            ),
         ] {
             assert!(
                 matches!(
@@ -1097,10 +1309,304 @@ mod tests {
                             int_term(end.clone())
                         ],
                     ),
-                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: found,
+                        ..
+                    }) if found == point
                 ),
                 "substrString(hello, {start}, {end})"
             );
+        }
+    }
+
+    /// The at-length group is one shared choice, search-at-length (whether `""` occurs at the
+    /// length), decided rest: in default mode every site of the group records it and computes
+    /// no value, `findString(S, "", n)` (the empty haystack's `(0)` included), `rfindString(S,
+    /// "", I)` at `I >= n` (with rfind-direction), `countAllOccurrences(S, "")` (with its own row
+    /// count-empty-needle's `rest`) and `replaceAll(S, "", R)` (with replace-empty-needle's and
+    /// count-empty-needle's `rest`, being `replace` at the count); a strict run stops at each, at
+    /// the site's own row. Mixing their answers would break equations 1896, 1904 and 1915. The
+    /// contrast: `findString` at the empty needle below the length, and a nonempty needle, take
+    /// no reading; `rfindString` at the empty needle below the length reads rfind-direction
+    /// alone.
+    ///
+    /// Moved: count-empty-needle and replace-empty-needle recorded `description` here (cause:
+    /// KCore's release 4 restates both as departures, count-empty-needle decided `rest` and
+    /// replace-empty-needle under `description-within-length-else-rest`, `rest` at `replaceAll`).
+    #[test]
+    fn the_at_length_group_reads_one_shared_choice() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{AT_OR_BEFORE, OpenPoint, ParameterReading, REST, ReadingMode};
+        let at = |hook: &'static str, arguments: Vec<Term>| {
+            move || super::evaluate(hook, &arguments, declared(None))
+        };
+        let shared = ParameterReading::of(OpenPoint::SEARCH_AT_LENGTH, REST);
+        let count = ParameterReading::of(OpenPoint::COUNT_EMPTY_NEEDLE, REST);
+        let s = |text: &str| string_term(text);
+        let i = |index: i64| int_term(index.into());
+        for (site, evaluation, halt, readings) in [
+            (
+                "findString(abc, \"\", 3)",
+                at("STRING.find", vec![s("abc"), s(""), i(3)]),
+                OpenPoint::SEARCH_AT_LENGTH,
+                vec![shared],
+            ),
+            (
+                "findString(\"\", \"\", 0)",
+                at("STRING.find", vec![s(""), s(""), i(0)]),
+                OpenPoint::SEARCH_AT_LENGTH,
+                vec![shared],
+            ),
+            (
+                "rfindString(abc, \"\", 7)",
+                at("STRING.rfind", vec![s("abc"), s(""), i(7)]),
+                OpenPoint::SEARCH_AT_LENGTH,
+                vec![
+                    shared,
+                    ParameterReading::of(OpenPoint::RFIND_DIRECTION, AT_OR_BEFORE),
+                ],
+            ),
+            (
+                "countAllOccurrences(abc, \"\")",
+                at("STRING.countAllOccurrences", vec![s("abc"), s("")]),
+                OpenPoint::COUNT_EMPTY_NEEDLE,
+                vec![count, shared],
+            ),
+            (
+                "replaceAll(ab, \"\", x)",
+                at("STRING.replaceAll", vec![s("ab"), s(""), s("x")]),
+                OpenPoint::REPLACE_EMPTY_NEEDLE,
+                vec![
+                    ParameterReading::of(OpenPoint::REPLACE_EMPTY_NEEDLE, REST),
+                    count,
+                    shared,
+                ],
+            ),
+        ] {
+            let Ok((result, taken)) = in_mode(ReadingMode::Default, &evaluation) else {
+                panic!("{site}: default mode stopped");
+            };
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(point),
+                        ..
+                    }) if point == halt
+                ),
+                "{site}: {result:?}"
+            );
+            assert!(taken.contains(&shared), "{site}: {taken:?}");
+            assert_eq!(taken.len(), readings.len(), "{site}: {taken:?}");
+            for reading in &readings {
+                assert!(taken.contains(reading), "{site}: {taken:?}");
+            }
+            assert_eq!(in_mode(ReadingMode::Strict, &evaluation), Err(halt), "{site}");
+        }
+        for (site, evaluation, value) in [
+            ("findString(abc, \"\", 1)", at("STRING.find", vec![s("abc"), s(""), i(1)]), 1),
+            (
+                "countAllOccurrences(abab, b)",
+                at("STRING.countAllOccurrences", vec![s("abab"), s("b")]),
+                2,
+            ),
+        ] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, &evaluation),
+                    Ok((BuiltinResult::Value(int_term(value.into())), Vec::new())),
+                    "{mode:?} {site}"
+                );
+            }
+        }
+        // `rfindString(S, "", I)` below the length reads rfind-direction alone: `at-or-before`
+        // gives `I` whatever search-at-length is, so that choice is not taken. Moved: it was a
+        // contrast above, `I` with no reading (cause: KCore's corrected search-at-length row,
+        // which gives it as rfind-direction's pick, recorded).
+        for start in [0, 2] {
+            crate::builtin::open_point_scopes::assert_reads(
+                OpenPoint::RFIND_DIRECTION,
+                AT_OR_BEFORE,
+                &BuiltinResult::Value(int_term(start.into())),
+                at("STRING.rfind", vec![s("abc"), s(""), i(start)]),
+            );
+        }
+    }
+
+    /// The open points of `substrString` and `findString`, each read as `super::at_open_point`
+    /// says: a strict run stops there, and a default-mode run takes the default, records it and
+    /// gives its value. `substrString` at every `start > end` (below 0 and past the length
+    /// included) reads `empty-string` of substr-start-after-end; at an empty range strictly
+    /// inside or off the string, and at `(0, 0)` of `""`, `empty-range` of
+    /// substr-empty-range-inside; at `start < end` with a negative start or an end past the
+    /// length, `characters-in-range` of substr-negative-start or substr-end-past-length;
+    /// `findString` past the length is -1 with no reading, and from a negative start, as
+    /// `rfindString` there, reads `rest` of find-negative-index (rfind-below-zero), which
+    /// computes nothing; `rfindString` reads `at-or-before` of rfind-direction where its
+    /// directions differ. The contrasts take no reading: a valid range, the empty ranges at the
+    /// edges of a non-empty string, and `rfindString` where the directions agree.
+    #[test]
+    fn substr_and_find_read_their_open_points() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{
+            AT_OR_BEFORE, CHARACTERS_IN_RANGE, EMPTY_RANGE, EMPTY_STRING, OpenPoint, REST,
+            ReadingMode,
+        };
+        let substr = |start: i64, end: i64| {
+            move || {
+                super::evaluate(
+                    "STRING.substr",
+                    &[
+                        string_term("hello"),
+                        int_term(start.into()),
+                        int_term(end.into()),
+                    ],
+                    declared(None),
+                )
+            }
+        };
+        let empty = BuiltinResult::Value(string_term(""));
+        for (start, end) in [(3, 1), (1, 0), (10, 7), (0, -1), (-1, -3)] {
+            assert_reads(
+                OpenPoint::SUBSTR_START_AFTER_END,
+                EMPTY_STRING,
+                &empty,
+                substr(start, end),
+            );
+        }
+        for index in [1, 2, 4, -1, 6] {
+            assert_reads(
+                OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE,
+                EMPTY_RANGE,
+                &empty,
+                substr(index, index),
+            );
+        }
+        // `(0, 0)` of the empty string is its one empty range, which the edge derivation of a
+        // non-empty string does not reach: its `""` is `empty-range`'s, read and recorded, and
+        // rests on no search from the length. Moved: it gave `""` with no reading, resting on
+        // a search from the length being described (cause: KCore's row
+        // substr-empty-range-inside, whose reason gives `""` there by the default).
+        for index in [0, 1, -1] {
+            assert_reads(
+                OpenPoint::SUBSTR_EMPTY_RANGE_INSIDE,
+                EMPTY_RANGE,
+                &empty,
+                move || {
+                    super::evaluate(
+                        "STRING.substr",
+                        &[
+                            string_term(""),
+                            int_term(index.into()),
+                            int_term(index.into()),
+                        ],
+                        declared(None),
+                    )
+                },
+            );
+        }
+        for (start, end, point, expected) in [
+            (-1, 2, OpenPoint::SUBSTR_NEGATIVE_START, "he"),
+            (-3, -1, OpenPoint::SUBSTR_NEGATIVE_START, ""),
+            (-1, 9, OpenPoint::SUBSTR_NEGATIVE_START, "hello"),
+            (2, 9, OpenPoint::SUBSTR_END_PAST_LENGTH, "llo"),
+            (5, 9, OpenPoint::SUBSTR_END_PAST_LENGTH, ""),
+        ] {
+            assert_reads(
+                point,
+                CHARACTERS_IN_RANGE,
+                &BuiltinResult::Value(string_term(expected)),
+                substr(start, end),
+            );
+        }
+        let find = |hook: &'static str, start: i64| {
+            move || {
+                super::evaluate(
+                    hook,
+                    &[string_term("abc"), string_term("c"), int_term(start.into())],
+                    declared(None),
+                )
+            }
+        };
+        // Past the end findString is -1 at every needle in both modes, with no reading. Moved:
+        // it read find-past-end's `not-found`, recorded (cause: the release drops the row; no
+        // occurrence starts past the length, kk:t172-find-out-of-range, settled).
+        for start in [4, 5, 100] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, find("STRING.find", start)),
+                    Ok((BuiltinResult::Value(int_term(BigInt::from(-1))), Vec::new())),
+                    "{mode:?} findString(abc, c, {start})"
+                );
+            }
+        }
+        let unknown = |point: OpenPoint| {
+            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "the application is at the open point {point}, whose value no reading taken \
+                     here gives"
+                ),
+                defined: false,
+                defined_at_defined_arguments: false,
+                point: Some(point),
+            })
+        };
+        // find-negative-index's and rfind-below-zero's default `rest` names no value: recorded,
+        // and the application left unevaluated at the point, its definedness unknown; a strict
+        // run stops there. Moved (rfind below 0): -1, marked `outside-domain` in an execution
+        // (cause: KCore's row rfind-below-zero, a departure decided rest).
+        for (point, hook) in [
+            (OpenPoint::FIND_NEGATIVE_INDEX, "STRING.find"),
+            (OpenPoint::RFIND_BELOW_ZERO, "STRING.rfind"),
+        ] {
+            for start in [-1, -2, -100] {
+                assert_reads(point, REST, &unknown(point), find(hook, start));
+            }
+        }
+        // rfind-direction's `at-or-before` where the directions differ, recorded: the last `c`
+        // at or before 1 is none, and past the length it is 2 (at or after 5 none is). The
+        // contrast: at 2 both directions give 2, and no reading is taken in either mode.
+        for (start, expected) in [(1, -1), (5, 2)] {
+            assert_reads(
+                OpenPoint::RFIND_DIRECTION,
+                AT_OR_BEFORE,
+                &BuiltinResult::Value(int_term(BigInt::from(expected))),
+                find("STRING.rfind", start),
+            );
+        }
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_mode(mode, find("STRING.rfind", 2)),
+                Ok((BuiltinResult::Value(int_term(BigInt::from(2))), Vec::new())),
+                "{mode:?}"
+            );
+        }
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            for (evaluation, expected) in [
+                (
+                    Box::new(substr(1, 3)) as Box<dyn Fn() -> HookResult<BuiltinResult>>,
+                    BuiltinResult::Value(string_term("el")),
+                ),
+                (Box::new(substr(0, 0)), empty.clone()),
+                (Box::new(substr(5, 5)), empty.clone()),
+                (
+                    Box::new(find("STRING.find", 3)),
+                    BuiltinResult::Value(int_term(BigInt::from(-1))),
+                ),
+                // Moved: rfindString past the length was this contrast; where the needle occurs
+                // it reads rfind-direction now (cause: KCore's row rfind-direction, asserted
+                // above), and the directions agree at 2.
+                (
+                    Box::new(find("STRING.rfind", 2)),
+                    BuiltinResult::Value(int_term(BigInt::from(2))),
+                ),
+            ] {
+                assert_eq!(
+                    in_mode(mode, &*evaluation),
+                    Ok((expected, vec![])),
+                    "{mode:?}"
+                );
+            }
         }
     }
 
@@ -1239,19 +1745,63 @@ mod tests {
         );
     }
 
-    /// `findString` is the first occurrence starting at or after its index. A negative one
-    /// searches from 0 and one past the end finds nothing, values the text does not describe
-    /// ([`starts_outside_the_haystack`]); a start at the end is a position of the haystack.
+    /// `findString` is the first occurrence starting at or after its index; a start at the end
+    /// is a position of the haystack, and `""` there is the open point search-at-length. Past the
+    /// end no needle occurs, so the search is -1 with no reading; a negative start is the open
+    /// point find-negative-index. Each open point, outside a run's scope, takes no reading and
+    /// leaves the application unevaluated naming it ([`substr_and_find_read_their_open_points`]
+    /// reads them).
+    ///
+    /// Moved: past the end gave -1 here, marked `outside-domain` by `chosen_value` in an
+    /// execution (cause: KCore's registry row find-past-end, default `not-found`, read only in a
+    /// run's scope). Moved: a negative start searched from 0 here (`("l", -5)` gave 2, `("",
+    /// -1)` 0, `("h", -2^100)` 0), marked `outside-domain` in an execution (cause: KCore's
+    /// registry row find-negative-index, default `rest`, which names no value).
     #[test]
     fn find_searches_forward_from_any_index() {
-        for (needle, start, expected) in [
-            ("l", 1, 2),
-            ("l", 3, 3),
-            ("", 5, 5),
-            ("", 6, -1),
-            ("l", -5, 2),
-            ("", -1, 0),
+        let at_point = |haystack: &str, needle: &str, start: BigInt, point| {
+            assert!(
+                matches!(
+                    evaluate(
+                        "STRING.find",
+                        vec![string_term(haystack), string_term(needle), int_term(start.clone())],
+                    ),
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(found),
+                        ..
+                    }) if found == point
+                ),
+                "findString({haystack:?}, {needle:?}, {start})"
+            );
+        };
+        use crate::open_point::OpenPoint;
+        let beyond_i64: BigInt = BigInt::from(1_u8) << 100;
+        at_point("hello", "", BigInt::from(5), OpenPoint::SEARCH_AT_LENGTH);
+        at_point("a🦀é🦀", "", BigInt::from(4), OpenPoint::SEARCH_AT_LENGTH);
+        at_point("", "", BigInt::from(0), OpenPoint::SEARCH_AT_LENGTH);
+        at_point("hello", "l", BigInt::from(-5), OpenPoint::FIND_NEGATIVE_INDEX);
+        at_point("hello", "", BigInt::from(-1), OpenPoint::FIND_NEGATIVE_INDEX);
+        at_point("hello", "h", -&beyond_i64, OpenPoint::FIND_NEGATIVE_INDEX);
+        // Past the length no needle occurs, the empty one included: -1 with no reading (moved:
+        // find-past-end's not-found, recorded, before the release dropped the row). A nonempty
+        // needle at the length is -1 in every reading too.
+        for (haystack, needle, start) in [
+            ("hello", "", BigInt::from(6)),
+            ("a🦀é🦀", "", BigInt::from(5)),
+            ("hello", "", beyond_i64.clone()),
+            ("hello", "o", BigInt::from(5)),
+            ("hello", "l", BigInt::from(9)),
         ] {
+            assert_eq!(
+                evaluate(
+                    "STRING.find",
+                    vec![string_term(haystack), string_term(needle), int_term(start.clone())],
+                ),
+                BuiltinResult::Value(int_term(BigInt::from(-1))),
+                "findString({haystack:?}, {needle:?}, {start})"
+            );
+        }
+        for (needle, start, expected) in [("l", 1, 2), ("l", 3, 3), ("", 4, 4), ("h", 0, 0)] {
             assert_eq!(
                 evaluate(
                     "STRING.find",
@@ -1264,82 +1814,68 @@ mod tests {
                 BuiltinResult::Value(int_term(expected.into())),
                 "findString(hello, {needle:?}, {start})"
             );
-            assert_eq!(
-                starts_outside_the_haystack(&[
-                    string_term("hello"),
-                    string_term(needle),
-                    int_term(start.into()),
-                ]),
-                !(0..=5).contains(&start),
-                "findString(hello, {needle:?}, {start})"
-            );
         }
-        // Positions are code points: "a🦀é🦀" has four.
-        for (start, outside) in [(4, false), (5, true)] {
-            assert_eq!(
-                starts_outside_the_haystack(&[
-                    string_term("a🦀é🦀"),
-                    string_term(""),
-                    int_term(start.into()),
-                ]),
-                outside,
-                "{start}"
-            );
-        }
-
-        let beyond_i64: BigInt = BigInt::from(1_u8) << 100;
-        assert_eq!(
-            evaluate(
-                "STRING.find",
-                vec![
-                    string_term("hello"),
-                    string_term("h"),
-                    int_term(-&beyond_i64),
-                ],
-            ),
-            BuiltinResult::Value(int_term(BigInt::from(0)))
-        );
-        assert_eq!(
-            evaluate(
-                "STRING.find",
-                vec![string_term("hello"), string_term("h"), int_term(beyond_i64),],
-            ),
-            BuiltinResult::Value(int_term(BigInt::from(-1)))
-        );
     }
 
-    /// `rfindString` is the last occurrence starting at or before its index: none for a negative
-    /// one and the last in the string for one past the end, values the text does not describe
-    /// (`starts_outside_the_haystack`, checked in `find_searches_forward_from_any_index`).
+    /// `rfindString` outside a run's scope: a value where its two directions agree, and an
+    /// unevaluated application naming the point elsewhere: rfind-direction where the last
+    /// occurrence at or before the index and the last at or after it differ, past the length
+    /// included, and at the empty needle below the length, search-at-length at the empty needle
+    /// at or past the length, rfind-below-zero below 0.
+    ///
+    /// Moved (cause: KCore's rows rfind-direction, search-at-length and rfind-below-zero): these
+    /// were all values here, k-rust's at-or-before search, -1 below 0, marked `outside-domain`
+    /// off the haystack in an execution. The empty needle below the length was the index with
+    /// no reading (cause: KCore's corrected search-at-length row, rfind-direction's pick there).
     #[test]
     fn rfind_searches_back_from_any_index() {
+        use crate::open_point::OpenPoint;
         let beyond_i64: BigInt = BigInt::from(1_u8) << 100;
         for (haystack, needle, start, expected) in [
-            ("hello", "l", BigInt::from(4), 3),
-            ("hello", "l", BigInt::from(2), 2),
-            ("hello", "l", BigInt::from(1), -1),
-            ("hello", "l", BigInt::from(100), 3),
-            ("hello", "l", beyond_i64.clone(), 3),
-            ("hello", "", BigInt::from(3), 3),
-            ("hello", "", beyond_i64.clone(), 5),
-            ("hello", "h", BigInt::from(-1), -1),
-            ("hello", "", -beyond_i64.clone(), -1),
-            ("a🦀é🦀", "🦀", BigInt::from(2), 1),
-            ("a🦀é🦀", "🦀", BigInt::from(3), 3),
-            ("", "", BigInt::from(0), 0),
+            ("hello", "l", BigInt::from(4), Err(OpenPoint::RFIND_DIRECTION)),
+            ("hello", "l", BigInt::from(2), Err(OpenPoint::RFIND_DIRECTION)),
+            ("hello", "l", BigInt::from(1), Err(OpenPoint::RFIND_DIRECTION)),
+            ("hello", "l", BigInt::from(100), Err(OpenPoint::RFIND_DIRECTION)),
+            ("hello", "l", beyond_i64.clone(), Err(OpenPoint::RFIND_DIRECTION)),
+            ("a🦀é🦀", "🦀", BigInt::from(2), Err(OpenPoint::RFIND_DIRECTION)),
+            ("hello", "", beyond_i64.clone(), Err(OpenPoint::SEARCH_AT_LENGTH)),
+            ("hello", "", BigInt::from(5), Err(OpenPoint::SEARCH_AT_LENGTH)),
+            ("", "", BigInt::from(0), Err(OpenPoint::SEARCH_AT_LENGTH)),
+            ("hello", "h", BigInt::from(-1), Err(OpenPoint::RFIND_BELOW_ZERO)),
+            ("hello", "", -beyond_i64.clone(), Err(OpenPoint::RFIND_BELOW_ZERO)),
+            ("hello", "", BigInt::from(3), Err(OpenPoint::RFIND_DIRECTION)),
+            ("hello", "", BigInt::from(0), Err(OpenPoint::RFIND_DIRECTION)),
+            // The contrast: where the directions agree.
+            ("a🦀é🦀", "🦀", BigInt::from(3), Ok(3)),
+            ("hello", "o", BigInt::from(4), Ok(4)),
+            ("hello", "z", BigInt::from(2), Ok(-1)),
+            ("hello", "z", BigInt::from(9), Ok(-1)),
         ] {
-            assert_eq!(
-                evaluate(
-                    "STRING.rfind",
-                    vec![
-                        string_term(haystack),
-                        string_term(needle),
-                        int_term(start.clone())
-                    ],
-                ),
-                BuiltinResult::Value(int_term(expected.into())),
-                "rfindString({haystack:?}, {needle:?}, {start})"
+            let result = evaluate(
+                "STRING.rfind",
+                vec![
+                    string_term(haystack),
+                    string_term(needle),
+                    int_term(start.clone()),
+                ],
             );
+            match expected {
+                Ok(index) => assert_eq!(
+                    result,
+                    BuiltinResult::Value(int_term(BigInt::from(index))),
+                    "rfindString({haystack:?}, {needle:?}, {start})"
+                ),
+                Err(point) => assert!(
+                    matches!(
+                        result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                            point: Some(found),
+                            ..
+                        }) if found == point
+                    ),
+                    "rfindString({haystack:?}, {needle:?}, {start}): {result:?}"
+                ),
+            }
         }
         // U+00C3, the code point numbered like the first byte of the UTF-8 of "é", does not
         // occur in "é".

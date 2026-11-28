@@ -1953,7 +1953,8 @@ fn diagnostic_output<K: WireKore>(
 /// parameter's registry name, `reading` one of its catalogue entry's readings, the one its
 /// default or policy gave there. A state, leaf, candidate or match lists those of its path as
 /// `readings`, sorted and each once, and omits the key when there are none; a strict-mode run
-/// takes none.
+/// takes none. A state match (`stateMatches`) lists beside them those its own match took in
+/// the run's reading mode.
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ReadingOutput {
@@ -2665,6 +2666,11 @@ fn state_matches_output<K: WireKore>(
             .collect::<Result<_, BackendError>>()?,
         matched: found.matched,
         refuted: found.refuted,
+        count_readings: super::CountReadingsOutput {
+            refuted: readings_output(found.count_readings.refuted),
+            dirty_reaches: readings_output(found.count_readings.dirty_reaches),
+            matched: readings_output(found.count_readings.matched),
+        },
         smt_unknowns: found.smt_unknowns,
         stack_stops: found.stack_stops,
         chain: found.chain.map(chain_matches_output).transpose()?,
@@ -2774,7 +2780,12 @@ fn state_match_output<K: WireKore>(
     found: k_rust_backend::rewrite::StateMatch,
 ) -> Result<super::StateMatchOutput<K>, BackendError> {
     let result_sort = found.pattern.term.sort();
-    let (diagnostics, readings) = diagnostics_output(found.diagnostics, &result_sort)?;
+    let (diagnostics, mut readings) = diagnostics_output(found.diagnostics, &result_sort)?;
+    // The verdict holds under the readings its path's steps took and those its own match took
+    // (`StateMatch::readings`), listed together, sorted, each once.
+    readings.extend(readings_output(found.readings));
+    readings.sort();
+    readings.dedup();
     Ok(super::StateMatchOutput {
         depth: found.depth,
         state: encode_constrained(&found.pattern)?,

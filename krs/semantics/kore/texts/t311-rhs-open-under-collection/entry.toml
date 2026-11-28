@@ -1,5 +1,6 @@
 id = "t311-rhs-open-under-collection"
 kind = "text"
+family = "connectives"
 subject = "An existential variable held on a rewrite rule's right side only under a collection's symbols: M => M [ 0 <- ?V:Int ] [ 0 <- 1 ] in a Map cell, _ => [0, 1) r|-> ?V:Int in a RangeMap cell, and L => ListItem(?V:Int) L in a List cell. What each rule states."
 origin = "kcore-spec fixtures e3-vars-update and e3-vars-rangemap (their rules, go named gm and gr, the three cells in one configuration), and the dec2 probe's L => ListItem(?V:Int) L (decision-dec2-probe.tsv, exvarslist)"
 rests_on = ["kk:t02-step-successors", "kk:t34-collection-values", "kk:t120-rule-rhs-exists"]

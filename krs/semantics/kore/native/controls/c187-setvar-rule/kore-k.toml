@@ -1,0 +1,30 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c187-setvar-rule.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element,
+#   and stated to share none; one rewrite axiom r = \and(a, @X) => b, whose left side holds the set
+#   variable @X free, and no priority attribute. The start is a.
+#   The point. A rewrite axiom with a free set variable is kk:t411-rewrite-free-set-variable's form.
+#   KCore's registry decides its point (parameter rewrite-free-set-variable, default model-condition;
+#   KDROWS3, k-rust-a8's ruling (A): the no-hypothesis run is the decision): r is a rule of the step,
+#   and a step is an instance of r at some valuation of its variables, @X included.
+#   The step. @X ranges over the sets of elements of SortS. At @X = V, r's left side denotes a's
+#   element met with V, and r states that each element of it has a successor in b's set. At V = {a's
+#   element} that is a's element, so a has a successor, and every successor is in b's set, which is one
+#   element at every valuation: a's successors are exactly b. The union of the left side's sets over
+#   every V is a's set, so r is the rule a => b at 50 (kk:t02-step-successors [ruling.kore] (1)).
+#   b is final (kk:t06-final-configuration): r's left side holds no element of b's set at any
+#   valuation, a and b being stated apart.
+#   The end: {Lblb{}()}. Before SETVARSLICE kore.k answered the construct ticket KK-SETVAR here (it read
+#   element variables only); the mutation t411-outside-step-taken, r no rule of the step, ends {a}.
+
+[inputs]
+DEF = { "$file" = "c187-setvar-rule.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C187-SETVAR-RULE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

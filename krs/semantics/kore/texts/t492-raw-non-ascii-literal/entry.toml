@@ -1,5 +1,6 @@
 id = "t492-raw-non-ascii-literal"
 kind = "text"
+family = "validity"
 subject = "A hand-written KORE text whose \\dv writes the string literal \"café\" with U+00E9 as itself, not as an escape: whether the text is a valid KORE definition, and whether it would have a meaning. The class of string literals that hold a character outside printable ASCII written as itself, wherever a literal stands, and what an implementation does with such a text."
 rests_on = ["kk:t414-duplicate-declaration"]
 

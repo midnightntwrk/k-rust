@@ -7,14 +7,14 @@
   - `funIdx`: the 47 sentences `\exists{R}(Val:s, \equals{s, R}(Val:s, f(K0:s0, …)))` whose symbol
     `f` is an interpreted hooked symbol (`hookSigs`) that is not partial: the 46 the text declares
     with a `hook` attribute, and `freshInt`'s (81), which the registry interprets.
-  - `fun_checked`: each of them is `LibEv.funPatR k` for the signature `k` of `hookSigs` with its
+  - `fun_checked`: each of them is `LibEv.funPatR c.registryNames k` for the signature `k` of `hookSigs` with its
     symbol's name, over the one sort variable `R`, and `k` is not in `partialHooks` (one kernel
     decision over the list).
   - `fun_entailed`: each is entailed at values, for every H.
 
   Not among them: 99, the sentence of `ite`, which the text states once over a sort variable
   (`axiom{R, SortSort}`, `Lblite{SortSort}(K0:SortBool{}, K1:SortSort, K2:SortSort)`): it is not of
-  the form `funPatR k`, whose sorts are the registry's.
+  the form `funPatR c.registryNames k`, whose sorts are the registry's.
 -/
 import KcoreSpec
 
@@ -61,9 +61,9 @@ def sigOf (ad : AxiomDecl) : Option KCore.CtorSig :=
 
 /-- The sentence is the `functional` sentence of a symbol of `hookSigs` that is not partial, over
 the one sort variable `R`. -/
-def funOK (ad : AxiomDecl) : Bool :=
+noncomputable def funOK (ad : AxiomDecl) : Bool :=
   match sigOf ad with
-  | some k => decide (ad.ax.pattern = LibEv.funPatR k) && decide (ad.ax.sortVars = [Rv]) && LibEv.funReg k &&
+  | some k => decide (ad.ax.pattern = LibEv.funPatR c.registryNames k) && decide (ad.ax.sortVars = [Rv]) && LibEv.funReg c.registryNames k &&
       !partialHooks.contains k.name
   | none => false
 

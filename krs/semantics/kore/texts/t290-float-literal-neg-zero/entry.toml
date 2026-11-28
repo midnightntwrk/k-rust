@@ -1,5 +1,6 @@
 id = "t290-float-literal-neg-zero"
 kind = "text"
+family = "float"
 subject = "The sign of the literal -0.0: which of the two zeros of its format a Float literal of value 0 names (-0.0, and with it 0.0, +0.0 and -0.0f)."
 rests_on = ["kk:t140-float-ieee-references", "kk:t32-keq-ite", "kk:t471-float2string-spelling"]
 
@@ -61,9 +62,21 @@ name = "written-sign"
 statement = "A literal of value 0 names the zero of its written sign: -0.0 and -0.0f the negative zero of their formats, 0.0 and +0.0 the positive zero."
 answer = "-0.0 ==K --Float 0.0 is true, -0.0 ==K 0.0 -Float 0.0 is false, -0.0 ==K 0.0 is false, 0.0 ==K 0.0 -Float 0.0 is true; signFloat(-0.0) is the sign bit of the negative zero, signFloat(0.0) that of the positive zero."
 consequence = "Each literal of value 0 is one of the two zeros 1553-1554 name, chosen by its sign; an operation's stated value at a zero operand of known sign is its value at the literal of that sign."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not say which zero a literal of value 0 names: in each interpretation each such literal names one of the two zeros of its format, and the text holds of it only what holds under every choice. Narrowed 2026-11-27 (kk:t471-float2string-spelling (5)(c), reason (7)): in a text that holds Float2String's declaration, each zero of each format is named by some zero literal of that format."
 answer = "-0.0 ==K --Float 0.0, -0.0 ==K 0.0 -Float 0.0, -0.0 ==K 0.0 and signFloat(-0.0): each is a Bool, its value at the zero the interpretation gives the literal, and the text does not say which Bool; the same of 0.0."
 consequence = "No point is stated that depends on a zero literal's sign; 0.0 ==Float -0.0 is true, and each zero literal has the value 0, under every choice."
+value = "some"
+
+[[note]]
+implementation = "krust"
+text = "A literal whose rational is positive and below the smallest subnormal of its format, 1.0e-46p24x8 and 1.0e-325p53x11, has the value 0, the value nearest it (domains.md:1478-1483; kk:t90-float-literal-forms (2)), so which zero it names is this entry's point. KCore's PROBE3 (job 20261128-074641, case 525; crates/k-rust/tests/fixtures/reference/hooks/README.md, 'PROBE3', on q-probe3, not on main at cb4c84fcce) measured default-mode krust giving the positive zero there, written-sign's datum and one of rest's. K 7.1.337's LLVM backend gives a positive value below the smallest subnormal and KCore's literal reader none; neither is a datum of value 0, and kk:t90-float-literal-forms records both as divergences from the literal sentence."
+
+[default]
+parameter = "float-zero-literal-sign"
+reading = "written-sign"
+decided_by = "KCore"
+reason = "Rule 2, measured. In LLVM (crates/k-rust/tests/fixtures/reference/hooks/evidence-zero-sign.llvm.out, cases 01-04 and 09-10 of evidence-zero-sign.k) (-0.0) -Float 0.0 and (-0.0) +Float (-0.0) are -0.0 with signFloat true, and 0.0 -Float (-0.0) and 0.0 +Float (-0.0) are +0.0 with signFloat false, at binary64 and at binary32 (-0.0f, 0.0f) [measured]; under round-to-nearest a difference or sum of zeros is negative only where the operands make it so, so the literal -0.0 is the negative zero and 0.0 the positive one. The static literal is mpfr_set_str of the written text, sign included (llvm-backend lib/codegen/CreateStaticTerm.cpp:242-244) [source]. The Haskell backend has no FLOAT evaluator [source]. written-sign is that sense; rest is the reading of the text's silence alone. A default names a hypothesis; it discharges nothing."

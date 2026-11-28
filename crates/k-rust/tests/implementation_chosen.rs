@@ -475,7 +475,9 @@ fn a_mark_names_its_registry_row_and_an_unmarked_run_names_none() {
             .collect::<Vec<_>>()
     };
     for (program, row) in [
-        ("b2s(255)", "letter-case"),
+        // The class keeps its name, letter-case; its registry row is base2string-letter-case
+        // (registry_rows::chosen_row, since the row landed under that name).
+        ("b2s(255)", "base2string-letter-case"),
         ("mixed(0.1f)", "float-destination"),
     ] {
         let (kore, initial) = compile(VALUES, program);
@@ -756,9 +758,10 @@ fn a_bottom_outside_a_described_domain_is_marked_and_a_determined_one_is_not() {
     assert_marked(OUTSIDE_BOTTOM, "st(5, 0, ListItem(1))", &[]);
     // `replaceAtBytes(B, I, S)` is `#False` where `I + lengthBytes(S)` "is not a valid index".
     // Moved: a negative `I` whose end is an index (`rpl(-1)`) is the open point
-    // bytes-negative-start (kk:t447-replaceat-memset-negative-start), undecided, so a run stops
-    // there in both modes, no longer an `outside-domain` `\bottom` (moved again: it was refused
-    // as unsupported while the entry had no registry row); where `I + lengthBytes(S)` is the
+    // bytes-negative-start (kk:t447-replaceat-memset-negative-start), whose default `no-value` a
+    // default-mode run records as a parameter reading, no implementation-chosen mark, no longer
+    // an `outside-domain` `\bottom` (moved again: it was refused as unsupported while the entry
+    // had no registry row, then stopped in both modes while undecided); where `I + lengthBytes(S)` is the
     // length of `B` (`rpl(1)`) it is the open point replaceat-end-bound
     // (kk:t178-replaceat-end-bound), a reading, no longer AM-7's determined value. Neither is
     // marked. Below 0 or above the length the `#False` is stated (`rpl(-3)`, `rpl(2)`).
@@ -786,62 +789,57 @@ module MAIN
 endmodule
 "#;
 
-/// Values the `STRING` text does not describe, which k-rust computes: `substrString` "is only
-/// defined on valid indices (... `startIndex < endIndex` ...)", so an empty range strictly inside
-/// the string, which no `domains.md` rule reaches (`sub(1, 1)`, `sub(2, 2)`), is k-rust's `""`,
-/// taken and marked. The empty ranges at 0 and at the length are fixed by `domains.md`'s own
-/// `replaceFirst` rule (STRING-COMMON) (`sub(0, 0)`, `sub(3, 3)`), a nonempty range inside the
-/// string is described, and one outside the valid indices is left unevaluated, with no pick
-/// (`sub(2, 1)`): none is marked.
-/// `findString` and `rfindString` search "starting at a certain `index`", one of the positions
-/// `0..=lengthString` of the haystack: a negative start or one past the end is k-rust's value,
-/// marked (`fnd("a", -1)`, `fnd("a", 4)`, `rfnd("a", -1)`, `rfnd("a", 4)`), and a start at the
-/// end is described (`fnd("", 3)`, `rfnd("", 3)`). `findChar` has no evaluator: its prelude
-/// equations search each needle with `findString` from the same start, so a start outside the
-/// haystack is marked there (`fch("a", -1)`), and go on with `substrString(NEEDLES, 1,
+/// No `STRING` search or substring value is marked: each edge is determined or an open point of
+/// KCore's registry, read and recorded, no class. `rfindString` from a negative start is
+/// rfind-below-zero, of default `rest`, left unevaluated (`rfnd("a", -1)`); past the end, and
+/// wherever the last occurrence at or before the start and the last at or after it differ, it
+/// is rfind-direction, whose default `at-or-before` gives the former, recorded (`rfnd("a", 4)`);
+/// `""` at the end is search-at-length, of default `rest` (`rfnd("", 3)`, `fnd("", 3)`).
+/// None of `substrString`'s pairs is marked: the empty ranges at 0 and at the length are fixed
+/// by `domains.md`'s own `replaceFirst` rule (STRING-COMMON) (`sub(0, 0)`, `sub(3, 3)`), a
+/// nonempty range inside the string is described (`sub(1, 2)`), and every other pair is an open
+/// point of KCore's registry, read and recorded, no class (`sub(1, 1)`, `sub(2, 2)`, `sub(2,
+/// 1)`, `sub(-1, 2)`, `sub(0, 5)`). Nor is `findString` off the haystack: past the end it is -1
+/// with no reading, since no occurrence starts there (`fnd("a", 4)`), and below 0
+/// find-negative-index, of default `rest`, left unevaluated (`fnd("a", -1)`). `findChar` has
+/// no evaluator: its prelude equations search
+/// each needle with `findString` from the same start, so a negative start reaches
+/// find-negative-index there (`fch("a", -1)`), and go on with `substrString(NEEDLES, 1,
 /// lengthString(NEEDLES))`, the empty range at the length for the last needle, which is fixed
-/// (`fch("a", 0)` is unmarked).
+/// (`fch("a", 0)`).
+///
+/// Moved: `sub(1, 1)` and `sub(2, 2)` were k-rust's `""`, marked `outside-domain` (cause: KCore's
+/// row substr-empty-range-inside, kk:t171-substr-empty-range, default `empty-range`, a reading
+/// recorded); `fnd("a", 4)` was marked (cause: KCore's row find-past-end,
+/// kk:t172-find-out-of-range, a reading recorded; its default, `rest` for a while, is
+/// `not-found` again, which marks nothing either); `fnd("a", -1)` and `fch("a", -1)` were marked at
+/// `STRING.find` (cause: KCore's row find-negative-index, kk:t184-find-negative-index, default
+/// `rest`); `rfnd("a", -1)` and `rfnd("a", 4)` were marked `outside-domain` at `STRING.rfind`
+/// (causes: KCore's rows rfind-below-zero, kk:t494-rfind-out-of-range, a departure decided
+/// `rest`, and rfind-direction, kk:t245-rfind-direction, default `at-or-before`, recorded).
 #[test]
 fn a_string_value_outside_its_description_is_marked() {
-    let outside = |hooks: &[&str]| {
-        hooks
-            .iter()
-            .map(|hook| mark(hook, "outside-domain"))
-            .collect::<Vec<_>>()
-    };
-    for empty in ["sub(1, 1)", "sub(2, 2)"] {
-        assert_marked(OUTSIDE_STRING, empty, &outside(&["STRING.substr"]));
-    }
-    for program in [
-        r#"fnd("a", -1)"#,
-        r#"fnd("a", 4)"#,
+    for unmarked in [
         r#"rfnd("a", -1)"#,
         r#"rfnd("a", 4)"#,
-    ] {
-        let hook = if program.starts_with("fnd") {
-            "STRING.find"
-        } else {
-            "STRING.rfind"
-        };
-        assert_marked(OUTSIDE_STRING, program, &outside(&[hook]));
-    }
-    assert_marked(
-        OUTSIDE_STRING,
-        r#"fch("a", -1)"#,
-        &outside(&["STRING.find"]),
-    );
-    for determined in [
         "sub(0, 0)",
         "sub(3, 3)",
         r#"fch("a", 0)"#,
         "sub(1, 2)",
         "sub(2, 1)",
+        "sub(1, 1)",
+        "sub(2, 2)",
+        "sub(-1, 2)",
+        "sub(0, 5)",
         r#"fnd("", 3)"#,
         r#"fnd("c", 1)"#,
+        r#"fnd("a", 4)"#,
+        r#"fnd("a", -1)"#,
+        r#"fch("a", -1)"#,
         r#"rfnd("", 3)"#,
         r#"rfnd("a", 2)"#,
     ] {
-        assert_marked(OUTSIDE_STRING, determined, &[]);
+        assert_marked(OUTSIDE_STRING, unmarked, &[]);
     }
 }
 

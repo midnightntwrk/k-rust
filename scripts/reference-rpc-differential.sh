@@ -401,7 +401,9 @@ normalize_rpc_response() {
 
 # N19, equivalence = "simplified-implication": an implies response whose implication payload
 # differs from the oracle's is accepted only when the two payloads denote the same patterns.
-# Everything but the payload (status, condition, id) must be equal as it stands; the antecedent
+# Everything but the payload (status, condition, id) must be equal as it stands, except k-rust's
+# `readings` extension on the result, which the gate records (rpc_readings) and excludes here as
+# normalize_rpc_response does for every other answer; the antecedent
 # and the consequent of each side are then simplified by `krust kore-simplify` against the
 # reference definition, and the two simplified antecedents, and the two simplified consequents,
 # must print identically. Simplification replaces a pattern by an equal one, so identical
@@ -419,8 +421,8 @@ compare_simplified_implication() {
     fi
   done
   if ! diff -u \
-    <(jq -S 'del(.result.implication)' "$reference") \
-    <(jq -S 'del(.result.implication)' "$rust"); then
+    <(jq -S 'del(.result.implication, .result.readings)' "$reference") \
+    <(jq -S 'del(.result.implication, .result.readings)' "$rust"); then
     echo "error: RPC implies response differs outside the implication payload" >&2
     exit 1
   fi
@@ -433,14 +435,27 @@ compare_simplified_implication() {
       jq --arg part "$part" \
         '{format: "KORE", version: 1, term: .result.implication.term[$part]}' \
         "$input" >"$stem-$side-$part.json"
-      (
+      # In the gates' reading mode, as every krust the gate compares: a step depending on a
+      # decided parameter takes its default or its policy's pick, and krust warns which reading
+      # the simplification took; one depending on an undecided parameter stops (exit 1).
+      if ! (
         ulimit -v "$rust_memory_kib"
         "$krust_gate_binary" kore-simplify \
           "$work/kompiled/definition.kore" \
           --module "$main_module" \
           --pattern "$stem-$side-$part.json" \
-          --output "$stem-$side-$part.simplified.kore"
-      )
+          --output "$stem-$side-$part.simplified.kore" \
+          "${krust_gate_reading_args[@]}"
+      ) 2>"$stem-$side-$part.simplify.stderr"; then
+        cat "$stem-$side-$part.simplify.stderr" >&2
+        echo "error: krust kore-simplify of the $side implication $part failed" >&2
+        exit 1
+      fi
+      reference_krust_readings "$stem-$side-$part.simplify.stderr" >"$stem-$side-$part.readings"
+      if [[ -s "$stem-$side-$part.readings" ]]; then
+        echo "[$name:rpc] krust kore-simplify of the $side implication $part took the readings:"
+        sed 's/^/  /' "$stem-$side-$part.readings"
+      fi
     done
     if ! diff -u \
       "$stem-reference-$part.simplified.kore" \

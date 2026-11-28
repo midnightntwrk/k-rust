@@ -1,5 +1,6 @@
 id = "t441-mint-division-by-zero"
 kind = "text"
+family = "integers"
 subject = "/sMInt, %sMInt, /uMInt and %uMInt at a zero divisor, here 7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8: what the MINT module states. None of the four is total."
 rests_on = ["kk:t405-hook-attribute", "kk:t31-int-division", "kk:t140-float-ieee-references"]
 
@@ -9,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["MINT.sdiv", "MINT.srem", "MINT.udiv", "MINT.urem"]
 reason = '''
 What every reading shares. A bare line number is a line of domains.md; "manual" is user_manual.md.
 (1) The four compute the quotient /sMInt and the modulus %sMInt of two MInts interpreted as signed integers, and the quotient /uMInt and the modulus %uMInt of two MInts interpreted as unsigned integers (2982-2986). An MInt has no sign: an operator reads its value as a signed or as an unsigned integer (2911-2915). A divisor of N zero bits is 0 under both readings, so each of the four at such a divisor is a quotient or a modulus by 0, of the signed or of the unsigned reading of the dividend. 0p8 is that divisor at width 8 and 7p8 the machine integer of value 7 at width 8: a literal whose integer v has 0 <= v < 2^(N-1) is one machine integer under every reading of kk:t427-mint-literal-width (its (2); 2878-2882, 2890-2891).
@@ -101,24 +103,28 @@ name = "no-value"
 statement = "None of the four has a value at a zero divisor. No sentence states it, the MINT list writing no #False; it is the candidate that reads each operation's sentence as holding of every value, so that none is left where no integer is the quotient, and reads the modulus as the remainder of a division, which has none at 0."
 answer = "7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8 denote nothing."
 consequence = "A rule whose right side holds one of them has no successor there, and an equation whose requires holds one does not apply."
+value = "none"
 
 [[reading]]
 name = "modulus-dividend"
 statement = "%sMInt and %uMInt at a zero divisor give the dividend, the one value congruent to it modulo 0; /sMInt and /uMInt there are as rest leaves them."
 answer = "7p8 %sMInt 0p8 and 7p8 %uMInt 0p8 are 7p8; 7p8 /sMInt 0p8 and 7p8 /uMInt 0p8 are what each interpretation gives: an element of MInt{8}, or none."
 consequence = "A consumer may compute a modulus at a zero divisor as the dividend; a quotient there is as under rest."
+value = "some-or-none"
 
 [[reading]]
 name = "some-value"
 statement = "Each of the four has some value at a zero divisor, an element of the operands' sort that the text does not name."
 answer = "7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8 are each some element of MInt{8}; which is not stated."
 consequence = "No sentence excludes a value; a consumer that gives one must name the value it chose."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: in each interpretation each of the four at a zero divisor takes some value of its sort or none (none of them is total), and the text holds of it only what holds under every choice."
 answer = "7p8 /sMInt 0p8, 7p8 %sMInt 0p8, 7p8 /uMInt 0p8 and 7p8 %uMInt 0p8 are what each interpretation gives: an element of MInt{8}, or none."
 consequence = "A consumer may compute the four only at a divisor that is not zero; at a zero divisor a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
 
 [default]
 parameter = "mint-division-by-zero"

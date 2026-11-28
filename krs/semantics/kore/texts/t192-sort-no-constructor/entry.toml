@@ -1,5 +1,6 @@
 id = "t192-sort-no-constructor"
 kind = "text"
+family = "sorts"
 subject = "A sort with no constructor (Empty), under an existential binder in a left side and as a variable of a disjunct of a left side: whether the sort has an element, and what the two rules state."
 retro = ["F5"]
 origin = "kcore-spec fixture e3-ml-lhs-empty-sort"

@@ -1,0 +1,92 @@
+=== sample(lo(1,1),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.minValue' on constructor-like arguments: FLOAT.minValue at the format p1x1 (precision 1, 1 exponent bits) names no value: its finite values are the two zeros, so it has no positive finite value; krust refuses rather than reads the registry row float-min-value-off-domain, whose point this is
+LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("1"),
+  \dv{SortInt{}}("1")
+)
+=== sample(hi(1,1),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p1x1 (precision 1, 1 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("1"),
+  \dv{SortInt{}}("1")
+)
+=== sample(lo(1,2),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.minValue' on constructor-like arguments: this backend does not evaluate FLOAT.minValue to the format p1x2 (precision 1, 2 exponent bits); it evaluates FLOAT.minValue to binary32 (p24x8) and binary64 (p53x11) only
+LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("1"),
+  \dv{SortInt{}}("2")
+)
+=== sample(hi(1,2),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p1x2 (precision 1, 2 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("1"),
+  \dv{SortInt{}}("2")
+)
+=== sample(lo(2,1),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.minValue' on constructor-like arguments: this backend does not evaluate FLOAT.minValue to the format p2x1 (precision 2, 1 exponent bits); it evaluates FLOAT.minValue to binary32 (p24x8) and binary64 (p53x11) only
+LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("1")
+)
+=== sample(hi(2,1),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x1 (precision 2, 1 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("1")
+)
+=== sample(lo(1,3),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.minValue' on constructor-like arguments: this backend does not evaluate FLOAT.minValue to the format p1x3 (precision 1, 3 exponent bits); it evaluates FLOAT.minValue to binary32 (p24x8) and binary64 (p53x11) only
+LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("1"),
+  \dv{SortInt{}}("3")
+)
+=== sample(hi(1,3),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p1x3 (precision 1, 3 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("1"),
+  \dv{SortInt{}}("3")
+)
+=== sample(lo(3,1),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.minValue' on constructor-like arguments: this backend does not evaluate FLOAT.minValue to the format p3x1 (precision 3, 1 exponent bits); it evaluates FLOAT.minValue to binary32 (p24x8) and binary64 (p53x11) only
+LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("3"),
+  \dv{SortInt{}}("1")
+)
+=== sample(hi(3,1),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p3x1 (precision 3, 1 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("3"),
+  \dv{SortInt{}}("1")
+)
+=== sample(lo(2,2),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.minValue' on constructor-like arguments: this backend does not evaluate FLOAT.minValue to the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.minValue to binary32 (p24x8) and binary64 (p53x11) only
+LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("2")
+)
+=== sample(hi(2,2),0,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.maxValue' on constructor-like arguments: this backend does not evaluate FLOAT.maxValue to the format p2x2 (precision 2, 2 exponent bits); it evaluates FLOAT.maxValue to binary32 (p24x8) and binary64 (p53x11) only
+LblmaxValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("2"),
+  \dv{SortInt{}}("2")
+)
+=== sample(literal(1.0p1x1),0,0.0) (exit 1) ===
+error: Domain value "1.0p1x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== sample(literal(0.0p1x1),0,0.0) (exit 1) ===
+error: Domain value "0.0p1x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== sample(literal(Infinityp1x1),0,0.0) (exit 1) ===
+error: Domain value "Infinityp1x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== sample(literal(NaNp1x1),0,0.0) (exit 1) ===
+error: Domain value "NaNp1x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== sample(lo(1,1),9,0.0) (exit 1) ===
+error: in-process backend halted at depth 0: unsupported hook 'FLOAT.minValue' on constructor-like arguments: FLOAT.minValue at the format p1x1 (precision 1, 1 exponent bits) names no value: its finite values are the two zeros, so it has no positive finite value; krust refuses rather than reads the registry row float-min-value-off-domain, whose point this is
+LblminValueFloat'LParUndsCommUndsRParUnds'FLOAT'Unds'Float'Unds'Int'Unds'Int{}(
+  \dv{SortInt{}}("1"),
+  \dv{SortInt{}}("1")
+)
+=== sample(lo(1,1),4,Infinityp1x1) (exit 1) ===
+error: Domain value "Infinityp1x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== sample(literal(1.0p1x1),9,0.0) (exit 1) ===
+error: Domain value "1.0p1x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1
+=== sample(literal(1.0p1x1),4,Infinityp1x1) (exit 1) ===
+error: Domain value "1.0p1x1" of sort SortFloat{} is beyond a resource bound: k-rust does not compute a Float format whose precision or exponent-bits field is 1

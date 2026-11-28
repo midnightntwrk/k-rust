@@ -1,0 +1,110 @@
+id = "t412-ill-sorted-application"
+kind = "text"
+family = "validity"
+subject = "A hand-written KORE text whose rewrite axiom applies f, declared f{}(SortA{}) : SortB{}, on its right side to c{}(), declared of sort SortC{}, with no injection around it: whether the text is a theory at all. The validity conditions of a KORE pattern such a text fails, the class they rule (an argument of another sort, another number of sort parameters or of arguments, a connective's operand of another sort), and what an implementation does with the text."
+
+[text]
+files = ["t412-ill-sorted-application.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "invalid"
+statement = """(1) The text has no meaning: it is no theory. Lblf{}(Lblc{}()) is no valid KORE pattern, its argument being of sort SortC{} where f's declaration asks for SortA{} (validity of a pattern, condition 1b), and no matching-logic pattern of any sort; so the axiom \\rewrites{SortB{}}(Lblb{}(), Lblf{}(Lblc{}())), which holds it, is no pattern, and the text states as an axiom something that is not one. A theory is a signature and a set of patterns: no theory is this text's. That is not a theory with no model, a set of patterns that no model satisfies (form no-model), which is a meaning; here there is no set of patterns to have models.
+(2) The whole text has no meaning, not the one sentence. Its theory is made of all its sentences, and no sentence of KORE's text or of matching logic says that a sentence which is no pattern is left out and the others read. The text without the axiom is another text, with other models.
+(3) The class. The same holds wherever a pattern of the text (an axiom's, a claim's, an alias's right side) fails a condition of a valid KORE pattern that makes it a pattern of no sort, each for the same reason, the sorted grammar of patterns. In particular:
+- an application with another number of sort parameters than its symbol's or alias's declaration in the text (condition 1a), as inj{SortExp{}}(X:SortExp{}) where the text declares inj{From, To}(From) : To;
+- an application with another number of arguments than its declaration, or an argument of another sort than the declared one at the application's sort parameters (condition 1b), as this text's Lblf{}(Lblc{}());
+- an occurrence of a sort with another number of sort parameters than its declaration (condition 2), as X:SortList{} where the text declares SortList{E}: the variable, or the connective, the application or the domain value written at that sort, is at no sort of the signature;
+- a matching-logic connective with an operand that is not of the sort its sort parameter names (condition 4), as \\and{SortB{}}(Lblb{}(), Lblc{}()), whose second operand is of sort SortC{}.
+A name used with no declaration in scope (condition 3) is kk:t417-undeclared-use's, which a text failing both answers first, since 1a, 1b and 2 read the declaration of the name.
+The sort of an application is its declaration's result sort at the application's sort parameters. The sort a connective's operands must have is its argument sort parameter: the one sort parameter of \\and, \\or, \\not, \\implies, \\iff, \\exists, \\forall, \\next and \\rewrites, which is also the connective's own sort; the first of the two of \\ceil, \\floor, \\equals and \\in, whose second is the sort of the pattern itself. Whether a pattern fails is read from the text's own declarations, not from a name: a text that declares a symbol named inj with one sort parameter applies it validly as inj{S}(...).
+(4) What an implementation does. It refuses the text, naming this entry (kk:t412-ill-sorted-application) as the ruling that the text has no meaning. It does not read the rest of the text in its place ((2)), and it does not repair the pattern: Lblf{}(inj{SortC{}, SortA{}}(Lblc{}())) is another pattern, valid only in a text that declares inj, and it states what this text does not."""
+reason = '''
+(1) The definition's conditions. The text conforms to KORE's grammar and to the six conditions of a valid definition (kore-syntax.md:299-318): one module, each sort and symbol declared once with sorts that are declared (t412-ill-sorted-application.kore:3-8), no sort variable. Those six conditions name no condition on the pattern of an axiom; only an alias sentence is asked for a valid pattern (condition 4c, kore-syntax.md:313). So the invalidity is not read off the definition's list alone; it follows from what a pattern is, (2) and (3).
+(2) The pattern. A valid KORE pattern conforms to the grammar and to five conditions, the first that in any application pattern the number and sort of the arguments agrees with the symbol's declaration (kore-syntax.md:323-327). Lblf is declared with one argument of sort SortA{} (t412-ill-sorted-application.kore:6); its argument in the axiom, Lblc{}(), is an application of Lblc, declared with no argument and result sort SortC{} (:8), and no other sentence declares Lblc, a symbol being declared at most once (kore-syntax.md:309). So the application Lblf{}(Lblc{}()) (:10) is not a valid KORE pattern, and the axiom's pattern, which holds it as an application pattern, is not one either: the condition is on any application pattern.
+(3) Matching logic. The patterns of sort s are generated by a grammar whose structure case forms sigma(phi1, ..., phin) only for sigma in the symbols of argument sorts s1 ... sn and result sort s, from patterns of those sorts (introduction-to-matching-logic.tex:615-623); KORE's condition 1b is that case. Lblf is a symbol of argument sort SortA and Lblc{}() is generated only as a pattern of sort SortC, the one symbol Lblc being of result sort SortC; so Lblf{}(Lblc{}()) is generated at no sort and is no pattern. A theory is a signature and a set of patterns, its axioms (:697-698); its models are the models of the signature that satisfy every axiom (:783-786); a pattern denotes by the extension of a valuation, defined on patterns (:722-725). A sentence that is no pattern has no denotation, and a text one of whose axioms is no pattern names no set of patterns: there is no theory that is the text's, and so no model and no meaning. A theory with no model is different: its axioms are patterns, each with a denotation, and only no model satisfies them all.
+(4) Why not the theory of the other sentences. The text writes the axiom as one of its sentences; nothing in KORE's text or in matching logic says that a sentence which is no pattern is dropped. Reading the text as its other sentences would give it the meaning of another text, with fewer axioms and so more models, by a rule no text states.
+(5) The class. Condition 1a, the number of sort parameters (kore-syntax.md:325-326), and condition 4, an operand of a connective of the sort its sort parameter names (kore-syntax.md:330), fail the same way: an application at another number of sort parameters names no symbol of the signature, the declaration with its sort parameters standing for the symbols at each instance; and a connective is formed from operands of its argument sort: intersection and complement of sort s from operands of sort s (introduction-to-matching-logic.tex:626-629). KORE's other connectives are its own, and condition 4 gives their operands the argument sort parameter: the one sort parameter of a connective that has one, the first of the two that \ceil, \floor, \equals and \in carry (kore-syntax.md:202-205), the second being the sort of the pattern. KORE's grammar does not itself say which of the two is the argument sort; the first is, taking the two in the order of matching logic's equality of sort s2 between patterns of sort s1, written with s1 first (introduction-to-matching-logic.tex:880-885), and as the prelude writes \equals{S3, R} between two patterns of sort S3 (prelude.kore:51). What is declared is read from the text, so the test reads the text's declarations and not a symbol's name. Condition 2, the number of sort parameters of a sort's occurrence (kore-syntax.md:328), fails the same way as 1a: a sort constructor's declaration with n sort parameters stands for the sorts it gives at n sorts, as a symbol's for its instances, so SortList{} where SortList is declared with one parameter names no sort of the signature, and a variable, a connective, an application or a domain value written at it is generated at no sort. The class holds of every pattern the text holds as a sentence's: an axiom's, a claim's, and an alias's right side, which a valid alias sentence asks to be valid (kore-syntax.md:313). Condition 3, a name with no declaration in scope (kore-syntax.md:329), is of another kind, a name and not a sort, and is ruled by kk:t417-undeclared-use; 1a, 1b and 2 read "its declaration", so a text that fails 3 is ruled there first.
+(6) What follows for an implementation. A text with no meaning has nothing to execute and nothing to prove; reading it would be reading another text ((4)), and so would inserting an injection or reading c() at sort A, which writes a pattern the text does not hold. So a reader refuses it, and since the refusal says that the text has no meaning, it names the ruling that says so, this entry.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323-327 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions: 1.  In any application pattern, a. the number of sort parameters to the symbol or alias agrees with its declaration; b. the number and sort of pattern arguments to the symbol or alias agrees with its declaration."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:328 (K 7.1.337)"
+quote = "2.  In any occurrence of a sort, the number of sort parameters agrees with the declaration."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:330 (K 7.1.337)"
+quote = "4.  In any matching logic pattern, the sort of pattern arguments agrees with the specified argument sort parameter."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:202-205 (K 7.1.337)"
+quote = '''| "\ceil" "{" <sort> "," <sort> "}" "(" <pattern> ")" | "\floor" "{" <sort> "," <sort> "}" "(" <pattern> ")" | "\equals" "{" <sort> "," <sort> "}" "(" <pattern> "," <pattern> ")" | "\in" "{" <sort> "," <sort> "}" "(" <pattern> "," <pattern> ")"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:309 (K 7.1.337)"
+quote = "3.  Every sort, symbol, and alias must have a unique (in the definition) name. No sort, symbol, or alias may be declared more than once."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:313 (K 7.1.337)"
+quote = "c. the pattern is valid and its sort agrees with the declared result sort;"
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:615-623 (K 7.1.337)"
+quote = '''The set $\Pattern_s$ of patterns of sort $s \in S$ is generated by the following grammar: ... \sigma(\varphi_{s_1},...,\varphi_{s_n}) \quad\ \text{where $\sigma \in \Sigma_{s_1 \ldots s_n, s}$ and $\varphi_{s_1},...,\varphi_{s_n}$ of appropriate sorts}'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:626-629 (K 7.1.337)"
+quote = '''\mid\  &\varphi_s \wedge_s \varphi_s ... \mid\  &\neg_s \,\varphi_s'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:880-885 (K 7.1.337)"
+quote = '''Equality is also a predicate. if $\varphi,\varphi' \in \Pattern_{s_1}$ and $\rho : \Var \ra M$ then $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = \emptyset$ iff $\overline{\rho}(\varphi) \neq \overline{\rho}(\varphi')$, and $\overline{\rho}(\varphi =_{s_1}^{s_2} \varphi') = M_{s_2}$ iff $\overline{\rho}(\varphi) = \overline{\rho}(\varphi')$.'''
+
+[[ruling.basis]]
+source = "prelude"
+locator = "k-distribution/include/kframework/kore/prelude.kore:51 (K 7.1.337)"
+quote = '''axiom {S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:697-698 (K 7.1.337)"
+quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S,\Sigma)$ is a signature and $A$ is a set of patterns called \emph{axioms}.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:722-725 (K 7.1.337)"
+quote = '''Given a model $M$ and a map $\rho:\Var\rightarrow M$, called an \emph{$M$-valuation}, let its extension $\overline{\rho}:\Pattern\rightarrow{\cal P}(M)$ be inductively defined as follows:'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:783-786 (K 7.1.337)"
+quote = '''Given specification $T=(S,\Sigma,A)$ we let $\Mod(T)$, ... be its (category of) models $\{M \ \mid \ M \in \Mod_{\Sigma},\ M \models_{\Sigma} A \}$.'''
+
+[ruling.kore.end]
+refused = "kk:t412-ill-sorted-application"
+
+[[note]]
+implementation = "krust"
+text = "k-rust's KORE parser (crates/k-rust-kore, through the prebuilt napi binding's parseKoreDefinitionNative and formatKoreDefinitionNative, 2026-11-24) parses the text and prints it back unchanged but for spacing. It checks the grammar and not the validity conditions of a pattern, so its acceptance says nothing of this ruling."
+
+[[note]]
+implementation = "kcore"
+text = "KCore's reader has two refusals of kind noMeaning that this entry's class (3) rules, both marked uncited at main 96ca542cd (kcore-spec KcoreSpec/RefusalKind.lean, RefusalReason.ruling): injShape, inj applied not to two sorts and one argument (Parse.lean, term), which is condition 1a or 1b against the prelude's declaration inj{From, To}(From) : To; and rhsOperandSort, a connective's operand not of the connective's sort parameter, which is condition 4. injShape keys on the name inj and not on the text's declaration: in a text that does not hold the prelude's INJ module and declares a symbol named inj of another arity, an application at that arity is valid, and the refusal would claim no meaning of a meaningful text (class (3), last sentence; whether another check of the reader refuses such a text first was not checked). This entry's own text, an ill-sorted argument of a user symbol (condition 1b), is neither of the two; KCore was not run on it (no kcore build on this host)."

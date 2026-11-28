@@ -109,9 +109,10 @@ endmodule
 /// `ordChar` off one code point (`ord`, and `cnd`, the condition whose rule gives way to its
 /// `owise` rule) is the parameter chr-ord-off-range (kk:t174-chr-off-range), and
 /// `replaceAtBytes` (`rpl`) no longer has an `outside-domain` region: at a negative index whose
-/// end is an index it is the undecided parameter bytes-negative-start
-/// (kk:t447-replaceat-memset-negative-start; it was refused while the entry had no registry
-/// row), and at the end bound it is the parameter replaceat-end-bound
+/// end is an index it is the parameter bytes-negative-start
+/// (kk:t447-replaceat-memset-negative-start, default `no-value`, which a default-mode run takes
+/// and records; it was refused while the entry had no registry row, then stopped while the
+/// parameter was undecided), and at the end bound it is the parameter replaceat-end-bound
 /// (kk:t178-replaceat-end-bound); each stays as a control.
 const GAP: &str = r#"
 module MAIN
@@ -163,10 +164,12 @@ endmodule
 /// strictly inside its string (`outside-domain`, defined in every model: the symbol is
 /// `total`), a failed `ECDSARecover` (`outside-domain` at a partial symbol, which a model may
 /// leave undefined), and `replaceAtBytes` at a negative start at a symbol `RA` declared `total`
-/// (the open point bytes-negative-start, kk:t447-replaceat-memset-negative-start, undecided, so
-/// k-rust takes no reading and no outcome at all; it was an undescribed `\bottom`, no model at a
-/// `total` symbol, and then refused while the entry had no registry row), discarded (`rs`) and
-/// as a step's result (`ra`).
+/// (the open point bytes-negative-start, kk:t447-replaceat-memset-negative-start, default
+/// `no-value`, which the `total` declaration excludes, so k-rust takes no reading and computes
+/// no value: the application is a defined value left unevaluated; it was an undescribed
+/// `\bottom`, no model at a `total` symbol, then refused while the entry had no registry row,
+/// then left with no reading while the parameter was undecided), discarded (`rs`) and as a
+/// step's result (`ra`).
 const SUSPENDED: &str = r#"
 module MAIN
   imports INT
@@ -236,8 +239,6 @@ const POWER: &[Program] = &[
     program("outside-domain", GAP, "rec(29)"),
     program("outside-domain", GAP, r#"pub(b"")"#),
     program("outside-domain", GAP, "rt(-4.0, 2)"),
-    program("outside-domain", GAP, "sub(1)"),
-    program("outside-domain", GAP, "fnd(-1)"),
     program("outside-domain", GAP, "add(1, 3)"),
     program("outside-domain", GAP, "upd(1)"),
     program("outside-domain", GAP, r#"dec(b"\xff")"#),
@@ -282,11 +283,19 @@ const CONTROLS: &[Program] = &[
     // Moved from the probes or from AM-7's controls: open points, which no seed changes
     // (kk:t178-replaceat-end-bound, kk:t447-replaceat-memset-negative-start,
     // kk:t174-chr-off-range). `rpl(-1)` was a refusal, labelled `t447`, while its entry had no
-    // registry row; it is now the undecided point bytes-negative-start.
+    // registry row, then a stop while bytes-negative-start was undecided; its default run now
+    // takes `no-value`, records it, and has no successor (t447 no-value: recorded), which no
+    // seed changes.
     program("replaceat-end-bound", GAP, "rpl(1)"),
     program("bytes-negative-start", GAP, "rpl(-1)"),
     program("chr-ord-off-range", GAP, r#"ord("ab")"#),
     program("chr-ord-off-range", GAP, r#"cnd("ab")"#),
+    // Moved from the probes, where they were `outside-domain`: `sub(1)`, an empty range strictly
+    // inside, reads `empty-range` of substr-empty-range-inside (KCore's row of
+    // kk:t171-substr-empty-range), and `fnd(-1)` reads `rest` of find-negative-index (KCore's row
+    // of kk:t184-find-negative-index), both recorded and no class.
+    program("substr-empty-range-inside", GAP, "sub(1)"),
+    program("find-negative-index", GAP, "fnd(-1)"),
     program("float-rounding", GAP, "i2f(3)"),
     program("float-rounding", GAP, "f2i(2.4)"),
     program("float-rounding", GAP, "rt(4.0, 2)"),
@@ -560,12 +569,14 @@ fn exempt_classes_are_marked_and_no_seed_takes_another_value_of_them() {
 /// application (`substrString`, `total`) the value does not reach the run's result, the mark is
 /// dropped, and the chooser counts no value taken, so an unmarked run takes none. Where a model
 /// may leave it undefined (a failed `ECDSARecover` at a partial symbol) the definedness read is
-/// the pick: the run is marked and the value is counted. Where the application is at an
-/// undecided parameter's point (`replaceAtBytes` at a negative start, bytes-negative-start,
-/// kk:t447-replaceat-memset-negative-start, at a `total` symbol; moved: it was refused while the
-/// entry had no registry row), k-rust takes no reading and no outcome: as a step's result
-/// (`ra(-1)`) the run stops at the point, and discarded (`rs(-1)`) the declaration defines the
-/// operand, so nothing stops. No seed takes an outcome, and the run is unchanged and unmarked.
+/// the pick: the run is marked and the value is counted. Where the application is at an open
+/// point whose default the `total` declaration excludes (`replaceAtBytes` at a negative start,
+/// bytes-negative-start, kk:t447-replaceat-memset-negative-start, default `no-value`), k-rust
+/// takes no reading and computes no value: as a step's result (`ra(-1)`) the application is a
+/// defined value left unevaluated, and discarded (`rs(-1)`) the declaration defines the operand;
+/// nothing stops (moved: it was refused while the entry had no registry row, and `ra(-1)`
+/// stopped at the point while the parameter was undecided; t447 no-value: recorded, excluded
+/// here by the declaration). No seed takes an outcome, and the run is unchanged and unmarked.
 #[test]
 fn a_value_taken_where_only_definedness_is_read_is_counted_as_its_mark_is() {
     let cases = [

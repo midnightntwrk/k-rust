@@ -1,0 +1,48 @@
+id = "t185-find-empty-needle"
+kind = "text"
+family = "strings"
+subject = 'findString with the empty needle at an index of the haystack, here findString("abc", "", 1): where the empty string occurs, and which occurrence is first.'
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1768 (K 7.1.337)", quote = "syntax Int ::= findString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.find)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.find"]
+statement = 'For a string S of length n and an index I with 0 <= I < n, findString(S, "", I) = I: the empty string occurs in S at every index from 0 to n, so the first occurrence at or after I is at I itself, and it is found.'
+points = [
+  { at = 'findString("abc", "", 0)', value = "0" },
+  { at = 'findString("abc", "", 1), findString("abc", "", 2)', value = "1, 2" },
+]
+reason = '''
+(1) What is stated. findString finds the first occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765); the declaration carries the hook STRING.find (1768). The sentence names no exception for the empty substring. This entry is of an index of the haystack, 0 <= I < n. An index at or past n, the empty haystack's every index included, and a negative index are kk:t172-find-out-of-range's and kk:t184-find-negative-index's points, neither ruled here.
+(2) The premise, occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i). It is what an occurrence of a substring at an index is, and it names no operation of the module. With T the empty string, S is u v for u the first i characters of S and v the others, for each i from 0 to n, so the empty string occurs in S at every such i.
+(3) The first occurrence starting at I is the least index at or after I at which the substring occurs. The empty string occurs at I, so findString(S, "", I) = I, and since it is found the value is not -1: findString("abc", "", 0) = 0, findString("abc", "", 1) = 1 and findString("abc", "", 2) = 2.
+(4) What the derivation does not use. The premise is stated by splitting S into u T v, not through substrString, so the value at I does not use substrString(S, I, I), an empty range inside the string where 0 < I < n, whose value K's text leaves open; nor does it use any sentence of counting or replacing at the empty needle ((5) reads those sentences and is not used here). So no open point bears on it. replace at a positive count with the empty needle (1911-1914) is not ruled here.
+(5) What the prose of counting and replacing states at the empty needle. By (2) the empty string occurs in S at each index from 0 to n and at no other: n + 1 occurrences, at n + 1 distinct indices, one at each. An occurrence of T at i takes the characters of S from i up to i plus the length of T; an occurrence of the empty string takes none, so no two of its occurrences share a character, and none overlaps another. The prose counts the number of times a string occurs within another string (1848-1849); replace replaces the first `times` occurrences, and replaceAll every occurrence (1842-1846). The prose does not say whether occurrences that overlap are counted, but at the empty string no two overlap, so the number is the same whether they are or not: the prose's count of the empty string in S is n + 1, 3 in "ab", and its first k occurrences, in the order of their indices, are those at 0 to k - 1, or all n + 1 where k > n. An occurrence is one index: the occurrence at i met again, as by a search that resumes where the occurrence ends, is not a further occurrence. This is what the prose states, and it rules no value of countAllOccurrences or replace: whether the prose or the library's equations hold at the empty needle is kk:t176-count-empty-needle's and kk:t186-replace-empty-needle's point.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1768 (K 7.1.337)"
+quote = "syntax Int ::= findString ( haystack: String , needle: String , index: Int ) [function, hook(STRING.find)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1842-1846 (K 7.1.337)"
+quote = '''You can replace one, some, or all occurrences of a string within another
+string in O(N*M) time. The `replaceAll`, `replace`, and `replaceFirst` methods
+are identical, except `replaceFirst` replaces exactly one ocurrence of the
+string, the first occurrence. `replace` replaces the first `times` occurrences.
+And `replaceAll` replaces every occurrence.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1848-1849 (K 7.1.337)"
+quote = "You can also count the number of times a string occurs within another string using `countAllOccurrences`."

@@ -1,5 +1,6 @@
 id = "t472-floatformat-mpfr-precision"
 kind = "text"
+family = "float"
 subject = '''Float2String(Float, format) (STRING.floatFormat, function, not total), whose value is stated by reference to mpfr_printf (SCHEMA.md 2.2, "A value stated by reference"): what the reference fixes at a format of one conversion of type R with conversion e, E, f, F, g or G, here Float2String(85.0, "%.0RNe"), Float2String(95.0, "%.0RNe"), Float2String(Infinity, "%Re"), Float2String(-Infinity, "%RE"), Float2String(NaN, "%Rf"), Float2String(1.5, "%Re") and Float2String(1.0f, "%Re"); and Float2String(--Float 0.0, "%.1Rf"); and its three open points there: the precision of the MPFR number the Float is passed as, on which the digits of a conversion e or E with no precision depend (own-precision, rest); the number of digits of an exponent under e and E, where the manual's instance and printf's sentence disagree (two-digit, minimal); and whether a negative zero is written with a minus sign, where C11's and C23's sentences on the + flag differ (negative-sign, negative-value). One version of the MPFR manual was read, 4.2.2: where its words speak (rounding, precision, its tie rule at precision zero, how non-real values are written, and its handover of flags, width, precision and the conversions to C's printf), the point is settled in the text column for that version (a8, 2026-11-27), the cross-version check not done; the points the manual hands to C's printf (flags, width, the layout of a string) are stated by reference to C printf's specification, and settled for the versions read where the C11 and C23 drafts read (N1570, N3220) state them alike; the C17 draft (N2176, password-protected) is unread. Formats of another shape and the conversions a, A and b are not this entry's.'''
 rests_on = ["kk:t405-hook-attribute", "kk:t141-float-thin-formats"]
 
@@ -266,36 +267,55 @@ verified = false
 
 [[reading]]
 name = "own-precision"
+points = ["input-precision"]
 statement = "Of (6) only: the mpfr_t that carries a Float F to mpfr_printf has F's precision, the N of its format: p in the manual's missing-precision rule for e and E (MPFR, external_quote[6]) is N. (5)(d) and (5)(e) are as their readings take them."
 answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(1.5, "%Re") has 16 digits after the decimal point, Float2String(1.0f, "%Re") 8, each rounded to nearest; Float2String(85.0, "%.0RNe") is "8e+01" or "8e+1" as (5)(d) is read; the characters of Float2String(Infinity, "%Re") are inf, with no padding where no width is written (N1570, external_quote[26] and external_quote[12]; N3220 330:4 the same), as under every reading.'
 consequence = "Strict mode answers open at (6)'s point. Under this reading, a consumer may compute the digit count of a conversion e or E with no precision from the Float's own precision, naming this reading; the layout of the string beyond (4) is stated by reference to printf ((5)(c)), the exponent's digit count and a negative zero's sign as their readings take them ((5)(d), (5)(e)), and never taken from what an implementation prints."
+value = {input-precision = "some"}
 
 [[reading]]
 name = "rest"
+points = ["input-precision"]
 statement = "Of (6) only: the text does not choose: in each interpretation the mpfr_t carrying F has some precision p, as that interpretation gives, and a conversion e or E with no precision writes ceil(p log(2)/log(10)) digits after the point. The text holds of these only what holds under every choice. (5)(d) and (5)(e) are as their readings take them."
 answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(1.5, "%Re") has ceil(p log(2)/log(10)) digits after the point for the p each interpretation gives; Float2String(85.0, "%.0RNe") and Float2String(95.0, "%.0RNe") as (5)(d) is read; the characters of Float2String(Infinity, "%Re") are inf and those of Float2String(-Infinity, "%RE") -INF, with no padding where no width is written (N1570, external_quote[26] and external_quote[12]; N3220 330:4 the same).'
 consequence = "Strict mode answers open at (6)'s point. Under this reading, a consumer may compute floatFormat at a conversion e or E with no precision only as one interpretation's; with a precision written, or at f, F, g, G, the digit count and rounding are (4)'s under every reading."
+value = {input-precision = "some"}
 
 [[reading]]
 name = "two-digit"
+points = ["exponent-digits"]
 statement = "Of (5)(d) only: the exponent under e and E, and under g and G in e style, is written as printf's sentence says, with at least two digits and only as many more as it needs (N1570, external_quote[19]; N3220, external_quote[22]); the manual's instance '8e+1' is not its rule. (6) and (5)(e) are as their readings take them."
 answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(85.0, "%.0RNe") is "8e+01" and Float2String(95.0, "%.0RNe") "1e+02" (the digits and the exponent value by (4)(c), settled for mpfr 4.2.2, under every reading).'
 consequence = "Strict mode answers open here. Under this reading, a consumer writes a one-digit exponent with a leading zero, naming this reading."
+value = {exponent-digits = "some"}
 
 [[reading]]
 name = "minimal"
+points = ["exponent-digits"]
 statement = "Of (5)(d) only: the exponent under e and E, and under g and G in e style, is written as the manual's instance writes it, with as many digits as it needs and no leading zero (MPFR, external_quote[8]). (6) and (5)(e) are as their readings take them."
 answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(85.0, "%.0RNe") is "8e+1" and Float2String(95.0, "%.0RNe") "1e+2", the instance in the manual.'
 consequence = "Strict mode answers open here. Under this reading, a consumer writes the exponent's digits with no leading zero, naming this reading."
+value = {exponent-digits = "some"}
 
 [[reading]]
 name = "negative-sign"
+points = ["zero-sign"]
 statement = "Of (5)(e) only: with no + flag, a conversion of a value with a negative sign begins with a minus sign, a negative zero among them (N3220, external_quote[23]; N1570, external_quote[13], read with its note 276, external_quote[24]). (6) and (5)(d) are as their readings take them."
 answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(--Float 0.0, "%.1Rf") is "-0.0".'
 consequence = "Strict mode answers open here. Under this reading, a consumer writes a negative zero's minus sign, naming this reading."
+value = {zero-sign = "some"}
 
 [[reading]]
 name = "negative-value"
+points = ["zero-sign"]
 statement = "Of (5)(e) only: with no + flag, a conversion begins with a sign only when the value converted is less than zero (N1570, external_quote[13], read alone, its note 276, external_quote[24], not normative), so a negative zero is written with no sign. (6) and (5)(d) are as their readings take them."
 answer = 'For the versions read (mpfr 4.2.2, N1570 and N3220; N2176 unread): Float2String(--Float 0.0, "%.1Rf") is "0.0".'
 consequence = "Strict mode answers open here. Under this reading, a consumer writes a negative zero with no sign, naming this reading; Float2String(--Float 0.0, \"%.1Rf\") and Float2String(0.0 -Float 0.0, \"%.1Rf\") are then one string."
+value = {zero-sign = "some"}
+
+[[default]]
+parameter = "floatformat-input-precision"
+point = "input-precision"
+reading = "own-precision"
+decided_by = "KCore"
+reason = "No backend computes Float2String at a format: LLVM's STRING.floatFormat throws 'not implemented' at every argument (llvm-backend runtime/strings/strings.cpp:395-396), which is no behaviour of the operation, and the Haskell backend has no FLOAT or floatFormat evaluator (kore/src/Kore/Builtin/String.hs) [source]. From the text alone (rule 1): own-precision is read in a K sentence, a format pNxM 'specifies exactly `N` bits of precision' (domains.md:1486-1487), the one candidate a sentence names for p in MPFR's missing-precision rule; rest is the text's silence. So Float2String(1.5, \"%Re\") has 16 digits after the point and Float2String(1.0f, \"%Re\") 8. A default names a hypothesis; it discharges nothing."

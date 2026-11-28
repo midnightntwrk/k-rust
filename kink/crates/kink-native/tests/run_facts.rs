@@ -1143,6 +1143,20 @@ mod kink_tier {
     /// kink's were (v10), ends in one open-point leaf naming `collection-member-order`, which no
     /// verdict reads as an end (one-sided v8), and lists no mark either. Their one-item controls
     /// are unchanged.
+    /// floatrows (2026-11-28; k-rust `d5ed006fc3`, merged by `7d80343976`): the zero difference of
+    /// `-Float` (two equal finite operands of one format, binary64's `0.0 -Float 0.0` excepted,
+    /// which `domains.md`:1553 states) is class `signed-zero`, the registry row
+    /// `float-zero-result-sign` of `kk:t143-float-special-operands`, `rest`: the difference has
+    /// the value 0, which both zeros have, and no sentence gives it a sign; and `/Float` at a zero
+    /// divisor is class `outside-domain` (row `float-zero-divisor`). So K1's zero `1.0 -Float 1.0`
+    /// is no longer read through no open value: `nan(1)`, `mz(1)` and `mx(1)` list `FLOAT.sub`
+    /// `signed-zero` (once per run) before their own class, and `nan(1)` also the zero divisor its
+    /// quotient divides by (`FLOAT.div` `outside-domain`), before `signFloat` of the NaN it
+    /// computes. Each is excluded by its list as before, so no verdict moves; their controls at
+    /// N = 2 subtract 2.0 from 4.0, divide by 2.0 and read no zero, and list nothing. `mz` and `mx`
+    /// negate the zero difference, `+0.0` by k-rust's marked pick: binary64's `--Float 0.0`,
+    /// whose value `-0.0` :1554 states, is no point `float-neg-zero`, so they record no reading
+    /// (where the pick were `-0.0` the negation would be that point).
     #[test]
     #[ignore = "kink"]
     fn every_k_rust_class_is_judged_per_run() {
@@ -1156,55 +1170,67 @@ mod kink_tier {
             );
             assert_eq!(exclusions.definition_exclusion(), None);
             let base2string = ("STRING.base2string", "letter-case");
-            let probes = [
-                ("mixed", 1, Some(("FLOAT.add", "float-destination"))),
-                ("mdiv", 1, Some(("FLOAT.div", "float-destination"))),
-                ("nan", 1, Some(("FLOAT.sign", "nan-sign"))),
-                ("mz", 1, Some(("FLOAT.min", "signed-zero"))),
-                ("mx", 1, Some(("FLOAT.max", "signed-zero"))),
-                ("b2s", 255, Some(base2string)),
-                ("lit", 0, Some(base2string)),
-                ("cond", 255, Some(base2string)),
-                ("eqn", 255, Some(base2string)),
-                ("req", 255, Some(base2string)),
-                ("rt", -4, Some(("FLOAT.root", "outside-domain"))),
-                ("keysOne", 1, None),
-                ("choiceOne", 1, None),
-                ("same", 1, None),
-                ("nan", 2, None),
-                ("mz", 2, None),
-                ("mx", 2, None),
-                ("b2s", 9, None),
-                ("cond", 9, None),
-                ("eqn", 9, None),
-                ("req", 9, None),
-                ("i2f", 16_777_216, None),
-                ("i2f", 16_777_217, None),
-                ("i2f", 0, None),
-                ("rt", 4, None),
-                ("rt", 2, None),
+            // floatrows: `1.0 -Float 1.0`, the zero `nan`, `mz` and `mx` build at N = 1, is the
+            // marked zero difference (`signed-zero`, listed once per run), and `nan`'s quotient
+            // the marked zero divisor (`outside-domain`).
+            let zero_difference = ("FLOAT.sub", "signed-zero");
+            let probes: [(_, _, &[(&str, &str)]); 26] = [
+                ("mixed", 1, &[("FLOAT.add", "float-destination")]),
+                ("mdiv", 1, &[("FLOAT.div", "float-destination")]),
+                (
+                    "nan",
+                    1,
+                    &[
+                        zero_difference,
+                        ("FLOAT.div", "outside-domain"),
+                        ("FLOAT.sign", "nan-sign"),
+                    ],
+                ),
+                ("mz", 1, &[zero_difference, ("FLOAT.min", "signed-zero")]),
+                ("mx", 1, &[zero_difference, ("FLOAT.max", "signed-zero")]),
+                ("b2s", 255, &[base2string]),
+                ("lit", 0, &[base2string]),
+                ("cond", 255, &[base2string]),
+                ("eqn", 255, &[base2string]),
+                ("req", 255, &[base2string]),
+                ("rt", -4, &[("FLOAT.root", "outside-domain")]),
+                ("keysOne", 1, &[]),
+                ("choiceOne", 1, &[]),
+                ("same", 1, &[]),
+                ("nan", 2, &[]),
+                ("mz", 2, &[]),
+                ("mx", 2, &[]),
+                ("b2s", 9, &[]),
+                ("cond", 9, &[]),
+                ("eqn", 9, &[]),
+                ("req", 9, &[]),
+                ("i2f", 16_777_216, &[]),
+                ("i2f", 16_777_217, &[]),
+                ("i2f", 0, &[]),
+                ("rt", 4, &[]),
+                ("rt", 2, &[]),
             ];
             let mut failures = Vec::new();
-            let mut judge =
-                |name: String, execution: &AdaptedExecution, mark: Option<(&str, &str)>| {
-                    let listed = execution
-                        .facts()
-                        .implementation_chosen_values
-                        .iter()
-                        .map(|mark| (mark.hook.clone(), mark.class.clone()))
-                        .collect::<Vec<_>>();
-                    let expected = mark
-                        .iter()
-                        .map(|(hook, class)| ((*hook).to_owned(), (*class).to_owned()))
-                        .collect::<Vec<_>>();
-                    let exclusion = exclusions.run_exclusion(execution);
-                    eprintln!("{name}: {listed:?} {exclusion:?}");
-                    if listed != expected
-                        || exclusion != mark.map(|_| Exclusion::ImplementationChosenValue)
-                    {
-                        failures.push(format!("{name}: {listed:?} {exclusion:?}"));
-                    }
-                };
+            let mut judge = |name: String, execution: &AdaptedExecution, marks: &[(&str, &str)]| {
+                let listed = execution
+                    .facts()
+                    .implementation_chosen_values
+                    .iter()
+                    .map(|mark| (mark.hook.clone(), mark.class.clone()))
+                    .collect::<Vec<_>>();
+                let expected = marks
+                    .iter()
+                    .map(|(hook, class)| ((*hook).to_owned(), (*class).to_owned()))
+                    .collect::<Vec<_>>();
+                let exclusion = exclusions.run_exclusion(execution);
+                eprintln!("{name}: {listed:?} {exclusion:?}");
+                if listed != expected
+                    || exclusion
+                        != (!marks.is_empty()).then_some(Exclusion::ImplementationChosenValue)
+                {
+                    failures.push(format!("{name}: {listed:?} {exclusion:?}"));
+                }
+            };
             for (symbol, argument, mark) in probes {
                 let execution = run(&side, &module, call(symbol, argument));
                 judge(format!("{symbol}({argument})"), &execution, mark);
@@ -1215,7 +1241,7 @@ mod kink_tier {
             let mut stop_failures = Vec::new();
             for symbol in ["keys", "vals", "s2l", "choiceMap", "choiceSet"] {
                 let execution = run(&side, &module, call(symbol, 1));
-                judge(format!("{symbol}(1)"), &execution, None);
+                judge(format!("{symbol}(1)"), &execution, &[]);
                 let read = execution
                     .leaves()
                     .iter()
@@ -1238,7 +1264,7 @@ mod kink_tier {
                     stop_failures.push(format!("{symbol}(1) default: {read:?} {execution:?}"));
                 }
                 let execution = strict_run(&side, &module, call(symbol, 1));
-                judge(format!("{symbol}(1) strict"), &execution, None);
+                judge(format!("{symbol}(1) strict"), &execution, &[]);
                 let stops = execution
                     .leaves()
                     .iter()
@@ -1266,7 +1292,7 @@ mod kink_tier {
             )
             .unwrap();
             let execution = run(&side, &module, seeded);
-            judge("done(hex(255))".to_owned(), &execution, Some(base2string));
+            judge("done(hex(255))".to_owned(), &execution, &[base2string]);
             // `#read` without a console: unsupported, not a class value.
             let execution = run(&side, &module, call("rd", 3));
             let facts = execution.facts();
@@ -1532,18 +1558,30 @@ mod kink_tier {
     }
 }
 
-/// KDEFRUN: a guard at the undecided open point `bytes-negative-start` (`testdata/k/a1/
-/// openguard.k`). Both guarded steps stop with one `Indeterminate` leaf whose cause is the typed
-/// `OpenPoint` naming the parameter and the guarded axiom, in either reading mode, and the
-/// adapter keeps that cause (`AdaptedLeaf::of` reads it from the leaf): the point is not lost on
-/// the leaf. Nor do they differ at the run's level: `eq(5)`, an equation guarded by the open
-/// application beside an `owise` equation (`f`), and `rl(5)`, a rewrite rule guarded by it, each
-/// list nothing in k-rust's `unsupportedHooks`, since an application left unevaluated at an open
-/// point with no reading taken is not an unsupported hook on any route, and the leaf's
-/// `OpenPoint` cause is its only record. So neither run is excluded, the leaf carries no
-/// readings and no diagnostics, and kink reads each stop as an open-point leaf.
+/// KDEFRUN: a guard at the open point `bytes-negative-start` (`testdata/k/a1/openguard.k`).
 ///
-/// At `I = 7` both guards hold and both runs end, unexcluded, in `val(1)`.
+/// Strict mode: both guarded steps stop with one `Indeterminate` leaf whose cause is the typed
+/// `OpenPoint` naming the parameter and the guarded axiom, and the adapter keeps that cause
+/// (`AdaptedLeaf::of` reads it from the leaf): the point is not lost on the leaf. Nor do they
+/// differ at the run's level: `eq(5)`, an equation guarded by the open application beside an
+/// `owise` equation (`f`), and `rl(5)`, a rewrite rule guarded by it, each list nothing in
+/// k-rust's `unsupportedHooks`, since an application left unevaluated at an open point with no
+/// reading taken is not an unsupported hook on any route, and the leaf's `OpenPoint` cause is its
+/// only record. So neither run is excluded, the leaf carries no readings and no diagnostics, and
+/// kink reads each stop as an open-point leaf.
+///
+/// Default mode, kink's (`execution::READING_MODE`): since k-rust's DECIDE4 the parameter is
+/// decided (default `no-value`, compatibility.md's `bytes-negative-start` line), so neither run
+/// stops at the point. Each takes the reading and records it, and the guarded axiom has no
+/// successor, its guard not being true: the run's one leaf is `Stuck`, listing exactly
+/// `kk:t447-replaceat-memset-negative-start#no-value`, with no `OpenPoint` cause, no diagnostics,
+/// no unsupported hook and no exclusion. `rl(5)`'s leaf is its initial configuration (`rl` has no
+/// other rule); `eq(5)`'s is `val(2)`, `f(5)` given by the `owise` equation since `f-open` does
+/// not apply. No registry point stops a default-mode run any more; the
+/// open-point handling this test pins stays for strict runs and future undecided rows, and is
+/// pinned here on the strict run.
+///
+/// At `I = 7` both guards hold and both runs end, unexcluded, in `val(1)`, in either mode.
 #[test]
 fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() {
     on_a_big_stack(|| {
@@ -1566,25 +1604,46 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
                 }
             };
             for symbol in ["eq", "rl"] {
-                let label = format!("{symbol}(5) strict {strict}");
+                let mode = if strict { "strict" } else { "default" };
+                let label = format!("{symbol}(5) {mode}");
                 let execution = run(call(symbol, 5));
                 let [leaf] = execution.leaves() else {
                     panic!("{label}: {:?}", execution.leaves())
                 };
-                assert_eq!(leaf.halt, HaltClass::Indeterminate, "{label}");
-                assert!(
-                    matches!(
-                        &leaf.cause,
-                        Some(k_rust::backend::SearchFailureOutput::OpenPoint {
-                            parameter,
-                            rule: Some(_),
-                            ..
-                        }) if parameter == "bytes-negative-start"
-                    ),
-                    "{label}: {:?}",
-                    leaf.cause
-                );
-                assert!(leaf.readings.is_empty(), "{label}: {:?}", leaf.readings);
+                if strict {
+                    assert_eq!(leaf.halt, HaltClass::Indeterminate, "{label}");
+                    assert!(
+                        matches!(
+                            &leaf.cause,
+                            Some(k_rust::backend::SearchFailureOutput::OpenPoint {
+                                parameter,
+                                rule: Some(_),
+                                ..
+                            }) if parameter == "bytes-negative-start"
+                        ),
+                        "{label}: {:?}",
+                        leaf.cause
+                    );
+                    assert!(leaf.readings.is_empty(), "{label}: {:?}", leaf.readings);
+                } else {
+                    assert_eq!(leaf.halt, HaltClass::Stuck, "{label}");
+                    assert_eq!(leaf.cause, None, "{label}");
+                    assert_eq!(
+                        leaf.readings,
+                        ["kk:t447-replaceat-memset-negative-start#no-value"],
+                        "{label}"
+                    );
+                    // The guarded axiom has no successor: under `no-value` its guard is not
+                    // true. `rl(5)` has no other rule, so the run ends where it began; `f(5)`'s
+                    // other equation is `owise`, applied because `f-open` does not apply, so
+                    // `eq(5)` ends in `val(2)`, never `f-open`'s `val(1)`.
+                    let ended = if symbol == "eq" {
+                        holds(leaf, "Lblval") && holds_value(leaf, "2") && !holds(leaf, "Lblf")
+                    } else {
+                        holds(leaf, "Lblrl") && !holds(leaf, "Lblval")
+                    };
+                    assert!(ended, "{label}: the guarded axiom has no successor");
+                }
                 assert!(
                     leaf.diagnostics.is_empty(),
                     "{label}: {:?}",
@@ -1595,11 +1654,18 @@ fn a_guard_at_an_open_point_stops_and_neither_guard_lists_an_unsupported_hook() 
 
                 let control = run(call(symbol, 7));
                 let [end] = control.leaves() else {
-                    panic!("{symbol}(7): {:?}", control.leaves())
+                    panic!("{symbol}(7) {mode}: {:?}", control.leaves())
                 };
-                assert_eq!(end.halt, HaltClass::Stuck, "{symbol}(7)");
-                assert!(holds(end, "Lblval") && holds_value(end, "1"), "{symbol}(7)");
-                assert_eq!(exclusions.run_exclusion(&control), None, "{symbol}(7)");
+                assert_eq!(end.halt, HaltClass::Stuck, "{symbol}(7) {mode}");
+                assert!(
+                    holds(end, "Lblval") && holds_value(end, "1"),
+                    "{symbol}(7) {mode}"
+                );
+                assert_eq!(
+                    exclusions.run_exclusion(&control),
+                    None,
+                    "{symbol}(7) {mode}"
+                );
             }
         }
     });

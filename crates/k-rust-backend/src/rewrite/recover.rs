@@ -372,7 +372,15 @@ fn recover_by_simplifying_pairs(
 }
 
 pub(super) enum GeneralUnificationRecovery {
-    Unified(Vec<(Substitution, Vec<Predicate>)>),
+    /// The solutions, and the head of the first collection solution among them matched by one
+    /// instance whose open variables the rule reads (`CollectionSolution::read_instance_head`):
+    /// the rule applies by it, and its other instances are not shown not to match. An instance
+    /// whose open variables the rule reads none of gives every instance's conditions and
+    /// successor, and names no head.
+    Unified {
+        solutions: Vec<(Substitution, Vec<Predicate>)>,
+        instance_head: Option<crate::term::Name>,
+    },
     /// A solution's definedness depends on an impure application in an operand a conditional
     /// never evaluates (`crate::deferred`): the attempt's unsupported-hook outcome.
     Outcome(crate::deferred::DeferredOutcome),
@@ -399,13 +407,23 @@ pub(super) fn solve_collection_remainders_with_narrowing(
     let mut narrowing = Narrowing {
         fresh_frame: &mut fresh_frame,
     };
-    solve_collection_pairs_in_definition(
+    let solutions = solve_collection_pairs_in_definition(
         MatchMode::Rewrite,
         definition,
         substitution,
         remainder,
         Some(&mut narrowing),
-    )
+    );
+    // In `Rewrite` mode only a pair compared as one instance leaves bindings that merely
+    // suffice (an equation's algebraic decomposition is `Evaluate` mode's), so each such
+    // solution names the head its caller reports as the missing fact.
+    debug_assert!(
+        solutions.iter().flatten().all(|solution| {
+            solution.bindings == Bindings::Forced || solution.instance.is_some()
+        }),
+        "a rewrite collection solution whose bindings only suffice names its instance's head"
+    );
+    solutions
 }
 
 pub(super) fn recover_general_unification(
@@ -433,9 +451,15 @@ pub(super) fn recover_general_unification(
             ) else {
                 return GeneralUnificationRecovery::Unsupported;
             };
+            // As in `rewrite::apply`: an empty set is a refutation, since the solver leaves
+            // undecided what it could not continue past a solution by one instance.
             if solutions.is_empty() {
                 return GeneralUnificationRecovery::Bottom;
             }
+            let instance_head = CollectionSolution::read_instance_head(
+                &solutions,
+                &rule.computed_attributes.unread_variables,
+            );
             match finalize_general_unification(
                 definition,
                 rule,
@@ -446,7 +470,10 @@ pub(super) fn recover_general_unification(
                 fresh_counter,
                 one_state,
             ) {
-                Ok(solutions) => GeneralUnificationRecovery::Unified(solutions),
+                Ok(solutions) => GeneralUnificationRecovery::Unified {
+                    solutions,
+                    instance_head,
+                },
                 Err(outcome) => GeneralUnificationRecovery::Outcome(outcome),
             }
         }
@@ -459,13 +486,17 @@ pub(super) fn recover_general_unification(
                     matched: MatchSolution::new(unified.substitution),
                     fresh: BTreeSet::new(),
                     bindings: Bindings::Forced,
+                    instance: None,
                 }],
                 &unified.constraints,
                 &[],
                 fresh_counter,
                 one_state,
             ) {
-                Ok(solutions) => GeneralUnificationRecovery::Unified(solutions),
+                Ok(solutions) => GeneralUnificationRecovery::Unified {
+                    solutions,
+                    instance_head: None,
+                },
                 Err(outcome) => GeneralUnificationRecovery::Outcome(outcome),
             }
         }

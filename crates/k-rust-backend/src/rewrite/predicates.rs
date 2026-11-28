@@ -769,14 +769,18 @@ pub(crate) fn predicate_truth(predicate: &Predicate) -> Truth {
         Predicate::False => Truth::False,
         Predicate::Term(term) => bool_term_truth(term),
         Predicate::Equals(left, right) if left == right => Truth::True,
-        // Two different constructor-like terms holding no hookless literal denote different
-        // values; with one, they are apart only under kk:t440-hookless-token-dv's sentence (a),
-        // which the apartness search reads where no other pair separates them.
+        // Two different constructor-like terms holding no hookless literal are different
+        // values, except where they differ only through an overloaded production at uncovered
+        // arguments, which its family's reading of kk:t407-overload-uncovered decides
+        // (`Term::constructor_like_terms_separate`). With a hookless literal they are apart only
+        // under kk:t440-hookless-token-dv's sentence (a), which the apartness search reads where
+        // no other pair separates them.
         Predicate::Equals(left, right)
             if (left.attributes().constructor_like
                 && right.attributes().constructor_like
                 && !left.holds_hookless_literal()
-                && !right.holds_hookless_literal())
+                && !right.holds_hookless_literal()
+                && left.constructor_like_terms_separate(right))
                 || left.structurally_distinct_after_normalization(right) =>
         {
             Truth::False

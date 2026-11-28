@@ -1,5 +1,6 @@
 id = "t90-float-literal-forms"
 kind = "text"
+family = "float"
 subject = "The strings a domain value of sort Float holds: the literals of FLOAT-SYNTAX's three productions, what each denotes, and the strings outside every production (+.5, -.5, +NaN, 1.0p24)."
 rests_on = ["kk:t471-float2string-spelling"]
 
@@ -15,7 +16,7 @@ What is stated, under both readings.
 (2) The value of a string of the first production (domains.md:1478-1483): the mantissa read as a rational number, times 10 to the exponent (0 where there is none), rounded to the nearest value of the format the suffix names. The format (domains.md:1484-1490): `f` or `F` is binary32; `d`, `D` or no suffix is binary64; `pNxM`, in either case of both letters, is N bits of precision and M bits of exponent, so that `p24x8` is binary32 and `p53x11` is binary64. So of the text's literals: `1.0`, `1.`, `1.0d`, `1.0D` and `1.0p53x11` are 1 in binary64; `1.0f`, `1.0F`, `1.0p24x8` and `1.0P24X8` are 1 in binary32; `1e3` is 1000, `1.5E+3` is 1500, `+1.5` is 3/2, `-1.5` is -3/2, `.5` is 1/2 and `.5e2` is 50, each in binary64 and each exact; `.5f` is 1/2 in binary32; `1.5e-3` is the binary64 value nearest to 3/2000.
 (3) What no sentence states. Which value a mantissa midway between two values of the format rounds to, and what a magnitude above the format's largest value rounds to. What a string of the second or third production denotes: the prose describes ordinary values only; domains.md:1541 says a Float value may be infinite or Not-a-Number, and the two token productions are the strings `Infinity`, after an optional sign, and `NaN`, each with a format's suffix (domains.md:1496-1497), so `Infinity` with its sign and `NaN` name those values of the suffix's format; which NaN (its sign, its payload), and whether two NaN literals denote one value, is not stated. A dated note, 2026-11-27, after kk:t471-float2string-spelling (5)(d): in a text that holds Float2String's declaration (domains.md:1813, total), converting its string back "is guaranteed to return the original `Float`" (1803-1804), and String2Float of a literal is the literal's value by the reading of "represented in the syntax of the `Float` sort" that kk:t471-float2string-spelling (7)(b) weighs and a8 accepted (2026-11-27; were it reversed, this note falls with it), so each NaN datum of a format is the value of some NaN literal of that format, and an interpretation in which some NaN datum is named by no literal has no model there; which NaN a literal names, and whether two denote one, stays unstated, and the readings below are untouched by it.
 (4) Strings outside both the productions and the prose. `+NaN` and `-NaN`: the third production has no sign and the prose describes ordinary values only. `1.0p24` and `1.0x8`: the productions' suffix is `p`, digits, `x`, digits, and the prose's is `pNxM` with both N and M. No sentence gives any of them a value.
-Where the readings part. The prose's description of the form (domains.md:1469-1476) and the productions are two sentences about one syntax, and they differ at two points. The prose admits a sign before a mantissa with no integer part (`+.5`, `-.5`: an optional sign, an optional integer part, a decimal point, an optional fractional part, one of the two parts specified) and the productions do not. The productions admit a mantissa with no decimal point (`1e3`, and digits alone) and a `pNxM` with N or M zero, and the prose's description does not (it has a decimal point, and N and M positive). Neither sentence says which of the two is the definition of a Float literal.
+Where the readings part. The prose's description of the form (domains.md:1469-1476) and the productions are two sentences about one syntax, and they differ at two points. The prose admits a sign before a mantissa with no integer part (`+.5`, `-.5`: an optional sign, an optional integer part, a decimal point, an optional fractional part, one of the two parts specified) and the productions do not. The productions admit a mantissa with no decimal point (`1e3`, and digits alone) and a `pNxM` with N or M zero, and the prose's description does not (it has a decimal point, and N and M positive). Neither sentence says which of the two is the definition of a Float literal. That is the point literal-forms, whose readings are productions and prose-form. A second point, out-of-range-literal, is (3)'s magnitude above the format's largest value: a literal of the first production whose rational, times 10 to its exponent, is above the largest finite value of the suffix's format is rounded to a value of that format (domains.md:1481-1483), and no sentence names which; its reading rest keeps the value open per interpretation.
 """
 
 [[ruling.basis]]
@@ -68,15 +69,27 @@ quote = "Lbll{}(\\dv{SortFloat{}}(\"1.0P24X8\"))"
 
 [[reading]]
 name = "productions"
+points = ["literal-forms"]
 statement = "A Float literal is a string of one of the three productions of FLOAT-SYNTAX, and only such a string has a value; the prose describes the productions loosely."
 answer = "`+.5` and `-.5` are no Float literals and have no value. `1e3`, digits alone and `1.0p0x0` are literals; the first two have the value the value sentence gives (1000; the digits as an integer), in binary64."
 consequence = "A KORE text holding `\\dv{SortFloat{}}(\"+.5\")` holds a domain value that no sentence gives a denotation; no K text is written to it."
+value = {literal-forms = "some-or-none"}
 
 [[reading]]
 name = "prose-form"
+points = ["literal-forms"]
 statement = "A Float literal of an ordinary value is a string of the form the prose describes, and the value sentence gives each such string its value."
 answer = "`+.5` is 1/2 and `-.5` is -1/2, in binary64. `1e3` and digits alone are not of the described form, which has a decimal point."
 consequence = "The K literal `1e3`, which the productions admit and which is written to KORE as \"1e3\", has no described form; the value sentence still names its parts (mantissa 1, exponent 3)."
+value = {literal-forms = "some-or-none"}
+
+[[reading]]
+name = "rest"
+points = ["out-of-range-literal"]
+statement = "The text does not say which value a literal of the first production names where its rational, times 10 to its exponent, is above the largest finite value of the suffix's format ((3)): the literal sentence rounds it to a value of that format (domains.md:1481-1483), and in each interpretation the literal names one datum of the format, the text holding of it only what holds under every choice."
+answer = "340282366920938463463374607431768211456.0p24x8, 2^128 at binary32, names some datum of binary32, and 2^1024 written at binary64 some datum of binary64; the text names neither."
+consequence = "No point is stated that depends on which datum such a literal names; that it is a datum of its format holds under every choice."
+value = {out-of-range-literal = "some"}
 
 [[observe]]
 file = "kore.txt"
@@ -105,3 +118,30 @@ contains = "+.5      exit 113"
 [[note]]
 implementation = "kompile"
 text = "K 7.1.337 refuses a K text holding `+.5`, `-.5`, `+NaN`, `-NaN`, `1.0p24` or `1.0x8` where a Float is expected (kompile.txt): its scanner has no token for them, as the productions have none. It also refuses digits alone (`1`) there: the scanner gives them to the sort Int's token, so the first production's strings without a point, exponent or suffix are written to no kompiled text."
+
+[[note]]
+implementation = "llvm"
+text = "The point out-of-range-literal: the datum a literal of the first production names where the rational it reads (2) is above the largest finite value of the suffix's format, which (3) leaves unstated. At binary32 such a literal is 2^128, 340282366920938463463374607431768211456.0p24x8, and the largest finite value M is 2^128-2^104. Every reading has the literal rounded to a value of the suffix's format (domains.md:1481-1483). K 7.1.337's LLVM backend reads it, and the same digits through String2Float, as a finite number above M that is no datum of binary32 (KCore's PROBE3, job 20261128-074641; crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.llvm.out, on q-probe3 at 213903f914, not on main at cb4c84fcce): case 524 prints 0.340282367e39f and 0.17976931348623159e309 at binary64's 2^1024 (lines 575-582), case 503 the same through String2Float (425-432); case 521 finds that value above maxValueFloat and not ==Float Infinity (551-558), and case 522 gives Float2Int of it as the integer 2^128, and 2^1024 at binary64 (559-566). At the other end it reads 1.0e-46p24x8 and 1.0e-325p53x11, a positive rational below the smallest subnormal u, as a positive value below u (case 525, lines 583-590; case 505 through String2Float, 441-448; case 523, 0.0 <Float it and it <Float u both true, 567-574). Both are divergences from the literal sentence, which gives every such literal a value of its format: at the lower end that value is stated, 0, the value nearest the rational (2), and which zero the literal names is kk:t290-float-literal-neg-zero's point; at the upper end the value is open, but none of the candidates is outside the format."
+
+[[note]]
+implementation = "krust"
+text = "Default-mode krust (built at e5188f125f) reads the literal 2^128 at binary32, and at binary64 the literal 2^1024, as Infinity of the format, and 1.0e-46p24x8 and 1.0e-325p53x11 as the positive zero (case 524 and 525, KCore's PROBE3 README table, crates/k-rust/tests/fixtures/reference/hooks/README.md, 'PROBE3', on q-probe3; evidence-float3-cases.krust.out there). It has no String2Float evaluator (cases 503 and 505 halt). Infinity at the point out-of-range-literal is IEEE 754's overflow, which no K sentence brings in (kk:t140-float-ieee-references); the positive zero is a datum of the value 0 that (2) states, its sign being kk:t290-float-literal-neg-zero's point. krust picks for itself here, so it is no evidence for the text."
+
+[[note]]
+implementation = "kcore"
+text = "KCore's literal reader (kcore-spec test/FloatProbe3.lean, KCore's PROBE3; evidence-float3-cases.lean.out on q-probe3) gives no value to 2^128 at binary32, to 2^1024 at binary64, or to 1.0e-46p24x8 and 1.0e-325p53x11. The literal sentence gives each a value of its format (domains.md:1478-1483), so no value is a divergence at both ends: at the lower end from a stated value, 0, at the upper end from the existence of a value the text leaves unnamed (the point out-of-range-literal)."
+
+[[default]]
+parameter = "float-literal-forms"
+point = "literal-forms"
+policy = "either-form-value"
+picks = ["productions", "prose-form"]
+decided_by = "KCore"
+reason = '''The text leaves a choice between two sentences about one syntax: the productions (domains.md:1495-1497) and the prose's form (1469-1476). They part at three kinds of string (kk:t90-float-literal-forms, "Where the readings part"): a sign before a mantissa with no integer part (+.5, -.5), which only the prose admits; a mantissa with no decimal point (1e3), which only the productions admit; and a pNxM with a zero field (1.0p0x0), which only the productions admit. LLVM, the evaluating backend, was measured at the four strings, each both as String2Float and as a hand-written \dv{SortFloat{}}, with the same results both ways (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:15, 19, 23, 28, 32, 36; evidence-kkreg-batch.llvm.err:12, 21) [measured]. "+.5" is 0.5 and "-.5" is -0.5, prose-form's values, where productions gives none. "1e3" is 1000, the productions' value. "1.0p0x0" aborts at MPFR's precision assertion, a no-value: prose-form names no format there, and row float-format-nonpositive-field decides no-value at a zero field of roundFloat and Int2Float. Only a zero precision is measured, since both aborts are the precision assertion. At a zero exponent width with a positive precision, the pick rests on prose-form and that row alone. So LLVM's sense is neither reading alone. At each string of one form only, it takes the reading under which the string has a stated value, and at a zero precision it gives none. The policy states that sense. It picks productions at a mantissa without a decimal point, and prose-form at a sign before a point-led mantissa and at a zero field. kompile refuses +.5 and -.5 in a K text (krs/semantics/kore/texts/t90-float-literal-forms/kompile.txt:18-19): that is the productions' sense in the K scanner, recorded as a departure. The Haskell backend has no FLOAT evaluator and is unmeasured. Strings outside both forms (+NaN, 1.0p24) are kk:t470-string2float-off-syntax's. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "float-literal-above-range"
+point = "out-of-range-literal"
+reading = "rest"
+decided_by = "KCore"
+reason = "A Float literal whose decimal value lies above its format's largest finite value M (the literal H = 2^128 at p24x8, 2^1024 at p53x11). The text names the format's values (domains.md:1478-1490) and states no rounding of an out-of-range decimal (kk:t90-float-literal-forms (3)). The implementations give three answers [measured]: LLVM reads a finite value outside the format, which its own comparisons and Float2Int expose (H above M and equal to +Infinity at once, and Float2Int giving the integer H; cases 521-525); krust reads +Infinity; KCore's literal reader gives none. The text and the implementations share no value, so the decision is rest: a consumer computes no value for such a literal, and each column's answer is a mutant (finite-outside-format, overflow-to-infinity). LLVM's value is also a recorded divergence: no value outside the format is a Float of the format. Below the smallest subnormal the text gives 0 and kk:t290-float-literal-neg-zero decides which zero, so that case takes no row here. A default names a hypothesis; it discharges nothing."

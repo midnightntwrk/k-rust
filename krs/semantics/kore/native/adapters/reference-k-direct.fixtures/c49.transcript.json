@@ -1,0 +1,348 @@
+[
+ {
+  "call": "open",
+  "reply": {
+   "listening": true
+  }
+ },
+ {
+  "call": "simplify",
+  "reply": {
+   "result": {
+    "state": {
+     "format": "KORE",
+     "version": 1,
+     "term": {
+      "tag": "App",
+      "name": "Lbl'-LT-'generatedTop'-GT-'",
+      "sorts": [],
+      "args": [
+       {
+        "tag": "App",
+        "name": "Lbl'-LT-'k'-GT-'",
+        "sorts": [],
+        "args": [
+         {
+          "tag": "App",
+          "name": "kseq",
+          "sorts": [],
+          "args": [
+           {
+            "tag": "App",
+            "name": "inj",
+            "sorts": [
+             {
+              "tag": "SortApp",
+              "name": "SortS",
+              "args": []
+             },
+             {
+              "tag": "SortApp",
+              "name": "SortKItem",
+              "args": []
+             }
+            ],
+            "args": [
+             {
+              "tag": "App",
+              "name": "Lbla'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'String'Unds'String",
+              "sorts": [],
+              "args": [
+               {
+                "tag": "DV",
+                "sort": {
+                 "tag": "SortApp",
+                 "name": "SortString",
+                 "args": []
+                },
+                "value": "ab"
+               },
+               {
+                "tag": "DV",
+                "sort": {
+                 "tag": "SortApp",
+                 "name": "SortString",
+                 "args": []
+                },
+                "value": "ac"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "tag": "App",
+            "name": "dotk",
+            "sorts": [],
+            "args": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "App",
+        "name": "Lbl'-LT-'generatedCounter'-GT-'",
+        "sorts": [],
+        "args": [
+         {
+          "tag": "DV",
+          "sort": {
+           "tag": "SortApp",
+           "name": "SortInt",
+           "args": []
+          },
+          "value": "0"
+         }
+        ]
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "call": "search",
+  "reply": {
+   "exit": 0,
+   "output": "\\or{SortGeneratedTopCell{}}(\n    \\equals{SortGeneratedTopCell{}, SortGeneratedTopCell{}}(\n        X:SortGeneratedTopCell{},\n        Lbl'-LT-'generatedTop'-GT-'{}(\n            Lbl'-LT-'k'-GT-'{}(\n                kseq{}(\n                    /* Inj: */ inj{SortS{}, SortKItem{}}(\n                        Lblb'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool{}(\n                            \\dv{SortBool{}}(\"false\"),\n                            \\dv{SortBool{}}(\"true\"),\n                            \\dv{SortBool{}}(\"false\"),\n                            \\dv{SortBool{}}(\"true\"),\n                            \\dv{SortBool{}}(\"false\"),\n                            \\dv{SortBool{}}(\"true\")\n                        )\n                    ),\n                    dotk{}()\n                )\n            ),\n            Lbl'-LT-'generatedCounter'-GT-'{}(\\dv{SortInt{}}(\"0\"))\n        )\n    ),\n    \\equals{SortGeneratedTopCell{}, SortGeneratedTopCell{}}(\n        X:SortGeneratedTopCell{},\n        Lbl'-LT-'generatedTop'-GT-'{}(\n            Lbl'-LT-'k'-GT-'{}(\n                kseq{}(\n                    /* Inj: */ inj{SortS{}, SortKItem{}}(\n                        Lblc'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'String{}(\n                            \\dv{SortString{}}(\"ac\")\n                        )\n                    ),\n                    dotk{}()\n                )\n            ),\n            Lbl'-LT-'generatedCounter'-GT-'{}(\\dv{SortInt{}}(\"0\"))\n        )\n    )\n)",
+   "stderr": ""
+  }
+ },
+ {
+  "call": "execute",
+  "args": {
+   "maxDepth": 1
+  },
+  "reply": {
+   "result": {
+    "reason": "stuck",
+    "depth": 0,
+    "state": {
+     "term": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "App",
+       "name": "Lbl'-LT-'generatedTop'-GT-'",
+       "sorts": [],
+       "args": [
+        {
+         "tag": "App",
+         "name": "Lbl'-LT-'k'-GT-'",
+         "sorts": [],
+         "args": [
+          {
+           "tag": "App",
+           "name": "kseq",
+           "sorts": [],
+           "args": [
+            {
+             "tag": "App",
+             "name": "inj",
+             "sorts": [
+              {
+               "tag": "SortApp",
+               "name": "SortS",
+               "args": []
+              },
+              {
+               "tag": "SortApp",
+               "name": "SortKItem",
+               "args": []
+              }
+             ],
+             "args": [
+              {
+               "tag": "App",
+               "name": "Lblb'LParUndsCommUndsCommUndsCommUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool'Unds'Bool",
+               "sorts": [],
+               "args": [
+                {
+                 "tag": "DV",
+                 "sort": {
+                  "tag": "SortApp",
+                  "name": "SortBool",
+                  "args": []
+                 },
+                 "value": "false"
+                },
+                {
+                 "tag": "DV",
+                 "sort": {
+                  "tag": "SortApp",
+                  "name": "SortBool",
+                  "args": []
+                 },
+                 "value": "true"
+                },
+                {
+                 "tag": "DV",
+                 "sort": {
+                  "tag": "SortApp",
+                  "name": "SortBool",
+                  "args": []
+                 },
+                 "value": "false"
+                },
+                {
+                 "tag": "DV",
+                 "sort": {
+                  "tag": "SortApp",
+                  "name": "SortBool",
+                  "args": []
+                 },
+                 "value": "true"
+                },
+                {
+                 "tag": "DV",
+                 "sort": {
+                  "tag": "SortApp",
+                  "name": "SortBool",
+                  "args": []
+                 },
+                 "value": "false"
+                },
+                {
+                 "tag": "DV",
+                 "sort": {
+                  "tag": "SortApp",
+                  "name": "SortBool",
+                  "args": []
+                 },
+                 "value": "true"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "App",
+             "name": "dotk",
+             "sorts": [],
+             "args": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "App",
+         "name": "Lbl'-LT-'generatedCounter'-GT-'",
+         "sorts": [],
+         "args": [
+          {
+           "tag": "DV",
+           "sort": {
+            "tag": "SortApp",
+            "name": "SortInt",
+            "args": []
+           },
+           "value": "0"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "call": "execute",
+  "args": {
+   "maxDepth": 1
+  },
+  "reply": {
+   "result": {
+    "reason": "stuck",
+    "depth": 0,
+    "state": {
+     "term": {
+      "format": "KORE",
+      "version": 1,
+      "term": {
+       "tag": "App",
+       "name": "Lbl'-LT-'generatedTop'-GT-'",
+       "sorts": [],
+       "args": [
+        {
+         "tag": "App",
+         "name": "Lbl'-LT-'k'-GT-'",
+         "sorts": [],
+         "args": [
+          {
+           "tag": "App",
+           "name": "kseq",
+           "sorts": [],
+           "args": [
+            {
+             "tag": "App",
+             "name": "inj",
+             "sorts": [
+              {
+               "tag": "SortApp",
+               "name": "SortS",
+               "args": []
+              },
+              {
+               "tag": "SortApp",
+               "name": "SortKItem",
+               "args": []
+              }
+             ],
+             "args": [
+              {
+               "tag": "App",
+               "name": "Lblc'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'String",
+               "sorts": [],
+               "args": [
+                {
+                 "tag": "DV",
+                 "sort": {
+                  "tag": "SortApp",
+                  "name": "SortString",
+                  "args": []
+                 },
+                 "value": "ac"
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "App",
+             "name": "dotk",
+             "sorts": [],
+             "args": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "App",
+         "name": "Lbl'-LT-'generatedCounter'-GT-'",
+         "sorts": [],
+         "args": [
+          {
+           "tag": "DV",
+           "sort": {
+            "tag": "SortApp",
+            "name": "SortInt",
+            "args": []
+           },
+           "value": "0"
+          }
+         ]
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+]

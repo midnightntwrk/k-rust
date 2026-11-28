@@ -1,5 +1,6 @@
 id = "t332-ovl-fun-lhs-int"
 kind = "text"
+family = "sorts"
 subject = "A constructor dbl at Exp overloading the total function dbl at Int (dbl(I:Int) => 2 *Int I), applied to a variable of Exp in a rule's left side, run(dbl(_:Exp)) => done(0), beside run(_:Exp) => done(1) [owise]: what run(n) steps to at an integer n, where whether the [owise] rule applies turns on whether some element of Exp is taken by dbl to inj(n)."
 origin = "kcore-spec fixture e5-ovl-fun-lhs-int"
 rests_on = ["kk:t331-ovl-fun-lhs", "kk:t11-eq-applies", "kk:t02-step-successors", "kk:t04-rule-priority-owise"]
@@ -49,13 +50,21 @@ name = "terms-only"
 statement = "Exp holds only the elements its terms denote, the injected integers: no other element is taken by dblExp to an injected integer."
 answer = "run(n) steps to done(0) alone at every even n and to done(1) alone at every odd n."
 consequence = "run(4) steps to done(0) and run(3) to done(1)."
+value = "not-a-value"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose: for each interpretation, the [owise] rule applies at run(n) for an odd n exactly where no element of Exp is taken by dblExp to inj(n)."
 answer = "run(n) steps to done(0) alone at every even n. At an odd n, per interpretation: done(1) where no element of Exp is taken by dblExp to inj(n), done(0) where one is (as in the model of (3))."
 consequence = "run(4) steps to done(0); run(3) to done(1) or done(0), the text not stating which."
+value = "not-a-value"
 
 [[note]]
 implementation = "kcore"
 text = "Account of kcore-spec fixture e5-ovl-fun-lhs-int (test/constructs/fixtures/e5-ovl-fun-lhs-int/account.txt, at n3-corpus ca4b4d7b9): stage refusals 1, openRequires at the [owise] rule (KCore's sentence 321, //@ 306) (KCore's number is one past it):'Var'Unds'Gen0:Exp: in a condition with a variable the left side binds (V ∈ LbldblExp(…)), under LbldblExp, of a sort the text leaves unconfined'. The refusal names the point (3) of the reason leaves open, whether some element of Exp is a value of dblExp outside the injected integers. findings/work/k1b-designs.md D17 records it R-a; the encoder refuses the text by its symbol-overload attribute."
+
+[default]
+parameter = "overloading-constructor-in-left-side"
+reading = "rest"
+decided_by = "KCore"
+reason = '''Text against both backends (a8, 2026-11-28: where the text and a backend disagree, the decision is rest). At an odd n, whether run(n) steps to done(1) turns on whether some element of Exp outside the injected integers is taken by dblExp to inj(n). No sentence states it (kk:t332-ovl-fun-lhs-int (3)). At an even n the text states done(0) under both readings: the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) (krs/semantics/kore/texts/t332-ovl-fun-lhs-int/kore.txt:112) makes run(dblExp(inj(2))) denote run(inj(4)), so the first rule applies (kk:t332-ovl-fun-lhs-int (1)-(3)). Both backends of K 7.1.337 were measured (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:6, 10; evidence-kkreg-batch.haskell.out:70, 74) [measured]. Each steps run(3) and run(4) to done(1). Their sense is that run(dblExp(V)) never matches an injected integer: done(1) at every n. That is no reading of the entry. It agrees with terms-only at run(3), but contradicts terms-only and the settled text at run(4), so the backends' answer at run(3) is no evidence of terms-only's sense. The text and the backends disagree, and the decision is the entry's rest: done(0) at every even n, and at an odd n done(1) or done(0) per interpretation. terms-only, which no sentence states and no implementation shows as its sense, is a probe mutant. A default names a hypothesis; it discharges nothing.'''

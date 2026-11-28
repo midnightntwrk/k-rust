@@ -21,6 +21,7 @@ import {
   koreDefinitionFromJsonNative,
   koreLexicalCensusNative,
   koreSentenceAttributeStringNative,
+  koreSentenceLocationNative,
   koreSentencesEqualNative,
   openRunnableDefinitionNative,
   orderConnectiveOperandsNative,
@@ -237,6 +238,20 @@ export interface KoreSentenceFilter {
   hook?: string
   /** The sentence's `label` attribute is this string. */
   label?: string
+  /**
+   * The sentence's `label` attribute is this string qualified by the name of one of the
+   * definition's modules, `<M>.<labelUnqualified>`, as kompile writes a rule's label. The part
+   * after `<M>.` must be exactly this string: `t13` selects no `M.t13-rest`, and `b` no `M.a.b`
+   * (unless `M.a` is a module's name). A label written with no module qualifier is `label`'s,
+   * not this condition's, so the two select disjoint sentences.
+   */
+  labelUnqualified?: string
+  /**
+   * A symbol declaration (no sentence of another kind) this name names: its KORE symbol name
+   * (`LblticketClaim`), its `symbol'Kywd'` attribute's string (K's `symbol` attribute, the K
+   * label kompile writes there), or the K label its KORE name decodes to (`decodeKoreLabel`).
+   */
+  name?: string
 }
 
 /** A sentence a query answers, with the module that holds it and its index there. */
@@ -249,11 +264,32 @@ export interface LocatedKoreSentence {
   /** The `label` attribute's string, where written. */
   label?: string
   /**
+   * Where the sentence was written in the K source it was compiled from, from its `Source` and
+   * `Location` attributes (`koreSentenceLocation`); absent where the `Location` attribute is
+   * absent or written otherwise than kompile writes it. Not to be confused with `span`, the lines
+   * of the KORE text.
+   */
+  location?: KoreSourceLocation
+  /**
    * The lines the sentence is written on, numbered from 1, from its first token to its last
    * (comments and blank lines around it excluded). Lines of the exact text given to
    * `KoreDefinition.parse`, not of `print()`'s output; absent for a definition read by `fromJson`.
    */
   span?: KoreSentenceSpan
+}
+
+/**
+ * A K source span, as a sentence's `Location(<startLine>,<startColumn>,<endLine>,<endColumn>)`
+ * attribute writes it (its four numbers exactly as written, lines and columns numbered from 1), with the
+ * file its `Source(<path>)` attribute names, or `null` where that attribute is absent or written
+ * otherwise.
+ */
+export interface KoreSourceLocation {
+  source: string | null
+  startLine: number
+  startColumn: number
+  endLine: number
+  endColumn: number
 }
 
 /** The first and last line, numbered from 1, a sentence is written on; a line ends after each `\n`. */
@@ -703,6 +739,11 @@ export interface StateMatches {
   matched: number
   /** The states every required mode refuted. */
   refuted: number
+  /**
+   * For each count of states that have no entry of their own, keyed by the count's name, the
+   * readings their matches took; absent when no count lists one.
+   */
+  countReadings?: CountReadings
   /** The undecided solver answers of the matcher, which the run's `smtUnknowns` leaves out; absent when none. */
   smtUnknowns?: number
   /** The matcher's stops for lack of native stack, which the run's `stackStops` leaves out; absent when none. */
@@ -775,7 +816,11 @@ export interface StateMatch {
   depth: number
   state: Kore
   diagnostics?: BackendDiagnostic[]
-  /** The readings of open parameters the path's steps took up to the state; absent when none. */
+  /**
+   * The readings of open parameters the verdict holds under: those the path's steps took up to the
+   * state and those the state's own match took in the run's reading mode (never among the run's
+   * readings); absent when none.
+   */
   readings?: ParameterReading[]
   /** Present (true) when the state's term holds a term-level `\and`. */
   termConjunction?: boolean
@@ -785,6 +830,27 @@ export interface UndecidedStateMatches {
   reason: UndecidedMatchReason
   count: number
   first: StateMatch
+}
+
+/**
+ * The readings each count of `StateMatches` rests on, keyed by the count's name, for the counts
+ * whose states have no entry of their own: each key lists the readings of open parameters those
+ * states' own matches took in the run's reading mode (never among the run's readings), sorted,
+ * each once, and is absent when it lists none. A strict run's match takes none, and a state whose
+ * verdict would rest on one is 'undecided-match' there instead. `smtUnknowns` and `stackStops`
+ * have no key (they count answers and stops), nor has an `undecided` entry's count (an undecided
+ * state is no answer).
+ */
+export interface CountReadings {
+  /** Those of the refuted states (`refuted`). */
+  refuted?: ParameterReading[]
+  /** Those of the dirty reaches after the first (`dirtyReaches`); `firstDirtyReach` lists its own. */
+  dirtyReaches?: ParameterReading[]
+  /**
+   * Those of the states counted in `matched` and left without an entry: a refuted state, a clean
+   * reach `firstCleanReach` replaced or never kept, and a dirty reach after the first.
+   */
+  matched?: ParameterReading[]
 }
 
 /**
@@ -3007,7 +3073,7 @@ export class KoreDefinition {
 
   /** The sentences `filter` selects, in module and sentence order. */
   sentences(filter: KoreSentenceFilter = {}): LocatedKoreSentence[] {
-    refuseUnknownFields(filter, ['kind', 'module', 'attribute', 'hook', 'label'], 'filter')
+    refuseUnknownFields(filter, ['kind', 'module', 'attribute', 'hook', 'label', 'labelUnqualified', 'name'], 'filter')
     return JSON.parse(this.native.sentences(JSON.stringify(filter))) as LocatedKoreSentence[]
   }
 
@@ -3072,6 +3138,93 @@ export class KoreDefinition {
         expectedSort === undefined ? undefined : JSON.stringify(expectedSort),
       ),
     ) as KorePatternReading
+  }
+
+  /**
+   * The start of a run of this kompiled text (a `definition.kore` a kompile writes for the haskell
+   * or llvm backend), loaded at the module `module`, at the program `pgmKore`, a KORE pattern text
+   * `P` of the sort `S` of `$PGM`'s cast (kk:t439-kompiled-start). The text is read as written:
+   * where a module holds an import after another of its sentences, it throws with cause
+   * `import-order` (kk:t415-import-order, which `validity()` reports on the same text), naming the
+   * module, before anything is built; the imports are never moved first. The start is the
+   * constructor pattern the initializers' equations give at the map binding `$PGM` to
+   * `inj{S,KItem}(P)`, admitted in strict mode (never the initializer application in its place).
+   * One equation more is applied, only on the path from the root of the right side of the
+   * initializer equation that looks `$PGM` up (the `<k>` cell's) down to `P`, and only for a
+   * symbol the definition states as a projection: kompiled texts carry no `projection` attribute,
+   * so that is a function symbol with no hook, no sort parameter and one argument whose one
+   * equation is `f(X0) = V` under `\in(X0, L)`, `V` a variable of `L` (as `project:S`'s is). Such
+   * an application is replaced by what `V` matches in its argument, so `<k>` holds
+   * `kseq(inj{S,KItem}(P), dotk)`; an application of the same form inside `P` or in a cell
+   * written without `$PGM` stays as written, and one on that path whose argument is no instance
+   * of `L` throws with cause `unreduced`, naming the symbol. `<generatedCounter>` holds the
+   * content the text's `initGeneratedCounterCell` equation states. `start` is its KORE text as
+   * `printKore` prints it
+   * at its default width; `readings` are the registry readings the start takes, each named exactly
+   * as the registry names it (`{ parameter: 'start-counter', reading: 'initializer-value' }`).
+   * Throws a `KompiledStartError` naming the cause where no start is built.
+   */
+  kompiledStart(module: string, pgmKore: string): KompiledStart {
+    const answer = JSON.parse(this.native.kompiledStart(module, pgmKore)) as
+      | KompiledStart
+      | { error: KompiledStartRefusal }
+    if ('error' in answer) {
+      throw new KompiledStartError(answer.error)
+    }
+    return answer
+  }
+}
+
+/** A start of a run of a kompiled text at a program (`KoreDefinition.kompiledStart`). */
+export interface KompiledStart {
+  /** The start pattern's KORE text, as `printKore` prints it at its default width. */
+  start: string
+  /** The registry readings the start takes, in the order of their positions. */
+  readings: KompiledStartReading[]
+}
+
+/** A registry reading a start takes: the parameter's and the reading's registry names, as written. */
+export interface KompiledStartReading {
+  parameter: string
+  reading: string
+}
+
+/**
+ * Why `KoreDefinition.kompiledStart` built no start, by `cause`: the program text is no pattern
+ * (`program-text`); a module of the text imports `import` after another of its sentences
+ * (`import-order`, `entry` the registry entry `kk:t415-import-order`); the definition does not
+ * load at the module (`definition`); the program is no pattern of its signature (`program`) or is
+ * of sort `K` (`program-sort`); an initializer looks up variables the program alone does not bind
+ * (`missing`, each name with its `$`); a projection the `$PGM` initializer's equation applies
+ * above the program stays applied at an argument outside its equation's form (`unreduced`); or
+ * the constructor start cannot be built from the initializers, one cause per refusal.
+ */
+export type KompiledStartRefusal = { message: string } & (
+  | { cause: 'program-text' | 'definition' | 'program' }
+  | { cause: 'import-order'; entry: string; module: string; import: string }
+  | { cause: 'program-sort'; sort: string }
+  | { cause: 'missing'; names: string[] }
+  | { cause: 'unreduced'; symbol: string }
+  | { cause: 'no-top-cell-initializer' | 'not-an-initializer-application' }
+  | { cause: 'other-top-cell-initializer'; named: string; applied: string }
+  | { cause: 'initializer-equations'; symbol: string; equations: number }
+  | {
+      cause:
+        | 'initializer-condition'
+        | 'recursive-initializer'
+        | 'map-passed-whole'
+        | 'lookup-key'
+        | 'map-under-connective'
+        | 'sort-parameters'
+      symbol: string
+    }
+)
+
+/** The error `KoreDefinition.kompiledStart` throws: `refusal` names the cause; branch on `refusal.cause`. */
+export class KompiledStartError extends Error {
+  constructor(readonly refusal: KompiledStartRefusal) {
+    super(refusal.message)
+    this.name = 'KompiledStartError'
   }
 }
 
@@ -3245,6 +3398,16 @@ export function controlExpectedEnd(controlDir: string, readings: readonly string
  */
 export function koreSentenceAttributeString(sentence: KoreSentence, key: string): string | null {
   return koreSentenceAttributeStringNative(JSON.stringify(sentence), key) ?? null
+}
+
+/**
+ * Where a sentence was written in the K source it was compiled from, from its `Source` and
+ * `Location` attributes as kompile writes them (`KoreSourceLocation`); `null` where the
+ * `Location` attribute is absent or written otherwise.
+ */
+export function koreSentenceLocation(sentence: KoreSentence): KoreSourceLocation | null {
+  const json = koreSentenceLocationNative(JSON.stringify(sentence))
+  return json == null ? null : (JSON.parse(json) as KoreSourceLocation)
 }
 
 /** How `printKoreSentence` prints a sentence. */

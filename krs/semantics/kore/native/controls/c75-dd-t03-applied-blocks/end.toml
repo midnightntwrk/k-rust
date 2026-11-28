@@ -21,13 +21,16 @@ kk:t03-applied-rule-blocks's point, whose two [[reading]]s part on whether the r
   [[reading]] undefined-rhs-does-not-block, statement; user_manual.md:1711-1713). No other rule
   matches d, so no rule applies to d, and d is final (kk:t06-final-configuration). The end is {d}:
   {Lbld{}()}.
-- Strict (no hypothesis): the two readings give {} and {Lbld{}()}, which differ, so the end is
-  t03's open point, open("kk:t03-applied-rule-blocks") (../SCHEMA.md 2.3, `open`), as c12's.
+- Strict (no hypothesis): the two readings give {} and {Lbld{}()}, which differ, so t03's point
+  bears (../SCHEMA.md 2.3, `open`). The registry decides it (KDEFAULTS, k-rust-a8's ruling (A)):
+  parameter rule-blocks-with-undefined-result, default applied-blocks, which the strict run takes,
+  so its end is applied-blocks's, {}, as c12's.
 No other entry's reading is met under either hypothesis.
 '''
 
 [[end]]
-open = "kk:t03-applied-rule-blocks"
+defaults = {rule-blocks-with-undefined-result = "applied-blocks"}
+finals = []
 
 [[end]]
 readings = ["kk:t03-applied-rule-blocks#applied-blocks"]

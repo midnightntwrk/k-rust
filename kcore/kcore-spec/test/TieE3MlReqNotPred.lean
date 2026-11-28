@@ -1022,7 +1022,7 @@ theorem left0_empty (H : HookParams) {M : Type} [Inhabited M] {I : Interpretatio
     (Nat.lt_of_lt_of_le (by decide : Srt.int < nRegSorts) (Nat.le_add_right _ _) : Srt.int < nRegSorts + (cH H).sortNames.length)
   rw [int_name] at hσI1
   obtain ⟨σB, hσB1, hσB2⟩ := TieRhs.sortSing_sig hD hSig (bool_numbered (c := cH H))
-  rw [sortName_bool] at hσB1
+  rw [sortName_bool (c := cH H) (by decide +kernel : "Bool" ∉ c.sortNames)] at hσB1
   obtain ⟨n, hn⟩ := nonempty_of hD hN (e := e)
   have hn' : Inh I σI n := (interp_inhOf_of (S := sym (.sort "SortInt")) hσI1).mp hn
   rw [l0_eq, interp_and (List.cons_ne_nil _ _)] at h

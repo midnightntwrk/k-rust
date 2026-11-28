@@ -1,5 +1,6 @@
 id = "t125-req-or"
 kind = "text"
+family = "connectives"
 subject = "A rewrite rule whose requires is X >Int 0 #Or X <Int -5, a matching-logic disjunction of two Bool terms; kompile writes it conjoined with a free Bool variable _Gen0 that the K text does not hold."
 retro = ["M5"]
 origin = "kcore-spec fixture e3-ml-req-or"
@@ -74,13 +75,25 @@ name = "evaluates-to-true"
 statement = "A requires holds where it denotes the value true and nothing else."
 answer = "The requires never holds: it denotes {true} only where both comparisons are true, which no integer gives. go(x) has no successor by this rule at any x."
 consequence = "An #Or of two exclusive conditions in a requires makes the rule apply nowhere; the requires X >Int 0 orBool X <Int -5 would apply at x > 0 or x < -5."
+value = "not-a-value"
 
 [[reading]]
 name = "can-evaluate-to-true"
 statement = "A requires holds where true is among the values it denotes."
 answer = "go(x) steps to done exactly where x > 0 or x < -5."
 consequence = "The requires X >Int 0 #Or X <Int -5 and the requires X >Int 0 orBool X <Int -5 give the same rule; a requires of two values, one of them true, holds."
+value = "not-a-value"
 
 [[observe]]
 file = "kore.txt"
 contains = "Var'Unds'Gen0:SortBool{}),"
+
+[[note]]
+implementation = "kompile"
+text = "kompile's behaviour, no reading change (an observation, outside the reason). K 7.1.337's kompile writes this text's #Or requires conjoined with a free Bool variable, which states can-evaluate-to-true (krs/semantics/kore/texts/t125-req-or/kore.txt:98, as [ruling.kore] reads it), and writes kk:t307-req-predicate-at-bool's predicate requires as an equality with true and no free Bool variable, which states evaluates-to-true (krs/semantics/kore/texts/t307-req-predicate-at-bool/kore.txt:200). One question, whether a requires denoting {true, false} evaluates to true, gets two answers from one tool. KCore's row lane (kkreg-meas, 2026-11-28, row requires-of-several-values-or, its kompile column) records the split as a defect of kompile's, not a reading; the measured runs of the two texts are crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.haskell.out:4 and :16."
+
+[default]
+parameter = "requires-of-several-values-or"
+reading = "can-evaluate-to-true"
+decided_by = "KCore"
+reason = '''The manual says a rule does not apply where its requires does not evaluate to true (user_manual.md:1154-1157). It does not say what a requires denoting {true, false} evaluates to (kk:t125-req-or, "Where the readings part"), so the text leaves a choice. LLVM delivers no interpreter. Its kompile refuses the text with an uncaught internal exception at the free Bool variable kompile writes, NoSuchElementException: key not found: Var'Unds'Gen0 (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.err:5) [measured], while the frontend accepts the text (evidence-kkreg-batch.haskell.out:1). The refusal answers nothing at the point and is evidence for neither reading, so the sense taken is Haskell's, LLVM having no behaviour there. Haskell steps go(1) and go(-10) to done and leaves go(0) unchanged (evidence-kkreg-batch.haskell.out:4, 8, 12) [measured]. So where the requires denotes {true, false}, the rule applies. That is can-evaluate-to-true's answer at all three instances; evaluates-to-true's answer (no step at any x) is refuted. kompile's sentence here states can-evaluate-to-true (kk:t125-req-or [ruling.kore]), and its sentence for a predicate requires states evaluates-to-true (kk:t307-req-predicate-at-bool [ruling.kore]). Two answers to one question are a recorded defect of kompile's, not a reading. evaluates-to-true is the mutant. kk:t307-req-predicate-at-bool's point defers to this one and takes its decision (row requires-predicate-at-bool). A default names a hypothesis; it discharges nothing.'''

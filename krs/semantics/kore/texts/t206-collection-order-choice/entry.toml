@@ -1,5 +1,6 @@
 id = "t206-collection-order-choice"
 kind = "text"
+family = "collections"
 subject = "choice of an empty collection, Map:choice(.Map) and Set:choice(.Set): what the MAP and SET modules state. The order of keys_list, values and Set2List, the member choice gives at a collection of two or more, and the multiplicity of values are kk:t451-collection-member-order's."
 retro = ["H8"]
 
@@ -9,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["MAP.choice", "SET.choice", "MAP.keys_list", "MAP.values", "SET.set2list"]
 reason = """
 What is stated, under every reading.
 (1) choice of a set or a map gives an arbitrarily chosen element or key of it, the same for the same collection, with no other guarantee (domains.md:799-801, 388-390). So at a collection with a member, choice is one of its elements or keys, the same at every occurrence, and the text does not say which.
@@ -69,18 +71,21 @@ name = "empty-no-value"
 statement = "choice of an empty collection has no value."
 answer = "choice(.Set) and choice(.Map) denote nothing."
 consequence = "A rule whose right side holds choice(.Set) has no successor there, and an equation whose requires holds it does not apply."
+value = "none"
 
 [[reading]]
 name = "empty-some-value"
 statement = "choice of an empty collection has a value, an element of KItem the text does not name."
 answer = "choice(.Set) and choice(.Map) are each some KItem; which is not stated."
 consequence = "A consumer that gives choice(.Set) a value must name the value it chose."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose at the empty collection: in each interpretation choice(.Set) and choice(.Map) each have a value or none, and the text holds of them only what holds under every choice."
 answer = "choice(.Set) and choice(.Map) are each some KItem or nothing. In each interpretation each is what that interpretation gives; the text names neither."
 consequence = "A consumer may rely on nothing of choice at an empty collection: a value it computes there is one interpretation's, not the text's."
+value = "some-or-none"
 
 [default]
 parameter = "collection-order-and-choice"

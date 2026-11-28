@@ -1,0 +1,16 @@
+\equals{SortGeneratedTopCell{}, SortGeneratedTopCell{}}(
+    X:SortGeneratedTopCell{},
+    Lbl'-LT-'generatedTop'-GT-'{}(
+        Lbl'-LT-'k'-GT-'{}(
+            kseq{}(
+                /* Inj: */ inj{SortS{}, SortKItem{}}(
+                    Lblok'LParUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int{}(
+                        \dv{SortInt{}}("1")
+                    )
+                ),
+                dotk{}()
+            )
+        ),
+        Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+    )
+)

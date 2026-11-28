@@ -1,0 +1,25 @@
+# The end the native kore.k must give the control c270-strslice-t172-rfindchar-past (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C270-STRSLICE-T172-RFINDCHAR-PAST"
+argument = '''
+The text: c267-strslice-t172-findchar-past's, with rfch declared with hook{}("STRING.rfindChar") at
+(T, T, N) : N, function{}() and no total{}(), in fch's place, and the rewrite axiom
+go => c(rfch("ab", "b", 3)). rfch passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
+sorts K's text states STRING.rfindChar at, (String, String, Int) : Int (domains.md:1780).
+The value of rfch("ab", "b", 3). The search string is not empty, so 1894 does not apply, and by 1893
+rfindChar applies rfindString at its own index. 3 is past the length of "ab", 2:
+kk:t494-rfind-out-of-range's index past the length, whose reason (4) gives rfindChar its answer. No
+character starts at a position at or past the length, so the positions at most 3 are those of "ab",
+and under rfind's decided direction at-or-before (KCore's staged registry row rfind-direction;
+kore.k section 11, [t245-direction-at-or-before], rfindCharDom) the value is the last position of
+"ab" holding a character of "b", 1. So go steps to c(1), a c-term no rule rewrites: the end is that
+one final (kk:t06-final-configuration). (The directory keeps the name it had when t172 was read to
+rule this point.)
+What this control tells. t245-direction-at-or-after-taken gives {c(-1)}, and a reader that took t172's
+not-found here {c(-1)} too; neither is {c(1)}.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortN{}}("1"))']

@@ -1,5 +1,6 @@
 id = "t476-substitution-capture-aware"
 kind = "text"
+family = "kequal"
 subject = '''T[A / B] and T[M] (hook(SUBSTITUTION.substOne), hook(SUBSTITUTION.substMany); sort-parametric, function, not total, impure), which substitution.md describes as capture-aware substitution over the sort KVar and the attribute binder: what K's text states of their values, here, in a text declaring the file's own binder production syntax Val ::= "lambda" KVar "." Exp [binder] (70) with KVar and Val subsorts of Exp, at x[y / x], (lambda x . x)[y / x], (lambda y . x)[y / x] and x[x |-> y y |-> z]; which argument of T[A / B] is the KVar, which no sentence says; and an argument the description does not cover.'''
 rests_on = ["kk:t405-hook-attribute", "kk:t14-total-no-equation"]
 
@@ -9,6 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
+hook = ["SUBSTITUTION.substOne", "SUBSTITUTION.substMany"]
 reason = '''
 A bare line number is a line of substitution.md; "manual" is user_manual.md.
 What is stated, under every reading.
@@ -101,30 +103,54 @@ quote = "| `binder` | prod | all | No reference yet. |"
 
 [[reading]]
 name = "variable-last"
+points = ["kvar-position"]
 statement = "Of (6) only: in T[A / B] the argument after the slash, B, is the KVar replaced, and A the KItem put in its place. (7) is as its readings take it."
 answer = "x[y / x] is y; (lambda y . x)[y / x] is one term no sentence names, the substitution of y for the free x with no capture of that y (reason (3)); (lambda x . x)[y / x] is lambda x . x and x[x |-> y y |-> z] is y, as under every reading."
 consequence = "Strict mode answers open here. Under this reading, a consumer replaces the free occurrences of B in T by A, naming this reading; where a capture threatens, the result is a term the text does not name."
+value = {kvar-position = "some"}
 
 [[reading]]
 name = "variable-first"
+points = ["kvar-position"]
 statement = "Of (6) only: in T[A / B] the argument before the slash, A, is the KVar replaced, and B the KItem put in its place. (7) is as its readings take it."
 answer = "x[y / x] is x (x holds no free y); (lambda y . x)[y / x] is lambda y . x (y is bound there); (lambda x . x)[y / x] is lambda x . x and x[x |-> y y |-> z] is y, as under every reading."
 consequence = "Strict mode answers open here. Under this reading, a consumer replaces the free occurrences of A in T by B, naming this reading."
+value = {kvar-position = "some"}
 
 [[reading]]
 name = "position-rest"
+points = ["kvar-position"]
 statement = "Of (6) only: the text does not choose: each interpretation takes one of the two arguments of T[A / B] as the KVar and the other as the KItem, as it gives (76-77 names one of each). The text holds of these only what holds under every choice. (7) is as its readings take it."
 answer = "x[y / x] and (lambda y . x)[y / x] are what each interpretation gives; (lambda x . x)[y / x] is lambda x . x and x[x |-> y y |-> z] is y, as under every reading."
 consequence = "Strict mode answers open here. A consumer may compute T[M] at a map whose keys are KVars, up to reason (3)'s unnamed term; any value it computes for T[A / B] is one interpretation's."
+value = {kvar-position = "some"}
 
 [[reading]]
 name = "uncovered-no-value"
+points = ["uncovered-argument"]
 statement = "Of (7) only: T[A / B] has no value where the position (6) makes the KVar's holds a KItem that is no KVar, nor T[M] at a map with a key that is no KVar. No sentence states it. (6) is as its readings take it."
 answer = "Under variable-last, (lambda y . x)[y / lambda y . y] denotes nothing, and x[lambda y . y |-> y] denotes nothing; x[x |-> y y |-> z] is y, as under every reading."
 consequence = "Strict mode answers open here. Under this reading, a rule whose right side applies either operation at such an argument gives no successor there, naming this reading."
+value = {uncovered-argument = "none"}
 
 [[reading]]
 name = "uncovered-rest"
+points = ["uncovered-argument"]
 statement = "Of (7) only: the text does not choose: at each argument the description does not cover, each interpretation gives a term of T's sort or none. The text holds of these only what holds under every choice. (6) is as its readings take it."
 answer = "Under variable-last, (lambda y . x)[y / lambda y . y] and x[lambda y . y |-> y] are what each interpretation gives: a term or none; x[x |-> y y |-> z] is y, as under every reading."
 consequence = "Strict mode answers open here. A consumer may compute either operation only at the arguments the description covers; any value it computes at another argument is one interpretation's."
+value = {uncovered-argument = "some-or-none"}
+
+[[default]]
+parameter = "substitution-variable-position"
+point = "kvar-position"
+reading = "variable-last"
+decided_by = "KCore"
+reason = '''substitution.md:76-77 names one KVar and one KItem of T[A / B] and not which position holds which (kk:t476-substitution-capture-aware (6)). LLVM [source] implements SUBSTITUTION.substOne as hook_SUBSTITUTION_substOne(body, new_val, var_inj), replacing the argument after the slash by the one before it (runtime/meta/substitution.cpp:389-400): variable-last. Haskell has no SUBSTITUTION hook (no match under haskell-backend/kore/src) [source]. The text leaves a choice, so LLVM's sense is taken. No sentence and no implementation reads variable-first, which is a mutant. A default names a hypothesis; it discharges nothing.'''
+
+[[default]]
+parameter = "substitution-uncovered-argument"
+point = "uncovered-argument"
+reading = "uncovered-rest"
+decided_by = "KCore"
+reason = '''Where the KVar's position (variable-last's B) holds a KItem that is no KVar, or a key of T[M]'s map is no KVar, the description (substitution.md:76-78) names no value and writes no absence (kk:t476-substitution-capture-aware (7)), so no domain sentence places the input outside the domain. LLVM [source] gives a value there: it replaces every subterm equal to B by A (runtime/meta/substitution.cpp:181-196, hook_KEQUAL_eq against to_replace), a value no sentence names. Haskell has no SUBSTITUTION hook [source]. uncovered-no-value is read by no sentence ("No sentence states it", the reading's own statement) and contradicted by LLVM's behaviour, so it is a mutant; uncovered-rest admits LLVM's value as one interpretation's. A default names a hypothesis; it discharges nothing.'''

@@ -181,9 +181,12 @@ test('each sentence of a parsed text reports the lines it is written on', () => 
   assert.ok(back.sentences().every((located) => located.span === undefined))
 })
 
+// The texts under `fixtures/catalogue/texts` are frozen copies of krs catalogue texts (t412 copied
+// at c21cb6e922, t413 at 30eeea335b), so that a krs edit moving a text's sentences or lines does
+// not move this test of validity's answer.
 test('validity names the first condition a text breaks, and a valid text breaks none', () => {
   const t412 = KoreDefinition.parse(
-    fixture('../krs/semantics/kore/texts/t412-ill-sorted-application/t412-ill-sorted-application.kore'),
+    fixture('k-rust-napi/test/fixtures/catalogue/texts/t412-ill-sorted-application/t412-ill-sorted-application.kore'),
   )
   const violation = t412.validity()
   assert.ok(violation !== null)
@@ -192,7 +195,7 @@ test('validity names the first condition a text breaks, and a valid text breaks 
   assert.equal(violation.sentence, 6)
   assert.deepEqual(violation.span, { startLine: 10, endLine: 10 })
   const t413 = KoreDefinition.parse(
-    fixture('../krs/semantics/kore/texts/t413-inj-no-subsort-pair/t413-inj-no-subsort-pair.kore'),
+    fixture('k-rust-napi/test/fixtures/catalogue/texts/t413-inj-no-subsort-pair/t413-inj-no-subsort-pair.kore'),
   )
   assert.equal(t413.validity(), null)
 })
@@ -259,8 +262,10 @@ test('operands in another order compare equal once ordered, and only then', () =
   assert.ok(!koreSentencesEqual(orderConnectiveOperands(sentences[5]), orderConnectiveOperands(sentences[7])))
 })
 
+// The entries under `fixtures/catalogue` are frozen copies of krs catalogue entries (copied at
+// c21cb6e922), so that a krs decision moving an entry's end does not move this test of the reader.
 test('a catalogue entry gives its strict end and, beside an open one, its default-mode end', () => {
-  const entry = (relative: string): string => path.join(import.meta.dirname, '../../../krs/semantics/kore', relative)
+  const entry = (relative: string): string => path.join(import.meta.dirname, 'fixtures/catalogue', relative)
   assert.deepEqual(entryExpectedEnds(entry('cases/c08-undef-rhs-blocks')), [
     {
       assignment: null,
@@ -281,9 +286,9 @@ test('a catalogue entry gives its strict end and, beside an open one, its defaul
       patterns: [],
     },
   ])
-  // c01 states its finals in def.k's syntax only, under [ruling]; it has no [ruling.kore.end], so
-  // no end: null. Contrast: c08's default-mode end above is a stated empty end, a record.
-  assert.equal(entryExpectedEnds(entry('cases/c01-fn-prio')), null)
+  // t01 states a [ruling] and a [ruling.kore] but no [ruling.kore.end], so no end: null.
+  // Contrast: c08's default-mode end above is a stated empty end, a record.
+  assert.equal(entryExpectedEnds(entry('texts/t01-rule-applies')), null)
   // t420's one final is given as parseKore gives its canonical text.
   const numerals = entryExpectedEnds(entry('texts/t420-priority-numerals'))
   assert.ok(numerals !== null && numerals.length === 1)
@@ -298,23 +303,25 @@ test('a catalogue entry gives its strict end and, beside an open one, its defaul
   assert.throws(() => entryExpectedEnds(entry('cases/no-such-entry')), /no-such-entry/)
 })
 
+// The controls under `fixtures/controls` are frozen copies of krs native controls (copied at
+// c21cb6e922), so that a krs decision moving a control's end does not move this test of the reader.
 test('a native control gives the end its end.toml states under the set of hypotheses asked for', () => {
-  const control = (name: string): string =>
-    path.join(import.meta.dirname, '../../../krs/semantics/kore/native/controls', name)
+  const control = (name: string): string => path.join(import.meta.dirname, 'fixtures/controls', name)
   // No readings asked for: the strict block, which names none.
   assert.deepEqual(controlExpectedEnd(control('c1-t409-alone')), { hypotheses: null, kind: 'finals', ids: [], finals: 1 })
-  assert.deepEqual(controlExpectedEnd(control('c19-two-open-points'), []), {
+  // The empty set asks for the strict block too; c113's is open on one id, written as a string.
+  assert.deepEqual(controlExpectedEnd(control('c113-t407-not-meet-closed'), []), {
     hypotheses: null,
     kind: 'open',
-    ids: ['kk:t03-applied-rule-blocks', 'kk:t425-eq-owise-beside-another-priority'],
+    ids: ['kk:t407-overload-uncovered'],
     finals: 0,
   })
   const applied = 'kk:t03-applied-rule-blocks#applied-blocks'
   const notBlocking = 'kk:t03-applied-rule-blocks#undefined-rhs-does-not-block'
   assert.deepEqual(controlExpectedEnd(control('c75-dd-t03-applied-blocks')), {
     hypotheses: null,
-    kind: 'open',
-    ids: ['kk:t03-applied-rule-blocks'],
+    kind: 'finals',
+    ids: [],
     finals: 0,
   })
   // A hypothesis block: the one whose readings are the set asked for.

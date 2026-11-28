@@ -740,6 +740,15 @@ fn trusted_claims_are_pinned() {
 // never a data end) or a rule condition's failure (handled as every other one). A `t = t` end is
 // the term itself, which the equation constrains no further, and kink's data judgement still
 // decides whether it is data.
+// Re-pin t491 (k-rust d019438d04, `kk:t493-injective-attribute-alone`): the passage beginning
+// "Rust's kompile does not add `injective` to the" no longer reads a user-written `injective` as
+// the injectivity axiom. Under the decided reading `unique-output` of `injective-attribute-meaning`
+// it states one value per application, and k-rust today reads it weaker, as stating nothing
+// (`attribute-only`, a load reading). The `injective` row stays: the attribute is still a claim
+// of the decided reading, which a definition can contradict (an anywhere equation without
+// evident definedness), and withdrawing a claim k-rust reads as nothing changes no k-rust answer,
+// so the claim-free side only loses an attribute no step reads. Its citation now says this. The
+// passage's kompile half (no `injective` is added, the macro-like case) is unchanged.
 const TRUSTED_CLAIM_PASSAGES: [passage::Passage; 18] = [
     passage::Passage {
         file: "docs/compatibility.md",
@@ -774,7 +783,7 @@ const TRUSTED_CLAIM_PASSAGES: [passage::Passage; 18] = [
         anchor: "## Anywhere rules",
         opening: "Rust's kompile does not add `injective` to the",
         lines: 1,
-        digest: "674db170e02676b6eeeb961e20bf1ab36874f7b9e9c9615bdd12b603a17277e1",
+        digest: "ff40ccd389c0c8ca4154c7d667c38502746a70f2ec747cb361d5c413372571eb",
     },
     passage::Passage {
         file: "docs/compatibility.md",
