@@ -4409,7 +4409,6 @@ A waived difference keeps its waiver and is explained beside it: the ruling is t
 The document's `explanations` is `{mutations, mutation_count, store, records_read, summary}` (`store`: why the store is off, else null), and `--output text` prints an entry's explanation on its verdict line.
 An explanation is derived evidence, a function of the cache: it changes no verdict, status, waiver outcome, lock row or answer record, and without `--explain` the document is as before.
 
-
 ### The document
 
 `schema` `kink-flow-compare`, `evidence` (`"testing"`: its verdicts are tests of one build on these programs), the builds (`k_rust_revision`, `profile`, `kink_build`, `z3`), `spec`, `refusal` (`{stage, reason, detail}` or null), `implementations` (each declaration as written, its `identity` with `sha256`), `programs` (each program's baseline `{id, class, cause, cached, cache_error}`), `stop` and `result.not_compared` (the cells the ends leave out), `rows` and `summary`, `records` where a selected implementation declares `answers` ("Committed answer records"), and `check_declarations` and `checks` where the flow declares a `[[check]]` ("Checks between subjects"), with `waivers` where a view or check waiver is evaluated, and `explanations` under `--explain` ("Explaining a difference").
