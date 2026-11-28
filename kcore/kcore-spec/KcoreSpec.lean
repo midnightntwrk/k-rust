@@ -112,6 +112,8 @@ import KcoreSpec.TotalsG
 import KcoreSpec.FnObligations
 import KcoreSpec.ClausePredicateWitness
 import KcoreSpec.ClauseWitnessObstructions
+import KcoreSpec.FnDetCheck
+import KcoreSpec.FnResultConflict
 import KcoreSpec.Tie
 import KcoreSpec.Hooks
 import KcoreSpec.HooksApart

@@ -84,4 +84,24 @@ theorem not_fnDet_of_unblockedResults {c : Semantics} (ready : execReady c = tru
     (h' : r' ∈ unblockedResults c fuel f vs) (hne : r ≠ r') : ¬ FnDet c :=
   fun hd => hne (hd f vs r r' (eval_of_unblockedResult ready h) (eval_of_unblockedResult ready h'))
 
+/-- The first witnessed result and the first one different from it, if both exist. -/
+def conflictAt? (c : Semantics) (fuel : Nat) (f : Sym) (vs : List GroundTerm) :
+    Option (Option GroundTerm × Option GroundTerm) :=
+  match unblockedResults c fuel f vs with
+  | [] => none
+  | first :: rest => (rest.find? fun r => decide (first ≠ r)).map (first, ·)
+
+theorem not_fnDet_of_conflictAt {c : Semantics} (ready : execReady c = true) {fuel : Nat}
+    {f : Sym} {vs : List GroundTerm} {rs} (h : conflictAt? c fuel f vs = some rs) : ¬ FnDet c := by
+  unfold conflictAt? at h
+  cases hs : unblockedResults c fuel f vs with
+  | nil => rw [hs] at h; contradiction
+  | cons r rest =>
+    rw [hs] at h
+    obtain ⟨r', hf, rfl⟩ := Option.map_eq_some_iff.mp h
+    apply not_fnDet_of_unblockedResults ready (fuel := fuel) (f := f) (vs := vs) (r := r) (r' := r')
+    · rw [hs]; exact List.mem_cons_self ..
+    · rw [hs]; exact List.mem_cons_of_mem r (List.mem_of_find?_eq_some hf)
+    · exact of_decide_eq_true (List.find?_some (p := fun x => decide (r ≠ x)) hf)
+
 end KCore.CExec
