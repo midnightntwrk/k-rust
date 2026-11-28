@@ -21,11 +21,11 @@ Rows by status:
 | E3 | 98 | 70 | 2 | 11 | 3 | 12 | 0 | 0 |
 | E4 | 123 | 89 | 0 | 8 | 0 | 26 | 0 | 0 |
 | E5 | 22 | 9 | 1 | 8 | 2 | 2 | 0 | 0 |
-| E6 | 826 | 515 | 95 | 116 | 40 | 60 | 0 | 0 |
+| E6 | 826 | 516 | 94 | 116 | 40 | 60 | 0 | 0 |
 | E7 | 42 | 32 | 0 | 4 | 4 | 2 | 0 | 0 |
 | E8 | 63 | 3 | 1 | 0 | 48 | 11 | 0 | 0 |
 | C3 | 44 | 32 | 0 | 8 | 2 | 2 | 0 | 0 |
-| all | 1458 | 840 | 102 | 200 | 185 | 131 | 0 | 0 |
+| all | 1458 | 841 | 101 | 200 | 185 | 131 | 0 | 0 |
 
 Nested entries by status:
 
@@ -72,13 +72,13 @@ Refused nested entries by class:
 | C3 | 16 | 7 | 4 | 0 | 5 |
 | all | 217 | 65 | 44 | 4 | 104 |
 
-Supported entries (rows and nested): 1023; 26 of them have an owed fact and are counted by their best fixture: **15 proved** (the owed fact proved on a fixture the entry names: these count as supported under the headline statements), 0 open and 11 false (counted apart: the headline statements' hypothesis is not shown on their fixtures). The other 997 have no owed fact.
+Supported entries (rows and nested): 1024; 26 of them have an owed fact and are counted by their best fixture: **15 proved** (the owed fact proved on a fixture the entry names: these count as supported under the headline statements), 0 open and 11 false (counted apart: the headline statements' hypothesis is not shown on their fixtures). The other 998 have no owed fact.
 
-Of the supported entries, 6 are tied only under a premise or a hypothesis no sentence of the text states (1 under a domain premise, `tie_premise`; 5 under a named hypothesis, `tie_hypothesis`; listed below): their tie does not hold for every H, so DONE-0 C2 (amended 2026-11-21) puts them outside the entries supported under the headline statements. Supported entries neither in the groups open or false nor so tied: 1006 of 1023.
+Of the supported entries, 6 are tied only under a premise or a hypothesis no sentence of the text states (1 under a domain premise, `tie_premise`; 5 under a named hypothesis, `tie_hypothesis`; listed below): their tie does not hold for every H, so DONE-0 C2 (amended 2026-11-21) puts them outside the entries supported under the headline statements. Supported entries neither in the groups open or false nor so tied: 1007 of 1024.
 
 E6 library rows by their `e6_tie` (test/constructs/e6map.py; rows-header.toml): 480, of which 406 tied, 12 of no direction (the tie's no-direction class, owed-sentence rule item 7: never tied, counted apart), 46 of a text without a model (counted apart), 16 refuted and 0 uncovered.
 
-The headline count. Of those 1006 entries, 82 name sentences of which the theory states nothing: 25 supported entries with sentences of the class no direction (field `no_direction`, rows-header.toml: a sentence that applies a symbol the theory does not have, tied by no statement and shown only to hold at values in a model; the field is required wherever a sentence the entry names is of the class, also beside sentences of other classes, so the group holds every entry whose construct only such sentences carry and may hold others), 12 supported E6 library rows whose `e6_tie` is of no direction, and 45 supported E6 library rows of a text without a model, where an entailment is vacuous. Each is counted once, in the first group that holds it, and none is in the groups open, false or tied under a premise above. Supported entries outside every group: **924** of 1023. This is the headline count: it is computed here from `rows.toml` and is a lower bound of the supported entries whose construct a sentence with a direction, or a declaration, carries; the entries of the first two groups are listed below (Supported entries of no direction).
+The headline count. Of those 1007 entries, 82 name sentences of which the theory states nothing: 25 supported entries with sentences of the class no direction (field `no_direction`, rows-header.toml: a sentence that applies a symbol the theory does not have, tied by no statement and shown only to hold at values in a model; the field is required wherever a sentence the entry names is of the class, also beside sentences of other classes, so the group holds every entry whose construct only such sentences carry and may hold others), 12 supported E6 library rows whose `e6_tie` is of no direction, and 45 supported E6 library rows of a text without a model, where an entailment is vacuous. Each is counted once, in the first group that holds it, and none is in the groups open, false or tied under a premise above. Supported entries outside every group: **925** of 1024. This is the headline count: it is computed here from `rows.toml` and is a lower bound of the supported entries whose construct a sentence with a direction, or a declaration, carries; the entries of the first two groups are listed below (Supported entries of no direction).
 
 ## Entries of class R-c (5)
 
@@ -1538,7 +1538,7 @@ KKPIN phase 2, rows/user.log, pins-kk.log, axioms-refkk.log and axioms-kkinst.lo
 | `symbol:STRING-BUFFER-IN-K:Lbl'Stop'StringBuffer'Unds'STRING-BUFFER-IN-K'Unds'StringBuffer` | supported |  |  |  |  | e6-mod-string-buffer | no | no | BuiltinData.lean modules: STRING-BUFFER-IN-K, read as the library's text |
 | `symbol:RAT-COMMON:Lbl'-LT-UndsCommUnds-GT-'Rat'Unds'RAT-COMMON'Unds'Rat'Unds'Int'Unds'Int` | supported |  | Own-reading: a sentence of a K builtin file that is not the library's text is a sentence of the kompiled text like any other, and is read as it is written, as the definition's own (the reading the reader already has for K-REFLECTION, ReadingNote.reflectionAsOwn): a sort as a sort, a constructor as a… | none (reader only) |  | e6-param-rat | no | no | all-builtins definition.kore: sentences with Source rat.md, ffi.md, substitution.md, unification.k, kast.md:70,197,345-348, domains.md:86-185 (ARRAY), :2944-2968 (MINT) |
 | `symbol:DEFAULT-CONFIGURATION:Lbl'-LT-'k'-GT-'` | supported |  | The reader reads these today; the rows' evidence predates it. \`#noParse\` is a constructor of IOError read as the definition's own (reflectionAsOwn). The default configuration's \`&lt;k>\` is the definition's cell (isDefaultConfig). The stream modules have no sentence until a cell is declared \`stream=\`; t… | none (reader only) |  | e3-setvar | no | no | Parse.lean:1355-1395, :1693-1716; fixture e2-cells-stream account (8 reflectionAsOwn, 8 streamRule); fixture e3-setvar (default configuration) |
-| `hook:STRING.base2string:LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int` | parameter |  |  |  |  | e6-param-string | no | yes | BuiltinData.lean modules: STRING-COMMON; Builtins.libParams (no registry hook) |
+| `hook:STRING.base2string:LblBase2String'LParUndsCommUndsRParUnds'STRING-COMMON'Unds'String'Unds'Int'Unds'Int` | supported |  |  |  |  |  | no | yes | FixedSignature.lean regHookNames: STRING.base2string |
 | `symbol:STRING-COMMON:LblBool2String'LParUndsRParUnds'STRING-COMMON'Unds'String'Unds'Bool` | supported |  |  |  |  | e6-mod-string | no | yes | BuiltinData.lean modules: STRING-COMMON, read as the library's text |
 | `hook:BYTES.bytes2hex:LblBytes2Hex'LParUndsRParUnds'BYTES-HOOKED'Unds'String'Unds'Bytes` | parameter |  |  |  |  | e6-param-bytes | no | no | BuiltinData.lean modules: BYTES-HOOKED; Builtins.libParams (no registry hook) |
 | `hook:BYTES.bytes2int:LblBytes2Int'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Int'Unds'Bytes'Unds'Endianness'Unds'Signedness` | supported |  | K-coverage Part C at 57f851ec: parameter |  |  |  | no | no | FixedSignature.lean regHookNames: BYTES.bytes2int |

@@ -38,6 +38,17 @@ fn mutant_run_inside_promise(evidence: &kink_campaign::TestEvidence) -> bool {
 }
 
 impl Search<'_, '_> {
+    /// Every slot of the command's pairs by name, in slot order ([`crate::report::slot_names`]):
+    /// the specification's end slots, the observation slot under `[observe]`, and the determinacy
+    /// slot under `[run] determinacy`.
+    pub(super) fn slot_names(&self) -> Vec<&'static str> {
+        crate::report::slot_names(
+            self.spec.result.slots(),
+            self.manifest.observe_value().is_some(),
+            self.manifest.run_determinacy,
+        )
+    }
+
     /// The run document's `outcome_cache`: the tier-1 store's context, whether it is used and
     /// why not (`reason`, the store's refusal where there is no store), and what it served and
     /// stored so far.
@@ -414,7 +425,12 @@ impl Search<'_, '_> {
                 .filter_map(|test| self.position(&test.test_id))
                 .collect()
         };
-        let mut differences = kill_differences(&mutant, &run.baseline, self.runner.end_reader());
+        let mut differences = kill_differences(
+            &mutant,
+            &run.baseline,
+            self.runner.end_reader(),
+            &self.slot_names(),
+        );
         self.observation_differences(&mutant, &run.baseline, &tests, &mut differences)?;
         Ok(LiveCall {
             differences,
@@ -476,7 +492,7 @@ impl Search<'_, '_> {
             "program": self.candidates[candidate].id,
             "outcome": compared_outcome(&record.slots),
             "slots": slots_value(
-                &self.spec.result.slots(),
+                &self.slot_names(),
                 &record.slots,
                 None,
                 None,
@@ -659,9 +675,9 @@ impl Search<'_, '_> {
             .into_iter()
             .map(|test_id| ManifestTest {
                 test_id,
-                // Under `[observe]` the observation slot follows the end slots.
-                slot_count: self.spec.result.slots().len()
-                    + usize::from(self.manifest.observe_value().is_some()),
+                // Under `[observe]` the observation slot follows the end slots, and under `[run]
+                // determinacy` the determinacy slot every other.
+                slot_count: self.slot_names().len(),
             })
             .collect::<Vec<_>>();
         derive_mutant_report(&plan, &manifest, self.schedule)

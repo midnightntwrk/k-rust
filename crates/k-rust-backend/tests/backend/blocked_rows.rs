@@ -1,8 +1,38 @@
-//! The silent readings behind rows of `registry_rows::BLOCKED`, each shown on a small
-//! text: what krust answers at the row's point, and that it records nothing there. A row leaves
-//! `BLOCKED` when krust's behaviour is changed to conform to a ruling; the test of that row
-//! changes with it, and shows the conforming behaviour (`rewrite-free-set-variable`,
+//! What krust answers at registry rows whose reading it once took silently, each shown on a
+//! small text. When krust's behaviour at a row is changed to record its reading, the test of that
+//! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
 //! `overload-uncovered-arguments` and `cell-below-its-collection`, below).
+//!
+//! The rows where krust still takes a reading without recording it, each with its ticket (a
+//! strict run does not stop at any of them):
+//! - `constructor-term-value-count`: read where a step uses a constructor's at most one value
+//!   (`SymbolAttributes::constructor_one_value_read`), not yet at the collection hooks that
+//!   decide by term identity (`SET.in`, `SET.union`, `MAP.inclusion`, ...; no count rests on it,
+//!   ruling a8); ticket krust-ctor-value-count-load-reading.
+//! - `constructor-attribute-meaning`: no confusion at a free constructor a unit law or an
+//!   equation headed by it equates (`term::head::compare_roots`); same ticket.
+//! - `start-counter`: initializer-value at a run's start; ticket krust-start-counter-reading.
+//! - `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
+//!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
+//! - `bytes-string-char-map`: latin1 in `Bytes2String` and `String2Bytes`; ticket
+//!   krust-bytes-latin1-map.
+//! - `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
+//!   krust-hookless-dv-reading.
+//! - `bytes-pad-added-length`: fewest in `padLeftBytes` and `padRightBytes`; ticket
+//!   krust-bytes-pad-fewest.
+//! - `substitution-variable-position`: variable-last in `substOne`; ticket
+//!   krust-substitution-variable-position.
+//! - `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
+//!   krust-claim-without-path-attribute.
+//! - `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
+//!   krust-claim-unmentioned-counter.
+//! - `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true at an
+//!   equation's and a claim's `requires` (a rewrite rule's records both); ticket
+//!   krust-equation-requires-readings.
+//! - `float-literal-above-range`: overflow-to-infinity where the default is rest, in
+//!   `parse_f32` and `parse_f64`; ticket krust-float-literal-above-range.
+//! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
+//!   ticket krust-constructor-attribute-sites.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
@@ -988,6 +1018,9 @@ const SET_CELLS: &str = r#"
   symbol x{}() : SortXCell{} [constructor{}(), functional{}(), cell{}()]
   symbol y{}() : SortXCell{} [constructor{}(), functional{}(), cell{}()]
   symbol xs{}(SortXCellSet{}) : SortXsCell{} [constructor{}(), functional{}(), cell{}()]
+  axiom{R} \exists{R}(Val:SortXCell{}, \equals{SortXCell{}, R}(Val:SortXCell{}, x{}())) []
+  axiom{R} \exists{R}(Val:SortXCell{}, \equals{SortXCell{}, R}(Val:SortXCell{}, y{}())) []
+  axiom{R} \exists{R}(Val:SortXsCell{}, \equals{SortXsCell{}, R}(Val:SortXsCell{}, xs{}(K0:SortXCellSet{}))) []
   hooked-sort SortXCellSet{}
     [hook{}("SET.Set"), unit{}(cellSetUnit{}()), element{}(cellSetItem{}()),
      concat{}(cellSetConcat{}())]
@@ -1199,6 +1232,11 @@ const MAP_CELLS: &str = r#"
     [constructor{}(), functional{}(), injective{}(), cell{}()]
   symbol accts{}(SortAcctCellMap{}) : SortAcctsCell{}
     [constructor{}(), functional{}(), injective{}(), cell{}()]
+  axiom{R} \exists{R}(Val:SortIdCell{}, \equals{SortIdCell{}, R}(Val:SortIdCell{}, ida{}())) []
+  axiom{R} \exists{R}(Val:SortIdCell{}, \equals{SortIdCell{}, R}(Val:SortIdCell{}, idb{}())) []
+  axiom{R} \exists{R}(Val:SortBalCell{}, \equals{SortBalCell{}, R}(Val:SortBalCell{}, bal{}())) []
+  axiom{R} \exists{R}(Val:SortAcctCell{}, \equals{SortAcctCell{}, R}(Val:SortAcctCell{}, acct{}(K0:SortIdCell{}, K1:SortBalCell{}))) []
+  axiom{R} \exists{R}(Val:SortAcctsCell{}, \equals{SortAcctsCell{}, R}(Val:SortAcctsCell{}, accts{}(K0:SortAcctCellMap{}))) []
   hooked-sort SortAcctCellMap{}
     [hook{}("MAP.Map"), unit{}(acctMapUnit{}()), element{}(acctMapItem{}()),
      concat{}(acctMapConcat{}())]
@@ -1463,6 +1501,9 @@ const LIST_CELLS: &str = r#"
   symbol a{}() : SortItemCell{} [constructor{}(), functional{}(), cell{}()]
   symbol b{}() : SortItemCell{} [constructor{}(), functional{}(), cell{}()]
   symbol items{}(SortItemCellList{}) : SortItemsCell{} [constructor{}(), functional{}(), cell{}()]
+  axiom{R} \exists{R}(Val:SortItemCell{}, \equals{SortItemCell{}, R}(Val:SortItemCell{}, a{}())) []
+  axiom{R} \exists{R}(Val:SortItemCell{}, \equals{SortItemCell{}, R}(Val:SortItemCell{}, b{}())) []
+  axiom{R} \exists{R}(Val:SortItemsCell{}, \equals{SortItemsCell{}, R}(Val:SortItemsCell{}, items{}(K0:SortItemCellList{}))) []
   hooked-sort SortItemCellList{}
     [hook{}("LIST.List"), unit{}(itemListUnit{}()), element{}(itemListItem{}()),
      concat{}(itemListConcat{}())]

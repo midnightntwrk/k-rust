@@ -163,6 +163,22 @@ def toInt (s : List Char) : Option Int := toIntRadix 10 s
 def toIntBase (s : List Char) (b : Int) : Option Int :=
   if 2 ≤ b ∧ b ≤ 36 then toIntRadix b.toNat s else none
 
+private def radixDigits (radix : Nat) (hr : 1 < radix) (n : Nat) (suffix : List Char) : List Char :=
+  let d := n % radix
+  let ch := if d < 10 then Char.ofNat ('0'.toNat + d) else Char.ofNat ('a'.toNat + (d - 10))
+  if _h : n < radix then ch :: suffix else radixDigits radix hr (n / radix) (ch :: suffix)
+termination_by n
+decreasing_by exact Nat.div_lt_self (by omega) hr
+
+/-- `Base2String(I, B)` writes a signed numeral at radixes 2 … 36
+(kk:t466-string-int-conversions-off-syntax (3), (6)–(7)). Its letters follow
+the registry default kk:t466-string-int-conversions-off-syntax#lowercase. -/
+def fromIntBase (i b : Int) : Option (List Char) :=
+  if hb : 2 ≤ b ∧ b ≤ 36 then
+    let digits := radixDigits b.toNat (by omega) i.natAbs []
+    some (if i < 0 then '-' :: digits else digits)
+  else none
+
 /-- `String2Bool(S)`: true at `"true"`, false at `"false"`, none otherwise (STRING-COMMON's equations). -/
 def toBool (s : List Char) : Option Bool :=
   if s = "true".toList then some true else if s = "false".toList then some false else none

@@ -157,6 +157,12 @@ pub struct FlowManifest {
     /// projection, and none twice; `None`: every projection the flow has but its snapshot
     /// projections ([`Self::run_projections`]).
     pub run_projections: Option<Vec<String>>,
+    /// `[run] determinacy`: whether every pair has a determinacy slot after its other slots
+    /// (kink-campaign `RunOptions::determinacy`; kink `trust.md`, "What a determinacy kill
+    /// trusts"), which kills a mutant whose run reaches a value the definition's decisions leave
+    /// open where the baseline's complete run reads none. `false` without the key, under which
+    /// every run, slot, key and verdict is the one before the key existed.
+    pub run_determinacy: bool,
     /// `[stop]`: where every program's run ends besides its own end, when the manifest says;
     /// `None`: every run ends where its paths end.
     pub stop: Option<StopSection>,
@@ -1159,6 +1165,8 @@ pub struct ManifestFile {
     pub record_cells: Option<Vec<RecordCell>>,
     /// `[run] projections`, as [`FlowManifest::run_projections`].
     pub run_projections: Option<Vec<String>>,
+    /// `[run] determinacy`, as [`FlowManifest::run_determinacy`].
+    pub run_determinacy: bool,
     /// `[stop]`, as [`FlowManifest::stop`], its rules as written.
     pub stop: Option<StopSection>,
     /// `[observe]`, as [`FlowManifest::observe`], its names as written.
@@ -1345,7 +1353,7 @@ impl ManifestFile {
             .transpose()?
             .unwrap_or_default();
         let record_cells = projection::record_cells(&projections);
-        let run_projections = top
+        let (run_projections, run_determinacy) = top
             .get("run")
             .map(|value| {
                 run_section(
@@ -1354,7 +1362,7 @@ impl ManifestFile {
                 )
             })
             .transpose()?
-            .flatten();
+            .unwrap_or((None, false));
         let mut coverage = top
             .get("coverage")
             .map(coverage)
@@ -1451,6 +1459,7 @@ impl ManifestFile {
             projections,
             record_cells,
             run_projections,
+            run_determinacy,
             stop,
             observe,
             coverage,
@@ -1518,6 +1527,7 @@ impl ManifestFile {
             record_cells: self.record_cells,
             projection_observations: BTreeMap::new(),
             run_projections: self.run_projections,
+            run_determinacy: self.run_determinacy,
             stop: self.stop,
             observe: self.observe,
             coverage: self.coverage,
@@ -1541,7 +1551,9 @@ impl ManifestFile {
     }
 }
 
-/// `[run]`: its `projections` (`None` when absent), each a name of `projections` (the flow's
+/// `[run]`: its `projections` (`None` when absent), and its `determinacy` (`false` when absent;
+/// [`FlowManifest::run_determinacy`]), which leaves the projections as they are without it.
+/// Each projection is a name of `projections` (the flow's
 /// projections, the implicit `default` included) that is no snapshot projection and no metric
 /// an implementation states, nonempty and without repeats. A snapshot projection relates an
 /// implementation's answer to a value a user accepted, and an implementation's metric measures
@@ -1551,11 +1563,21 @@ impl ManifestFile {
 fn run_section(
     value: &Value,
     projections: &[ProjectionSection],
-) -> Result<Option<Vec<String>>, ManifestError> {
+) -> Result<(Option<Vec<String>>, bool), ManifestError> {
     let section = table(value, "run")?;
-    known_keys(section, "run", &["projections"])?;
+    known_keys(section, "run", &["projections", "determinacy"])?;
+    let determinacy = match section.get("determinacy") {
+        None => false,
+        Some(Value::Boolean(value)) => *value,
+        Some(_) => {
+            return Err(ManifestError::new(
+                "run.determinacy",
+                "expected a boolean: true gives every pair a determinacy slot",
+            ));
+        }
+    };
     if !section.contains_key("projections") {
-        return Ok(None);
+        return Ok((None, determinacy));
     }
     let listed = names(section, "run", "projections", "projection names")?;
     if listed.is_empty() {
@@ -1610,7 +1632,7 @@ fn run_section(
             ));
         }
     }
-    Ok(Some(listed))
+    Ok((Some(listed), determinacy))
 }
 
 /// The projections of a flow that declares `declared`: those, or the one [`default_projection`]

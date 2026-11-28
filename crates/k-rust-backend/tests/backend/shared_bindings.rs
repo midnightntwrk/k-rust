@@ -224,3 +224,115 @@ fn a_rule_using_its_variable_twice_rests_on_the_functional_reading_of_its_term()
         "{step:#?}"
     );
 }
+
+/// kk:t400-ctor-functional's reading `one-value`, as a scope records it.
+const ONE_VALUE: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading {
+        parameter: "constructor-term-value-count",
+        reading: "one-value",
+    };
+
+/// A constructor constant `c` with no one-value sentence (form F1): `c` has a value in both
+/// readings of kk:t400-ctor-functional, so `c` is ceil-free, and at most one only under
+/// `one-value`.
+const BARE_CONSTRUCTOR: &str = "symbol c{}() : SortS{} [constructor{}()]";
+
+/// The one-value sentences (form F1) of `f` and `pair`, so that only `c` rests on the reading.
+const F_AND_PAIR_ONE_VALUE: &str = r"axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, f{}(K0:SortS{}))) []
+        axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, pair{}(K0:SortS{}, K1:SortS{}))) []";
+
+/// The function `hc`, declared total, so that its own value count rests on no reading, and the
+/// equation `hc(X) = rhs`.
+fn total_equation(rhs: &str) -> String {
+    format!(
+        r#"symbol hc{{}}(SortS{{}}) : SortS{{}} [function{{}}(), total{{}}()]
+        axiom{{R}} \implies{{R}}(\top{{R}}(),
+            \equals{{SortS{{}}, R}}(hc{{}}(X:SortS{{}}), \and{{SortS{{}}}}({rhs}, \top{{SortS{{}}}}())))
+            [label{{}}("hc-eq"), simplification{{}}()]"#
+    )
+}
+
+/// `f(X) => pair(X, X)` at `f(c)` and `hc(X) = pair(X, X)` at `hc(c)`: each instance uses `X`
+/// twice, so it is the instance with `c` in place of `X` only where `c` denotes at most one
+/// element, which only `one-value` states though `c` owes no definedness. A default run takes the
+/// reading and records it once, and the step and the equation give `pair(c, c)`; a strict run
+/// stops at constructor-term-value-count, taking none; outside every run neither is used. With
+/// `c`'s one value written, nothing is read.
+#[test]
+fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_value() {
+    let paired = r"pair{}(X:SortS{}, X:SortS{})";
+    let definition = internalize(&[
+        BARE_CONSTRUCTOR,
+        F_AND_PAIR_ONE_VALUE,
+        &rule(paired),
+        &total_equation(paired),
+    ]);
+    let both = internal_term(&definition, "pair{}(c{}(), c{}())");
+    let input = internal_term(&definition, "hc{}(c{}())");
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
+    let (step, reached) = step_from(&definition, "f{}(c{}())");
+    assert_eq!(reached, [both.clone()], "{step:#?}");
+    let result = simplify(&definition, &input, SimplificationOptions::default())
+        .expect("the equation applies");
+    assert_eq!(result.term, both, "{result:#?}");
+    assert_eq!((scope.readings(), scope.opened()), (vec![ONE_VALUE], None));
+    drop(scope);
+
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    let (step, reached) = step_from(&definition, "f{}(c{}())");
+    assert!(reached.is_empty(), "{step:#?}");
+    assert_eq!(
+        (scope.readings(), scope.opened()),
+        (Vec::new(), Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        "{step:#?}"
+    );
+    drop(scope);
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    // The equation's evaluation stops there, naming the point, rather than leaving `hc(c)` as
+    // though no equation applied.
+    let result = simplify(&definition, &input, SimplificationOptions::default());
+    assert!(
+        matches!(
+            &result,
+            Err(k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
+                if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+        ),
+        "{result:#?}"
+    );
+    assert_eq!(
+        (scope.readings(), scope.opened()),
+        (Vec::new(), Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)),
+        "{result:#?}"
+    );
+    drop(scope);
+
+    let (step, reached) = step_from(&definition, "f{}(c{}())");
+    assert!(reached.is_empty(), "{step:#?}");
+    let result = simplify(&definition, &input, SimplificationOptions::default())
+        .expect("the withheld equation leaves the subject");
+    assert_eq!(result.term, input, "{result:#?}");
+
+    let stated = format!(
+        r"{BARE_CONSTRUCTOR}
+        axiom{{R}} \exists{{R}}(V:SortS{{}}, \equals{{SortS{{}}, R}}(V:SortS{{}}, c{{}}())) []"
+    );
+    let definition = internalize(&[
+        &stated,
+        F_AND_PAIR_ONE_VALUE,
+        &rule(paired),
+        &total_equation(paired),
+    ]);
+    let both = internal_term(&definition, "pair{}(c{}(), c{}())");
+    let scope = ReadingScope::enter(ReadingMode::Strict);
+    let (step, reached) = step_from(&definition, "f{}(c{}())");
+    assert_eq!(reached, [both.clone()], "{step:#?}");
+    let result = simplify(
+        &definition,
+        &internal_term(&definition, "hc{}(c{}())"),
+        SimplificationOptions::default(),
+    )
+    .expect("the equation applies");
+    assert_eq!(result.term, both, "{result:#?}");
+    assert_eq!((scope.readings(), scope.opened()), (Vec::new(), None));
+}

@@ -3163,6 +3163,18 @@ impl Way {
                 {
                     next.open = true;
                 }
+                // So does one holding a constructor no written sentence states one value of,
+                // only under kk:t400-ctor-functional's `one-value`, asked here as the matcher's
+                // bind asks it (`Term::constructor_resting_on_one_value`); not read, the way is
+                // left open.
+                Some(old)
+                    if old == value
+                        && old
+                            .constructor_resting_on_one_value()
+                            .is_some_and(|symbol| !symbol.attributes.constructor_one_value_read()) =>
+                {
+                    next.open = true;
+                }
                 Some(old) if old == value => {}
                 Some(old)
                     if old.attributes().constructor_like && value.attributes().constructor_like =>

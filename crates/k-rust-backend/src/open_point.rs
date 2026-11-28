@@ -170,6 +170,35 @@ impl OpenPoint {
         parameter: "collection-member-order",
     };
 
+    /// kk:t355-rangemap-off-domain: `M [ K ]` and `find_range(M, K)` at a key `M` does not
+    /// bind, and the concatenation of two range maps whose ranges overlap (`builtin::rangemap`).
+    pub const RANGEMAP_OFF_DOMAIN: Self = Self {
+        parameter: "rangemap-off-domain",
+    };
+
+    /// kk:t469-rangemap-element-choice-writings (3): `R r|-> V` at a range that holds no key,
+    /// empty or reversed (`builtin::rangemap`).
+    pub const RANGEMAP_EMPTY_RANGE_ELEMENT: Self = Self {
+        parameter: "rangemap-empty-range-element",
+    };
+
+    /// kk:t469-rangemap-element-choice-writings (4): whether `choice(M)` gives a key or a range
+    /// (`builtin::rangemap`).
+    pub const RANGEMAP_CHOICE_KEY_OR_RANGE: Self = Self {
+        parameter: "rangemap-choice-key-or-range",
+    };
+
+    /// kk:t469-rangemap-element-choice-writings (4): `choice(.RangeMap)` (`builtin::rangemap`).
+    pub const RANGEMAP_CHOICE_EMPTY: Self = Self {
+        parameter: "rangemap-choice-empty",
+    };
+
+    /// kk:t469-rangemap-element-choice-writings (5): whether contiguous ranges of one value,
+    /// written apart, are one range, as `size` and `find_range` observe (`builtin::rangemap`).
+    pub const RANGEMAP_CONTIGUOUS_SPLIT_WRITING: Self = Self {
+        parameter: "rangemap-contiguous-split-writing",
+    };
+
     /// kk:t442-float-nonpositive-format-field: `roundFloat`, `Int2Float`, `maxValueFloat` and
     /// `minValueFloat` at a precision or an exponent width that is not positive
     /// (`builtin::float`).
@@ -300,6 +329,20 @@ impl OpenPoint {
     /// halt). A run that never uses that one value records nothing (a8 ruling 2026-11-28).
     pub const FUNCTIONAL_ATTRIBUTE_MEANING: Self = Self {
         parameter: "functional-attribute-meaning",
+    };
+
+    /// kk:t400-ctor-functional: whether a constructor term denotes exactly one value
+    /// (`one-value`, the decided default) or at least one (`at-least-one`). Both give a
+    /// constructor term a value, so definedness asks nothing; at most one value is the reading's
+    /// alone where no written sentence states it
+    /// (`term::SymbolAttributes::one_value_rests_on_constructor_reading`), and a step that uses
+    /// it asks the reading there ([`rests_on_constructor_one_value`]): a variable bound twice to
+    /// one such term on a left side, a variable bound to one used more than once outside it, and
+    /// a functional-pattern test. A default-mode run records it on the result that rests on it,
+    /// a strict run stops there (the `open(constructor-term-value-count)` halt), and work that
+    /// must hold in every reading answers as if the term might denote several elements.
+    pub const CONSTRUCTOR_TERM_VALUE_COUNT: Self = Self {
+        parameter: "constructor-term-value-count",
     };
 
     /// kk:t491-anywhere-production-value: whether an application of a `value-production`
@@ -942,6 +985,13 @@ pub(crate) const INJECTIVE_ALONE_ATTRIBUTE_ONLY: ParameterReading = ParameterRea
 pub(crate) const FUNCTIONAL_AXIOM: ParameterReading = ParameterReading {
     parameter: OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING.parameter,
     reading: "functional-axiom",
+};
+/// kk:t400-ctor-functional's reading `one-value`, the registry's decided default: a constructor
+/// term denotes exactly one element. Asked where a step uses the at most one value of a
+/// constructor no written sentence states one value of ([`rests_on_constructor_one_value`]).
+pub(crate) const ONE_VALUE: ParameterReading = ParameterReading {
+    parameter: OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT.parameter,
+    reading: "one-value",
 };
 /// kk:t442-float-nonpositive-format-field's reading `productions`: a zero field names a format
 /// of the literal syntax, of which the value at a zero field is to be a datum; the value at a
@@ -3307,6 +3357,53 @@ pub(crate) fn rests_on_functional_axiom() -> bool {
             answer(point, &[reading]) == Answer::Read
         }
     }
+}
+
+/// Whether work that uses the at most one value of a constructor no written sentence states
+/// one value of (`term::SymbolAttributes::one_value_rests_on_constructor_reading`) takes
+/// [`ONE_VALUE`], the default of kk:t400-ctor-functional, and so rests on it; at a constructor
+/// also declared `functional{}()` (`functional`) the use rests on [`FUNCTIONAL_AXIOM`] beside
+/// it, and both are recorded (ruling a8). The reading is recorded where it is used, never at
+/// load: a run's scope answers as at any other point ([`answer`]), so default mode records it
+/// on the path, strict mode stops there (the `open(constructor-term-value-count)` halt), and
+/// Explore mode as its assignment says; work no run answers with (no scope, or a withholding
+/// one) withholds. Where the answer is no, the caller keeps the weaker statement, which holds
+/// in every reading: the term may denote several elements.
+pub(crate) fn rests_on_constructor_one_value(functional: bool) -> bool {
+    constructor_one_value_answer(functional) == Answer::Read
+}
+
+/// [`rests_on_constructor_one_value`]'s answer itself, for a caller that reports a stop
+/// ([`Answer::Open`]) apart from a withheld decision ([`Answer::Withhold`]).
+pub(crate) fn constructor_one_value_answer(functional: bool) -> Answer {
+    let readings: &[ParameterReading] = if functional {
+        &[ONE_VALUE, FUNCTIONAL_AXIOM]
+    } else {
+        &[ONE_VALUE]
+    };
+    let read = answer(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT, readings);
+    if read != Answer::Read {
+        CONSTRUCTOR_UNREAD.set(CONSTRUCTOR_UNREAD.get().wrapping_add(1));
+    }
+    read
+}
+
+thread_local! {
+    /// How many times work on this thread took no reading where it asked
+    /// [`rests_on_constructor_one_value`]: it stopped there or withheld the decision.
+    static CONSTRUCTOR_UNREAD: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A mark of the unread answers of [`rests_on_constructor_one_value`] on this thread so far
+/// ([`constructor_unread_since`]).
+pub(crate) fn constructor_unread_mark() -> u64 {
+    CONSTRUCTOR_UNREAD.get()
+}
+
+/// Whether work on this thread took no reading of [`rests_on_constructor_one_value`] since
+/// `mark` ([`constructor_unread_mark`]): what it left undecided may be decided by that reading.
+pub(crate) fn constructor_unread_since(mark: u64) -> bool {
+    CONSTRUCTOR_UNREAD.get() != mark
 }
 
 /// A mark of the answers on this thread so far, and of how many of them rested on a reading of

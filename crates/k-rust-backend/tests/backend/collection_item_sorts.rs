@@ -40,6 +40,9 @@ module MAIN
   symbol v{}() : SortVal{} [constructor{}(), functional{}(), injective{}(), total{}()]
   symbol w{}() : SortVal{} [constructor{}(), functional{}(), injective{}(), total{}()]
   symbol s{}() : SortSmall{} [constructor{}(), functional{}(), injective{}(), total{}()]
+  axiom{R} \exists{R}(Val:SortVal{}, \equals{SortVal{}, R}(Val:SortVal{}, v{}())) []
+  axiom{R} \exists{R}(Val:SortVal{}, \equals{SortVal{}, R}(Val:SortVal{}, w{}())) []
+  axiom{R} \exists{R}(Val:SortSmall{}, \equals{SortSmall{}, R}(Val:SortSmall{}, s{}())) []
   axiom{R} \exists{R}(Value:SortKItem{},
       \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortVal{}, SortKItem{}}(From:SortVal{})))
       [subsort{SortVal{}, SortKItem{}}()]
