@@ -651,7 +651,20 @@ fn compared_selected(
     // The runs of the implementations: with `--jobs` above one, a first pass queues each run no
     // record or cache answers, and the pass every N makes judges the rows in order
     // ([`super::jobs`]).
-    let mut runs = Runs::new(options.jobs);
+    let mut runs = Runs::new(options.jobs, options.memory_reserve_kib);
+    // With runs at once, the selected implementations that declare no peak (`memory_mb`),
+    // whose runs memory admits on the reserve alone; with one run at a time the document is
+    // the one it was before admission existed.
+    if runs.ahead() {
+        let undeclared = selected
+            .iter()
+            .filter(|implementation| implementation.memory_mb.is_none())
+            .map(|implementation| implementation.name.as_str())
+            .collect::<Vec<_>>();
+        if !undeclared.is_empty() {
+            document[ADMITTED_ON_RESERVE] = json!(undeclared);
+        }
+    }
     let passes: &[Pass] = if runs.ahead() {
         &[Pass::Queue, Pass::Judge]
     } else {
@@ -919,6 +932,7 @@ fn compared_selected(
                             &root,
                             bytes,
                             limit,
+                            implementation.memory_mb,
                         );
                     }
                     rows.push(out);
@@ -934,6 +948,7 @@ fn compared_selected(
                             &root,
                             bytes,
                             limit,
+                            implementation.memory_mb,
                         )
                         .map(|ran| {
                             out["wall_ms"] = json!(ran.wall_ms);
