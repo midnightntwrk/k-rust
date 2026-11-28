@@ -10,7 +10,7 @@ kompile = "not-run"
 
 [ruling]
 status = "unsettled"
-hook = ["STRING.rfind"]
+hook = ["STRING.rfind", "STRING.rfindChar"]
 reason = '''
 (1) What is stated. rfindString finds the last occurrence of a substring, starting at a certain index, and returns -1 if the substring is not found (domains.md:1763-1765). It is not declared total (1769), so no sentence gives it a value at every argument. The premise, occurrence: T occurs in S at i exactly when the characters of S from i on begin with T (S is u T v, u of length i); the occurrences of T in S are at indices from 0 to n, the length of S (kk:t185-find-empty-needle (2)). At an index of S the sentence gives the last occurrence at or before the index, or the last at or after it, the point of kk:t245-rfind-direction, whose readings this entry's are named after. The pairs of this entry are every haystack and needle at an index I > n or I < 0. The index n itself is stated at kk:t245-rfind-direction (4), not here.
 (2) Why a statement of its own. kk:t172-find-out-of-range and kk:t184-find-negative-index rule findString, the search for the first occurrence, which has one direction: the first occurrence is the first at or after the index under every reading (kk:t245-rfind-direction (2)). Read as a bound, rfindString's search past the end and below 0 meets the occurrences on the side of its direction, so its values there turn on kk:t245-rfind-direction's point, which no findString entry holds. One entry holds both sides, since they part in one way, a bound or a search from a position of the haystack only, and under a bound each side's value is the other's under the other direction.
