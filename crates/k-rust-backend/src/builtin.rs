@@ -2724,15 +2724,11 @@ pub(crate) enum Stated {
 /// reading taken states nothing there, which leaves the application unevaluated with its
 /// definedness unknown); work that must hold in every reading leaves the application
 /// unevaluated with its definedness unknown; a strict run stops there
-/// ([`BuiltinError::OpenPoint`], at the application, `evaluate_with_context`). An Explore run
-/// takes the reading its assignment gives the parameter (`readings`, as
-/// [`crate::open_point::chosen_reading`] gives it there), or stops where it assigns none, and
-/// records the reading it takes as default mode does. Where the reading taken states nothing
-/// here (`rest` always, whose `outcome` is `None`, or another reading's [`Stated::Nothing`]),
-/// the unevaluated application is that reading's answer, in either mode, and no gap; where
-/// another reading's `outcome` is `None`, krust computes nothing of what that reading states
-/// here, which is a gap of the run (`open_point::note_unanswered`), and the application is left
-/// as work that holds in every reading leaves it.
+/// ([`BuiltinError::OpenPoint`], at the application, `evaluate_with_context`). Where the reading
+/// taken states nothing here (`rest` always, whose `outcome` is `None`, or another reading's
+/// [`Stated::Nothing`]), the unevaluated application is that reading's answer; where another
+/// reading's `outcome` is `None`, krust computes nothing of what that reading states here, and
+/// the application is left as work that holds in every reading leaves it.
 ///
 /// At a symbol the definition declares `total`, an application left unevaluated whose every
 /// argument is defined ([`arguments_defined`]) is defined (`Unspecified` with `defined`)
@@ -2761,19 +2757,14 @@ pub(crate) enum Stated {
 /// the application has none under every reading alike, so no step depends on the parameter
 /// there either. No reading is taken or recorded, and nothing stops, in
 /// every reading mode and scope; the point is not answered. The exception is krust's own pick
-/// at a row decided `rest` ([`crate::open_point::chosen_or_picked`], taken only in an unassigned
+/// at a row decided `rest` ([`crate::open_point::chosen_or_picked`], taken only in a
 /// default-mode scope): the declaration excludes it as any other, and the same unevaluated
 /// application is then krust's answer there, not the registry's, which the run takes and
 /// records by the name `unspecified` (a krust pick, `crate::open_point::UNSPECIFIED`), so that
 /// it names the row it answered; a strict run, which takes the row's `rest`, still stops, and
 /// work in no scope withholds. Where the choice gives a value, or
 /// takes no reading (an undecided parameter), the declaration excludes nothing that is read, and
-/// the point is answered as above. An Explore assignment of a reading that gives no value here
-/// is answered exactly so, as default mode answers the same reading were it the choice: the
-/// declaration is a fact of the definition, under which the excluded reading has no model at
-/// this instance, so the model check removes it before any reading is chosen, the assigned one
-/// included. What is left is the declaration's conclusion, which holds under every reading it
-/// leaves: the same answer, no reading recorded, and no gap, in both modes.
+/// the point is answered as above.
 fn at_open_point(
     point: crate::open_point::OpenPoint,
     readings: &[Option<&'static str>],
@@ -2839,8 +2830,8 @@ fn at_open_points(
                     .collect();
                 return answered_at_open_point(point, &readings, at, || Some(Stated::Nothing));
             }
-            // The declaration excludes the reading, an Explore assignment's as a default's, at
-            // defined arguments; at an argument with no value every reading gives none.
+            // The declaration excludes the reading at defined arguments; at an argument with no
+            // value every reading gives none.
             return Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     detail: format!(
@@ -2917,22 +2908,12 @@ fn answered_at_open_point(
             // The reading taken states nothing at this instance ("as rest leaves it"): the
             // application left unevaluated is its answer, as `rest`'s below.
             Some(Stated::Nothing) => unknown(),
-            None => {
-                // The reading taken computes nothing here. Under `rest`, a default's
-                // (replaceat-empty-off-range) or an Explore assignment's alike, the application
-                // left unevaluated with its definedness unknown is the reading's answer: `rest`
-                // holds of the application only what holds under every interpretation, which is
-                // exactly that. The reading is recorded (above) and the run goes on, with no
-                // gap. Any other reading states a value, or its absence, that krust does not
-                // compute here: under an Explore assignment that is a gap of the run.
-                if !readings
-                    .iter()
-                    .all(|(_, reading)| *reading == Some(crate::open_point::REST))
-                {
-                    crate::open_point::note_unanswered(point);
-                }
-                unknown()
-            }
+            // The reading taken computes nothing here. Under `rest` (a default's, as at
+            // replaceat-empty-off-range) the application left unevaluated with its definedness
+            // unknown is the reading's answer: `rest` holds of the application only what holds
+            // under every interpretation, which is exactly that. The reading is recorded (above)
+            // and the run goes on.
+            None => unknown(),
         }),
         crate::open_point::Answer::Withhold => Ok(unknown()),
         crate::open_point::Answer::Open => Err(BuiltinError::OpenPoint {
@@ -2993,8 +2974,7 @@ pub(crate) mod open_point_scopes {
 /// nothing of the application at every instance of the site ([`Stated::Nothing`]: its entry
 /// says it is as `rest` leaves it there): the reading the parameter's choice takes is read as
 /// [`at_open_point`] says. Any other reading leaves the application unevaluated with its
-/// definedness unknown, which is `rest`'s answer and, under an Explore assignment of a reading
-/// that states more, a gap.
+/// definedness unknown, which is `rest`'s answer.
 fn absent_at_open_point(
     point: crate::open_point::OpenPoint,
     absent: &'static str,
@@ -5632,107 +5612,6 @@ mod tests {
         }
     }
 
-    /// Under an Explore assignment, a reading whose entry says that at the instance the
-    /// application is as `rest` leaves it ([`Stated::Nothing`]) is answered as `rest` is: the
-    /// application left unevaluated with its definedness unknown, the reading recorded, and no
-    /// gap (moved: each was a gap, `NotComputed`).
-    ///
-    /// - `integer-power` at `2 ^Int -1` and `2 ^%Int -1 5`: "elsewhere as under rest"
-    ///   (t202-int-pow-negative/entry.toml:96, t208-int-powmod-negative/entry.toml:35); the
-    ///   contrast at the base 1 is the power the reading states, `1`.
-    /// - `prose-form` at a zero and a negative format field ("The value at either is as rest
-    ///   leaves it", t442-float-nonpositive-format-field/entry.toml:118), and `productions` at a
-    ///   negative field (:112); the contrast is `productions` at a zero field with no negative
-    ///   one, where the value is "to be data of p0x11" (:113), a format krust has no datum of:
-    ///   a gap.
-    #[test]
-    fn a_reading_that_states_nothing_at_the_instance_is_answered_as_rest_under_explore() {
-        use crate::open_point::{
-            Assignment, ExploreGap, GapCause, INTEGER_POWER, OpenPoint, PRODUCTIONS, PROSE_FORM,
-            ParameterReading, ReadingMode, ReadingScope,
-        };
-        let int = |value: i64| int_term(BigInt::from(value));
-        let explore = |point: OpenPoint, reading| {
-            ReadingScope::enter(ReadingMode::explore(
-                Assignment::empty()
-                    .with(point.parameter, reading)
-                    .expect("a reading of the point's parameter"),
-            ))
-        };
-        let unevaluated = |result: Stoppable<Result<BuiltinResult, BuiltinError>>| {
-            matches!(
-                result,
-                Ok(Ok(BuiltinResult::Unsupported(
-                    UnsupportedHookReason::Unspecified { defined: false, .. }
-                )))
-            )
-        };
-        for (hook, point, elsewhere, unit) in [
-            (
-                "INT.pow",
-                OpenPoint::INT_POW_NEGATIVE,
-                vec![int(2), int(-1)],
-                vec![int(1), int(-3)],
-            ),
-            (
-                "INT.powmod",
-                OpenPoint::INT_POWMOD_NEGATIVE,
-                vec![int(2), int(-1), int(5)],
-                vec![int(1), int(-3), int(5)],
-            ),
-        ] {
-            let recorded = vec![ParameterReading::of(point, INTEGER_POWER)];
-            {
-                let scope = explore(point, INTEGER_POWER);
-                assert!(unevaluated(evaluate_hook(hook, &elsewhere)), "{hook}");
-                assert_eq!(
-                    (scope.readings(), scope.gaps()),
-                    (recorded.clone(), vec![]),
-                    "{hook}"
-                );
-            }
-            let scope = explore(point, INTEGER_POWER);
-            assert_eq!(
-                evaluate_hook(hook, &unit),
-                Ok(Ok(BuiltinResult::Value(int(1)))),
-                "{hook}"
-            );
-            assert_eq!(
-                (scope.readings(), scope.gaps()),
-                (recorded, vec![]),
-                "{hook}"
-            );
-        }
-        let point = OpenPoint::FLOAT_FORMAT_NONPOSITIVE_FIELD;
-        let zero = vec![float_term("1.0"), int(0), int(11)];
-        let negative = vec![float_term("1.0"), int(-1), int(11)];
-        for (reading, arguments, gaps) in [
-            (PROSE_FORM, &zero, vec![]),
-            (PROSE_FORM, &negative, vec![]),
-            (PRODUCTIONS, &negative, vec![]),
-            (
-                PRODUCTIONS,
-                &zero,
-                vec![ExploreGap {
-                    point,
-                    reading: PRODUCTIONS,
-                    cause: GapCause::NotComputed,
-                }],
-            ),
-        ] {
-            let scope = explore(point, reading);
-            assert!(
-                unevaluated(evaluate_hook("FLOAT.round", arguments)),
-                "{reading} {arguments:?}"
-            );
-            assert_eq!(
-                (scope.readings(), scope.gaps()),
-                (vec![ParameterReading::of(point, reading)], gaps),
-                "{reading} {arguments:?}"
-            );
-        }
-    }
-
     /// From one-word arguments, a result of exactly `MAX_INT_RESULT_BITS` bits is computed and
     /// one more bit is reported as too large, for `^Int` and `<<Int` alike.
     #[test]
@@ -6978,9 +6857,6 @@ mod tests {
                         "{}: {result:?}",
                         case(hook, &arguments)
                     ),
-                    crate::open_point::ReadingMode::Explore(_) => {
-                        unreachable!("not among the modes tried")
-                    }
                 }
             }
         }
