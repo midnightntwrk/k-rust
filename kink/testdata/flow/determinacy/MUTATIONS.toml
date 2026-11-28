@@ -1,13 +1,13 @@
 # kink-flow mutation list for the determinacy fixture.
 
 [[mutation]]
-id = "hex"
-note = "shows the integer in base 16: 255 takes letter digits, whose case the definition leaves open"
+id = "tie"
+note = "adds Float2Int(I / 510): at 255 the quotient is 0.5, a tie whose integer the definition leaves open; at 9 it rounds to 0"
 
   [[mutation.edit]]
   rule = "show"
   find = "Base2String(I, 10)"
-  replace = "Base2String(I, 16)"
+  replace = "Base2String(I +Int Float2Int(Int2Float(I, 53, 11) /Float 510.0), 10)"
 
 [[mutation]]
 id = "decimal-again"
