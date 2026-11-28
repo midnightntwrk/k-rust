@@ -2531,6 +2531,139 @@ fn float(text: &str) -> String {
     format!(r#"\dv{{SortFloat{{}}}}("{text}")"#)
 }
 
+/// `rest` names no value: a consumer may take a recorded `rest` at a row decided `rest` as the
+/// registry's answer only because the run that records it neither computes a value nor takes
+/// `\bottom` there. So at every site where krust picks its own value, a default-mode run
+/// records the pick by its own name, never as `rest`, and every leaf of every mode (default,
+/// strict, Explore under the default assignment) that records `rest` at one of these rows still
+/// holds the hooked application, in its term or in its constraints (the definedness split of a
+/// partial one).
+#[test]
+fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluated() {
+    const LOCAL: &str = r#"
+  hooked-symbol rfindString{}(SortString{}, SortString{}, SortInt{}) : SortInt{}
+    [function{}(), hook{}("STRING.rfind")]
+  hooked-symbol countAllOccurrences{}(SortString{}, SortString{}) : SortInt{}
+    [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+  hooked-symbol replaceAll{}(SortString{}, SortString{}, SortString{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.replaceAll")]
+  hooked-symbol totalFloat2Int{}(SortFloat{}) : SortInt{}
+    [function{}(), total{}(), hook{}("FLOAT.float2int")]
+"#;
+    const ROWS: [&str; 8] = [
+        "find-negative-index",
+        "rfind-below-zero",
+        "search-at-length",
+        "count-empty-needle",
+        "replace-empty-needle",
+        "replaceat-empty-off-range",
+        "chrchar-surrogate-number",
+        "float-to-int-non-finite",
+    ];
+    let rfind = |haystack: &str, needle: &str, start: i64| {
+        format!(
+            "rfindString{{}}({}, {}, {})",
+            text(haystack),
+            text(needle),
+            int(start)
+        )
+    };
+    let total_replace_at = format!(
+        "totalReplaceAtBytes{{}}({}, {}, {})",
+        bytes("abcde"),
+        int(6),
+        bytes("")
+    );
+    let sites = [
+        ("doneI", "findString", find("abc", "c", -1), STRINGS),
+        ("doneI", "findString", find("", "", -1), STRINGS),
+        ("doneI", "findString", find("abc", "", 3), STRINGS),
+        ("doneI", "rfindString", rfind("abc", "c", -1), LOCAL),
+        ("doneI", "rfindString", rfind("abc", "", 5), LOCAL),
+        (
+            "doneI",
+            "countAllOccurrences",
+            format!("countAllOccurrences{{}}({}, {})", text("ab"), text("")),
+            LOCAL,
+        ),
+        (
+            "doneS",
+            "replaceAll",
+            format!(
+                "replaceAll{{}}({}, {}, {})",
+                text("ab"),
+                text(""),
+                text("x")
+            ),
+            LOCAL,
+        ),
+        (
+            "doneB",
+            "replaceAtBytes",
+            replace_at_of("abcd", 5, ""),
+            REPLACE_AT,
+        ),
+        ("doneB", "totalReplaceAtBytes", total_replace_at, TOTALS),
+        (
+            "doneS",
+            "chrChar",
+            format!("chrChar{{}}({})", int(0xd800)),
+            "",
+        ),
+        (
+            "doneS",
+            "totalChrChar",
+            format!("totalChrChar{{}}({})", int(0xd800)),
+            TOTALS,
+        ),
+        (
+            "doneI",
+            "totalFloat2Int",
+            format!("totalFloat2Int{{}}({})", float("NaN")),
+            LOCAL,
+        ),
+    ];
+    let explore = ReadingMode::explore(default_assignment());
+    let mut rest_leaves = 0;
+    for (wrap, hooked, application, declarations) in sites {
+        let definition = definition(&format!(
+            "{SCALARS}\n{declarations}\n{}",
+            go("go{}()", wrap, &application)
+        ));
+        for mode in [ReadingMode::Default, ReadingMode::Strict, explore] {
+            let result = run(&definition, "go{}()", mode);
+            assert!(!result.leaves.is_empty(), "{application} {mode:?}");
+            for leaf in &result.leaves {
+                let rest = leaf
+                    .readings()
+                    .iter()
+                    .filter(|reading| ROWS.contains(&reading.parameter) && reading.reading == "rest")
+                    .count();
+                if mode == ReadingMode::Default {
+                    assert_eq!(rest, 0, "{application}: a default-mode pick recorded as rest");
+                }
+                if rest == 0 {
+                    continue;
+                }
+                rest_leaves += 1;
+                let mut holds = false;
+                let mut visit = |term: &Term| {
+                    term.visit_symbols(&mut |symbol| holds |= symbol.name.as_ref() == hooked)
+                };
+                visit(&leaf.pattern.term);
+                for constraint in &leaf.pattern.constraints {
+                    constraint.visit_terms(&mut visit);
+                }
+                assert!(
+                    holds,
+                    "{application} {mode:?}: rest recorded, the application gone: {leaf:#?}"
+                );
+            }
+        }
+    }
+    assert!(rest_leaves > 0, "no leaf recorded rest");
+}
+
 /// kk:t143-float-special-operands' point float2int-non-finite: `Float2Int` of NaN or an
 /// infinity, decided `rest`, at a `totalFloat2Int` declared `total` as `domains.md` declares
 /// `Float2Int`. The step applies, the declaration giving its definedness; a default-mode run

@@ -1648,6 +1648,45 @@ mod tests {
         }
     }
 
+    /// At a symbolic haystack krust computes no pick at the empty needle, so a default-mode run
+    /// records the rows' `rest` there, and only with the application left unevaluated: no
+    /// value and no `\bottom` is ever given beside a recorded `rest`.
+    #[test]
+    fn an_empty_needle_in_a_symbolic_haystack_records_rest_only_unevaluated() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{REST, ReadingMode};
+        let symbolic = Term::variable(crate::term::Variable::new(
+            "S",
+            Sort::builtin(BuiltinSort::String),
+        ));
+        for (hook, arguments) in [
+            (
+                "STRING.countAllOccurrences",
+                vec![symbolic.clone(), string_term("")],
+            ),
+            (
+                "STRING.replaceAll",
+                vec![symbolic.clone(), string_term(""), string_term("x")],
+            ),
+        ] {
+            let (result, readings) = in_mode(ReadingMode::Default, || {
+                super::evaluate(hook, &arguments, declared(None))
+            })
+            .unwrap_or_else(|point| panic!("{hook}: stopped at {point}"));
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                ),
+                "{hook}: {result:?}"
+            );
+            assert!(
+                !readings.is_empty() && readings.iter().all(|reading| reading.reading == REST),
+                "{hook}: {readings:?}"
+            );
+        }
+    }
+
     /// The open points of `substrString` and `findString`, each read as `super::at_open_point`
     /// says: a strict run stops there, and a default-mode run takes the default, records it and
     /// gives its value. `substrString` at every `start > end` (below 0 and past the length
