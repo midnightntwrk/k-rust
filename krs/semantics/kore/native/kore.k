@@ -8282,6 +8282,10 @@ module KORE-NATIVE
   rule hookSig("FLOAT.ge") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
   rule hookSig("FLOAT.gt") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
   rule hookSig("FLOAT.eq") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "BOOL.Bool")
+  rule hookSig("FLOAT.add") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.sub") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.mul") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.div") => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
   rule hookSig("FLOAT.maxValue")  => hsig(ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
   rule hookSig("FLOAT.int2float") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
   // The host computes each value below where K's text states it, every operand having passed
@@ -8297,6 +8301,10 @@ module KORE-NATIVE
   rule hookValue("FLOAT.ge", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("ge", A, B)
   rule hookValue("FLOAT.gt", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("gt", A, B)
   rule hookValue("FLOAT.eq", ListItem(hFl(A)) ListItem(hFl(B))) => fCmp("eq", A, B)
+  rule hookValue("FLOAT.add", ListItem(hFl(A)) ListItem(hFl(B))) => fArith(fAdd, A, B)
+  rule hookValue("FLOAT.sub", ListItem(hFl(A)) ListItem(hFl(B))) => fArith(fSub, A, B)
+  rule hookValue("FLOAT.mul", ListItem(hFl(A)) ListItem(hFl(B))) => fArith(fMul, A, B)
+  rule hookValue("FLOAT.div", ListItem(hFl(A)) ListItem(hFl(B))) => fArith(fDiv, A, B)
   rule hookValue("FLOAT.maxValue", ListItem(hInt(P)) ListItem(hInt(E))) => fMaxAt(fField(P, E), P, E)
   rule hookValue("FLOAT.int2float", ListItem(hInt(I)) ListItem(hInt(P)) ListItem(hInt(E))) => fI2fAt(fField(P, E), I, P, E)
   // precisionFloat and exponentBitsFloat (1508-1519): the format, which a token's and a NaN
@@ -8420,6 +8428,96 @@ module KORE-NATIVE
   rule fRel("gt", X, Y) => X >Float Y
   rule fRel("eq", X, Y) => X ==Float Y
   rule fRel(_, _, _) => false [owise]
+
+  // +Float, -Float, *Float and /Float (1556-1559, 1565-1570; FLOAT increment 3). The four sentences
+  // compute the sum, difference, product and quotient of two floats and name no rounding
+  // (kk:t140-float-ieee-references (3)). kore.k decides every point from the operands' exact
+  // rationals before the host is asked (fExactOf: each operand's datum I * 2^U, the writer's
+  // decomposition), in this order:
+  //   - an operand that is no number (fVal): its ticket, the lesser of two (as fCmp's); no decided
+  //     row speaks of arithmetic at a NaN or an infinity (kk:t143-float-special-operands);
+  //   - two formats: kk:t145-float-arith-two-formats, decided some-value (registry parameter
+  //     float-arith-mixed-formats): a value of a format the text does not name, a datum kore.k does
+  //     not carry (ticketFloatUnnamed; rule t145-mixed-formats-some-value);
+  //   - /Float at a zero divisor: kk:t143's point zero-divisor, decided rest (parameter
+  //     float-zero-divisor), whose value is some or none per interpretation (/Float is not total):
+  //     the residual of unknown definedness (hRest; rule t143-zero-divisor-rest);
+  //   - an exact result 0: the sentence states the value 0, which both zeros have (1638); which zero
+  //     is kk:t143's point zero-result-sign, decided rest (parameter float-zero-result-sign), whose
+  //     value there is some (the entry's reading rest): the operation is a function, so the
+  //     application is one datum of value 0, none named, which kore.k does not carry
+  //     (ticketFloatUnnamed; rule t143-zero-result-sign-rest). The unnamed application (hUnnamed,
+  //     maxValueFloat's form) is not taken: a step to it asks a one-value sentence of the symbol,
+  //     which a text declaring +Float function{}() alone does not write (KK-WAVE0-L3-UNSTATED,
+  //     measured at c508), though the hook's sentence states the value. The one stated instance, 0.0 -Float
+  //     0.0 at binary64's two positive zeros, is positive zero (1553, an example stating its own
+  //     instance);
+  //   - an exact result that is a datum of the format (fClassQ, fcExact): that datum, the stated
+  //     value, which the host computes exactly;
+  //   - any other result (between two data, midway, above the largest value, nearer 0 than the least
+  //     datum): kk:t140's point inexact-arithmetic-rounding, decided nearest-even as a departure
+  //     (parameter float-inexact-arithmetic-rounding, an implementation's alternative; the entry's
+  //     [[note]]), the host's value: rule t140-inexact-arithmetic-rounding. An overflow is the host's
+  //     infinity, which the writer answers ticketFloatInfinity; an underflow the host's zero of the
+  //     exact result's sign. Those limits are t140's point, not t143's (t140's note).
+  syntax FOp ::= "fAdd" [symbol(fAdd)] | "fSub" [symbol(fSub)] | "fMul" [symbol(fMul)] | "fDiv" [symbol(fDiv)]
+  syntax FQ ::= fq(Int, Int, Int) [symbol(fq)]   // Z / D * 2^E: a signed numerator, a positive denominator, an exponent of two
+  syntax HVal ::= fArith(FOp, FDat, FDat)              [function, total, symbol(fArith)]
+                | fArithFmt(Bool, FOp, Float, Float)   [function, total, symbol(fArithFmt)]   // one format
+                | fArithBy(Bool, FOp, Float, Float)    [function, total, symbol(fArithBy)]    // a zero divisor
+                | fArithQ(FOp, Float, Float, FQ)       [function, total, symbol(fArithQ)]     // the exact result
+                | fArithZero(Bool, Int, Int)           [function, total, symbol(fArithZero)]  // 0.0 -Float 0.0 at binary64, the format
+                | fArithCls(FCls, FOp, Float, Float)   [function, total, symbol(fArithCls)]
+  rule fArith(Op, fVal(X), fVal(Y))
+    => fArithFmt(precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y), Op, X, Y)
+  rule fArith(_, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  rule [t145-mixed-formats-some-value]: fArithFmt(false, _, _, _) => hTicket(ticketFloatUnnamed())
+  rule fArithFmt(true, Op, X, Y) => fArithBy(Op ==K fDiv andBool Y ==Float 0.0, Op, X, Y)
+  rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hRest
+  rule fArithBy(false, Op, X, Y) => fArithQ(Op, X, Y, fExactOf(Op, X, Y))
+  rule fArithQ(Op, X, Y, fq(Z, _, _)) => fArithZero(Op ==K fSub andBool fPosZero64(X) andBool fPosZero64(Y), precisionFloat(X), exponentBitsFloat(X))
+    requires Z ==Int 0
+  rule fArithQ(Op, X, Y, fq(Z, D, E)) => fArithCls(fClassFq(fq(Z, D, E), precisionFloat(X), exponentBitsFloat(X)), Op, X, Y)
+    requires Z =/=Int 0
+  rule fArithZero(true, N, M) => hPosZero(N, M)
+  rule [t143-zero-result-sign-rest]: fArithZero(false, _, _) => hTicket(ticketFloatUnnamed())
+  rule fArithCls(fcExact, Op, X, Y) => hFloat(fHost(Op, X, Y))
+  rule [t140-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact
+  syntax Bool ::= fPosZero64(Float) [function, total, symbol(fPosZero64)]   // binary64's positive zero
+  rule fPosZero64(F) => precisionFloat(F) ==Int 53 andBool exponentBitsFloat(F) ==Int 11 andBool F ==Float 0.0 andBool notBool signFloat(F)
+  syntax Float ::= fHost(FOp, Float, Float) [function, total, symbol(fHost)]   // read past fArithBy's zero divisor alone
+  rule fHost(fAdd, X, Y) => X +Float Y
+  rule fHost(fSub, X, Y) => X -Float Y
+  rule fHost(fMul, X, Y) => X *Float Y
+  rule fHost(fDiv, X, Y) => X /Float Y
+  // The exact result q = Z / D * 2^E, from each operand's signed significand I and exponent U (the
+  // datum I * 2^U, as the writer finds it: fE2, then Float2Int of an exact scaling; I is 0 at a
+  // zero). A sum or difference is taken at the lesser exponent, so every power is of an exponent not
+  // negative; a quotient keeps its denominator positive. fExactBy at a zero divisor is never read
+  // (fArithBy answers it first); its rule there states only that fExactBy is total.
+  syntax FQ ::= fExactOf(FOp, Float, Float)           [function, total, symbol(fExactOf)]
+              | fExactAt(FOp, Float, Int, Float, Int) [function, total, symbol(fExactAt)]   // X, its U, Y, its U
+              | fExactBy(FOp, Int, Int, Int, Int)     [function, total, symbol(fExactBy)]   // X's I and U, Y's
+  syntax Int ::= fUlpOf(Float)      [function, total, symbol(fUlpOf)]
+               | fSigAt(Float, Int) [function, total, symbol(fSigAt)]
+  rule fUlpOf(F) => maxInt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1,
+                               precisionFloat(F), exponentBitsFloat(F)) -Int precisionFloat(F) +Int 1,
+                           fMinE(precisionFloat(F), exponentBitsFloat(F)))
+  rule fSigAt(F, U) => #if signFloat(F) #then 0 -Int Float2Int(fScale(absFloat(F), 0 -Int U, precisionFloat(F), exponentBitsFloat(F)))
+                       #else Float2Int(fScale(absFloat(F), 0 -Int U, precisionFloat(F), exponentBitsFloat(F))) #fi
+  rule fExactOf(Op, X, Y) => fExactAt(Op, X, fUlpOf(X), Y, fUlpOf(Y))
+  rule fExactAt(Op, X, UX, Y, UY) => fExactBy(Op, fSigAt(X, UX), UX, fSigAt(Y, UY), UY)
+  rule fExactBy(fAdd, A, UA, B, UB) => fq(A *Int (2 ^Int (UA -Int minInt(UA, UB))) +Int B *Int (2 ^Int (UB -Int minInt(UA, UB))), 1, minInt(UA, UB))
+  rule fExactBy(fSub, A, UA, B, UB) => fq(A *Int (2 ^Int (UA -Int minInt(UA, UB))) -Int B *Int (2 ^Int (UB -Int minInt(UA, UB))), 1, minInt(UA, UB))
+  rule fExactBy(fMul, A, UA, B, UB) => fq(A *Int B, 1, UA +Int UB)
+  rule fExactBy(fDiv, A, UA, B, UB) => fq(A, B, UA -Int UB) requires B >Int 0
+  rule fExactBy(fDiv, A, UA, B, UB) => fq(0 -Int A, 0 -Int B, UA -Int UB) requires B <Int 0
+  rule fExactBy(fDiv, _, _, B, _) => fq(0, 1, 0) requires B ==Int 0
+  // |q| for fClassQ, two positive integers: at E not negative the numerator carries 2^E, else the
+  // denominator 2^-E, so no power of a negative exponent is read.
+  syntax FCls ::= fClassFq(FQ, Int, Int) [function, total, symbol(fClassFq)]   // a nonzero q, N, M
+  rule fClassFq(fq(Z, D, E), N, M) => fClassQ(absInt(Z) *Int (2 ^Int E), D, N, M) requires E >=Int 0
+  rule fClassFq(fq(Z, D, E), N, M) => fClassQ(absInt(Z), D *Int (2 ^Int (0 -Int E)), N, M) requires E <Int 0
 
   // ================================================================ 16. injections (PARAM)
   //

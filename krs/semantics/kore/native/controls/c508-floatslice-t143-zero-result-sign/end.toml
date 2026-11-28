@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c508-floatslice-t143-zero-result-sign (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C508-FLOATSLICE-T143-ZERO-RESULT-SIGN"
+argument = '''
+The text: a sort F declared with hook{}("FLOAT.Float"); sub and mul declared with hook{}("FLOAT.sub")
+and ("FLOAT.mul"), functions and not total, at the sorts K's text declares -Float and *Float
+(domains.md:1565, 1570); constants go and c of two arguments; the one-value axioms of go and of
+every c-term; the apart axiom; and the one rewrite axiom go => c(sub(1.0, 1.0), mul(0.0f, 2.0f)),
+each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The exact difference of 1.0 and 1.0 (binary64) is 0, and so is the exact product of 0.0f and 2.0f
+(binary32): the sentences state the value 0 (1556-1559), which both zeros of each format have
+(1638). Which zero is kk:t143-float-special-operands's point zero-result-sign; the one stated
+instance is 0.0 -Float 0.0 at binary64 (1553), neither of these. The registry decides it rest
+(parameter float-zero-result-sign), whose value there is some (the entry's reading rest): each
+operation is a function, so each application is one datum of value 0 and none is named, a datum
+kore.k does not carry (rule t143-zero-result-sign-rest). So the run answers
+unsupported(KK-WAVE0-S2-FLOAT-UNNAMED).
+What this control tells. Under signed-limits (mutation t143-zero-result-sign-signed-limits-taken)
+the results are the positive zeros, c(0.0p53x11, 0.0p24x8); under nan-and-negative-zero (mutation
+t143-zero-result-sign-nan-and-negative-zero-taken) the negative zeros, c(-0.0p53x11, -0.0p24x8).
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-FLOAT-UNNAMED"

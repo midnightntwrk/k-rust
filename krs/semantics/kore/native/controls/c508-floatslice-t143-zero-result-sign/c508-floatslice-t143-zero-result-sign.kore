@@ -1,0 +1,18 @@
+[]
+module C508-FLOATSLICE-T143-ZERO-RESULT-SIGN
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortF{}, SortF{}) : SortS{} []
+  // -Float and *Float, by their hook attributes, functions not total, as K's text declares them (domains.md:1565, 1570)
+  hooked-symbol Lblsub{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.sub")]
+  hooked-symbol Lblmul{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.mul")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortF{}, X1:SortF{}))) []
+  // go steps to c of 1.0 -Float 1.0 in binary64 and 0.0f *Float 2.0f in binary32, each exactly 0
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsub{}(\dv{SortF{}}("1.0"), \dv{SortF{}}("1.0")), Lblmul{}(\dv{SortF{}}("0.0f"), \dv{SortF{}}("2.0f")))) []
+endmodule []

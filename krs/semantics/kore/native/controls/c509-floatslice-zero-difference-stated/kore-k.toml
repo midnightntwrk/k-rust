@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c509-floatslice-zero-difference-stated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); sub declared with hook{}("FLOAT.sub"), a
+#   function and not total, at the sorts K's text declares -Float (domains.md:1570); constants go and c
+#   of one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one
+#   rewrite axiom go => c(sub(0.0, 0.0)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   0.0 is binary64's positive zero (no suffix, 1485-1486; kk:t290-float-literal-neg-zero, decided
+#   written-sign). domains.md:1553 states its own instance: 0.0 -Float 0.0 is positive zero, at this
+#   format and these operands (kk:t143-float-special-operands, "The sign of a zero result"). So the end
+#   is {c(0.0p53x11)}.
+#   What this control tells. A reader that takes the point zero-result-sign's rest here too, the stated
+#   instance unread (mutation float-zero-difference-example-unread), answers
+#   unsupported(KK-WAVE0-S2-FLOAT-UNNAMED).
+
+[inputs]
+DEF = { "$file" = "c509-floatslice-zero-difference-stated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C509-FLOATSLICE-ZERO-DIFFERENCE-STATED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
