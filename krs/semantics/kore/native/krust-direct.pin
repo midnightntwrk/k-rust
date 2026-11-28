@@ -1,0 +1,17 @@
+# The krust build the L3 leg runs (FLOW.toml, implementation krust-direct): the k-rust napi binding
+# (crates/k-rust-napi) that KORE_K_BINDING names, its k-rust.linux-x64-gnu.node, in which krust's
+# parser, validity check and backend run (krustDirectAnswerNative). The binding's bytes are in the
+# leg's identity through KORE_K_BINDING (the row's `env`: kink digests the file the variable names),
+# so a rebuilt binding is another build by itself and no digest is kept here by hand. The keys
+# describe that build, for a reader: a debug build of k-rust-napi with
+# `--no-default-features --features z3-inference` (k-rust's `z3-inference`, not
+# `z3-inference-gh-release`), linking the machine's hash-pinned static Z3 5.3.3
+# (`with-z3-static-5.3.3`, the store path below). This file is in the identity as well, so editing
+# the description also asks the leg's answers again.
+crate = "k-rust-napi"
+profile = "debug"
+features = ["z3-inference"]
+default_features = false
+z3 = "5.3.3"
+z3_link = "static"
+z3_store = "/nix/store/wbnq1hwnn74ar8jsz1did2yp8bakv49a-z3-static-5.3.3"

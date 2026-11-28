@@ -360,12 +360,14 @@ pub enum HeadRole {
     /// symbol that is total only because it is `functional`; [`SymbolAttributes::head_role`]
     /// gives this role only to declared functions, so it is `true` wherever the role arises.
     ///
-    /// The role carries no injectivity. A declared `injective{}()` states that each application
-    /// has exactly one value (the decided unique-output reading of the registry row
-    /// `injective-attribute-meaning`, kk:t493); that two applications with different arguments
-    /// have different values is the alternative injectivity-axiom reading, which krust does not
-    /// take. So no consumer decomposes, refutes or separates two applications of a function by
-    /// their arguments on the attribute.
+    /// The role carries no injectivity. At a function written without `anywhere{}()` the
+    /// registry row `injective-attribute-meaning` (kk:t493) does not reach `injective{}()`
+    /// (`SymbolAttributes::injective_in_attribute_row_scope`), and krust reads nothing from it;
+    /// beside `anywhere{}()` the row's decided unique-output states that each application has
+    /// exactly one value, and that two applications with different arguments have different
+    /// values is the alternative injectivity-axiom reading, which krust does not take. So no
+    /// consumer decomposes, refutes or separates two applications of a function by their
+    /// arguments on the attribute.
     Function {
         declared: bool,
         /// A failed as-written argument match can refute the application match only when no
@@ -409,10 +411,13 @@ pub struct SymbolAttributes {
     /// total only because it is `functional`. Read through [`Self::head_role`].
     declared_function: bool,
     pub binder: bool,
-    /// The source symbol carries the KORE `injective` attribute. No algorithm reads it: under
-    /// the decided unique-output reading (kk:t493) it states exactly one value per application,
-    /// which licenses no decomposition or clash. It is kept as written for
-    /// [`Self::declaration`], from which the load records `kk:t493#attribute-only`.
+    /// The source symbol carries the KORE `injective` attribute. No decomposition, clash or role
+    /// reads it: where the registry row `injective-attribute-meaning` reaches it, its decided
+    /// unique-output reading states exactly one value per application, which licenses neither,
+    /// and at a `function{}()` without `anywhere{}()` the row does not reach it and krust reads
+    /// nothing from it. It is kept as written for [`Self::declaration`] and for
+    /// [`Self::injective_in_attribute_row_scope`], from which the load records
+    /// `kk:t493-injective-attribute-alone#attribute-only`.
     injective: bool,
     algebraic: AlgebraicAxioms,
     pub macro_or_alias: bool,
@@ -571,6 +576,21 @@ impl SymbolAttributes {
         }
     }
 
+    /// The symbol carries `injective{}()` where the registry row `injective-attribute-meaning`
+    /// (kk:t493-injective-attribute-alone) reaches it: at a symbol written without
+    /// `function{}()`, or written with `anywhere{}()` (the constructor-like and anywhere symbols;
+    /// ruling a8, 2026-11-28). The key is the attributes as written, never where an attribute
+    /// came from, so `functional{}()`, a macro or an alias does not count as `function{}()`
+    /// here. There the row's default unique-output states exactly one value at every argument.
+    /// At a symbol written with `function{}()` and without `anywhere{}()` unique-output would
+    /// add totality to a function the text declares partial, so the row does not reach it, and
+    /// what the attribute states there is that symbol's own catalogue entry's; krust reads
+    /// nothing from it there, and nothing of this row is recorded for it.
+    #[must_use]
+    pub(crate) fn injective_in_attribute_row_scope(&self) -> bool {
+        self.injective && (!self.declared_function || self.anywhere)
+    }
+
     /// An application may denote no element where its arguments are defined, so its
     /// definedness is an obligation: the negation of [`Self::exactly_one_value`].
     #[must_use]
@@ -696,7 +716,8 @@ impl SymbolAttributes {
     /// otherwise a plain symbol is [`HeadRole::Plain`];
     /// otherwise it is [`HeadRole::Uninterpreted`].
     ///
-    /// No algorithm reads the `anywhere`, `declared_function` or `injective` flags; outside this
+    /// No algorithm reads the `anywhere`, `declared_function` or `injective` flags but this role
+    /// and the load's record of kk:t493 (`Self::injective_in_attribute_row_scope`); outside this
     /// module they are private:
     ///
     /// ```compile_fail
@@ -735,9 +756,10 @@ impl SymbolAttributes {
         match self.symbol_type {
             SymbolType::Constructor => HeadRole::FreeConstructor,
             SymbolType::Function(_) => {
-                // `injective{}()` is not read: under the decided unique-output reading
-                // (kk:t493) it states exactly one value per application, which a function's
-                // role does not depend on and `functional` already states.
+                // `injective{}()` is not read. At a `function{}()` without `anywhere{}()` the
+                // row kk:t493 does not reach it ([`Self::injective_in_attribute_row_scope`]) and
+                // krust reads nothing from it; beside `anywhere{}()` the row's unique-output
+                // states exactly one value per application, which the role does not depend on.
                 if self.declared_function {
                     HeadRole::Function {
                         declared: true,
@@ -776,7 +798,7 @@ impl SymbolAttributes {
     /// The declaration as written, every field including the flags [`Self::head_role`] folds:
     /// for tests, and for a finding name's digest (`data_term::names::digest`), which hashes
     /// every field as the identity of the declaration and decides nothing from it. No algorithm
-    /// reads the flags.
+    /// reads the flags from it.
     pub(crate) fn declaration(&self) -> SymbolDeclaration {
         let Self {
             symbol_type,
@@ -1048,6 +1070,9 @@ pub struct TermAttributes {
     ceil_free: bool,
     /// See [`TermAttributes::has_macro_or_alias`]; set only by `Term::allocate`, from the kind.
     has_macro_or_alias: bool,
+    /// See [`TermAttributes::holds_hookless_literal`]; set only by `Term::allocate`: from the
+    /// kind for every node but a domain value, whose builder gives it.
+    hookless_literal: bool,
     /// See [`TermAttributes::k_cells`]; set only by `Term::allocate`, from the kind.
     k_cells: u8,
     /// See [`TermAttributes::may_be_rigid`]; set only by `Term::allocate`, from the kind.
@@ -1073,6 +1098,7 @@ impl Default for TermAttributes {
             can_be_evaluated: true,
             ceil_free: false,
             has_macro_or_alias: false,
+            hookless_literal: false,
             k_cells: 0,
             may_be_rigid: false,
             shape: head::Shape::Variable,
@@ -1099,6 +1125,7 @@ impl fmt::Debug for TermAttributes {
             .field("can_be_evaluated", &self.can_be_evaluated)
             .field("ceil_free", &self.ceil_free)
             .field("has_macro_or_alias", &self.has_macro_or_alias)
+            .field("hookless_literal", &self.hookless_literal)
             .field("k_cells", &self.k_cells)
             .field("may_be_rigid", &self.may_be_rigid)
             .field("shape", &self.shape)
@@ -1142,6 +1169,23 @@ impl TermAttributes {
     /// stores here.
     pub fn has_macro_or_alias(&self) -> bool {
         self.has_macro_or_alias
+    }
+
+    /// Whether some node of this term is a hookless literal: a domain value built at the kind
+    /// [`DomainKind::Token`], of a sort declared with domain values, no hook and no sort argument.
+    /// What such a value denotes is kk:t440-hookless-token-dv's open point
+    /// (`OpenPoint::HOOKLESS_TOKEN_LITERAL`). Within one definition it is a function of the
+    /// sort, so two equal terms agree on it; it is a shape fact, and a step that concludes
+    /// something from a hookless literal reads the point itself (`crate::hookless`).
+    ///
+    /// Term equality and hashing do not read it: a sort hooked in one definition and unhooked
+    /// in another gives domain values of one text that are equal terms with different marks.
+    /// So no cache keyed on terms may serve one definition's work to another's; the term-keyed
+    /// caches are each scoped to work on one definition (`simplify`'s condition memo and normal
+    /// forms, which also key on the definition, `deferred`'s hook values, `instance_normal`'s
+    /// scan).
+    pub fn holds_hookless_literal(&self) -> bool {
+        self.hookless_literal
     }
 
     /// The number of `<k>` cells of this term that are not nested in a `<k>` cell, saturated at
@@ -1586,7 +1630,7 @@ impl Term {
         value: impl Into<KoreString>,
     ) -> Self {
         let value = canonical_text(kind, &sort, value.into());
-        let term = Self::new_domain_value(sort, value);
+        let term = Self::new_domain_value(sort, value, kind == DomainKind::Token);
         domain::note_construction(&term, kind);
         term
     }
@@ -1604,7 +1648,7 @@ impl Term {
             canonical_text(kind, &sort, value.clone()) == value,
             "{value:?} is not in the canonical text of {kind:?}"
         );
-        let term = Self::new_domain_value(sort, value);
+        let term = Self::new_domain_value(sort, value, kind == DomainKind::Token);
         domain::note_construction(&term, kind);
         term
     }
@@ -1626,13 +1670,16 @@ impl Term {
             "{residue} is no residue of {sort:?}"
         );
         let value = format!("{residue}p{digits}").into();
-        let term = Self::new_domain_value(sort, value);
+        let term = Self::new_domain_value(sort, value, false);
         domain::note_construction(&term, DomainKind::MInt(width));
         term
     }
 
-    /// The `Int` domain value of `value`, at the sort `SortInt`, which has the `Int` kind by its
-    /// name whether or not a definition hooks it (`shared_domain_value_contract` C2).
+    /// The `Int` domain value of `value`, at the sort `SortInt` (`shared_domain_value_contract`
+    /// C2). It is a value of that sort only where the definition hooks `SortInt` `INT.Int`
+    /// (`BackendDefinition::reads_as`): the kind is the hook's, never the name's, and an
+    /// unhooked `SortInt` holds hookless literals, not integers (kk:t405-hook-attribute D), so a
+    /// caller building a term for a definition asks that first.
     pub fn int(value: impl Into<BigInt>) -> Self {
         Self::domain_value_of(
             DomainKind::Int,
@@ -1668,8 +1715,10 @@ impl Term {
         )
     }
 
-    /// The `Bool` domain value `true` or `false`, at the sort `SortBool`, which has the `Bool`
-    /// kind by its name whether or not a definition hooks it.
+    /// The `Bool` domain value `true` or `false`, at the sort `SortBool`. It is a Boolean of that
+    /// sort only where the definition hooks `SortBool` `BOOL.Bool` (`BackendDefinition::reads_as`):
+    /// at an unhooked `SortBool` the texts `true` and `false` are hookless literals, not Booleans
+    /// (kk:t405-hook-attribute D), and this value, built with the kind `Bool`, is none of them.
     pub fn bool(value: bool) -> Self {
         Self::domain_value_of(
             DomainKind::Bool,
@@ -1734,12 +1783,19 @@ impl Term {
     /// ([`Term::int`], [`Term::bool`], [`Term::string`], [`Term::bytes`]).
     #[cfg(any(test, feature = "raw-domain-values"))]
     pub fn raw_domain_value(sort: Sort, value: impl Into<KoreString>) -> Self {
-        Self::new_domain_value(sort, value.into())
+        Self::new_domain_value(sort, value.into(), false)
+    }
+
+    /// Whether some node of this term is a hookless literal
+    /// ([`TermAttributes::holds_hookless_literal`]).
+    #[inline]
+    pub fn holds_hookless_literal(&self) -> bool {
+        self.attributes().holds_hookless_literal()
     }
 
     /// The leaf a dropped handle is left on ([`DETACHED`]): no value of any sort.
     fn sentinel() -> Self {
-        Self::new_domain_value(Sort::variable(Name::from("")), KoreString::from(""))
+        Self::new_domain_value(Sort::variable(Name::from("")), KoreString::from(""), false)
     }
 
     pub fn variable(variable: Variable) -> Self {
@@ -2406,13 +2462,41 @@ impl Term {
     /// [`RECURSIVE_APART_LEVELS`] levels of pairs are searched by recursion over borrowed
     /// subterms, and a pair below them by [`apart_on_work_list`], which keeps the pairs above
     /// the one being tried on the heap.
+    ///
+    /// A pair of hookless literals of different texts ([`head::Apart::hookless_pair`]) decides
+    /// only where the search finds no other apart pair, and then only where the work takes the
+    /// reading of kk:t440-hookless-token-dv that states its sentence (a) ([`crate::hookless`]):
+    /// `f(1, k1)` and `f(2, k2)` are apart by their first arguments, with no reading.
     #[must_use]
     pub(crate) fn apart_with(
         &self,
         other: &Self,
         injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
     ) -> Option<head::Apart> {
-        apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS)
+        let outer = HOOKLESS_PAIR.replace(false);
+        let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        let hookless = HOOKLESS_PAIR.replace(outer);
+        found.or_else(|| {
+            hookless
+                .then(crate::hookless::decides)
+                .flatten()
+                .map(head::Apart::of_hookless_literals)
+        })
+    }
+
+    /// [`Self::apart_with`] without a reading: a pair of hookless literals of different texts
+    /// decides nothing ([`head::Apart::hookless_pair`]), so the answer holds in every reading of
+    /// kk:t440-hookless-token-dv and no point is answered.
+    #[must_use]
+    pub(crate) fn apart_reading_free(
+        &self,
+        other: &Self,
+        injections: &dyn Fn(&Self, &Self) -> InjectionComparison,
+    ) -> Option<head::Apart> {
+        let outer = HOOKLESS_PAIR.replace(false);
+        let found = apart_by_recursion(self, other, injections, RECURSIVE_APART_LEVELS);
+        HOOKLESS_PAIR.set(outer);
+        found
     }
 
     pub fn sort(&self) -> Sort {
@@ -2444,11 +2528,11 @@ impl Term {
     /// The node of a domain value, for its three builders only: [`Self::domain_value_of`] (every
     /// value, with its kind), `raw_domain_value` (test builds) and the drop sentinel. The source
     /// scan of `term::domain` counts its callers.
-    fn new_domain_value(sort: Sort, value: KoreString) -> Self {
-        Self::allocate(TermAllocation::Structural(TermKind::DomainValue {
-            sort,
-            value,
-        }))
+    fn new_domain_value(sort: Sort, value: KoreString, hookless: bool) -> Self {
+        Self::allocate(TermAllocation::DomainValue(
+            TermKind::DomainValue { sort, value },
+            hookless,
+        ))
     }
 
     #[deny(clippy::wildcard_enum_match_arm)]
@@ -2461,9 +2545,18 @@ impl Term {
                 validate_attributes(&kind, &attributes, EvaluatedCache::Structural);
                 (kind, attributes)
             }
+            TermAllocation::DomainValue(kind, hookless) => {
+                let (mut attributes, _) = synthesize_attributes(&kind);
+                set_kind_attributes(&kind, &mut attributes);
+                attributes.hookless_literal = hookless;
+                #[cfg(debug_assertions)]
+                validate_attributes(&kind, &attributes, EvaluatedCache::Structural);
+                (kind, attributes)
+            }
             TermAllocation::Marked(source, value) => {
                 let kind = source.kind().clone();
-                let attributes = marked_attributes(source, &kind, value);
+                let mut attributes = marked_attributes(source, &kind, value);
+                attributes.hookless_literal = source.attributes().hookless_literal;
                 #[cfg(debug_assertions)]
                 validate_attributes(&kind, &attributes, EvaluatedCache::Marked);
                 (kind, attributes)
@@ -2517,6 +2610,7 @@ impl Term {
 fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.ceil_free = ceil_free(kind);
     attributes.has_macro_or_alias = has_macro_or_alias(kind);
+    attributes.hookless_literal = holds_hookless_literal(kind);
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
@@ -2718,13 +2812,17 @@ fn ceil_free(kind: &TermKind) -> bool {
         TermKind::DomainValue { .. } => true,
         TermKind::Variable(variable) => variable.kind == VariableKind::Element,
         // The entries' summary: each key and value `ceil_free`, the keys' one header, and no
-        // repeated key (adjacent keys differ).
+        // repeated key (adjacent keys differ). Two keys that differ at a hookless literal are
+        // apart only under a reading of kk:t440-hookless-token-dv (its sentence (a)), so a map
+        // with two keys or more one of which holds one owes its definedness, which the
+        // definedness walk decides, reading the point there (`definedness::keys_apart`).
         TermKind::Map { entries, rest, .. } => {
             let summary = entries.summary();
             rest.is_none()
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
+                && (entries.len() < 2 || !summary.extra.holds_hookless_key())
         }
         // The items' summaries; a list has no obligation of its own.
         TermKind::List { heads, rest, .. } => {
@@ -2738,6 +2836,7 @@ fn ceil_free(kind: &TermKind) -> bool {
                 && summary.extra.holds(Flag::CeilFree)
                 && summary.extra.keys_share_one_header()
                 && !summary.collision
+                && (elements.len() < 2 || !summary.extra.holds_hookless_key())
         }
     }
 }
@@ -2809,6 +2908,36 @@ fn has_macro_or_alias(kind: &TermKind) -> bool {
         matches!(kind, TermKind::Application { symbol, .. } if symbol.attributes.macro_or_alias);
     fold_children(kind, own, |found, child| {
         found || child.attributes().has_macro_or_alias
+    })
+}
+
+/// The `hookless_literal` attribute of a node with this kind, a domain value aside (its builder
+/// gives it): whether some child's, or some item's of a collection, holds.
+fn holds_hookless_literal(kind: &TermKind) -> bool {
+    if let TermKind::List { heads, rest, .. } = kind {
+        return heads.summary().extra.holds_hookless_literal()
+            || rest.as_ref().is_some_and(|(middle, tails)| {
+                middle.attributes().hookless_literal
+                    || tails.summary().extra.holds_hookless_literal()
+            });
+    }
+    let items = match kind {
+        TermKind::Map { entries, rest, .. } => {
+            Some((entries.summary().extra.holds_hookless_literal(), rest))
+        }
+        TermKind::Set { elements, rest, .. } => {
+            Some((elements.summary().extra.holds_hookless_literal(), rest))
+        }
+        _ => None,
+    };
+    if let Some((items, rest)) = items {
+        return items
+            || rest
+                .as_ref()
+                .is_some_and(|rest| rest.attributes().hookless_literal);
+    }
+    fold_children(kind, false, |found, child| {
+        found || child.attributes().hookless_literal
     })
 }
 
@@ -3291,6 +3420,12 @@ impl<'t> ArgumentPairs<'t> {
     }
 }
 
+std::thread_local! {
+    /// Whether the innermost [`Term::apart_with`] search on this thread met a pair of hookless
+    /// literals of different texts, which it leaves to the end of the search.
+    static HOOKLESS_PAIR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// What one pair of [`Term::apart_with`]'s search decides at its roots.
 enum ApartStep<'t> {
     Apart(head::Apart),
@@ -3362,7 +3497,15 @@ fn apart_step<'t>(
         // the two terms are one term there.
         head::RootComparison::OpenSortArguments => ApartStep::Undecided,
         head::RootComparison::DomainValues => head::Apart::of_domain_values(left_root, right_root)
-            .map_or(ApartStep::Undecided, ApartStep::Apart),
+            .map_or_else(
+                || {
+                    if head::Apart::hookless_pair(left_root, right_root) {
+                        HOOKLESS_PAIR.set(true);
+                    }
+                    ApartStep::Undecided
+                },
+                ApartStep::Apart,
+            ),
         head::RootComparison::Injections => {
             let (
                 TermKind::Injection {
@@ -3717,6 +3860,9 @@ enum EvaluatedCache {
 /// source, never caller-selected attributes or a kind that could disagree with that source.
 enum TermAllocation<'a> {
     Structural(TermKind),
+    /// A domain value's kind, and whether it is a hookless literal
+    /// ([`TermAttributes::holds_hookless_literal`]), which its kind does not say.
+    DomainValue(TermKind, bool),
     /// The source, and whether the mark certifies its value ([`TermAttributes::value_claimed`]).
     Marked(&'a Term, bool),
 }
@@ -4629,7 +4775,7 @@ impl Term {
     pub(crate) fn unshared_copy(&self) -> Self {
         let copy = |term: &Self| term.unshared_copy();
         if let TermKind::DomainValue { sort, value } = self.kind() {
-            return Self::new_domain_value(*sort, value.clone());
+            return Self::new_domain_value(*sort, value.clone(), self.holds_hookless_literal());
         }
         Self::new(match self.kind() {
             TermKind::And(left, right) => TermKind::And(copy(left), copy(right)),
@@ -5837,7 +5983,9 @@ mod tests {
         assert_eq!(role("constructorMacro"), HeadRole::Residual);
         assert_eq!(role("functionalMacro"), HeadRole::Residual);
         assert_eq!(role("anywhereAlias"), HeadRole::Residual);
-        // `injective{}()` changes no role (kk:t493 unique-output): a declared function has the
+        // `injective{}()` changes no role (kk:t493 does not reach it at a function without
+        // `anywhere`, and its unique-output states one value beside it): a declared function has
+        // the
         // role of one without the attribute, with or without `anywhere`, and `functional` with
         // `injective` has the role of `functional` alone.
         assert_eq!(

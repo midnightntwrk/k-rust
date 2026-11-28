@@ -173,7 +173,8 @@ impl CaseAssembler<'_> {
         };
         Ok(self
             .assembler
-            .assemble(&inputs, || Ok::<_, ConfigurationError>(Vec::new()))?)
+            .assemble(&inputs, || Ok::<_, ConfigurationError>(Vec::new()))?
+            .pattern)
     }
 }
 

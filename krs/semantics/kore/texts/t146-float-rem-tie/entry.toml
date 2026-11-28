@@ -35,15 +35,24 @@ name = "quotient-2"
 statement = "The quotient 2.5 is rounded to 2 (to the even integer, as the attribute's mode would do if it applied to the quotient)."
 answer = "5.0 %Float 2.0 = 1.0"
 consequence = "The remainder at a tie is taken with the even quotient."
+value = "some"
 
 [[reading]]
 name = "quotient-3"
 statement = "The quotient 2.5 is rounded to 3."
 answer = "5.0 %Float 2.0 = -1.0"
 consequence = "The remainder at this tie is negative."
+value = "some"
 
 [[reading]]
 name = "rest"
 statement = "The text does not choose an integer for the quotient 2.5: in each interpretation 5.0 %Float 2.0 takes some value or none (%Float is not total), and the text holds of it only what holds under every choice."
 answer = "5.0 %Float 2.0 is what each interpretation gives: 1.0, -1.0, another float, or none."
 consequence = "A consumer may compute %Float only where one integer is nearest the quotient; at a tie a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[default]
+parameter = "float-rem-quotient-tie"
+reading = "quotient-2"
+decided_by = "KCore"
+reason = "Rule 2, the sense of the evaluating backend. LLVM's %Float is mpfr_remainder (llvm-backend runtime/arithmetic/float.cpp:418-424) [source], whose quotient is 'the nearest integer (ties rounded to even)' (MPFR 4.2.2 manual, spec mpfr-manual-4.2.2, mpfr.info:2675-2679): at 5.0 %Float 2.0 the quotient 2.5 is taken as 2 and the remainder is 1.0. That is quotient-2's answer and its rule. The Haskell backend has no FLOAT evaluator [source]. quotient-3 has no evidence and stands as a probe mutant. A default names a hypothesis; it discharges nothing."

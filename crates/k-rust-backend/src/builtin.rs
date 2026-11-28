@@ -53,7 +53,7 @@ use crate::{
     matching::{InjectionEquality, SortGraph, match_injection_equality},
     stop::{Layered, Stoppable, Unwind},
     term::{
-        DomainKind, Sort, Term, TermKind, Variable,
+        DomainKind, Items, Sort, Term, TermKind, Variable,
         domain::BuiltDomainValues,
         head::{Fixed, FixedRoot, Head, NoEvidence, RootComparison, classify_value, compare_roots},
         names::{HookName, HookNamespace},
@@ -185,6 +185,20 @@ pub enum UnsupportedHookReason {
     /// would is this unsupported-hook error, naming the hook
     /// (`simplify::refuse_uncomputed_applications`). An effect's application is the error at once.
     NotImplemented,
+    /// An argument the hook reads as a builtin value is of a sort that carries no hook giving it
+    /// the builtin's kind, though the sort's name is the builtin's (an unhooked `SortInt`,
+    /// `SortString`, `SortBytes`, ...; `misread_by_name`). A hook's description states its value
+    /// only at arguments of the sorts its hook names (kk:t405-hook-attribute [ruling.kore] (2)),
+    /// so at this argument the value is not of the hook's domain, and the description states
+    /// nothing: neither a value nor the application's definedness. It is deferred as
+    /// [`NotImplemented`](Self::NotImplemented) is: term simplification leaves an application of
+    /// a pure hook unevaluated, its `\ceil` taken to hold only at a `total` symbol, and the
+    /// symbol's equations still give it the value they state; a run refuses a step whose outcome
+    /// depends on it; an effect's application is the error at once. `sort` is the argument's sort,
+    /// as KORE text.
+    ArgumentSortUnhooked {
+        sort: String,
+    },
     ArgumentOutOfRange {
         detail: String,
     },
@@ -274,6 +288,12 @@ impl fmt::Display for UnsupportedHookReason {
             Self::NotImplemented => formatter.write_str(
                 "no evaluator in this backend, and no equation of the definition applies",
             ),
+            Self::ArgumentSortUnhooked { sort } => write!(
+                formatter,
+                "an argument is of the sort {sort}, which carries no hook the hook reads it by, so \
+                 the argument is not of the hook's domain and its description states no value \
+                 there"
+            ),
             Self::ArgumentOutOfRange { detail } | Self::ResultTooLarge { detail } => {
                 formatter.write_str(detail)
             }
@@ -351,11 +371,12 @@ pub(crate) fn evaluate_in_definition(
 ///
 /// It is the entry's composition, not a second one: the entry calls the same function, with the
 /// loaded definition as its facts. In order, it
-/// - refuses an application of a hook that reads builtin values (`reads_builtin_values`) to an
-///   argument whose sort's name makes the readers take it for a Float or a machine integer while
-///   the facts give the sort another kind (`misread_by_name`): an unhooked `SortFloat` or
-///   `SortMInt{Sort8{}}` is a token sort whose texts are its values, which those readings would
-///   identify;
+/// - refuses an application of a hook to an argument it reads as a builtin value
+///   (`builtin_value_operands`) whose sort's name makes the readers take it for a builtin's
+///   value while the facts give the sort another kind (`misread_by_name`): an unhooked
+///   `SortInt`, `SortBool`, `SortString`, `SortFloat` or `SortMInt{Sort8{}}` is a sort with no
+///   hook whose texts are its own values, which no reader takes for the builtin's; the outcome is
+///   [`UnsupportedHookReason::ArgumentSortUnhooked`], naming the sort;
 /// - runs the hook's evaluator with the declared result sort and the facts;
 /// - keeps a value only if every domain value the hook built has the kind the facts give its
 ///   sort (a builtin hook declared at a sort whose hook gives its values another kind gives no
@@ -1251,7 +1272,9 @@ fn evaluate_with_context(
     let Some(hook) = symbol.attributes.hook.as_deref() else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    evaluate_composed(
+    let unread = crate::hookless::unread_mark();
+    let stops = crate::open_point::stops();
+    let outcome = evaluate_composed(
         hook,
         arguments,
         &term.sort(),
@@ -1278,6 +1301,35 @@ fn evaluate_with_context(
             failure => Box::new(failure),
         }),
         stop => stop,
+    })?;
+    Ok(match outcome {
+        // An evaluator that reduced nothing because its result rests on what a hookless
+        // literal denotes, and took no reading of it (`crate::hookless`), did not leave the
+        // application unreduced for want of an evaluation: a strict run stops there, and work
+        // that withholds the point leaves the value open, as the text does.
+        BuiltinResult::NotApplicable if crate::hookless::unread_since(unread) => {
+            if let Some(point) = crate::open_point::stopped_since(&stops) {
+                return Err(BuiltinError::OpenPoint {
+                    point,
+                    term: term.clone(),
+                }
+                .into());
+            }
+            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                detail: format!(
+                    "the value rests on the open point {}, read by no reading",
+                    crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL
+                ),
+                // Whether a value exists at all may rest on the reading too (a `Map`
+                // concatenation whose keys differ only in hookless literals has one under
+                // `distinct-elements` and none where two of them name one element), so neither
+                // fact of `defined_at_defined_arguments` is shown.
+                defined: false,
+                defined_at_defined_arguments: false,
+                point: Some(crate::open_point::OpenPoint::HOOKLESS_TOKEN_LITERAL),
+            })
+        }
+        outcome => outcome,
     })
 }
 
@@ -1314,23 +1366,30 @@ fn evaluate_composed(
     let evaluation =
         crate::provided_hooks::Evaluation::enter(hooks, hook, total && arguments_defined());
     // The hooks' readers take an argument for a builtin value by its sort's name: a domain value
-    // of `SortFloat` for a Float, one of `SortMInt{Sort8{}}` for an 8-bit pattern, and
-    // `bitwidthMInt` takes 8 for any term of that sort. That is the element the argument denotes
-    // only where the definition gives its sort the builtin's kind. An unhooked `SortFloat` or
-    // `SortMInt{Sort8{}}` is a token sort: its texts `1.0` and `1.00`, or `01p8` and `1p8`, are
-    // two elements, which `==K` and apartness keep apart, while a reader would take them for one
-    // value, so that `01p8 ==MInt 1p8` would hold of two terms the definition says differ. Such
-    // a token is no Float and no machine integer, so the description of a hook that reads one
-    // gives the application no value, whatever its result sort, and it is not evaluated. This
-    // one check stands for every reader and every namespace (`misread_by_name` says which sorts
-    // it covers, and why `String` and `Bytes` tokens are not among them).
+    // of `SortInt` for an integer, one of `SortBool` for a Boolean, one of `SortFloat` for a
+    // Float, one of `SortMInt{Sort8{}}` for an 8-bit pattern, and `bitwidthMInt` takes 8 for any
+    // term of that sort. That is the element the argument denotes only where the definition
+    // gives its sort the builtin's kind, which the sort's hook states (kk:t405-hook-attribute D;
+    // [ruling.kore] (1): the convention is keyed on the attribute, never on a name). A sort of
+    // that name declared without the hook is a sort with domain values and no hook: its texts
+    // (`true`, `07` and `7`, `01p8` and `1p8`) are its own, and a reader would take them for
+    // values they are not, so that `07 ==Int 7` would hold of two terms the definition keeps
+    // apart. A hook's description states its value only at arguments of the sorts it names
+    // (kk:t405-hook-attribute [ruling.kore] (2)), so at such an argument it states nothing: the
+    // application is not evaluated, and its outcome says why (`ArgumentSortUnhooked`, naming the
+    // sort), so that it is deferred as an application without a description is, and not read as
+    // arguments an evaluator failed to reduce. No symbolic identity of the hook applies either.
+    // This one check stands for every reader and every namespace (`builtin_value_operands` says
+    // which arguments each hook reads as builtin values).
     if let Some(facts) = facts
-        && reads_builtin_values(hook)
-        && arguments
-            .iter()
-            .any(|argument| misread_by_name(argument, facts))
+        && let Some(argument) =
+            builtin_value_operands(hook, arguments).find(|argument| misread_by_name(argument, facts))
     {
-        return evaluation.exit(Ok(BuiltinResult::NotApplicable));
+        return evaluation.exit(Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::ArgumentSortUnhooked {
+                sort: crate::externalize::sort(&argument_sort(argument)).to_string(),
+            },
+        )));
     }
     // With a definition's declarations, every domain value the hook builds is recorded with the
     // kind it is built with, for the checks below.
@@ -1571,25 +1630,37 @@ fn reads_builtin_values(hook: &str) -> bool {
         )
 }
 
-/// Whether the hooks' readers would take `argument` for a builtin value its sort does not hold,
-/// one that identifies elements the sort keeps apart: its sort's name gives it a builtin kind
-/// ([`DomainKind::named`]) under which two texts can name one element
-/// ([`DomainKind::identifies_texts`]), and `facts` give the sort another kind, or none.
-///
-/// The `String` and `Bytes` kinds are not checked. A value of either holds its payload as its one
-/// text, and the payload's encoding follows the sort's KORE name, not its kind
-/// (`LiteralEncoding::of_domain_value`), so at a token sort named `SortString` or `SortBytes`
-/// two tokens are equal exactly when the strings or byte sequences a reader takes them for are:
-/// the reading is a function of the token and identifies none. `SortInt` and `SortBool` are not
-/// looked up: their names fix their kinds wherever they have domain values
-/// ([`DomainKind::of_declared_sort`]), and where they have none no domain value of theirs exists
-/// for a reader to read.
+/// The arguments of an application of `hook` that its evaluator reads as builtin values, by their
+/// sorts' names: every argument of a hook that reads builtin values ([`reads_builtin_values`]);
+/// of the others, the Boolean condition of `KEQUAL.ite` and the integer index, length or bounds
+/// of `LIST.get`, `LIST.make`, `LIST.range`, `LIST.update` and `LIST.updateAll`. Their other
+/// arguments are compared, stored or rebuilt as terms, whatever they denote.
+fn builtin_value_operands<'a>(
+    hook: &str,
+    arguments: &'a [Term],
+) -> impl Iterator<Item = &'a Term> + 'a {
+    let every = reads_builtin_values(hook);
+    let read: &'static [usize] = match hook {
+        "KEQUAL.ite" | "LIST.make" => &[0],
+        "LIST.get" | "LIST.update" | "LIST.updateAll" => &[1],
+        "LIST.range" => &[1, 2],
+        _ => &[],
+    };
+    arguments
+        .iter()
+        .enumerate()
+        .filter(move |(position, _)| every || read.contains(position))
+        .map(|(_, argument)| argument)
+}
+
+/// Whether the hooks' readers would take `argument` for a builtin value its sort does not hold:
+/// its sort's name gives it a builtin kind ([`DomainKind::named`]), and `facts` give the sort
+/// another kind, or none. A sort's kind is its hook's (kk:t405-hook-attribute D), so a sort
+/// named `SortInt`, `SortBool`, `SortString` or `SortBytes` declared without that hook is one
+/// no reader reads, whether or not its texts would name one element under the builtin's reading.
 fn misread_by_name(argument: &Term, facts: &dyn DeclarationFacts<Sort = Sort>) -> bool {
     let sort = argument_sort(argument);
-    match DomainKind::named(&*sort) {
-        None | Some(DomainKind::Int | DomainKind::Bool) => false,
-        Some(named) => named.identifies_texts() && facts.domain_kind(&sort) != Some(named),
-    }
+    DomainKind::named(&*sort).is_some_and(|named| facts.domain_kind(&sort) != Some(named))
 }
 
 /// The sort of `term`, borrowed where the term holds it.
@@ -3059,7 +3130,14 @@ pub(crate) fn builtin_power_ceil_equation(
 /// The open point an application of `^Int` or `^%Int` may be at, and the readings the policy
 /// takes at its base ([`negative_power`]): `None` for any other term and for an exponent that
 /// is a non-negative integer.
+///
+/// The point is the hook's, at integers: `None` too where an argument's sort is not read as
+/// the integers in `definition` ([`BackendDefinition::reads_as`]), as at a `SortInt` declared
+/// without the hook `INT.Int` (kk:t405-hook-attribute D). The hook does not compute there (the
+/// evaluation entry declines such arguments), and the exponent's text, `-1` included, is a
+/// value of a sort with no hook, no negative integer.
 pub(crate) fn power_point(
+    definition: &crate::definition::BackendDefinition,
     term: &Term,
 ) -> Option<(crate::open_point::OpenPoint, Vec<Option<&'static str>>)> {
     use crate::open_point::{OpenPoint, chosen_reading};
@@ -3074,6 +3152,12 @@ pub(crate) fn power_point(
         Some("INT.powmod") if arguments.len() == 3 => OpenPoint::INT_POWMOD_NEGATIVE,
         _ => return None,
     };
+    if !arguments
+        .iter()
+        .all(|argument| definition.reads_as(&argument.sort(), DomainKind::Int))
+    {
+        return None;
+    }
     if read_int(&arguments[1]).is_some_and(|exponent| exponent.sign() != Sign::Minus) {
         return None;
     }
@@ -3097,12 +3181,17 @@ pub(crate) fn power_point(
 /// at the base (`open_point::decides_symbolically`: a default-mode scope, which records them);
 /// elsewhere that equation is not read, and the definedness every reading gives stands
 /// (`definedness::power_domain_in_every_reading`). Every other ceil equation, a definition's own
-/// for those symbols included, may be read in every mode.
-pub(crate) fn ceil_equation_may_state(rule: &crate::rule::RewriteRule, term: &Term) -> bool {
+/// for those symbols included, may be read in every mode, and so may that equation where the
+/// application is at no point (an argument of a sort not read as the integers included).
+pub(crate) fn ceil_equation_may_state(
+    definition: &crate::definition::BackendDefinition,
+    rule: &crate::rule::RewriteRule,
+    term: &Term,
+) -> bool {
     if builtin_power_ceil_equation(rule).is_none() {
         return true;
     }
-    match power_point(term) {
+    match power_point(definition, term) {
         None => true,
         Some((point, readings)) => crate::open_point::decides_symbolically(point, &readings),
     }
@@ -3547,7 +3636,14 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
         right.sort(),
         "values_differ compares operands of one sort: {left:?} and {right:?}"
     );
-    (left.attributes().constructor_like && right.attributes().constructor_like && left != right)
+    // Two different constructor-like terms holding a hookless literal may differ only there,
+    // where they are apart under kk:t440-hookless-token-dv's sentence (a) alone: the apartness
+    // search decides them, reading the point where no other pair does.
+    (left.attributes().constructor_like
+        && right.attributes().constructor_like
+        && left != right
+        && !left.holds_hookless_literal()
+        && !right.holds_hookless_literal())
         || crate::definedness::terms_apart(sorts, left, right).is_some()
 }
 
@@ -3561,6 +3657,9 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
 /// fixed root too: different roots are different values, and two applications of one
 /// free symbol are equal exactly when their arguments are.
 fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) -> Option<bool> {
+    if left.holds_hookless_literal() || right.holds_hookless_literal() {
+        return evaluate_hookless_equality(left, right, sort_graph);
+    }
     if left.attributes().constructor_like && right.attributes().constructor_like {
         return Some(left == right);
     }
@@ -3570,6 +3669,494 @@ fn evaluate_equality(left: &Term, right: &Term, sort_graph: Option<&SortGraph>) 
         return Some(false);
     }
     evaluate_equality_by_roots(left, right, sort_graph)
+}
+
+/// [`evaluate_equality`] of operands one of which holds a hookless literal. A pair of literals of
+/// different texts makes the operands different values only under kk:t440-hookless-token-dv's
+/// sentence (a), and a literal equal to itself is one value only where it denotes at most one
+/// element (sentence (b)): `false` needs the first where no other pair separates the operands,
+/// `true` the second where the operands are equal through a literal. Each reads the point
+/// ([`crate::hookless`]); a pair that decides in every reading decides first.
+fn evaluate_hookless_equality(
+    left: &Term,
+    right: &Term,
+    sort_graph: Option<&SortGraph>,
+) -> Option<bool> {
+    if crate::definedness::terms_apart_reading_free(sort_graph, left, right).is_some() {
+        return Some(false);
+    }
+    let (equal, hookless) = hookless_equality_by_roots(left, right, sort_graph);
+    match (equal, hookless) {
+        (Some(equal), false) => Some(equal),
+        (Some(_), true) => crate::hookless::decides().and(equal),
+        (None, _) => None,
+    }
+}
+
+/// What [`hookless_equality_by_roots`] answers for a pair: whether its terms are equal under
+/// `distinct-elements` (`None` where undecided), and whether that rests on a hookless literal.
+type PairAnswer = (Option<bool>, bool);
+
+/// [`evaluate_equality_by_roots`], keeping the pairs of hookless literals: the answer under
+/// `distinct-elements` (`None` where undecided), and whether it rests on a hookless literal.
+/// `Some(false)` with `false` holds in every reading: some pair differs whatever the literals
+/// denote. Nothing here takes a reading; the caller does, from the second component.
+///
+/// Two collections of one sort are compared as the values they denote ([`compare_collections`]),
+/// two sets of one size element by element ([`SetElements`]), whatever the depth of the sets
+/// nested in one another. The hook runs between two stack checks of the simplifier on operands of
+/// any height, so the comparisons still owed are frames on the heap rather than the native stack:
+/// the pair being compared ([`PairFrame`]) above the two sets whose elements asked for it, above
+/// the pair those sets are part of, and so on to the operands.
+///
+/// An element one set holds and the other does not is compared with each element of the other,
+/// in both directions, so two one-element sets nested `n` levels deep would compare their
+/// innermost elements `2^n` times. A pair's answer is a function of the pair and the sort graph:
+/// nothing here takes a reading or depends on one, and the apartness walk restores the note it
+/// keeps of hookless literals (`Term::apart_reading_free`). So the answer of a pair whose
+/// comparison went through two sets is kept for the rest of the comparison, and sets nested `n`
+/// levels deep compare `2n` pairs of sets. The answer of a pair compared without going through
+/// sets is not kept: comparing it again costs no more than finding it, and two sets of many
+/// literals ask for many such pairs.
+fn hookless_equality_by_roots(
+    left: &Term,
+    right: &Term,
+    sort_graph: Option<&SortGraph>,
+) -> PairAnswer {
+    enum Frame {
+        Pair(PairFrame),
+        Set(SetElements),
+    }
+    /// The answer of the frame last finished, for the frame below it.
+    enum Finished {
+        Pair(PairAnswer),
+        Set(CollectionComparison),
+    }
+    let mut kept = rustc_hash::FxHashMap::<(Term, Term), PairAnswer>::default();
+    let mut frames = vec![Frame::Pair(PairFrame::new((left.clone(), right.clone())))];
+    let mut finished = None;
+    loop {
+        match frames
+            .last_mut()
+            .expect("the operands' frame is the last finished")
+        {
+            Frame::Pair(pair) => {
+                let step = match finished.take() {
+                    None => pair.advance(sort_graph),
+                    Some(Finished::Set(comparison)) => match pair.take(comparison) {
+                        Some(answer) => PairStep::Answer(answer),
+                        None => pair.advance(sort_graph),
+                    },
+                    Some(Finished::Pair(_)) => unreachable!("a pair waits only on two sets"),
+                };
+                match step {
+                    PairStep::Sets(left, right) => {
+                        frames.push(Frame::Set(SetElements::new(left, right)));
+                    }
+                    PairStep::Answer(answer) => {
+                        let Some(Frame::Pair(pair)) = frames.pop() else {
+                            unreachable!("the frame finished is the pair's")
+                        };
+                        if frames.is_empty() {
+                            return answer;
+                        }
+                        if pair.through_sets {
+                            kept.insert(pair.pair, answer);
+                        }
+                        finished = Some(Finished::Pair(answer));
+                    }
+                }
+            }
+            Frame::Set(set) => {
+                match finished.take() {
+                    None => {}
+                    Some(Finished::Pair(answer)) => set.take(answer),
+                    Some(Finished::Set(_)) => unreachable!("two sets wait only on a pair"),
+                }
+                match set.advance(sort_graph, &kept) {
+                    SetStep::Compare(pair) => frames.push(Frame::Pair(PairFrame::new(pair))),
+                    SetStep::Answer(comparison) => {
+                        frames.pop();
+                        finished = Some(Finished::Set(comparison));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A pair compared by [`hookless_equality_by_roots`]: the pairs of its subterms still to compare,
+/// one at a time from a work list, and what those compared so far found.
+struct PairFrame {
+    pair: (Term, Term),
+    pending: Vec<(Term, Term)>,
+    undecided: bool,
+    differ_at_hookless: bool,
+    equal_at_hookless: bool,
+    /// Whether some pair of sets of one size was compared element by element.
+    through_sets: bool,
+}
+
+/// What a [`PairFrame`] needs next: its answer, or the comparison of two sets of one size.
+enum PairStep {
+    Answer(PairAnswer),
+    Sets(Term, Term),
+}
+
+impl PairFrame {
+    fn new(pair: (Term, Term)) -> Self {
+        Self {
+            pending: vec![pair.clone()],
+            pair,
+            undecided: false,
+            differ_at_hookless: false,
+            equal_at_hookless: false,
+            through_sets: false,
+        }
+    }
+
+    /// Compares the pending pairs until the answer is known or two sets of one size are to be
+    /// compared element by element.
+    fn advance(&mut self, sort_graph: Option<&SortGraph>) -> PairStep {
+        fn fixed(term: &Term) -> Option<Fixed<'_>> {
+            match classify_value(term, &mut NoEvidence) {
+                Head::Fixed(fixed) => Some(fixed),
+                Head::Open(_) | Head::Residual => None,
+            }
+        }
+        while let Some((left, right)) = self.pending.pop() {
+            let hookless = left.holds_hookless_literal() || right.holds_hookless_literal();
+            if left == right {
+                self.equal_at_hookless |= hookless;
+                continue;
+            }
+            if !hookless
+                && left.attributes().constructor_like
+                && right.attributes().constructor_like
+            {
+                return PairStep::Answer((Some(false), false));
+            }
+            if let (Some(left_root), Some(right_root)) = (fixed(&left), fixed(&right)) {
+                match compare_roots(left_root, right_root) {
+                    RootComparison::Distinct(_) | RootComparison::ArityMismatch
+                        if left_root.root() == FixedRoot::FreeConstructor
+                            || right_root.root() == FixedRoot::FreeConstructor =>
+                    {
+                        return PairStep::Answer((Some(false), false));
+                    }
+                    RootComparison::SameApplication(same)
+                        if left_root.root() == FixedRoot::FreeConstructor =>
+                    {
+                        self.pending.extend(
+                            same.pairs()
+                                .map(|(left, right)| (left.clone(), right.clone())),
+                        );
+                        continue;
+                    }
+                    RootComparison::DomainValues => {
+                        // Different texts of one sort: hookless literals here, since a pair of
+                        // other literals was apart above.
+                        self.differ_at_hookless = true;
+                        continue;
+                    }
+                    RootComparison::Collections(_) => {
+                        match compare_collections(&left, &right) {
+                            CollectionComparison::Elements => {
+                                self.through_sets = true;
+                                return PairStep::Sets(left.clone(), right.clone());
+                            }
+                            comparison => {
+                                if let Some(answer) = self.take(comparison) {
+                                    return PairStep::Answer(answer);
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
+            match (left.kind(), right.kind()) {
+                (TermKind::Injection { .. }, TermKind::Injection { .. }) => {
+                    match match_injection_equality(sort_graph, &left, &right) {
+                        Some(
+                            InjectionEquality::Direct(left, right)
+                            | InjectionEquality::Split(left, right),
+                        ) => self.pending.push((left, right)),
+                        Some(InjectionEquality::Distinct) => {
+                            return PairStep::Answer((Some(false), false));
+                        }
+                        Some(InjectionEquality::Unknown | InjectionEquality::Withheld) | None => {
+                            self.undecided = true;
+                        }
+                    }
+                }
+                _ => self.undecided = true,
+            }
+        }
+        PairStep::Answer(if self.differ_at_hookless {
+            (Some(false), true)
+        } else if self.undecided {
+            (None, false)
+        } else {
+            (Some(true), self.equal_at_hookless)
+        })
+    }
+
+    /// Takes what two collections of a pending pair are as values; the pair's answer where that
+    /// decides it.
+    fn take(&mut self, comparison: CollectionComparison) -> Option<PairAnswer> {
+        match comparison {
+            CollectionComparison::Differ => return Some((Some(false), false)),
+            CollectionComparison::DifferAtHookless => self.differ_at_hookless = true,
+            CollectionComparison::Pairs(pairs) => self.pending.extend(pairs),
+            CollectionComparison::Undecided => self.undecided = true,
+            CollectionComparison::Elements => {
+                unreachable!("two sets of one size are compared in a frame of their own")
+            }
+        }
+        None
+    }
+}
+
+/// What two collections of one sort are as values ([`compare_collections`]).
+enum CollectionComparison {
+    /// Different values in every reading of what the hookless literals they hold denote.
+    Differ,
+    /// Different values where distinct hookless literals denote distinct elements; what is
+    /// compared here decides them in no other reading.
+    DifferAtHookless,
+    /// Equal exactly when the two terms of every pair are.
+    Pairs(Vec<(Term, Term)>),
+    /// Two sets of one size, compared element by element ([`SetElements`]).
+    Elements,
+    Undecided,
+}
+
+/// Two collections of one sort compared as the values they denote, in every reading of what the
+/// hookless literals they hold denote, where both are constructor-like and rest-free; any other
+/// pair is undecided.
+///
+/// Such a collection denotes exactly the finite list, set or map of its items
+/// ([`TermKind::Map`]). A list's length is its number of items, and so is a set's or a map's
+/// size wherever the term is defined: two of its elements (keys) denoting one element make it
+/// `\bottom`. `KEQUAL` is strict, so it has a result only where both operands are defined, and
+/// different numbers of items make the operands different values in every reading:
+/// `SetItem(k) ==K .Set` is `false` whatever the literal `k` denotes. Two lists of one length
+/// are equal exactly when their items are, position by position. Two maps of one size whose keys
+/// are the same terms are equal exactly when the values each key binds are (a key denotes the
+/// same elements in both); a key one map holds and the other does not leaves them undecided
+/// here. Two sets of one size are compared element by element ([`SetElements`]), not position by
+/// position: their order is k-rust's term order, not part of what they denote.
+fn compare_collections(left: &Term, right: &Term) -> CollectionComparison {
+    if left.sort() != right.sort()
+        || !left.attributes().constructor_like
+        || !right.attributes().constructor_like
+    {
+        return CollectionComparison::Undecided;
+    }
+    match (left.kind(), right.kind()) {
+        (
+            TermKind::List {
+                heads: left,
+                rest: None,
+                ..
+            },
+            TermKind::List {
+                heads: right,
+                rest: None,
+                ..
+            },
+        ) => {
+            if left.len() != right.len() {
+                return CollectionComparison::Differ;
+            }
+            CollectionComparison::Pairs(left.iter().cloned().zip(right.iter().cloned()).collect())
+        }
+        (
+            TermKind::Map {
+                entries: left,
+                rest: None,
+                ..
+            },
+            TermKind::Map {
+                entries: right,
+                rest: None,
+                ..
+            },
+        ) => {
+            if left.len() != right.len() {
+                return CollectionComparison::Differ;
+            }
+            let mut pairs = Vec::with_capacity(left.len());
+            for (key, value) in left.iter() {
+                let Some((_, bound)) = right
+                    .search(key)
+                    .ok()
+                    .and_then(|position| right.get(position))
+                else {
+                    return CollectionComparison::Undecided;
+                };
+                pairs.push((value.clone(), bound.clone()));
+            }
+            CollectionComparison::Pairs(pairs)
+        }
+        (
+            TermKind::Set {
+                elements: left,
+                rest: None,
+                ..
+            },
+            TermKind::Set {
+                elements: right,
+                rest: None,
+                ..
+            },
+        ) => {
+            if left.len() != right.len() {
+                return CollectionComparison::Differ;
+            }
+            CollectionComparison::Elements
+        }
+        _ => CollectionComparison::Undecided,
+    }
+}
+
+/// Two rest-free constructor-like sets of one size, compared element by element: a frame of
+/// [`hookless_equality_by_roots`]. Wherever both are defined they have one number of elements,
+/// so they are equal exactly when every element of one is an element of the other. An element
+/// one set holds and the other does not hold as a term is outside the other where it differs from
+/// each of the other's elements, each pair compared as [`evaluate_hookless_equality`] compares
+/// its operands, taking no reading: where it differs from each of them in every reading the sets
+/// differ in every reading, and where it differs from each of them, from some only under
+/// `distinct-elements`, they differ there. Every element is tried for the first before the second
+/// is answered, so `{k1, k2}` against `{k3}` rests on no reading and `{k1, k2}` against
+/// `{k2, k3}` on `distinct-elements`; an element not decided different from some element of the
+/// other decides nothing.
+struct SetElements {
+    left: Term,
+    right: Term,
+    /// Whether the right set's elements are being looked for in the left one, after the left's
+    /// in the right one.
+    reversed: bool,
+    /// The position of the element being looked for.
+    element: usize,
+    /// Where the element is not one of the other set's elements as a term, the position of the
+    /// next of them to compare it with; those before it are decided different from it.
+    other: Option<usize>,
+    /// How the element differs from the other set's elements compared with it so far.
+    outside: Outside,
+    differ_at_hookless: bool,
+}
+
+/// How an element is outside a set ([`SetElements`]).
+enum Outside {
+    /// It differs from each of the set's elements in every reading.
+    EveryReading,
+    /// It differs from each of them under `distinct-elements`, from some only there.
+    AtHookless,
+}
+
+/// What a [`SetElements`] needs next: its answer, or the answer of a pair of elements.
+enum SetStep {
+    Answer(CollectionComparison),
+    Compare((Term, Term)),
+}
+
+impl SetElements {
+    fn new(left: Term, right: Term) -> Self {
+        Self {
+            left,
+            right,
+            reversed: false,
+            element: 0,
+            other: None,
+            outside: Outside::EveryReading,
+            differ_at_hookless: false,
+        }
+    }
+
+    /// Looks for the elements of each set in the other until the answer is known or a pair of
+    /// elements is to be compared whose answer is not in `kept`.
+    fn advance(
+        &mut self,
+        sort_graph: Option<&SortGraph>,
+        kept: &rustc_hash::FxHashMap<(Term, Term), PairAnswer>,
+    ) -> SetStep {
+        fn elements(set: &Term) -> &Items<Term> {
+            let TermKind::Set { elements, .. } = set.kind() else {
+                unreachable!("the frame compares two sets")
+            };
+            elements
+        }
+        loop {
+            let (elements, others) = if self.reversed {
+                (elements(&self.right), elements(&self.left))
+            } else {
+                (elements(&self.left), elements(&self.right))
+            };
+            let Some(element) = elements.get(self.element) else {
+                if !self.reversed {
+                    self.reversed = true;
+                    self.element = 0;
+                    continue;
+                }
+                return SetStep::Answer(if self.differ_at_hookless {
+                    CollectionComparison::DifferAtHookless
+                } else {
+                    CollectionComparison::Undecided
+                });
+            };
+            let next = match self.other {
+                Some(next) => next,
+                None if others.search(element).is_ok() => {
+                    self.element += 1;
+                    continue;
+                }
+                None => {
+                    self.outside = Outside::EveryReading;
+                    0
+                }
+            };
+            let Some(other) = others.get(next) else {
+                match self.outside {
+                    Outside::EveryReading => return SetStep::Answer(CollectionComparison::Differ),
+                    Outside::AtHookless => self.differ_at_hookless = true,
+                }
+                self.element += 1;
+                self.other = None;
+                continue;
+            };
+            if crate::definedness::terms_apart_reading_free(sort_graph, element, other).is_some() {
+                self.other = Some(next + 1);
+                continue;
+            }
+            self.other = Some(next);
+            let pair = (element.clone(), other.clone());
+            match kept.get(&pair) {
+                Some(&answer) => self.take(answer),
+                None => return SetStep::Compare(pair),
+            }
+        }
+    }
+
+    /// Takes the answer of the element being looked for and the other set's element it was
+    /// compared with.
+    fn take(&mut self, answer: PairAnswer) {
+        let Some(next) = self.other else {
+            unreachable!("an answer comes for an element being compared")
+        };
+        match answer {
+            (Some(false), false) => {}
+            (Some(false), true) => self.outside = Outside::AtHookless,
+            (Some(true) | None, _) => {
+                self.element += 1;
+                self.other = None;
+                return;
+            }
+        }
+        self.other = Some(next + 1);
+    }
 }
 
 /// Compare operands after the shared apartness walk found no separation.
@@ -4053,6 +4640,381 @@ mod tests {
                 "{hook}"
             );
         }
+    }
+
+    /// `KEQUAL` of two hookless literals of different texts rests on the point
+    /// hookless-token-literal (`crate::hookless`): a strict scope stops there, a default-mode
+    /// one reads `distinct-elements` and gives `false`, and work that withholds the point (a
+    /// load analysis, a proof's state match, a probe) leaves the value open, defined as the
+    /// symbol's declaration says, recording no reading and stopping nowhere. The contrast, two
+    /// `Int` literals, is `false` in every scope with no reading.
+    #[test]
+    fn kequal_of_hookless_literals_is_left_open_where_the_point_is_withheld() {
+        use crate::open_point::{
+            DISTINCT_ELEMENTS, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        };
+        use open_point_scopes::in_mode;
+        let point = OpenPoint::HOOKLESS_TOKEN_LITERAL;
+        let at = |left, right| hooked("KEQUAL.eq", Sort::simple("SortBool"), vec![left, right]);
+        let token =
+            |text: &str| Term::domain_value_of(DomainKind::Token, Sort::simple("SortKey"), text);
+        let evaluate = |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        let hookless = at(token("k1"), token("k2"));
+        let decided = at(Term::int(1), Term::int(2));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(&hookless)),
+            Err(point)
+        );
+        assert_eq!(
+            in_mode(ReadingMode::Default, || evaluate(&hookless)),
+            Ok((
+                BuiltinResult::Value(bool_term(false)),
+                vec![ParameterReading::of(point, DISTINCT_ELEMENTS)]
+            ))
+        );
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || evaluate(&decided)),
+                Ok((BuiltinResult::Value(bool_term(false)), Vec::new())),
+                "{mode:?}"
+            );
+        }
+        let withholding = ReadingScope::withholding();
+        assert!(matches!(
+            evaluate(&hookless),
+            Ok(BuiltinResult::Unsupported(
+                UnsupportedHookReason::Unspecified { .. }
+            ))
+        ));
+        assert!(matches!(
+            evaluate(&decided),
+            Ok(BuiltinResult::Value(value)) if value == bool_term(false)
+        ));
+        assert_eq!(withholding.opened(), None);
+        assert!(withholding.readings().is_empty());
+    }
+
+    /// `KEQUAL` of collections holding hookless literals. Collections of different sizes are
+    /// different values wherever both are defined, whatever the literals denote: a set, list or
+    /// map holding `k1` against the empty one, and `{k1, k2}` against `{k3}`, are `false` in a
+    /// strict scope and a default-mode one alike, with no reading; so are `{a(k1), b(k1)}` and
+    /// `{a(k2), a(k3)}`, of one size, since `b(k1)` differs from both elements of the other by
+    /// its constructor. Sets of one size that differ only by which literals they hold rest on
+    /// the point hookless-token-literal: `{k1}` against `{k2}`, `{k1, k2}` against `{k2, k3}`,
+    /// and `{a(k1), b(k1)}` against `{a(k2), b(k3)}`, whose every element is separated from the
+    /// other set's only by a pair of literals, stop in a strict scope and are `false` under
+    /// `distinct-elements`, as do one-item lists of `k1` and `k2`. Maps binding `k1` to `1` and to
+    /// `2` are `false` with no reading; maps binding `k1` and `k2` stay undecided. A set equal to
+    /// itself through a literal is `true` under that reading (sentence (b)); `Int` sets decide in
+    /// every scope with no reading.
+    #[test]
+    fn kequal_of_collections_holding_hookless_literals_reads_the_point_only_where_sizes_agree() {
+        use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint, ReadingMode};
+        use open_point_scopes::{assert_reads, in_mode};
+        let point = OpenPoint::HOOKLESS_TOKEN_LITERAL;
+        let symbols = CollectionSymbols {
+            unit: "unit".into(),
+            element: "element".into(),
+            concat: "concat".into(),
+        };
+        let set_definition = |element: &str, set: &str| {
+            Arc::new(ListDefinition {
+                symbols: symbols.clone(),
+                element_sort: Sort::simple(element),
+                list_sort: set.into(),
+                set_kind: crate::term::SetSortKind::Library,
+            })
+        };
+        let key_sets = set_definition("SortKey", "SortSet");
+        let wrapped_sets = set_definition("SortWrapped", "SortWrappedSet");
+        let int_sets = set_definition("SortInt", "SortIntSet");
+        let key_lists = set_definition("SortKey", "SortList");
+        let key_lists_again = key_lists.clone();
+        let key_maps = Arc::new(MapDefinition {
+            symbols: symbols.clone(),
+            key_sort: Sort::simple("SortKey"),
+            value_sort: Sort::simple("SortInt"),
+            map_sort: "SortMap".into(),
+        });
+        let key_maps_again = key_maps.clone();
+        let token =
+            |text: &str| Term::domain_value_of(DomainKind::Token, Sort::simple("SortKey"), text);
+        let wrap = |name: &str, text: &str| {
+            Term::application(
+                Arc::new(Symbol::constructor(
+                    name,
+                    vec![Sort::simple("SortKey")],
+                    Sort::simple("SortWrapped"),
+                )),
+                Vec::new(),
+                vec![token(text)],
+            )
+        };
+        let keys = |texts: &[&str]| {
+            Term::set(
+                key_sets.clone(),
+                texts.iter().map(|text| token(text)).collect(),
+                None,
+            )
+        };
+        let wrapped = |elements: &[(&str, &str)]| {
+            Term::set(
+                wrapped_sets.clone(),
+                elements
+                    .iter()
+                    .map(|(name, text)| wrap(name, text))
+                    .collect(),
+                None,
+            )
+        };
+        let ints = |values: &[i64]| {
+            Term::set(
+                int_sets.clone(),
+                values
+                    .iter()
+                    .map(|value| int_term(BigInt::from(*value)))
+                    .collect(),
+                None,
+            )
+        };
+        let at = |left: Term, right: Term| {
+            hooked("KEQUAL.eq", Sort::simple("SortBool"), vec![left, right])
+        };
+        let evaluate = |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        let value = |value: bool| BuiltinResult::Value(bool_term(value));
+
+        let differ_in_every_reading = [
+            (keys(&["k1"]), keys(&[])),
+            (keys(&["k1", "k2"]), keys(&["k3"])),
+            (k_sequence(keys(&["k1"])), k_sequence(keys(&[]))),
+            (
+                Term::list(key_lists.clone(), vec![token("k1")], None),
+                Term::list(key_lists, Vec::new(), None),
+            ),
+            (
+                Term::map(
+                    key_maps.clone(),
+                    vec![(token("k1"), int_term(BigInt::one()))],
+                    None,
+                ),
+                Term::map(key_maps, Vec::new(), None),
+            ),
+            (
+                wrapped(&[("a", "k1"), ("b", "k1")]),
+                wrapped(&[("a", "k2"), ("a", "k3")]),
+            ),
+            (ints(&[1]), ints(&[])),
+            (ints(&[1]), ints(&[2])),
+        ];
+        for (left, right) in differ_in_every_reading {
+            let comparison = at(left, right);
+            for mode in [ReadingMode::Strict, ReadingMode::Default] {
+                assert_eq!(
+                    in_mode(mode, || evaluate(&comparison)),
+                    Ok((value(false), Vec::new())),
+                    "{mode:?}: {comparison:?}"
+                );
+            }
+        }
+
+        let differ_at_the_literals = [
+            (keys(&["k1"]), keys(&["k2"])),
+            (keys(&["k1", "k2"]), keys(&["k2", "k3"])),
+            (
+                wrapped(&[("a", "k1"), ("b", "k1")]),
+                wrapped(&[("a", "k2"), ("b", "k3")]),
+            ),
+        ];
+        for (left, right) in differ_at_the_literals {
+            let comparison = at(left, right);
+            assert_reads(point, DISTINCT_ELEMENTS, &value(false), || {
+                evaluate(&comparison)
+            });
+        }
+
+        // Lists of one length compare position by position; maps of one size binding the same
+        // keys compare the values each key binds, in every reading; a key only one map binds
+        // leaves the pair undecided, neither stopping nor reading.
+        let key_list = |text: &str| Term::list(key_lists_again.clone(), vec![token(text)], None);
+        assert_reads(point, DISTINCT_ELEMENTS, &value(false), || {
+            evaluate(&at(key_list("k1"), key_list("k2")))
+        });
+        let key_map = |key: &str, bound: i64| {
+            Term::map(
+                key_maps_again.clone(),
+                vec![(token(key), int_term(BigInt::from(bound)))],
+                None,
+            )
+        };
+        let rebound = at(key_map("k1", 1), key_map("k1", 2));
+        let other_key = at(key_map("k1", 1), key_map("k2", 1));
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || evaluate(&rebound)),
+                Ok((value(false), Vec::new())),
+                "{mode:?}"
+            );
+            assert!(
+                matches!(
+                    in_mode(mode, || evaluate(&other_key)),
+                    Ok((result, readings))
+                        if !matches!(result, BuiltinResult::Value(_)) && readings.is_empty()
+                ),
+                "{mode:?}"
+            );
+        }
+
+        let one_through_a_literal = at(keys(&["k1", "k2"]), keys(&["k1", "k2"]));
+        assert_reads(point, DISTINCT_ELEMENTS, &value(true), || {
+            evaluate(&one_through_a_literal)
+        });
+        let one_int_set = at(ints(&[1, 2]), ints(&[1, 2]));
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            assert_eq!(
+                in_mode(mode, || evaluate(&one_int_set)),
+                Ok((value(true), Vec::new())),
+                "{mode:?}"
+            );
+        }
+    }
+
+    /// The hookless literal `text` of sort `SortKey`.
+    fn hookless_key(text: &str) -> Term {
+        Term::domain_value_of(DomainKind::Token, Sort::simple("SortKey"), text)
+    }
+
+    /// `depth` sets nested in one another, each holding one element, the innermost `innermost`:
+    /// the set of level `n` is of sort `SortSet<n>`, whose elements are of the sort of level
+    /// `n - 1`, `innermost`'s at the bottom.
+    fn nested_sets(depth: usize, innermost: Term) -> Term {
+        let symbols = CollectionSymbols {
+            unit: "unit".into(),
+            element: "element".into(),
+            concat: "concat".into(),
+        };
+        let mut element_sort = innermost.sort();
+        let mut term = innermost;
+        for level in 1..=depth {
+            let set_sort = format!("SortSet{level}");
+            let definition = Arc::new(ListDefinition {
+                symbols: symbols.clone(),
+                element_sort,
+                list_sort: set_sort.as_str().into(),
+                set_kind: crate::term::SetSortKind::Library,
+            });
+            element_sort = Sort::simple(set_sort.as_str());
+            term = Term::set(definition, vec![term], None);
+        }
+        term
+    }
+
+    /// `KEQUAL.eq` of `left` and `right`.
+    fn kequal_eq(left: Term, right: Term) -> Term {
+        hooked("KEQUAL.eq", Sort::simple("SortBool"), vec![left, right])
+    }
+
+    /// `KEQUAL` of two sets nested in one another `depth` levels deep, one element in each, is
+    /// decided at every depth. Where the innermost elements are the hookless literals `k1` and
+    /// `k2`, each level holds one element the other does not hold as a term and the two differ
+    /// only at the literals: `false` under `distinct-elements`, and a strict scope stops. Where
+    /// they are `a(k1)` and `b(k1)`, of two free constructors, they differ in every reading:
+    /// `false` in both modes with no reading. Two equal operands that share no node are equal
+    /// through the literal: `true` under `distinct-elements`.
+    #[test]
+    fn kequal_of_sets_nested_in_one_another_is_decided_at_every_depth() {
+        use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint, ReadingMode};
+        use open_point_scopes::{assert_reads, in_mode};
+        let evaluate = |term: &Term| evaluate_with_context(term, None, None, None, None, &mut None);
+        for depth in [1, 8, 9, 64] {
+            let literals = kequal_eq(
+                nested_sets(depth, hookless_key("k1")),
+                nested_sets(depth, hookless_key("k2")),
+            );
+            assert_reads(
+                OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                DISTINCT_ELEMENTS,
+                &BuiltinResult::Value(bool_term(false)),
+                || evaluate(&literals),
+            );
+        }
+        let operand = nested_sets(64, hookless_key("k1"));
+        let equal = kequal_eq(operand.clone(), operand.unshared_copy());
+        assert_reads(
+            OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            DISTINCT_ELEMENTS,
+            &BuiltinResult::Value(bool_term(true)),
+            || evaluate(&equal),
+        );
+        let sort = Sort::simple("SortItem");
+        let wrapped = |name: &str| {
+            Term::application(
+                Arc::new(Symbol::constructor(
+                    name,
+                    vec![Sort::simple("SortKey")],
+                    sort,
+                )),
+                Vec::new(),
+                vec![hookless_key("k1")],
+            )
+        };
+        let constructors = kequal_eq(nested_sets(64, wrapped("a")), nested_sets(64, wrapped("b")));
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let decided = in_mode(mode, || evaluate(&constructors));
+            assert!(
+                matches!(
+                    &decided,
+                    Ok((BuiltinResult::Value(found), readings))
+                        if *found == bool_term(false) && readings.is_empty()
+                ),
+                "{mode:?}: a(k1) and b(k1) nested 64 levels deep are different values"
+            );
+        }
+    }
+
+    /// Two sets nested in one another `DEEP_NESTED_SETS` levels deep whose innermost elements
+    /// are the hookless literals `k1` and `k2` are compared on a small native stack and in little
+    /// memory, in both modes: each level's pair of sets is compared in two orders, and each order
+    /// once, so the comparison holds a few hundred bytes a level.
+    #[test]
+    fn kequal_of_deeply_nested_sets_is_decided_on_a_small_stack_in_little_memory() {
+        use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint};
+        use open_point_scopes::assert_reads;
+        const DEEP_NESTED_SETS: usize = 2_000;
+        const PEAK_BOUND: u64 = 2 << 20;
+        std::thread::Builder::new()
+            .stack_size(64 << 20)
+            .spawn(|| {
+                let literals = kequal_eq(
+                    nested_sets(DEEP_NESTED_SETS, hookless_key("k1")),
+                    nested_sets(DEEP_NESTED_SETS, hookless_key("k2")),
+                );
+                let peak = std::thread::scope(|scope| {
+                    std::thread::Builder::new()
+                        .stack_size(256 * 1024)
+                        .spawn_scoped(scope, || {
+                            let ((), peak) = crate::peak_memory::peak_during(|| {
+                                assert_reads(
+                                    OpenPoint::HOOKLESS_TOKEN_LITERAL,
+                                    DISTINCT_ELEMENTS,
+                                    &BuiltinResult::Value(bool_term(false)),
+                                    || {
+                                        evaluate_with_context(
+                                            &literals, None, None, None, None, &mut None,
+                                        )
+                                    },
+                                );
+                            });
+                            peak
+                        })
+                        .unwrap()
+                        .join()
+                        .unwrap()
+                });
+                assert!(peak <= PEAK_BOUND, "peak {peak} bytes");
+            })
+            .unwrap()
+            .join()
+            .unwrap();
     }
 
     /// `K` values built from `dotk`, `kseq` and items of sort `KItem` (with or without an
@@ -5514,7 +6476,8 @@ mod tests {
     /// A format argument names a format when both its fields are positive: binary32 and
     /// binary64 are computed, and every other one, a field of 1 or a field beyond 32 bits
     /// included, is the unsupported-hook outcome naming it. A field of zero or below is the open
-    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float` and `maxValueFloat`,
+    /// point float-format-nonpositive-field for `roundFloat`, `Int2Float`, `maxValueFloat` and
+    /// `minValueFloat`,
     /// whatever the value, even a symbolic one or one of a format the backend does not compute.
     #[test]
     fn float_format_arguments_name_a_format_or_none() {
@@ -5565,6 +6528,8 @@ mod tests {
             ("FLOAT.int2float", vec![int(1), int(11), int(5)], "p11x5"),
             ("FLOAT.maxValue", vec![int(113), int(15)], "p113x15"),
             ("FLOAT.maxValue", vec![int(1), int(1)], "p1x1"),
+            ("FLOAT.minValue", vec![int(113), int(15)], "p113x15"),
+            ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
         ];
         for (hook, arguments, format) in uncomputed {
             assert_uncomputed_format(
@@ -5594,6 +6559,9 @@ mod tests {
             ),
             ("FLOAT.maxValue", vec![int(0), int(0)]),
             ("FLOAT.maxValue", vec![int(-24), int(8)]),
+            ("FLOAT.minValue", vec![int(0), int(0)]),
+            ("FLOAT.minValue", vec![int(53), int(-1)]),
+            ("FLOAT.minValue", vec![symbolic_int.clone(), int(0)]),
         ];
         // Moved by float-format-nonpositive-field (kk:t442-float-nonpositive-format-field): no
         // longer a silent `\bottom`, but the open point, whose default `no-value` a default-mode
@@ -5649,7 +6617,8 @@ mod tests {
                 "FLOAT.int2float",
                 vec![symbolic_int.clone(), int(53), int(11)],
             ),
-            ("FLOAT.maxValue", vec![symbolic_int, int(11)]),
+            ("FLOAT.maxValue", vec![symbolic_int.clone(), int(11)]),
+            ("FLOAT.minValue", vec![int(24), symbolic_int]),
         ];
         for (hook, arguments) in not_applicable {
             assert_eq!(
@@ -7211,6 +8180,8 @@ mod tests {
                     "SortFloat" => "FLOAT.Float",
                     "SortString" => "STRING.String",
                     "SortBytes" => "BYTES.Bytes",
+                    "SortInt" => "INT.Int",
+                    "SortBool" => "BOOL.Bool",
                     _ => return DomainKind::of_declared_sort(sort, true, None),
                 },
                 SortNode::Variable(_) => return None,
@@ -7227,15 +8198,15 @@ mod tests {
         }
     }
 
-    /// An argument is misread exactly where its sort's name gives it a kind that identifies
-    /// texts (a Float, a machine integer) and the definition gives the sort another: a domain
-    /// value, a variable and an application of an unhooked `SortMInt{Sort8{}}` or `SortFloat`,
-    /// not a token of an unhooked `SortString` or `SortBytes`, whose payload is its one text, and
-    /// no argument of a hooked sort, of `SortInt` or of a sort whose name is no builtin's.
+    /// An argument is misread exactly where its sort's name gives it a builtin's kind and the
+    /// definition, by the sort's hook, gives the sort another: a domain value, a variable and an
+    /// application of an unhooked `SortMInt{Sort8{}}`, `SortFloat`, `SortInt`, `SortBool`,
+    /// `SortString` or `SortBytes` (kk:t405-hook-attribute D: the kind is the hook's), and no
+    /// argument of the same sort declared with its hook, nor of a sort whose name is no
+    /// builtin's. The two cases differ only in the hook.
     #[test]
     fn an_argument_is_misread_where_its_name_and_its_kind_disagree_on_its_elements() {
         let word = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("Sort8")]);
-        let float = Sort::builtin(BuiltinSort::Float);
         let arguments = |sort: &Sort, text: &str| {
             vec![
                 Term::raw_domain_value(*sort, text),
@@ -7247,7 +8218,11 @@ mod tests {
             let facts = BuiltinNamedSorts { hooked: with_hooks };
             for argument in arguments(&word, "1p8")
                 .into_iter()
-                .chain(arguments(&float, "1.0"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::Float), "1.0"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::Int), "7"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::Bool), "true"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::String), "a"))
+                .chain(arguments(&Sort::builtin(BuiltinSort::Bytes), "a"))
             {
                 assert_eq!(
                     misread_by_name(&argument, &facts),
@@ -7255,18 +8230,39 @@ mod tests {
                     "{argument:?}, hooked: {with_hooks}"
                 );
             }
-            for argument in arguments(&Sort::builtin(BuiltinSort::String), "a")
-                .into_iter()
-                .chain(arguments(&Sort::builtin(BuiltinSort::Bytes), "a"))
-                .chain(arguments(&Sort::builtin(BuiltinSort::Int), "1"))
-                .chain(arguments(&Sort::simple("SortWord"), "1p8"))
-            {
+            for argument in arguments(&Sort::simple("SortWord"), "1p8") {
                 assert!(
                     !misread_by_name(&argument, &facts),
                     "{argument:?}, hooked: {with_hooks}"
                 );
             }
         }
+    }
+
+    /// The arguments each hook reads as builtin values: every argument of a hook that reads
+    /// builtin values, and of the term-level hooks only the condition of `KEQUAL.ite` and the
+    /// integer positions of the `LIST` hooks; a stored element, list or map is not read.
+    #[test]
+    fn the_term_level_hooks_read_only_their_condition_and_integer_operands() {
+        let arguments = (0..4)
+            .map(|index| Term::raw_domain_value(Sort::simple("SortX"), index.to_string()))
+            .collect::<Vec<_>>();
+        let positions = |hook: &str| {
+            builtin_value_operands(hook, &arguments)
+                .map(|argument| arguments.iter().position(|a| a == argument).unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(positions("INT.add"), [0, 1, 2, 3]);
+        assert_eq!(positions("KEQUAL.ite"), [0]);
+        assert_eq!(positions("LIST.make"), [0]);
+        assert_eq!(positions("LIST.get"), [1]);
+        assert_eq!(positions("LIST.update"), [1]);
+        assert_eq!(positions("LIST.updateAll"), [1]);
+        assert_eq!(positions("LIST.range"), [1, 2]);
+        assert!(positions("LIST.element").is_empty());
+        assert!(positions("KEQUAL.eq").is_empty());
+        assert!(positions("MAP.update").is_empty());
+        assert!(positions("STRING.token2string").is_empty());
     }
 
     /// The machine-integer path of the `INT` comparisons and of the binary hooks that have one

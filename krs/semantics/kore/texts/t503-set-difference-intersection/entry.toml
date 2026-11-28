@@ -1,0 +1,70 @@
+id = "t503-set-difference-intersection"
+kind = "text"
+family = "collections"
+subject = "-Set (SET.difference, the relative complement) and intersectSet (SET.intersection), both total: what K's text states of their values, here at two sets that share an item, at the empty set and at a set and itself."
+rests_on = ["kk:t405-hook-attribute", "kk:t34-collection-values", "kk:t32-keq-ite"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:769 (K 7.1.337)", quote = '''syntax Set ::= Set "-Set" Set           [function, total, hook(SET.difference), symbol(Set:difference)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["SET.difference", "SET.intersection"]
+statement = "S1 -Set S2 is the set of the items of S1 that are not items of S2, and intersectSet(S1, S2) the set of the items of both: (SetItem(1) SetItem(2)) -Set (SetItem(2) SetItem(3)) = SetItem(1) and intersectSet(SetItem(1) SetItem(2), SetItem(2) SetItem(3)) = SetItem(2). S -Set .Set = S, .Set -Set S = .Set, S -Set S = .Set, intersectSet(S, .Set) = .Set and intersectSet(S, S) = S for every set S. Each has a value at every two sets."
+points = [
+  { at = "(SetItem(1) SetItem(2)) -Set (SetItem(2) SetItem(3))", value = "SetItem(1)" },
+  { at = "S -Set .Set, .Set -Set S, S -Set S, for any set S", value = "S, .Set, .Set" },
+  { at = "intersectSet(SetItem(1) SetItem(2), SetItem(2) SetItem(3))", value = "SetItem(2)" },
+  { at = "intersectSet(SetItem(1), SetItem(2))", value = ".Set" },
+  { at = "intersectSet(S, .Set), intersectSet(S, S), for any set S", value = ".Set, S" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What the module says of the symbols. The section Set intersection: "You can compute the intersection of two sets ... The intersection consists of all the elements present in both sets." (752-756); the section Set complement: "You can compute the relative complement of two sets ... This is the set of elements in the first set that are not present in the second set." (762-766). The declarations carry the hooks SET.intersection and SET.difference and are function and total (759, 769): exactly one value at every two sets (user_manual.md:546-551). The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A). The time clauses speak of time. A set is a finite set of items (kk:t34-collection-values (2); 705), and the same item is the same element, however written, since an operation receives the elements its arguments denote (kk:t32-keq-ite (2)).
+(2) -Set. The sentence names the value and the order of the operands: the set of the items of the first set not present in the second. (SetItem(1) SetItem(2)) -Set (SetItem(2) SetItem(3)) = SetItem(1); an item of the second set that the first does not hold, 3, takes nothing away. S -Set .Set = S, .Set having no item (726); .Set -Set S = .Set; S -Set S = .Set.
+(3) intersectSet. "all the elements present in both sets", and being a set, each once: intersectSet(SetItem(1) SetItem(2), SetItem(2) SetItem(3)) = SetItem(2), intersectSet(SetItem(1), SetItem(2)) = .Set, intersectSet(S, .Set) = .Set and intersectSet(S, S) = S. The declaration's comm says again that the order of the operands does not count, as the sentence's "both" does.
+(4) The other sentences of the text that use the symbols agree with (2) and (3) and are not their ground. The rule of |Set, S1 |Set S2 => S1 (S2 -Set S1) [concrete] (749): S2 -Set S1 holds no item of S1, so the concatenation is of two sets with no item in common and holds every item of either, the union 744-745 states. The lemmas of SET-KORE-SYMBOLIC (811-891), described as "simplifications that ... can apply to simplify expressions of sort `Set`" (813-814): those of -Set (835-844) and of intersectSet (864-873) each equate two terms that (2) and (3) give one value, for instance (S SetItem(X)) -Set S => SetItem(X) and intersectSet(S1 SetItem(X), S2 SetItem(X)) => intersectSet(S1, S2) SetItem(X), each where X is no item of S, of S1 and of S2.
+(5) Coverage. Read: domains.md 686-896 (SET whole, SET-KORE-SYMBOLIC, SET-SYMBOLIC). Among the builtin files, docs/ and the tutorial only domains.md names intersectSet or -Set (located by file name only). This entry states the operations at K's text and has no [ruling.kore].'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:752-756 (K 7.1.337)"
+quote = "### Set intersection You can compute the intersection of two sets in O(N*log(M)) time (where N is the size of the smaller set), or effectively linear. The intersection consists of all the elements present in both sets."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:759 (K 7.1.337)"
+quote = '''syntax Set ::= intersectSet(Set, Set)   [function, total, hook(SET.intersection), comm]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:762-766 (K 7.1.337)"
+quote = "### Set complement You can compute the relative complement of two sets in O(N*log(M)) time (where N is the size of the second set), or effectively linear. This is the set of elements in the first set that are not present in the second set."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:769 (K 7.1.337)"
+quote = '''syntax Set ::= Set "-Set" Set           [function, total, hook(SET.difference), symbol(Set:difference)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:705 (K 7.1.337)"
+quote = "The `Set` sort represents a mathematical set (A collection of unique items)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:726 (K 7.1.337)"
+quote = "The set with zero elements is represented by `.Set`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:748-749 (K 7.1.337)"
+quote = '''syntax Set ::= Set "|Set" Set              [left, function, total, hook(SET.union), comm]
+  rule S1:Set |Set S2:Set => S1 (S2 -Set S1) [concrete]'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."

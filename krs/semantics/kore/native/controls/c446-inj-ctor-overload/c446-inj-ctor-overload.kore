@@ -1,0 +1,19 @@
+[]
+module C446-INJ-CTOR-OVERLOAD
+  sort SortS{} []
+  sort SortT{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol Lbla{}() : SortS{} []
+  symbol Lblc{}() : SortT{} []
+  symbol Lble{}() : SortT{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, Lble{}())) []
+  // the subsort pair S < T
+  axiom{R} \exists{R} (Val:SortT{}, \equals{SortT{}, R} (Val:SortT{}, inj{SortS{}, SortT{}} (From:SortS{}))) [subsort{SortS{}, SortT{}}()]
+  // an axiom whose overload attribute names c and e; its pattern states nothing
+  axiom{R} \top{R}() [symbol-overload{}(Lblc{}(), Lble{}())]
+  // r: inj(a) => e at SortT{}
+  axiom{} \rewrites{SortT{}} (inj{SortS{}, SortT{}} (Lbla{}()), Lble{}()) []
+endmodule []

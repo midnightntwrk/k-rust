@@ -830,6 +830,11 @@ fn string_to_token(arguments: &[Term], declaration: Declaration<'_>) -> HookResu
             value,
         ))),
         Err(TextRejection::NamesNoElement(_)) => names_no_element(),
+        // A value of a hookless sort with sort arguments is outside hookless-token-literal's
+        // scope (kk:t440-hookless-token-dv [ruling.kore] (3)): no value is built there.
+        Err(TextRejection::HooklessParametricSort) => Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::NotImplemented,
+        )),
         Err(TextRejection::BeyondBound(bound)) => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::ResultTooLarge {
                 detail: format!(

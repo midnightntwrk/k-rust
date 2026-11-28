@@ -287,7 +287,10 @@ fn every_simple_data_end_exists() {
                 Ok::<_, k_rust::kompile::ConfigurationError>(b"\n".to_vec())
             })
             .expect("the streams bind");
-        let initial = assembler.finish().expect("the configuration assembles");
+        let initial = assembler
+            .finish()
+            .expect("the configuration assembles")
+            .pattern;
         let result = backend
             .execute_kore(ExecuteRequest {
                 strategy: ExecutionStrategy::All,
@@ -367,7 +370,10 @@ fn simple_s_one_name_spawn_is_not_marked_fresh_association() {
                 Ok::<_, k_rust::kompile::ConfigurationError>(b"\n".to_vec())
             })
             .expect("the streams bind");
-        let initial = assembler.finish().expect("the configuration assembles");
+        let initial = assembler
+            .finish()
+            .expect("the configuration assembles")
+            .pattern;
         let result = backend
             .execute_kore(ExecuteRequest {
                 strategy: ExecutionStrategy::All,

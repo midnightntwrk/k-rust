@@ -45,6 +45,14 @@ pub enum LiteralEncoding {
 
 impl LiteralEncoding {
     /// The encoding of a domain value of `sort`.
+    ///
+    /// It is chosen by the sort's name, since a parser or printer holds no definition, so it is
+    /// `Bytes` at a `SortBytes` declared without the hook `BYTES.Bytes` too. There it is storage
+    /// only: that sort is no byte sort (its kind is its hook's), its values are its texts, and
+    /// one byte per code point is injective on code points up to U+00FF and decoded the same
+    /// way, so the texts and their identities are kept. A text there with a code point above
+    /// U+00FF is a value of that sort but is refused here, as at the hooked sort; reading it
+    /// needs an encoding chosen by the sort's hook.
     pub fn of_domain_value(sort: &Sort) -> Self {
         match sort {
             Sort::Application { name, arguments }

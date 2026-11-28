@@ -790,7 +790,7 @@ pub(crate) fn verify_standalone(
     symbols: &BTreeMap<Name, Arc<Symbol>>,
     aliases: &BTreeMap<String, AliasDefinition>,
     sort_variables: &[Name],
-) -> Result<(), VerificationError> {
+) -> Result<Sort, VerificationError> {
     let mut ctx = VerifyContext::new(
         module,
         SentenceContext::Standalone,
@@ -799,8 +799,7 @@ pub(crate) fn verify_standalone(
         aliases,
         sort_variables.iter().cloned(),
     );
-    ctx.pattern(pattern)?;
-    Ok(())
+    ctx.pattern(pattern)
 }
 
 #[deny(clippy::wildcard_enum_match_arm)]

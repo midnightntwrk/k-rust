@@ -7,6 +7,7 @@ import {
   controlExpectedEndNative,
   createBackendNative,
   decodeKoreLabelNative,
+  endShapeViolationNative,
   entryExpectedEndsNative,
   entryRulingStatusNative,
   erratumSentencesNative,
@@ -21,6 +22,7 @@ import {
   koreDefinitionFromJsonNative,
   koreLexicalCensusNative,
   koreSentenceAttributeStringNative,
+  koreSentenceLocationNative,
   koreSentencesEqualNative,
   openRunnableDefinitionNative,
   orderConnectiveOperandsNative,
@@ -237,6 +239,20 @@ export interface KoreSentenceFilter {
   hook?: string
   /** The sentence's `label` attribute is this string. */
   label?: string
+  /**
+   * The sentence's `label` attribute is this string qualified by the name of one of the
+   * definition's modules, `<M>.<labelUnqualified>`, as kompile writes a rule's label. The part
+   * after `<M>.` must be exactly this string: `t13` selects no `M.t13-rest`, and `b` no `M.a.b`
+   * (unless `M.a` is a module's name). A label written with no module qualifier is `label`'s,
+   * not this condition's, so the two select disjoint sentences.
+   */
+  labelUnqualified?: string
+  /**
+   * A symbol declaration (no sentence of another kind) this name names: its KORE symbol name
+   * (`LblticketClaim`), its `symbol'Kywd'` attribute's string (K's `symbol` attribute, the K
+   * label kompile writes there), or the K label its KORE name decodes to (`decodeKoreLabel`).
+   */
+  name?: string
 }
 
 /** A sentence a query answers, with the module that holds it and its index there. */
@@ -249,11 +265,32 @@ export interface LocatedKoreSentence {
   /** The `label` attribute's string, where written. */
   label?: string
   /**
+   * Where the sentence was written in the K source it was compiled from, from its `Source` and
+   * `Location` attributes (`koreSentenceLocation`); absent where the `Location` attribute is
+   * absent or written otherwise than kompile writes it. Not to be confused with `span`, the lines
+   * of the KORE text.
+   */
+  location?: KoreSourceLocation
+  /**
    * The lines the sentence is written on, numbered from 1, from its first token to its last
    * (comments and blank lines around it excluded). Lines of the exact text given to
    * `KoreDefinition.parse`, not of `print()`'s output; absent for a definition read by `fromJson`.
    */
   span?: KoreSentenceSpan
+}
+
+/**
+ * A K source span, as a sentence's `Location(<startLine>,<startColumn>,<endLine>,<endColumn>)`
+ * attribute writes it (its four numbers exactly as written, lines and columns numbered from 1), with the
+ * file its `Source(<path>)` attribute names, or `null` where that attribute is absent or written
+ * otherwise.
+ */
+export interface KoreSourceLocation {
+  source: string | null
+  startLine: number
+  startColumn: number
+  endLine: number
+  endColumn: number
 }
 
 /** The first and last line, numbered from 1, a sentence is written on; a line ends after each `\n`. */
@@ -2738,6 +2775,11 @@ export interface FuzzReport {
     repaired: boolean
   }[]
   'load-records': { kind: string; detail: string }[]
+  /**
+   * The readings of decided parameters of KCore's registry the counted cases' runs took (version
+   * 18), sorted, each once; the outcome and counts hold under them. Absent when none.
+   */
+  readings?: { parameter: string; reading: string }[]
   'sort-overrides': { hole: string; sort: string; refusal: string }[]
   warnings: string[]
   /**
@@ -3032,7 +3074,7 @@ export class KoreDefinition {
 
   /** The sentences `filter` selects, in module and sentence order. */
   sentences(filter: KoreSentenceFilter = {}): LocatedKoreSentence[] {
-    refuseUnknownFields(filter, ['kind', 'module', 'attribute', 'hook', 'label'], 'filter')
+    refuseUnknownFields(filter, ['kind', 'module', 'attribute', 'hook', 'label', 'labelUnqualified', 'name'], 'filter')
     return JSON.parse(this.native.sentences(JSON.stringify(filter))) as LocatedKoreSentence[]
   }
 
@@ -3097,6 +3139,172 @@ export class KoreDefinition {
         expectedSort === undefined ? undefined : JSON.stringify(expectedSort),
       ),
     ) as KorePatternReading
+  }
+
+  /**
+   * The normal form of the end `finals` at the end's sort `sort` (SCHEMA.md 2.3, "The normal form
+   * of a conditioned end", CONDNF), under this definition's collection laws: each final in its
+   * normal form (the collection laws, then A1 to A6, N1, E1 and absorption, bottom-up), then the
+   * list stage, which splits an `\or` at `sort` into finals, drops `\bottom` at `sort`, renames
+   * each final's variables in order of first occurrence (`VarAlpha0`, ..., after adjacent
+   * `\exists` binders are ordered), merges finals that are one pattern and puts the list in one
+   * order. Two ends agree where their normal forms are equal lists. A written end must be in
+   * normal form up to the names of its variables, which `isNormalEnd` tests; its finals need not
+   * hold the renaming's names. Run `patternViolation` on each final first: the form reads no
+   * signature. Throws where a final is no pattern or `sort` no sort.
+   */
+  normalizeEnd(sort: KoreSort, finals: Kore[]): Kore[] {
+    return this.native
+      .normalizeEnd(
+        JSON.stringify(sort),
+        finals.map((pattern) => JSON.stringify(pattern)),
+      )
+      .map((json) => JSON.parse(json) as Kore)
+  }
+
+  /**
+   * Whether the written end `finals` at the end's sort `sort` is in normal form up to the names of
+   * its variables (a8, 2026-11-28): `normalizeEnd(sort, finals)` is the written finals each with
+   * its variables renamed on its own (the canonical form's alpha-normalisation, no law), the
+   * list's order not counted. An `\or` or `\bottom` final at `sort`, a final written twice, or a
+   * law left unapplied makes it false; a final written with `X` for `VarAlpha0` does not. The
+   * renaming is per final, so it does not see an end that relies on a variable shared between
+   * finals or with the start. Throws where a final is no pattern or `sort` no sort.
+   */
+  isNormalEnd(sort: KoreSort, finals: Kore[]): boolean {
+    return this.native.isNormalEnd(
+      JSON.stringify(sort),
+      finals.map((pattern) => JSON.stringify(pattern)),
+    )
+  }
+
+  /**
+   * The start of a run of this kompiled text (a `definition.kore` a kompile writes for the haskell
+   * or llvm backend), loaded at the module `module`, at the program `pgmKore`, a KORE pattern text
+   * `P` of the sort `S` of `$PGM`'s cast (kk:t439-kompiled-start). The text is read as written:
+   * where a module holds an import after another of its sentences, it throws with cause
+   * `import-order` (kk:t415-import-order, which `validity()` reports on the same text), naming the
+   * module, before anything is built; the imports are never moved first. The start is the
+   * constructor pattern the initializers' equations give at the map binding `$PGM` to
+   * `inj{S,KItem}(P)`, admitted in strict mode (never the initializer application in its place).
+   * One equation more is applied, only on the path from the root of the right side of the
+   * initializer equation that looks `$PGM` up (the `<k>` cell's) down to `P`, and only for a
+   * symbol the definition states as a projection: kompiled texts carry no `projection` attribute,
+   * so that is a function symbol with no hook, no sort parameter and one argument whose one
+   * equation is `f(X0) = V` under `\in(X0, L)`, `V` a variable of `L` (as `project:S`'s is). Such
+   * an application is replaced by what `V` matches in its argument, so `<k>` holds
+   * `kseq(inj{S,KItem}(P), dotk)`; an application of the same form inside `P` or in a cell
+   * written without `$PGM` stays as written, and one on that path whose argument is no instance
+   * of `L` throws with cause `unreduced`, naming the symbol. `<generatedCounter>` holds the
+   * content the text's `initGeneratedCounterCell` equation states. `start` is its KORE text as
+   * `printKore` prints it
+   * at its default width; `readings` are the registry readings the start takes, each named exactly
+   * as the registry names it (`{ parameter: 'start-counter', reading: 'initializer-value' }`).
+   * Throws a `KompiledStartError` naming the cause where no start is built.
+   */
+  kompiledStart(module: string, pgmKore: string): KompiledStart {
+    const answer = JSON.parse(this.native.kompiledStart(module, pgmKore)) as
+      | KompiledStart
+      | { error: KompiledStartRefusal }
+    if ('error' in answer) {
+      throw new KompiledStartError(answer.error)
+    }
+    return answer
+  }
+}
+
+/**
+ * How a final of an end fails the shape of SCHEMA.md 2.3 ("The shape (checked)",
+ * `endShapeViolation`). `index` is the final's position in the end, from 0. `kind` is one of
+ * `bottom` (`\bottom` at the end's sort), `disjunction` (an `\or` at the end's sort),
+ * `notTermOrConjunction`, `conjunctionSort` (an `\and` at another sort, given as `found`),
+ * `noState`, `severalStates` (term operands at `first` and `operand`), `notCondition` (an
+ * operand neither a term nor a condition) and `conditionSort` (a condition at another sort).
+ * `operand` is the operand's position in the final's `\and`, from 0, where the kind names one.
+ */
+export interface KoreEndShapeViolation {
+  index: number
+  kind:
+    | 'bottom'
+    | 'disjunction'
+    | 'notTermOrConjunction'
+    | 'conjunctionSort'
+    | 'noState'
+    | 'severalStates'
+    | 'notCondition'
+    | 'conditionSort'
+  operand: number | null
+  first: number | null
+  found: KoreSort | null
+  message: string
+}
+
+/**
+ * The first final of the end `finals` at the end's sort `sort` that fails the shape of a final,
+ * or `null` where every final has it: a term, or `\and{sort}` of exactly one term (the state) and
+ * conditions, each a predicate at `sort` or `\not{sort}` of a term or of `\exists{sort}` binders
+ * over a term, classified by kind, never by position. Only the sorts a connective or predicate writes are compared; whether the end is
+ * well-sorted throughout is `KoreDefinition.patternViolation`'s question. Nothing is repaired.
+ * Throws where a final is no pattern or `sort` no sort.
+ */
+export function endShapeViolation(sort: KoreSort, finals: Kore[]): KoreEndShapeViolation | null {
+  const json = endShapeViolationNative(
+    JSON.stringify(sort),
+    finals.map((pattern) => JSON.stringify(pattern)),
+  )
+  return json == null ? null : (JSON.parse(json) as KoreEndShapeViolation)
+}
+
+/** A start of a run of a kompiled text at a program (`KoreDefinition.kompiledStart`). */
+export interface KompiledStart {
+  /** The start pattern's KORE text, as `printKore` prints it at its default width. */
+  start: string
+  /** The registry readings the start takes, in the order of their positions. */
+  readings: KompiledStartReading[]
+}
+
+/** A registry reading a start takes: the parameter's and the reading's registry names, as written. */
+export interface KompiledStartReading {
+  parameter: string
+  reading: string
+}
+
+/**
+ * Why `KoreDefinition.kompiledStart` built no start, by `cause`: the program text is no pattern
+ * (`program-text`); a module of the text imports `import` after another of its sentences
+ * (`import-order`, `entry` the registry entry `kk:t415-import-order`); the definition does not
+ * load at the module (`definition`); the program is no pattern of its signature (`program`) or is
+ * of sort `K` (`program-sort`); an initializer looks up variables the program alone does not bind
+ * (`missing`, each name with its `$`); a projection the `$PGM` initializer's equation applies
+ * above the program stays applied at an argument outside its equation's form (`unreduced`); or
+ * the constructor start cannot be built from the initializers, one cause per refusal.
+ */
+export type KompiledStartRefusal = { message: string } & (
+  | { cause: 'program-text' | 'definition' | 'program' }
+  | { cause: 'import-order'; entry: string; module: string; import: string }
+  | { cause: 'program-sort'; sort: string }
+  | { cause: 'missing'; names: string[] }
+  | { cause: 'unreduced'; symbol: string }
+  | { cause: 'no-top-cell-initializer' | 'not-an-initializer-application' }
+  | { cause: 'other-top-cell-initializer'; named: string; applied: string }
+  | { cause: 'initializer-equations'; symbol: string; equations: number }
+  | {
+      cause:
+        | 'initializer-condition'
+        | 'recursive-initializer'
+        | 'map-passed-whole'
+        | 'lookup-key'
+        | 'map-under-connective'
+        | 'sort-parameters'
+      symbol: string
+    }
+)
+
+/** The error `KoreDefinition.kompiledStart` throws: `refusal` names the cause; branch on `refusal.cause`. */
+export class KompiledStartError extends Error {
+  constructor(readonly refusal: KompiledStartRefusal) {
+    super(refusal.message)
+    this.name = 'KompiledStartError'
   }
 }
 
@@ -3270,6 +3478,16 @@ export function controlExpectedEnd(controlDir: string, readings: readonly string
  */
 export function koreSentenceAttributeString(sentence: KoreSentence, key: string): string | null {
   return koreSentenceAttributeStringNative(JSON.stringify(sentence), key) ?? null
+}
+
+/**
+ * Where a sentence was written in the K source it was compiled from, from its `Source` and
+ * `Location` attributes as kompile writes them (`KoreSourceLocation`); `null` where the
+ * `Location` attribute is absent or written otherwise.
+ */
+export function koreSentenceLocation(sentence: KoreSentence): KoreSourceLocation | null {
+  const json = koreSentenceLocationNative(JSON.stringify(sentence))
+  return json == null ? null : (JSON.parse(json) as KoreSourceLocation)
 }
 
 /** How `printKoreSentence` prints a sentence. */

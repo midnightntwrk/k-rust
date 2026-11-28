@@ -528,9 +528,11 @@ pub(crate) enum Open {
     Variable,
     And,
     /// A function application. Equal applications need not have equal arguments: a declared
-    /// `injective{}()` states only that each application has exactly one value (the decided
-    /// unique-output reading of `injective-attribute-meaning`, kk:t493), so it never makes two
-    /// applications comparable by their arguments.
+    /// `injective{}()` is read as no injectivity: at a function without `anywhere{}()` the row
+    /// `injective-attribute-meaning` (kk:t493) does not reach it and krust reads nothing from it,
+    /// and beside `anywhere{}()` the row's decided unique-output states only that each
+    /// application has exactly one value, so it never makes two applications comparable by their
+    /// arguments.
     Function {
         refutable_arguments: bool,
     },
@@ -899,7 +901,10 @@ impl Apart {
     }
 
     /// Two domain values (`RootComparison::DomainValues`) with different values, or with sorts
-    /// that no instance of their sort variables makes one.
+    /// that no instance of their sort variables makes one. A pair of hookless literals
+    /// ([`Term::holds_hookless_literal`]) of one sort and different texts is not apart by this
+    /// alone: that two such values share no element is sentence (a) of
+    /// kk:t440-hookless-token-dv, a reading ([`Self::hookless_pair`], [`Self::of_hookless_literals`]).
     #[must_use]
     pub(crate) fn of_domain_values(left: Fixed<'_>, right: Fixed<'_>) -> Option<Self> {
         match (left.term.kind(), right.term.kind()) {
@@ -912,11 +917,32 @@ impl Apart {
                     sort: right_sort,
                     value: right_value,
                 },
-            ) => (left_value != right_value
-                || sort_relation(left_sort, right_sort) == SortRelation::Distinct)
-                .then_some(Self(())),
+            ) => (sort_relation(left_sort, right_sort) == SortRelation::Distinct
+                || (left_value != right_value
+                    && !left.term.holds_hookless_literal()
+                    && !right.term.holds_hookless_literal()))
+            .then_some(Self(())),
             _ => None,
         }
+    }
+
+    /// Whether two domain values (`RootComparison::DomainValues`) that [`Self::of_domain_values`]
+    /// leaves undecided are hookless literals of different texts: apart under the readings of
+    /// kk:t440-hookless-token-dv that state its sentence (a), and not otherwise.
+    #[must_use]
+    pub(crate) fn hookless_pair(left: Fixed<'_>, right: Fixed<'_>) -> bool {
+        matches!((left.term.kind(), right.term.kind()),
+            (TermKind::DomainValue { value: left_value, .. },
+             TermKind::DomainValue { value: right_value, .. })
+            if left_value != right_value
+                && (left.term.holds_hookless_literal() || right.term.holds_hookless_literal()))
+    }
+
+    /// Two hookless literals of different texts, where the work took the reading
+    /// `distinct-elements` of kk:t440-hookless-token-dv, whose sentence (a) states that they share
+    /// no element (`crate::hookless::decides`).
+    pub(crate) fn of_hookless_literals(_read: crate::hookless::Read) -> Self {
+        Self(())
     }
 
     /// Two injections the sort graph separates (`InjectionComparison::Distinct`).

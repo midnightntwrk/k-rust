@@ -43,6 +43,7 @@ fn a_minimal_manifest_takes_every_default() {
             max_depth: 100_000,
             work_factor: 5,
             baseline_max_work: None,
+            baseline_max_polls: None,
             smt_resource_limit: kink_native::SMT_RESOURCE_LIMIT,
         }
     );
@@ -92,6 +93,7 @@ time_ms = 250
 max_depth = 7
 work_factor = 3
 baseline_max_work = 20000
+baseline_max_polls = 3000000
 smt_resource_limit = 50000
 
 [[program]]
@@ -117,6 +119,7 @@ text = "1 + 2"
             max_depth: 7,
             work_factor: 3,
             baseline_max_work: Some(20_000),
+            baseline_max_polls: Some(3_000_000),
             smt_resource_limit: std::num::NonZeroU32::new(50_000).unwrap(),
         }
     );
@@ -483,6 +486,21 @@ fn required_keys_types_and_bounds_are_checked() {
         &format!("{SPEC}[budget]\nbaseline_max_work = 0\n"),
         "budget.baseline_max_work",
         "must be positive",
+    );
+    assert_error(
+        &format!("{SPEC}[budget]\nbaseline_max_polls = 0\n"),
+        "budget.baseline_max_polls",
+        "must be positive",
+    );
+    assert_error(
+        &format!("{SPEC}[budget]\nbaseline_max_polls = 1.5\n"),
+        "budget.baseline_max_polls",
+        "expected an integer",
+    );
+    assert_error(
+        &format!("{SPEC}[budget]\nbaseline_max_polls = \"100\"\n"),
+        "budget.baseline_max_polls",
+        "expected an integer",
     );
     assert_error(
         &format!("{SPEC}[budget]\nsmt_resource_limit = 0\n"),

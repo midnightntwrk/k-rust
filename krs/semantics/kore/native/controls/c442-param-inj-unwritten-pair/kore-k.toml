@@ -1,0 +1,24 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c442-param-inj-unwritten-pair.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c440-param-inj-step's text without its subsort sentence. The injection inj{SortS{},
+#   SortT{}} is applied in r = inj(a) => inj(b) and in the start inj(a), but the text writes no
+#   subsort pair S < T: no sentence gives inj{SortS{}, SortT{}}(x) one element, and the conventions of
+#   kk:t399-inj-coherence-convention hold along the written subsort relation only ([ruling] (3)),
+#   which has no pair here.
+#   The end. The start's term is r's left side, so r applies there, and the successor must denote one
+#   element (kk:t02-step-successors, the result restriction): whether inj(b) has one rests on a fact the
+#   text does not write. kore.k section 16 reads an injection's facts at written pairs only, so the
+#   run keeps the injection's ticket (oneValueAt). The end is unsupported("KK-WAVE0-S2-INJ"), the
+#   interim answer, not a ruled end.
+
+[inputs]
+DEF = { "$file" = "c442-param-inj-unwritten-pair.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C442-PARAM-INJ-UNWRITTEN-PAIR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-INJ\\\"\",\"String\"))" } }]
