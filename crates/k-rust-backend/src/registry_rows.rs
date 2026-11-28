@@ -1176,7 +1176,8 @@ pub fn refusal_text(hook: &str, reason: &UnsupportedHookReason) -> String {
 }
 
 /// The problems of a conformance run's `readings.tsv` (`scripts/conformance-ratchet.sh`):
-/// `<log>\t<parameter>\t<reading>` lines, one per distinct pair a krust run warned it took.
+/// `<report>\t<parameter>\t<reading>` lines, one per distinct pair a krust process's readings
+/// report (`--report-readings`) lists.
 /// Each line must have three fields, its parameter must be a registry row ([`PARAMETERS`]; a
 /// pending row is none, since it has no readings yet) and its reading one that row records
 /// ([`Parameter::records`]): one of its entry's readings, or `rest` on a departure row. Empty
