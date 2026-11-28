@@ -902,7 +902,7 @@ ticket = "KK-WAVE0-S2-FLOAT-FORM"
 family = "KK-WAVE0-S2"
 construct = "FLOAT point"
 function = "ticketFloatForm"
-prose = "A Float literal where kk:t90-float-literal-forms's readings part (productions, prose-form): a mantissa with no decimal point (1e3, digits alone), which the productions read and the prose's form does not; a sign before a mantissa with no integer part (+.5), which the prose's form reads and the productions do not; and a pNxM suffix with a field of 0 (p0x11), which the productions admit and the prose's positive N and M do not. No registry row decides t90."
+prose = "A Float literal whose pNxM suffix has a field of 0 (p0x11), which the productions admit and the prose's positive N and M do not: kk:t90-float-literal-forms's point literal-forms, decided by policy (registry parameter float-literal-forms, either-form-value), which picks prose-form there, no value. kore.k carries no \\dv that denotes nothing (litWhy, dvValue and the match would each need one), so the ticket stands at a field of 0 alone. Re-scoped by FLOAT4: the policy's other two strings are read (a mantissa with no decimal point by productions, rule t90-literal-forms-productions, c502; a sign before a mantissa with no integer part by prose-form, rule t90-literal-forms-prose-form, c503)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FLOAT-ROUND"
@@ -916,14 +916,7 @@ ticket = "KK-WAVE0-S2-FLOAT-RANGE"
 family = "KK-WAVE0-S2"
 construct = "FLOAT literal"
 function = "ticketFloatRange"
-prose = "A Float literal whose rational value is above its format's largest value or below its least positive value, kk:t90-float-literal-forms (3)'s point (what a magnitude past the range rounds to), where the implementations part (a finite value outside the format, an infinity or a zero, no value; KCore's PROBE3). It is to cite that point's depart row (rest) once the catalogue names it on t90 (an out-of-range-literal point). kore.k tests it in K before any host call (fClass), and its writer never spells a datum so (fEdge). Control c324-floatslice-literal-range."
-
-[[ticket]]
-ticket = "KK-WAVE0-S2-FLOAT-INEXACT"
-family = "KK-WAVE0-S2"
-construct = "FLOAT point"
-function = "ticketFloatInexact"
-prose = "Int2Float at a nonzero integer that is no datum of the format (2^24 + 1 in binary32, or past the range), kk:t142-float-inexact-rounding's point (down, up, rest; no registry row): no sentence names a direction of rounding. kore.k tests it in K before any host call (fClassQ). Control c327-floatslice-t142-int2float-inexact."
+prose = "A Float literal whose rational value is above its format's largest value, kk:t90-float-literal-forms's point out-of-range-literal, decided rest as a departure (registry parameter float-literal-above-range): in each interpretation the literal names some datum of its format, which kore.k does not carry, and the implementations part (a finite value outside the format, an infinity, no value; KCore's PROBE3). kore.k tests it in K before any host call (fClass). Re-scoped by FLOAT4: below half the least datum the text states 0 (t90 (2); the row's reason), the zero of the literal's written sign (fcZero, c504). Control c324-floatslice-literal-range."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FLOAT-FIELD"
@@ -967,15 +960,6 @@ construct = "FLOAT value"
 function = "ticketFloatUnnamed"
 prose = "A Float datum that no sentence names, which kore.k does not carry: Int2Float at 0, whose zero is kk:t143-float-special-operands's question of a zero result's sign (kk:t142-float-inexact-rounding, \"What is stated\"); and what t143-abs-zero-rest-taken (kk:t143-float-special-operands/abs-zero#rest) and t442-some-value-taken answer."
 
-# A work ticket (a8's ruling on kk:t525-float-bounds-no-positive-datum, 2026-11-28): written before it
-# is built. No run answers its name: the defect it names is latent behind KK-WAVE0-S2-FLOAT-FORMAT.
-
-[[ticket]]
-ticket = "KK-FLOAT-WRITE-UNNAMED-ZERO"
-family = "KK-WAVE0-S2"
-construct = "a Float application whose value the text names and whose datum it does not"
-function = "floatDv (floatDvBy, fZeroDv; encodeH of hFloat, from hookValue FLOAT.maxValue via fMaxAt)"
-prose = "NOT BUILT; no run answers this name. At maxValueFloat(1, 1) the text states a value and names no datum: the largest finite value of p1x1 is 0, both zeros meet it, and maxValueFloat is a function, so it is exactly one datum, a zero, none named (kk:t525-float-bounds-no-positive-datum (5); ../SCHEMA.md 2.2, \"A value the text leaves open\", one value none named, no point open). The end there holds the unnamed application maxValueFloat(1, 1) where nothing inspects it, and is conditioned where something does (its sign), as at kk:t14-total-no-equation's silent point (../SCHEMA.md 2.3, \"A value the text names none of\"); it is never the positive zero. kore.k's Float writer splits on the sign: floatDv (kore.k, \"FLOATSLICE: FLOAT values and hooks\") gives a zero whose sign bit is clear as the datum fZeroDv, +0, and a negative zero ticketFloatNegZero, so a host value hFloat(maxValueFloat(1, 1)) that is the positive zero would be written as +0, a datum the text does not name. The split is a property of the writer, not of the text. The fix: where the text names a value and not the datum, the writer leaves the unnamed application, not +0. Unlike KK-WAVE0-S2-FLOAT-UNNAMED (Int2Float at 0, where which zero is kk:t143-float-special-operands's question and kore.k answers that ticket before any host call), here the writer would write a datum. Latent: fField(1, 1) gives fldTk(ticketFloatFormat()) (fFmtTk computes binary32 and binary64 alone), so fMaxAt answers KK-WAVE0-S2-FLOAT-FORMAT before any host call, and no Float of p1x1 reaches floatDv. Fixed before the slice that lets the host compute maxValueFloat at p1x1. Ticket only: kore.k is not changed here."
 
 [[ticket]]
 ticket = "KK-OVL-UNCOVERED"
