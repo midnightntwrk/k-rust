@@ -32,14 +32,14 @@ def rewrite? (p : P) : Option Rewrite :=
 theorem rewrite?_pat {p : P} {r : Rewrite} (h : rewrite? p = some r) : r.pat = p :=
   beq_iff_eq.mp (Option.filter_eq_some_iff.mp h).2
 
-private def falseEquality (k : Kore.Definition) (p : P) : Bool := Id.run do
+def falseEquality (k : Kore.Definition) (p : P) : Bool := Id.run do
   let some (.application (.application (.application (.symbol .ceil) (.symbol (.sort b)))
     (.symbol (.sort s))) _, _) := notParts p | return false
   let B := sym (.sort b)
   return RhsEntail.declared k b && RhsEntail.declared k s && RhsEntail.hookedBool k b &&
     p == sEquals B (sym (.sort s)) (sym (.dv "false") ⬝ B) (sym (.dv "true") ⬝ B)
 
-private theorem falseEquality_empty {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+theorem falseEquality_empty {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) {p : P} (h : falseEquality k p = true)
     (e : Valuation M) (v : M) : ¬ p.interpret I e v := by
   unfold falseEquality at h

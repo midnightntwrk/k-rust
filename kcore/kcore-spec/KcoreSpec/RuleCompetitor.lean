@@ -40,12 +40,12 @@ private def guardSort? (g : P) : Option String := do
 private def binderSort (x : EVar) (g : P) :=
   (guardSort? g).filter (fun s => g == (x ∈∈ inhOf (named s)))
 
-private def isBot (p : P) : Bool :=
+def isBot (p : P) : Bool :=
   (notParts p).any fun (a,i) => match i with
     | .application (.symbol .inh) (.symbol (.sort s)) => a == sTop (named s)
     | _ => false
 
-private theorem isBot_sound {M : Type} {I : Interpretation KoreAML.Sym M} (hd : DefOK I)
+theorem isBot_sound {M : Type} {I : Interpretation KoreAML.Sym M} (hd : DefOK I)
     {p : P} (h : isBot p = true) (e : Valuation M) (u : M) : ¬ p.interpret I e u := by
   simp only [isBot, Option.any_eq_true] at h
   obtain ⟨⟨a,i⟩,hp,h⟩ := h
@@ -56,7 +56,7 @@ private theorem isBot_sound {M : Type} {I : Interpretation KoreAML.Sym M} (hd : 
   exact fun ⟨hn,hi⟩ => hn hi
 
 /-- Contradiction under a disjunction, a conjunction, or a sorted existential binder. -/
-private def empty : Nat → Kore.Definition → Facts → P → Bool
+def empty : Nat → Kore.Definition → Facts → P → Bool
   | 0, _, _, _ => false
   | n+1, k, gs, p =>
     vacuous k gs p || isBot p ||
@@ -67,7 +67,7 @@ private def empty : Nat → Kore.Definition → Facts → P → Bool
         (binderSort x g).any fun s => empty n k (RulePredicate.under gs x s) q
       | _ => !sortedNot p && (conjParts p).any fun (a,b) => empty n k gs a || empty n k gs b
 
-private theorem empty_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+theorem empty_sound {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
     {k : Kore.Definition} (hI : I ⊧ᴵP Spec.specFull k) :
     ∀ n {gs p}, empty n k gs p = true → ∀ ⦃e : Valuation M⦄, RuleInclusion.Holds I e gs →
       ∀ u, ¬ p.interpret I e u

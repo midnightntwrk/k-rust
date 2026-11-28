@@ -1254,6 +1254,7 @@ fn a_view_judged_by_acceptance_compares_accept_and_reject() {
         silence: None,
         definition: &Acceptance::Rejected,
         refused_everywhere: true,
+        refusal_undecided: false,
         refusal: None,
     };
     let rows = answered_rows(
@@ -1332,6 +1333,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         silence: None,
         definition: &Acceptance::Rejected,
         refused_everywhere: true,
+        refusal_undecided: false,
         refusal: None,
     };
     let mock = Mock::judging(Vec::new());
@@ -1485,6 +1487,7 @@ fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_ste
         silence: None,
         definition: &accepted,
         refused_everywhere: false,
+        refusal_undecided: false,
         refusal: None,
     };
     let rejected = Stated {
@@ -2002,6 +2005,131 @@ fn an_end_view_that_compares_no_cell_is_not_compared() {
     );
     let horizon = stated(StatedEnd::Horizon, false, true);
     assert_eq!(judged(&mixed, &horizon)["verdict"], "different");
+}
+
+/// Where the class of an end of the definition's run is not decided, an end view decides only
+/// what holds under every class it may have: refused at every end, the view asks whether the
+/// answer rejects; otherwise it compares the answer with the ends. A rejection is then among the
+/// definition's outcomes (`not-compared`, for the acceptance view's reason, never a word
+/// difference), and an agreement of cells with an end that may be a refusal is none, while a
+/// difference of cells, or a run that did not end, differs under both. Where some end is decided
+/// to be no refusal, the cells' agreement stands. An implementation silent at an incomplete end
+/// gives no value whatever the definition's side: `incomplete` on every view.
+#[test]
+fn an_end_view_beside_an_undecided_class_decides_what_every_class_gives() {
+    let implementation = second(&format!(
+        "{END}, {{ name = \"accepts\", kind = \"accepts\" }}"
+    ));
+    let ends = BTreeSet::new();
+    let words = BTreeSet::from(["final"]);
+    let undecided = Acceptance::NotCompared(NotCompared::Undecided("why".to_owned()));
+    let equal = Judged::Equal {
+        omitted: Vec::new(),
+        compared_cells: 4,
+    };
+    let different = Judged::Different {
+        difference: json!({"format": "krs-difference/3", "cell": "acc"}),
+        omitted: Vec::new(),
+        distance: Distance {
+            differing_cells: 1,
+            compared_cells: 4,
+        },
+    };
+    let rows =
+        |end: Judged, stated: &Stated, refusal_undecided: bool, silence: Option<&Silence>| {
+            let mock = Mock {
+                end,
+                ..Mock::judging(Vec::new())
+            };
+            answered_rows(
+                &mock,
+                &implementation,
+                stated,
+                Some((&ends, &words)),
+                &[],
+                None,
+                Some(&AcceptanceSide {
+                    definition: &undecided,
+                    refused_everywhere: false,
+                    refusal_undecided,
+                    refusal: None,
+                    silence,
+                }),
+            )
+            .unwrap()
+        };
+    let verdicts = |rows: &[Value]| {
+        rows.iter()
+            .map(|row| json!([row["verdict"], row["reason"]]))
+            .collect::<Vec<_>>()
+    };
+    let not_compared = json!(["not-compared", "undecided"]);
+    let ended = stated(StatedEnd::Ended(EndWord::Final), true, false);
+    let rejected = stated(
+        StatedEnd::Rejected {
+            message: None,
+            refused: None,
+        },
+        false,
+        false,
+    );
+    let horizon = stated(StatedEnd::Horizon, false, true);
+    for refusal_undecided in [true, false] {
+        // A rejection never differs by its word from an end whose class is undecided.
+        assert_eq!(
+            verdicts(&rows(equal.clone(), &rejected, refusal_undecided, None)),
+            [not_compared.clone(), not_compared.clone()]
+        );
+        // A difference of cells, or no end, differs whatever the class.
+        assert_eq!(
+            verdicts(&rows(different.clone(), &ended, refusal_undecided, None)),
+            [json!(["different", null]), not_compared.clone()]
+        );
+        assert_eq!(
+            verdicts(&rows(equal.clone(), &horizon, refusal_undecided, None))[0],
+            json!(["different", null])
+        );
+    }
+    // An agreement of cells stands only where some end is decided to be no refusal.
+    assert_eq!(
+        verdicts(&rows(equal.clone(), &ended, true, None)),
+        [not_compared.clone(), not_compared.clone()]
+    );
+    assert_eq!(
+        verdicts(&rows(equal.clone(), &ended, false, None)),
+        [json!(["equal", null]), not_compared]
+    );
+    // A silent implementation is a gap on every view, whatever the definition's side.
+    let silence = Silence {
+        definition: None,
+        implementation: Some(json!("\"KK-9\"")),
+        undecided: Some("why".to_owned()),
+    };
+    assert_eq!(
+        verdicts(&rows(equal, &rejected, true, Some(&silence))),
+        [
+            json!([INCOMPLETE_VERDICT, null]),
+            json!([INCOMPLETE_VERDICT, null])
+        ]
+    );
+
+    // Which summaries leave it undecided whether the definition refuses at every end.
+    let summary = |declared: &str| json!({"declared": declared});
+    assert!(refused_everywhere_undecided(&[
+        summary("refused"),
+        summary("undecided")
+    ]));
+    assert!(refused_everywhere_undecided(&[summary("overlap")]));
+    assert!(!refused_everywhere_undecided(&[
+        summary("finished"),
+        summary("undecided")
+    ]));
+    assert!(!refused_everywhere_undecided(&[
+        summary("none"),
+        summary("undecided")
+    ]));
+    assert!(!refused_everywhere_undecided(&[summary("refused")]));
+    assert!(!refused_everywhere_undecided(&[]));
 }
 
 /// Every entry says how far apart the two sides are (README "Verdicts", `distance`), and the
@@ -3144,6 +3272,7 @@ fn a_gap_the_definition_leaves_names_the_answer_s_picks() {
     let definition_silent = Silence {
         definition: Some(json!("\"KK-7\"")),
         implementation: None,
+        undecided: None,
     };
     let gap = definition_silent.row(view, "krust-direct");
     let mut rows = vec![gap.clone()];
@@ -3175,10 +3304,12 @@ fn a_gap_the_definition_leaves_names_the_answer_s_picks() {
         Silence {
             definition: None,
             implementation: Some(json!("\"KK-9\"")),
+            undecided: None,
         },
         Silence {
             definition: Some(json!("\"KK-7\"")),
             implementation: Some(json!("\"KK-9\"")),
+            undecided: None,
         },
     ] {
         let row = silence.row(view, "krust-direct");

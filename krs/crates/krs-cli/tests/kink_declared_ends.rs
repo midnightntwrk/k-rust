@@ -644,7 +644,9 @@ fn assert_acceptance(package: &Package) {
     };
     let accepts = |definition: &str, implementation: &str| {
         serde_json::json!({"format": "kink-accepts/1", "definition": definition,
-                           "implementation": implementation})
+                           "implementation": implementation,
+                           "readings": {"definition": ["kk:t439-kompiled-start#initializer-value"],
+                                        "implementation": []}})
     };
 
     // The end view of a program the definition refuses at every end: no longer a pass.
@@ -715,7 +717,12 @@ fn assert_acceptance(package: &Package) {
     assert_eq!(crash["failure"]["decided"], true, "{crash:#}");
     assert_eq!(
         crash["views"][0]["difference"],
-        accepts("rejects", "crashed"),
+        {
+            // A crash gave no answer, so its difference lists no readings.
+            let mut crashed = accepts("rejects", "crashed");
+            crashed.as_object_mut().unwrap().remove("readings");
+            crashed
+        },
         "{crash:#}"
     );
 

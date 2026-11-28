@@ -12,7 +12,7 @@
   - Non-vacuity: `HookParams.totals` meets `silentTotal` in every semantics (`silentTotal_totals`,
     kernel); `HookParams.none` does not (`none_not_silentTotal`).
   - Both directions at one point per key, in the semantics of `f2-examples/strbytes.kompile.kore`:
-    `substrString("abc", 2, 1)`, `Int2Bytes(-1, 0, BE)`, `countAllOccurrences("a", "")`,
+    `Int2Bytes(-1, 0, BE)`, `countAllOccurrences("a", "")`,
     `replaceAll("a", "", "b")`, `isInfinite` at `0.0p1x1`, and `absFloat` at zero and `floorFloat`,
     `ceilFloat`, `truncFloat` at `NaNp1x1`: under `HookParams.none` Γ states the application ⊥ (the
     text's `functional` sentence fails there), under `HookParams.totals` it states a value
@@ -24,7 +24,7 @@
     semantics: `HookParams.lib` meets every condition (`lib_admitted`); each of `isInfiniteEq`,
     `rfindCharEq`, `findCharEq`, `sqrtFloatEq` fails at one point under an interpretation that gives
     values the sentence does not hold with (`HookParams.totals` at `0.0p1x1`; `rc5`, `rfindChar` 5,
-    at `("ab", "a", 5)`; `fc5`, `findChar` 5 and `findString` 7, at `("abc", "a", 7)`; `root3`,
+    at `("ab", "a", -1)`; `fc5`, `findChar` 5 and `findString` 7, at `("abc", "a", -1)`; `root3`,
     `rootFloat` 3.0, at binary64 4.0, where `hook` gives `sqrtFloat` 2.0; `HookParams.totals`,
     `replaceAll` `""` and `countAllOccurrences` 0, at `("a", "", "b")`, where `replace("a", "", "b", 0)`
     is `"a"`: `totals_not_replaceAllEq`); `=/=Float` has `hook`'s value at every two Floats where
@@ -94,12 +94,12 @@ def z11 : GroundTerm := .dv Srt.float (.float 1 1 0)
 def n11 : GroundTerm := .dv Srt.float (.float 1 1 4)
 
 /-- **`HookParams.none` is not an interpretation the text admits**, in any semantics:
-`substrString("abc", 2, 1)` is a silent point and has no value under it. -/
+`isInfinite(0.0p1x1)` is a silent point and has no value under it. -/
 theorem none_not_silentTotal (c : Semantics) : ¬ (c.withHooks HookParams.none).silentTotal := by
   intro h
-  have := h (sig stringSubstr) (by decide +kernel) (by decide +kernel) [s "abc", int 2, int 1]
+  have := h (sig floatIsInfinite) (by decide +kernel) (by decide +kernel) [z11]
     rfl (by decide +kernel) (by decide +kernel)
-  have hf : (c.withHooks HookParams.none).fallback (sig stringSubstr).name [s "abc", int 2, int 1] = none := by
+  have hf : (c.withHooks HookParams.none).fallback (sig floatIsInfinite).name [z11] = none := by
     unfold Semantics.fallback; split <;> rfl
   rw [hf] at this; cases this
 
@@ -119,8 +119,7 @@ structure Pt where
   v : GroundTerm
 
 def pts : List Pt :=
-  [⟨stringSubstr, [s "abc", int 2, int 1], s ""⟩,
-   ⟨int2Bytes, [int (-1), int 0, be], b ""⟩,
+  [⟨int2Bytes, [int (-1), int 0, be], b ""⟩,
    ⟨floatIsInfinite, [z11], bool false⟩,
    ⟨floatAbs, [z11], z11⟩, ⟨floatFloor, [n11], n11⟩,
    ⟨floatCeil, [n11], n11⟩, ⟨floatTrunc, [n11], n11⟩,
@@ -239,7 +238,7 @@ def rc5 : HookParams := ⟨fun f _ => if f == stringRfindChar then some (int 5) 
 
 theorem rc5_not_rfindCharEq : ¬ (c.withHooks rc5).rfindCharEq := by
   intro h
-  have := h (s "ab") (s "a") (int 5) (by rw [Semantics.sortsOf_withHooks _ _ noRaw]; decide +kernel)
+  have := h (s "ab") (s "a") (int (-1)) (by rw [Semantics.sortsOf_withHooks _ _ noRaw]; decide +kernel)
     (by decide +kernel) (by decide +kernel)
   revert this
   decide +kernel
@@ -248,12 +247,12 @@ theorem rc5_not_rfindCharEq : ¬ (c.withHooks rc5).rfindCharEq := by
 def fc5 : HookParams :=
   ⟨fun f _ => if f == stringFindChar then some (int 5) else if f == stringFind then some (int 7) else Option.none⟩
 
-/-- `findChar`'s condition fails under `fc5` at `("abc", "a", 7)`, an index off the string: the left
-side is 5; on the right `findString("abc", "a", 7)` is 7 and `findChar("abc", "", 7)` is `hook`'s -1,
+/-- `findChar`'s condition fails under `fc5` at `("abc", "a", -1)`, an index off the string: the left
+side is 5; on the right `findString("abc", "a", -1)` is 7 and `findChar("abc", "", -1)` is `hook`'s -1,
 so the right side is 7. -/
 theorem fc5_not_findCharEq : ¬ (c.withHooks fc5).findCharEq := by
   intro h
-  have := h (s "abc") (s "a") (int 7) (by rw [Semantics.sortsOf_withHooks _ _ noRaw]; decide +kernel)
+  have := h (s "abc") (s "a") (int (-1)) (by rw [Semantics.sortsOf_withHooks _ _ noRaw]; decide +kernel)
     (by decide +kernel) (by decide +kernel)
   revert this
   decide +kernel

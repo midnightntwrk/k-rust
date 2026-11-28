@@ -238,7 +238,9 @@ theorem count210_value (H : HookParams) {M : Type} [Inhabited M] {I : Interpreta
   have hA := KoreAML.trAxiom_at hD h210'
   rw [hfree] at hA
   generalize KoreAML.tableOf U.ax210.ax.sortVars U.ax210.ax.pattern = t at hA hK0R hK1R hK0V hK1V hRV
-  rw [pattern210, ← LibEv.funPat_reg (cH H) hreg] at hA
+  rw [pattern210] at hA
+  rw [show funPatR c.registryNames kCe = LibEv.funPat (cH H) kCe from
+    (LibEv.funPat_reg (cH H) hreg).symm] at hA
   unfold LibEv.funPat at hA
   simp only [KoreAML.sortOf] at hA
   -- the valuation: `R` at Int's sort, every other variable at the element of `""`

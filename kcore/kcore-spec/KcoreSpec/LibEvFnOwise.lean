@@ -792,14 +792,24 @@ theorem fo_hv_stringFind0 (a b : String) :
   simp only [hpos, ↓reduceIte]
   rfl
 
-theorem fo_hv_stringReplace (a b r : String) {k : Int} (hk : 0 ≤ k) :
+/-- Where the description agrees with recursive replacement, the computed value is the
+one given by `replaceN`. -/
+theorem fo_hv_stringReplace (a b r : String) {k : Int} (hk : 0 ≤ k)
+    (hd : b.toList ≠ [] ∨ (a.toList ≠ [] ∧ k ≤ 1)) :
     c.hv stringReplace [foS a, foS b, foS r, int k] =
       some (strV (KStr.replaceN b.toList r.toList k.toNat a.toList)) := by
-  refine hv_of_value ?_
-  show some ((KStr.replace a.toList b.toList r.toList k).map strV) = _
-  unfold KStr.replace
-  simp only [hk, ↓reduceIte]
-  rfl
+  apply hv_of_value
+  suffices h : KStr.replace a.toList b.toList r.toList k = some (KStr.replaceN b.toList r.toList k.toNat a.toList) by
+    change some ((KStr.replace a.toList b.toList r.toList k).map strV) = _
+    rw [h]; rfl
+  by_cases hb : b.toList = []
+  · obtain ⟨ha, hk1⟩ := hd.resolve_left (not_not_intro hb)
+    obtain ⟨ch, cs, hs⟩ := List.exists_cons_of_ne_nil ha
+    have hfirst : KStr.firstAt (ch :: cs) [] = some 0 := by
+      simp [KStr.firstAt, KStr.positions, KStr.occursAt, List.range_succ_eq_map]
+    rcases (show k = 0 ∨ k = 1 by omega) with rfl | rfl <;>
+      simp [KStr.replace, KStr.replaceN, hb, hs, hfirst, List.append_assoc] <;> omega
+  · simp [KStr.replace, hk, hb]
 
 end
 
@@ -889,7 +899,20 @@ theorem fnReplaceOw_holds {c : Semantics} (hs : c.shapesOK = true) : fnReplaceOw
       · rw [fq_val_var, l10]; exact g5.symm
       · rw [fq_val_var, l11]; exact g6.symm
       · rw [fq_val_var, l8]; exact g7.symm
-  fq_eval [fnReplaceOw, fnReplaceEq, h4', h5', h6', h7', hv0, fo_hv_stringReplace a b r hk0]
+  have hv : c.hv stringReplace [foS a, foS b, foS r, int k] =
+      some (strV (KStr.replaceN b.toList r.toList k.toNat a.toList)) := by
+    by_cases hb : b.toList = []
+    · have hk : k = 0 := by
+        apply Classical.byContradiction
+        intro hn
+        apply hnot ⟨by omega, ?_⟩
+        simp [hb, KStr.occursAt, KStr.positions, List.range_succ_eq_map, KStr.firstOr]
+      apply hv_of_value
+      show some ((KStr.replace a.toList b.toList r.toList k).map strV) = _
+      have hzero : KStr.replace a.toList b.toList r.toList k = some a.toList := by simp [KStr.replace, hb, hk]
+      rw [hzero, hk]; rfl
+    · exact fo_hv_stringReplace a b r hk0 (Or.inl hb)
+  fq_eval [fnReplaceOw, fnReplaceEq, h4', h5', h6', h7', hv0, hv]
   have hrep : KStr.replaceN b.toList r.toList k.toNat a.toList = a.toList := by
     by_cases hk : k = 0
     · subst hk; rfl

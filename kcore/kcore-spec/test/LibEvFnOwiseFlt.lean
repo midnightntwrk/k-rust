@@ -72,7 +72,7 @@ theorem fnReplaceEq_not_holds (H : HookParams) : ¬ LibEv.fnReplaceEq.Holds (cH 
       (fun _ h => by cases h), trivial⟩
   have := hE σa hs hq hm
   rw [show LibEv.val (cH H) σa LibEv.fnReplaceEq.lhs = some (LibEv.foS "b") from
-    (LibEv.fo_hv_stringReplace (c := cH H) "a" "a" "b" (k := 1) (by decide)).trans (by decide +kernel)] at this
+    (LibEv.fo_hv_stringReplace (c := cH H) "a" "a" "b" (k := 1) (by decide) (Or.inl (by decide))).trans (by decide +kernel)] at this
   exact absurd this (by show ¬ some (LibEv.foS "b") = some (LibEv.foS "a"); decide)
 
 end KCore.LibEvFnOwiseFlt

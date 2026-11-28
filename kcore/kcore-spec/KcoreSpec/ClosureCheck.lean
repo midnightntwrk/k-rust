@@ -17,6 +17,8 @@ import KcoreSpec.SpecConv
 import KcoreSpec.Rename
 import KcoreSpec.TieAlphaOr
 import KcoreSpec.ClosureWitness
+import KcoreSpec.ClosureProjection
+import KcoreSpec.ClosureRequirement
 
 set_option autoImplicit false
 
@@ -115,9 +117,22 @@ def guardWithBottom (r : Spec.RuleAx) (cs : List Spec.RuleAx) : Kore.Pattern :=
 def disjunctLe (k : Kore.Definition) (ee : List (EVar × EVar)) (p q : P) : Bool :=
   Rename.renLe TieAlpha.acFuel ee [] p q || cutDisjunctLe k ee p q
 
+/-- Transport the written configuration or its successor through a connective. -/
+def connectiveLe (k : Kore.Definition) (ee : List (EVar × EVar)) (p q : P) : Bool :=
+  compareBranch ee p q || scopedBranch ee p q ||
+    ((closureBody? q).any fun d =>
+      d.membershipMatch k ee p q || d.resultMatch k ee p q || d.unblocked k ee p q) ||
+    (writtenBody? p).any fun d => d.projectionMatch k ee p q
+
+/-- An inhabited written branch has a generated disjunct. A Boolean union can select a
+different disjunct at each valuation. Try the original whole-disjunct check first. -/
+def disjunctsCover (k : Kore.Definition) (ee : List (EVar × EVar)) (p : P) (ds : List P) : Bool :=
+  ds.any (disjunctLe k ee p) || emptyBranch k p ||
+    ds.any (connectiveLe k ee p) || requirementsCover k ee p ds
+
 /-- **The match at the top cell's sort `C`**: `C` is a ground sort of the text; spec's closure at
 `C` is formed, its only free variable its `Y`, of sort `C`, and its sort `C`; and each of spec's
-disjuncts, its `\in` read as a membership (`specDisjunct`), is inside one of Γ's
+disjuncts, its `\in` read as a membership (`specDisjunct`), is covered by Γ's disjunction
 (`closureDisjuncts`), `Y` paired with Γ's `y`. The comparison can supply a typed witness
 when Γ names an application result. For an applied-blocks guard it may write the competitor list
 with its sorted bottom, as Γ does under the sorted negation. -/
@@ -141,7 +156,7 @@ def topMatch (k : Kore.Definition) (c : Semantics) : Bool :=
         | some g =>
           let fits := fun guard =>
             let disj := specDisjunct t k.aliasNames (Spec.freeEVars r.ad.ax.pattern) guard Y r.rhs
-            ds.any (disjunctLe k [(t.ev (evarKey Y), closureVar c)] disj)
+            disjunctsCover k [(t.ev (evarKey Y), closureVar c)] disj ds
           fits g || (!cs.isEmpty && !(trSort t r.sort).isFreeEvar topVar && fits (guardWithBottom r cs))
   | _, _ => false
 

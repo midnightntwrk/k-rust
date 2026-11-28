@@ -1662,6 +1662,55 @@ endmodule
     assert_eq!(status, EXIT_UNANSWERED, "{document:#}");
 }
 
+/// A declared end's function is evaluated under the decided readings, as the definition's run
+/// is (kink `trust.md`, "What every verdict holds under"): at `add Ab Cd`'s end `<names>` holds
+/// the set of two tokens of `Name`, a sort of tokens with no hook, which are two elements only
+/// under kk:t440-hookless-token-dv's decided reading `distinct-elements`. `done`'s equation binds
+/// the whole `<names>` cell, so it applies only where that set is shown to have a value: k-rust
+/// withholds the step outside a reading scope, which left the class `undecided` ("the evaluation
+/// leaves a condition"), and takes the decided reading inside one, as the run did to build the
+/// set, so the end is `finished`.
+#[test]
+fn an_end_function_takes_the_decided_readings_the_run_takes() {
+    const NAMES_K: &str = r#"
+module NAMES-SYNTAX
+  syntax Name ::= r"[A-Z][a-z]*" [token]
+  syntax Stmt ::= "add" Name Name [symbol(add)]
+endmodule
+
+module NAMES
+  imports NAMES-SYNTAX
+  imports BASIC-K
+  imports SET
+  imports BOOL
+  configuration <T> <k> $PGM:Stmt </k> <names> .Set </names> </T>
+
+  rule [add]: <k> add A B => .K ... </k> <names> _ => SetItem(A) SetItem(B) </names>
+
+  syntax Bool ::= done(TCell) [function, total, symbol(done)]
+  rule done(<T> <k> .K </k> _:NamesCell </T>) => true
+  rule done(_) => false [owise]
+endmodule
+"#;
+    let dir = scratch("k-ends-decided-readings");
+    write(&dir.join("names.k"), NAMES_K);
+    write(
+        &dir.join("FLOW.toml"),
+        &format!(
+            "[spec]\nentry = \"names.k\"\nmain_module = \"NAMES\"\nsyntax_module = \
+             \"NAMES-SYNTAX\"\n\n[[end]]\nclass = \"finished\"\nfunction = \"done\"\n\n{}",
+            program("add", "add Ab Cd")
+        ),
+    );
+    let (document, _) = coverage(&dir);
+    let row = program_row(&document, "add");
+    assert_eq!(
+        json!([row["ends"][0]["declared"], row["ends"][0]["declared_by"]]),
+        json!(["finished", "done"]),
+        "{row:#}"
+    );
+}
+
 /// R14 (kc3): an inline end view whose `compare` names no cell of the configuration is the
 /// declaration's error, refused once the specification is admitted (`implementation`,
 /// `declaration`), naming the cell and the declared cells: no answer is asked, none `malformed`.

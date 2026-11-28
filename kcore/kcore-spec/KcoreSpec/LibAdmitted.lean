@@ -93,7 +93,8 @@ line in domains.md (K 7.1.337), and the condition each states on it:
 `isInfinite` (1673), `rfindChar` (1893), `findChar` (1891), `sqrtFloat` (1671), `replaceAll` (1917),
 and the `assoc` attribute of `_RangeMap_` (508), a collection law: where two of its three range
 maps have a key in common, `_RangeMap_` is at a silent point.
-One sentence that reads it is not listed: the instance of `countAllOccurrences`' second equation
+Equation 1911 can read the interpretation at an excess count on an empty needle,
+and has a fixed counterexample within bounds. Another exception is the instance of `countAllOccurrences`' second equation
 (1898) at the empty needle, `c = 1 +Int c` of the count `c`, which no interpretation that gives the
 count a value there meets (one meeting `silentTotal` gives it one, `countAllOccurrences` being of
 `totalSilentKeys`); where the count has no value both sides have none. test/LibProbe.lean checks the list against the sentences a
@@ -185,13 +186,14 @@ def rangeMapAssocEq : Prop :=
     ((c.hv rmConcat [m, n]).bind fun x => c.hv rmConcat [x, p]) =
       ((c.hv rmConcat [n, p]).bind fun y => c.hv rmConcat [m, y])
 
-/-- **The interpretations the text admits**: every library sentence over Γ's symbols, two
+/-- **The interpretations the text admits**: every library sentence over Γ's symbols, the cases below
 excepted, holds at the values where it reads the interpretation: the `functional` sentences of
 `totalSilentKeys` (`silentTotal`) and the sentences of `libSentences`. Each conjunct after the
 first is one sentence of domains.md as a condition on the interpretation:
 `isInfiniteEq` (1673), `rfindCharEq` (1893), `findCharEq` (1891) and `replaceAllEq` (1917) where
 the sentence's left side is at a silent point, `sqrtFloatEq` (1671) at every Float,
-`rangeMapAssocEq` (508) at every three range maps. The two
+`rangeMapAssocEq` (508) at every three range maps. At ("ab", "", "x", 2) equation 1911 also fails: its sides give
+"xaxb" and "xxab". The other
 sentences that are no condition: set idempotence, which the reading of `_Set_` does not hold of;
 and the instance of `countAllOccurrences`' second equation (1898-1899) at the empty needle, which
 reads `c = 1 +Int c` of the count c that `silentTotal` asks for, and which no interpretation
@@ -386,8 +388,7 @@ theorem rfindCharEq_lib (c : Semantics) : (c.withHooks HookParams.lib).rfindChar
               (KStr.substrString y i j).map strV) = _
             rw [h2]
             show some ((KStr.substrString (ch :: t) 0 1).map strV) = _
-            unfold KStr.substrString KStr.substr
-            simp; omega
+            rfl
           have hlen : (c.withHooks HookParams.lib).hv stringLength [s2] = some (int (ch :: t).length) := by
             refine hv_of_value ?_
             show some ((asStr s2).map fun x => int x.length) = _
@@ -399,8 +400,8 @@ theorem rfindCharEq_lib (c : Semantics) : (c.withHooks HookParams.lib).rfindChar
               (asInt (int (ch :: t).length)).bind fun j => (KStr.substrString y i j).map strV) = _
             rw [h2]
             show some ((KStr.substrString (ch :: t) 1 (ch :: t).length).map strV) = _
-            unfold KStr.substrString KStr.substr
-            simp; omega
+            rw [KStr.substrString_of_bounds (by simp; omega)]
+            simp
           rw [hsub0, Option.bind_some, hlen, Option.bind_some, hsub1, Option.bind_some]
           simp only [KStr.rfindChar] at hh
           cases ha : KStr.rfind x [ch] j with
@@ -448,14 +449,13 @@ theorem findCharEq_lib (c : Semantics) : (c.withHooks HookParams.lib).findCharEq
         | some j =>
           rw [h1, hi] at hh
           simp only [Option.bind_some, Option.map_eq_none_iff] at hh
-          have hpos : KStr.isPos x j = false := by
-            unfold KStr.findChar at hh
-            split at hh
+          unfold KStr.findChar at hh
+          split at hh
+          · cases hh
+          · split at hh
             · cases hh
-            · split at hh
-              · cases hh
-              · rename_i hp; simpa using hp
-          simp [KStr.find, hpos]
+            · rename_i hp
+              simp [KStr.find, hp, hh]
     simp [hr]
 
 /-- `sqrtFloat`'s sentence holds under `HookParams.lib` in every semantics: `lib` gives `rootFloat`

@@ -127,7 +127,7 @@ theorem case_inj {σ : Subst} {a b : Srt} {t : Term} {r : Option GroundTerm}
     rename_i r''
     cases r'' with
     | none => simp at hs
-    | some w => rw [ih _ h'' rfl]
+    | some w => rw [ih _ h'' rfl, CellCollection.inject_nil]
 
 theorem case_ctor {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
     (hk : c.isCtor f = true) (ihts : V5 c σ ts rs) : V4 c σ (.app f ts) ((allSome rs).map (.ctor f)) :=
@@ -167,7 +167,8 @@ theorem case_param {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option Gr
   | ctor h => rw [hk] at h; cases h
   | hook _ h => rw [hhk] at h; cases h
   | param _ _ _ hts' hr' =>
-    have := ihts _ hts' (allSome_isSome (isSome_of_bind (hr' ▸ hs))); subst this; rw [hr, hr']
+    have := ihts _ hts' (allSome_isSome (isSome_of_bind (hr' ▸ hs))); subst this
+    rw [hr, hr', CellCollection.valueSort_nil]
   | call _ _ _ _ _ h => rw [hp] at h; cases h
   | callUndef _ _ _ _ h => rw [hp] at h; cases h
   | ovl _ ho => rw [(c.isOvl_parts ho).2.2.1] at hp; cases hp
@@ -224,7 +225,7 @@ theorem case_ovl {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option Grou
     have := ihts _ hts' (allSome_isSome (isSome_of_map hs)); subst this; rfl
   | ovlFn _ _ hts' hvs' _ hcov' =>
     have := ihts _ hts' (allSome_isSome (isSome_of_eq hvs')); subst this
-    rw [hnf _ hvs'] at hcov'; cases hcov'
+    rw [CellCollection.fnCover_nil, hnf _ hvs'] at hcov'; cases hcov'
 
 theorem case_ovlFn {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option GroundTerm)}
     {vs : List GroundTerm} {o : OvlSig} {kg : CtorSig} {r : Option GroundTerm}
@@ -241,17 +242,18 @@ theorem case_ovlFn {σ : Subst} {f : Sym} {ts : List Term} {rs : List (Option Gr
   | callUndef => cases hs
   | ovl _ _ hts' hnf' =>
     have := ihts _ hts' (allSome_isSome (isSome_of_map hs)); subst this
+    rw [CellCollection.fnCover_nil] at hnf'
     rw [hnf' _ hvs] at hcov; cases hcov
   | @ovlFn _ _ _ _ _ _ _ r₂ _ _ hts' hvs' hlo' hcov' hf' =>
     have := ihts _ hts' (allSome_isSome (isSome_of_eq hvs')); subst this
     rw [hvs] at hvs'; cases hvs'
     rw [hlo] at hlo'; cases hlo'
-    rw [hcov] at hcov'; cases hcov'
+    rw [CellCollection.fnCover_nil, hcov] at hcov'; cases hcov'
     have h2 : r₂.isSome = true := by
       cases r₂ with
       | none => cases hs
       | some _ => rfl
-    rw [ihf _ hf' h2]
+    rw [CellCollection.liftResult_nil, ihf _ hf' h2]
 
 theorem case_cons {σ : Subst} {t : Term} {ts : List Term} {r : Option GroundTerm}
     {rs : List (Option GroundTerm)} (ih1 : V4 c σ t r) (ih2 : V5 c σ ts rs) :

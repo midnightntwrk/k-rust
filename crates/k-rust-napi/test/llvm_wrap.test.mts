@@ -23,7 +23,7 @@ const text = fs.readFileSync(
   'utf8',
 )
 
-test('the K prelude opens the module, the case follows unchanged, and a second run throws', () => {
+test('the K prelude opens the module, the case follows unchanged, and a second run reuses it all', () => {
   const added = addKPrelude(text)
   assert.deepEqual(
     added.applied.map(({ sentence, kind, name }) => [sentence, kind, name]),
@@ -37,7 +37,21 @@ test('the K prelude opens the module, the case follows unchanged, and a second r
   const before = KoreDefinition.parse(text).toJson().definition.modules[0].sentences
   const after = KoreDefinition.parse(added.text).toJson().definition.modules[0].sentences
   assert.deepEqual(after.slice(4), before)
-  assert.throws(() => addKPrelude(added.text), /it already declares SortK/)
+  // The text now holds each prelude sentence as the prelude has it: nothing is written again.
+  const again = addKPrelude(added.text)
+  assert.deepEqual(
+    again.applied.map(({ sentence, kind, name }) => [sentence, kind, name]),
+    [
+      [0, 'reused', 'SortK'],
+      [1, 'reused', 'SortKItem'],
+      [2, 'reused', 'inj'],
+      [3, 'reused', null],
+    ],
+  )
+  assert.deepEqual(
+    KoreDefinition.parse(again.text).toJson().definition,
+    KoreDefinition.parse(added.text).toJson().definition,
+  )
 })
 
 test('c320 states two one-value facts and one apart fact, and the prelude axiom states none', () => {
