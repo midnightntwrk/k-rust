@@ -100,7 +100,21 @@ pub(crate) fn run_session(
     recorded: Option<Recorded>,
     then: Option<&mut RunThen<'_>>,
 ) -> (Value, bool) {
+    // `--jobs` above one ([`crate::jobs`]); `None`: the serial run.
+    let jobs = crate::jobs::Jobs::of(
+        options.jobs,
+        options.memory_reserve_kib,
+        manifest.budget.memory_mb,
+    );
+    // With jobs at once and no declared peak (`[budget] memory_mb`), the document says that
+    // every job was admitted on the memory reserve alone, as `compare`'s does; with one job at
+    // a time the document is the one it was before admission existed. It is a member of the
+    // document only, never of the lock's rendering, which is settled before it is added.
+    let on_reserve = jobs.as_ref().is_some_and(crate::jobs::Jobs::on_reserve);
     let annotated = |mut document: Value| {
+        if on_reserve {
+            document[crate::compare::ADMITTED_ON_RESERVE] = json!(true);
+        }
         if let Some(annotate) = front.annotate {
             annotate(&mut document);
         }
@@ -244,7 +258,7 @@ pub(crate) fn run_session(
     };
     // A stored result is never a timeout, so no cached row needs a re-run here: a
     // program whose baseline timed out was run live by this command's results update.
-    let update = update_results(
+    let update = crate::results::update_results_with(
         &spec,
         manifest,
         &mut inputs,
@@ -252,6 +266,7 @@ pub(crate) fn run_session(
         &cache,
         verify,
         front.progress,
+        jobs.as_ref(),
     );
     // Once per command: the definition exclusion every document this run writes names.
     let exclusion = runner.definition_exclusion();
