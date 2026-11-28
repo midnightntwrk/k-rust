@@ -3338,8 +3338,10 @@ module KORE-NATIVE
   // residual stays in every successor nothing changes; a defined residual (resDefined) and an
   // unnamed value (hUnnamed, one element by a fact) are not read here. A residual that a right side
   // takes and drops within itself does not reach this point: an equation's argument that is a
-  // residual falls to its gap or ticket (apply, termsValuesWhy), so no right side holds a value
-  // computed from one.
+  // residual falls to its gap or ticket (apply, termsValuesWhy), an H1 hook's to argTicket, and a
+  // collection hook whose one value does not hold a residual its evaluated arguments hold answers
+  // silentAnswer there (keptOf, section 12), so no right side holds a value computed from one that
+  // drops it.
   syntax Why ::= steppedWhy(Facts, Map, KorePattern, List)  [function, total, symbol(steppedWhy)]
                | residsKeptWhy(List, List)                    [function, total, symbol(residsKeptWhy)]
   syntax List ::= unknownResids(Map, KorePattern)            [function, total, symbol(unknownResids)]
@@ -7375,7 +7377,7 @@ module KORE-NATIVE
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
   rule lookupAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, `kore'Patterns`(K:KorePattern, .KorePatterns)))
-    => lookupBy(cxFa(Cx), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl), dec(collMap, Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
+    => lookupDec(Sg, cxFa(Cx), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl), dec(collMap, Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
     requires F in_keys(cxSy(Cx))
   rule lookupAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: none reaches it
   // A collection term outside a lookup (INTEG-C, a8's ruling on D1-SORT x C1, 2026-11-27, which
@@ -7645,6 +7647,39 @@ module KORE-NATIVE
   rule crossItems(Fa, itemsOk(L1), itemsOk(L2)) => crossAll(Fa, L1, L2)
   rule crossItems(_, _, _) => kNoItems [owise]
 
+  // A value computed from a collection's items (lane RESID2): LIST.size, LIST.get, LIST.update and
+  // LIST.range (listBy), MAP.lookup (lookupDec) and SET.choice and MAP.choice (choiceDec, section
+  // 12b). Each reads its collection's items and its other arguments as evaluated values. One of them
+  // may be, or hold, a residual of unknown definedness R (t13's rest, a hook's rest; section 8's
+  // pResid): one element in some interpretations, none in others. Where R denotes nothing, the
+  // element, pair or argument holding it denotes nothing (a symbol applied to the empty set gives the
+  // empty set), so the collection, and the hook's application to it, denotes nothing too. A value V
+  // that holds R (an application path down to it) denotes nothing exactly there, so V is the
+  // application in every model: size's Int, an item get gives that is not R, an update that
+  // replaces R, a range that cuts R off, a lookup of another key or a choice of another key does
+  // not hold it, and denotes its element also where the application has none. Such a value is
+  // conditioned on R's definedness, which kore.k does not write: silentAnswer, as at a step whose
+  // successor drops R (residsKeptWhy, section 8, whose allHeldIn this reads). No value (an index off
+  // the list, a key no key of the map) is none in every model and passes, as does every stop
+  // (the fork that marks R among them). A collection term that stands (standing) and LIST.push hold
+  // every item they read, and are not read here.
+  syntax EvRes ::= keptOf(List, EvRes)                               [function, total, symbol(keptOf)]
+                 | lookupDec(Map, Facts, KoreSort, Dec, EvArgs)      [function, total, symbol(lookupDec)]
+  syntax List  ::= itemResids(Map, List)                             [function, total, symbol(itemResids)]
+                 | decResids(Map, Dec)                               [function, total, symbol(decResids)]
+                 | argResids(Map, EvArgs)                            [function, total, symbol(argResids)]
+  rule keptOf(Ds, vals(ListItem(V:KorePattern))) => #if allHeldIn(Ds, V) #then vals(ListItem(V)) #else evStop(silentAnswer()) #fi
+  rule keptOf(_, E) => E [owise]
+  rule itemResids(_, .List) => .List
+  rule itemResids(Sg, ListItem(pr(K:KorePattern, V:KorePattern)) Es) => unknownResids(Sg, K) unknownResids(Sg, V) itemResids(Sg, Es)
+  rule itemResids(Sg, ListItem(P:KorePattern) Es) => unknownResids(Sg, P) itemResids(Sg, Es)
+  rule itemResids(Sg, ListItem(_) Es) => itemResids(Sg, Es) [owise]
+  rule decResids(Sg, decItems(Es)) => itemResids(Sg, Es)
+  rule decResids(_, _) => .List [owise]
+  rule argResids(Sg, argVals(Vs:KorePatterns)) => unknownResidsAll(Sg, Vs)
+  rule argResids(_, _) => .List [owise]
+  rule lookupDec(Sg, Fa, R:KoreSort, D, A) => keptOf(decResids(Sg, D) argResids(Sg, A), lookupBy(Fa, R, D, A))
+
   // M[K] (kk:t37-map-lookup-missing): the value of the pair whose key is one key with K; none where
   // every key is apart from K; an undecided pair's answer otherwise. R is the lookup's result sort.
   syntax LookV ::= lookFound(KorePattern) [symbol(lookFound)]
@@ -7721,7 +7756,8 @@ module KORE-NATIVE
   rule listBy(_, _, _, _, _, _, _, decStop(E), argVals(_)) => E
   rule listBy(_, _, _, _, _, _, _, decStop(E1), argStop(E2)) => worseEv(E1, E2)
   rule listBy(_, _, _, _, _, _, _, decItems(_), argStop(E)) => E
-  rule listBy(H, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(Vs:KorePatterns)) => listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs)
+  rule listBy(H, Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, decItems(Es), argVals(Vs:KorePatterns))
+    => keptOf(itemResids(Sg, Es) unknownResidsAll(Sg, Vs), listVal(H, Cx, Sg, Stk, Th, F, L, Es, Vs))
   rule listBy(_, _, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]
   rule listVal("LIST.size", Cx, _, _, _, F:KoreSymbolId, _, Es, .KorePatterns) => vals(ListItem(intDv(resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl), size(Es)::Int)))
     requires F in_keys(cxSy(Cx))
@@ -7962,8 +7998,12 @@ module KORE-NATIVE
                  | choiceLeast(Bool, List)                                   [function, total, symbol(choiceLeast)]
   rule choiceAt(H, false, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule choiceAt(H, true, Cx, Sg, Stk, Th, `kore'Patterns`(C:KorePattern, .KorePatterns))
-    => choiceBy(Cx, choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
+    => choiceDec(Sg, Cx, choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
   rule choiceAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
+  // The chosen member, where it holds each residual of unknown definedness the collection holds
+  // (keptOf, section 12): a key the choice drops carries the collection's definedness with it.
+  syntax EvRes ::= choiceDec(Map, Ctx, CollSort, Dec) [function, total, symbol(choiceDec)]
+  rule choiceDec(Sg, Cx, K, D) => keptOf(decResids(Sg, D), choiceBy(Cx, K, D))
   rule choiceBy(_, _, decNone) => vals(.List)
   rule choiceBy(_, _, decStop(E)) => E
   rule choiceBy(Cx, K, decItems(L)) => choiceOf(Cx, keysOf(K, L))

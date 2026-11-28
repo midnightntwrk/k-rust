@@ -1844,6 +1844,14 @@ misunderstanding = "A successor that keeps a residual of unknown definedness its
   replace = '''rule heldIn(R:KorePattern, U:KorePattern) => false requires R ==K U'''
 
 [[mutation]]
+id = "coll-dropped-residual-unchecked"
+misunderstanding = "A collection hook's one value (LIST.size, LIST.get, LIST.update, LIST.range, MAP.lookup, SET.choice, MAP.choice) is read as the application's value in every model even where it does not hold a residual of unknown definedness (kk:t13-fn-no-equation's rest, rule t13-rest; a hook's rest) that the collection's items or the other arguments hold: where the residual denotes nothing the item holding it, the collection and the application denote nothing, so a value that does not hold it is the application's only where the residual has one, and the end is conditioned on it (the silent point). The edit is at keptOf (kore.k, section 12): the check that the value holds each such residual is dropped. native/controls/c790-resid-dropped-by-list-size kills it at both documents: go => r(size(el(f(c)))), f(c) t13's residual, ends KK-EQ-SILENT; unchecked, {r(1)} strict and under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block; c792-resid-dropped-by-map-lookup ({q(b)}) and c793-resid-dropped-by-map-choice ({q(a)}) kill it at their own hooks"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule keptOf(Ds, vals(ListItem(V:KorePattern))) => #if allHeldIn(Ds, V) #then vals(ListItem(V)) #else evStop(silentAnswer()) #fi'''
+  replace = '''rule keptOf(_, vals(ListItem(V:KorePattern))) => vals(ListItem(V))'''
+
+[[mutation]]
 id = "float-zero-difference-example-unread"
 misunderstanding = "The stated instance 0.0 -Float 0.0 at binary64 (domains.md:1553: positive zero) is not read, and kk:t143-float-special-operands's point zero-result-sign is taken there too, against the entry's 'What is stated': an example states its own instance (kk:t140-float-ieee-references (5)). The edit is at fArithZero's rule for that instance (kore.k, FLOATSLICE). native/controls/c509-floatslice-zero-difference-stated kills it: c(0.0p53x11) as stated; unread, the unnamed application c(sub(0.0p53x11, 0.0p53x11)), zero-result-sign's answer"
   [[mutation.edit]]

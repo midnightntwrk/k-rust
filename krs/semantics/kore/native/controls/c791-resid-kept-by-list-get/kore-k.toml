@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c791-resid-kept-by-list-get.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c790's sorts and symbols, with get declared with hook{}("LIST.get") at (L, N) : KItem
+#   (t405 [ruling.kore] (2); domains.md:960-963) in place of size, and q of one KItem argument in place
+#   of r; f's one equation f(X0) = b where X0 is a; the rewrite axiom
+#   go => q(get(cat(el(f(c)), el(a)), 0)). The start is go. No name is read.
+#   The symbols' facts and f(c), as in native/controls/c790-resid-dropped-by-list-size: go and every
+#   q-term are apart; f(c) is kk:t13-fn-no-equation's residual under its decided default rest, none or
+#   one element per interpretation.
+#   Strict (t03's decided default applied-blocks). Where f(c) is one element v, the list is v, a (cat,
+#   el and nil are total, domains.md:930-946), its item at 0 is v, and go steps to q(v), which is final
+#   (go is apart from every q-term). Where f(c) is none, the list and get of it are none, go's rule
+#   applies and gives no successor, and go is no final configuration. The pattern q(f(c)) denotes
+#   nothing exactly where f(c) does, so it denotes the final states in every model, the definedness
+#   condition carried by the pattern itself (as c182's e(f(c)) does): {q(f(c))}. get's value holds the
+#   residual its list holds, so it is no conditioned value.
+#   Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: where f(c) is none, go's rule fails
+#   and go is final; elsewhere the run ends in the q-term. The end is conditioned on f(c)'s
+#   definedness, KK-EQ-SILENT (residStepBy, at go's step).
+#   What this control tells. Read get's value f(c) as a value that drops the list's residual (mutation
+#   step-kept-residual-unread, whose heldIn keptOf reads too), the strict end is KK-EQ-SILENT, though
+#   no state is reached where the residual has no value.
+
+[inputs]
+DEF = { "$file" = "c791-resid-kept-by-list-get.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C791-RESID-KEPT-BY-LIST-GET"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
