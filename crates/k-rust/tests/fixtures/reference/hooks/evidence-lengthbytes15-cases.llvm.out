@@ -1,0 +1,21 @@
+=== compile W8 exit 113 ===
+=== compile W16 exit 113 ===
+=== compile W32 exit 113 ===
+=== compile W64 exit 0 ===
+=== 001 W64 measure(b"") exit 0 ===
+<k>
+  readings ( 0 , 0 ) ~> .K
+</k>
+=== 002 W64 measure(b"a") exit 0 ===
+<k>
+  readings ( 1 , 1 ) ~> .K
+</k>
+=== 003 W64 measure(b"abc") exit 0 ===
+<k>
+  readings ( 3 , 3 ) ~> .K
+</k>
+=== compile W256 exit 0 ===
+=== 010 W256 measure(b"abc") exit 0 ===
+<k>
+  readings ( 3 , 3 ) ~> .K
+</k>
