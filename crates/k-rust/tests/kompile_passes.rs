@@ -4647,11 +4647,12 @@ module MAIN
 /// (`STRING.token2string`, which reads any token's text) stays as written, while `m2s(255p8)`
 /// folds.
 ///
-/// GAP A2: every Float literal names one element (`docs/amendments.md`, AM-8): IEEE 754's
-/// correctly rounded decimal-to-binary conversion, `1.0e400` the infinity, `-1.0e-400` the
-/// negative zero, `Infinity` the infinity. So applications K3 left unfolded, an infinite result
-/// (written `Infinityp53x11`) or an argument of those spellings, fold again, beside the finite
-/// results that always did.
+/// GAP A2: every Float literal in range names one element (`docs/amendments.md`, AM-8): IEEE
+/// 754's correctly rounded decimal-to-binary conversion, `-1.0e-400` the negative zero,
+/// `Infinity` the infinity. So applications K3 left unfolded, an infinite result (written
+/// `Infinityp53x11`) or an argument of those spellings, fold again, beside the finite results
+/// that always did. A literal above range, `1.0e400`, names none (float-literal-above-range,
+/// decided `rest`): every hook withholds at it, so the fold leaves its applications as written.
 ///
 /// kk:t143-float-special-operands: the operation, not the literal, is open at the entry's points,
 /// which only a run reads (a mark or a recorded reading), so the fold leaves them as written
@@ -4666,8 +4667,6 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "m2s(255p8)",
         "1.0e308 *Float 10.0",
         "signFloat(1.0e308 *Float 10.0)",
-        "1.0e400 *Float 0.5",
-        "-1.0e400 *Float 0.5",
         "Infinity *Float 0.5",
         "1.0e308 *Float 1.5",
         "--Float 0.0",
@@ -4676,7 +4675,7 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         // t143 float-neg-infinity: rest, marked, so the fold leaves it as written.
         "--Float (1.0e308 *Float 10.0)",
         // t143 float-abs-infinity: rest, marked, so the fold leaves it as written.
-        "absFloat(-1.0e400)",
+        "absFloat(-1.0e308 *Float 10.0)",
         // t143 float-abs-zero: decided, recorded only in a default-mode run, so the fold leaves
         // it as written.
         "absFloat(-0.0)",
@@ -4700,8 +4699,16 @@ fn the_fold_reads_no_open_literal_and_folds_every_float_literal() {
         "floorFloat(Infinity)",
         // t144 float-infinity-token-order: decided, recorded only in a default-mode run, so the
         // fold leaves the comparisons at an infinity token as written.
-        "-1.0e400 <Float 0.0",
+        "(-1.0e308 *Float 10.0) <Float 0.0",
         "Infinity <Float 1.0",
+        // float-literal-above-range: rest, so every hook withholds at the literal, in every
+        // mode, and the fold leaves it as written; it is no infinity, so t144 is not read.
+        "1.0e400 *Float 0.5",
+        "-1.0e400 *Float 0.5",
+        "absFloat(-1.0e400)",
+        "-1.0e400 <Float 0.0",
+        "1.0e400 ==Float 1.7976931348623157e308",
+        "precisionFloat(1.0e400)",
     ];
     let rules = open
         .iter()

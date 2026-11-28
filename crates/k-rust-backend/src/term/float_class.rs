@@ -49,10 +49,13 @@ impl FloatLiteralClass {
 
 /// Whether `text` is the stored form of an above-range literal, and its sign.
 ///
-/// The representation lane (krust-float-above-range-repr) owns this body: it returns `None`
-/// until above-range literals have a stored form of their own.
-fn above_range_marker(_text: &str) -> Option<bool> {
-    None
+/// The stored form is the above-range text `[-]D.e<Q>p<N>x<M>` the canonicalizer writes for such
+/// a literal (`k_rust_domain::float`, `canonical_float_text`), which no value's canonical text
+/// takes; the literal was classified on its exact rational when it was read. The shape is read
+/// on a canonical text only: a text built without the canonicalizer may spell an in-range value
+/// in that shape (`5.e1`), which the Float hooks classify on its value instead.
+fn above_range_marker(text: &str) -> Option<bool> {
+    k_rust_domain::float::above_range_sign(text)
 }
 
 /// Whether `text` is the canonical text of a zero token, and its sign.

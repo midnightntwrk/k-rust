@@ -9,9 +9,15 @@
 //! element of each, the residue modulo 2^W: the parameter's default reading, `residue`. A literal
 //! whose suffix names another width than its sort's, and a literal with no width suffix, name no
 //! element at all and are refused where their text is read (`k_rust_domain::validate_text`).
-//! Every Float literal names one element: its rational rounded as IEEE 754's correctly rounded
-//! decimal-to-binary conversion under roundTiesToEven, an `Infinity` lexeme the infinity of its
-//! sign (`docs/amendments.md`, AM-8).
+//! A Float literal in range names one element: its rational rounded as IEEE 754's correctly
+//! rounded decimal-to-binary conversion under roundTiesToEven, an `Infinity` lexeme the infinity
+//! of its sign (`docs/amendments.md`, AM-8). A Float literal above range (its rational, rounded at
+//! its format's precision with an unbounded exponent, exceeds the largest finite value) names
+//! none: float-literal-above-range is decided `rest`. It is no open literal here, since it is not
+//! one of several elements: the canonicalizer keeps it as its own term, its above-range text keyed
+//! by its format and exact rational (`k_rust_domain::float`), never the infinity; the Float hooks
+//! withhold at it (`builtin::float`), and an answer that identifies or separates it with another
+//! value is routed by its class (`term::float_class`).
 //!
 //! So the text is classified where it is read: every internalization of a sentence or a request
 //! runs [`recording`], and [`observe`], called on every domain value read from text, adds the
@@ -311,8 +317,9 @@ mod tests {
 
     /// An equation whose literal's element the literal rules leave open (`wide`) beside
     /// determined ones: `narrow`, the least 8-bit integer; `big`, past the overflow threshold,
-    /// and `near`, between the largest finite value and that threshold (GAP A2: every Float
-    /// literal is determined, `big` the infinity and `near` the largest finite value, AM-8).
+    /// and `near`, between the largest finite value and that threshold (neither is an open
+    /// literal: `near` is the largest finite value, AM-8, and `big`, above range, names no value
+    /// and is kept as its own term, float-literal-above-range).
     fn definition() -> BackendDefinition {
         let source = format!(
             r#"[]
@@ -525,7 +532,10 @@ mod tests {
     /// alone taints `c`, which `a` mentions, and so `b`, whose left-hand side is rooted at `c`, as
     /// seeding that pair would (`confluence.rs`, the `OpenLiteral` report). With `1p8`, apart
     /// from `255p8` in every model, `c` keeps its claims; and so with `1.0e400` beside the
-    /// largest finite binary64 value (GAP A2: the literal is the infinity in every model, AM-8).
+    /// largest finite binary64 value, which is no open literal (above range, it names no value and
+    /// seeds no taint). That the pair is apart rests on the term layer, which routes an
+    /// above-range term's pairs (`term::float_class`); this case is to be re-read where that
+    /// routing lands.
     #[test]
     fn an_open_literal_taints_the_equations_its_element_may_overlap() {
         let name = |text: &str| crate::term::Name::from(text);
@@ -551,8 +561,9 @@ mod tests {
     }
 
     /// A request's open literal is refused unless the request is an execution's, which collects
-    /// it as written. GAP A2: a Float request literal is admitted on every route, an `Infinity`,
-    /// a tie, an overflow and a nonzero value rounding to a zero among them (AM-8).
+    /// it as written. A Float request literal is no open literal and is admitted on every route:
+    /// an `Infinity`, a tie and a nonzero value rounding to a zero (AM-8), and a literal above
+    /// range, kept as its own term (float-literal-above-range).
     #[test]
     fn a_request_holding_an_open_literal_is_refused_outside_an_execution() {
         let definition = definition();
