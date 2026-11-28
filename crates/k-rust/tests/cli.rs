@@ -13418,27 +13418,33 @@ fn kprove_saves_a_disjunctive_claim_once_every_disjunct_is_proven() {
          claim DISJ-SPEC.disj (disjunct 2 of 2): proven (saved)\n"
     );
 
-    let mut earlier = parse_definition(&fs::read_to_string(&saved).unwrap()).unwrap();
-    earlier.modules[0].attributes =
-        k_rust::kore::ast::Attributes(vec![k_rust::kore::ast::Pattern::Application {
-            symbol: k_rust::kore::ast::Symbol {
-                name: "kRustModalitySafeProofsV1".into(),
-                sort_parameters: Vec::new(),
-            },
-            arguments: Vec::new(),
-        }]);
-    fs::write(
-        &saved,
-        k_rust::kore::printer::Printer::pretty(100).print_definition(&earlier),
-    )
-    .unwrap();
-    let rejected = kprove();
-    assert!(!rejected.status.success(), "{rejected:?}");
-    assert!(
-        String::from_utf8_lossy(&rejected.stderr)
-            .contains("is in the earlier saved-proof format kRustModalitySafeProofsV1"),
-        "{rejected:?}"
-    );
+    // Every earlier format is refused with a message naming it, V2 included: a V2 file lists no
+    // decided readings, and V3 is the format that carries them.
+    let written = fs::read_to_string(&saved).unwrap();
+    for marker in ["kRustModalitySafeProofsV1", "kRustSavedProofsV2"] {
+        let mut earlier = parse_definition(&written).unwrap();
+        earlier.modules[0].attributes =
+            k_rust::kore::ast::Attributes(vec![k_rust::kore::ast::Pattern::Application {
+                symbol: k_rust::kore::ast::Symbol {
+                    name: marker.into(),
+                    sort_parameters: Vec::new(),
+                },
+                arguments: Vec::new(),
+            }]);
+        fs::write(
+            &saved,
+            k_rust::kore::printer::Printer::pretty(100).print_definition(&earlier),
+        )
+        .unwrap();
+        let rejected = kprove();
+        assert!(!rejected.status.success(), "{marker}: {rejected:?}");
+        let stderr = String::from_utf8_lossy(&rejected.stderr);
+        assert!(
+            stderr.contains(&format!("is in the earlier saved-proof format {marker}"))
+                && stderr.contains("remove the file and rerun kprove"),
+            "{marker}: {rejected:?}"
+        );
+    }
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -16193,7 +16199,7 @@ endmodule
     assert!(!output.contains("took the reading"), "{output}");
 }
 
-/// The claims of a saved-proof file, each with the readings its `kRustOpenReadings` lists
+/// The claims of a saved-proof file, each with the readings its `kRustDecidedReadings` lists
 /// (`None` when they are not decided readings).
 fn saved_claim_readings(
     saved: &Path,

@@ -54,11 +54,11 @@ pub const SAVED_PROOFS_MODULE: &str =
 /// attribute is not reused either.
 ///
 /// `V3` adds, to each claim, the decided readings of open parameters its proof rests on
-/// ([`OPEN_READINGS_ATTRIBUTE`]; a8 ruling 2026-11-28: a proof resting only on decided readings is
+/// ([`DECIDED_READINGS_ATTRIBUTE`]; a8 ruling 2026-11-28: a proof resting only on decided readings is
 /// saved, listing them). The format moves to `V3` so that a k-rust that predates the attribute,
 /// which would reuse such a proof without warning of its readings, refuses the file as a later
-/// format instead; a `V2` file, whose proofs took no reading, is an earlier format and is set
-/// aside, its claims proved again.
+/// format instead; a `V2` file, like every earlier format, is refused with a message naming its
+/// format and asking for the file to be removed, so its claims are proved again.
 const SAVED_PROOFS_FORMAT: &str = "kRustSavedProofsV3";
 
 /// The prefix every k-rust saved-proof format marker from V2 on shares.
@@ -79,8 +79,8 @@ pub const SAVED_PROOFS_DEFINITION: &str = "kRustSavedProofsDefinition";
 /// saved proof states the same dependence as when it was proven.
 pub const PROVIDED_HOOKS_ATTRIBUTE: &str = "kRustProvidedHooks";
 
-/// The attribute of each claim of a saved-proof module that lists the readings of KCore's open
-/// parameters (`k_rust_backend::open_point`) its proof rests on: string arguments in pairs, each
+/// The attribute of each claim of a saved-proof module that lists the decided readings its proof
+/// took at KCore's parameters (`k_rust_backend::open_point`): string arguments in pairs, each
 /// a parameter's registry name followed by the reading. A proof is saved only when every reading
 /// it rests on is decided ([`decided_reading`]): a decided reading is the semantics' answer at
 /// its point, and the file's digest keys the reading mode and the whole registry
@@ -92,14 +92,14 @@ pub const PROVIDED_HOOKS_ATTRIBUTE: &str = "kRustProvidedHooks";
 /// A claim without the attribute rests on none: under this digest a k-rust that wrote no such
 /// attribute saved only proofs that took no reading. A claim whose attribute is not such a list,
 /// or names a pair the registry's choice does not admit, supports nothing.
-pub const OPEN_READINGS_ATTRIBUTE: &str = "kRustOpenReadings";
+pub const DECIDED_READINGS_ATTRIBUTE: &str = "kRustDecidedReadings";
 
 /// The readings of open parameters a proof rests on.
 pub type ProofReadings = BTreeSet<ParameterReading>;
 
 /// What a saved proof depends on beyond the definition and the assumptions its digest keys: the
 /// provided hooks ([`PROVIDED_HOOKS_ATTRIBUTE`]) and the readings of open parameters
-/// ([`OPEN_READINGS_ATTRIBUTE`]) its proof and the circularities it may apply rest on.
+/// ([`DECIDED_READINGS_ATTRIBUTE`]) its proof and the circularities it may apply rest on.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ProofDependence {
     pub hooks: ProvidedHooks,
@@ -733,7 +733,7 @@ impl SavedProofs {
     /// The proof identities of the claims of `spec_module` a saved proof supports, among those
     /// whose id is in `reusable` ([`reusable_proof_ids`]), each with the provided hooks and the
     /// readings the saved proofs that support it depend on ([`PROVIDED_HOOKS_ATTRIBUTE`],
-    /// [`OPEN_READINGS_ATTRIBUTE`]; their union, when several do). A saved claim without the
+    /// [`DECIDED_READINGS_ATTRIBUTE`]; their union, when several do). A saved claim without the
     /// hooks attribute supports none: what its proof depends on is unknown, and no set may stand
     /// for it; nor does one whose readings attribute is malformed or names a reading that is not
     /// decided.
@@ -772,7 +772,7 @@ impl SavedProofs {
 
     /// Write the claims of `spec_module` whose identity is in `proven_ids`, each with the
     /// provided hooks and readings it maps to ([`PROVIDED_HOOKS_ATTRIBUTE`],
-    /// [`OPEN_READINGS_ATTRIBUTE`]), under the definition digest `definition`.
+    /// [`DECIDED_READINGS_ATTRIBUTE`]), under the definition digest `definition`.
     pub fn save(
         &self,
         spec_module: &Module,
@@ -806,7 +806,7 @@ pub fn saved_proof_definition(
             attributes.0.retain(|attribute| {
                 !matches!(attribute, Pattern::Application { symbol, .. }
                     if symbol.name == PROVIDED_HOOKS_ATTRIBUTE
-                        || symbol.name == OPEN_READINGS_ATTRIBUTE)
+                        || symbol.name == DECIDED_READINGS_ATTRIBUTE)
             });
             attributes
                 .0
@@ -872,11 +872,11 @@ pub fn saved_claim_provided_hooks(sentence: &Sentence) -> Option<ProvidedHooks> 
         .collect()
 }
 
-/// The [`OPEN_READINGS_ATTRIBUTE`] of a saved claim whose proof rests on `readings`.
+/// The [`DECIDED_READINGS_ATTRIBUTE`] of a saved claim whose proof rests on `readings`.
 fn readings_attribute(readings: &ProofReadings) -> Pattern {
     Pattern::Application {
         symbol: Symbol {
-            name: OPEN_READINGS_ATTRIBUTE.into(),
+            name: DECIDED_READINGS_ATTRIBUTE.into(),
             sort_parameters: Vec::new(),
         },
         arguments: readings
@@ -887,7 +887,7 @@ fn readings_attribute(readings: &ProofReadings) -> Pattern {
     }
 }
 
-/// The readings a saved claim's [`OPEN_READINGS_ATTRIBUTE`] lists: none when it has no such
+/// The readings a saved claim's [`DECIDED_READINGS_ATTRIBUTE`] lists: none when it has no such
 /// attribute (see the attribute's documentation); `None` when the attribute is not a list of
 /// parameter and reading string pairs, or names a pair that is not decided
 /// ([`decided_reading`]), so what its proof rests on is unknown here.
@@ -897,7 +897,7 @@ pub fn saved_claim_readings(sentence: &Sentence) -> Option<ProofReadings> {
         return None;
     };
     let Some(arguments) = attributes.0.iter().find_map(|attribute| match attribute {
-        Pattern::Application { symbol, arguments } if symbol.name == OPEN_READINGS_ATTRIBUTE => {
+        Pattern::Application { symbol, arguments } if symbol.name == DECIDED_READINGS_ATTRIBUTE => {
             Some(arguments)
         }
         _ => None,
@@ -1364,7 +1364,7 @@ mod tests {
         assert!(unrecorded.proven_ids(spec, &reusable).is_empty());
     }
 
-    /// A saved claim lists the readings its proof rests on (`kRustOpenReadings`), and a later
+    /// A saved claim lists the readings its proof rests on (`kRustDecidedReadings`), and a later
     /// run reads them back with it. Only decided readings are read back: a listed pair the
     /// registry's choice does not admit (here the weakest reading of `total{}()` alone, which
     /// only withholds) leaves the claim unsupported. A claim without the attribute rests on none.
