@@ -4568,8 +4568,9 @@ module MAIN
 ///
 /// kk:t290-float-literal-neg-zero: which zero the token `-0.0` names is open
 /// (float-zero-literal-sign), so a result of the zero's sign, `roundFloat(-0.0, 24, 8)`,
-/// `ceilFloat(-0.0)` and the odd root `rootFloat(-0.0, 3)`, stays; the even root of `0.0` is +0
-/// at either zero and folds.
+/// `ceilFloat(-0.0)` and the odd root `rootFloat(-0.0, 3)`, stays; so does the even root
+/// `rootFloat(0.0, 2)`: +0 at the positive zero, and left open at the negative zero (an even root
+/// of -0.0), so it is no one datum at both.
 #[test]
 fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() {
     let open = [
@@ -4580,6 +4581,7 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "roundFloat(-0.0, 24, 8)",
         "ceilFloat(-0.0)",
         "rootFloat(-0.0, 3)",
+        "rootFloat(0.0, 2)",
     ];
     let determined = [
         "Int2Float(3, 24, 8)",
@@ -4596,7 +4598,6 @@ fn leaves_conversions_roots_and_encodings_the_definition_leaves_open_unfolded() 
         "ceilFloat(-0.5)",
         "truncFloat(Infinity)",
         "rootFloat(-8.0, 3)",
-        "rootFloat(0.0, 2)",
         "rootFloat(NaN, 2)",
         "rootFloat(Infinity, 2)",
         "rootFloat(-Infinity, 3)",

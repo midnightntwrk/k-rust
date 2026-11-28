@@ -6368,9 +6368,6 @@ mod tests {
             ("NaN", 2, "NaNp53x11"),
             ("Infinityf", 2, "Infinityp24x8"),
             ("-Infinity", 2, "NaNp53x11"),
-            ("0.0", 2, "0e+00p53x11"),
-            ("-0.0f", 2, "0e+00p24x8"),
-            ("-0.0", 2, "0e+00p53x11"),
             ("8.0f", 3, "2.00000000e+00p24x8"),
             ("-8.0", 3, "-2.0000000000000000e+00p53x11"),
             ("27.0", 3, "3.0000000000000000e+00p53x11"),
@@ -6379,7 +6376,6 @@ mod tests {
             ("2.0", 0, "NaNp53x11"),
             ("2.0", 1, "2.0000000000000000e+00p53x11"),
             ("4.0", -1, "2.5000000000000000e-01p53x11"),
-            ("-0.0", -2, "Infinityp53x11"),
             ("Infinity", -3, "0e+00p53x11"),
             ("-Infinity", 3, "-Infinityp53x11"),
             ("-Infinity", -3, "-0e+00p53x11"),
@@ -6395,9 +6391,15 @@ mod tests {
                 "root({value}, {degree})"
             );
         }
-        // In an odd degree the root of a zero has the zero's sign, so it rests on which zero the
-        // token names. (An even degree gives one datum at both zeros, as above.)
+        // The root of a zero token rests on which zero it names: in an odd degree the root has
+        // the zero's sign; in an even positive degree +0's root is +0 and -0's is left open
+        // (outside the described domain), and in a degree of 0 or below both are left open, so
+        // the two zeros have no one datum every model gives.
         for (value, degree, expected) in [
+            ("0.0", 2, "0e+00p53x11"),
+            ("-0.0f", 2, "0e+00p24x8"),
+            ("-0.0", 2, "0e+00p53x11"),
+            ("-0.0", -2, "Infinityp53x11"),
             ("-0.0", 3, "-0e+00p53x11"),
             ("-0.0", -3, "-Infinityp53x11"),
             ("0.0f", -3, "Infinityp24x8"),

@@ -811,7 +811,7 @@ fn unary(
     match value {
         Operand::Computed(value) => {
             at_zero_operand_signs(&[(value, &arguments[0])], operation(value), |operands| {
-                operation(operands[0])
+                Some(operation(operands[0]))
             })
         }
         Operand::Uncomputed { format, .. } => Ok(uncomputed_operands(hook, &[&format])),
@@ -822,7 +822,9 @@ fn unary(
 /// it is read from. A token of value 0 names one of the two zeros of its format, and
 /// kk:t290-float-literal-neg-zero leaves open which: `result` rests on it exactly where
 /// `compute` gives another datum once the operands written as one zero token are read as the
-/// other zero (each such token alone, or both). There the application is the open point
+/// other zero (each such token alone, or both), or gives none (`None`): no one datum that every
+/// model gives at both readings, as where the description states a value at one zero and leaves
+/// the other's open. There the application is the open point
 /// float-zero-literal-sign, read as `super::at_open_point` says: `written-sign` gives `result`,
 /// computed from the written signs, and `rest` names no zero, so the application is left
 /// unevaluated. Operands written as one token are one term and name one datum, so
@@ -832,7 +834,7 @@ fn unary(
 fn at_zero_operand_signs(
     operands: &[(KFloat, &Term)],
     result: KFloat,
-    compute: impl Fn(&[KFloat]) -> KFloat,
+    compute: impl Fn(&[KFloat]) -> Option<KFloat>,
 ) -> HookResult<BuiltinResult> {
     use crate::open_point::{OpenPoint, WRITTEN_SIGN};
     // The zero tokens among the operands, each once: an operand that is not a zero token
@@ -856,7 +858,7 @@ fn at_zero_operand_signs(
                 }
             })
             .collect();
-        compute(&variant).token() != written
+        compute(&variant).is_none_or(|value| value.token() != written)
     });
     if !rests_on_a_sign {
         return Ok(BuiltinResult::Value(float_term(result)));
@@ -996,32 +998,22 @@ pub(crate) fn zero_difference(hook: &str, arguments: &[Term]) -> bool {
 /// `outside-domain`): k-rust's, or another value of the format, `+0.0` for k-rust's NaN and NaN
 /// otherwise.
 fn sampled_root(value: KFloat, degree: &BigInt) -> KFloat {
-    let (root, chosen) = seeded_root(value, degree);
-    if chosen {
-        choice_sampling::taken(super::ChosenClass::OutsideDomain);
-    }
-    root
-}
-
-/// [`sampled_root`]'s value, and whether the seed chose it (class `outside-domain`), recording
-/// nothing: the value the seed's model gives `rootFloat(value, degree)`.
-fn seeded_root(value: KFloat, degree: &BigInt) -> (KFloat, bool) {
     let root = value.root(degree);
     let Some(seed) = choice_sampling::seed() else {
-        return (root, false);
+        return root;
     };
     if root_described(value.as_f64(), degree) {
-        return (root, false);
+        return root;
     }
+    choice_sampling::taken(super::ChosenClass::OutsideDomain);
     if !choice_sampling::bit(seed) {
-        return (root, true);
+        return root;
     }
-    let other = if root.is_nan() {
+    if root.is_nan() {
         root.positive_zero()
     } else {
         root.nan()
-    };
-    (other, true)
+    }
 }
 
 fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -1036,12 +1028,20 @@ fn root(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
         Operand::Computed(value) => value,
         Operand::Uncomputed { format, .. } => return Ok(uncomputed_operands(hook, &[&format])),
     };
-    // The other zero's root is the one the same model gives: under a seed, the seed's value
-    // wherever the description does not cover it, so `rootFloat(±0.0, -3)` is one NaN there.
+    // The other zero's root is compared by the description's values, not by a model's pick: one
+    // datum at both zeros only where the description states the root at each and the two agree.
+    // Where it leaves either open (an even root of -0.0, a degree of 0 or below) models give the
+    // two zeros unrelated values, so `rootFloat(0.0, 2)` (+0.0, and -0.0's even root left open)
+    // reads the point. A seed chooses only the written zero's value there, never whether the
+    // point is read.
+    let described = root_described(value.as_f64(), &degree);
     at_zero_operand_signs(
         &[(value, &arguments[0])],
         sampled_root(value, &degree),
-        |operands| seeded_root(operands[0], &degree).0,
+        |operands| {
+            (described && root_described(operands[0].as_f64(), &degree))
+                .then(|| operands[0].root(&degree))
+        },
     )
 }
 
@@ -1109,7 +1109,7 @@ fn round(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     at_zero_operand_signs(
         &[(value, &arguments[0])],
         value.round_to(&format),
-        |operands| operands[0].round_to(&format),
+        |operands| Some(operands[0].round_to(&format)),
     )
 }
 
@@ -1343,7 +1343,7 @@ fn binary(hook: &str, arguments: &[Term], operation: BinaryOperation) -> HookRes
     at_zero_operand_signs(
         &[(left, &arguments[0]), (right, &arguments[1])],
         left.binary(right, operation),
-        |operands| operands[0].binary(operands[1], operation),
+        |operands| Some(operands[0].binary(operands[1], operation)),
     )
 }
 
@@ -1997,6 +1997,27 @@ mod tests {
         assert!(own.is_nan() && other.as_f64() == 0.0);
         let (own, other) = floats("FLOAT.root", &[float("-0.0"), int(2)]);
         assert!(own.as_f64() == 0.0 && other.is_nan());
+        // A seed chooses no value of `rootFloat(0.0, 2)`, +0.0 by the description, and does not
+        // move whether its zero token's sign is read: -0.0's even root is left open whatever
+        // the seed, so every run reads float-zero-literal-sign there.
+        let run = || {
+            let scope =
+                crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+            let result = evaluate("FLOAT.root", &[float("0.0"), int(2)]);
+            (result, scope.readings())
+        };
+        let unseeded = run();
+        assert_eq!(
+            unseeded.1,
+            [crate::open_point::ParameterReading::of(
+                crate::open_point::OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+                crate::open_point::WRITTEN_SIGN
+            )]
+        );
+        for seed in [1, 2, 3] {
+            let seeded = crate::choice_sampling::with_seed(NonZeroU64::new(seed).unwrap(), run);
+            assert_eq!(seeded, unseeded, "seed {seed}");
+        }
         // Determined values do not move: those no text left open, and those the amendments
         // determine (an inexact or overflowing conversion, 0, an inexact root, a rounding to an
         // integer of a NaN, an infinity or to a zero, and a root in a positive degree of a NaN, a
