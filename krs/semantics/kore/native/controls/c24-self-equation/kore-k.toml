@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c24-self-equation.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: at the one sort SortS{}, f a function symbol with function{}() alone and no one-value
+#   axiom; e, f(X0) = f(X0) where X0 is a, with no mark (50); e', f(X0) = b for every X0, with
+#   owise{}() (200); the rewrite axiom d => f(a). Each constant denotes one element, and no two share
+#   one.
+#   At a. e's premise holds, so e applies (kk:t11-eq-applies) and restricts e', whose A_200 holds e's
+#   premise at a (kk:t12-eq-priority-owise [ruling.kore]): e' states nothing at a. e states
+#   f(a) = f(a), true of every value, so it fixes none. kk:t13-fn-no-equation, widened
+#   (2026-11-25), reason (6): such an equation "applies at 0 (kk:t11-eq-applies)", no rule of a larger
+#   number is tried there, and "an equality of a pattern with itself is the whole carrier at every
+#   valuation", so it bounds f(a) neither from above nor from below: "the point is (2)'s and (3)'s at
+#   those applications". With no one-value fact (kk:t14-total-no-equation's shape needs one), f(a)
+#   may denote nothing or one unnamed element.
+#   The decided default. KCore's registry decides t13's point (parameter
+#   function-application-without-equation, default rest; KDEFAULTS, k-rust-a8's ruling (A) of
+#   2026-11-27), so no fork is made. Under rest f(a) is in each interpretation none or one element:
+#   where none, d's right side has no value, and d is no final under t03's decided default
+#   applied-blocks; where one, d steps to it, and whether d => f(a) applies to it again asks whether
+#   that element is d's, which no sentence states. e' is not reached: were the owise equation read
+#   as unrestricted beside a self-equation, f(a) = b would be the value, and the end {b}.
+#   Rest computes nothing at f(a) (k-rust-a8, KDROWS3): the application stays in the state as
+#   written, a residual that denotes, per interpretation, none or one element. Where it is an element
+#   other than d's, that state is final; where it is d's, d steps to d again and no state is final;
+#   where it is none, there is no final configuration. So the end is the one conditioned pattern
+#   \and{SortS{}}(Lblf{}(Lbla{}()), \not{SortS{}}(Lbld{}())) (the form of
+#   kk:t423-unstated-fact-conditional-end's first pattern), by the writing convention W1 of
+#   ../SCHEMA.md 2.3's conditioned normal form (CONDNF, k-rust-a8's ruling of 2026-11-28), as at
+#   c13-t13-uncovered. kore.k does not write it yet: its matcher answers silentAnswer(),
+#   unsupported("KK-EQ-SILENT"), where the residual meets d's left side; native/FLOW.toml waives the
+#   expectation with that answer, ticket KK-EQ-SILENT, until kore.k computes the conditioned end.
+#   (Before KD-DECIDE4 the point was a named silence,
+#   unsupported("KK-EQ-OPEN-SET-PARTIAL"); from KD-DECIDE4 to KDROWS3 rule t13-rest answered
+#   KK-EQ-SILENT at the point itself.)
+
+[inputs]
+DEF = { "$file" = "c24-self-equation.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C24-SELF-EQUATION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

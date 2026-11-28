@@ -120,8 +120,10 @@ async function replay(name: string, def: string, pgm: string, module = "CASE"): 
 // Two answer cells are one term: each K text read back by the binding, compared as KAST.
 const sameCell = (left: string, right: string) =>
   binding.kastFirstDifferenceNative(binding.parseKastNative(left).json, binding.parseKastNative(right).json) === null;
+// A kompiled case's end is at its top cell's sort, the start's, at the module CASE.
+const TOP = { module: "CASE", sort: JSON.stringify({ tag: "SortApp", name: "SortGeneratedTopCell", args: [] }) };
 const doneOf = (def: string, ...finals: string[]) =>
-  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), finals.map((name) => ({ text: fixture(name) }))).text;
+  doneAnswer(binding, koreK(), binding.parseKoreDefinitionNative(def), TOP, finals.map((name) => ({ text: fixture(name) }))).text;
 const cell = (a: Answer) => {
   if (a.end !== "final") throw new Error(`the answer is ${JSON.stringify(a)}, not final`);
   return a.cells.answer;
