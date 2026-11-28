@@ -317,6 +317,7 @@ pub(crate) fn run_session(
         stats: Stats::default(),
         mismatches: Vec::new(),
         schedule: options.schedule,
+        jobs,
         within: None,
         within_case: None,
         support: ClaimSupport::new(spec.validator.baseline()),
@@ -1025,6 +1026,7 @@ pub(crate) fn search_derived(
         support: ClaimSupport::new(spec.validator.baseline()),
         spelling,
         projected: None,
+        jobs: None,
         finished: Finished::new(vocabulary, manifest),
         // A derived search judges under no projection, so every request is cut at its first
         // decided difference, as without projections.

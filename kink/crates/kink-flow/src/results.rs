@@ -845,6 +845,50 @@ impl<'a> BaselineRunner<'a> {
         self.session.borrow_mut().adopt(other.session.into_inner());
     }
 
+    /// A runner like this one ([`Self::parts`]) whose session is `session`, a fork of this
+    /// runner's ([`Self::fork_session`]), for a worker thread's mutant runs (`run --jobs`,
+    /// `Search::run_ahead`).
+    pub(crate) fn with_session(self, session: BaselineSession<'a>) -> Self {
+        *self.session.borrow_mut() = session;
+        self
+    }
+
+    /// A fork of this runner's session for a worker thread (kink-campaign
+    /// `BaselineSession::fork`): its stored baseline runs of the programs `ids`, keeping the
+    /// mutant runs its calls make.
+    pub(crate) fn fork_session(&self, ids: &[&str]) -> BaselineSession<'a> {
+        self.session.borrow().fork(ids)
+    }
+
+    /// The session of this runner, given back by a worker thread.
+    pub(crate) fn into_session(self) -> BaselineSession<'a> {
+        self.session.into_inner()
+    }
+
+    /// Takes the mutant runs `session` (a fork, [`Self::fork_session`]) kept for which `inside`
+    /// holds into this runner's session, so that its next calls take them in place of making
+    /// them (kink-campaign `BaselineSession::adopt_mutant_runs`).
+    pub(crate) fn adopt_mutant_runs(
+        &self,
+        session: BaselineSession<'a>,
+        inside: &dyn Fn(&kink_campaign::TestEvidence) -> bool,
+    ) -> usize {
+        self.session.borrow_mut().adopt_mutant_runs(session, inside)
+    }
+
+    /// Drops every mutant run this runner's session was given; returns the programs they were
+    /// of, in the order they were taken.
+    pub(crate) fn clear_mutant_runs(&self) -> Vec<String> {
+        let mut session = self.session.borrow_mut();
+        let ids = session
+            .mutant_runs()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        session.clear_mutant_runs();
+        ids
+    }
+
     /// What the last campaign call of this command ran: wall times, leaf censuses and baseline
     /// coverage, as the session recorded them (outside every evidence row, digest and key).
     pub fn last_call(&self) -> CallRecording {
@@ -2924,6 +2968,11 @@ thread_local! {
     /// The programs (by id) whose baseline the calling thread ran again after the pool, in the
     /// order it ran them.
     pub(crate) static RUN_AGAIN: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The programs (by id) of every worker's mutant run the command's session held for a
+    /// campaign call of the kill search (`run --jobs`), which the call took where it reached that
+    /// program, call after call.
+    pub(crate) static ADOPTED_MUTANT_RUNS: std::cell::RefCell<Vec<String>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
 

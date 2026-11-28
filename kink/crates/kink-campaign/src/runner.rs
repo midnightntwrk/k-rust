@@ -1379,7 +1379,9 @@ struct BaselineKey {
     observe: Observe,
 }
 
-/// A stored live baseline run, under its key.
+/// A stored live baseline run, under its key. Its parts are shared, so that a session forked for
+/// a worker thread ([`BaselineSession::fork`]) holds the run without copying it.
+#[derive(Clone)]
 struct StoredBaseline {
     key: BaselineKey,
     run: StoredRun,
@@ -1389,6 +1391,7 @@ struct StoredBaseline {
 /// judged with the exclusions of the load it executed on, and every call prepares its own
 /// baseline `Runtime`, so its own load: a hit must not judge a stored run against the requesting
 /// call's load alone.
+#[derive(Clone)]
 enum StoredRun {
     /// A run whose producing load had no definition-level exclusion: its classifier-independent
     /// part, exactly as [`Runtime::execute`] returned it (the adapter's execution and the run
@@ -1397,8 +1400,8 @@ enum StoredRun {
     /// requesting campaign's classifier (flow F-16), under the producing load's facts combined
     /// with the requesting call's ([`DefinitionExclusions::combined`]).
     Executed {
-        executed: Box<Executed>,
-        load: Box<DefinitionExclusions>,
+        executed: Arc<Executed>,
+        load: Arc<DefinitionExclusions>,
     },
     /// A run whose producing load was excluded ([`DefinitionExclusions::definition_exclusion`]:
     /// a load stack stop, an implementation-chosen hook, a condition equating two terms): the
@@ -1409,7 +1412,7 @@ enum StoredRun {
     /// run cache (coverage and recording, never evidence) is kept for the call's recording.
     Excluded {
         exclusion: Exclusion,
-        cache: Box<RunCache>,
+        cache: Arc<RunCache>,
     },
 }
 
@@ -1671,6 +1674,98 @@ pub struct BaselineSession<'v> {
     /// A value run's request while its call runs ([`observed_values`]), and what its baseline
     /// run kept; `None` for every other call.
     capture: Option<ValueCapture>,
+    /// The live mutant runs the session keeps or was given ([`Self::fork`],
+    /// [`Self::adopt_mutant_runs`]); empty and unread in every other session.
+    mutants: MutantRuns,
+}
+
+/// Mutant runs made on another session (kink-flow `run --jobs`: a worker thread's fork of the
+/// command's session) and kept for the command's own calls, which take a stored run in place of
+/// making it ([`run_tests`]).
+///
+/// A mutant's run of one test ([`Runtime::run_compared`]) is a function of its key: the
+/// claim-free mutant's compiled definition (its runtime's digest), the request (the test or the
+/// start it runs from, the call's module, budget, solver, modality and stop, the observation
+/// declaration and the test's own stop set) and the bounds, against the baseline's record of the
+/// test, wherever it is made, under k-rust's promise that an execute result is the same on any
+/// thread and on a fresh or a used backend for a run with no stack stop on a load with none. So
+/// a run is kept only from a load with no definition-level exclusion and a full critical-pair
+/// check that did not stop for lack of stack, and taken only by a call whose own load and check
+/// are such: the stored run is then the run the call would make. Which stored runs are inside
+/// the promise beside that (no stack stop of the run itself, no refused segment, nothing left
+/// unjudged) is the adopting caller's reading ([`BaselineSession::adopt_mutant_runs`]).
+/// Everything after the run (the judgement across both definitions, the observation slot, the
+/// plan, the report) is made by the requesting call as for a live run.
+#[derive(Default)]
+struct MutantRuns {
+    /// Whether the session's calls keep their live mutant runs (a fork).
+    keep: bool,
+    /// At most this many of each mutant's tests are run, the rest left skipped: a fork's call
+    /// that runs only the first test of the caller's order ([`BaselineSession::with_mutant_test_limit`]).
+    limit: Option<usize>,
+    runs: Vec<StoredMutantRun>,
+}
+
+/// One kept mutant run ([`MutantRuns`]).
+struct StoredMutantRun {
+    key: MutantRunKey,
+    evidence: TestEvidence,
+    cache: RunCache,
+}
+
+/// Every input of one mutant run ([`MutantRuns`]) besides the command's campaign and options,
+/// which every call of the sessions that share runs is made with.
+#[derive(Clone, Debug, PartialEq)]
+struct MutantRunKey {
+    digest: Sha256Digest,
+    test: TestCase,
+    module: String,
+    budget: ExecutionBudget,
+    solver: BackendOptions,
+    modality: ResultModality,
+    stop: Stop,
+    observe: Observe,
+    test_stops: Option<BTreeSet<String>>,
+    max_polls: Option<u64>,
+    against: Option<BaselineRecord>,
+}
+
+impl MutantRunKey {
+    fn of(
+        campaign: &Campaign<'_>,
+        runtime: &Runtime,
+        test: &TestCase,
+        id: &str,
+        max_polls: Option<u64>,
+        against: Option<&BaselineRecord>,
+    ) -> Self {
+        let declared = runtime
+            .observe
+            .as_ref()
+            .map_or(Observe::NONE, |observing| observing.declared);
+        Self {
+            digest: runtime.digest,
+            test: test.clone(),
+            module: campaign.module.to_owned(),
+            budget: campaign.budget,
+            solver: runtime.solver,
+            modality: runtime.modality,
+            stop: runtime.stop,
+            observe: declared.without_test_stops(),
+            test_stops: declared.test_stops(id).cloned(),
+            max_polls,
+            against: against.cloned(),
+        }
+    }
+}
+
+impl MutantRuns {
+    /// Whether a run on `runtime` is kept or taken: its load had no definition-level exclusion
+    /// and its full critical-pair check no stack stop ([`MutantRuns`]).
+    fn shareable(runtime: &Runtime) -> bool {
+        runtime.exclusions.definition_exclusion().is_none()
+            && !runtime.data.as_ref().is_some_and(DataFacts::stack_stopped)
+    }
 }
 
 /// A value run's request ([`observed_values`]): the channels whose elements' values the call's
@@ -1696,7 +1791,94 @@ impl<'v> BaselineSession<'v> {
             bindings: None,
             depth: std::num::NonZeroUsize::MIN,
             capture: None,
+            mutants: MutantRuns::default(),
         }
+    }
+
+    /// A session for another thread's calls (kink-flow `run --jobs`): this one's validator,
+    /// assumptions, baseline data, bindings and depth, its stored baseline runs of the tests
+    /// `test_ids` (shared, not copied), no counts and no recording, keeping every live mutant
+    /// run its calls make ([`MutantRuns`]) for [`Self::adopt_mutant_runs`].
+    #[must_use]
+    pub fn fork(&self, test_ids: &[&str]) -> Self {
+        Self {
+            validator: self.validator,
+            compiled: self.compiled.clone(),
+            runs: self
+                .runs
+                .iter()
+                .filter(|stored| test_ids.contains(&stored.key.test_id.as_str()))
+                .cloned()
+                .collect(),
+            live: 0,
+            reused: 0,
+            last_call: CallRecording::default(),
+            assume_joined: self.assume_joined.clone(),
+            baseline_data: self.baseline_data.clone(),
+            bindings: self.bindings.clone(),
+            depth: self.depth,
+            capture: None,
+            mutants: MutantRuns {
+                keep: true,
+                limit: None,
+                runs: Vec::new(),
+            },
+        }
+    }
+
+    /// The session, each mutant of its calls running at most `limit` tests of its order, the
+    /// rest left skipped (a fork's lead call, kink-flow `run --jobs`: the first test of the
+    /// caller's order, whose plan then names that order). A call made under a limit is no
+    /// mutant's verdict: only its kept runs and its order are read.
+    #[must_use]
+    pub fn with_mutant_test_limit(mut self, limit: usize) -> Self {
+        self.mutants.limit = Some(limit);
+        self
+    }
+
+    /// Takes the mutant runs `other` (a [`Self::fork`] of this session) kept for which `inside`
+    /// holds, after this session's, so that this session's calls take them in place of running
+    /// them; a run whose key this session already holds is not taken twice. The caller passes
+    /// only runs inside k-rust's promise (no stack stop, no refused segment, nothing unjudged).
+    /// Returns how many were taken.
+    ///
+    /// # Panics
+    ///
+    /// When `other` is a session of another validator.
+    pub fn adopt_mutant_runs(
+        &mut self,
+        other: Self,
+        inside: &dyn Fn(&TestEvidence) -> bool,
+    ) -> usize {
+        assert!(
+            std::ptr::eq(self.validator, other.validator),
+            "a session adopts only the runs of a session of its own validator"
+        );
+        let mut taken = 0;
+        for stored in other.mutants.runs {
+            if inside(&stored.evidence)
+                && !self.mutants.runs.iter().any(|run| run.key == stored.key)
+            {
+                self.mutants.runs.push(stored);
+                taken += 1;
+            }
+        }
+        taken
+    }
+
+    /// Drops every mutant run the session was given ([`Self::adopt_mutant_runs`]).
+    pub fn clear_mutant_runs(&mut self) {
+        self.mutants.runs.clear();
+    }
+
+    /// The test ids of the mutant runs the session holds, in the order it took or kept them.
+    #[must_use]
+    pub fn mutant_runs(&self) -> Vec<&str> {
+        self.mutants
+            .runs
+            .iter()
+            .map(|stored| stored.key.test.id.as_str())
+            .collect()
     }
 
     /// The session, every baseline result run of its calls collecting the bindings of its fired
@@ -1952,11 +2134,11 @@ impl<'v> BaselineSession<'v> {
         let run = match runtime.exclusions.definition_exclusion() {
             Some(exclusion) => StoredRun::Excluded {
                 exclusion,
-                cache: Box::new(executed.cache),
+                cache: Arc::new(executed.cache),
             },
             None => StoredRun::Executed {
-                executed: Box::new(executed),
-                load: Box::new(runtime.exclusions.clone()),
+                executed: Arc::new(executed),
+                load: Arc::new(runtime.exclusions.clone()),
             },
         };
         self.runs.push(StoredBaseline { key, run });
@@ -2758,6 +2940,7 @@ fn run_campaign_session(
             &admission,
             &mut observations,
             first.as_deref_mut(),
+            &mut session.mutants,
         );
         session
             .last_call
@@ -3601,6 +3784,7 @@ fn run_mutant(
     admission: &MutantAdmission,
     observations: &mut BaselineObservations<'_>,
     first: Option<&mut FirstTests<'_>>,
+    mutants: &mut MutantRuns,
 ) -> MutantExecution {
     match mutant_sides(
         campaign,
@@ -3655,13 +3839,14 @@ fn run_mutant(
                 (None, Some(order)) => order.clone(),
                 (None, None) => campaign.tests.iter().map(|test| test.id.clone()).collect(),
             };
-            let (tests, evidence, recordings) = run_tests(
+            let (tests, evidence, recordings) = run_tests_sharing(
                 campaign,
                 &mut sides,
                 paired,
                 &order,
                 options.schedule,
                 observations,
+                mutants,
             );
             MutantExecution {
                 tests,
@@ -4223,6 +4408,7 @@ impl MutantSides {
 
 /// A prepared mutant's test plans and runs, in manifest order, and the session's recordings of
 /// its live runs (recording only: nothing here reads them).
+#[cfg(test)]
 fn run_tests(
     campaign: &Campaign<'_>,
     sides: &mut MutantSides,
@@ -4231,6 +4417,29 @@ fn run_tests(
     schedule: ScheduleMode,
     observations: &mut BaselineObservations<'_>,
 ) -> (Vec<TestPlan>, Vec<TestEvidence>, Vec<RunRecording>) {
+    run_tests_sharing(
+        campaign,
+        sides,
+        paired,
+        order,
+        schedule,
+        observations,
+        &mut MutantRuns::default(),
+    )
+}
+
+/// [`run_tests`], keeping each live mutant run in `mutants` or taking a run it holds in place of
+/// making it ([`MutantRuns`]), and running at most its limit of tests.
+fn run_tests_sharing(
+    campaign: &Campaign<'_>,
+    sides: &mut MutantSides,
+    paired: &BTreeMap<&str, PairedTest<'_>>,
+    order: &[String],
+    schedule: ScheduleMode,
+    observations: &mut BaselineObservations<'_>,
+    mutants: &mut MutantRuns,
+) -> (Vec<TestPlan>, Vec<TestEvidence>, Vec<RunRecording>) {
+    let shareable = MutantRuns::shareable(&sides.runtime);
     let mut tests = Vec::with_capacity(campaign.tests.len());
     let mut evidence = Vec::with_capacity(campaign.tests.len());
     let mut recordings = Vec::new();
@@ -4238,7 +4447,8 @@ fn run_tests(
     for id in order {
         let pair = &paired[id.as_str()];
         let (test, baseline) = (pair.test, pair.baseline);
-        if killed {
+        // A fork's lead call past its limit leaves the rest skipped (no verdict reads it).
+        if killed || mutants.limit.is_some_and(|limit| evidence.len() >= limit) {
             tests.push(TestPlan {
                 test_id: test.id.clone(),
                 run: TestRun::SkippedAfterKill,
@@ -4283,15 +4493,48 @@ fn run_tests(
                 },
                 RunCache::default(),
             ),
-            None => sides.runtime.run_compared(
-                campaign,
-                pair.mutant_test.as_ref().unwrap_or(test),
-                RunBounds {
-                    max_work: None,
-                    max_polls: pair.mutant_max_polls,
-                },
-                baseline_record(baseline),
-            ),
+            None => {
+                let request = pair.mutant_test.as_ref().unwrap_or(test);
+                let shared = (shareable && (mutants.keep || !mutants.runs.is_empty())).then(|| {
+                    MutantRunKey::of(
+                        campaign,
+                        &sides.runtime,
+                        request,
+                        &test.id,
+                        pair.mutant_max_polls,
+                        baseline_record(baseline),
+                    )
+                });
+                let stored = shared.as_ref().and_then(|key| {
+                    mutants
+                        .runs
+                        .iter()
+                        .find(|stored| stored.key == *key)
+                        .map(|stored| (stored.evidence.clone(), stored.cache.clone()))
+                });
+                match stored {
+                    Some(stored) => stored,
+                    None => {
+                        let (evidence, cache) = sides.runtime.run_compared(
+                            campaign,
+                            request,
+                            RunBounds {
+                                max_work: None,
+                                max_polls: pair.mutant_max_polls,
+                            },
+                            baseline_record(baseline),
+                        );
+                        if let Some(key) = shared.filter(|_| mutants.keep) {
+                            mutants.runs.push(StoredMutantRun {
+                                key,
+                                evidence: evidence.clone(),
+                                cache: cache.clone(),
+                            });
+                        }
+                        (evidence, cache)
+                    }
+                }
+            }
         };
         if let Some(recording) = &cache.recording {
             recordings.push(recording.clone());
@@ -7381,8 +7624,8 @@ mod tests {
                             observe: Observe::NONE,
                         },
                         run: StoredRun::Executed {
-                            executed: Box::new(executed),
-                            load: Box::default(),
+                            executed: Arc::new(executed),
+                            load: Arc::default(),
                         },
                     });
                     let (evidence, _) = session.baseline_run(&mut runtime, &campaign, test, true);
@@ -7641,8 +7884,8 @@ mod tests {
                             observe: Observe::NONE,
                         },
                         run: StoredRun::Executed {
-                            executed: Box::new(executed),
-                            load: Box::default(),
+                            executed: Arc::new(executed),
+                            load: Arc::default(),
                         },
                     });
                     let (reused, _) = session.baseline_run(&mut runtime, &campaign, test, true);
