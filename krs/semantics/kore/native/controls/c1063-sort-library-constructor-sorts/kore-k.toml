@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1063-sort-library-constructor-sorts.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The library sorts Stream, FFIType and MetaVariable, on a K-shaped text (n1/CASEPLAN.toml group
+#   sort-library-constructor-sorts). None has a sort hook, so each row takes this control by citation.
+#   The text: Int and String declared with hook{}("INT.Int") and hook{}("STRING.String"); a sort K with
+#   no symbol; Stream with K-IO's four constructors #buffer(K), #istream(Int), #parseInput(String,
+#   String) and #ostream(Int) (domains.md:2702-2705); FFIType with two of FFI's constant constructors,
+#   #sint and #void; MetaVariable with no symbol (unification.k:20); the constructors go, c(Stream,
+#   FFIType), bad1 and bad2; the axioms kompile writes for every constructor (functional, injectivity,
+#   no-confusion, and the no-junk axioms of S, Stream and FFIType, FFIType's over the two constructors
+#   the text declares); and three rewrite axioms: go, conjoined with \exists X:MetaVariable. \top,
+#   => c(#istream(0), #sint); c(#ostream(0), T) => bad1; c(St, #void) => bad2. The names are not read.
+#   Stream. Two different constructors of Stream build no common element, and one constructor at
+#   different arguments builds different elements: #istream(0) and #ostream(0) are two elements
+#   (kk:t772-stream-sort (1)); the text's no-confusion axiom of #istream and #ostream states it.
+#   FFIType. Its constant constructors are pairwise different elements (kk:t778-ffi-hooks-ffitype (1)), so
+#   #sint is not #void; the text's no-confusion axiom states it.
+#   MetaVariable. It has no production, yet it has an element in every model, which no closed term
+#   denotes (kk:t782-unification-world). The text writes no axiom of the sort, and every sort's carrier is
+#   nonempty, so \exists X:MetaVariable. \top is \top: the conjunct holds and the left side of go's rule
+#   is go.
+#   The run. go's rule applies at go; its right side is one element (the functional axioms of c,
+#   #istream and #sint), go's one successor (kk:t02-step-successors). bad1's rule does not match it, its
+#   stream #istream(0) being apart from #ostream(0); bad2's rule does not match it, #sint being apart
+#   from #void; go's rule does not match a c-term (no-confusion). So the successor is final
+#   (kk:t06-final-configuration), and the end is that one final, in every model of the text.
+#   What this control tells. A reading that took a sort with no production to be empty would make the
+#   conjunct \bottom and go's rule never apply: go would be final and the end {go}.
+
+[inputs]
+DEF = { "$file" = "c1063-sort-library-constructor-sorts.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1063-SORT-LIBRARY-CONSTRUCTOR-SORTS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblistream\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblsint\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
