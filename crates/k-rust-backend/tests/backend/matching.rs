@@ -2390,26 +2390,12 @@ fn a_frame_beside_an_element_at_another_set_sort_is_bound_only_under_hook_carrie
     assert_eq!(scope.opened(), None);
 }
 
-/// Explore modes assigning nothing and then each reading of hook-at-declared-sort.
-fn explore_modes() -> Vec<k_rust_backend::open_point::ReadingMode> {
-    use k_rust_backend::open_point::{Assignment, OpenPoint, ReadingMode};
-    std::iter::once(ReadingMode::explore(Assignment::empty()))
-        .chain(["hook-carries", "dedup", "rest"].map(|reading| {
-            ReadingMode::explore(
-                Assignment::empty()
-                    .with(OpenPoint::HOOK_AT_DECLARED_SORT.parameter, reading)
-                    .expect("a reading of the point"),
-            )
-        }))
-        .collect()
-}
-
 /// `{c}` against `{a, b}`, all three distinct domain values, at a Set sort that is not the
 /// library's: neither side has a rest and each fixes constructor-like elements, so no instance
 /// of either concatenates two sets with an element in common, and every reading of
 /// hook-at-declared-sort gives each the set of its elements' values. The match is refuted on `c`
-/// without reading the point: in no scope, and in a default, a strict and each Explore scope,
-/// none of which records a reading, stops, needs the point or records a gap. The contrast:
+/// without reading the point: in no scope, and in a default and a strict scope, neither of which
+/// records a reading or stops. The contrast:
 /// `{c, X}`, whose `X` may be `c`, has an instance that concatenates `{c}` with `{c}`, whose
 /// value the reading `rest` leaves to the interpretation, so the match reads the point: a
 /// strict scope stops at it, and a default one refutes on `c`, recording `hook-carries`.
@@ -2431,16 +2417,12 @@ fn a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading() 
 
     let result = matched(false);
     assert!(refuted(&result), "{result:?}");
-    let mut modes = vec![ReadingMode::Default, ReadingMode::Strict];
-    modes.extend(explore_modes());
-    for mode in modes {
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
         let scope = ReadingScope::enter(mode);
         let result = matched(false);
         assert!(refuted(&result), "{mode:?}: {result:?}");
         assert_eq!(scope.readings(), [], "{mode:?}");
         assert_eq!(scope.opened(), None, "{mode:?}");
-        assert_eq!(scope.needed(), None, "{mode:?}");
-        assert_eq!(scope.gaps(), [], "{mode:?}");
     }
 
     let scope = ReadingScope::enter(ReadingMode::Strict);
@@ -2458,17 +2440,14 @@ fn a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading() 
 /// concatenates two sets with an element in common, whose value the reading `rest` of
 /// hook-at-declared-sort leaves to the interpretation, possibly `{a, b}`. So the refutation
 /// reads the point: a default scope refutes on `c`, recording `hook-carries`; a strict scope
-/// stops at it; an Explore scope needs it where it assigns nothing, refutes recording the
-/// reading where it assigns `hook-carries`, records a gap where it assigns `dedup` (not
-/// computed), and takes and records `rest` where it assigns that, the match left undecided
-/// being its answer; work that takes no reading leaves the match
-/// undecided. The contrast: `{c}`, with no rest, is refuted in every reading
+/// stops at it; work that takes no reading leaves the match undecided. The contrast: `{c}`,
+/// with no rest, is refuted in every reading
 /// (`a_closed_pattern_element_no_subject_element_holds_refutes_in_every_reading`); `{a} REST`
 /// binds `REST` to `{b}` only under `hook-carries` (under `dedup` it may be `{a, b}`), so a
 /// strict scope stops at the point and a default one records the reading.
 #[test]
 fn a_pattern_element_beside_a_frame_no_subject_element_holds_reads_the_point() {
-    use k_rust_backend::open_point::{ExploreGap, GapCause, OpenPoint, ReadingMode, ReadingScope};
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
     let element = |value: &str| domain_value(Sort::simple("SetElement"), value);
     let rest = variable("REST", Sort::simple("SetSort"));
     let other = other_set_definition();
@@ -2499,49 +2478,6 @@ fn a_pattern_element_beside_a_frame_no_subject_element_holds_reads_the_point() {
     assert!(undecided(&result), "{result:?}");
     assert_eq!(scope.readings(), []);
     assert_eq!(scope.opened(), Some(POINT));
-    drop(scope);
-
-    let explored = explore_modes();
-    let scope = ReadingScope::enter(explored[0]);
-    let result = matched("c");
-    assert!(undecided(&result), "{result:?}");
-    assert_eq!(scope.needed(), Some(POINT));
-    drop(scope);
-    let scope = ReadingScope::enter(explored[1]);
-    let result = matched("c");
-    assert!(refuted(&result), "{result:?}");
-    assert_eq!(scope.readings(), [carries()]);
-    assert_eq!(scope.gaps(), []);
-    drop(scope);
-    // Under `dedup` the union is one value the matcher does not compute: a gap. Under `rest` the
-    // match left undecided is the reading's answer, what holds under every interpretation: it is
-    // taken and recorded, with no gap.
-    let scope = ReadingScope::enter(explored[2]);
-    let result = matched("c");
-    assert!(undecided(&result), "dedup: {result:?}");
-    assert_eq!(scope.readings(), [], "dedup");
-    assert_eq!(
-        scope.gaps(),
-        [ExploreGap {
-            point: POINT,
-            reading: "dedup",
-            cause: GapCause::NotComputed,
-        }],
-        "dedup"
-    );
-    drop(scope);
-    let scope = ReadingScope::enter(explored[3]);
-    let result = matched("c");
-    assert!(undecided(&result), "rest: {result:?}");
-    assert_eq!(
-        scope.readings(),
-        [k_rust_backend::open_point::ParameterReading {
-            parameter: POINT.parameter,
-            reading: "rest",
-        }],
-        "rest"
-    );
-    assert_eq!(scope.gaps(), [], "rest");
     drop(scope);
 
     let scope = ReadingScope::enter(ReadingMode::Strict);

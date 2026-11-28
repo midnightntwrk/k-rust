@@ -85,5 +85,11 @@ answer = "exponentFloat(1.0) = 0, exponentFloat(2.0) = 1, exponentFloat(0.5) = -
 consequence = "At a normal datum exponentFloat depends on the value alone: exponentFloat(1.0) = exponentFloat(1.0f)."
 value = "some"
 
+[default]
+parameter = "float-exponent-value"
+reading = "exponent"
+decided_by = "KCore"
+reason = '''At K 4a46d12314, domains.md:1524-1527 gives the “value of the exponent bits” as an Int. This one sentence admits the field's unsigned integer and the exponent it encodes. The formats and widths at 1478-1490 name the representation. No pinned K sentence selects either result or writes the bias 2^(M-1)-1 used by field (kk:t525-float-bounds-no-positive-datum (3)). LLVM returns mpfr_get_exp minus one at normal inputs (runtime/arithmetic/float.cpp:225-241 [source]). It gives 0, 1, -1 and 0 at 1.0, 2.0, 0.5 and 1.0f (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out:4, cases 004–007 [measured]). Rule 2 picks exponent on that choice of sense. The field mutant would give 1023, 1024, 1022 and 127. The reading names no particular integer at zero, and the subnormal observation in case 009 is outside the entry's ruling. One sentence reads two ways and no other sentence selects between them, so the text leaves a choice, and the evaluating backend's sense decides it. A default names a hypothesis; it discharges nothing.'''
+
 [rules]
 hook = ["FLOAT.exponent"]

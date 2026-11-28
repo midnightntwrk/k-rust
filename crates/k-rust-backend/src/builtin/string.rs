@@ -295,6 +295,12 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// whatever `S` is, a symbolic one included; the unevaluated application also keeps the
 /// simplifier from applying the diverging equations.
 ///
+/// Where two occurrences of a non-empty `N` overlap, the prose's count of the indices `N`
+/// occurs at and the equations' count from the left differ (string-count-overlapping-occurrences,
+/// decided `rest`): a default-mode run takes krust's pick `left-to-right`, the equations' count,
+/// and records it; a strict run stops; work that must hold in every reading leaves the
+/// application unevaluated. Where the two counts agree no reading is taken.
+///
 /// Matching the UTF-8 of `N` in the UTF-8 of `S` finds exactly the occurrences that start and end
 /// on code point boundaries, since no code point's encoding starts inside another's.
 fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -317,9 +323,51 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let count = haystack.matches(needle).count();
     let rests = (holds_above_255(haystack) || holds_above_255(needle))
         && byte_occurrences(&byte_spelling(haystack), &byte_spelling(needle))?.len() != count;
+    // Where occurrences overlap, the prose's count of every index an occurrence starts at and
+    // the equations' count from the left differ: string-count-overlapping-occurrences, decided
+    // `rest`, where a default-mode run takes krust's pick `left-to-right`, `count`.
+    if occurrences_at_every_index(haystack, needle)? != count {
+        let coupled: &[(crate::open_point::OpenPoint, &'static str)] = if rests {
+            &[(
+                crate::open_point::OpenPoint::STRING_CODE_POINT_ABOVE_255,
+                CODE_POINTS,
+            )]
+        } else {
+            &[]
+        };
+        return rest_at(
+            crate::open_point::OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES,
+            LEFT_TO_RIGHT,
+            &[],
+            coupled,
+            &arguments[0],
+            i64::try_from(count).unwrap_or(i64::MAX),
+        );
+    }
     above_255(rests, &arguments[0], || {
         Ok(BuiltinResult::Value(int_term(BigInt::from(count))))
     })
+}
+
+/// string-count-overlapping-occurrences' krust pick, a reading of its entry and the mutant id of
+/// its haskell and krust columns: `countAllOccurrences(S, N)` counts the occurrences found from
+/// the left, each search resuming after the previous match, as the `domains.md` equations do.
+const LEFT_TO_RIGHT: &str = "left-to-right";
+
+/// The number of code point indices of `haystack` at which the non-empty `needle` occurs,
+/// overlapping occurrences included (the entry's `every-index`). It differs from the count from
+/// the left exactly where two occurrences overlap.
+fn occurrences_at_every_index(haystack: &str, needle: &str) -> HookResult<usize> {
+    let mut count = 0;
+    for (step, offset) in code_point_offsets(haystack).enumerate() {
+        if step % 1024 == 0 {
+            crate::stop::check()?;
+        }
+        if haystack[offset..].starts_with(needle) {
+            count += 1;
+        }
+    }
+    Ok(count)
 }
 
 /// `replaceAll(S, N, R)` replaces the occurrences `countAllOccurrences(S, N)` counts, found from
@@ -436,8 +484,7 @@ fn replaced_at_every_position(haystack: &str, replacement: &str) -> BuiltinResul
 /// the run records the rows' `rest` and leaves the application unevaluated, defined (the symbols
 /// are `total`) where its arguments are. A strict run stops at `point`
 /// (`super::at_open_points`), and work that must hold in every reading leaves the application
-/// so. Under an Explore assignment of `description` it defers to search-at-length's rest, and
-/// computes nothing either; under another reading krust computes nothing here, a gap.
+/// so.
 fn empty_needle(
     point: crate::open_point::OpenPoint,
     picks: &[(crate::open_point::OpenPoint, &'static str)],
@@ -674,9 +721,7 @@ const CODE_POINTS: &str = "code-points";
 /// with the picks of `coupled`, the rows its value rests on as well, records them all with the
 /// readings of `also`, and gives `value`, the integer the picks give; a strict run stops at
 /// `point`; work that must hold in every reading leaves the application unevaluated
-/// (`super::at_open_points`). Under an Explore assignment of `rest` each interpretation gives its
-/// own value or none, so no reading of `also` states more here ([`Stated::Nothing`]); under
-/// another assigned reading of `point` krust computes nothing, a gap.
+/// (`super::at_open_points`).
 fn rest_at(
     point: crate::open_point::OpenPoint,
     pick: &'static str,
@@ -858,8 +903,7 @@ fn byte_search(
 ///   gives it (`crate::open_point::chosen_or_picked`; the pick is no registry decision);
 /// - a strict run stops there, and work that must hold in every reading (no scope, a
 ///   withholding one) leaves the application unevaluated, as at any `rest`
-///   (`super::at_open_point`); an Explore run takes the assigned `rest`, computing no value and
-///   recording `rest`, or stops where the parameter is unassigned.
+///   (`super::at_open_point`).
 fn above_255(
     rests: bool,
     at: &Term,
@@ -989,8 +1033,8 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// excludes `no-value`, and the application is a defined value left unevaluated, taking no
 /// reading (`super::at_open_point`).
 fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
-    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39), a gap
-    // under Explore; no reading states nothing here.
+    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39); no
+    // reading states nothing here.
     super::absent_at_open_point(
         crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
         crate::open_point::NO_VALUE,
@@ -1035,8 +1079,7 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{NO_VALUE, OpenPoint, chosen_or_picked, is_krust_pick};
     let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
     let reading = chosen_or_picked(point, false, NO_VALUE);
-    // Under `rest` (`None`) the application left unevaluated is the reading's answer; under an
-    // Explore assignment of another reading krust computes nothing here, a gap.
+    // Under `rest` (`None`) the application left unevaluated is the reading's answer.
     super::at_open_point(point, &[reading], &arguments[0], || {
         is_krust_pick(point, reading)
             .then_some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
@@ -1324,7 +1367,6 @@ mod tests {
         };
         for (haystack, needle, occurrences, replaced) in [
             ("abab", "ab", 2, "xx"),
-            ("aaa", "aa", 1, "xa"),
             ("a🦀é🦀", "🦀", 2, "axéx"),
             ("abc", "d", 0, "abc"),
             ("", "a", 0, ""),
@@ -1340,6 +1382,20 @@ mod tests {
                 "replaceAll({haystack:?}, {needle:?}, \"x\")"
             );
         }
+        // Overlapping occurrences: the count is string-count-overlapping-occurrences' point
+        // (every index 2, from the left 1), which work outside a reading scope withholds;
+        // `replaceAll` reads nothing of it.
+        assert!(
+            matches!(
+                count(string_term("aaa"), "aa"),
+                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+            ),
+            "countAllOccurrences(\"aaa\", \"aa\")"
+        );
+        assert_eq!(
+            replace_all(string_term("aaa"), "aa", "x"),
+            BuiltinResult::Value(string_term("xa"))
+        );
         let symbolic = Term::variable(crate::term::Variable::new(
             "S",
             Sort::builtin(BuiltinSort::String),

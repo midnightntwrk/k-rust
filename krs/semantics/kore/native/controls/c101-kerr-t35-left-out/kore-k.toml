@@ -4,7 +4,7 @@
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort C declared with hook{}("SET.Set") whose element{}() attribute names el; cat, el and
-#   nil declared with hook{}("SET.concat") at (C, C) : C (cat also carrying idem{}()),
+#   nil declared with hook{}("SET.concat") at (C, C) : C (cat also carrying idem{}(), an attribute kept beside the written laws (kk:t398-hooked-algebraic-attribute [ruling.kore] (1)) that warrants no generated idempotency axiom for SET.concat (kk:t35-set-concat-overlap [ruling.kore] (5))),
 #   hook{}("SET.element") at (SortKItem{}) : C and hook{}("SET.unit") at () : C; r at (C) : S, a and b at
 #   () : SortKItem{}; the one-value axioms of every r-term, a and b; a and b apart; and the axiom
 #   axiom{R} \equals{SortC{}, R}(cat(K:SortC{}, K:SortC{}), K:SortC{}) [idem{}()]. No rewrite axiom. The

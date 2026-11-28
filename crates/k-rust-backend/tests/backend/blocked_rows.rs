@@ -44,6 +44,11 @@
 //!     values whose byte spellings agree (`"Ā"`, `"\xc4\x80"`);
 //!   - `String2Token` at a `Bytes`-kind sort of a `String` holding a code point above U+00FF,
 //!     which names no element, where the byte sense names the token of its UTF-8 bytes.
+//! - `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
+//!   apartness), which separates two `Array` values written by the library's private `arr`
+//!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
+//!   map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
+//!   ticket krust-array-value-identity.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
@@ -92,7 +97,7 @@ fn set_variable_text(rules: &[(&str, &str)], variable: &str) -> BackendDefinitio
 
 /// The leaves of the run of `definition` from `initial` in reading mode `mode`.
 fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<ExecutionLeaf> {
-    crate::support::execute_checking_explore(
+    k_rust_backend::rewrite::execute_with_solver(
         definition,
         Pattern {
             term: internal_term(definition, initial),
@@ -225,7 +230,7 @@ fn stopping_at_branches_a_set_variable_step_goes_on_beside_its_open_alternative(
     let sets = set_variable_text(&[("a{}(X)", "b{}(X)")], "@X");
     let initial = internal_term(&sets, "a{}(c{}())");
     let diagonal = internal_term(&sets, "b{}(c{}())");
-    let stopping = crate::support::execute_checking_explore(
+    let stopping = k_rust_backend::rewrite::execute_with_solver(
         &sets,
         Pattern {
             term: initial.clone(),

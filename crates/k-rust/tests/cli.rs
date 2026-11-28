@@ -10954,6 +10954,9 @@ fn folded_and_evaluated_applications_agree() {
 /// - string-code-point-above-255 (decided `rest`), where the byte sense holds no string of one
 ///   character above 255: `chrChar(955)` and `ordChar("\U0001f980")`; a run takes krust's pick
 ///   code-points, the string of the one character U+03BB and the code point 0x1F980 = 129408.
+/// - string-count-overlapping-occurrences (decided `rest`), where counting at every index and
+///   counting disjoint matches left to right differ: `countAllOccurrences("aaaa", "aa")`, 3 or 2;
+///   a run takes krust's pick left-to-right, 2.
 const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
     (
         "FLOAT.mul",
@@ -10984,6 +10987,12 @@ const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
         &[r#""\U0001f980""#],
         "string-code-point-above-255=code-points",
         r#"\dv{SortInt{}}("129408")"#,
+    ),
+    (
+        "STRING.countAllOccurrences",
+        &[r#""aaaa""#, r#""aa""#],
+        "string-count-overlapping-occurrences=left-to-right",
+        r#"\dv{SortInt{}}("2")"#,
     ),
 ];
 
