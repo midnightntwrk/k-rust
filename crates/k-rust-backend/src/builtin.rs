@@ -494,11 +494,13 @@ pub(crate) fn bounded_floor(floor: u64) -> u64 {
 /// the digest bytes (named standard hash functions), the hex digests in lowercase (AM-2 of
 /// `docs/amendments.md`), `ECDSARecover` and `ECDSAPubKey` on their documented inputs (a key's
 /// hex in lowercase, AM-2), the BN128 hooks on points (alt_bn128, AM-3), `encodeBytes` and
-/// `decodeBytes` (they name their encoding), `String2Bytes` and `Bytes2String` (one byte per code
-/// point, AM-1), `replaceAtBytes` short of the end of its `Bytes` (at the end it is the open
-/// point replaceat-end-bound, kk:t178-replaceat-end-bound), and `IO.getc`, `IO.read`,
-/// `IO.putc` and `IO.write` (a function of the request's console, the count a read returns
-/// included). A hook without an evaluator
+/// `decodeBytes` (they name their encoding), `replaceAtBytes` short of the end of its `Bytes` (at
+/// the end it is the open point replaceat-end-bound, kk:t178-replaceat-end-bound), and
+/// `IO.getc`, `IO.read`, `IO.putc` and `IO.write` (a function of the request's console, the
+/// count a read returns included). `String2Bytes` and `Bytes2String` are neither a class nor
+/// fixed: the map between bytes and code points is the open point bytes-string-char-map
+/// (kk:t461-bytes-string-char-map), a registry reading (`bytes::char_map`). A hook without an
+/// evaluator
 /// leaves its application unevaluated and so chooses no value. The undefinedness of a partial
 /// hook where its description excludes every value is determined; where its description only
 /// does not cover the arguments, the evaluator's `\bottom` is not classified here yet.
@@ -996,12 +998,15 @@ pub fn open_applications(
 /// never at a name of one of the backend's own namespaces, and not at a name no table serves,
 /// which has no definedness by signature, its namespace served or not.
 ///
-/// The backend's own hooks are read at the sorts their text names. `Bytes2String` gives the
-/// string of the same length whose code points are the bytes (AM-1 of `docs/amendments.md`), for
-/// every byte sequence: one `Bytes` argument, a `String` result. `domains.md` declares it
-/// `total`; this states it at a symbol that is not. `String2Bytes` is not listed: AM-1 gives it a
-/// value only on the code points up to 255, so at a partial symbol its definedness on a symbolic
-/// string is unknown.
+/// The backend's own hooks are read at the sorts their text names. `Bytes2String` gives a string
+/// for every byte sequence: one `Bytes` argument, a `String` result. `domains.md` declares the
+/// hook `total`, so every reading of the open point bytes-string-char-map
+/// (kk:t461-bytes-string-char-map), which decides only which string it is, gives it one; this
+/// states that definedness at a symbol that is not declared `total`. `String2Bytes` is not
+/// listed: it is declared `total` too, but the text says code points beyond the first 256 are
+/// not fully supported, and no reading names a value of a string holding one (the pending row
+/// string-to-bytes-wide-char), so at a partial symbol its definedness on a symbolic string is
+/// unknown.
 ///
 /// The simplifier reads this where an application's `\ceil` is left opaque by its ceil theory,
 /// and where a parent's expansion would state that `\ceil` beside the parent's again
@@ -8043,11 +8048,18 @@ mod tests {
         }
     }
 
-    /// GAP A1: `String2Bytes` and `Bytes2String` write one byte per code point on the code
-    /// points 0 to 255 (AM-1), so every value they give is determined, Latin-1 letters and the
-    /// bytes no UTF-8 sequence holds included.
+    /// kk:t461-bytes-string-char-map: `String2Bytes` on the code points 0 to 255 and
+    /// `Bytes2String` on every byte sequence, Latin-1 letters and the bytes no UTF-8 sequence holds
+    /// included, are the decided open point bytes-string-char-map, through the dispatch: a strict
+    /// run stops there, a default-mode run takes `latin1`, records it, and writes one byte per code
+    /// point of the same value, and work in no scope leaves the application unevaluated at the
+    /// point. No value is a class. (Moved: GAP A1 called these values determined by AM-1, now
+    /// retired.)
     #[test]
-    fn byte_conversions_are_determined() {
+    fn byte_conversions_read_the_decided_map_and_are_no_class() {
+        use crate::open_point::{LATIN1, OpenPoint};
+        use open_point_scopes::assert_reads;
+        let point = OpenPoint::BYTES_STRING_CHAR_MAP;
         for (hook, argument, value) in [
             (
                 "BYTES.string2bytes",
@@ -8081,7 +8093,19 @@ mod tests {
             ),
         ] {
             let arguments = [argument];
-            assert_eq!(evaluator_value(hook, &arguments), value, "{hook}");
+            assert_reads(point, LATIN1, &BuiltinResult::Value(value), || {
+                Ok(evaluate_hook(hook, &arguments)??)
+            });
+            assert!(
+                matches!(
+                    evaluate_hook(hook, &arguments),
+                    Ok(Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(stopped),
+                        ..
+                    }))) if stopped == point
+                ),
+                "{hook}"
+            );
             assert_eq!(chosen_class(hook, &arguments), None, "{hook}");
             assert_eq!(
                 chosen_value(hook, &arguments, HookOutcome::Unknown, false),

@@ -436,8 +436,10 @@ fn definedness(definition: &BackendDefinition, source: &str, mode: EvaluationMod
 /// GAP K1: outside an execution a value of class `outside-domain` at a partial symbol is of
 /// unknown definedness, since `\bottom` is a model too: the `\ceil` of a BN128 sum of a
 /// non-point (k-rust's pick is `\bottom`) and of a failed recovery (k-rust's pick is the empty
-/// `Bytes`) is neither true nor false. At a `total` symbol, and for a hook whose value is
-/// determined (`String2Bytes`, AM-1), the application is defined. An execution takes k-rust's
+/// `Bytes`) is neither true nor false. At a `total` symbol the application is defined: the failed
+/// recovery's, and `String2Bytes` of a Latin-1 string, whose value is a reading of the open point
+/// bytes-string-char-map (no longer AM-1's) and whose definedness is its declaration's in every
+/// reading. An execution takes k-rust's
 /// pick. Before K1 the proof routes read the pick: the sum was undefined and the recovery
 /// defined.
 #[test]
@@ -491,8 +493,10 @@ fn an_open_outcome_of_a_partial_symbol_is_of_unknown_definedness_outside_an_exec
     );
 }
 
-/// GAP A1: hooks whose values the amendments AM-1, AM-2 and AM-3 of `docs/amendments.md`
-/// determine, and `replaceAtBytes` short of the end of its `Bytes`, which K's text determines.
+/// GAP A1: hooks whose values the amendments AM-2 and AM-3 of `docs/amendments.md` determine,
+/// `replaceAtBytes` short of the end of its `Bytes`, which K's text determines, and `String2Bytes`
+/// and `Bytes2String`, whose map AM-1 once determined and which are now the decided open point
+/// bytes-string-char-map (kk:t461-bytes-string-char-map).
 const AMENDED: &str = r#"[]
 module MAIN
   sort SortK{} []
@@ -515,12 +519,13 @@ module MAIN
 endmodule []"#;
 
 /// GAP A1: a value an amendment determines is evaluated outside an execution, as in one, without
-/// a warning: `String2Bytes` and `Bytes2String` one byte per code point (AM-1), a hex digest in
-/// lowercase (AM-2), a BN128 sum of points and the validity of a pair (AM-3), and a replacement
-/// short of the end of the `Bytes`. Before A1 each stayed unevaluated outside an execution.
-/// (Moved: the replacement was one up to the end, AM-7's reading; that end is now the open point
-/// replaceat-end-bound, kk:t178-replaceat-end-bound, which no evaluation outside a run's scope
-/// reads.)
+/// a warning: a hex digest in lowercase (AM-2), a BN128 sum of points and the validity of a pair
+/// (AM-3), and a replacement short of the end of the `Bytes`. Before A1 each stayed unevaluated
+/// outside an execution. (Moved: the replacement was one up to the end, AM-7's reading; that end
+/// is now the open point replaceat-end-bound, kk:t178-replaceat-end-bound, which no evaluation
+/// outside a run's scope reads. Moved too: `String2Bytes` and `Bytes2String` were evaluated here
+/// as AM-1's one byte per code point; AM-1 is retired, and their map is a reading,
+/// `the_byte_conversions_are_evaluated_only_where_a_run_reads_the_map`.)
 #[test]
 fn an_amended_value_is_evaluated_outside_an_execution() {
     let syntax = parse_definition(AMENDED).expect("the fixture parses");
@@ -528,14 +533,6 @@ fn an_amended_value_is_evaluated_outside_an_execution() {
     let int = |value: i64| format!(r#"\dv{{SortInt{{}}}}("{value}")"#);
     let point = |x: i64, y: i64| format!("g1{{}}({}, {})", int(x), int(y));
     let cases = [
-        (
-            r#"s2b{}(\dv{SortString{}}("a\xe9\xff"))"#.to_owned(),
-            r#"\dv{SortBytes{}}("a\xe9\xff")"#.to_owned(),
-        ),
-        (
-            r#"b2s{}(\dv{SortBytes{}}("a\xe9\xff"))"#.to_owned(),
-            r#"\dv{SortString{}}("a\xe9\xff")"#.to_owned(),
-        ),
         (
             r#"keccak{}(\dv{SortBytes{}}(""))"#.to_owned(),
             r#"\dv{SortString{}}("c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470")"#
@@ -568,6 +565,53 @@ fn an_amended_value_is_evaluated_outside_an_execution() {
             assert_eq!(term, expected, "{source} {mode:?}");
             assert!(diagnostics.is_empty(), "{source} {mode:?}: {diagnostics:?}");
         }
+    }
+}
+
+/// kk:t461-bytes-string-char-map: which code point a byte stands for, and which byte a code point
+/// at most 255 does, is the decided open point bytes-string-char-map, so `String2Bytes` and
+/// `Bytes2String` of a value take a reading. Outside a run's reading scope no reading is taken:
+/// work that must hold in every reading leaves the application unevaluated, in either evaluation
+/// mode, without a warning (leaving it is by design, and the `total` symbol makes it defined). A
+/// default-mode execution takes `latin1`, records it, and gives each byte the code point of its
+/// value and each code point the byte of its value. (Moved: both were evaluated outside an
+/// execution as AM-1's value, in `an_amended_value_is_evaluated_outside_an_execution`, before
+/// AM-1 was retired.)
+#[test]
+fn the_byte_conversions_are_evaluated_only_where_a_run_reads_the_map() {
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
+    let syntax = parse_definition(AMENDED).expect("the fixture parses");
+    let definition = BackendDefinition::internalize(&syntax, "MAIN").expect("it internalizes");
+    for (source, expected) in [
+        (
+            r#"s2b{}(\dv{SortString{}}("a\xe9\xff"))"#,
+            r#"\dv{SortBytes{}}("a\xe9\xff")"#,
+        ),
+        (
+            r#"b2s{}(\dv{SortBytes{}}("a\xe9\xff"))"#,
+            r#"\dv{SortString{}}("a\xe9\xff")"#,
+        ),
+    ] {
+        for mode in [EvaluationMode::Proof, EvaluationMode::Execution] {
+            let (term, diagnostics) = with_evaluation(mode, || simplified(&definition, source));
+            assert_eq!(
+                term,
+                internal_term(&definition, source),
+                "{source} {mode:?}"
+            );
+            assert!(diagnostics.is_empty(), "{source} {mode:?}: {diagnostics:?}");
+        }
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let (term, _) = with_evaluation(EvaluationMode::Execution, || {
+            simplified(&definition, source)
+        });
+        assert_eq!(term, internal_term(&definition, expected), "{source}");
+        let readings = scope
+            .readings()
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>();
+        assert_eq!(readings, [("bytes-string-char-map", "latin1")], "{source}");
     }
 }
 
@@ -615,8 +659,11 @@ endmodule []"#;
 /// value on every argument of its sorts is true on symbolic arguments, at a partial symbol too:
 /// `isValidPoint` of every point term (`krypto.md`:100 with AM-3), the eight hex digest hooks and
 /// the four raw ones of every byte string (:26-30, :47, AM-2), and `Bytes2String` of every byte
-/// sequence (AM-1). `String2Bytes` at a partial symbol stays undecided: AM-1 gives it a value only
-/// on code points up to 255. A `total` symbol is defined by its declaration. Undecided too: a
+/// sequence (`domains.md` declares it `total`, and every reading of the open point
+/// bytes-string-char-map gives it a value; which value is the reading's). `String2Bytes` at a
+/// partial symbol stays undecided: no reading names a value of a string holding a code point
+/// above 255 (the pending row string-to-bytes-wide-char). A `total` symbol is defined by its
+/// declaration. Undecided too: a
 /// digest declared over a `String`, which no text describes, and the BN128 sum, described on
 /// points only (`builtin::defined_on_every_argument`). Before the A1 fix round `isValidPoint` and
 /// the byte conversions had lost the `defined` flag of their former classes, and before K9 the
