@@ -53,18 +53,19 @@ pub const SAVED_PROOFS_MODULE: &str =
 /// aside by the digest, with its warning, and the format keeps `V2`. A claim that carries no such
 /// attribute is not reused either.
 ///
-/// Each claim of a `V2` file also lists the decided readings of open parameters its proof rests
-/// on ([`OPEN_READINGS_ATTRIBUTE`]). A file written before the attribute saved only proofs that
-/// took no reading, so a claim without it rests on none, what the attribute would list, and the
-/// format keeps `V2`; a k-rust that predates the attribute reuses a proof listing readings
-/// without warning of them, under the same digest, which keys the registry's decisions.
-const SAVED_PROOFS_FORMAT: &str = "kRustSavedProofsV2";
+/// `V3` adds, to each claim, the decided readings of open parameters its proof rests on
+/// ([`OPEN_READINGS_ATTRIBUTE`]; a8 ruling 2026-11-28: a proof resting only on decided readings is
+/// saved, listing them). The format moves to `V3` so that a k-rust that predates the attribute,
+/// which would reuse such a proof without warning of its readings, refuses the file as a later
+/// format instead; a `V2` file, whose proofs took no reading, is an earlier format and is set
+/// aside, its claims proved again.
+const SAVED_PROOFS_FORMAT: &str = "kRustSavedProofsV3";
 
 /// The prefix every k-rust saved-proof format marker from V2 on shares.
 const SAVED_PROOFS_FORMAT_PREFIX: &str = "kRustSavedProofsV";
 
 /// The saved-proof format markers k-rust wrote before [`SAVED_PROOFS_FORMAT`].
-const EARLIER_SAVED_PROOFS_FORMATS: &[&str] = &["kRustModalitySafeProofsV1"];
+const EARLIER_SAVED_PROOFS_FORMATS: &[&str] = &["kRustModalitySafeProofsV1", "kRustSavedProofsV2"];
 
 /// The attribute of a V2 saved-proof module that holds the SHA-256 digest, in lowercase hex, of
 /// what the proofs were made under: the compiled definition without its claims and the run's
