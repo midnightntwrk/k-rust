@@ -156,7 +156,10 @@
 //! `[run.stopped]` (the mutations after it have no status). A refused specification has its
 //! `stage` and `reason` under `[run.spec]` (`[coverage.spec]`), a refused mutation list its
 //! `outcome` under `[run.mutation_list]` (a run document of a list that does not decode has no
-//! `[run.spec]`), and a refused lock its `outcome` under `[run.lock]` (`[coverage.lock]`), with no case or mutation. A mutation its author must fix before it is
+//! `[run.spec]`), each program that states an expectation, after the mutation rows, its
+//! `[[run.program]]` row (its `id`, the verdict word `expectation` and, where the flow waives it,
+//! the waiver's outcome `waiver`, sorted by id, [`expectation_rows`]; `crate::lock`, "Each
+//! program's expectation"), and a refused lock its `outcome` under `[run.lock]` (`[coverage.lock]`), with no case or mutation. A mutation its author must fix before it is
 //! judged, `invalid-mutation` or `not-admitted`, has its `reason` too, as a refused specification
 //! has: the reason is a function of the specification and the mutation alone (the resolution,
 //! the mutant's compile, its consistency, its stop), so it is the refusal's verdict, and a lock
@@ -947,6 +950,78 @@ fn mutations(text: &mut String, document: &Value, lock: bool) {
     }
     if projected {
         projection_counts(text, rows);
+    }
+    program_expectations(text, document);
+}
+
+/// The name of a run section's rows that state each program's expectation verdict
+/// (`[[run.program]]`, [`expectation_rows`]).
+pub const PROGRAM_ROW: &str = "program";
+
+/// The comment before a run section's first `[[run.program]]`: what a row is and what each word
+/// says. A section with no such row has no such line.
+pub const PROGRAMS_LEGEND: &[&str] = &[
+    "Each [[run.program]] is a program of the corpus that states an expectation (`expect`, its",
+    "flow's `expect_for`, or that it is rejected before it runs), by its id, sorted, and whether",
+    "the definition meets it: holds, does-not-hold, inconclusive (no comparable end to check), or",
+    "waived (it does not hold, as the flow's [[waiver]] check = \"expectation\" states); `waiver`,",
+    "where the flow waives it, is the waiver's outcome (waived, lapsed or not-waived).",
+];
+
+/// Each program row of a run `document` with an expectation its flow checks (a non-null
+/// `expectation` member, [`crate::expect`]), as the section states it: `(id, {expectation,
+/// waiver})`, `expectation` the member's verdict word and `waiver` its waiver's outcome where the
+/// flow waives it (null otherwise), sorted by id. The member's `detail` and `difference` explain
+/// the verdict and are not stated, as a refusal's text is not: they hold a front end's and the
+/// admission's prose (a parse error, a baseline's cause), which can change with no change of
+/// verdict. A program without an expectation has no row.
+#[must_use]
+pub fn expectation_rows(document: &Value) -> Vec<(String, Value)> {
+    let mut rows = document["programs"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let id = row["id"].as_str()?;
+            let verdict = row["expectation"]["verdict"].as_str()?;
+            Some((
+                id.to_owned(),
+                json!({
+                    "expectation": verdict,
+                    "waiver": row["expectation"]["waiver"]["outcome"],
+                }),
+            ))
+        })
+        .collect::<Vec<_>>();
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    rows
+}
+
+/// The `[[run.program]]` rows of a run `document` ([`expectation_rows`]), after
+/// [`PROGRAMS_LEGEND`]; nothing where no program states an expectation, so such a section is the
+/// bytes it was.
+fn program_expectations(text: &mut String, document: &Value) {
+    let rows = expectation_rows(document);
+    if rows.is_empty() {
+        return;
+    }
+    text.push('\n');
+    comment(text, PROGRAMS_LEGEND);
+    for (index, (id, row)) in rows.iter().enumerate() {
+        text.push_str(if index == 0 {
+            "[[run.program]]\n"
+        } else {
+            "\n[[run.program]]\n"
+        });
+        line(text, "id", &string(id));
+        line(
+            text,
+            "expectation",
+            &string(row["expectation"].as_str().unwrap_or_default()),
+        );
+        if let Some(waiver) = row["waiver"].as_str() {
+            line(text, "waiver", &string(waiver));
+        }
     }
 }
 
