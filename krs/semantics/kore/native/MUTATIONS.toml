@@ -1544,6 +1544,22 @@ misunderstanding = "L[I] at a non-negative index counts from 1, the first item a
   replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ I -Int 1 ])) requires 0 <=Int I andBool I <Int size(Es)'''
 
 [[mutation]]
+id = "t791-back-zero-indexed-taken"
+misunderstanding = "L[I] at a negative index is read 0-indexed from the end, as the front is 0-indexed from the front, so -1 is the element one place before the last, the item at size(L) + I - 1 (against kk:t791-list-get-in-range, settled: negative indices are -1-indexed from the end, -1 the last element and -n the first, so at -size(L) <= I <= -1 L[I] is the item at size(L) + I, its statement and reasons (2) and (3), domains.md:960-963). The edit is at getAt's rule for -size(L) <= I < 0 (kore.k section 12). native/controls/c970-cases4-t791-list-get-in-range kills it: at the sequence k(1), k(2), k(3) its fourth argument, L[-1], is k(3); taken, k(2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ size(Es) +Int I ])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+  replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ size(Es) +Int I -Int 1 ])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+
+[[mutation]]
+id = "t791-back-from-front-taken"
+misunderstanding = "L[I] at a negative index counts from the front, -1 the first element and -i the i-th, the item at offset -I - 1 (against kk:t791-list-get-in-range, settled: negative indices are -1-indexed from the end, -1 the last element, so at -size(L) <= I <= -1 L[I] is the item at size(L) + I, its statement and reasons (2) and (3), domains.md:960-963). The two readings agree only at a list's middle offset, or where the items they name are equal. The edit is at getAt's rule for -size(L) <= I < 0 (kore.k section 12). native/controls/c970-cases4-t791-list-get-in-range kills it: at the sequence k(1), k(2), k(3) its fourth and sixth arguments, L[-1] and L[-3], are k(3) and k(1); taken, k(1) and k(3)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ size(Es) +Int I ])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+  replace = '''rule getAt(idx(I), Es) => vals(ListItem(Es:List [ 0 -Int I -Int 1 ])) requires I <Int 0 andBool 0 <=Int size(Es) +Int I'''
+
+[[mutation]]
 id = "t427-no-value-taken"
 misunderstanding = "kk:t427-mint-literal-width's reading no-value is taken: an MInt literal whose integer is the value of no machine integer of its width, under some reading of \"value\", denotes nothing, read as a \\dv with no literal (dvLitNone), against the registry's decided default (parameter mint-literal-out-of-range, default residue: the machine integer of its residue modulo 2^N). The edit is at mintIn's labelled rule (kore.k section 11, MINTSLICE). native/controls/c341-mintslice-t427-residue kills it: under the default a(0p64) meets the left side a(1180591620717411303424p64), one element, and steps to b, ending {b}; taken, the left side's literal has no stated fact and the match answers KK-WAVE0-L3-UNSTATED. native/controls/c340-mintslice-values kills it too: MInt2Unsigned(-1p8) is 255 under the default; taken, its argument is no literal (KK-WAVE0-S2-HOOK-LIT)"
   [[mutation.edit]]
