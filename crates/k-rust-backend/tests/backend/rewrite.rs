@@ -116,10 +116,12 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         | "overload_family: None,"
                         // `SymbolAttributes::functional_axiom_alone` and
                         // `ComputedRuleAttributes::discharge_rests_on_functional_axiom`, added
-                        // later: no symbol of these pins' definitions has its one value from
-                        // `functional{}()` alone, so both are false everywhere.
+                        // later, and `TermAttributes`' `rigidity_reading`, added with them: no
+                        // symbol of these pins' definitions has its one value from
+                        // `functional{}()` alone, so all three are false everywhere.
                         | "functional_axiom_alone: false,"
                         | "discharge_rests_on_functional_axiom: false,"
+                        | "rigidity_reading: false,"
                 )
         })
         .collect::<Vec<_>>()

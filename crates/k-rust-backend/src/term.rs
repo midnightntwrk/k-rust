@@ -867,10 +867,41 @@ impl SymbolAttributes {
     /// is ([`HeadRole::Plain`]): no refutation, no decomposition, no value claim. The root
     /// classifier (`term::head::classify`) consults this, as does every other reader of the
     /// role as rigidity.
+    ///
+    /// Rigidity derives from a one-value fact: a normal form is a value apart from the others
+    /// only where every application denotes exactly one element. At a head whose one value rests
+    /// on `functional{}()` alone ([`Self::one_value_rests_on_functional_axiom`]) it is read
+    /// through the same accessor as that one value ([`Self::has_one_value`]): a default run
+    /// takes kk:t397's reading `functional-axiom` and records it on the step that rests on it, a
+    /// strict run halts there, and work that must hold in every reading (no scope, or a
+    /// withholding one) withholds, reading the head as not rigid. A fact stored with a term (the
+    /// value bit, `may_be_rigid`) keeps the form under that reading
+    /// ([`Self::rigid_normal_forms_under_functional_axiom`]), and its reader asks
+    /// ([`TermAttributes::value_claimed`]).
     #[inline]
     #[must_use]
     pub fn has_rigid_normal_forms(&self) -> bool {
+        self.rigid_normal_forms_under_functional_axiom()
+            && (!self.functional_axiom_alone || self.has_one_value(OneValue::Exactly))
+    }
+
+    /// [`Self::has_rigid_normal_forms`] under kk:t397's reading `functional-axiom`, asking
+    /// nothing: an equation head that is not plain. For a fact stored with a term whose reader
+    /// asks the reading ([`Self::rigidity_rests_on_functional_axiom`]), and for a prefilter whose
+    /// `true` claims nothing (`may_be_rigid`).
+    #[inline]
+    #[must_use]
+    pub(crate) fn rigid_normal_forms_under_functional_axiom(&self) -> bool {
         self.head_role() == HeadRole::EquationHead && !self.is_plain()
+    }
+
+    /// Whether this head's rigid normal forms rest on kk:t397's reading `functional-axiom` and
+    /// nothing else: under that reading it has them, and its one value rests on `functional{}()`
+    /// alone ([`Self::one_value_rests_on_functional_axiom`]).
+    #[inline]
+    #[must_use]
+    pub(crate) fn rigidity_rests_on_functional_axiom(&self) -> bool {
+        self.rigid_normal_forms_under_functional_axiom() && self.functional_axiom_alone
     }
 
     /// The declaration as written, every field including the flags [`Self::head_role`] folds:
@@ -1153,6 +1184,11 @@ pub struct TermAttributes {
     /// See [`TermAttributes::holds_hookless_literal`]; set only by `Term::allocate`: from the
     /// kind for every node but a domain value, whose builder gives it.
     hookless_literal: bool,
+    /// Some application in this term has a head whose rigid normal forms rest on kk:t397's
+    /// reading `functional-axiom` ([`SymbolAttributes::rigidity_rests_on_functional_axiom`]), so
+    /// that a value claim the term carries rests on it too ([`TermAttributes::value_claimed`]).
+    /// Set only by `Term::allocate`, from the kind (`rigidity_reading`).
+    rigidity_reading: bool,
     /// See [`TermAttributes::k_cells`]; set only by `Term::allocate`, from the kind.
     k_cells: u8,
     /// See [`TermAttributes::may_be_rigid`]; set only by `Term::allocate`, from the kind.
@@ -1179,6 +1215,7 @@ impl Default for TermAttributes {
             ceil_free: false,
             has_macro_or_alias: false,
             hookless_literal: false,
+            rigidity_reading: false,
             k_cells: 0,
             may_be_rigid: false,
             shape: head::Shape::Variable,
@@ -1206,6 +1243,7 @@ impl fmt::Debug for TermAttributes {
             .field("ceil_free", &self.ceil_free)
             .field("has_macro_or_alias", &self.has_macro_or_alias)
             .field("hookless_literal", &self.hookless_literal)
+            .field("rigidity_reading", &self.rigidity_reading)
             .field("k_cells", &self.k_cells)
             .field("may_be_rigid", &self.may_be_rigid)
             .field("shape", &self.shape)
@@ -1234,8 +1272,16 @@ impl TermAttributes {
     /// The `evaluated` mark alone is the simplifier's cache, valid for every head. Implies
     /// `evaluated`; the readers of the mark as a value (`head::NormalEvidence::certified`,
     /// `head::certified_ground_normal_form`) read this instead.
+    ///
+    /// The stored bit is the claim under kk:t397's reading `functional-axiom`: a mark at a head
+    /// whose rigid normal forms rest on that reading certifies the value under it
+    /// (`Term::with_evaluated_cache`). Where some application of the term has such a head, the
+    /// claim rests on the reading, and this asks it in the reader's scope
+    /// (`SymbolAttributes::has_rigid_normal_forms`): a default run takes and records it, a
+    /// strict run halts, and work that must hold in every reading withholds the claim.
     pub fn value_claimed(&self) -> bool {
         self.value_claimed
+            && (!self.rigidity_reading || crate::open_point::rests_on_functional_axiom())
     }
 
     /// Whether `definedness::ceil_term` of this term is empty for every definition, by
@@ -2208,11 +2254,16 @@ impl Term {
         );
         // The mark caches that no equation applies, which is operational. It certifies a value
         // only at a head whose normal forms are rigid: a plain `anywhere` application to which
-        // no equation applies may still denote another normal form's value (`kk:t490`).
+        // no equation applies may still denote another normal form's value (`kk:t490`). The bit
+        // is stored under kk:t397's reading `functional-axiom` and asked where it is read
+        // (`TermAttributes::value_claimed`, the attribute `rigidity_reading`), so a term marked in
+        // one scope claims nothing in another that does not take the reading.
         let rigid = match self.kind() {
             TermKind::Application { symbol, .. } => {
                 symbol.attributes.head_role() != HeadRole::EquationHead
-                    || symbol.attributes.has_rigid_normal_forms()
+                    || symbol
+                        .attributes
+                        .rigid_normal_forms_under_functional_axiom()
             }
             _ => true,
         };
@@ -2691,6 +2742,7 @@ fn set_kind_attributes(kind: &TermKind, attributes: &mut TermAttributes) {
     attributes.ceil_free = ceil_free(kind);
     attributes.has_macro_or_alias = has_macro_or_alias(kind);
     attributes.hookless_literal = holds_hookless_literal(kind);
+    attributes.rigidity_reading = rigidity_reading(kind);
     attributes.k_cells = k_cells(kind);
     attributes.may_be_rigid = may_be_rigid(kind);
     attributes.shape = head::Shape::of(kind);
@@ -2991,6 +3043,39 @@ fn has_macro_or_alias(kind: &TermKind) -> bool {
     })
 }
 
+/// The `rigidity_reading` attribute of a node with this kind: whether the node is an application
+/// of a head whose rigid normal forms rest on kk:t397's reading `functional-axiom`
+/// ([`SymbolAttributes::rigidity_rests_on_functional_axiom`]), or some child's, or some item's of
+/// a collection, holds.
+fn rigidity_reading(kind: &TermKind) -> bool {
+    if let TermKind::List { heads, rest, .. } = kind {
+        return heads.summary().extra.has_rigidity_reading()
+            || rest.as_ref().is_some_and(|(middle, tails)| {
+                middle.attributes().rigidity_reading || tails.summary().extra.has_rigidity_reading()
+            });
+    }
+    let items = match kind {
+        TermKind::Map { entries, rest, .. } => {
+            Some((entries.summary().extra.has_rigidity_reading(), rest))
+        }
+        TermKind::Set { elements, rest, .. } => {
+            Some((elements.summary().extra.has_rigidity_reading(), rest))
+        }
+        _ => None,
+    };
+    if let Some((items, rest)) = items {
+        return items
+            || rest
+                .as_ref()
+                .is_some_and(|rest| rest.attributes().rigidity_reading);
+    }
+    let own = matches!(kind, TermKind::Application { symbol, .. }
+        if symbol.attributes.rigidity_rests_on_functional_axiom());
+    fold_children(kind, own, |found, child| {
+        found || child.attributes().rigidity_reading
+    })
+}
+
 /// The `hookless_literal` attribute of a node with this kind, a domain value aside (its builder
 /// gives it): whether some child's, or some item's of a collection, holds.
 fn holds_hookless_literal(kind: &TermKind) -> bool {
@@ -3023,12 +3108,14 @@ fn holds_hookless_literal(kind: &TermKind) -> bool {
 
 /// The `may_be_rigid` attribute of a node with this kind: whether the node is a domain value, an
 /// injection, or an application of a symbol whose role is [`HeadRole::FreeConstructor`] or
-/// that is an equation head with rigid normal forms
-/// ([`SymbolAttributes::has_rigid_normal_forms`]), and every child's stored attribute holds. By
-/// induction over the term, the stored attribute is false exactly when some node of the term has
-/// another kind or role: a variable, a conjunction, a collection, or an application of a
-/// function, residual, uninterpreted or plain symbol, a plain `anywhere` one included, whose root
-/// the classifier never fixes as a value.
+/// that is an equation head with rigid normal forms under kk:t397's reading `functional-axiom`
+/// ([`SymbolAttributes::rigid_normal_forms_under_functional_axiom`]), and every child's stored
+/// attribute holds. By induction over the term, the stored attribute is false exactly when some
+/// node of the term has another kind or role: a variable, a conjunction, a collection, or an
+/// application of a function, residual, uninterpreted or plain symbol, a plain `anywhere` one
+/// included, whose root the classifier never fixes as a value. It asks no reading: a head whose
+/// rigidity rests on one is rigid in some scope, and `true` claims nothing; the walks ask the
+/// reader's scope where they classify the root (`head::NormalEvidence::fixes`).
 ///
 /// Those are the nodes at which the walks of [`rigid_apart_skeleton_hash`] and `has_key_header`
 /// stop with `None` and `false`: the root classification (`head::classify`) gives a variable
@@ -3046,7 +3133,9 @@ fn may_be_rigid(kind: &TermKind) -> bool {
             symbol, arguments, ..
         } => {
             (symbol.attributes.head_role() == HeadRole::FreeConstructor
-                || symbol.attributes.has_rigid_normal_forms())
+                || symbol
+                    .attributes
+                    .rigid_normal_forms_under_functional_axiom())
                 && arguments
                     .iter()
                     .all(|argument| argument.attributes().may_be_rigid)

@@ -627,8 +627,10 @@ impl BackendDefinition {
         let mut heads = BTreeSet::new();
         for (name, symbol) in self.symbols() {
             let attributes = &symbol.attributes;
-            // H1 (an equation head with rigid normal forms), and no hook (H3).
-            if !attributes.has_rigid_normal_forms() || attributes.hook.is_some() {
+            // H1 (an equation head with rigid normal forms, under kk:t397's reading
+            // `functional-axiom` here and asked with H2 below), and no hook (H3).
+            if !attributes.rigid_normal_forms_under_functional_axiom() || attributes.hook.is_some()
+            {
                 continue;
             }
             // H3: no lemma or ceil equation is offered at the index (the ceil equations as the
@@ -650,9 +652,11 @@ impl BackendDefinition {
                         && (rule.attributes.overload.is_none()
                             || canonical_overload_equation(name, rule))
                 });
-            // H2, asked last, so that only a head's one value rests on a reading: an
-            // irreducible application is an element.
+            // H1's rigidity and H2, asked last, so that only a head the other conditions admit
+            // rests on a reading: its normal forms are rigid, and an irreducible application is
+            // an element.
             if hygienic
+                && attributes.has_rigid_normal_forms()
                 && (self.is_value_production(name)
                     || attributes.has_one_value(crate::term::OneValue::Exactly))
             {
@@ -667,9 +671,19 @@ impl BackendDefinition {
     /// where they are instance-normal. `heads` must come from [`Self::data_heads`] of this
     /// definition. Ends compared across two definitions must be data in both, each judged by its
     /// own definition ("Two definitions").
+    ///
+    /// Outside a run, the heads and this judgement read kk:t397's `functional-axiom` alike: where
+    /// `heads` rest on it ([`DataHeads::readings`]), the rigidity and one value of a listed head
+    /// that rest on `functional{}()` alone are asked by that reading here too, so a head listed as
+    /// data is judged as data; an answer that rested on the reading while `heads` do not list it
+    /// is withheld (not data), since nothing would record it. Inside a run, the run's scope
+    /// answers both.
     #[must_use]
     pub fn is_data(&self, term: &Term, heads: &DataHeads) -> bool {
-        crate::instance_normal::with_scan_memo(|| self.is_data_walk(term, heads))
+        let (data, rested) = crate::open_point::marking_functional_axiom(|| {
+            crate::instance_normal::with_scan_memo(|| self.is_data_walk(term, heads))
+        });
+        data && (!rested || heads.readings.contains(&crate::open_point::FUNCTIONAL_AXIOM))
     }
 
     fn is_data_walk(&self, term: &Term, heads: &DataHeads) -> bool {

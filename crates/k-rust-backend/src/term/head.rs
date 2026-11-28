@@ -272,20 +272,22 @@ impl NormalEvidence {
     /// application an equation is tried on (`Given`), the instance-normal scan's subject
     /// (`ScannedSubject`), and the critical-pair join's settled root (`Settled`). Every source
     /// read as a value or as a pattern's root against values (`Certified`, `InstanceNormal`,
-    /// `AsWritten`, `ScannedPattern`) leaves it open, as a plain application is.
+    /// `AsWritten`, `ScannedPattern`) leaves it open, as a plain application is. Rigidity is
+    /// asked last, in the reader's scope, and only for those sources: at a head whose rigidity
+    /// rests on kk:t397's reading `functional-axiom`, an answer that holds without it rests on no
+    /// reading.
     #[must_use]
     fn fixes(self, application: &Term) -> bool {
         let TermKind::Application { symbol, .. } = application.kind() else {
             unreachable!("an equation-head root is an application");
         };
-        symbol.attributes.has_rigid_normal_forms()
-            || match self.0 {
-                Source::Given | Source::ScannedSubject | Source::Settled => true,
-                Source::AsWritten
-                | Source::Certified
-                | Source::InstanceNormal
-                | Source::ScannedPattern => false,
-            }
+        match self.0 {
+            Source::Given | Source::ScannedSubject | Source::Settled => true,
+            Source::AsWritten
+            | Source::Certified
+            | Source::InstanceNormal
+            | Source::ScannedPattern => symbol.attributes.has_rigid_normal_forms(),
+        }
     }
 
     /// Whether this is evidence about the value the application denotes: every source but a
