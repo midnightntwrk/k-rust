@@ -34,7 +34,7 @@ use crate::open_point::{self, Answer, DISTINCT_ELEMENTS, OpenPoint, ParameterRea
 /// The reading a default-mode run takes of every hookless literal: `distinct-elements`, the
 /// registry default.
 fn distinct_elements() -> ParameterReading {
-    ParameterReading::of(OpenPoint::HOOKLESS_TOKEN_LITERAL, DISTINCT_ELEMENTS)
+    open_point::parameter_reading!(OpenPoint::HOOKLESS_TOKEN_LITERAL, DISTINCT_ELEMENTS)
 }
 
 /// How work answers where what it decides rests on what a hookless literal denotes ([`Answer`]).

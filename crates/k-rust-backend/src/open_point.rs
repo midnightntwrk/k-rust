@@ -10,10 +10,14 @@
 //! The crate's build script generates [`PARAMETERS`] from those files in the workspace, so
 //! packaging the crate (`cargo package`) is unsupported until someone needs it. After editing the
 //! readings of an entry a registry row names, or the registry, run `cargo check -p
-//! k-rust-backend`: a row, reading or policy that the edit dropped and krust's code names through
-//! [`OpenPoint::at`] (every point constant) or [`ParameterReading::at`] fails it, in one line
-//! naming the row, its entry file and the reading or policy. Readings named otherwise (literal
-//! [`ParameterReading`]s, `ParameterReading::of`) are not checked at compile time.
+//! k-rust-backend --tests`: a row, reading or policy that the edit dropped and krust's code names
+//! fails it, in one line naming the row, its entry file and the reading or policy. Every point is
+//! made by [`OpenPoint::at`], and every reading krust's code names by a point constant and a
+//! reading constant is the value of a named constant of [`ParameterReading::at`] (directly, or
+//! through `parameter_reading!`), which the check evaluates (without `--tests`, the tests' are
+//! left out). `ParameterReading::of`, for a point or reading chosen at run time, checks its
+//! reading at run time only; the few literal [`ParameterReading`]s left build a reading from a
+//! name found at run time, or no row's name on purpose (a test).
 //!
 //! A run reads its parameters in a [`ReadingMode`]:
 //!
@@ -1252,6 +1256,20 @@ pub struct ParameterReading {
     pub reading: &'static str,
 }
 
+/// `ParameterReading::at(point, reading)`, checked at compile time wherever it is written, for a
+/// point constant and a reading constant: the call is the value of a named constant, which every
+/// build evaluates, `cargo check` included (with `--tests` for a test's), where a plain call or an
+/// inline `const { }` block is not evaluated by `cargo check`. A failure is
+/// [`ParameterReading::at`]'s one line.
+macro_rules! parameter_reading {
+    ($point:expr, $reading:expr $(,)?) => {{
+        const CHECKED_PARAMETER_READING: $crate::open_point::ParameterReading =
+            $crate::open_point::ParameterReading::at($point, $reading);
+        CHECKED_PARAMETER_READING
+    }};
+}
+pub(crate) use parameter_reading;
+
 impl ParameterReading {
     /// `reading` of the parameter `point` names, checked when the constant it defines is
     /// evaluated, at compile time: the row names `reading` (one of its entry's readings, its
@@ -1274,7 +1292,17 @@ impl ParameterReading {
         }
     }
 
-    /// `reading` of the parameter `point` names.
+    /// `reading` of the parameter `point` names, checked at run time only: a `debug_assert`
+    /// that the row's choice takes `reading` or krust picks it ([`Parameter::krust_pick`]), which
+    /// a release build leaves out. It is for a point or a reading chosen at run time:
+    /// [`answer_readings_of`]'s (a reading [`chosen_reading`] gave), [`takes_overload_equations`]'
+    /// and `rewrite::apply::requires_readings`' (a point among several), and
+    /// `term::head::ReadingPair`'s float-zero read (the pair's point); and in tests, where it
+    /// runs as the test does. Where both are constants, name the reading through
+    /// `parameter_reading!`, which checks it at compile time. Its point's row is always checked,
+    /// as every point's is ([`OpenPoint::at`]). In a release build a reading the choice neither
+    /// takes nor krust picks is read by [`answer`] as undecided there, so a run stops rather than
+    /// record it.
     pub(crate) fn of(point: OpenPoint, reading: &'static str) -> Self {
         debug_assert!(
             point.parameter().choice.admits(reading) || point.parameter().krust_pick(reading),
@@ -2564,10 +2592,8 @@ mod tests {
         assert!(plain.records("up"));
     }
 
-    const READING: ParameterReading = ParameterReading {
-        parameter: "rule-with-two-priorities",
-        reading: SMALLER_PRIORITY,
-    };
+    const READING: ParameterReading =
+        ParameterReading::at(OpenPoint::RULE_WITH_TWO_PRIORITIES, SMALLER_PRIORITY);
 
     /// `Choice::admits`, over choices built here (no shipped row): a default admits its one
     /// reading and no other reading of the entry nor any non-reading; a policy admits exactly
@@ -2902,10 +2928,8 @@ mod tests {
     #[test]
     fn a_request_answer_is_decided_only_on_decided_readings() {
         let functional = FUNCTIONAL_AXIOM;
-        let pick = ParameterReading {
-            parameter: "find-negative-index",
-            reading: "from-start",
-        };
+        let pick = parameter_reading!(OpenPoint::FIND_NEGATIVE_INDEX, "from-start");
+        // A literal on purpose: no registry row has this name.
         let unknown = ParameterReading {
             parameter: "no-such-parameter",
             reading: "some-reading",

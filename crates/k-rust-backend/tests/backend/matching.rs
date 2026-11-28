@@ -2198,7 +2198,7 @@ fn a_set_holding_an_element_twice_matches_nothing() {
 /// ([`a_set_holding_an_element_twice_matches_nothing`]) refutes it in every mode, with no reading.
 #[test]
 fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
-    use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
     let other = Arc::new(k_rust_backend::term::SetDefinition {
         set_kind: k_rust_backend::term::SetSortKind::Other,
         ..(*set_definition()).clone()
@@ -2243,10 +2243,7 @@ fn a_repeated_element_at_another_set_sort_refutes_only_under_hook_carries() {
     ));
     assert_eq!(
         scope.readings(),
-        [ParameterReading {
-            parameter: OpenPoint::HOOK_AT_DECLARED_SORT.parameter_name(),
-            reading: "hook-carries",
-        }]
+        [carries()]
     );
     drop(scope);
 
@@ -2269,12 +2266,13 @@ fn other_set_definition() -> Arc<k_rust_backend::term::SetDefinition> {
     })
 }
 
-/// The reading `hook-carries` of hook-at-declared-sort, as a scope records it.
+/// The reading `hook-carries` of hook-at-declared-sort, as a scope records it; a named constant,
+/// so `cargo check --tests` checks the reading against the registry row.
 fn carries() -> k_rust_backend::open_point::ParameterReading {
-    k_rust_backend::open_point::ParameterReading {
-        parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter_name(),
-        reading: "hook-carries",
-    }
+    use k_rust_backend::open_point::{OpenPoint, ParameterReading};
+    const CARRIES: ParameterReading =
+        ParameterReading::at(OpenPoint::HOOK_AT_DECLARED_SORT, "hook-carries");
+    CARRIES
 }
 
 /// `{a}` against `{a, B}`: once the common `a` cancels, the closed pattern has no element left
