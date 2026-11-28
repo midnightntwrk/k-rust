@@ -1,0 +1,74 @@
+id = "t716-rangemap-choice-which-key"
+kind = "text"
+family = "collections"
+subject = '''Which key choice(RangeMap) (RANGEMAP.choice, not total) gives at a range map that binds two or more keys, where it gives a key (kk:t469-rangemap-element-choice-writings's choice-key): here at [0, 2) r|-> 1, at ([0, 1) r|-> 1) ([10, 11) r|-> 2) and at ([0, 1) r|-> 1) ([10, 11) r|-> 2) ([20, 21) r|-> 3). Keys are Int keys here. Whether choice gives a key or a range, and choice(.RangeMap), are kk:t469-rangemap-element-choice-writings's points.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t467-rangemap-inclusion", "kk:t469-rangemap-element-choice-writings", "kk:t451-collection-member-order"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:682 (K 7.1.337)", quote = '''syntax KItem ::= choice(RangeMap)                      [function, hook(RANGEMAP.choice), symbol(RangeMap:choice)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["RANGEMAP.choice"]
+reason = '''
+A bare line number is a line of domains.md.
+What is stated, under every reading.
+(1) The keys a range map binds. A Range [A, B) is "bounded inclusively below and exclusively above" (488), and a range map is "a map whose keys are stored as ranges" (498-499): at Int keys [A, B) holds the keys K with A <= K < B. A range map binds keys, each to one value (kk:t467-rangemap-inclusion (2)). So [0, 2) r|-> 1 binds two keys, 0 and 1, and ([0, 1) r|-> 1) ([10, 11) r|-> 2) two, 0 and 10: the point arises at a map of one range as at a map of several. A range map is written with finitely many elements, each binding the finitely many Int keys of its range, so a range map binds finitely many keys. The hook gives the production the operation as K's text states it (kk:t405-hook-attribute A).
+(2) choice. "You can get an arbitrarily chosen key of a `RangeMap` in O(1) time. The same key will always be returned for the same range map, but no guarantee is given that two different range maps will return the same element, even if they are similar" (676-679); not total, result KItem (682). Whether "key" is a range or a key a range holds is kk:t469-rangemap-element-choice-writings (4)'s point; this entry's point is that of its reading choice-key, under which choice(M) at a range map with a binding is a key M binds, "which one ... as rest leaves it". Under choice-range, which range at two or more is left by that entry's choice-range as rest leaves it, and is not this entry's point. At .RangeMap there is no key (kk:t469-rangemap-element-choice-writings's choice-empty).
+(3) One range map, one key. Range map concatenation is declared assoc and comm with unit .RangeMap (508), so ([0, 1) r|-> 1) ([10, 11) r|-> 2) and ([10, 11) r|-> 2) ([0, 1) r|-> 1) are one range map, and "The same key will always be returned for the same range map" (676-678) gives one key at both. Under every reading choice(M) depends on M alone, never on the order its elements are written in. Whether a split writing of one value and the merged one are one range map is kk:t469-rangemap-element-choice-writings (5)'s point; the maps here avoid it, their ranges being apart or their values different.
+What the text does not determine.
+(4) Which key. At a range map binding two or more keys the sentence of (2) says "arbitrarily chosen" and names none. Its second clause withholds a promise ("no guarantee is given that two different range maps will return the same element") and forbids no regularity. Its words are MAP's sentence on Map:choice (388-390) with "range map" for "map", which kk:t451-collection-member-order (2) finds names no member at a collection of two or more. No sentence of RANGEMAP orders what choice gives, nor ties it to a range, a bound or a place in keys_list. So at [0, 2) r|-> 1 the text admits 0 and 1, and at ([0, 1) r|-> 1) ([10, 11) r|-> 2) ([20, 21) r|-> 3) each of 0, 10 and 20, and names none.
+(5) value-order. kk:t451-collection-member-order (4) takes as a hypothesis one total order on KItem, which the interpretation fixes once for every collection, under which Map:choice and Set:choice give the least member. Taken at range maps, choice(M) is the least key M binds by that order. It agrees with what is stated: the least key depends on the keys M binds alone, so it is the same at every writing of M ((3)); a range map with a binding binds finitely many keys ((1)), so it has a least one, and it is a key M binds, as choice-key asks. Two different range maps binding the same least key give the same key, which 676-679's second clause permits. It is the reading kk:t451-collection-member-order takes of the same words at Map:choice, carried to the same words at RangeMap:choice; no RANGEMAP sentence names it, and none excludes it.
+(6) least-first. The module orders the keys of a range by the order that bounds it ("bounded inclusively below and exclusively above", 488, 498-499), at Int keys Int's order. least-first takes that order: choice(M) is the least key M binds, the lower bound of M's lowest range. It is value-order where the order ranks the integers by their order. It fixes choice at Int keys only, the keys of this entry's scope.
+(7) rest leaves the point to each interpretation, as 676-679 is written: in each, choice(M) is a key M binds, the same at every occurrence and writing of M. Each reading takes (1)-(3). Scope: Int keys, range maps whose writing has a value, under kk:t469-rangemap-element-choice-writings's choice-key. Read: domains.md 484-531 and 560-684 (RANGEMAP from Range to its end), 386-393 (Map:choice); no sentence of docs/user_manual.md names choice of a RangeMap or RANGEMAP.choice (located by grep -l).'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:674-682 (K 7.1.337)"
+quote = '''### Range map choice
+
+You can get an arbitrarily chosen key of a `RangeMap` in O(1) time. The same
+key will always be returned for the same range map, but no guarantee is given
+that two different range maps will return the same element, even if they are
+similar.
+
+```k
+  syntax KItem ::= choice(RangeMap)                      [function, hook(RANGEMAP.choice), symbol(RangeMap:choice)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:498-500 (K 7.1.337)"
+quote = "The `RangeMap` sort represents a map whose keys are stored as ranges, bounded inclusively below and exclusively above. Contiguous or overlapping ranges that map to the same value are merged into a single range."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:508 (K 7.1.337)"
+quote = '''syntax RangeMap ::= RangeMap RangeMap                        [left, function, hook(RANGEMAP.concat), symbol(_RangeMap_), assoc, comm, unit(.RangeMap), element(_r|->_), index(0), format(%1%n%2)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:388-390 (K 7.1.337)"
+quote = "You can get an arbitrarily chosen key of a `Map` in O(1) time. The same key will always be returned for the same map, but no guarantee is given that two different maps will return the same element, even if they are similar."
+
+[[reading]]
+name = "value-order"
+statement = "There is one total order on KItem, which the interpretation fixes once, for every collection: the order of kk:t451-collection-member-order's value-order. Where choice gives a key (kk:t469-rangemap-element-choice-writings's choice-key), choice(M) at a range map with a binding is the least key M binds by that order."
+answer = "choice([0, 2) r|-> 1) is whichever of 0 and 1 the order puts first; choice(([0, 1) r|-> 1) ([10, 11) r|-> 2) ([20, 21) r|-> 3)) is whichever of 0, 10 and 20 it puts first, the same at every writing of the map."
+consequence = "A consumer computes the key with a total order on KItem of its own, the one it names for kk:t451-collection-member-order's value-order; a key it computes is one interpretation's, not the text's."
+
+[[reading]]
+name = "least-first"
+statement = "Where choice gives a key, choice(M) at a range map with a binding is the least key M binds by Int's order, the order the module bounds ranges by (488, 498-499): the lower bound of M's lowest range."
+answer = "choice([0, 2) r|-> 1) is 0; choice(([0, 1) r|-> 1) ([10, 11) r|-> 2)) is 0; choice(([0, 1) r|-> 1) ([10, 11) r|-> 2) ([20, 21) r|-> 3)) is 0."
+consequence = "A consumer that chooses by the integers' order computes this reading, which is one interpretation's and not the text's."
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation choice(M) at a range map binding two or more keys is one of the keys M binds, the same at every occurrence and every writing of M, and the text holds of it only what holds under every choice."
+answer = "choice([0, 2) r|-> 1) is 0 or 1; choice(([0, 1) r|-> 1) ([10, 11) r|-> 2) ([20, 21) r|-> 3)) is 0, 10 or 20, the same at every writing of the map; in each interpretation the one it gives."
+consequence = "A consumer may rely only on (1)-(3): that choice gives a key the map binds, the same at every occurrence and writing of one range map. A key it computes at two or more is one interpretation's, not the text's."
+
+[[note]]
+implementation = "llvm"
+text = "Measured (an observation, outside the reason), K 7.1.337's LLVM backend, by a probe definition of 2026-11-28 kept outside the checkout (the KRS lane kdrangemap), Int keys, each range bound to its own value: choice(([0, 1) r|-> 1) ([10, 11) r|-> 2)) = 0 and the same map written ([10, 11) r|-> 2) ([0, 1) r|-> 1) gives 10, and so built by updates from .RangeMap in the two orders (0, 10); choice(([0, 2) r|-> 1) ([5, 7) r|-> 2)) = 0 and written in the other order 5; at ([0, 1) r|-> 1) ([10, 11) r|-> 2) ([20, 21) r|-> 3) it gives 10 in all six orders of updates and three orders of writing; choice([0, 2) r|-> 1) = 0 (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:88). It gives a lower bound of a range: at two ranges the first written or inserted, at three the middle one. At two ranges it gives two keys at one range map, which (3) excludes, so the result is no reading of this entry, and at three it is not the least key by Int's order. This matches the source note of kk:t469-rangemap-element-choice-writings's registry row rangemap-choice-key-or-range, the start of the range at the root of its tree. The Haskell backend has no RANGEMAP builtin."
