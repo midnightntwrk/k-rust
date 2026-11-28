@@ -901,3 +901,7 @@ hooks = ["FLOAT.minValue", "FLOAT.maxValue"]
 [[hookValue]]
 entry = "t526-int-to-mint"
 hooks = ["MINT.integer"]
+
+[[hookValue]]
+entry = "t533-findchar-ordinary"
+hooks = ["STRING.findChar"]

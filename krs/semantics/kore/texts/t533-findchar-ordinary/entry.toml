@@ -1,0 +1,58 @@
+id = "t533-findchar-ordinary"
+kind = "text"
+family = "strings"
+subject = 'findChar at an index of the haystack, here findChar("hello", "lo", 0), findChar("hello", "lo", 3), findChar("hello", "ol", 0), findChar("hello", "xy", 0) and findChar("hello", "", 0): the first occurrence at or after the index of any one of the characters of the search string, and -1 where there is none or the search string is empty. The index past the length or below 0 is not ruled here.'
+rests_on = ["kk:t185-find-empty-needle", "kk:t172-find-out-of-range", "kk:t184-find-negative-index"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1779 (K 7.1.337)", quote = "syntax Int ::= findChar ( haystack: String , needles: String , index: Int )     [function, hook(STRING.findChar)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["STRING.findChar"]
+statement = '''For a string S of length n, a string C and an index I with 0 <= I < n, findChar(S, C, I) is the least index j >= I at which S holds a character that is one of the characters of C, and -1 where no such j exists, which includes C empty: findChar("hello", "lo", 0) = 2, findChar("hello", "lo", 3) = 3, findChar("hello", "ol", 0) = 2 (the order of the characters of C is no part of the value), findChar("hello", "xy", 0) = -1 and findChar("hello", "", 0) = -1.'''
+points = [
+  { at = 'findChar("hello", "lo", 0), findChar("hello", "ol", 0)', value = "2, 2" },
+  { at = 'findChar("hello", "lo", 3)', value = "3" },
+  { at = 'findChar("hello", "xy", 0), findChar("hello", "", 0)', value = "-1, -1" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+(1) What is stated. "You can find the first (respectively, last) occurrence of one of the characters of the search string, starting at a certain `index`, in another string in O(N*M) time" (1774-1776); the declaration carries the hook STRING.findChar and is not total (1779). The prose gives no sentence on the not-found case: the "Returns -1" sentence of the section before it (1765) is that section's, which speaks of findString and rfindString by the hook names of its own declarations (1768-1769). The library equations state both ends (1891-1892): findChar(S1, "", _) is -1, and for a non-empty S2 the value is built from findString at the first character of S2 and findChar at the rest.
+(2) The premise, occurrence (as kk:t185-find-empty-needle (2) states it for a substring: it names no operation of the module). A character c occurs in S at i exactly when the one-character string at i of S is c, 0 <= i < n. An occurrence of one of the characters of C is an occurrence at i of some character of C. The first such occurrence starting at I is the least i >= I at which one occurs, as at findString (kk:t185-find-empty-needle (3)); "first" is the least index and no sentence says otherwise. The value is that i, or none.
+(3) The values. In "hello" the characters are h at 0, e at 1, l at 2 and 3, o at 4. C = "lo": the occurrences of l or o are at 2, 3 and 4, so from 0 the first is 2, and from 3 it is 3. C = "ol" holds the same two characters, so it has the same occurrences: 2. C = "xy": neither x nor y occurs in "hello", so no occurrence exists and the value is not found. C = "": it has no character, so no occurrence of one of its characters exists either.
+(4) Not found is -1. The prose says nothing of the not-found value of findChar (1). The equations state it. At C = "" the second equation is -1 at every haystack and index (1892). At C = "xy" the first equation applies: findString("hello", "x", 0) is -1 (no occurrence of "x"; findString returns -1 where there is none, 1763-1765), so the value is findChar("hello", "y", 0) in turn, whose findString("hello", "y", 0) is -1 as well, so it is findChar("hello", "", 0), which is -1 by (1892). So findChar("hello", "xy", 0) = -1 and findChar("hello", "", 0) = -1; they follow from the equations alone, where the prose is silent, and no sentence of K's text gives another value at them.
+(5) The equations agree with the premise where the prose speaks. For a non-empty S2 whose first character is c and rest is R: where findString(S1, c, I) is -1 and findChar(S1, R, I) is not, the value is findChar(S1, R, I), the first occurrence of one of R's characters, as c occurs nowhere; where findChar(S1, R, I) is -1 and findString(S1, c, I) is not, it is findString(S1, c, I); where neither is -1 it is the lesser of the two (1891). The least index of an occurrence of one of the characters of S2 is the lesser of the least index of c's and the least index of one of R's, so the equations state the premise's value. At "hello", "lo", 0: findString("hello", "l", 0) = 2, findChar("hello", "o", 0) = 4 (its own findString("hello", "o", 0) = 4 and findChar("hello", "", 0) = -1, so findString), and minInt(2, 4) = 2. At "hello", "lo", 3: findString("hello", "l", 3) = 3 and findChar("hello", "o", 3) = 4, so 3. At "hello", "ol", 0: findString("hello", "o", 0) = 4, findChar("hello", "l", 0) = 2, so 2. The recursion's second argument at a one-character S2 is substrString(S2, 1, 1), the empty range at the end of a non-empty string, which kk:t171-substr-empty-range's readings each give as the empty string (its reading prose-holds states the library equations give "" at (n, n) of a non-empty string, and rest says the same): so findChar's recursion ends at (1892). The value at a character of C beyond the first is the substring of S2 from 1 to its length (an ordinary range, 0 < 1 < length), not an empty range.
+(6) What is not ruled. An index I >= n or I < 0: the prose does not say that the index must be a position of the haystack, and where findString at such an index is ruled (kk:t172-find-out-of-range, kk:t184-find-negative-index), findChar's value through the equations follows those entries, but whether the hook STRING.findChar states the same there is no sentence of K's text; not ruled here. rfindChar is kk:t245-rfind-direction's and kk:t494-rfind-out-of-range's. A character here is a code point, a one-character String, as chrChar and ordChar state (1738-1739); the premise reads a haystack of strings of one code point per position, as the surrounding operations do.
+(7) A KORE text: the entry has no [ruling.kore]. Coverage: read domains.md 1746-1781 (substring, search, character search), 1840-1856, 1881-1917.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1774-1776 (K 7.1.337)"
+quote = '''You can find the first (respectively, last) occurrence of one of the characters
+of the search string, starting at a certain `index`, in another string in
+O(N*M) time.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1779 (K 7.1.337)"
+quote = "syntax Int ::= findChar ( haystack: String , needles: String , index: Int )     [function, hook(STRING.findChar)]"
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1891-1892 (K 7.1.337)"
+quote = '''rule findChar(S1:String, S2:String, I:Int) => #if findString(S1, substrString(S2, 0, 1), I) ==Int -1 #then findChar(S1, substrString(S2, 1, lengthString(S2)), I) #else #if findChar(S1, substrString(S2, 1, lengthString(S2)), I) ==Int -1 #then findString(S1, substrString(S2, 0, 1), I) #else minInt(findString(S1, substrString(S2, 0, 1), I), findChar(S1, substrString(S2, 1, lengthString(S2)), I)) #fi #fi requires S2 =/=String ""
+  rule findChar(_, "", _) => -1'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1738-1739 (K 7.1.337)"
+quote = '''You can convert between a character (as represented by a string containing
+a single code point) and an integer in O(1) time.'''
