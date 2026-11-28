@@ -8912,10 +8912,10 @@ module KORE-NATIVE
   // The value (1478-1483; t90 (2)): the digits D times 10^X, the rational q, rounded to the nearest
   // value of the suffix's format. kore.k tests q before the host reads the literal (fClass, below):
   // where q is a datum or lies nearer one datum than any other, the text states the value, that
-  // datum (fBuild); where q is midway
-  // between two data, or above the format's largest value or below its smallest, t90 (3) states no
-  // value (and the implementations part there) and kore.k answers ticketFloatRound or
-  // ticketFloatRange. No rounding rule is kore.k's: kk:t142-float-inexact-rounding's points are of
+  // datum (fBuild), the largest value too where q lies between it and the rounding threshold T (the
+  // largest value plus half its unit in the last place; t90 (3): every sense gives the largest value
+  // there); where q is midway between two data, or at or above T, t90 (3) states no value (and the
+  // implementations part there) and kore.k answers ticketFloatRound or ticketFloatRange. No rounding rule is kore.k's: kk:t142-float-inexact-rounding's points are of
   // Int2Float and roundFloat. A zero: the zero of its written sign, kk:t290-float-literal-neg-zero's
   // decided written-sign (fZeroLit, below).
   syntax FDat ::= fDecAt(String, Bool, Int, Int, Int, Int) [function, total, symbol(fDecAt)]   // the format's ticket, negative, D, X, N, M
@@ -8963,7 +8963,10 @@ module KORE-NATIVE
   // Where a positive rational A / B lies in a format of N bits of precision and M of exponent (IEEE
   // 754's binary formats, kk:t140-float-ieee-references): emax = 2^(M-1) - 1, the largest value
   // (2^N - 1) * 2^(emax - N + 1), the least bit's exponent minE = 2 - emax - N (the subnormals
-  // included). Above the largest value, fcRange. Below half the least datum 2^minE, fcZero: q is
+  // included). At or above the rounding threshold T, the largest value plus half its unit in the
+  // last place, fcRange (t90 (3)'s point out-of-range-literal, T included); between the largest
+  // value and T, q is nearer the largest value than any datum, fcInexact (by the test below).
+  // Below half the least datum 2^minE, fcZero: q is
   // nearer 0 than any datum, so t90 (2) states 0, the literal's sign choosing the zero (t290's
   // decided written-sign, registry parameter float-zero-literal-sign; t90's row
   // float-literal-above-range: "Below the smallest subnormal the text gives 0"); at half of it q is
@@ -8983,6 +8986,7 @@ module KORE-NATIVE
                 | fClassAbove(Bool, Int, Int, Int, Int) [function, total, symbol(fClassAbove)]   // q above the largest value, A, B, N, M
                 | fClassBelow(Bool, Int, Int, Int, Int) [function, total, symbol(fClassBelow)]   // q below 2^(minE-1), A, B, N, M
   syntax Int ::= fMaxV(Int, Int)                 [function, total, symbol(fMaxV)]
+               | fUlpMax(Int, Int)               [function, total, symbol(fUlpMax)]   // the unit in the last place of fMaxV
                | fMinE(Int, Int)                 [function, total, symbol(fMinE)]
                | fLog2Q(Int, Int)                [function, total, symbol(fLog2Q)]
                | fLog2By(Int, Int, Int)          [function, total, symbol(fLog2By)]
@@ -8995,13 +8999,18 @@ module KORE-NATIVE
     requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X >=Int 0
   rule fClass(D, X, N, M) => fClassQ(D, 10 ^Int (0 -Int X), N, M)
     requires X +Int lengthString(Int2String(D)) <=Int 400 andBool X +Int lengthString(Int2String(D)) >=Int 0 -Int 400 andBool X <Int 0
-  rule fMaxV(N, M) => (2 ^Int N -Int 1) *Int (2 ^Int (2 ^Int (M -Int 1) -Int N))
+  rule fMaxV(N, M) => (2 ^Int N -Int 1) *Int fUlpMax(N, M)
+  rule fUlpMax(N, M) => 2 ^Int (2 ^Int (M -Int 1) -Int N)
   rule fMinE(N, M) => 3 -Int (2 ^Int (M -Int 1)) -Int N
   // Dispatched by Bool (fClassAbove, fClassBelow): the test below the least bit, a power 2^-minE
   // which ^Int leaves undefined where minE > 0 (a format the host does not compute, never reached:
   // fClass and fI2fAt read fClassQ at binary32 and binary64 alone), is read only where q is not
-  // above the largest value, so no andBool holds it after the test that decides.
-  rule fClassQ(A, B, N, M) => fClassAbove(A >Int fMaxV(N, M) *Int B, A, B, N, M)
+  // at or above T, so no andBool holds it after the test that decides.
+  // The test (t90 (3)): q >= T, the largest value MAX plus half its unit in the last place, stated in
+  // integers as 2A >= (2 MAX + ulp(MAX)) B. q in (MAX, T) is nearer MAX than any other datum (the next
+  // multiple of ulp(MAX) above it, 2^(emax+1), is no datum, and an infinity is at no finite distance),
+  // so it is fcInexact below and read as MAX, as every sense of t90's value sentence gives it.
+  rule fClassQ(A, B, N, M) => fClassAbove(2 *Int A >=Int (2 *Int fMaxV(N, M) +Int fUlpMax(N, M)) *Int B, A, B, N, M)
   rule fClassAbove(true, _, _, _, _) => fcRange
   rule fClassAbove(false, A, B, N, M) => fClassBelow(A *Int (2 ^Int (1 -Int fMinE(N, M))) <Int B, A, B, N, M)
   rule fClassBelow(true, _, _, _, _) => fcZero
@@ -9134,10 +9143,12 @@ module KORE-NATIVE
   rule fSign(fSome(T)) => hTicket(T)
   rule fSign(fMaybe(T)) => hTicket(T)
   // isNaN: false at a number, true at a NaN literal, whichever NaN (1541); at a token,
-  // kk:t144-float-comparisons's rest states nothing.
+  // kk:t144-float-comparisons's point, decided ends (registry parameter float-infinity-token-order):
+  // the token names an infinite value of its format, no NaN, so false (the reading's consequence:
+  // "isNaN false"). Alternative: the text's rest, which states nothing there, t144-rest-taken.
   rule fIsNaN(fVal(F)) => hBool(isNaN(F))
   rule fIsNaN(fNaN(_, _)) => hBool(true)
-  rule fIsNaN(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)
   rule fIsNaN(fSome(T)) => hTicket(T)
   rule fIsNaN(fMaybe(T)) => hTicket(T)
 
@@ -9211,7 +9222,8 @@ module KORE-NATIVE
 
   // The comparisons (1631-1648; kk:t144-float-comparisons (1) to (3)): the relation between the two
   // numbers, of any formats, the zeros equal; at a NaN each is false. A literal of which the
-  // readings part on whether it has a value gives its ticket before a NaN decides; a token or a
+  // readings part on whether it has a value gives its ticket before a NaN decides; a token Infinity,
+  // against a number or a token and no NaN, the extended order (t144's decided ends, below); a
   // literal kore.k does not compute, against no NaN, its ticket (the lesser of two).
   // The host compares two numbers (fVal, of any formats: t144 (1)), and kore.k answers false at a
   // NaN literal against any operand (t144 (2)), before the host is asked.
@@ -9227,7 +9239,38 @@ module KORE-NATIVE
   rule fCmpBy(_, _, _, T, _) => hTicket(T) requires notBool T ==String ""
   rule fCmpBy(_, _, _, T, true) => hBool(false) requires T ==String ""
   rule fCmpBy(Op, fVal(X), fVal(Y), T, false) => hBool(fRel(Op, X, Y)) requires T ==String ""
-  rule fCmpBy(_, A, B, _, _) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  // A token Infinity against a number or a token, no NaN: kk:t144-float-comparisons's point, decided
+  // ends (registry parameter float-infinity-token-order): Infinity names the value above every other
+  // Float value, of every format, and -Infinity the value below every other, so each comparison is
+  // the extended order's. Its rank (fRk): -1 at -Infinity, 1 at Infinity, 0 at a number (fVal is a
+  // number the text states, finite: an infinity is never a literal's value). Two tokens of one sign
+  // are of one rank, of one format or of two: each is above (or below) every other value, so neither
+  // is above the other, and the reading's own answer has Infinity ==Float Infinity. Alternative: the
+  // text's rest, t144-rest-taken. A token against a literal kore.k does not compute: that literal's
+  // ticket (fCmpTk), the token's value being decided.
+  rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))
+    requires T ==String "" andBool fRankable(A) andBool fRankable(B) andBool (isFInf(A) orBool isFInf(B))
+  rule fCmpBy(_, A, B, _, _) => hTicket(tLess(fCmpTk(A), fCmpTk(B))) [owise]
+  syntax Bool ::= isFInf(FDat)    [function, total, symbol(isFInf)]
+                | fRankable(FDat) [function, total, symbol(fRankable)]   // a number or a token Infinity
+                | fRelRk(String, Int, Int) [function, total, symbol(fRelRk)]
+  rule isFInf(fInf(_, _, _)) => true
+  rule isFInf(_) => false [owise]
+  rule fRankable(fVal(_)) => true
+  rule fRankable(fInf(_, _, _)) => true
+  rule fRankable(_) => false [owise]
+  syntax Int ::= fRk(FDat) [function, total, symbol(fRk)]
+  rule fRk(fInf(Neg, _, _)) => #if Neg #then -1 #else 1 #fi
+  rule fRk(_) => 0 [owise]
+  rule fRelRk("le", I, J) => I <=Int J
+  rule fRelRk("lt", I, J) => I <Int J
+  rule fRelRk("ge", I, J) => I >=Int J
+  rule fRelRk("gt", I, J) => I >Int J
+  rule fRelRk("eq", I, J) => I ==Int J
+  rule fRelRk(_, _, _) => false [owise]
+  syntax String ::= fCmpTk(FDat) [function, total, symbol(fCmpTk)]   // fTk, but "" at a token Infinity (t144's decided ends)
+  rule fCmpTk(fInf(_, _, _)) => ""
+  rule fCmpTk(D) => fTk(D) [owise]
   syntax Bool ::= fRel(String, Float, Float) [function, total, symbol(fRel)]
   rule fRel("le", X, Y) => X <=Float Y
   rule fRel("lt", X, Y) => X <Float Y
