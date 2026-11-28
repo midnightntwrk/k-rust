@@ -2598,15 +2598,34 @@ impl Term {
     }
 
     /// [`TermAttributes::ceil_free`] under kk:t397's reading `functional-axiom`, asking nothing:
-    /// the term is ceil-free, or it is an application or an injection every obligation below
-    /// which is the one value of a symbol whose one value rests on `functional{}()` alone
-    /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]), which that reading states.
-    /// Any other term that is not ceil-free (a conjunction, a collection, a set variable) is not
-    /// claimed, which holds in every reading. Only subterms that are not ceil-free are walked.
-    /// Its `true` claims nothing by itself: the reader asks the reading where it uses it
+    /// the term is ceil-free, or every obligation in it is the one value of a symbol whose one
+    /// value rests on `functional{}()` alone
+    /// ([`SymbolAttributes::one_value_rests_on_functional_axiom`]), which that reading states,
+    /// and every node above such an application is defined once its parts are. Under the
+    /// reading each such application denotes exactly one element where its arguments do, so:
+    /// - an application of a symbol that owes nothing else, and an injection, is defined where
+    ///   its arguments are (application is pointwise);
+    /// - a list is defined where its items and its rest are: concatenation of lists owes
+    ///   nothing of its own;
+    /// - a map (a set) without a rest is defined where its keys and values (its elements) are
+    ///   and no two keys (elements) denote one element. That distinctness is not read from the
+    ///   reading: it is claimed only where the collection has fewer than two keys, or where its
+    ///   keys share one header and repeat none, without a hookless literal among them, the
+    ///   test `ceil_free` takes. A key with a header is built of free constructors, injections
+    ///   and domain values, so it is ceil-free itself, and the reading reaches only the values
+    ///   there. Any other map or set with two keys or more, and one with a rest, is not claimed;
+    /// - a conjunction of two sides each defined under the reading denotes the one element
+    ///   both denote, if they share one, so it is defined where their first conjuncts are one
+    ///   term ([`Self::first_conjunct`]; `definedness::and_side`). A set variable may denote
+    ///   several elements and is never claimed, so neither side holds one.
+    ///
+    /// What is not claimed holds in every reading. Only subterms that are not ceil-free are
+    /// walked, a collection's through its items' summaries (`Items::lacking`). Its `true` claims
+    /// nothing by itself: the reader asks the reading where it uses it
     /// ([`with_one_side_defined`]).
     #[must_use]
     pub(crate) fn ceil_free_under_functional_axiom(&self) -> bool {
+        let defined = Self::ceil_free_under_functional_axiom;
         self.attributes().ceil_free()
             || match self.kind() {
                 TermKind::Application {
@@ -2614,10 +2633,39 @@ impl Term {
                 } => {
                     (!symbol.attributes.owes_definedness()
                         || symbol.attributes.one_value_rests_on_functional_axiom())
-                        && arguments.iter().all(Self::ceil_free_under_functional_axiom)
+                        && arguments.iter().all(defined)
                 }
-                TermKind::Injection { term, .. } => term.ceil_free_under_functional_axiom(),
-                _ => false,
+                TermKind::Injection { term, .. } => defined(term),
+                TermKind::List { heads, rest, .. } => {
+                    heads.lacking(Flag::CeilFree).all(defined)
+                        && rest.as_ref().is_none_or(|(middle, tails)| {
+                            defined(middle) && tails.lacking(Flag::CeilFree).all(defined)
+                        })
+                }
+                TermKind::Map { entries, rest, .. } => {
+                    let summary = entries.summary();
+                    rest.is_none()
+                        && (entries.len() < 2
+                            || (summary.extra.keys_share_one_header()
+                                && !summary.collision
+                                && !summary.extra.holds_hookless_key()))
+                        && entries
+                            .lacking(Flag::CeilFree)
+                            .all(|(key, value)| defined(key) && defined(value))
+                }
+                TermKind::Set { elements, rest, .. } => {
+                    let summary = elements.summary();
+                    rest.is_none()
+                        && (elements.len() < 2
+                            || (summary.extra.keys_share_one_header()
+                                && !summary.collision
+                                && !summary.extra.holds_hookless_key()))
+                        && elements.lacking(Flag::CeilFree).all(defined)
+                }
+                TermKind::And(left, right) => {
+                    defined(left) && defined(right) && left.first_conjunct() == right.first_conjunct()
+                }
+                TermKind::DomainValue { .. } | TermKind::Variable(_) => false,
             }
     }
 
@@ -6318,5 +6366,87 @@ mod tests {
         );
         // Contrast: `functional{}()` beside `injective{}()` is not plain.
         assert!(!plain("injectiveFunctional"));
+    }
+
+    /// A conjunction of two sides each defined under kk:t397's reading `functional-axiom`
+    /// denotes the one element both denote, if they share one, so it is defined where the sides'
+    /// first conjuncts are one term (`definedness::and_side`). `p` and `q` are plain symbols
+    /// stated apart (form F2), each with a written one value, and `tag` is declared
+    /// `functional{}()` alone: `p(tag(z) /\ tag(z))` and `q(tag(z) /\ tag(z))` are apart by the
+    /// sentence, and different values where one is defined (R-eq, `stated_apart_step`). A
+    /// default run takes the reading and records it, a strict run stops there, and outside every
+    /// run the pair withholds. A conjunction of two different first conjuncts owes their
+    /// equality, which the reading does not state, and one built without `tag` is defined by
+    /// construction: neither reads anything.
+    #[test]
+    fn a_functional_alone_conjunction_is_defined_under_the_reading_where_its_conjuncts_agree() {
+        use crate::open_point::{FUNCTIONAL_AXIOM, OpenPoint, ReadingMode, ReadingScope};
+        let syntax = k_rust_kore::kore::parser::parse_definition(
+            r#"[]
+            module MAIN
+                sort SortNat{} []
+                symbol z{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
+                symbol s{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+                symbol tag{}(SortNat{}) : SortNat{} [anywhere{}(), functional{}()]
+                symbol p{}(SortNat{}) : SortNat{} []
+                symbol q{}(SortNat{}) : SortNat{} []
+                axiom{R} \exists{R}(V:SortNat{}, \equals{SortNat{}, R}(p{}(X:SortNat{}), V:SortNat{})) []
+                axiom{R} \exists{R}(V:SortNat{}, \equals{SortNat{}, R}(q{}(X:SortNat{}), V:SortNat{})) []
+                axiom{} \not{SortNat{}}(\and{SortNat{}}(p{}(X:SortNat{}), q{}(Y:SortNat{}))) []
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        let definition = crate::definition::BackendDefinition::internalize(&syntax, "MAIN")
+            .expect("definition should internalize");
+        let term = |source: &str| {
+            definition
+                .internalize_term(
+                    &k_rust_kore::kore::parser::parse_pattern(source)
+                        .expect("term should parse"),
+                    &[],
+                )
+                .expect("term should internalize")
+        };
+        let pair = |argument: &str| {
+            (
+                term(&format!("p{{}}({argument})")),
+                term(&format!("q{{}}({argument})")),
+            )
+        };
+        let apart = |(left, right): &(Term, Term)| {
+            left.apart_with(right, &|_, _| InjectionComparison::Undecided)
+                .is_some()
+        };
+        let agreeing = pair(r"\and{SortNat{}}(tag{}(z{}()), tag{}(z{}()))");
+        let TermKind::Application { arguments, .. } = agreeing.0.kind() else {
+            panic!("an application: {:?}", agreeing.0);
+        };
+        assert!(matches!(arguments[0].kind(), TermKind::And(..)));
+        assert!(!arguments[0].attributes().ceil_free());
+        assert!(arguments[0].ceil_free_under_functional_axiom());
+        {
+            let run = ReadingScope::enter(ReadingMode::Default);
+            assert!(apart(&agreeing));
+            assert_eq!(run.readings(), [FUNCTIONAL_AXIOM]);
+        }
+        {
+            let strict = ReadingScope::enter(ReadingMode::Strict);
+            assert!(!apart(&agreeing));
+            assert_eq!(
+                strict.opened(),
+                Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+            );
+        }
+        assert!(!apart(&agreeing));
+
+        let differing = pair(r"\and{SortNat{}}(tag{}(z{}()), tag{}(s{}(z{}())))");
+        let free = pair(r"\and{SortNat{}}(z{}(), z{}())");
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let run = ReadingScope::enter(mode);
+            assert!(!apart(&differing));
+            assert!(apart(&free));
+            assert!(run.readings().is_empty());
+            assert_eq!(run.opened(), None);
+        }
     }
 }
