@@ -289,9 +289,15 @@ fn a_binding_used_twice_at_a_constructor_without_a_one_value_sentence_reads_one_
     );
     drop(scope);
     let scope = ReadingScope::enter(ReadingMode::Strict);
+    // The equation's evaluation stops there, naming the point, rather than leaving `hc(c)` as
+    // though no equation applied.
     let result = simplify(&definition, &input, SimplificationOptions::default());
     assert!(
-        !matches!(&result, Ok(simplified) if simplified.term == both),
+        matches!(
+            &result,
+            Err(k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
+                if *point == OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT
+        ),
         "{result:#?}"
     );
     assert_eq!(
