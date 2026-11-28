@@ -15,7 +15,9 @@ use super::*;
 /// canonical JSON, and an entry whose rejections were compared and agree has `refused`, the
 /// answer's refusal as canonical JSON; no other row has either key. Every row has `outcome`,
 /// the implementation's own end on the program ([`outcome`]), and a row whose run failed has
-/// `failure`, the failure's kind. A metric view's row holds its
+/// `failure`, the failure's kind. A row whose answer states hypotheses has `assumes`, their
+/// names sorted ([`read_assumes`]); a row whose answer states none, or that has no answer, has
+/// no `assumes`, so absent and empty are one record. A metric view's row holds its
 /// verdict alone (never its value, baseline or change), and a host-dependent metric's view has
 /// no row. A row of a run that gave no
 /// answer has no verdict, so it has none here, but for the acceptance views of a crash.
@@ -78,6 +80,10 @@ pub fn verdict_rows(document: &Value) -> Vec<Value> {
                 if let Some(failure) = failure {
                     verdict["failure"] = json!(failure);
                 }
+                // What the answer rests on, beside its outcome: evidence, in no verdict.
+                if let Some(assumes) = stated_assumes(&row[ASSUMES]) {
+                    verdict[ASSUMES] = assumes;
+                }
                 verdicts.push(verdict);
             }
         }
@@ -108,6 +114,16 @@ fn outcome(row: &Value) -> (&str, Option<&str>) {
     }
 }
 
+/// `value` as a row records hypotheses ([`ASSUMES`]): a nonempty array, as written; `None` for an
+/// empty or absent one, which states none, so that a row without the member and a row with `[]`
+/// are one record.
+fn stated_assumes(value: &Value) -> Option<Value> {
+    value
+        .as_array()
+        .filter(|names| !names.is_empty())
+        .map(|names| Value::Array(names.clone()))
+}
+
 /// The `outcome` of a verdict row whose implementation's run gave no answer ([`outcome`]).
 pub const FAILED: &str = "failed";
 
@@ -128,11 +144,13 @@ fn outcome_decided(row: &Value) -> bool {
 /// decided (a crash's acceptance view, a view outside its domain, a view whose definition has no
 /// end beside a check's failed run): its outcome rests on the implementation's run, so where that
 /// run did not decide it (`decided`, [`outcome_decided`]) the row keeps the outcome of `recorded`,
-/// the recorded row of its view, as written there (none in a lock written before outcomes).
+/// the recorded row of its view, as written there (none in a lock written before outcomes), and
+/// its `assumes` (none where it records none): what an answer rests on is the answer's, and the
+/// run gave none.
 fn outcome_kept(live: &Value, recorded: Option<&Value>, decided: bool) -> Value {
     let mut live = live.clone();
     if let (false, Some(recorded), Value::Object(row)) = (decided, recorded, &mut live) {
-        for key in ["outcome", "failure"] {
+        for key in ["outcome", "failure", ASSUMES] {
             match recorded.get(key).filter(|value| !value.is_null()) {
                 Some(value) => row.insert(key.into(), value.clone()),
                 None => row.remove(key),
@@ -173,8 +191,8 @@ fn without_readings(difference: &Value) -> Value {
 /// that failed none. A view outside its projection's domain rests on no run, so its live row is
 /// written in a pair that is kept too, as are a crash's acceptance views and the views of a
 /// program the definition gives no end beside a failed run; such a row keeps its recorded
-/// `outcome` where the run did not decide it ([`outcome_kept`]). Under `--locked` a section that
-/// differs in nothing else is `undecided`.
+/// `outcome` and `assumes` where the run did not decide it ([`outcome_kept`]). Under `--locked` a
+/// section that differs in nothing else is `undecided`.
 #[must_use]
 pub fn keep(lock: &Lock, document: &Value) -> Kept {
     let live = verdict_rows(document);
@@ -283,6 +301,10 @@ pub fn keep(lock: &Lock, document: &Value) -> Kept {
             if let Some(value) = row.get(key).filter(|value| !value.is_null()) {
                 compared[key] = value.clone();
             }
+        }
+        // Absent and empty both state no hypothesis, so neither is compared.
+        if let Some(assumes) = stated_assumes(&row[ASSUMES]) {
+            compared[ASSUMES] = assumes;
         }
         compared
     };

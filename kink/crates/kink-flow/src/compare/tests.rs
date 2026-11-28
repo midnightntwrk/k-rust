@@ -247,6 +247,7 @@ fn an_answer_is_read_by_the_protocol() {
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
     };
     assert_eq!(
         read_answer(
@@ -1158,6 +1159,7 @@ fn a_view_judged_by_acceptance_compares_accept_and_reject() {
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
     };
     let verdict = |row: &Value| {
         (
@@ -1375,6 +1377,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
     };
     let equal = || ("equal".to_owned(), Value::Null, Value::Null);
     let different = || ("different".to_owned(), Value::Null, Value::Null);
@@ -1500,6 +1503,7 @@ fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_ste
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
     };
     let no_trace = NotCompared::RejectedBeforeRun("no run".to_owned());
     let rows = answered_rows(
@@ -1542,6 +1546,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 metrics: None,
                 readings: Default::default(),
                 picks: Default::default(),
+                assumes: Default::default(),
             })
         );
     assert_eq!(
@@ -1556,6 +1561,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 metrics: None,
                 readings: Default::default(),
                 picks: Default::default(),
+                assumes: Default::default(),
             })
         );
     // Without an end view the end's cells may be left out.
@@ -1576,6 +1582,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
             metrics: None,
             readings: Default::default(),
             picks: Default::default(),
+            assumes: Default::default(),
         })
     );
     assert_eq!(
@@ -1590,6 +1597,7 @@ fn an_answer_is_read_by_what_its_request_asked() {
             metrics: None,
             readings: Default::default(),
             picks: Default::default(),
+            assumes: Default::default(),
         })
     );
     for (bytes, asked, expected) in [
@@ -1726,6 +1734,7 @@ fn stated(end: StatedEnd, cells: bool, observations: bool) -> Stated {
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
     }
 }
 
@@ -3163,6 +3172,7 @@ fn an_answer_lists_the_picks_its_run_took() {
             metrics: None,
             readings: BTreeSet::new(),
             picks: BTreeSet::new(),
+            assumes: BTreeSet::new(),
         }
     );
     assert_eq!(
@@ -3232,6 +3242,124 @@ fn an_ill_shaped_picks_member_is_malformed() {
                 {"row": "chrchar-surrogate-number", "pick": "no-value"},
                 {"row": "find-negative-index", "pick": "from-start"}]"#,
             "`picks[2]`: `from-start` at `find-negative-index` is listed twice",
+        ),
+    ] {
+        for end in [
+            r#""end": "final""#,
+            r#""end": "rejected""#,
+            r#""end": "could-not-apply", "reason": "x""#,
+            r#""end": "exhausted", "reason": "x""#,
+            r#""end": "unavailable", "reason": "x""#,
+        ] {
+            let bytes = format!(r#"{{{end}, "readings": [], {member}}}"#);
+            let failure = read_answer(bytes.as_bytes(), asked).unwrap_err();
+            assert_eq!(failure.kind, "malformed", "{bytes}: {}", failure.detail);
+            assert!(
+                failure.detail.starts_with(expected),
+                "{bytes}: {}",
+                failure.detail
+            );
+        }
+    }
+}
+
+// ---- assumes: the hypotheses an adapter adopted ----
+
+/// The names `names`, as a set.
+fn names(names: &[&str]) -> BTreeSet<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+/// `assumes` is read as a set of names, in every answer whatever its end; absent or `[]` it
+/// states none, and an answer without it reads exactly as before. The row's `answer` shows none
+/// of it; the document's row states it beside the answer, only where it is nonempty.
+#[test]
+fn an_answer_lists_the_hypotheses_its_adapter_adopted() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    let plain = read_answer(br#"{"end": "final", "readings": []}"#, asked).unwrap();
+    assert!(plain.assumes.is_empty());
+    assert_eq!(
+        read_answer(br#"{"end": "final", "readings": [], "assumes": []}"#, asked).unwrap(),
+        plain
+    );
+    let two = read_answer(
+        br#"{"end": "final", "readings": [], "assumes": ["free-constructors", "a-later-one"]}"#,
+        asked,
+    )
+    .unwrap();
+    assert_eq!(two.assumes, names(&["a-later-one", "free-constructors"]));
+    assert_eq!(two.value(), plain.value());
+    let mut row = json!({"implementation": "cpu"});
+    with_answer(&mut row, &plain);
+    assert_eq!(
+        row,
+        json!({"implementation": "cpu", "answer": plain.value()})
+    );
+    with_answer(&mut row, &two);
+    assert_eq!(row["assumes"], json!(["a-later-one", "free-constructors"]));
+    for end in [
+        r#""end": "stopped""#,
+        r#""end": "rejected""#,
+        r#""end": "could-not-apply", "reason": "x""#,
+    ] {
+        let bytes = format!(r#"{{{end}, "readings": [], "assumes": ["free-constructors"]}}"#);
+        let read = read_answer(bytes.as_bytes(), asked).unwrap();
+        assert_eq!(read.assumes, names(&["free-constructors"]), "{bytes}");
+    }
+}
+
+/// A cached answer keeps its `assumes`: the answer cache stores the implementation's stdout as
+/// written, and a cache hit is read by the protocol's own reading.
+#[test]
+fn a_cached_answer_keeps_its_assumptions() {
+    let dir = std::env::temp_dir().join(format!("kink-flow-assumes-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let store = kink_corpus::Store::new(&dir);
+    let implementation = second(END);
+    let key = AnswerKey::new(&implementation, "aa", "bb");
+    let stdout =
+        br#"{"end": "could-not-apply", "reason": "x", "readings": [], "assumes": ["free-constructors"]}"#;
+    key.write(&store, stdout);
+    let cached = key.read(&store).expect("the answer is cached");
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    assert_eq!(
+        read_answer(&cached, asked).unwrap().assumes,
+        names(&["free-constructors"])
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Every shape of `assumes` that is no list of distinct nonblank names makes the answer
+/// `malformed`, naming what is wrong, whatever its `end`, as a malformed `readings` does.
+#[test]
+fn an_ill_shaped_assumes_member_is_malformed() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    for (member, expected) in [
+        (
+            r#""assumes": "free-constructors""#,
+            "`assumes` is not a JSON array",
+        ),
+        (r#""assumes": {}"#, "`assumes` is not a JSON array"),
+        (r#""assumes": null"#, "`assumes` is not a JSON array"),
+        (r#""assumes": [1]"#, "`assumes[0]` is not a string"),
+        (r#""assumes": [""]"#, "`assumes[0]` is blank"),
+        (
+            r#""assumes": ["free-constructors", "  "]"#,
+            "`assumes[1]` is blank",
+        ),
+        (
+            r#""assumes": ["free-constructors", "free-constructors"]"#,
+            "`assumes[1]`: `free-constructors` is listed twice",
         ),
     ] {
         for end in [

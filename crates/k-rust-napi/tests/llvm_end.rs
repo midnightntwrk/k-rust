@@ -80,3 +80,25 @@ fn duplicates_and_order_do_not_count_and_a_refusal_names_why() {
     let error = llvm_end::normalize_llvm_end(C320, "Lblc{}(\\dv{SortF{}}(\"x\"))").unwrap_err();
     assert!(error.contains("no canonical Float text"), "{error}");
 }
+
+#[test]
+fn kore_k_spelling_respells_finite_floats_and_keeps_a_nan_as_written() {
+    let end = "Lblc{}(\\dv{SortF{}}(\"0.15000000000000000e4\"),\\dv{SortF{}}(\"NaN\"),\\dv{SortF{}}(\"-0.0\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortB{}}(\"true\"),\\dv{SortN{}}(\"1\"),\\dv{SortN{}}(\"1\"))";
+    let result: Value = serde_json::from_str(
+        &llvm_end::normalize_llvm_end_kore_spelling(C320, end)
+            .unwrap_or_else(|error| panic!("{error}")),
+    )
+    .expect("JSON");
+    assert_eq!(
+        result["floats"],
+        json!([
+            { "sort": "SortF", "written": "0.15000000000000000e4", "canonical": "1500.0p53x11" },
+            { "sort": "SortF", "written": "-0.0", "canonical": "-0.0p53x11" },
+        ])
+    );
+    assert_eq!(finals(&result).len(), 1);
+    let error =
+        llvm_end::normalize_llvm_end_kore_spelling(C320, "Lblc{}(\\dv{SortF{}}(\"1.0e400\"))")
+            .unwrap_err();
+    assert!(error.contains("no kore.k spelling"), "{error}");
+}

@@ -296,6 +296,7 @@ mod tests {
             metrics: None,
             readings: BTreeSet::new(),
             picks: BTreeSet::new(),
+            assumes: BTreeSet::new(),
         }
     }
 

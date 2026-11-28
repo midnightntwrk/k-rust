@@ -5,7 +5,7 @@
 //! library has no test harness (its code links against Node's symbols).
 
 use k_rust::kore::json as kore_json;
-use k_rust::llvm_wrap::normalize_llvm_end as normalize;
+use k_rust::llvm_wrap::{FloatSpelling, normalize_llvm_end_spelled as normalize_spelled};
 use serde_json::{Value, json};
 
 /// [`k_rust::llvm_wrap::normalize_llvm_end`] as JSON: `finals`, the set of finals the end
@@ -19,7 +19,30 @@ use serde_json::{Value, json};
 /// A definition or an end that does not parse; a `\dv` at a sort the definition does not declare;
 /// and a Float `\dv` with no canonical text, each naming the value and why.
 pub fn normalize_llvm_end(definition_text: &str, end_text: &str) -> Result<String, String> {
-    let end = normalize(definition_text, end_text).map_err(|error| error.to_string())?;
+    normalize_llvm_end_spelled(definition_text, end_text, FloatSpelling::Canonical)
+}
+
+/// [`normalize_llvm_end`] with each Float domain value in kore.k's spelling
+/// (`k_rust::llvm_wrap::FloatSpelling::KoreK`): `floats` gives `{sort, written, canonical}` with
+/// `canonical` that spelling, and a NaN or an infinity is kept as written.
+///
+/// # Errors
+///
+/// As [`normalize_llvm_end`], and a Float `\dv` above range or with no canonical text.
+pub fn normalize_llvm_end_kore_spelling(
+    definition_text: &str,
+    end_text: &str,
+) -> Result<String, String> {
+    normalize_llvm_end_spelled(definition_text, end_text, FloatSpelling::KoreK)
+}
+
+fn normalize_llvm_end_spelled(
+    definition_text: &str,
+    end_text: &str,
+    spelling: FloatSpelling,
+) -> Result<String, String> {
+    let end = normalize_spelled(definition_text, end_text, spelling)
+        .map_err(|error| error.to_string())?;
     let finals = end
         .finals
         .iter()

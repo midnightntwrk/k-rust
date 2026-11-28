@@ -100,6 +100,12 @@ pub struct Stated {
     /// nor a snapshot; a view row annotates them where the definition gives the program no value
     /// or the answer differs from it ([`with_registry`]).
     pub picks: BTreeSet<Pick>,
+    /// Its `assumes` ([`read_assumes`]): the names of the hypotheses its adapter adopted to make
+    /// the run possible, each once, sorted; empty where it states none. Evidence of what the
+    /// answer rests on, like `readings`: no comparison reads them, nor the row's `answer` nor a
+    /// snapshot. The document's row states them beside its `answer` ([`with_answer`]), and the
+    /// lock's verdict rows record them ([`super::verdict_rows`]).
+    pub assumes: BTreeSet<String>,
 }
 
 /// One entry of an answer's `picks` ([`read_picks`]): at the registry row `row`, where the
@@ -165,9 +171,10 @@ pub const UNAVAILABLE: &str = "unavailable";
 pub const EXHAUSTED: &str = "exhausted";
 
 /// Read an answer document ([`crate::compare::PROTOCOL`]): a JSON object of `end`, `readings`,
-/// `picks`, `cells`, `reason`, `observations`, `message`, `refused` and `metrics`, and no other
-/// key. `readings` is required in every answer, whatever its `end` ([`read_readings`]); `picks`
-/// is optional in every answer, its absence no picks ([`read_picks`]). `end` is:
+/// `picks`, `assumes`, `cells`, `reason`, `observations`, `message`, `refused` and `metrics`, and
+/// no other key. `readings` is required in every answer, whatever its `end` ([`read_readings`]);
+/// `picks` and `assumes` are optional in every answer, their absence none ([`read_picks`],
+/// [`read_assumes`]). `end` is:
 /// - `stopped` or `final`: the answer states its end's `cells` where the implementation declares
 ///   an end view, and may state them otherwise;
 /// - `horizon`: only to a request with `observe`, with no `cells`: it has no end;
@@ -237,12 +244,13 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                 | "refused"
                 | "metrics"
                 | "picks"
+                | "assumes"
         )
     }) {
         return Err(format!(
             "the answer has the key `{key}`; an answer holds `end`, `readings`, `picks`, \
-             `cells`, `reason`, `observations`, `message`, `refused` and `metrics` only \
-             ({PROTOCOL})"
+             `assumes`, `cells`, `reason`, `observations`, `message`, `refused` and `metrics` \
+             only ({PROTOCOL})"
         ));
     }
     // Read before `end`, so that every end word, the ones that return early below included,
@@ -250,6 +258,9 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
     let readings = read_readings(object.remove("readings"))?;
     // Read beside `readings`, so that a malformed `picks` is refused whatever the end word.
     let picks = read_picks(object.remove("picks"))?;
+    // And `assumes` alike: a malformed one is refused whatever the end word, and an `unavailable`
+    // or `exhausted` answer, which is a failure and no answer, drops it as it drops `readings`.
+    let assumes = read_assumes(object.remove("assumes"))?;
     let words = "`stopped`, `final`, `horizon`, `rejected`, `could-not-apply`, `unavailable` or \
                  `exhausted`";
     let end = object
@@ -325,6 +336,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
                 metrics: None,
                 readings,
                 picks,
+                assumes,
             }));
         }
         // No answer about the program: it states nothing of a run, so nothing but its reason.
@@ -419,6 +431,7 @@ fn read_answer_of(bytes: &[u8], asked: Asked) -> Result<AnswerRead, String> {
         metrics,
         readings,
         picks,
+        assumes,
     }))
 }
 
@@ -549,6 +562,64 @@ pub fn read_picks(member: Option<Value>) -> Result<BTreeSet<Pick>, String> {
         picks.insert(pick);
     }
     Ok(picks)
+}
+
+/// Read an answer's `assumes` (`member`, the value of the key where the answer has it): a JSON
+/// array of nonblank strings, each the name of a hypothesis the implementation's adapter adopted
+/// to make the run possible, and no name twice (the one in use is `free-constructors`: every
+/// symbol that is not a function is read as a free constructor). The answer is the run's under
+/// those hypotheses, and this member says which they were. It names hypotheses only, never a
+/// rewrite or any other part of the run. kink keeps no vocabulary of the names and checks the
+/// form only: the corpus owns them.
+///
+/// The member is optional, in every answer whatever its `end`, as `picks` is: absent, the answer
+/// states no hypothesis, which is what an adapter that adopts none (or was written before the
+/// member) means, so such an answer reads as it did; `[]` says the same. An adapter states it
+/// wherever its answer rests on a hypothesis, a `could-not-apply` included, since what an adapter
+/// declines can rest on one too. The names are kept as a set: their order in the answer says
+/// nothing. No comparison reads them: they are evidence, beside every verdict, key and count.
+///
+/// # Errors
+///
+/// Why the member is no such list, naming the element: the answer is then `malformed`, as for a
+/// malformed `readings`.
+pub fn read_assumes(member: Option<Value>) -> Result<BTreeSet<String>, String> {
+    let Some(member) = member else {
+        return Ok(BTreeSet::new());
+    };
+    let Value::Array(elements) = member else {
+        return Err("`assumes` is not a JSON array".to_owned());
+    };
+    let mut assumes = BTreeSet::new();
+    for (index, element) in elements.into_iter().enumerate() {
+        let Value::String(name) = element else {
+            return Err(format!("`assumes[{index}]` is not a string"));
+        };
+        if name.trim().is_empty() {
+            return Err(format!(
+                "`assumes[{index}]` is blank: each names a hypothesis the run rests on"
+            ));
+        }
+        if assumes.contains(&name) {
+            return Err(format!("`assumes[{index}]`: `{name}` is listed twice"));
+        }
+        assumes.insert(name);
+    }
+    Ok(assumes)
+}
+
+/// The member of a document's row, and of a lock's verdict row, that lists an answer's
+/// hypotheses ([`read_assumes`]).
+pub const ASSUMES: &str = "assumes";
+
+/// Set `row`'s `answer` to `stated`'s ([`Stated::value`]) and, where it states hypotheses, its
+/// `assumes` beside it, sorted ([`ASSUMES`]); a row whose answer states none has no `assumes`, so
+/// its bytes are what they were before the member.
+pub(super) fn with_answer(row: &mut Value, stated: &Stated) {
+    row["answer"] = stated.value();
+    if !stated.assumes.is_empty() {
+        row[ASSUMES] = json!(stated.assumes);
+    }
 }
 
 /// The member of a view row or a check row that lists an answer's picks ([`with_registry`]).

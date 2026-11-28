@@ -43,6 +43,8 @@ import {
   markFreeConstructorsNative,
   statedFactAxiomsNative,
   normalizeLlvmEndNative,
+  normalizeLlvmEndKoreSpellingNative,
+  koreKFloatTextNative,
   type NativeBackend,
   type NativeDiagnostic,
   type NativeCompileDefinitionOptions,
@@ -3938,14 +3940,19 @@ export function addKPrelude(definitionText: string): KoreFormRewrite<KoreSentenc
 /** The name of the hypothesis `markFreeConstructors` takes. */
 export const FREE_CONSTRUCTOR_HYPOTHESIS = 'every-non-function-symbol-is-a-free-constructor'
 
-/** One symbol declaration `markFreeConstructors` gave `constructor{}()`. */
+/** One symbol declaration `markFreeConstructors` marked a free constructor. */
 export interface KoreConstructorMarked {
   module: string
   /** The declaration's index among the module's sentences, from 0, every kind counted. */
   sentence: number
   /** The symbol's name. */
   symbol: string
-  /** The hypothesis the mark takes. */
+  /**
+   * The attributes added, in the order written: those of `constructor`, `functional` and
+   * `injective` the declaration lacked, `constructor` always first.
+   */
+  marks: Array<'constructor' | 'functional' | 'injective'>
+  /** The hypothesis the marks take. */
   hypothesis: typeof FREE_CONSTRUCTOR_HYPOTHESIS
 }
 
@@ -3980,11 +3987,14 @@ export interface KoreHypothesisRewrite {
 }
 
 /**
- * The KORE definition `definitionText` with `constructor{}()` added at the end of the attribute
+ * The KORE definition `definitionText` with `constructor{}()`, `functional{}()` and
+ * `injective{}()`, those of them it lacks and in that order, added at the end of the attribute
  * list of each symbol declaration that carries neither `function{}()` nor `constructor{}()` and
  * whose own marks show no evaluation. This does NOT keep the text's meaning: it takes the named
  * hypothesis "every non-function symbol is a free constructor" (`FREE_CONSTRUCTOR_HYPOTHESIS`),
- * and the result names it. A declaration with the `hooked-symbol` keyword, or an attribute
+ * and the result names it. The three marks state that one hypothesis: a free constructor's
+ * application denotes exactly one element (`functional`), and distinct argument tuples give
+ * distinct elements (`injective`). A declaration with the `hooked-symbol` keyword, or an attribute
  * `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`,
  * `alias` or `alias-rec`, is left and listed in `left`; one whose attributes are all `total`,
  * `functional`, `injective` or marks of how it is written is marked. A second run marks nothing
@@ -4058,6 +4068,39 @@ export interface LlvmEnd {
  */
 export function normalizeLlvmEnd(definitionText: string, endText: string): LlvmEnd {
   return JSON.parse(normalizeLlvmEndNative(definitionText, endText)) as LlvmEnd
+}
+
+/**
+ * `normalizeLlvmEnd` with each Float `\dv` in kore.k's spelling of its value (`koreKFloatText`,
+ * `1500.0p53x11`) instead of its canonical text; `floats[].canonical` holds that spelling. A NaN
+ * or an infinity is kept as written (one NaN text would erase a computed NaN's sign, the open
+ * point float-nan-sign-after-negation, decided rest). Throws as `normalizeLlvmEnd` does, and where
+ * a Float `\dv` is above range.
+ */
+export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string): LlvmEnd {
+  return JSON.parse(normalizeLlvmEndKoreSpellingNative(definitionText, endText)) as LlvmEnd
+}
+
+/**
+ * kore.k's spelling of the Float value a literal names (`koreKFloatText`), or why it writes none:
+ * `nan` and `infinity` are left raw (one NaN text would erase a computed NaN's sign, the open point
+ * float-nan-sign-after-negation, decided rest; which value an infinity token names is open in
+ * kore.k), `above-range` names no value, and `unreadable` has no canonical Float text.
+ */
+export type KoreKFloatText =
+  | { text: string }
+  | { refused: 'nan' | 'infinity' | 'above-range' | 'unreadable'; reason: string }
+
+/**
+ * kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix
+ * included): the value's exact decimal expansion, an integer part, `.`, and its fractional digits
+ * (`0` for an integer), `-` before a negative value, `0.0` and `-0.0` for the zeros, and the suffix
+ * `pNxM` in every format (`1.5e3` gives `1500.0p53x11`, `0.1f` gives
+ * `0.100000001490116119384765625p24x8`). The value is read as krust's canonical Float text reads
+ * the literal. Never throws: a literal it writes no text for gives `{ refused, reason }`.
+ */
+export function koreKFloatText(literal: string): KoreKFloatText {
+  return JSON.parse(koreKFloatTextNative(literal)) as KoreKFloatText
 }
 
 /** A term in canonical form (`RunnableDefinition.canonicalTerm`). */

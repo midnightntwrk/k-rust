@@ -20,13 +20,17 @@
 //! sentences keep the text's meaning is its caller's argument (`k_rust::llvm_wrap::add_k_prelude`
 //! writes only declarations of names the text does not declare and a `simplification` axiom).
 //!
-//! [`mark_free_constructors`] is of another kind: it does NOT keep the text's meaning. It adds
-//! `constructor{}()` to each symbol declaration the text leaves unmarked, and so takes the named
+//! [`mark_free_constructors`] is of another kind: it does NOT keep the text's meaning. It marks
+//! each symbol declaration the text leaves unmarked as a free constructor, and so takes the named
 //! hypothesis [`FREE_CONSTRUCTOR_HYPOTHESIS`], "every non-function symbol is a free constructor":
 //! the text written states what the input states and, besides, that each symbol it marked is a
 //! free constructor (distinct applications of it, and its applications and those of every other
-//! constructor, denote disjoint sets). An answer on the text it writes holds under that hypothesis
-//! wherever it reports a symbol marked, and its report names the hypothesis for that reason.
+//! constructor, denote disjoint sets). A free constructor's application denotes exactly one
+//! element, and distinct argument tuples give distinct elements, so the marks are `constructor{}()`,
+//! `functional{}()` and `injective{}()`, each added where the declaration lacks it: all three
+//! state the one hypothesis, and the last two are no assumption beyond it. An answer on the text it
+//! writes holds under that hypothesis wherever it reports a symbol marked, and its report names
+//! the hypothesis for that reason.
 //!
 //! Each edits the text by inserting bytes at offsets the crate's parser and lexer give, and never
 //! reprint a sentence. The text written is checked rather than assumed: it is parsed again and
@@ -427,10 +431,12 @@ pub fn prepend_sentences(
 
 /// The name of the hypothesis [`mark_free_constructors`] takes: every symbol the text marks
 /// neither `function{}()` nor `constructor{}()`, and that no mark of its own shows to be evaluated,
-/// is a free constructor.
+/// is a free constructor. A free constructor is a constructor (`constructor{}()`), each of its
+/// applications denotes exactly one element (`functional{}()`), and distinct argument tuples give
+/// distinct elements (`injective{}()`): the three marks state this one hypothesis.
 pub const FREE_CONSTRUCTOR_HYPOTHESIS: &str = "every-non-function-symbol-is-a-free-constructor";
 
-/// One symbol declaration [`mark_free_constructors`] gave `constructor{}()`.
+/// One symbol declaration [`mark_free_constructors`] marked a free constructor.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ConstructorMarked {
     /// The module holding the declaration.
@@ -439,7 +445,11 @@ pub struct ConstructorMarked {
     pub sentence: usize,
     /// The symbol's name.
     pub symbol: String,
-    /// The hypothesis the mark takes: always [`FREE_CONSTRUCTOR_HYPOTHESIS`].
+    /// The attributes added, in the order written: those of `constructor`, `functional` and
+    /// `injective` the declaration lacked, always `constructor` first. Each follows from the
+    /// hypothesis alone (see [`FREE_CONSTRUCTOR_HYPOTHESIS`]).
+    pub marks: Vec<&'static str>,
+    /// The hypothesis the marks take: always [`FREE_CONSTRUCTOR_HYPOTHESIS`].
     pub hypothesis: &'static str,
 }
 
@@ -467,7 +477,7 @@ pub struct HypothesisRewritten {
     /// [`FREE_CONSTRUCTOR_HYPOTHESIS`] exactly when `applied` is not empty: an answer on `text`
     /// holds under this hypothesis, and `None` means `text` is the input and takes none.
     pub hypothesis: Option<&'static str>,
-    /// Each declaration given `constructor{}()`, in module and sentence order.
+    /// Each declaration marked a free constructor, in module and sentence order.
     pub applied: Vec<ConstructorMarked>,
     /// Each declaration marked neither function nor constructor and left so, in module and
     /// sentence order. A backend that runs only marked symbols may still refuse the text there.
@@ -518,10 +528,14 @@ const CONSTRUCTOR_CONSISTENT_MARKS: [&str; 17] = [
     "org'Stop'kframework'Stop'attributes'Stop'Location",
 ];
 
-/// `text`, a KORE definition, with `constructor{}()` added at the end of the attribute list of
-/// each symbol declaration that carries neither `function{}()` nor `constructor{}()` and that no
-/// mark of its own shows to be evaluated, and every other byte unchanged. This takes the hypothesis
+/// `text`, a KORE definition, with `constructor{}()`, `functional{}()` and `injective{}()`, those
+/// of them it lacks and in that order, added at the end of the attribute list of each symbol
+/// declaration that carries neither `function{}()` nor `constructor{}()` and that no mark of its
+/// own shows to be evaluated, and every other byte unchanged. This takes the hypothesis
 /// [`FREE_CONSTRUCTOR_HYPOTHESIS`]; it does not keep the text's meaning (module documentation).
+/// The three marks state that one hypothesis: a free constructor's application denotes exactly
+/// one element, and distinct argument tuples give distinct elements. A declaration already marked
+/// `constructor{}()` or `function{}()` is not touched, so a second call changes nothing.
 ///
 /// A declaration marked neither way is classified by its own keyword and attributes alone:
 ///
@@ -617,8 +631,13 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
             if list.is_empty() || !text[list.clone()].ends_with(']') {
                 return Err(unfaithful("an attribute span does not end with ']'"));
             }
+            let marks: Vec<&'static str> = FREE_CONSTRUCTOR_MARKS
+                .into_iter()
+                .filter(|mark| attribute(attributes, mark).is_none())
+                .collect();
+            let written: Vec<String> = marks.iter().map(|mark| format!("{mark}{{}}()")).collect();
             let separator = if attributes.0.is_empty() { "" } else { ", " };
-            insertions.push((list.end - 1, format!("{separator}{CONSTRUCTOR}{{}}()")));
+            insertions.push((list.end - 1, format!("{separator}{}", written.join(", "))));
             let Sentence::SymbolDeclaration {
                 attributes: expected_attributes,
                 ..
@@ -626,17 +645,20 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
             else {
                 return Err(unfaithful("the copied definition has another sentence"));
             };
-            expected_attributes.0.push(Pattern::Application {
-                symbol: Symbol {
-                    name: CONSTRUCTOR.to_owned(),
-                    sort_parameters: Vec::new(),
-                },
-                arguments: Vec::new(),
-            });
+            expected_attributes
+                .0
+                .extend(marks.iter().map(|mark| Pattern::Application {
+                    symbol: Symbol {
+                        name: (*mark).to_owned(),
+                        sort_parameters: Vec::new(),
+                    },
+                    arguments: Vec::new(),
+                }));
             applied.push(ConstructorMarked {
                 module: module.name.clone(),
                 sentence: index,
                 symbol: symbol.name.clone(),
+                marks,
                 hypothesis: FREE_CONSTRUCTOR_HYPOTHESIS,
             });
         }
@@ -654,6 +676,11 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
 
 const FUNCTION: &str = "function";
 const CONSTRUCTOR: &str = "constructor";
+
+/// The attributes stating that a symbol is a free constructor, in the order
+/// [`mark_free_constructors`] writes those a declaration lacks: a constructor, whose application
+/// denotes exactly one element, and whose distinct argument tuples give distinct elements.
+const FREE_CONSTRUCTOR_MARKS: [&str; 3] = [CONSTRUCTOR, "functional", "injective"];
 
 /// The names of the attributes of `attributes` written as applications.
 fn attribute_names(attributes: &Attributes) -> impl Iterator<Item = &str> {
@@ -1251,8 +1278,8 @@ mod tests {
             result.text,
             module(concat!(
                 "  sort S{} []\n",
-                "  symbol a{}() : S{} [constructor{}()]\n",
-                "  symbol b{}(S{}) : S{} [ constructor{}()]\n",
+                "  symbol a{}() : S{} [constructor{}(), functional{}(), injective{}()]\n",
+                "  symbol b{}(S{}) : S{} [ constructor{}(), functional{}(), injective{}()]\n",
                 "  symbol c{}() : S{} [functional{}(), injective{}(), constructor{}()]\n",
                 "  symbol f{}(S{}) : S{} [function{}()]\n",
                 "  symbol k{}() : S{} [constructor{}()]\n",
@@ -1268,19 +1295,70 @@ mod tests {
                     mark.module.as_str(),
                     mark.sentence,
                     mark.symbol.as_str(),
+                    mark.marks.clone(),
                     mark.hypothesis,
                 )
             })
             .collect();
+        let all = vec!["constructor", "functional", "injective"];
         assert_eq!(
             applied,
             [
-                ("M", 1, "a", FREE_CONSTRUCTOR_HYPOTHESIS),
-                ("M", 2, "b", FREE_CONSTRUCTOR_HYPOTHESIS),
-                ("M", 3, "c", FREE_CONSTRUCTOR_HYPOTHESIS),
+                ("M", 1, "a", all.clone(), FREE_CONSTRUCTOR_HYPOTHESIS),
+                ("M", 2, "b", all, FREE_CONSTRUCTOR_HYPOTHESIS),
+                (
+                    "M",
+                    3,
+                    "c",
+                    vec!["constructor"],
+                    FREE_CONSTRUCTOR_HYPOTHESIS
+                ),
             ]
         );
         assert!(result.left.is_empty());
+    }
+
+    #[test]
+    fn only_the_free_constructor_marks_a_declaration_lacks_are_added_and_a_second_call_adds_none() {
+        let text = module(concat!(
+            "  sort S{} []\n",
+            "  symbol a{}(S{}) : S{} [functional{}()]\n",
+            "  symbol b{}() : S{} [injective{}(), format{}(\"b\")]\n",
+            "  symbol c{}() : S{} [total{}()]\n",
+            "  symbol k{}() : S{} [constructor{}()]\n",
+            "  symbol f{}(S{}) : S{} [function{}()]\n",
+        ));
+        let first = marked(&text);
+        assert_eq!(
+            first.text,
+            module(concat!(
+                "  sort S{} []\n",
+                "  symbol a{}(S{}) : S{} [functional{}(), constructor{}(), injective{}()]\n",
+                "  symbol b{}() : S{} [injective{}(), format{}(\"b\"), constructor{}(), functional{}()]\n",
+                "  symbol c{}() : S{} [total{}(), constructor{}(), functional{}(), injective{}()]\n",
+                "  symbol k{}() : S{} [constructor{}()]\n",
+                "  symbol f{}(S{}) : S{} [function{}()]\n",
+            ))
+        );
+        let marks: Vec<_> = first
+            .applied
+            .iter()
+            .map(|mark| (mark.symbol.as_str(), mark.marks.clone()))
+            .collect();
+        assert_eq!(
+            marks,
+            [
+                ("a", vec!["constructor", "injective"]),
+                ("b", vec!["constructor", "functional"]),
+                ("c", vec!["constructor", "functional", "injective"]),
+            ]
+        );
+        assert_eq!(first.hypothesis, Some(FREE_CONSTRUCTOR_HYPOTHESIS));
+        let second = marked(&first.text);
+        assert_eq!(second.text, first.text);
+        assert!(second.applied.is_empty());
+        assert_eq!(second.hypothesis, None);
+        assert!(second.left.is_empty());
     }
 
     #[test]
