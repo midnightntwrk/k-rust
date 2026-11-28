@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c781-nd-choice-inj-source-below.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KDCOLL4: SET.choice at two sets, each of two injections into KItem, one from a sort with a sort
+#   below it, where the order kore.k names for kk:t451-collection-member-order's decided default
+#   value-order does not place the members.
+#   The text: c780's sorts and hooks, read as there, with sorts A, Z and C, constructors a : -> A,
+#   z : -> Z and r2 : KItem, KItem -> S, and five subsort axioms, C < A, C < Z, A < KItem, Z < KItem and
+#   N < KItem. No rewrite axiom. The start is r2(ch(S1), ch(S2)), S1 = cat(it(inj{A, KItem}(a())),
+#   it(inj{N, KItem}(1))) and S2 = cat(it(inj{Z, KItem}(z())), it(inj{N, KItem}(1))).
+#   The values. Each injection is at a pair of the closed relation and gives its one element
+#   (kk:t399-inj-coherence-convention [ruling.kore] (5)). No sort lies at or below both A and N, or both Z
+#   and N, so each set's two members share no element (kk:t401-inj-ctor-distinct (2)), and each cat is the
+#   set of both (kk:t35-set-concat-overlap).
+#   The point. Under value-order each choice gives its set's least member under one total order on KItem
+#   fixed for every collection; kore.k names ../SCHEMA.md 2.3's order of patterns on named values (kore.k
+#   section 12b), an order of elements only where two named values that are two patterns are two
+#   elements. inj{A, KItem}(a()) and inj{Z, KItem}(z()) are two patterns that the text does not state
+#   apart: C lies below both A and Z, and there t401 [ruling] (3) says nothing, so in some models they are
+#   one element e. Ordered by their patterns, a() before the literal and the literal before z() (SortA,
+#   SortN, SortZ), choice of S1 would be inj{A, KItem}(a()) and choice of S2 inj{N, KItem}(1): in a model
+#   where they are one element, e before 1 and 1 before e, which no one order gives. So an injection from
+#   a sort with a sort below it is no named value, and kore.k does not place it: its end is
+#   unsupported("KK-NDHOOKS-CHOICE-UNNAMED") (native/TICKETS.toml). The control kills
+#   nd-choice-inj-source-below, which places such an injection by its pattern and ends at
+#   r2(inj{A, KItem}(a()), inj{N, KItem}(1)).
+
+[inputs]
+DEF = { "$file" = "c781-nd-choice-inj-source-below.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C781-ND-CHOICE-INJ-SOURCE-BELOW"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NDHOOKS-CHOICE-UNNAMED\\\"\",\"String\"))" } }]
