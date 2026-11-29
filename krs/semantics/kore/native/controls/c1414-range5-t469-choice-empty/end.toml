@@ -8,12 +8,22 @@ Lane RANGE5: RANGEMAP.choice at .RangeMap, declared as K's library declares it (
 The text: Int (N) by its sort hook, RangeMap (R) by its, Range by its KORE name with the constructor
 both of whose marks name RangeMap:Range, the subsorts N < KItem and Range < KItem, and the
 constructor t.
-kk:t469-rangemap-element-choice-writings's choice-empty at the registry's decided default
-empty-no-value (parameter rangemap-choice-empty): choice(.RangeMap) has no value, so the start
-t(choice(.RangeMap)) denotes nothing and the run has no final.
-The end: no final. Under t469-choice-empty-empty-some-value-taken choice(.RangeMap) is one element the
-text names none of, and the one final is t(ch(runit())).
+The strict end. kk:t469-rangemap-element-choice-writings (4): at .RangeMap there is nothing to choose
+and nothing is written, the point choice-empty. Under empty-no-value choice(.RangeMap) has no value and
+the start denotes nothing; under empty-some-value it is one KItem the text names none of, and the end
+is the one final t(ch(runit())), the unnamed application (../SCHEMA.md 2.3, "A value the text names
+none of"); rest leaves it to each interpretation. The readings give different ends: open on
+kk:t469-rangemap-element-choice-writings. The map binds nothing, so the point choice-key-or-range is
+not met.
+The end under the registry's decided default empty-no-value (parameter rangemap-choice-empty,
+kcore/open-points.toml): choice(.RangeMap) has no value, so the start t(choice(.RangeMap)) denotes
+nothing (kk:t07-undefined-initial-term), and the end is done of the empty set; no rewrite axiom is
+written. It kills t469-choice-empty-empty-some-value-taken, whose end is {t(ch(runit()))}.
 '''
 
 [[end]]
+open = "kk:t469-rangemap-element-choice-writings"
+
+[default_end]
 finals = []
+defaults = { rangemap-choice-empty = "empty-no-value" }
