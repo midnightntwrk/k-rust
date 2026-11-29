@@ -1,0 +1,51 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1980-kdcollset-t38-repeated-key-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+#   the tool adds nothing).
+#   The text: as c1901-kdcoll-t38-empty-frame's, but the rewrite axiom repeats its key variable: KItem
+#   declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem declared at (KItem,
+#   KItem); unit, elem and concat by their MAP hooks at the library's signature; a and b of one argument at
+#   M, of sort S; the one-value axioms of every a-term, b-term, unit-term and elem-term; a's and b's
+#   no-confusion axioms; the apart axiom \not(\and(a(X0), b(Y0))); S's no-junk axiom; and the rewrite axiom
+#   a(concat(elem(K, K), M)) => b(M), K an element variable of KItem and M of M. The start is
+#   a(concat(elem(1, 1), elem(3, 4))). No sentence states elem one way or injective.
+#   The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c278-n16-map-two-frames;
+#   \dv{KItem}("1"), ("3") and ("4") are the integers 1, 3 and 4, one element each, pairwise apart
+#   (kk:t405-hook-attribute [ruling.kore] (3)).
+#   The start. elem(1, 1) and elem(3, 4) are the maps of the pairs 1 |-> 1 and 3 |-> 4
+#   (kk:t34-collection-values); their keys 1 and 3 are apart, so concat gives m, the map of both pairs
+#   (kk:t36-map-concat [ruling.kore] (3)), and the start is a(m), one element by a's one-value axiom.
+#   The match. As at c1900-kdcoll-t38-elem-beside-frame, the rewrite axiom gives every element its left side
+#   denotes, at every valuation, a successor (kk:t38-collection-patterns [ruling] reason (2)), and by a's
+#   no-confusion axiom the left side denotes a(m) exactly where concat(elem(K, K), M) denotes m. By
+#   kk:t38-collection-patterns [ruling.kore] (2) that is where the pair K |-> K is a pair of m and M is the
+#   map of m's other pairs. Two pairs are one exactly where their keys are one and their values are one
+#   (kk:t34-collection-values [ruling.kore] (2)(c) at n = m = 1, which needs no fact of elem's own): K |-> K
+#   is 1 |-> 1 exactly at K = 1, and is 3 |-> 4 only where K is both 3 and 4, at no valuation, 3 and 4 being
+#   apart. So there is one valuation, K = 1 with M = 3 |-> 4, the map of m's other pair. That no valuation
+#   takes 3 |-> 4 rests on the pairs' meaning alone: the concatenation and the element symbol of the pattern
+#   need no one-way fact for it, since the left side's denotation at each valuation is computed from the
+#   values of K and M (introduction-to-matching-logic.tex:727-729, cited by kk:t38-collection-patterns
+#   [ruling.kore] (1)), not by inverting a symbol.
+#   The step. a(m) has the one successor b(3 |-> 4), one element by b's one-value axiom, and no other
+#   (kk:t38-collection-patterns [ruling] reason (5), kk:t02-step-successors [ruling.kore] (2) and (3)).
+#   No b-term is an a-term by the apart axiom, so no rule applies to it, and it is final
+#   (kk:t06-final-configuration).
+#   The end: the final b(elem(3, 4)), the one-pair map written as its elem term (../SCHEMA.md 2.3's normal
+#   form of a library collection, a convention, not a ruling). No unsettled entry bears: unit and elem are
+#   one element each by their hooks (kk:t405-hook-attribute [ruling] (A)) and by their written sentences, a
+#   and b by their written sentences, and the right side has a value, so kk:t03-applied-rule-blocks's point
+#   is not met. The end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c1980-kdcollset-t38-repeated-key-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1980-KDCOLLSET-T38-REPEATED-KEY-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

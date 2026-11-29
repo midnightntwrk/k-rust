@@ -1324,7 +1324,31 @@ reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" c
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos-two.pgm"
 parameter = "hookless-token-literal"
 reading = "distinct-elements"
-reason = "The keys of the type=\"Map\" collection <classes> are the <className> contents, Id tokens (aa, bb, cc, obj), domain values of a sort with domain values and no hook. Earlier than the undefined step, a step that tells two of those keys apart (rule 34b6a3bb51, at depth 3) rests on what such a value denotes, the point hookless-token-literal (kk:t440-hookless-token-dv; docs/compatibility.md), which the registry decides with the default distinct-elements: two different texts are two different elements. The run records it beside hook-carries, and a strict run halts at that earlier step."
+reason = "The keys of the type=\"Map\" collection <classes> are the <className> contents, Id tokens (aa, bb, cc, obj), domain values of a sort with domain values and no hook. Earlier than the undefined step, a step that tells two of those keys apart (rule 34b6a3bb51, at depth 3) rests on what such a value denotes, the point hookless-token-literal (kk:t440-hookless-token-dv; docs/compatibility.md), which the registry decides with the default distinct-elements: two different texts are two different elements. The run records it beside hook-carries; a strict run, granted no reading, halts before it, at its start (start-counter)."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos-two.pgm"
+parameter = "constructor-term-value-count"
+reading = "one-value"
+reason = "The run reads the cell terms holding dotk, an empty <k>, as at most one element. No sentence of the kompiled text states dotk's one value (form F1), so that rests on what a constructor term denotes, the point constructor-term-value-count (kk:t400-ctor-functional), which the registry decides with the default one-value: a constructor term denotes one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos-two.pgm"
+parameter = "functional-attribute-meaning"
+reading = "functional-axiom"
+reason = "That one value of dotk rests too on what its functional{}() attribute states, the point functional-attribute-meaning (kk:t397-functional-attribute-alone), which the registry decides with the default functional-axiom: the attribute states the symbol's functional axiom, that its application denotes exactly one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos-two.pgm"
+parameter = "rule-blocks-with-undefined-result"
+reading = "applied-blocks"
+reason = "The step that builds the type=\"Set\" collection holding the one <task> twice applies with an undefined result (its \\ceil is refuted), and the state it leaves has no successor. That such a step applies, and that its state is not final, is rule-blocks-with-undefined-result (kk:t03-applied-rule-blocks), which the registry decides with the default applied-blocks; under undefined-rhs-does-not-block that state would be final."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos-two.pgm"
+parameter = "start-counter"
+reading = "initializer-value"
+reason = "krun starts from the kompiled definition's admitted start, whose <generatedCounter> content is what the counter cell's initializer equation (initGeneratedCounterCell) states. That start is one configuration only under start-counter (kk:t439-kompiled-start), which the registry decides with the default initializer-value (under counter-unstated it is a set of states, one per counter value), so the run takes it before its first step and records it. The gate grants its strict run no reading (krun --reading), so that run halts there, at depth 0, at open(start-counter), before any point of the program."
 
 [[execution.decided-reading]]
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos2-two.pgm"
@@ -1336,7 +1360,31 @@ reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" c
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos2-two.pgm"
 parameter = "hookless-token-literal"
 reading = "distinct-elements"
-reason = "The keys of the type=\"Map\" collection <classes> are the <className> contents, Id tokens (aa, bb, cc, obj), domain values of a sort with domain values and no hook. Earlier than the undefined step, a step that tells two of those keys apart (rule 34b6a3bb51, at depth 3) rests on what such a value denotes, the point hookless-token-literal (kk:t440-hookless-token-dv; docs/compatibility.md), which the registry decides with the default distinct-elements: two different texts are two different elements. The run records it beside hook-carries, and a strict run halts at that earlier step."
+reason = "The keys of the type=\"Map\" collection <classes> are the <className> contents, Id tokens (aa, bb, cc, obj), domain values of a sort with domain values and no hook. Earlier than the undefined step, a step that tells two of those keys apart (rule 34b6a3bb51, at depth 3) rests on what such a value denotes, the point hookless-token-literal (kk:t440-hookless-token-dv; docs/compatibility.md), which the registry decides with the default distinct-elements: two different texts are two different elements. The run records it beside hook-carries; a strict run, granted no reading, halts before it, at its start (start-counter)."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos2-two.pgm"
+parameter = "constructor-term-value-count"
+reading = "one-value"
+reason = "The run reads the cell terms holding dotk, an empty <k>, as at most one element. No sentence of the kompiled text states dotk's one value (form F1), so that rests on what a constructor term denotes, the point constructor-term-value-count (kk:t400-ctor-functional), which the registry decides with the default one-value: a constructor term denotes one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos2-two.pgm"
+parameter = "functional-attribute-meaning"
+reading = "functional-axiom"
+reason = "That one value of dotk rests too on what its functional{}() attribute states, the point functional-attribute-meaning (kk:t397-functional-attribute-alone), which the registry decides with the default functional-axiom: the attribute states the symbol's functional axiom, that its application denotes exactly one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos2-two.pgm"
+parameter = "rule-blocks-with-undefined-result"
+reading = "applied-blocks"
+reason = "The step that builds the type=\"Set\" collection holding the one <task> twice applies with an undefined result (its \\ceil is refuted), and the state it leaves has no successor. That such a step applies, and that its state is not final, is rule-blocks-with-undefined-result (kk:t03-applied-rule-blocks), which the registry decides with the default applied-blocks; under undefined-rhs-does-not-block that state would be final."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/pos2-two.pgm"
+parameter = "start-counter"
+reading = "initializer-value"
+reason = "krun starts from the kompiled definition's admitted start, whose <generatedCounter> content is what the counter cell's initializer equation (initGeneratedCounterCell) states. That start is one configuration only under start-counter (kk:t439-kompiled-start), which the registry decides with the default initializer-value (under counter-unstated it is a set of states, one per counter value), so the run takes it before its first step and records it. The gate grants its strict run no reading (krun --reading), so that run halts there, at depth 0, at open(start-counter), before any point of the program."
 
 [[execution.decided-reading]]
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/two.pgm"
@@ -1348,13 +1396,40 @@ reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" c
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/two.pgm"
 parameter = "hookless-token-literal"
 reading = "distinct-elements"
-reason = "The keys of the type=\"Map\" collection <classes> are the <className> contents, Id tokens (aa, bb, cc, obj), domain values of a sort with domain values and no hook. Earlier than the step that depends on hook-at-declared-sort, a step that tells two of those keys apart (rule 34b6a3bb51, at depth 4) rests on what such a value denotes, the point hookless-token-literal (kk:t440-hookless-token-dv; docs/compatibility.md), which the registry decides with the default distinct-elements: two different texts are two different elements. The run records it beside hook-carries, and a strict run halts at that earlier step."
+reason = "The keys of the type=\"Map\" collection <classes> are the <className> contents, Id tokens (aa, bb, cc, obj), domain values of a sort with domain values and no hook. Earlier than the step that depends on hook-at-declared-sort, a step that tells two of those keys apart (rule 34b6a3bb51, at depth 4) rests on what such a value denotes, the point hookless-token-literal (kk:t440-hookless-token-dv; docs/compatibility.md), which the registry decides with the default distinct-elements: two different texts are two different elements. The run records it beside hook-carries; a strict run, granted no reading, halts before it, at its start (start-counter)."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/two.pgm"
+parameter = "constructor-term-value-count"
+reading = "one-value"
+reason = "The run reads the cell terms holding dotk, an empty <k>, as at most one element. No sentence of the kompiled text states dotk's one value (form F1), so that rests on what a constructor term denotes, the point constructor-term-value-count (kk:t400-ctor-functional), which the registry decides with the default one-value: a constructor term denotes one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/two.pgm"
+parameter = "functional-attribute-meaning"
+reading = "functional-axiom"
+reason = "That one value of dotk rests too on what its functional{}() attribute states, the point functional-attribute-meaning (kk:t397-functional-attribute-alone), which the registry decides with the default functional-axiom: the attribute states the symbol's functional axiom, that its application denotes exactly one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/two.pgm"
+parameter = "rule-blocks-with-undefined-result"
+reading = "applied-blocks"
+reason = "The step that builds the type=\"Set\" collection holding the one <task> twice applies with an undefined result (its \\ceil is refuted), and the state it leaves has no successor. That such a step applies, and that its state is not final, is rule-blocks-with-undefined-result (kk:t03-applied-rule-blocks), which the registry decides with the default applied-blocks; under undefined-rhs-does-not-block that state would be final."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-map-nested-set/two.pgm"
+parameter = "start-counter"
+reading = "initializer-value"
+reason = "krun starts from the kompiled definition's admitted start, whose <generatedCounter> content is what the counter cell's initializer equation (initGeneratedCounterCell) states. That start is one configuration only under start-counter (kk:t439-kompiled-start), which the registry decides with the default initializer-value (under counter-unstated it is a set of states, one per counter value), so the run takes it before its first step and records it. The gate grants its strict run no reading (krun --reading), so that run halts there, at depth 0, at open(start-counter), before any point of the program."
 
 # The gate compares every program's result against the reference's result as the reference's own
 # simplifier reduces it (N41). one.pgm completes to one <task> cell. In two.pgm and two-late.pgm the
 # two tasks complete to two equal <task> cells, the point hook-at-declared-sort of
 # kk:t207-hook-result-sort (5): the run takes its decided reading hook-carries, which the
-# decided-readings table records (N53), and a strict run halts naming it.
+# decided-readings table records (N53) beside the other decided readings the run takes. A strict
+# run, granted no reading, halts at its admitted start, naming start-counter, a row of the table;
+# granted that reading (krun --reading kk:t439-kompiled-start#initializer-value) it halts at
+# depth 0 naming hook-at-declared-sort (krun_completes_star_cell_heating_with_one_or_two_cells).
 [[execution]]
 name = "star-cell-heating-set"
 requires = ["reference-toolchain"]
@@ -1380,10 +1455,58 @@ reading = "hook-carries"
 reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection. What that concatenation is, is the point hook-at-declared-sort (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), which the registry decides with the default hook-carries: the collection has no value, so the run answers \\bottom. The pinned Haskell krun answers a disjunction every disjunct of which carries isKResult(n) = false for an integer n, which KResult ::= Int makes false, and its own simplifier reduces it to \\bottom (N41): the same reading's answer."
 
 [[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two.pgm"
+parameter = "constructor-term-value-count"
+reading = "one-value"
+reason = "The run reads the cell terms holding dotk, an empty <k>, as at most one element. No sentence of the kompiled text states dotk's one value (form F1), so that rests on what a constructor term denotes, the point constructor-term-value-count (kk:t400-ctor-functional), which the registry decides with the default one-value: a constructor term denotes one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two.pgm"
+parameter = "functional-attribute-meaning"
+reading = "functional-axiom"
+reason = "That one value of dotk rests too on what its functional{}() attribute states, the point functional-attribute-meaning (kk:t397-functional-attribute-alone), which the registry decides with the default functional-axiom: the attribute states the symbol's functional axiom, that its application denotes exactly one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two.pgm"
+parameter = "rule-blocks-with-undefined-result"
+reading = "applied-blocks"
+reason = "The step that builds the type=\"Set\" collection holding the one <task> twice applies with an undefined result (its \\ceil is refuted), and the state it leaves has no successor. That such a step applies, and that its state is not final, is rule-blocks-with-undefined-result (kk:t03-applied-rule-blocks), which the registry decides with the default applied-blocks; under undefined-rhs-does-not-block that state would be final."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two.pgm"
+parameter = "start-counter"
+reading = "initializer-value"
+reason = "krun starts from the kompiled definition's admitted start, whose <generatedCounter> content is what the counter cell's initializer equation (initGeneratedCounterCell) states. That start is one configuration only under start-counter (kk:t439-kompiled-start), which the registry decides with the default initializer-value (under counter-unstated it is a set of states, one per counter value), so the run takes it before its first step and records it. The gate grants its strict run no reading (krun --reading), so that run halts there, at depth 0, at open(start-counter), before any point of the program."
+
+[[execution.decided-reading]]
 program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two-late.pgm"
 parameter = "hook-at-declared-sort"
 reading = "hook-carries"
 reason = "The two tasks complete to two equal <task> cells of the type=\"Set\" collection. What that concatenation is, is the point hook-at-declared-sort (kk:t207-hook-result-sort (5); docs/compatibility.md#at-other-set-sorts-an-overlap-is-open), which the registry decides with the default hook-carries: the collection has no value, so the run answers \\bottom. The pinned Haskell krun answers a disjunction every disjunct of which carries isKResult(n) = false for an integer n, which KResult ::= Int makes false, and its own simplifier reduces it to \\bottom (N41): the same reading's answer."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two-late.pgm"
+parameter = "constructor-term-value-count"
+reading = "one-value"
+reason = "The run reads the cell terms holding dotk, an empty <k>, as at most one element. No sentence of the kompiled text states dotk's one value (form F1), so that rests on what a constructor term denotes, the point constructor-term-value-count (kk:t400-ctor-functional), which the registry decides with the default one-value: a constructor term denotes one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two-late.pgm"
+parameter = "functional-attribute-meaning"
+reading = "functional-axiom"
+reason = "That one value of dotk rests too on what its functional{}() attribute states, the point functional-attribute-meaning (kk:t397-functional-attribute-alone), which the registry decides with the default functional-axiom: the attribute states the symbol's functional axiom, that its application denotes exactly one value."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two-late.pgm"
+parameter = "rule-blocks-with-undefined-result"
+reading = "applied-blocks"
+reason = "The step that builds the type=\"Set\" collection holding the one <task> twice applies with an undefined result (its \\ceil is refuted), and the state it leaves has no successor. That such a step applies, and that its state is not final, is rule-blocks-with-undefined-result (kk:t03-applied-rule-blocks), which the registry decides with the default applied-blocks; under undefined-rhs-does-not-block that state would be final."
+
+[[execution.decided-reading]]
+program = "${workspace}/crates/k-rust/tests/fixtures/reference/execution/star-cell-heating/two-late.pgm"
+parameter = "start-counter"
+reading = "initializer-value"
+reason = "krun starts from the kompiled definition's admitted start, whose <generatedCounter> content is what the counter cell's initializer equation (initGeneratedCounterCell) states. That start is one configuration only under start-counter (kk:t439-kompiled-start), which the registry decides with the default initializer-value (under counter-unstated it is a set of states, one per counter value), so the run takes it before its first step and records it. The gate grants its strict run no reading (krun --reading), so that run halts there, at depth 0, at open(start-counter), before any point of the program."
 
 [[execution]]
 name = "concrete-symbolic-rules"

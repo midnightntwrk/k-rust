@@ -44,10 +44,7 @@ points of the keys' \dv strings, "1" before "3". No unsettled entry bears: unit 
 element each by their hooks (kk:t405-hook-attribute [ruling] (A)), a and b by their written
 sentences, a's injectivity by its written sentence, and every right side has a value, so
 kk:t03-applied-rule-blocks's point is not met. The end is the same in every model.
-kore.k answers unsupported("KK-WAVE0-S2-HOOK-LHS") here today, at concat in the rewrite axiom's left
-side: it does not match a Map pattern. That is stated apart, as this program's expectation waiver in
-native/FLOW.toml, not here. The malformed program n16 expected refused(colFrames) of the same
-pattern; nothing makes the text invalid, so an executor that does not match several frames answers
+The malformed program n16 expected refused(colFrames) of the same pattern; nothing makes the text invalid, so an executor that does not match several frames answers
 unsupported with a ticket, never refused (kk:t38-collection-patterns [ruling.kore] (4)).
 '''
 
