@@ -1379,6 +1379,42 @@ misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is take
   find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
   replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
 
+# --- evidence mutants at settled STRING points (KDVALUE2D, a8's ruling of 2026-11-29): a measured
+# backend's behaviour where the text settles the value, no reading of the text. KCore's rel51 drops
+# the departure rows these points carried (string-replace-overlapping-occurrences,
+# string-replace-large-count, string-code-point-above-255), so kore.k gives the text's value; each
+# mutant is required to be killed and counts toward no reading's coverage (tools/check.py, EVIDENCE).
+
+[[mutation]]
+id = "t785-size-from-overlapping-matches-evidence"
+misunderstanding = "An evidence mutant of kk:t785-replace-overlap, no reading of its text: a measured implementation's values at overlapping occurrences (LLVM, PROBE17 cases 005-006: \"b\" at replace(\"aaa\", \"aa\", \"b\", 2) and at replaceAll(\"aaa\", \"aa\", \"b\")). Its matches are found each one past the start of the last, overlapping ones included, up to the count, and the result is |S| less each match's |T| - |R| long. The edits write that length's prefix of the equations' string (replaceN) at replace and at replaceAll, which states the measured answers and no more; where no two occurrences overlap, countEach is countN and the edit is the identity. It is no reading of the text: kk:t785-replace-overlap is settled, the equations 1911-1917 replacing left to right and resuming past each occurrence replaced, so replace(\"aaa\", \"aa\", \"b\", 2) and replaceAll(\"aaa\", \"aa\", \"b\") are \"ba\". native/controls/c1306-depart-t785-replace-overlapping kills it: go => c(rep(\"aaa\", \"aa\", \"b\", 2)) ends {c(\"ba\")}; taken, {c(\"b\")}. native/controls/c262-strslice-replace-values kills it too (rpa(\"aaa\", \"aa\", \"b\"): \"b\" in place of \"ba\"). Both measured by krust krun of the mutant's definition (KDVALUE2D)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "STRING.replace", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => hStr(replaceN(S, T, R, N))'''
+  replace = '''rule h2Value(h2In, "STRING.replace", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => hStr(prefixOf(replaceN(S, T, R, N), minInt(lengthString(replaceN(S, T, R, N)), lengthString(S) -Int minInt(countEach(S, T, 0), N) *Int (lengthString(T) -Int lengthString(R)))))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "STRING.replaceAll", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => hStr(replaceN(S, T, R, countN(S, T, 0)))'''
+  replace = '''rule h2Value(h2In, "STRING.replaceAll", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => hStr(prefixOf(replaceN(S, T, R, countN(S, T, 0)), minInt(lengthString(replaceN(S, T, R, countN(S, T, 0))), lengthString(S) -Int countEach(S, T, 0) *Int (lengthString(T) -Int lengthString(R)))))'''
+
+[[mutation]]
+id = "t534-reject-large-count-evidence"
+misunderstanding = "An evidence mutant of kk:t534-replace-ordinary, no reading of its text: a measured implementation's no value (LLVM, PROBE17 case 008: the count is converted to an unsigned long before the search and refused above its range), so replace has no value at a non-empty needle and a count above 2^64 - 1. The edit widens t175's no-value rule to that count at a non-empty needle (the empty needle stays t186's point, so the two rules stay apart). It is no reading of the text: kk:t534-replace-ordinary is settled, and neither the prose (1845) nor the equations (1911-1916) bound the count, so replace(\"a\", \"a\", \"b\", 2^64) is \"b\". native/controls/c1305-depart-t534-replace-large-count kills it: go => c(rep(\"a\", \"a\", \"b\", 2^64)) ends {c(\"b\")}; taken, go's one rule applies with no result and gives no successor, {} (measured by krust krun of the mutant's definition, KDVALUE2D)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None
+    requires N <Int 0'''
+  replace = '''rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None
+    requires N <Int 0 orBool (N >Int 18446744073709551615 andBool T =/=String "")'''
+
+[[mutation]]
+id = "t713-utf8-bytes-evidence"
+misunderstanding = "An evidence mutant of kk:t713-string-code-point-above-255, no reading of its text: a measured implementation's sense at ordChar (LLVM, PROBE13 cases 004-013: a String read as its UTF-8 bytes, so a code point above U+00FF is at least two bytes, a string of length at least 2, where ordChar aborts). The edit gives ordChar no value at a one-code-point string above U+00FF, as at a string of length other than 1 (t174's no-value rule; its added operand is defined at every S, the first character of S +String \"a\"). It is no reading of the text: kk:t713-string-code-point-above-255 is settled, a String a sequence of code points, so ordChar(\"\\u0100\") is 256. native/controls/c1307-strslice-t713-ord-above-255 kills it: go => c(ord(U+0100's string)) ends {c(256)}; taken, go's one rule applies with no result and gives no successor, {} (measured by krust krun of the mutant's definition, KDVALUE2D)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1'''
+  replace = '''rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1 orBool ordChar(substrString(S +String "a", 0, 1)) >Int 255'''
+
 [[mutation]]
 id = "t186-rest-taken"
 misunderstanding = "kk:t186-replace-empty-needle's pick rest is taken at the whole point: replace(S, \"\", R, k) stays a residual at 1 <= k <= n too (against the registry's policy description-within-length-else-rest, row replace-empty-needle, which picks description there). native/controls/c562-strslice-t186-replace-empty-description kills it: go => c(rpl(\"ab\", \"\", \"x\", 1), rpl(\"ab\", \"\", \"x\", 2)) ends {c(\"xab\", \"xaxb\")}; taken, the two residuals"

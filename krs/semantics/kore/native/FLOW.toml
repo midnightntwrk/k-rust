@@ -665,6 +665,29 @@ cites = "kk:t782-unification-world"
 ticket = "KK-WAVE0-S2-SIDE"
 reason = "t772, t778 and t782: Stream's and FFIType's constructors are apart and MetaVariable has an element in every model, so go's conjunct \\exists X:MetaVariable. \\top holds and the end is c(#istream(0), #sint); kore.k does not read a left side's \\exists and answers the side ticket"
 
+# Two settled controls kore.k does not reach yet (KDVALUE2D, 2026-11-29; e5's c1304 and c1309, whose
+# departure rows KCore's rel51 drops). `reaches` is kore.k's answer by krust krun of this branch's
+# kompiled kore.k (2026-11-29). c1304: kore.k reads no JSON.string2json, so the symbol keeps the
+# gate's hook ticket, and the measured column nul-terminated-parse has no evidence mutant until it
+# does. c1309: kore.k's substitution walk reads a binder of two arguments only
+# (kk:t796-binder-middle-nonterminals' let of three is not read), and the measured column
+# rename-inserted has no evidence mutant until it does.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1304-depart-t475-string2json-invalid/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t475-json-string-conversions"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t475 settles no value at String2JSON(\"NaN\"), so go's rule (1) gives no successor and the end is {d} (end.toml's argument); kore.k reads no JSON.string2json and answers the gate's hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1309-kdsubst-t796-middle-capture/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SUBST-UNREAD\\\"\",\"String\"))" } }] }
+cites = "kk:t796-binder-middle-nonterminals"
+ticket = "KK-WAVE0-S2-SUBST-UNREAD"
+reason = "t796 settles (let y = x in y)[x |-> y] = let y = y in y, the middle x free and replaced and no capture, so the end is {c(let y = y in y)} (end.toml's argument); kore.k's walk reads no binder of three arguments and answers the substitution ticket"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

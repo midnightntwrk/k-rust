@@ -150,6 +150,11 @@ t176-below-length-taken = ["defaults"]
 t176-1898-holds-taken = ["defaults"]
 t733-every-index-taken = ["defaults"]
 t733-left-to-right-taken = ["defaults"]
+# Evidence mutants at settled STRING points (KDVALUE2D): each breaks the hooks premise, a STRING hook
+# being its operation inside its described domain (kk:t785, kk:t534, kk:t713 settle the values).
+t785-size-from-overlapping-matches-evidence = ["hooks"]
+t534-reject-large-count-evidence = ["hooks"]
+t713-utf8-bytes-evidence = ["hooks"]
 t186-rest-taken = ["defaults"]
 t186-equation-taken = ["defaults"]
 t186-description-past-length-taken = ["defaults"]
