@@ -1961,3 +1961,58 @@ done
 ```
 
 A second run from a fresh scratch directory reproduced every recorded exit code and stream. The compiled definitions carry machine-local source paths and are omitted.
+
+## PROBE23 · String2JSON at t805's points (kk:t805-json-valid-text-edges)
+
+LLVM was measured on 2026-11-30 with K 7.1.337 (`4a46d123`) and llvm-backend 0.1.140. Each sample ran in a fresh interpreter. The fixture passes each input through a total identity function, `s` or `j`, so the frontend cannot fold the call. Haskell has no JSON builtin, and krust does not evaluate `JSON.string2json`, so neither was run. [Fixture](evidence-t805-cases.k) · [LLVM stdout](evidence-t805-cases.llvm.out) · [LLVM stderr](evidence-t805-cases.llvm.err) · [Catalogue entry](../../../../../../krs/semantics/kore/texts/t805-json-valid-text-edges/entry.toml)
+
+Each stdout label gives the sample and krun's exit status. Stderr labels only the samples that wrote to it. Local paths are replaced by `<k-install>` and `<scratch>`.
+
+| Samples | Call | LLVM |
+|---|---|---|
+| 1–3 | `String2JSON("{\"a\":1,\"a\":2}")`, `JSON2String({ "a" : 1 , "a" : 2 })`, and the round trip | `{ "a" : 1 , "a" : 2 , .JSONs }`, keeping both members in order. Both string results are `"{\"a\":1,\"a\":2}"` |
+| 4–5 | `String2JSON("1e400")`, and `JSON2String` of it | abort, exit 255 |
+| 6–8 | `String2JSON("\"\\ud800\"")`, `JSON2String` of it, and `lengthString` of it cast to `String` | abort, exit 255 |
+| 21–22 | `String2JSON("\"\\udc00\"")` and `lengthString` of it | `"\xed\xb0\x80"`, length 3 |
+| 11–12 | Controls `"\"\\u0041\""` and `"\"\\ud800\\udc00\""` | `"A"`, and `"\xf0\x90\x80\x80"` (U+10000 as its four UTF-8 bytes) |
+| 9, 10, 20 | `"1e3"`, `"1e308"`, `"1e340"` | `0.72900000000000000e3`, `0.80666443043299347e294`, abort |
+| 13–19 | `String2JSON("1e3") ==Float 1000.0`, `Float2String` of it, `"1000.0"`, `"2e3"`, `"1.5"`, `"1000"`, `"9e1"` | `false`, `"0.72900000000000000e3"`, 729, 1458, 1.5555555555555556, Int `1000`, 0.0 |
+
+**Aborts.** Each abort is a SIGABRT of the interpreter. It writes no diagnostic and no result, krun's printer then fails on the empty result file, and krun exits 255. Under gdb, sample 4 aborts in `abort()` called from `hook_JSON_string2json` (`runtime/json/json.cpp:274`), from `apply_rule_179` and `take_steps`. With core dumps enabled, each abort takes over a minute while a core of about 21 GB is written, so the reproduction sets `ulimit -c 0`.
+
+**Lone surrogates.** A lone high surrogate escape is refused (6–8). A lone low surrogate escape is not refused (21–22): the String holds three characters, the bytes 0xED 0xB0 0x80, which are U+DC00 encoded as if it were a scalar value.
+
+**Numbers.** LLVM reads every JSON number written with a fraction or an exponent in base 9: `1e3` and `1000.0` give 9³ = 729, `2e3` gives 1458, `1.5` gives 1 + 5/9, and `9e1` gives 0. `==Float` with 1000.0 is `false` (13), so the value itself differs, not only its printing. An integer without a fraction or exponent is read as an Int in decimal (18). The aborts follow binary64's decimal range: `1e308` returns 9³⁰⁸ and `1e340` aborts.
+
+**Reproduction.** Set `R` to the checkout containing the pinned install. From the worktree root:
+
+```bash
+K="$R/k/result/bin"
+F=$PWD/crates/k-rust/tests/fixtures/reference/hooks
+scratch=$(mktemp -d)
+cd "$scratch"
+cp "$F/evidence-t805-cases.k" .
+systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 \
+  "$K/kompile" evidence-t805-cases.k --backend llvm --main-module EVIDENCE-T805 \
+  --syntax-module EVIDENCE-T805-SYNTAX -o t805.llvm-kompiled
+: > out; : > err
+for n in $(seq 1 22); do
+  [ "$(free -g | awk '/^Mem:/ {print $7}')" -ge 8 ] || exit 2
+  echo "sample($n)" > in.pgm
+  ( ulimit -c 0
+    timeout -s KILL 60 systemd-run --user --scope -q -p MemoryMax=12G -p MemorySwapMax=0 \
+      "$K/krun" --color off -d t805.llvm-kompiled in.pgm > o.txt 2> e.txt )
+  r=$?
+  echo "# $n sample($n) (exit $r)" >> out
+  cat o.txt >> out
+  if [ -s e.txt ]; then
+    echo "# $n sample($n) (exit $r)" >> err
+    sed -e "s#$(readlink -f "$K/..")#<k-install>#g" -e "s#$scratch#<scratch>#g" \
+        -e 's#/tmp/\.krun-[A-Za-z0-9-]*#<scratch>#g' -e 's#tmp\.in\.[A-Za-z0-9]*#input.kore#g' e.txt >> err
+  fi
+done
+cmp out "$F/evidence-t805-cases.llvm.out"
+diff <(grep -v 'Aborted' err) <(grep -v 'Aborted' "$F/evidence-t805-cases.llvm.err")
+```
+
+The `Aborted` lines carry a process id, so the last check leaves them out. The compilation wrote nothing to stdout or stderr.
