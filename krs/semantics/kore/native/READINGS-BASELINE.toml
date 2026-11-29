@@ -416,8 +416,8 @@ strict = false
 "kk:t541-decodebytes-ill-formed#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t542-decodebytes-partial-code-unit#no-value" = { status = "uncovered", waits_on = "BYTESSLICE" }
 "kk:t542-decodebytes-partial-code-unit#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
-"kk:t543-encodebytes-surrogate#no-value" = { status = "recorded-no-mutation" }
-"kk:t543-encodebytes-surrogate#rest" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t543-encodebytes-surrogate#no-value" = { status = "uncovered", waits_on = "BYTESSLICE" }
+"kk:t543-encodebytes-surrogate#rest" = { status = "recorded-no-mutation" }
 
 [evidence]
 "t112-not-a-definition-evidence" = { status = "uncovered" }

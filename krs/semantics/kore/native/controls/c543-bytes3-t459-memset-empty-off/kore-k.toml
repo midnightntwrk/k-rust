@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c543-bytes3-t459-memset-empty-off.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -14,14 +15,22 @@
 #   starts at go.
 #   The value. dest is the two bytes 1 and 2 (kk:t180-int2bytes-length (2)), of length 2; the run of no
 #   byte starts at 3, past the length, and v = 0 is within -128..127. That is
-#   kk:t459-memset-empty-off-range's point. The registry decides it, parameter memset-empty-off-range,
-#   policy valid-end-else-none (kcore/open-points.toml), whose pick at an index past the length is
-#   no-value, which kore.k computes in every run (rule t459-memset-empty-off-no-value). So mset(..) has
-#   no value, nor has b2i of it or c of that, and the step at go has no successor (t03's decided default
-#   applied-blocks): the end is {}.
-#   What this control tells. Under description at this index the value is dest and the end is {c(258)}
-#   (t459-off-description-taken); under rest the run is not run to one end (t459-rest-taken answers
-#   KK-WAVE0-S2-MEMSET-EMPTY-OFF). Either differs from {}.
+#   kk:t459-memset-empty-off-range's point, unsettled, its readings description (no byte is replaced, so
+#   the value is dest), no-value and rest. Under description Bytes2Int of the bytes 1, 2 big endian
+#   unsigned is 258 (domains.md:2059-2063), and go's one successor c(258) is final
+#   (kk:t06-final-configuration); under no-value mset(..) has no value, nor has b2i of it or c of that,
+#   and go has no successor (t03's decided default applied-blocks), {}; under rest each interpretation
+#   gives its own. The readings part the end, so the strict end is open on
+#   kk:t459-memset-empty-off-range.
+#   The end under the registry's decided default. The row memset-empty-off-range decides description
+#   (a8's ruling on KCore's rel51, 2026-11-29; formerly the policy valid-end-else-none, whose pick past
+#   the length was no-value): memsetBytes replaces the count bytes starting at index (2158-2160), and at
+#   count 0 none is written, so the value is dest at every index, the start past the length included.
+#   The [default_end] is {c(258)}, under memset-empty-off-range at description; the application has a
+#   value, so t03's point is not met.
+#   What this control tells. Under no-value at this index, the former policy's pick, the end is {}
+#   (t459-off-no-value-taken); under rest the run is not run to one end (t459-rest-taken answers
+#   KK-WAVE0-S2-MEMSET-EMPTY-OFF). Either differs from {c(258)}.
 
 [inputs]
 DEF = { "$file" = "c543-bytes3-t459-memset-empty-off.kore" }
@@ -30,4 +39,4 @@ MODULE = "C543-BYTES3-T459-MEMSET-EMPTY-OFF"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"258\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

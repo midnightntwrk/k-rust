@@ -1338,34 +1338,34 @@ misunderstanding = "kk:t183-substr-negative-start's reading rest is taken: the r
   find = '''substrDom(ListItem(hStr(S)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Str(prefixOf(S, minInt(E, lengthString(S))))'''
   replace = '''substrDom(ListItem(hStr(_)) ListItem(hInt(B)) ListItem(hInt(E))) => h2Open(ticketStrUnnamed())'''
 
-# --- the empty needle (KDSTR4): kk:t176-count-empty-needle's row count-empty-needle (decided rest,
-# kind depart) and kk:t186-replace-empty-needle's row replace-empty-needle (policy
-# description-within-length-else-rest, kind depart). Each alternative is a -taken mutant of the
-# labelled rule it edits; rest, t176's default, is no mutant.
+# --- the empty needle (KDSTR4; R51A): kk:t176-count-empty-needle's row count-empty-needle (decided
+# description, kind depart) and kk:t186-replace-empty-needle's row replace-empty-needle (decided
+# description, kind depart), a8's ruling on KCore's rel51 (2026-11-29). Each alternative is a -taken
+# mutant of the labelled rule it edits; description, each default, is no mutant.
 
 [[mutation]]
-id = "t176-description-taken"
-misunderstanding = "kk:t176-count-empty-needle's reading description is taken: the prose with the total declaration holds at the empty needle, and countAllOccurrences(S, \"\") is n + 1, the occurrences of the empty string at each index 0 to n of S of length n (kk:t185-find-empty-needle (5)) (against the registry's decided default, row count-empty-needle, rest: the application stays a residual). native/controls/c207-strslice-t176-count-empty kills it: go => c(cnt(\"ab\", \"\")) ends at the residual {c(cnt(\"ab\", \"\"))}; taken, {c(3)}. At replaceAll's empty needle (replaceAllDom through countDom, then replace at the count 3 > n, t186's pick rest) the end stays the residual: c264 does not kill it"
+id = "t176-rest-taken"
+misunderstanding = "kk:t176-count-empty-needle's reading rest is taken, the registry row count-empty-needle's decision before a8's ruling on KCore's rel51: the total declaration holds at the empty needle with neither the prose nor the equation read, so countAllOccurrences(S, \"\") is one integer no sentence names and the application stays a residual of unknown definedness (h2Rest) (against the decided default description: \"\" occurs at each index 0 to n, so the count is n + 1). native/controls/c207-strslice-t176-count-empty kills it: go => c(cnt(\"ab\", \"\")) ends {c(3)}; taken, the residual {c(cnt(\"ab\", \"\"))}. native/controls/c264-strslice-t176-replaceall-empty kills it too (replaceAllAt carries the residual count): {c(\"xaxbx\")}; taken, the residual {c(rpa(\"ab\", \"\", \"x\"))}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
-  replace = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S) +Int 1) requires T ==String ""'''
+  find = '''rule [t176-count-empty-description]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S) +Int 1) requires T ==String ""'''
+  replace = '''rule [t176-count-empty-description]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
 
 [[mutation]]
 id = "t176-below-length-taken"
-misunderstanding = "the registry row count-empty-needle's departing column below-length is taken (an implementation's count: the empty string counted at each index below n, so countAllOccurrences(S, \"\") = n at S of length n) (against the decided default rest: the application stays a residual). native/controls/c207-strslice-t176-count-empty kills it: the end is the residual; taken, {c(2)}. At replaceAll it is replace(\"ab\", \"\", \"x\", 2), t186's pick description at 2 <= n: native/controls/c264-strslice-t176-replaceall-empty kills it too, its end the residual {c(rpa(\"ab\", \"\", \"x\"))}, taken {c(\"xaxb\")}"
+misunderstanding = "the registry row count-empty-needle's departing column below-length is taken (an implementation's count: the empty string counted at each index below n, so countAllOccurrences(S, \"\") = n at S of length n) (against the decided default description: n + 1, \"\" occurring at n too). native/controls/c207-strslice-t176-count-empty kills it: the end is {c(3)}; taken, {c(2)}. At replaceAll it is replace(\"ab\", \"\", \"x\", 2): native/controls/c264-strslice-t176-replaceall-empty kills it too, its end {c(\"xaxbx\")}, taken {c(\"xaxb\")}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
-  replace = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S)) requires T ==String ""'''
+  find = '''rule [t176-count-empty-description]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S) +Int 1) requires T ==String ""'''
+  replace = '''rule [t176-count-empty-description]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S)) requires T ==String ""'''
 
 [[mutation]]
 id = "t176-1898-holds-taken"
-misunderstanding = "kk:t176-count-empty-needle's reading 1898-holds is taken: the second equation holds as written and the total declarations of countAllOccurrences and replaceAll yield at the empty needle, so countAllOccurrences(S, \"\") has no value, nor replaceAll(S, \"\", R) (1917) (against the registry's decided default, row count-empty-needle, rest: the application stays a residual). native/controls/c207-strslice-t176-count-empty kills it: the end is the residual; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}. native/controls/c264-strslice-t176-replaceall-empty kills it the same way (replaceAllAt carries the count's no value)"
+misunderstanding = "kk:t176-count-empty-needle's reading 1898-holds is taken, the sentence the decision departs from: the second equation holds as written and the total declarations of countAllOccurrences and replaceAll yield at the empty needle, so countAllOccurrences(S, \"\") has no value, nor replaceAll(S, \"\", R) (1917) (against the registry's decided default, row count-empty-needle, description: n + 1). native/controls/c207-strslice-t176-count-empty kills it: the end is {c(3)}; taken, go's rule applies and gives no successor (t03's decided default applied-blocks), {}. native/controls/c264-strslice-t176-replaceall-empty kills it the same way (replaceAllAt carries the count's no value)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
-  replace = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2None requires T ==String ""'''
+  find = '''rule [t176-count-empty-description]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S) +Int 1) requires T ==String ""'''
+  replace = '''rule [t176-count-empty-description]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2None requires T ==String ""'''
 
 # --- overlapping occurrences (KDGAPS): kk:t733-string-count-overlap's row
 # string-count-overlapping-occurrences (decided rest, kind depart). Each reading is a -taken mutant of
@@ -1389,39 +1389,27 @@ misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is take
 
 [[mutation]]
 id = "t186-rest-taken"
-misunderstanding = "kk:t186-replace-empty-needle's pick rest is taken at the whole point: replace(S, \"\", R, k) stays a residual at 1 <= k <= n too (against the registry's policy description-within-length-else-rest, row replace-empty-needle, which picks description there). native/controls/c562-strslice-t186-replace-empty-description kills it: go => c(rpl(\"ab\", \"\", \"x\", 1), rpl(\"ab\", \"\", \"x\", 2)) ends {c(\"xab\", \"xaxb\")}; taken, the two residuals"
+misunderstanding = "the registry row replace-empty-needle's decision before a8's ruling on KCore's rel51 is taken, the policy description-within-length-else-rest: description at 1 <= k <= n, and rest at k > n, the empty S included, where replace(S, \"\", R, k) stays a residual of unknown definedness (h2Rest) (against the decided default description at every k > 0: R before each of the first min(k, n + 1) indices, after the last character too at k > n). native/controls/c563-strslice-t186-replace-empty-rest kills it: go => c(rpl(\"ab\", \"\", \"x\", 3), rpl(\"\", \"\", \"x\", 1)) ends {c(\"xaxbx\", \"x\")}; taken, the two residuals. native/controls/c264-strslice-t176-replaceall-empty kills it too (replace at the count 3 > n): {c(\"xaxbx\")}; taken, the residual"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repDescription'''
-  replace = '''rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repRest'''
+  find = '''rule [t186-replace-empty-description]: replaceEmptyPick(_, _) => repDescription'''
+  replace = '''rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => #if K <=Int lengthString(S) #then repDescription #else repRest #fi'''
 
 [[mutation]]
 id = "t186-equation-taken"
-misunderstanding = "kk:t186-replace-empty-needle's reading equation is taken at the whole point: the library's equations (1911-1916) hold at the empty needle, each step finding \"\" at index 0, so replace(S, \"\", R, k) is R repeated k times, then S, at every k > 0 (against the registry's policy description-within-length-else-rest: description at 1 <= k <= n, rest at k > n). native/controls/c562-strslice-t186-replace-empty-description kills it: the end is {c(\"xab\", \"xaxb\")}; taken, {c(\"xab\", \"xxab\")}. native/controls/c563-strslice-t186-replace-empty-rest kills it too: the end is the residuals; taken, {c(\"xxxab\", \"x\")}"
+misunderstanding = "kk:t186-replace-empty-needle's reading equation is taken at the whole point, the sentence the decision departs from: the library's equations (1911-1916) hold at the empty needle, each step finding \"\" at index 0, so replace(S, \"\", R, k) is R repeated k times, then S, at every k > 0 (against the registry's decided default description: R before each of the first min(k, n + 1) indices). native/controls/c562-strslice-t186-replace-empty-description kills it: go => c(rpl(\"ab\", \"\", \"x\", 1), rpl(\"ab\", \"\", \"x\", 2)) ends {c(\"xab\", \"xaxb\")}; taken, {c(\"xab\", \"xxab\")}. native/controls/c563-strslice-t186-replace-empty-rest kills it too: the end is {c(\"xaxbx\", \"x\")}; taken, {c(\"xxxab\", \"x\")}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repDescription'''
-  replace = '''rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repEquation'''
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repRest'''
-  replace = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repEquation'''
-
-[[mutation]]
-id = "t186-description-past-length-taken"
-misunderstanding = "the registry row replace-empty-needle's departing text column description-past-length is taken: past the length the prose holds too, replacing every occurrence of \"\" at 0 to n, so at k > n replace(S, \"\", R, k) puts R before each character of S and after the last, R alone at the empty S (against the policy's pick rest at k > n, whose occurrence at n is the length point's). native/controls/c563-strslice-t186-replace-empty-rest kills it: go => c(rpl(\"ab\", \"\", \"x\", 3), rpl(\"\", \"\", \"x\", 1)) ends at the two residuals; taken, {c(\"xaxbx\", \"x\")}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repRest'''
-  replace = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repDescPast'''
+  find = '''rule [t186-replace-empty-description]: replaceEmptyPick(_, _) => repDescription'''
+  replace = '''rule [t186-replace-empty-description]: replaceEmptyPick(_, _) => repEquation'''
 
 [[mutation]]
 id = "t186-not-past-length-taken"
-misunderstanding = "the registry row replace-empty-needle's departing column not-past-length is taken (an implementation's value: R before each index below min(k, n), none after the last character, so S's characters each after one R at k > n, and the empty S unchanged) (against the policy's pick rest at k > n). native/controls/c563-strslice-t186-replace-empty-rest kills it: the end is the two residuals; taken, {c(\"xaxb\", \"\")}"
+misunderstanding = "the registry row replace-empty-needle's departing column not-past-length is taken (an implementation's value: R before each index below min(k, n), none after the last character, so S's characters each after one R at k > n, and the empty S unchanged) (against the decided default description, whose R stands at the occurrence at n too where k > n). native/controls/c563-strslice-t186-replace-empty-rest kills it: the end is {c(\"xaxbx\", \"x\")}; taken, {c(\"xaxb\", \"\")}. native/controls/c264-strslice-t176-replaceall-empty kills it too: {c(\"xaxbx\")}; taken, {c(\"xaxb\")}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repRest'''
-  replace = '''rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repNotPast'''
+  find = '''rule [t186-replace-empty-description]: replaceEmptyPick(_, _) => repDescription'''
+  replace = '''rule [t186-replace-empty-description]: replaceEmptyPick(_, _) => repNotPast'''
 
 # --- the points at STRING.find, rfind, findChar and rfindChar (KDSTRLAG; HOOK-PLAN 6.1 (c)).
 # KCore's registry rows decide two (native/DEFAULTS.toml): rfind-direction (at-or-before) and
@@ -1770,31 +1758,31 @@ misunderstanding = "kk:t478-memset-empty-in-range's point (4) is read by rest, o
 
 [[mutation]]
 id = "t459-end-no-value-taken"
-misunderstanding = "kk:t459-memset-empty-off-range's point at an index equal to dest's length (memset of count 0 there, v within -128..127) is read by no-value, the empty run asking a position of dest at its start; the registry's decided policy valid-end-else-none picks description there, dest (kcore/open-points.toml memset-empty-off-range). The edit is at the labelled rule t459-memset-empty-end-description (kore.k BYTESSLICE). native/controls/c542-bytes3-t459-memset-empty-end kills it: c(258) under the policy; {} under no-value"
+misunderstanding = "kk:t459-memset-empty-off-range's point at an index equal to dest's length (memset of count 0 there, v within -128..127) is read by no-value, the empty run asking a position of dest at its start; the registry's decided default description gives dest there (kcore/open-points.toml memset-empty-off-range). The edit is at the labelled rule t459-memset-empty-end-description (kore.k BYTESSLICE). native/controls/c542-bytes3-t459-memset-empty-end kills it: c(258) under description; {} under no-value"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Dest'''
   replace = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2None'''
 
 [[mutation]]
-id = "t459-off-description-taken"
-misunderstanding = "kk:t459-memset-empty-off-range's point at an index below 0 or past dest's length (memset of count 0 there, v within -128..127) is read by description, dest; the registry's decided policy valid-end-else-none picks no-value there (kcore/open-points.toml memset-empty-off-range). The edit is at the labelled rule t459-memset-empty-off-no-value (kore.k BYTESSLICE). native/controls/c543-bytes3-t459-memset-empty-off kills it: {} under the policy; c(258) under description"
+id = "t459-off-no-value-taken"
+misunderstanding = "kk:t459-memset-empty-off-range's point at an index below 0 or past dest's length (memset of count 0 there, v within -128..127) is read by no-value, the pick of the registry row memset-empty-off-range's policy valid-end-else-none before a8's ruling on KCore's rel51 (an implementation's throw there; against the decided default description: at count 0 no byte is written, so the value is dest at every index). The edit is at the labelled rule t459-memset-empty-off-description (kore.k BYTESSLICE). native/controls/c543-bytes3-t459-memset-empty-off kills it: c(258) under description; {} under no-value"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2None'''
-  replace = '''rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2Dest'''
+  find = '''rule [t459-memset-empty-off-description]: msDom(L, I, C, V) => h2Dest'''
+  replace = '''rule [t459-memset-empty-off-description]: msDom(L, I, C, V) => h2None'''
 
 [[mutation]]
 id = "t459-rest-taken"
-misunderstanding = "kk:t459-memset-empty-off-range's point is read by rest at every index off dest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-EMPTY-OFF); the registry's decided policy is valid-end-else-none. The edits are at the labelled rules t459-memset-empty-end-description and t459-memset-empty-off-no-value, one point (kore.k BYTESSLICE). native/controls/c542-bytes3-t459-memset-empty-end (c(258) under the policy) and c543-bytes3-t459-memset-empty-off ({} under the policy) each kill it: the ticket under rest"
+misunderstanding = "kk:t459-memset-empty-off-range's point is read by rest at every index off dest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-MEMSET-EMPTY-OFF); the registry's decided default is description. The edits are at the labelled rules t459-memset-empty-end-description and t459-memset-empty-off-description, one point (kore.k BYTESSLICE). native/controls/c542-bytes3-t459-memset-empty-end and c543-bytes3-t459-memset-empty-off (each c(258) under description) each kill it: the ticket under rest"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Dest'''
   replace = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyOff())'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2None'''
-  replace = '''rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyOff())'''
+  find = '''rule [t459-memset-empty-off-description]: msDom(L, I, C, V) => h2Dest'''
+  replace = '''rule [t459-memset-empty-off-description]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyOff())'''
 
 [[mutation]]
 id = "t181-rest-taken"
@@ -3124,28 +3112,28 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is tak
   replace = '''rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => evStop(unsupported(ticketHook())) requires J <=Int I'''
 
 [[mutation]]
-id = "t717-remove-improper-range-remove-unchanged-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range (2)'s value, the registry's text column at remove-improper-range (mutant remove-unchanged; no reading of the entry), is taken: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, the one final r([0, 5) r|-> 1). The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
+id = "t717-remove-rest-taken"
+misunderstanding = "kk:t717-rangemap-update-improper-range (2)'s settled value at the removals is replaced by rest, the registry row rangemap-remove-improper-range's departure before a8's ruling on KCore's rel51 dropped it (2026-11-29): each interpretation gives M [ R <- undef ] and removeAll(M, SetItem(R)) at a range that holds no key its own value or none, so the application stays a residual of unknown definedness (the marker evRangeRest, which rmOn turns into it) (against the text's M: the part of R present in M is no key, so the removal removes no binding). The edits are at rules t717-remove-improper-unchanged and t717-remove-all-improper-unchanged (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: the one final r([0, 5) r|-> 1); taken, the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
-  replace = '''rule [t717-remove-improper-rest]: rmRem(Cx, R:KoreSort, rr(I, _, J, _, _), Is) => rmOut(Cx, R, Is) requires J <=Int I'''
+  find = '''rule [t717-remove-improper-unchanged]: rmRem(Cx, R:KoreSort, rr(I, _, J, _, _), Is) => rmOut(Cx, R, Is) requires J <=Int I'''
+  replace = '''rule [t717-remove-improper-unchanged]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I'''
-  replace = '''rule [t717-remove-all-improper-rest]: rmRemOne(Cx, R:KoreSort, rr(I, _, J, _, _), Is, Ss) => rmRemSet(Cx, R, Is, Ss) requires J <=Int I'''
+  find = '''rule [t717-remove-all-improper-unchanged]: rmRemOne(Cx, R:KoreSort, rr(I, _, J, _, _), Is, Ss) => rmRemSet(Cx, R, Is, Ss) requires J <=Int I'''
+  replace = '''rule [t717-remove-all-improper-unchanged]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I'''
 
 [[mutation]]
-id = "t717-remove-improper-range-remove-no-value-taken"
-misunderstanding = "the registry's llvm column at kk:t717-rangemap-update-improper-range's remove-improper-range (mutant remove-no-value; no reading of the entry, (2)) is taken: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, done of the empty set. The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
+id = "t717-remove-no-value-evidence"
+misunderstanding = "An evidence mutant of kk:t717-rangemap-update-improper-range, no reading of its text (a8's t35 class): LLVM's measured abort \"Delete empty range from range map\" (the entry's [[note]], K 7.1.337's LLVM backend, the KRS lane kdrangemap) read as the removals' value, so M [ R <- undef ] and removeAll(M, SetItem(R)) at a range that holds no key have no value. It is no reading, because (2) settles the removals: the part of R present in M is no key, so removing it removes no binding, and the value is M; the registry row rangemap-remove-improper-range that recorded the departure is dropped (a8's ruling on KCore's rel51, 2026-11-29). The edits are at rules t717-remove-improper-unchanged and t717-remove-all-improper-unchanged (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: the one final r([0, 5) r|-> 1); taken, done of the empty set"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
-  replace = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => vals(.List) requires J <=Int I'''
+  find = '''rule [t717-remove-improper-unchanged]: rmRem(Cx, R:KoreSort, rr(I, _, J, _, _), Is) => rmOut(Cx, R, Is) requires J <=Int I'''
+  replace = '''rule [t717-remove-improper-unchanged]: rmRem(_, _, rr(I, _, J, _, _), _) => vals(.List) requires J <=Int I'''
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I'''
-  replace = '''rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
+  find = '''rule [t717-remove-all-improper-unchanged]: rmRemOne(Cx, R:KoreSort, rr(I, _, J, _, _), Is, Ss) => rmRemSet(Cx, R, Is, Ss) requires J <=Int I'''
+  replace = '''rule [t717-remove-all-improper-unchanged]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
 
 [[mutation]]
 id = "t736-as-written-taken"

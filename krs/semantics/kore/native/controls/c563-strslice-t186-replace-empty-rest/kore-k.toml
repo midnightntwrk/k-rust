@@ -1,39 +1,35 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c563-strslice-t186-replace-empty-rest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
-#   Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
-#   SortS{} alone; rpl is not total and gains nothing, so rest still fixes no value and no absence at
-#   either application.
+#   KSHAPE3: the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of SortS{} alone;
+#   rpl is not total and gains nothing, so they state nothing of either application's value.
 #   The text: c562-strslice-t186-replace-empty-description's, with the rewrite axiom
 #   go => c(rpl("ab", "", "x", 3), rpl("", "", "x", 1)). rpl is STRING.replace at a signature that passes
 #   kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c562.
 #   The values. Both applications are of the empty needle at a count k > n, n the length: 3 > 2 in "ab",
 #   and 1 > 0 in the empty string: kk:t186-replace-empty-needle's point, unsettled, its readings
-#   description (the prose, 1845: every occurrence of the empty string replaced, at 0 to n, so R before
-#   each character and after the last, "xaxbx", and R alone in the empty string, "x", by
-#   kk:t185-find-empty-needle (5) and t186 (7)) and equation (1911-1916: R repeated k times, then S,
-#   "xxxab" and "x"). The occurrence at n that description replaces is kk:t245-rfind-direction's length
-#   point, which the text settles (the empty string occurs at n; a8's ruling on KCore's rel47,
-#   2026-11-29), and t186's own point stands beside it. The registry decides t186's point: row replace-empty-needle, policy
-#   description-within-length-else-rest (kcore/open-points.toml), whose pick at k > n, the empty
-#   haystack at every k >= 1 included, is rest; replace is not total (1853), so rest fixes no value and
-#   no absence there, each interpretation giving its own, and kore.k computes nothing at either
-#   application, each staying a residual of unknown definedness ([t186-replace-empty-rest], kore.k
-#   section 11, STRSLICE, replaceEmptyPick; hookRestBy, as [t13-rest] at an uncovered function). go's
-#   rule has no requires, so it applies at go under t03's decided default applied-blocks; where both
-#   applications are elements, c of them is go's one successor, a c-term no rule rewrites, final
-#   (kk:t06-final-configuration); where one is none, c of it is none (kk:t10-fn-innermost (2)) and go
-#   has no final. So in every model the pattern c(rpl("ab", "", "x", 3), rpl("", "", "x", 1)) denotes
-#   exactly the finals; the definedness conditions are absorbed, each residual occurring under an
-#   application only (../SCHEMA.md 2.3, CONDNF), as at c279-strslice-search-at-length. The end is that
-#   one final, unconditioned.
-#   What this control tells. t186-equation-taken gives {c("xxxab", "x")},
-#   t186-description-past-length-taken {c("xaxbx", "x")} and t186-not-past-length-taken
-#   {c("xaxb", "")}; none is the two residuals.
+#   description (the prose, 1845: the first k occurrences of the empty string replaced; it occurs at 0
+#   to n, the length included (kk:t185-find-empty-needle (5); kk:t245-rfind-direction's length point,
+#   which the text settles, a8's ruling on KCore's rel47, 2026-11-29), so at k > n every one of them: R
+#   before each character and after the last, "xaxbx", and R alone in the empty string, "x") and
+#   equation (1911-1916: R repeated k times, then S, "xxxab" and "x"). Under either reading both
+#   applications have a value, so go's rule (no requires) gives go one successor, a c-term no rule
+#   rewrites, final (kk:t06-final-configuration): {c("xaxbx", "x")} under description and
+#   {c("xxxab", "x")} under equation, apart (t405 D), so the strict end is open on
+#   kk:t186-replace-empty-needle.
+#   The end under the registry's decided default. The row replace-empty-needle decides description at
+#   every k > 0 (a8's ruling on KCore's rel51, 2026-11-29; formerly a policy whose pick here was rest):
+#   R goes before each of the first min(k, n + 1) indices, so rpl("ab", "", "x", 3) is "xaxbx" and
+#   rpl("", "", "x", 1) is "x". kk:t03-applied-rule-blocks's point is not met. The [default_end] is
+#   {c("xaxbx", "x")}, under replace-empty-needle at description.
+#   What this control tells. t186-equation-taken gives {c("xxxab", "x")}, t186-not-past-length-taken
+#   {c("xaxb", "")} and t186-rest-taken (the former policy: rest at k > n) the two residuals; none is
+#   {c("xaxbx", "x")}.
 
 [inputs]
 DEF = { "$file" = "c563-strslice-t186-replace-empty-rest.kore" }
@@ -42,4 +38,4 @@ MODULE = "C563-STRSLICE-T186-REPLACE-EMPTY-REST"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrpl\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ab\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))),`kore'Patterns`(`kore'App`(#token(\"Lblrpl\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"xaxbx\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

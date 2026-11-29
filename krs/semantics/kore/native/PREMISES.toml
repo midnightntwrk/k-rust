@@ -142,17 +142,16 @@ t182-rest-taken = ["defaults"]
 t183-rest-taken = ["defaults"]
 # kk:t172-find-out-of-range's rest has no mutation and so no entry: it answers the point's ticket,
 # the strict answer (native/UNMUTATED.toml).
-# The empty-needle points KCore's rows decide (KDSTR4): count-empty-needle (rest) and
-# replace-empty-needle (policy); their -taken mutants edit a labelled rule of a decided default and
-# are `defaults`.
-t176-description-taken = ["defaults"]
+# The empty-needle points KCore's rows decide (KDSTR4; R51A, rel51): count-empty-needle and
+# replace-empty-needle (each description); their -taken mutants edit a labelled rule of a decided
+# default and are `defaults`.
+t176-rest-taken = ["defaults"]
 t176-below-length-taken = ["defaults"]
 t176-1898-holds-taken = ["defaults"]
 t733-every-index-taken = ["defaults"]
 t733-left-to-right-taken = ["defaults"]
 t186-rest-taken = ["defaults"]
 t186-equation-taken = ["defaults"]
-t186-description-past-length-taken = ["defaults"]
 t186-not-past-length-taken = ["defaults"]
 # The STRING points KCore's rows decide (KDSTRLAG): rfind-direction and rfind-below-zero; their
 # -taken mutants edit a labelled rule of a decided default, as t174's and t175's do, and are
@@ -225,7 +224,7 @@ t460-rest-taken = ["defaults"]
 t478-description-taken = ["defaults"]
 t478-rest-taken = ["defaults"]
 t459-end-no-value-taken = ["defaults"]
-t459-off-description-taken = ["defaults"]
+t459-off-no-value-taken = ["defaults"]
 t459-rest-taken = ["defaults"]
 t181-rest-taken = ["defaults"]
 t461-rest-taken = ["defaults"]
@@ -401,12 +400,14 @@ t469-empty-range-element-rest-taken = ["defaults"]
 t355-rest-taken = ["defaults"]
 t469-contiguous-split-writing-as-written-taken = ["defaults"]
 t469-contiguous-split-writing-rest-taken = ["defaults"]
-# RANGE3 (kore.k section 12 (d)): the registry's decided defaults of kk:t717 (update-improper-range,
-# remove-improper-range), each alternative reading a -taken mutant.
+# RANGE3 (kore.k section 12 (d)): the registry's decided default of kk:t717 (update-improper-range),
+# each alternative reading a -taken mutant. The removals at a range that holds no key are settled by
+# t717 (2), the text's M, with no row (a8's ruling on KCore's rel51, 2026-11-29; R51A): their
+# mutants break a RANGEMAP hook's settled value, so `collections`, as t35's evidence mutant.
 t717-update-improper-range-update-unchanged-taken = ["defaults"]
 t717-update-improper-range-rest-taken = ["defaults"]
-t717-remove-improper-range-remove-unchanged-taken = ["defaults"]
-t717-remove-improper-range-remove-no-value-taken = ["defaults"]
+t717-remove-rest-taken = ["collections"]
+t717-remove-no-value-evidence = ["collections"]
 t736-as-written-taken = ["defaults"]
 t736-rest-taken = ["defaults"]
 t469-choice-key-or-range-choice-range-taken = ["defaults"]

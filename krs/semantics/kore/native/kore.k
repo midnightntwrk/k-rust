@@ -7061,7 +7061,7 @@ module KORE-NATIVE
   // replace has no value at a negative count. The alternatives: some-value (t175-some-value-taken,
   // ticketStrUnnamed) and rest (t175-rest-taken, ticketReplaceNeg).
   // The empty needle at a count k > 0, S of length n: kk:t186-replace-empty-needle, row
-  // replace-empty-needle, policy description-within-length-else-rest (replaceEmpty, below).
+  // replace-empty-needle, decided description (replaceEmpty, below).
   rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None
     requires N <Int 0
   rule replaceDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => replaceEmpty(S, R, N)
@@ -7070,60 +7070,60 @@ module KORE-NATIVE
   // replace(S, "", R, k), k >= 0 (replace's own domain gives k < 0 its value first; replaceAll
   // reaches here at the count, never below 0). At k = 0 both sentences give S (the owise equation,
   // 1915-1916; the prose replaces no occurrence). At k > 0, t186's two readings: description (the
-  // prose, 1845: the first k occurrences of "", at 0 to k - 1, or at 0 to n where k > n, each
-  // replaced by R, so R before each of the first k characters, and after the last too where
-  // k > n) and equation (1911-1916: R repeated k times, then S). They agree at k = 1 (R +String S)
-  // and part at k >= 2. The registry's policy (kcore/open-points.toml; native/DEFAULTS.toml) picks,
-  // one labelled rule each, the guards apart by k <= n against k > n:
-  //   - 1 <= k <= n: description ([t186-replace-empty-description]): the occurrences replaced are
-  //     those at 0 to k - 1 whether or not "" occurs at n, so no reading of the length point bears.
-  //   - k > n, the empty S at every k >= 1 included: rest ([t186-replace-empty-rest]): description
-  //     adds R after the last character, which is the occurrence at n, kk:t245-rfind-direction's
-  //     length point (decided rest when the row's policy was set; the text settles it since a8's
-  //     ruling on rel47, 2026-11-29, and the row is to be re-read with it); replace is not total
-  //     (1853), and the application stays a residual of unknown definedness (h2Rest).
-  // The alternatives, taken (MUTATIONS.toml), the registry row's departing columns:
-  // t186-equation-taken (both rules: R^k then S), t186-description-past-length-taken (k > n: R
-  // before each character and after the last), t186-not-past-length-taken (k > n: R before each
-  // character, none after the last); and the pick rest at the whole point, t186-rest-taken
-  // (1 <= k <= n too). The values of every pick are computed by replaceEmptyBy.
+  // prose, 1845: the first k occurrences of "", each replaced by R) and equation (1911-1916: R
+  // repeated k times, then S). They agree at k = 1 (R +String S) and part at k >= 2. Decided
+  // description (a8's ruling on KCore's rel51, 2026-11-29; native/DEFAULTS.toml), one labelled rule
+  // ([t186-replace-empty-description]) at every k > 0: replace replaces the first k occurrences of
+  // its needle, and "" occurs at each index 0 to n, the length included (t185 (2); t245's length
+  // point, occurs-at-length, which the text settles), so R goes before each of the first min(k, n + 1)
+  // indices: replace("ab", "", "x", 1) = "xab", (..., 2) = "xaxb", (..., 3) = "xaxbx", and
+  // replace("", "", "x", 1) = "x" (beforeEach, a value, the host not asked: kore.k's replaceN, which
+  // writes 1911-1916, puts R before S k times). The equation finds "" at 0 again after each step,
+  // replacing one occurrence k times rather than k occurrences. The alternatives, taken
+  // (MUTATIONS.toml): t186-equation-taken (R^k then S, the sentence the decision departs from),
+  // t186-not-past-length-taken (an implementation's value: R before each index below min(k, n), none
+  // after the last character), and t186-rest-taken (the decision this replaces: description at
+  // 1 <= k <= n, a residual at k > n, the empty S included). The values of every pick are computed
+  // by replaceEmptyBy.
   syntax RepPick ::= "repDescription" [symbol(repDescription)]
                    | "repRest"        [symbol(repRest)]
                    | "repEquation"    [symbol(repEquation)]
-                   | "repDescPast"    [symbol(repDescPast)]
                    | "repNotPast"     [symbol(repNotPast)]
   syntax RepPick ::= replaceEmptyPick(String, Int) [function, total, symbol(replaceEmptyPick)]    // S, k
   syntax HDom ::= replaceEmpty(String, String, Int)            [function, total, symbol(replaceEmpty)]     // S, R, k
                 | replaceEmptyBy(RepPick, String, String, Int) [function, total, symbol(replaceEmptyBy)]   // the pick, S, R, k
-  syntax String ::= beforeEach(String, String, Int) [function, total, symbol(beforeEach)]   // R before each of S's first k characters
+  syntax String ::= beforeEach(String, String, Int) [function, total, symbol(beforeEach)]   // R before each of S's first k indices, 0 to n
                   | repeatStr(String, Int)           [function, total, symbol(repeatStr)]    // R repeated k times
   rule replaceEmpty(S, _, K) => h2Str(S) requires K <=Int 0
   rule replaceEmpty(S, R, K) => replaceEmptyBy(replaceEmptyPick(S, K), S, R, K) requires K >Int 0
-  rule [t186-replace-empty-description]: replaceEmptyPick(S, K) => repDescription requires K <=Int lengthString(S)
-  rule [t186-replace-empty-rest]: replaceEmptyPick(S, K) => repRest requires K >Int lengthString(S)
+  rule [t186-replace-empty-description]: replaceEmptyPick(_, _) => repDescription
   rule replaceEmptyBy(repDescription, S, R, K) => h2Str(beforeEach(S, R, K))
   rule replaceEmptyBy(repRest, _, _, _) => h2Rest
   rule replaceEmptyBy(repEquation, S, R, K) => h2Str(repeatStr(R, K) +String S)
-  rule replaceEmptyBy(repDescPast, S, R, _) => h2Str(beforeEach(S, R, lengthString(S)) +String R)
-  rule replaceEmptyBy(repNotPast, S, R, _) => h2Str(beforeEach(S, R, lengthString(S)))
-  rule beforeEach(S, _, K) => S requires K <=Int 0 orBool S ==String ""
+  rule replaceEmptyBy(repNotPast, S, R, K) => h2Str(beforeEach(S, R, minInt(K, lengthString(S))))
+  // R before each of the first K indices of S, 0 to n: before each character, and at the empty rest
+  // (the index n) once more where K is left.
+  rule beforeEach(S, _, K) => S requires K <=Int 0
+  rule beforeEach(S, R, K) => R requires K >Int 0 andBool S ==String ""
   rule beforeEach(S, R, K) => R +String prefixOf(S, 1) +String beforeEach(suffixFrom(S, 1), R, K -Int 1)
     requires K >Int 0 andBool S =/=String ""
   rule repeatStr(_, K) => "" requires K <=Int 0
   rule repeatStr(R, K) => R +String repeatStr(R, K -Int 1) requires K >Int 0
-  // countAllOccurrences(S, ""): kk:t176-count-empty-needle, row count-empty-needle, decided rest
-  // (kind depart; native/DEFAULTS.toml). The entry's two sentences part at every S: the prose with
-  // the total declaration counts n + 1 occurrences (description), and the second equation states
-  // c = 1 + c, which holds only where the application has no value (1898-holds); where "" occurs
-  // at n is the length point too, which the text settles (occurs-at-length, since a8's ruling on
-  // rel47, 2026-11-29; the row is to be re-read with it). Rest asserts no value, so it contradicts no
-  // reading, and the application stays a residual ([t176-count-empty-rest], h2Rest). The symbol is
-  // total, so under rest it has exactly one value, but the residual hookRestBy builds is of unknown
-  // definedness (resUnknown): a weaker claim, which a defined residual would sharpen. The
-  // alternatives, taken (MUTATIONS.toml), the registry row's departing columns: t176-description-taken
-  // (n + 1), t176-below-length-taken (n, "" counted at each index below n) and t176-1898-holds-taken
-  // (no value). None reaches countN, whose recursion meets the empty needle at 0 without end.
-  rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""
+  // countAllOccurrences(S, ""): kk:t176-count-empty-needle, row count-empty-needle, decided
+  // description (a8's ruling on KCore's rel51, 2026-11-29; native/DEFAULTS.toml). The
+  // entry's two sentences part at every S: the prose with the total declaration counts the
+  // occurrences of "" (description), and the second equation states c = 1 + c, which holds only
+  // where the application has no value (1898-holds). countAllOccurrences counts the occurrences of
+  // its needle, and "" occurs at each index 0 to n of S of length n, the length included (t185 (5);
+  // t245's length point, occurs-at-length, which the text settles): n + 1 occurrences, so the count
+  // is n + 1, 3 at ("ab", "") and 1 at ("", "") ([t176-count-empty-description], a value, the host
+  // not asked: kore.k's countN, which writes 1896-1899, meets the empty needle at 0 without end).
+  // The declaration is total, so the count has a value; 1898 defines the count by consuming a
+  // nonempty match and states nothing a total function could take at the empty one. The
+  // alternatives, taken (MUTATIONS.toml): t176-rest-taken (a residual, h2Rest, the decision this
+  // replaces), t176-below-length-taken (n, "" counted at each index below n, an implementation's
+  // count) and t176-1898-holds-taken (no value, the sentence the decision departs from).
+  rule [t176-count-empty-description]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(lengthString(S) +Int 1) requires T ==String ""
   // countAllOccurrences(S, T) at a non-empty T two of whose occurrences in S overlap:
   // kk:t733-string-count-overlap, row string-count-overlapping-occurrences, decided rest (kind depart;
   // native/DEFAULTS.toml). T occurs in S at i where S is u T v with u of length i (t733 (2)). The
@@ -7249,9 +7249,10 @@ module KORE-NATIVE
   // needle is not ruled (kk:t733-string-count-overlap (6)), and its answer is unchanged. At the empty T the count is
   // kk:t176-count-empty-needle's point, which t176's reason names replaceAll's too ("shares the
   // point"), so countDom answers, and replaceAllAt carries its answer to replace's at that count:
-  // under the decided rest the count is a residual, and replaceAll stays one (h2Rest); a count
-  // C that a reading states (t176's mutants) is replace(S, "", R, C), t186's point at C
-  // (replaceEmpty); no count, no replacement (h2None).
+  // under the decided description the count is n + 1 ([t176-count-empty-description]), and
+  // replaceAll(S, "", R) is replace(S, "", R, n + 1), t186's point at that count (replaceEmpty), R
+  // before each of the n + 1 indices; a count a mutant states is replace at it, a residual count a
+  // residual replacement (h2Rest), and no count no replacement (h2None).
   syntax HDom ::= replaceAllAt(HDom, String, String) [function, total, symbol(replaceAllAt)]   // the count's answer, S, R
   rule replaceAllDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hStr(_))) => h2In
     requires T =/=String ""
@@ -7755,13 +7756,18 @@ module KORE-NATIVE
   // v outside -128..127 the range sentence, read by its letter, leaves no value.
   rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2None
     requires C ==Int 0 andBool 0 <=Int I andBool I <Int L andBool notBool msByte(V)
-  // kk:t459-memset-empty-off-range, decided policy valid-end-else-none (memset-empty-off-range), at v
-  // in range (the entry's scope): at I = L the end I + 0 is at most the length and the pick is
-  // description, dest as it is; at I < 0 or I > L the pick is no-value. The two are apart by I ==Int L
-  // and its negation.
+  // kk:t459-memset-empty-off-range, decided description (memset-empty-off-range; a8's ruling on
+  // KCore's rel51, 2026-11-29), at v in range (the entry's scope): memsetBytes replaces the count
+  // bytes starting at index (2158-2160), and at count 0 no byte is replaced and none is written, so
+  // the value is dest at every index, dest as it is (h2Dest, the host not asked): at I = L
+  // ([t459-memset-empty-end-description]) and at I < 0 or I > L
+  // ([t459-memset-empty-off-description]), one rule per site, apart by I ==Int L and its negation.
+  // The alternatives, taken (MUTATIONS.toml): t459-end-no-value-taken and t459-off-no-value-taken
+  // (no value at the site, the policy valid-end-else-none this replaces took it off the range),
+  // t459-rest-taken (the ticket at both).
   rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Dest
     requires C ==Int 0 andBool I ==Int L andBool msByte(V)
-  rule [t459-memset-empty-off-no-value]: msDom(L, I, C, V) => h2None
+  rule [t459-memset-empty-off-description]: msDom(L, I, C, V) => h2Dest
     requires C ==Int 0 andBool notBool I ==Int L andBool (I <Int 0 orBool I >Int L) andBool msByte(V)
   // Off dest (I < 0 or I >= L) with v outside -128..127: t459's and t450's questions together, which
   // no entry rules (HOOK-PLAN.md 6.2 (b), gap G10; t459 (6) and t478 (5) each leave it): the ticket.
@@ -7903,7 +7909,8 @@ module KORE-NATIVE
   //     no value, whatever the other argument (kk:t540-bytes-encoding-unlisted-name, settled).
   //   - encodeBytes at a listed name: the host's encodeBytes (kk:t539-bytes-encode-decode-wellformed,
   //     settled, at a String of scalar values). A String holding a surrogate code point,
-  //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: a
+  //     kk:t543-encodebytes-surrogate's scope (decided default no-value, a8's ruling on KCore's
+  //     rel51, 2026-11-29: the encoding forms map scalar values only), is no String kore.k holds: a
   //     surrogate escape in a literal is no escape of KORE's and is not read (decodeLit: decBad,
   //     ticketDv), chrChar at a surrogate's number has no value, never a String value
   //     ([t712-chrchar-surrogate-no-value]; kk:t802-string-surrogate-characters's point, which the registry row string-surrogate-code-points decides
@@ -9499,9 +9506,13 @@ module KORE-NATIVE
   // the ranges (find_range, keys, size), so the result keeps the parts as written. At a range that
   // holds no key, kk:t717-rangemap-update-improper-range's two points: the update at the registry's
   // decided default update-no-value (parameter rangemap-update-improper-range), no value; the removal
-  // at its decided default rest (parameter rangemap-remove-improper-range): the marker evRangeRest,
-  // which rmOn (below) turns into the application's residual of unknown definedness, the rerun's
-  // mark read back first (since lane RANGE4).
+  // at the text's value, M (t717 (2), which settles it: the part of R present in M is no key, so
+  // removing it removes no binding; the registry row rangemap-remove-improper-range is dropped by
+  // a8's ruling on KCore's rel51, 2026-11-29): M's entries as they are, written by rmOut
+  // ([t717-remove-improper-unchanged]). The alternatives, taken (MUTATIONS.toml):
+  // t717-remove-rest-taken (the marker evRangeRest, which rmOn turns into the application's residual
+  // of unknown definedness, the decision this replaces) and t717-remove-no-value-evidence (an
+  // implementation's measured abort, no reading).
   syntax EvRes ::= rmUpd(Ctx, KoreSort, RRng, List, KorePattern) [function, total, symbol(rmUpd)]
                  | rmRem(Ctx, KoreSort, RRng, List)              [function, total, symbol(rmRem)]
                  | rmOut(Ctx, KoreSort, List)                    [function, total, symbol(rmOut)]
@@ -9511,7 +9522,7 @@ module KORE-NATIVE
   rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I
   rule rmUpd(_, _, rrStop(E), _, _) => E
   rule [t359-remove]: rmRem(Cx, R:KoreSort, rr(I, A:KorePattern, J, B:KorePattern, _), Is) => rmOut(Cx, R, rmCut(Is, I, A, J, B)) requires I <Int J
-  rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I
+  rule [t717-remove-improper-unchanged]: rmRem(Cx, R:KoreSort, rr(I, _, J, _, _), Is) => rmOut(Cx, R, Is) requires J <=Int I
   rule rmRem(_, _, rrStop(E), _) => E
   // A RangeMap value written in the result sort's own unit, element and concatenation symbols (collOut,
   // section 12 (c)), its entries in the order kept.
@@ -9591,8 +9602,8 @@ module KORE-NATIVE
   // Lane RANGE4: removeRng, difference, updateAll, inclusion, removeAll and size, each computed from its
   // arguments' values (rmOn), so that a second collection is read with the run's facts and readings.
   // The application F(Vs) the readings marked a residual is its own value, its mark read back first
-  // (as substAt and H1's hookAtBy read one); a point decided rest gives the marker evRangeRest, which
-  // rmOn turns into that residual, of unknown definedness (residual, section 7).
+  // (as substAt and H1's hookAtBy read one); a point read rest (a mutant's) gives the marker
+  // evRangeRest, which rmOn turns into that residual, of unknown definedness (residual, section 7).
   //   - M1 -RangeMap M2 (kk:t737-rangemap-difference-update-all (2)): M1's entries less, for each entry
   //     of M2 meeting one of M1 whose value is one element with its value (keyBy, the matcher's verdict;
   //     an undecided pair answers its own answer), the keys of M2's range ([t737-difference]).
@@ -9601,8 +9612,8 @@ module KORE-NATIVE
   //   - M1 <=RangeMap M2 (kk:t467-rangemap-inclusion): whether M1 -RangeMap M2 binds no key, which is
   //     every key of M1 bound in M2 to the same value ([t467-inclusion]).
   //   - removeAll(M, S) (kk:t359-rangemap-remove-absent (2)): M less the keys of each range of S, each
-  //     Set member a Range under its injection into KItem; a range of S that holds no key is t717's
-  //     remove rest ([t717-remove-all-improper-rest]).
+  //     Set member a Range under its injection into KItem; a range of S that holds no key removes
+  //     nothing, t717 (2)'s M ([t717-remove-all-improper-unchanged]).
   //   - size(M) (kk:t736-rangemap-keys-size): the number of M's entries with contiguous entries of one
   //     value merged, the registry's decided default merged (parameter rangemap-adjacent-keys-and-size),
   //     by its own rule [t736-merged], whichever way the map was built.
@@ -9676,7 +9687,7 @@ module KORE-NATIVE
   rule rmRemSet(Cx, R:KoreSort, Is, ListItem(P:KorePattern) Ss) => rmRemOne(Cx, R, rmSetRng(Cx, P), Is, Ss)
   rule rmRemSet(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's Set items are patterns: none reaches it
   rule rmRemOne(Cx, R:KoreSort, rr(I, A:KorePattern, J, B:KorePattern, _), Is, Ss) => rmRemSet(Cx, R, rmCut(Is, I, A, J, B), Ss) requires I <Int J
-  rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I
+  rule [t717-remove-all-improper-unchanged]: rmRemOne(Cx, R:KoreSort, rr(I, _, J, _, _), Is, Ss) => rmRemSet(Cx, R, Is, Ss) requires J <=Int I
   rule rmRemOne(_, _, rrStop(E), _, _) => E
   rule [t736-size]: rmSizeBy(R:KoreSort, decItems(L)) => vals(ListItem(intDv(R, size(L))))
   rule rmSizeBy(_, D) => rmDecEnd(D) [owise]
