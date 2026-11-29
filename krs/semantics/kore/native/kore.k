@@ -2421,14 +2421,35 @@ module KORE-NATIVE
   // that of P(y) too, and M below P covers only what P covers, so P would cover x. That is t407's
   // reading overload-equal (its statement: P(x) and Q(y) share no element unless P is Q, each at
   // arguments no more specific overload covers). Under overload-equal-covered-only, the pick for a
-  // family that is not meet-closed, nothing is stated of Q(x) there, and the answer stays the
-  // ticket; so does a family whose meet closure kore.k cannot decide (ovlMeetClosed false).
+  // family that is not meet-closed, nothing is stated of Q(x) there (rule
+  // [t407-overload-equal-covered-only-uncovered], below). A family whose meet closure kore.k cannot
+  // decide (ovlMeetClosed and ovlMeetOpen both false) keeps the ticket: which pick the policy takes
+  // there is not known.
   // Alternatives, each an edit of rule [t407-overload-equal-uncovered]: overload-equal-covered-only
-  // taken at every family (the ticket, t407-overload-equal-covered-only-taken), as-written (no
-  // model, t407-as-written-taken); the test dropped, t407-meet-test-dropped.
+  // taken at every family (t407-overload-equal-covered-only-taken), as-written (no model,
+  // t407-as-written-taken); the test dropped, t407-meet-test-dropped.
   syntax Match ::= ovlUncoveredMatch(Bool) [function, total, symbol(ovlUncoveredMatch)]
   rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => apart
   rule ovlUncoveredMatch(false) => undecided(unsupported(ticketOvlUncovered()))
+  // overload-equal-covered-only at a family that is not meet-closed (ovlMeetOpen: every member
+  // read, every two members' meet decided, and some meet with no member), the policy
+  // meet-closed-family's pick there (registry row overload-uncovered-arguments; kk:t407-overload-
+  // uncovered#overload-equal-covered-only): the restriction holds at covered arguments and nothing
+  // more is stated of the family's terms. Q(x), at arguments P does not cover (ovlUncovered, as
+  // above), is P(y) only if some sentence other than the restriction makes it so, and the theory
+  // under that pick has none and none against it: models of the written sentences have Q(x) one of
+  // P's terms, and others have it none (c640-ovl-not-meet-closed's argument). So whether P's pattern
+  // holds of Q(x) is a fact the decided theory does not state, of kk:t423-unstated-fact-conditional-
+  // end's kind (its reason (6) (ii)): the end is conditioned on it, written by the text's own
+  // symbols, and kore.k gives that end's interim, the missing fact's ticket, as apartWhy does at an
+  // unstated pair (section 3). The first argument is the meet-closed reading's verdict, undecided
+  // wherever the family is not read as meet-closed; at a meet-closed family ovlMeetOpen is false
+  // and that verdict stands.
+  // Alternative, an edit of this rule: overload-equal taken here (its distinctness at uncovered
+  // arguments, apart; t407-overload-equal-taken-not-meet-closed).
+  syntax Match ::= ovlCoveredOnly(Match, Bool) [function, total, symbol(ovlCoveredOnly)]
+  rule [t407-overload-equal-covered-only-uncovered]: ovlCoveredOnly(undecided(_), true) => undecided(unsupported(ticketUnstated()))
+  rule ovlCoveredOnly(M:Match, _) => M [owise]
   // Some covered position (P's and Q's argument sorts differ) whose argument is apart from every
   // injected element of P's argument sort there.
   syntax Bool ::= ovlUncovered(Facts, MaybeSym, KoreSorts, KoreSorts, KorePatterns) [function, total, symbol(ovlUncovered)]
@@ -2467,6 +2488,26 @@ module KORE-NATIVE
        andBool ovlAllRead(Fa, keys_list(cxSyOf(Fa)))
     requires Q =/=K P
   rule ovlMeetClosed(_, _, _) => false [owise]
+  // The family decided not meet-closed: every member read, every two members' meet decided (no
+  // position whose sorts are neither one sort nor one below the other), and not every meet a
+  // member's sorts. False wherever ovlMeetClosed holds, and where the closure is not decided.
+  syntax Bool ::= ovlMeetOpen(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlMeetOpen)]
+                | ovlAllDecided(Facts, List)                       [function, total, symbol(ovlAllDecided)]
+                | ovlDecidedWith(Facts, KoreSymbolId, List)        [function, total, symbol(ovlDecidedWith)]
+  rule ovlMeetOpen(Fa, Q:KoreSymbolId, P:KoreSymbolId)
+    => ovlAllRead(Fa, keys_list(cxSyOf(Fa)))
+       andBool ovlAllDecided(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
+       andBool notBool ovlAllMeet(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)),
+                                      ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
+    requires Q =/=K P
+  rule ovlMeetOpen(_, _, _) => false [owise]
+  rule ovlAllDecided(_, .List) => true
+  rule ovlAllDecided(Fa, ListItem(A:KoreSymbolId) L) => ovlDecidedWith(Fa, A, L) andBool ovlAllDecided(Fa, L)
+  rule ovlAllDecided(_, _) => false [owise]
+  rule ovlDecidedWith(_, _, .List) => true
+  rule ovlDecidedWith(Fa, A:KoreSymbolId, ListItem(B:KoreSymbolId) L)
+    => ovlMeet(cxFuOf(Fa), ovlSorts(cxSyOf(Fa), A), ovlSorts(cxSyOf(Fa), B)) =/=K noSorts andBool ovlDecidedWith(Fa, A, L)
+  rule ovlDecidedWith(_, _, _) => false [owise]
   // A family's members are every argument of a symbol-overload{}() attribute (t407 [ruling.kore]
   // (2)), whatever its axiom's form; ovlFamily sees only those section 3b's axioms link. So the
   // test holds only where every symbol an overload attribute names is such a member: a member whose
@@ -3081,7 +3122,8 @@ module KORE-NATIVE
   rule ovlUpMatch(_, _, _, noSym, _, _, _) => undecided(unsupported(ticketOvlUncovered()))
   rule ovlDownMatch(Fa, L:KorePattern, P:KoreSymbolId, _:KoreSymbolId, _:KorePatterns, ovlArgsOf(Us:KorePatterns)) => match(Fa, L, `kore'App`(P, .KoreSorts, Us))
   rule ovlDownMatch(Fa, _, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, noOvlArgs)
-    => ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts))
+    => ovlCoveredOnly(ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts)),
+                      ovlMeetOpen(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts))
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns))   // one symbol at the same sorts
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
     requires notBool unitOpen(Fa, `kore'App`(F, Ss, Ps))
