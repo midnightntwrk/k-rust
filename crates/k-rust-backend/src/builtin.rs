@@ -3097,11 +3097,10 @@ fn answered_at_open_point(
             // The reading taken states nothing at this instance ("as rest leaves it"): the
             // application left unevaluated is its answer, as `rest`'s below.
             Some(Stated::Nothing) => unknown(),
-            // The reading taken computes nothing here. Under `rest` (a default's, as at
-            // replaceat-empty-off-range) the application left unevaluated with its definedness
-            // unknown is the reading's answer: `rest` holds of the application only what holds
-            // under every interpretation, which is exactly that. The reading is recorded (above)
-            // and the run goes on.
+            // The reading taken computes nothing here. Under `rest` (a default's) the
+            // application left unevaluated with its definedness unknown is the reading's answer:
+            // `rest` holds of the application only what holds under every interpretation, which
+            // is exactly that. The reading is recorded (above) and the run goes on.
             None => unknown(),
         }),
         crate::open_point::Answer::Withhold => Ok(unknown()),

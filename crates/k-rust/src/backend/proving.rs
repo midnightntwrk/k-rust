@@ -1367,11 +1367,9 @@ mod tests {
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),
             ("count-empty-needle", "description"),
-            ("replaceat-empty-off-range", "letter"),
             ("chrchar-surrogate-number", "no-value"),
             ("replace-empty-needle", "description-past-length"),
             // krust's answer at a `total` symbol, the value the declaration gives, none named.
-            ("replaceat-empty-off-range", "unspecified"),
             ("chrchar-surrogate-number", "unspecified"),
             ("float-to-int-non-finite", "unspecified"),
             // krust's own pick at `--Float` of a NaN, the format's one NaN.
@@ -1397,6 +1395,16 @@ mod tests {
         assert!(is_decided(ParameterReading {
             parameter: "replace-empty-needle",
             reading: "description",
+        }));
+        // replaceat-empty-off-range, decided `description` since rel44a: its default is decided,
+        // and krust's former pick there, `letter`, is no decision.
+        assert!(is_decided(ParameterReading {
+            parameter: "replaceat-empty-off-range",
+            reading: "description",
+        }));
+        assert!(!is_decided(ParameterReading {
+            parameter: "replaceat-empty-off-range",
+            reading: "letter",
         }));
     }
 
