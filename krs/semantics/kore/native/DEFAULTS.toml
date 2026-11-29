@@ -708,7 +708,7 @@ labels = ["KORE-NATIVE.t245-search-at-length-rest"]
 
 # rfindBelowZero: rfindString and rfindChar at I < 0, decided rest (the registry row departs from the
 # text's -1 under at-or-before), the application staying a residual. Alternatives: the readings
-# bound-at-or-before (-1; the edit of the text column's mutant, t494-below-zero-below-zero-not-found-taken)
+# bound-at-or-before (-1, the text column's), t494-below-zero-bound-at-or-before-taken,
 # and bound-at-or-after, t494-below-zero-bound-at-or-after-taken (the last occurrence in S); the
 # LLVM column, t494-below-zero-below-zero-no-value-taken. Controls, each killing all three:
 #   c269-strslice-rfind-neg:     rfnd("ab", "b", -1), the residual;

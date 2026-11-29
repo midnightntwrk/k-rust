@@ -1452,8 +1452,8 @@ misunderstanding = "kk:t245-rfind-direction's reading un-rebased-offset is taken
   replace = '''rule [t245-search-at-length-rest]: searchAtLength() => lenOffset'''
 
 [[mutation]]
-id = "t494-below-zero-below-zero-not-found-taken"
-misunderstanding = "kk:t494-rfind-out-of-range's reading below-zero-not-found is taken at its point below-zero: under the decided direction at-or-before no occurrence starts at or before a negative index, so rfindString and rfindChar give -1 there (against the decided default rest, KCore's staged row rfind-below-zero: the application stays a residual). One rule serves both hooks (rfindBelowZero). native/controls/c269-strslice-rfind-neg kills it: go => c(rfnd(\"ab\", \"b\", -1)) ends at the residual; taken, {c(-1)}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar"
+id = "t494-below-zero-bound-at-or-before-taken"
+misunderstanding = "kk:t494-rfind-out-of-range's reading bound-at-or-before is taken at its point below-zero: the index bounds the search from above, so below 0 no position of the haystack is at or before it, no occurrence is found, and rfindString and rfindChar give -1 there at every needle (against the decided default rest, KCore's staged row rfind-below-zero: the application stays a residual). One rule serves both hooks (rfindBelowZero). native/controls/c269-strslice-rfind-neg kills it: go => c(rfnd(\"ab\", \"b\", -1)) ends at the residual; taken, {c(-1)}. native/controls/c271-strslice-rfindchar-neg kills it the same way at rfindChar"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t494-below-zero-rest]: rfindBelowZero() => h2Rest'''

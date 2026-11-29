@@ -6698,7 +6698,7 @@ module KORE-NATIVE
   //     index. The registry row departs from it to rest (row rfind-below-zero, kind depart;
   //     native/DEFAULTS.toml), which asserts no value and so contradicts no reading: one rule for
   //     both hooks ([t494-below-zero-rest], rfindBelowZero), the application stays a residual. Its
-  //     alternatives, taken: t494-below-zero-below-zero-not-found-taken (-1),
+  //     alternatives, taken: t494-below-zero-bound-at-or-before-taken (-1),
   //     t494-below-zero-below-zero-no-value-taken (no value) and
   //     t494-below-zero-bound-at-or-after-taken (the last occurrence in S).
   syntax HDom ::= rfindBelowZero() [function, total, symbol(rfindBelowZero)]
