@@ -890,6 +890,30 @@ const GROUPED_KEYS: usize = 4;
 /// pairs with a key in another group or a key that is not rigid, and the pairs of equal keys,
 /// are decided by `elements_are_apart`, in increasing `j`: the list is the one the walk states
 /// pair by pair.
+///
+/// Keys holding a hookless literal (`crate::hookless`) form groups of their own, *reading
+/// groups*: rigid keys of one skeleton, each holding one, none holding a Float value whose
+/// identity rests on a reading, and none holding an application of a ruled overload family.
+/// Two different keys of such a group differ at the texts of two domain values of one sort at
+/// one position (`term::rigid_apart_skeleton_hash`): either a sort whose values are separated
+/// by their texts in every reading, and then the search of `Term::apart_with` finds that pair
+/// apart and asks nothing, or a hookless sort, and then the search finds no pair apart without
+/// a reading, meets that pair (`head::ReadingPair::HooklessTexts`) and asks the one reading
+/// `distinct-elements` of `hookless-token-literal` (sentence (a): two literals of different
+/// texts share no element), which separates the keys where the work takes it. The search asks
+/// no other point on its way: every node pair above the differing one is two applications of
+/// one free symbol, outside every ruled overload family, or two injections of one source and
+/// target, and the domain-value pairs it passes are decided by their texts. So the pair is apart
+/// wherever the work takes `distinct-elements`, and its whole work is at most one more answer of
+/// that same question, which adds nothing to what the work recorded once it took it.
+///
+/// A reading group's pairs are therefore decided by `elements_are_apart`'s own steps, in the
+/// walk's order, until one of them takes the reading (`hookless_read`); from then on no pair of
+/// different keys of a reading group is asked again, which states the same disequalities and
+/// records the same readings, in the same first-observed order, as asking every pair. Until a
+/// pair takes it, nothing changes: a strict run stops at the first pair that asks, exactly as
+/// before, and work that takes no reading withholds at every pair, as before, since the
+/// shortcut starts only from a reading taken.
 struct KeyGroups<'a, 't> {
     keys: &'a [&'t Term],
     /// The group of each key; `None` for a key that is not rigid, or for every key of a
@@ -897,10 +921,17 @@ struct KeyGroups<'a, 't> {
     group: Vec<Option<usize>>,
     /// The indices of each group's keys, increasing.
     members: Vec<Vec<usize>>,
+    /// Whether each group is a reading group: its keys hold a hookless literal.
+    reading: Vec<bool>,
     /// The indices of the keys without a group, increasing.
     loose: Vec<usize>,
     /// The next key equal to each grouped key, which has its group.
     next_equal: Vec<Option<usize>>,
+    /// Whether a pair of this walk took the reading `distinct-elements` of
+    /// `hookless-token-literal` at the pair's own search (`ReadingPair::separates` answered
+    /// [`crate::open_point::Answer::Read`]): every pair of different keys of a reading group is
+    /// apart from then on, and is not asked again.
+    hookless_read: std::cell::Cell<bool>,
 }
 
 impl<'a, 't> KeyGroups<'a, 't> {
@@ -909,8 +940,10 @@ impl<'a, 't> KeyGroups<'a, 't> {
             keys,
             group: vec![None; keys.len()],
             members: Vec::new(),
+            reading: Vec::new(),
             loose: Vec::new(),
             next_equal: vec![None; keys.len()],
+            hookless_read: std::cell::Cell::new(false),
         };
         if keys.len() < GROUPED_KEYS {
             groups.loose = (0..keys.len()).collect();
@@ -921,10 +954,15 @@ impl<'a, 't> KeyGroups<'a, 't> {
         let mut by_hash = FxHashMap::<u64, Vec<usize>>::default();
         let mut last_of_key = FxHashMap::<&Term, usize>::default();
         for (index, key) in keys.iter().enumerate() {
-            // Two keys of one skeleton that differ at a domain value whose separation rests on
-            // a reading (`head::ReadingPair`) are apart only under it: such a key is decided
-            // pairwise ([`elements_are_apart`]), which reads the point.
-            if key.holds_reading_pair_value() {
+            // Two keys of one skeleton that differ at a Float value whose separation rests on a
+            // reading (`head::ReadingPair`) are apart only under it: such a key is decided
+            // pairwise ([`elements_are_apart`]), which reads the point. So is a key holding a
+            // hookless literal and an application of a ruled overload family, whose search may
+            // ask that family's point beside the literal's.
+            let hookless = key.holds_hookless_literal();
+            if key.holds_reading_float()
+                || (hookless && crate::term::holds_ruled_overload(key).is_some())
+            {
                 groups.loose.push(index);
                 continue;
             }
@@ -932,15 +970,23 @@ impl<'a, 't> KeyGroups<'a, 't> {
                 groups.loose.push(index);
                 continue;
             };
+            // The mark is read by neither term equality nor hashing: a key equal to an earlier
+            // one of the other mark is left loose, so that equal keys share their group.
+            if last_of_key.get(key).is_some_and(|&previous| {
+                groups.group[previous].is_some_and(|group| groups.reading[group] != hookless)
+            }) {
+                groups.loose.push(index);
+                continue;
+            }
             let candidates = by_hash.entry(hash).or_default();
-            let group = match candidates
-                .iter()
-                .copied()
-                .find(|&group| same_apart_skeleton(keys[groups.members[group][0]], key))
-            {
+            let group = match candidates.iter().copied().find(|&group| {
+                groups.reading[group] == hookless
+                    && same_apart_skeleton(keys[groups.members[group][0]], key)
+            }) {
                 Some(group) => group,
                 None => {
                     groups.members.push(Vec::new());
+                    groups.reading.push(hookless);
                     candidates.push(groups.members.len() - 1);
                     groups.members.len() - 1
                 }
@@ -968,8 +1014,14 @@ impl<'a, 't> KeyGroups<'a, 't> {
         }
         let left = self.keys[position];
         let later = |indices| later_than(indices, position);
+        // A reading group's own keys are left out only once a pair took the reading that
+        // separates them; until then they are asked in order, through `reading_group_apart`.
+        let reading_group = self.group[position].filter(|&own| self.reading[own]);
         let undecided = match self.group[position] {
             None => (position + 1..self.keys.len()).collect::<Vec<_>>(),
+            Some(_) if reading_group.is_some() && !self.hookless_read.get() => {
+                (position + 1..self.keys.len()).collect::<Vec<_>>()
+            }
             Some(own) => {
                 let mut equal = Vec::new();
                 let mut next = self.next_equal[position];
@@ -1004,15 +1056,54 @@ impl<'a, 't> KeyGroups<'a, 't> {
         };
         for index in undecided {
             let right = self.keys[index];
+            let apart = if reading_group.is_some_and(|own| self.group[index] == Some(own))
+                && left != right
+            {
+                self.reading_group_apart(definition, left, right)
+            } else {
+                elements_are_apart(definition, left, right)
+            };
             // R-def: this list states both elements' definedness obligations, so an apart
             // pair's disequality is implied wherever the list holds.
-            if !elements_are_apart(definition, left, right) {
+            if !apart {
                 after.push(Predicate::Not(Arc::new(Predicate::Equals(
                     left.clone(),
                     right.clone(),
                 ))));
             }
         }
+    }
+
+    /// [`elements_are_apart`] of two different keys of one reading group: `true` without a
+    /// question once a pair of this walk took the reading `distinct-elements`
+    /// (`hookless_read`, see [`KeyGroups`]); otherwise its own steps, `Term::apart_with` split
+    /// into its search and the question it asks after it, so that a reading taken there is
+    /// seen.
+    fn reading_group_apart(
+        &self,
+        definition: &BackendDefinition,
+        left: &Term,
+        right: &Term,
+    ) -> bool {
+        if self.hookless_read.get() {
+            return true;
+        }
+        #[cfg(test)]
+        APARTNESS_CHECKS.set(APARTNESS_CHECKS.get() + 1);
+        // `terms_apart`: the search, then the reading of the pair it met where it found no
+        // pair apart without one (`Term::apart_with`).
+        let apart =
+            match terms_apart_reading_free_or_pair(Some(definition.sort_graph()), left, right) {
+                Ok(_) => true,
+                Err(pair) => pair.is_some_and(|pair| {
+                    let read = pair.separates().is_some();
+                    if read && pair == crate::term::head::ReadingPair::HooklessTexts {
+                        self.hookless_read.set(true);
+                    }
+                    read
+                }),
+            };
+        apart || apart_by_matching(definition, left, right)
     }
 }
 
@@ -1144,6 +1235,12 @@ pub(crate) fn elements_are_apart(
     if terms_apart(Some(definition.sort_graph()), left, right).is_some() {
         return true;
     }
+    apart_by_matching(definition, left, right)
+}
+
+/// [`elements_are_apart`]'s second disjunct: two certified normal forms that fail to match in
+/// both directions.
+fn apart_by_matching(definition: &BackendDefinition, left: &Term, right: &Term) -> bool {
     certified_ground_normal_form(left)
         && certified_ground_normal_form(right)
         && matches!(
