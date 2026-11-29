@@ -1498,7 +1498,8 @@ fn encoding(condition: &str) -> String {
 /// encoding is refuted in both readings, so the pair is refuted. Under a `\not`, `\top`'s
 /// encoding is refuted by the reading and holds everywhere as written (`\top` at Bool denotes
 /// both values), so the reading's refutation is no conclusion: the overlap is left open, with
-/// results 1 and 2 under conditions not shown to hold.
+/// results 1 and 2 under conditions not shown to hold. So is it under `\top`'s positive
+/// encoding, which the reading shows to hold.
 #[test]
 fn a_pair_refuted_only_by_the_reading_of_a_negated_encoding_is_left_open() {
     use super::CheckScope;
@@ -1532,6 +1533,23 @@ fn a_pair_refuted_only_by_the_reading_of_a_negated_encoding_is_left_open() {
         "{:?}",
         all.counts()
     );
+    let found = pairs(&all);
+    assert_eq!(found.len(), 1, "{:?}", all.unjoined());
+    assert_eq!(
+        found[0].reason,
+        UnjoinedReason::ConditionOpen,
+        "{:?}",
+        found[0]
+    );
+    // Positive, `\top`'s encoding holds everywhere by the reading and nowhere as written: the
+    // pair's results differ only under conditions not shown to hold, not wherever the overlap
+    // is defined.
+    let held = head_free(&format!(
+        "{} {}",
+        int_equation_requiring("f", &encoding(r"\top{SortBool{}}()"), &int(1), "one"),
+        int_equation_requiring("f", r"\top{R}()", &int(2), "two"),
+    ));
+    let all = held.value_claims_in_scope(CheckScope::All);
     let found = pairs(&all);
     assert_eq!(found.len(), 1, "{:?}", all.unjoined());
     assert_eq!(
