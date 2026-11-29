@@ -2967,7 +2967,7 @@ misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #f
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
 # Each kill measured by krust krun of the mutant's own kcompile (KDSUBST).
 [[mutation]]
-id = "t476-variable-first-taken"
+id = "t476-kvar-position-variable-first-taken"
 misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading variable-first: in T[A / B] the argument before the slash, A, is the KVar replaced, and B the KItem put in its place (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x. So does native/controls/c1491-kdsubst-t476-capture: (lambda y . x)[y / x] is the unnamed application under variable-last; taken, lambda y . x (y bound there)"
   [[mutation.edit]]
   file = "kore.k"
@@ -2975,7 +2975,7 @@ misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is 
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, A), B)'''
 
 [[mutation]]
-id = "t476-position-rest-taken"
+id = "t476-kvar-position-position-rest-taken"
 misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading position-rest: each interpretation takes one of the two arguments of T[A / B] as the KVar, and the text holds only what holds under both; the value is some, so where the two choices give different values it is one term no sentence names, the unnamed application, and where they agree that value (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x)"
   [[mutation.edit]]
   file = "kore.k"
@@ -2983,7 +2983,7 @@ misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is 
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
 
 [[mutation]]
-id = "t476-uncovered-no-value-taken"
+id = "t476-uncovered-argument-uncovered-no-value-taken"
 misunderstanding = "kk:t476-substitution-capture-aware's point uncovered-argument is taken at its reading uncovered-no-value: T[A / B] has no value where the KVar's place holds no KVar, nor T[M] at a key that is no KVar, nor either at an ill-sorted replacement (against the registry's decided default, parameter substitution-uncovered-argument, default uncovered-rest: none or one element, the application a residual). The edit is at the labelled rule t476-uncovered-rest (kore.k section 16, SUBSTSLICE). native/controls/c1492-kdsubst-t476-uncovered kills it: x[y / zero], zero an injected Nat apart from every KVar, ends {c(subst(x, y, zero))} under uncovered-rest; taken, the application denotes nothing and go has no successor, {}"
   [[mutation.edit]]
   file = "kore.k"
