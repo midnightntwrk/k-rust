@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1985-kdcollset2-t38-cell-set-pattern.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -43,6 +44,9 @@
 #   concatenation there is not stated, so the valuations cannot all be computed and the pattern stays on
 #   the gate's ticket KK-WAVE0-S2-HOOK-LHS (mutation t207-rest-taken-cellset).
 #   The end: the two finals r(x(1), xitem(x(2))) and r(x(2), xitem(x(1))).
+#   The strict end. Since the other readings at (5) move the end, it is open on
+#   kk:t207-hook-result-sort, and the default end above follows from the registry's decided reading (row
+#   hook-at-declared-sort, hook-carries, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c1985-kdcollset2-t38-cell-set-pattern.kore" }

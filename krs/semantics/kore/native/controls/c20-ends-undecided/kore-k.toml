@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c20-ends-undecided.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the added no-confusion axiom
@@ -26,6 +27,12 @@
 #   b are apart (stated). So no two ends are compared, the unstated fact of b and c is never asked,
 #   and the end is {b}: {Lblb{}()}. This text no longer reaches KK-EQ-ENDS-UNDECIDED in the strict
 #   run.
+#   The strict end. The text does not settle the end: under priority-owise it is {c}, which is not {b}
+#   in a model where b and c are two elements, so the end turns on t425's point and the strict block is
+#   open on kk:t425-eq-owise-beside-another-priority (the interim above is what a run that compares
+#   the two readings' ends answers; the strict block states only which entry the end turns on). The
+#   default end {b} follows from the registry's decided reading (row equation-owise-beside-priority,
+#   least-candidate's pick priority-attribute, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c20-ends-undecided.kore" }
