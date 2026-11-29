@@ -4,7 +4,7 @@
 //! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
 //! `substitution-variable-position`, `bytes-pad-added-length` and `start-counter`, below;
 //! `binder-middle-capture` is no row since KCore's rel51 settled its point, and its test shows
-//! krust's refusal there). `start-counter` is recorded where a run starts from a kompiled
+//! krust computing the text's value there with no reading of that point). `start-counter` is recorded where a run starts from a kompiled
 //! definition's admitted start (krun's route); the routes that still run the assembled
 //! initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass no start
 //! readings (docs/compatibility.md, pending).
@@ -2277,18 +2277,21 @@ fn a_binder_middle_substitution_records_its_variable_position() {
 
 /// The capture case of kk:t796-binder-middle-nonterminals' point middle-scope:
 /// `(let y = x in y)[y / x]`, the replacement `y` landing in the middle nonterminal and holding
-/// the binder's bound variable free. The point is settled (`middle-free`, KCore's rel51 dropped
-/// the row binder-middle-capture), at a value krust does not compute yet: a default-mode run
-/// takes `variable-last` (under which the case arises, and substitution-variable-position's, on
-/// which that rests), records it, and refuses the step's application naming ticket
-/// krust-rel51-pending-binder-middle-capture, ending on neither the text's `let y = y in y` nor
-/// any other value. A strict run stops before the step at binder-middle-variable-position.
-/// Moved: krust gave `let y = y in y` with no record and a strict run stepped to it (ticket
-/// krust-binder-middle-substitution); then the default-mode run recorded the row's `rest`,
-/// stuck on the application, and the strict run stopped at binder-middle-capture (cause: KCore's
-/// rel51).
+/// the binder's bound variable free. The point is settled by its text (`middle-free`, KCore's
+/// rel51 dropped the row binder-middle-capture): the middle lies outside the bound term, so the
+/// inserted `y` stays free and nothing is renamed. That value rests only on which argument is
+/// the KVar: a default-mode run takes `variable-last` (binder-middle-variable-position's, and
+/// substitution-variable-position's, on which that rests), records those two and no reading of
+/// middle-scope, and steps to `done(let y = y in y)`; a strict run stops before the step at
+/// binder-middle-variable-position, the row the value rests on (`variable-first` leaves the
+/// term unchanged). Moved: krust gave `let y = y in y` with no record and a strict run stepped
+/// to it (ticket krust-binder-middle-substitution); then the default-mode run recorded the row's
+/// `rest`, stuck on the application, and the strict run stopped at binder-middle-capture; then,
+/// from KCore's rel51, the default-mode run refused the application naming ticket
+/// krust-rel51-pending-binder-middle-capture (cause: the ticket's follow-up computes the text's
+/// value).
 #[test]
-fn a_binder_middle_capture_gives_no_value() {
+fn a_binder_middle_capture_keeps_the_inserted_variable_free() {
     let body = let_in("y", &exp_var("x"), &exp_var("y"));
     let definition = binder_middle_text(&exp_var("y"), "x");
     let text_value = internal_term(
@@ -2310,8 +2313,8 @@ fn a_binder_middle_capture_gives_no_value() {
     assert!(
         matches!(
             default.as_slice(),
-            [leaf] if leaf.pattern.term != text_value
-                && !matches!(leaf.halt_reason, HaltReason::Stuck)
+            [leaf] if leaf.pattern.term == text_value
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
                 && leaf.readings() == [
                     ParameterReading {
                         parameter: "binder-middle-variable-position",
@@ -2320,10 +2323,6 @@ fn a_binder_middle_capture_gives_no_value() {
                     SUBSTITUTION_VARIABLE_LAST,
                 ]
         ),
-        "{default:#?}"
-    );
-    assert!(
-        format!("{default:?}").contains("krust-rel51-pending-binder-middle-capture"),
         "{default:#?}"
     );
 }

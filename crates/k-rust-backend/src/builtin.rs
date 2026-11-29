@@ -3037,31 +3037,19 @@ fn at_open_points(
     answered_at_open_point(point, readings, at, outcome)
 }
 
-/// The ticket of the krust work that KCore's rel51 (kdvalue2) left at the registry row `row`
-/// (a row it moved to another default, or dropped as settled by its entry) where krust does
-/// not compute the value the registry or the entry now gives: `krust-rel51-pending-<row>`.
-pub(crate) fn rel51_ticket(row: &str) -> String {
-    format!("krust-rel51-pending-{row}")
+/// The ticket of the krust work that KCore's rel58 left at the registry row `row` (a row whose
+/// default moved) where krust does not compute the value the registry now gives:
+/// `krust-rel58-pending-<row>`.
+pub(crate) fn rel58_ticket(row: &str) -> String {
+    format!("krust-rel58-pending-{row}")
 }
 
-/// krust's refusal of a hook application at such a row ([`rel51_ticket`]): an unsupported-hook
+/// krust's refusal of a hook application at such a row ([`rel58_ticket`]): an unsupported-hook
 /// refusal whose text names the row and the ticket, so that no run answers there the value of a
 /// reading the row no longer takes. It is the evaluator's refusal of these arguments, as a value
 /// krust lacks: a run never decides a condition over the application and never ends on it
 /// (`simplify::refuse_uncomputed_applications`), whatever the symbol's equations state. `what`
 /// names the instance.
-pub(crate) fn rel51_pending(row: &str, what: &str) -> BuiltinResult {
-    release_pending("rel51", row, what, &rel51_ticket(row))
-}
-
-/// The ticket of the krust work that KCore's rel58 left at the registry row `row`, as
-/// [`rel51_ticket`] is rel51's: `krust-rel58-pending-<row>`.
-pub(crate) fn rel58_ticket(row: &str) -> String {
-    format!("krust-rel58-pending-{row}")
-}
-
-/// krust's refusal of a hook application at a row of rel58 ([`rel58_ticket`]), as
-/// [`rel51_pending`] is at rel51's.
 pub(crate) fn rel58_pending(row: &str, what: &str) -> BuiltinResult {
     release_pending("rel58", row, what, &rel58_ticket(row))
 }
