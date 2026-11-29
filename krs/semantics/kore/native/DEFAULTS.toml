@@ -520,11 +520,17 @@ labels = ["KORE-NATIVE.t183-substr-negative-start"]
 # sort other than SortK{}, where the library's value .K is no element of that sort, has no value
 # (kore.k section 11, encodeH at hDotK). Control: native/controls/c1203-kdparam-t207-free-other-sig,
 # {}; rest's reading there, t207-free-off-sort-rest-taken, the residual c(fr(5)).
+# KDCELLSETDEF (the matcher at (5)): a rule's left side holding a Set cell collection's pattern is
+# matched as the library Set's, the frame and the element patterns holding no instance in common,
+# since under hook-carries a concatenation at a shared instance has no value (kore.k section 12,
+# lhsRole, rule t207-hook-at-declared-sort-cell-set-pattern). Control:
+# native/controls/c1985-kdcollset2-t38-cell-set-pattern; dedup's and rest's readings there,
+# t207-dedup-taken-cellset (four finals) and t207-rest-taken-cellset (the gate's ticket).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
