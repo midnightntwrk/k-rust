@@ -431,12 +431,27 @@ fn pad(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult<Buil
     let Some((length, value)) = read_int(&arguments[1]).zip(read_int(&arguments[2])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    padded(hook, &arguments[0], &length, &value, left, allowance)
+    padded(hook, &arguments[0], &length, &value, left, allowance, &arguments[1])
 }
+
+/// [`OpenPoint::BYTES_PAD_ADDED_LENGTH`]'s reading `fewest`, the one krust computes.
+const FEWEST: crate::open_point::ParameterReading =
+    crate::open_point::parameter_reading!(OpenPoint::BYTES_PAD_ADDED_LENGTH, "fewest");
 
 /// `padRightBytes` (`left` false) or `padLeftBytes` (`left` true) of the `Bytes` value `input`
 /// at the integers `length` and `value`, under the cap that `allowance` sets; `hook` names the
-/// application's hook in a refusal ([`pad`]).
+/// application's hook in a refusal ([`pad`]), and `at` is the argument that holds the length.
+///
+/// Outside `0 <= length` and `0 <= value < 256` the text states `#False`, under every reading.
+/// Inside, every reading of bytes-pad-added-length (kk:t181-pad-at-least) gives a padding of
+/// the input with `value` to at least `length` bytes, and they part on how many bytes it adds:
+/// `fewest` adds `length` minus the input's length, none where the input already has `length`
+/// bytes, while `at-least` and `rest` admit a longer padding there too. krust computes
+/// `fewest`'s: a default-mode run takes the registry's choice, records it and, where it is
+/// `fewest`, gives its padding; a strict run stops; work no run answers with leaves the
+/// application unevaluated, defined (every reading gives a value,
+/// `open_point::VALUED_IN_EVERY_READING`) (`super::at_open_point`). A refusal of the cap comes
+/// first: it gives no value, so it reads no row.
 fn padded(
     hook: &str,
     input: &Term,
@@ -444,36 +459,46 @@ fn padded(
     value: &BigInt,
     left: bool,
     allowance: &Allowance,
+    at: &Term,
 ) -> HookResult<BuiltinResult> {
     let bytes = bytes_value(input).expect("the caller read a Bytes value");
     let Some(value) = value.to_u8().filter(|_| length.sign() != Sign::Minus) else {
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     };
-    // Padding to a length the input already reaches leaves it as it is: the result is the
-    // argument, which the run already holds, so the application allocates nothing and no cap
-    // applies to it.
+    let point = OpenPoint::BYTES_PAD_ADDED_LENGTH;
+    let reading = chosen_reading(point, false);
+    // Padding to a length the input already reaches adds no byte under `fewest`: the result is
+    // the argument, which the run already holds, so the application allocates nothing and no
+    // cap applies to it.
     if length
         .to_usize()
         .is_some_and(|length| length <= bytes.len())
     {
-        return Ok(BuiltinResult::Value(input.clone()));
+        return super::at_open_point(point, &[reading], at, || {
+            (reading? == FEWEST.reading)
+                .then(|| super::Stated::Answer(BuiltinResult::Value(input.clone())))
+        });
     }
     let input = bytes;
     let length = match bounded_length(hook, length, &bytes_result_cap(allowance)) {
         Ok(length) => length,
         Err(reason) => return Ok(BuiltinResult::Unsupported(reason)),
     };
-    // One buffer of exactly the result's length, filled in order: growing a shorter one may
-    // reserve more than the result, or hold the old and the new buffer at once.
-    let mut padded = Vec::with_capacity(length);
-    if left {
-        padded.resize(length - input.len(), value);
-        padded.extend_from_slice(input);
-    } else {
-        padded.extend_from_slice(input);
-        padded.resize(length, value);
-    }
-    Ok(BuiltinResult::Value(bytes_term(&padded)))
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == FEWEST.reading).then(|| {
+            // One buffer of exactly the result's length, filled in order: growing a shorter
+            // one may reserve more than the result, or hold the old and the new buffer at once.
+            let mut padded = Vec::with_capacity(length);
+            if left {
+                padded.resize(length - input.len(), value);
+                padded.extend_from_slice(input);
+            } else {
+                padded.extend_from_slice(input);
+                padded.resize(length, value);
+            }
+            super::Stated::Answer(BuiltinResult::Value(bytes_term(&padded)))
+        })
+    })
 }
 
 /// The integers that the `MInt` arguments `words` of one of the six `BYTES` `MInt` variants
@@ -694,6 +719,7 @@ fn pad_mint(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult
             &integers[1],
             left,
             allowance,
+            &arguments[1],
         ),
         Err(answer) => Ok(answer),
     }
@@ -1326,7 +1352,7 @@ mod tests {
     #[test]
     fn mint_arguments_at_width_8_are_read_by_the_point() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
-        use crate::open_point::ReadingMode;
+        use crate::open_point::{ParameterReading, ReadingMode};
         let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
         let m = |value: u32| word(8, value);
         let mut updated = vec![0; 200];
@@ -1369,14 +1395,35 @@ mod tests {
                 vec![zeros(200), m(150), bytes_term(b"ab")],
                 BuiltinResult::Value(bytes_term(&replaced)),
             ),
-            (
-                "BYTES.padLeftMInt",
-                vec![bytes_term(b"ab"), m(4), m(200)],
-                BuiltinResult::Value(bytes_term(&[200, 200, b'a', b'b'])),
-            ),
         ];
         for (hook, arguments, unsigned) in cases {
             assert_reads(point, UNSIGNED, &unsigned, || evaluate(hook, &arguments));
+        }
+        // A pad at integers inside its domain is also at bytes-pad-added-length
+        // (kk:t181-pad-at-least): a strict run stops at the signedness, the first point the
+        // application meets, and a default-mode run records `fewest` beside `unsigned`.
+        let mut left = vec![0; 198];
+        left.extend_from_slice(b"ab");
+        for (arguments, unsigned) in [
+            (
+                vec![bytes_term(b"ab"), m(4), m(200)],
+                bytes_term(&[200, 200, b'a', b'b']),
+            ),
+            (vec![bytes_term(b"ab"), m(200), m(0)], bytes_term(&left)),
+        ] {
+            let pad = || evaluate("BYTES.padLeftMInt", &arguments);
+            assert_eq!(in_mode(ReadingMode::Strict, pad), Err(point), "strict");
+            assert_eq!(
+                in_mode(ReadingMode::Default, pad),
+                Ok((
+                    BuiltinResult::Value(unsigned),
+                    vec![
+                        ParameterReading::of(point, UNSIGNED),
+                        super::FEWEST,
+                    ]
+                )),
+                "default"
+            );
         }
         for (hook, arguments) in [
             ("BYTES.getMInt", vec![zeros(200), m(255)]),
@@ -1393,11 +1440,6 @@ mod tests {
                 );
             }
         }
-        let mut left = vec![0; 198];
-        left.extend_from_slice(b"ab");
-        assert_reads(point, UNSIGNED, &BuiltinResult::Value(bytes_term(&left)), || {
-            evaluate("BYTES.padLeftMInt", &[bytes_term(b"ab"), m(200), m(0)])
-        });
         assert!(matches!(
             in_mode(ReadingMode::Default, || evaluate(
                 "BYTES.getMInt",
@@ -1686,7 +1728,52 @@ mod tests {
     static ALLOWANCE: Allowance = Allowance::given(16 << 30);
 
     fn pad(arguments: &[Term], left: bool) -> HookResult<BuiltinResult> {
-        super::pad(arguments, left, &ALLOWANCE)
+        pad_under(arguments, left, &ALLOWANCE)
+    }
+
+    /// `super::pad` under `allowance` in a default-mode run, which takes bytes-pad-added-length's
+    /// `fewest` (kk:t181-pad-at-least) inside the pad's domain and gives its padding.
+    fn pad_under(
+        arguments: &[Term],
+        left: bool,
+        allowance: &Allowance,
+    ) -> HookResult<BuiltinResult> {
+        let _run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        super::pad(arguments, left, allowance)
+    }
+
+    /// `padLeftBytes(ab, 2, 0)` and `padRightBytes(ab, 4, 0)`: the readings of
+    /// bytes-pad-added-length (kk:t181-pad-at-least) part on how many bytes the padding adds,
+    /// at an input that already has the length too (`at-least` admits a longer padding there).
+    /// A strict run stops at the point; a default-mode run takes `fewest`, records it, and gives
+    /// `ab` and `ab\0\0`. At a value outside a byte the text states `#False` under every
+    /// reading: no row is read in either mode.
+    #[test]
+    fn a_pad_inside_its_domain_records_fewest() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::ReadingMode;
+        let point = OpenPoint::BYTES_PAD_ADDED_LENGTH;
+        let bytes = bytes_term(b"ab");
+        assert_reads(point, "fewest", &BuiltinResult::Value(bytes.clone()), || {
+            super::pad(&[bytes.clone(), integer(2), integer(0)], true, &ALLOWANCE)
+        });
+        assert_reads(
+            point,
+            "fewest",
+            &BuiltinResult::Value(bytes_term(b"ab\0\0")),
+            || super::pad(&[bytes.clone(), integer(4), integer(0)], false, &ALLOWANCE),
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_mode(mode, || super::pad(
+                    &[bytes.clone(), integer(4), integer(256)],
+                    true,
+                    &ALLOWANCE
+                )),
+                Ok((BuiltinResult::Bottom(Undefinedness::Stated), vec![])),
+                "{mode:?}"
+            );
+        }
     }
 
     fn int_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -1748,7 +1835,7 @@ mod tests {
         let at_cap = vec![7; usize::try_from(cap).unwrap()];
         for left in [false, true] {
             assert!(
-                super::pad(
+                pad_under(
                     &[bytes_term(b""), int_term(cap.into()), integer(7)],
                     left,
                     &small
@@ -1815,7 +1902,7 @@ mod tests {
         let length = L / BYTES_RESULT_PEAK_FACTOR;
         let little = constructor("LbllittleEndianBytes", "SortEndianness");
         let pad_right = |allowance: &Allowance| {
-            super::pad(
+            pad_under(
                 &[bytes_term(b"abc"), int_term(length.into()), integer(7)],
                 false,
                 allowance,
@@ -1869,7 +1956,7 @@ mod tests {
         for left in [false, true] {
             for length in [1_u64, 550 << 10, 600 << 10] {
                 assert!(
-                    super::pad(
+                    pad_under(
                         &[input.clone(), int_term(length.into()), integer(1)],
                         left,
                         &small

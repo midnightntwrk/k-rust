@@ -1,8 +1,8 @@
 //! What krust answers at registry rows whose reading it once took silently, each shown on a
 //! small text. When krust's behaviour at a row is changed to record its reading, the test of that
 //! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
-//! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`
-//! and `binder-middle-capture`, below).
+//! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
+//! `binder-middle-capture` and `bytes-pad-added-length`, below).
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
@@ -17,8 +17,6 @@
 //!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
 //! - `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
 //!   krust-hookless-dv-reading.
-//! - `bytes-pad-added-length`: fewest in `padLeftBytes` and `padRightBytes`; ticket
-//!   krust-bytes-pad-fewest.
 //! - `substitution-variable-position`: variable-last in `substOne`; ticket
 //!   krust-substitution-variable-position.
 //! - `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
@@ -2227,6 +2225,69 @@ fn a_binder_middle_holding_neither_kvar_reads_no_row() {
                     && leaf.readings().is_empty()
             ),
             "{mode:?}: {leaves:#?}"
+        );
+    }
+}
+
+/// The rule `go(B) => done(padLeftBytes(B, LENGTH, 0))`.
+fn pad_text(length: &str) -> BackendDefinition {
+    load(&format!(
+        r#"
+  hooked-sort SortBytes{{}} [hook{{}}("BYTES.Bytes"), hasDomainValues{{}}()]
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortC{{}} []
+  hooked-symbol padLeft{{}}(SortBytes{{}}, SortInt{{}}, SortInt{{}}) : SortBytes{{}}
+    [function{{}}(), hook{{}}("BYTES.padLeft")]
+  symbol go{{}}(SortBytes{{}}) : SortC{{}} [constructor{{}}()]
+  symbol done{{}}(SortBytes{{}}) : SortC{{}} [constructor{{}}()]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(go{{}}(B:SortBytes{{}}), \top{{SortC{{}}}}()),
+      \and{{SortC{{}}}}(done{{}}(padLeft{{}}(B:SortBytes{{}}, \dv{{SortInt{{}}}}("{length}"),
+        \dv{{SortInt{{}}}}("0"))), \top{{SortC{{}}}}())
+  ) [label{{}}("pad")]
+"#
+    ))
+}
+
+/// bytes-pad-added-length (kk:t181-pad-at-least, decided fewest): `padLeftBytes(b"ab", 4, 0)`
+/// and `padLeftBytes(b"ab", 2, 0)`. Every reading gives a padding of `ab` with 0 to at least the
+/// length; `fewest` adds the fewest bytes, none at the second, while `at-least` and `rest` admit
+/// a longer padding at both. A default-mode run takes `fewest`, records it, and steps to
+/// `done(b"\x00\x00ab")` and `done(b"ab")`; a strict run stops before the step at the point.
+/// Moved: krust gave `fewest`'s padding with no record and a strict run stepped too (ticket
+/// krust-bytes-pad-fewest).
+#[test]
+fn a_pad_records_the_fewest_added_bytes() {
+    for (length, padded) in [("4", r"\x00\x00ab"), ("2", "ab")] {
+        let definition = pad_text(length);
+        let start = r#"go{}(\dv{SortBytes{}}("ab"))"#;
+        let done = internal_term(
+            &definition,
+            &format!(r#"done{{}}(\dv{{SortBytes{{}}}}("{padded}"))"#),
+        );
+        let default = run(&definition, start, ReadingMode::Default);
+        assert!(
+            matches!(
+                default.as_slice(),
+                [leaf] if leaf.pattern.term == done
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings() == [ParameterReading {
+                        parameter: "bytes-pad-added-length",
+                        reading: "fewest",
+                    }]
+            ),
+            "{length}: {default:#?}"
+        );
+        let strict = run(&definition, start, ReadingMode::Strict);
+        assert!(
+            matches!(
+                strict.as_slice(),
+                [leaf] if leaf.pattern.term == internal_term(&definition, start)
+                    && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                        if names_point(reason, "bytes-pad-added-length"))
+                    && leaf.readings().is_empty()
+            ),
+            "{length}: {strict:#?}"
         );
     }
 }
