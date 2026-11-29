@@ -1,0 +1,112 @@
+id = "c1341-mint-result-width"
+kind = "case"
+family = "integers"
+subject = "Three hooks whose MInt result's width no argument carries, only the sort context MInt{W}, at MInt{64}: Int2MInt (MINT.integer) at 5, -1 and 2^64, lengthBytes at MInt (BYTES.lengthMInt) of three bytes, and size at MInt (LIST.sizeMInt) of a list of two items, applied in the right side of the one rule go => c(...), every place of c declared MInt{64}, at the program go."
+rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t296-total-silent-hook", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start", "kk:t454-sort-parametric-hook-signature", "kk:t497-mint-bitwise", "kk:t526-int-to-mint"]
+holds_under = ["kk:t427-mint-literal-width", "kk:t456-list-mint-variants-off-range", "kk:t538-bytes-mint-signedness"]
+
+[text]
+files = ["def.k", "pgm"]
+kompile = "accepts"
+
+[ruling]
+status = "settled"
+finals = ["c(5p64, 18446744073709551615p64, 0p64, 3p64, 2p64)"]
+reason = """
+A bare line number is a line of domains.md.
+(1) The sort context. c is declared with five places, each of sort MInt{64}, the sort MInt with the numeral 64 at its parameter Width, the machine integers of 64 bits (2878-2882, 2888). The five terms of the rule's right side stand at those places, so each is at the sort context MInt{64}. Int2MInt is declared at {Width} with result MInt{Width} (2926), and the width of its result is the sort context's (2917-2920; kk:t526-int-to-mint (1); kk:t454-sort-parametric-hook-signature). lengthBytes and size each have two productions of one argument, one of result Int and one at {Width} of result MInt{Width} (2205-2206, 1039-1040); the place's sort MInt{64} is no Int, so each term is the MInt production's at Width = 64: BYTES.lengthMInt's and LIST.sizeMInt's.
+(2) Int2MInt. kk:t526-int-to-mint states Int2MInt(I) at MInt{N} as the machine integer of N bits congruent to I modulo 2^N, at every integer I (its statement; its reasons (3), (5)). At N = 64: Int2MInt(5) is the machine integer whose signed and unsigned value is 5; Int2MInt(-1) is the residue 2^64 - 1, the sixty-four 1 bits, whose unsigned value is 18446744073709551615 and signed value -1; and Int2MInt(18446744073709551616), I = 2^64 the value of no machine integer of 64 bits under either reading, is the residue 0, the sixty-four 0 bits.
+(3) lengthBytes. Int2Bytes(3, 6382179, BE) is a Bytes whose length in bytes is the length argument, 3 (2066-2067, 2083). "You can get the length of a `Bytes` term in O(1) time. The lenghth can be either an `Int` or an `MInt`." (2201-2202), and the MInt production is total (2206), so it has exactly one value at every argument (kk:t296-total-silent-hook), which the prose names as the length n. Here n = 3 < 2^63, and one machine integer of 64 bits has 3 as its unsigned and its signed value, so lengthBytes of these three bytes at MInt{64} is it, whichever value of an MInt the length is read as. kk:t538-bytes-mint-signedness (9) states the same, lengthBytes(b"abc") at MInt{64} being 3p64 under each of its readings; its open point, the band 2^(W-1) <= n < 2^W, is not met here, so the case does not rest on it.
+(4) size. "When using `MInt`, the size is interpreted as an unsigned integer, and the size of the list must match the bounds of this `MInt` type, that is the size can't be larger than `2^64 - 1` for `MInt{64}`" (1031-1036). ListItem(1) ListItem(2) has two items, 2 <= 2^64 - 1, so size of it at MInt{64} is the machine integer of 64 bits whose unsigned value is 2. kk:t456-list-mint-variants-off-range (4) states the same, size(L) at MInt{64} being 2p64 under each of its readings; its open points, an index off the list, an update index whose top bit is 1 and a list longer than the width's bound, are not met here, so the case does not rest on it.
+(5) The final's literals. A literal writes a width N by its suffix pN and an integer v, and is the "Machine integer of bit width and value" (2878-2882, 2890-2891). 5p64, 0p64, 3p64 and 2p64 have 0 <= v < 2^63, so each is the machine integer of 64 bits whose signed and unsigned value is v, under any account of which value "value" means (kk:t497-mint-bitwise (2)). 18446744073709551615p64 has v = 2^64 - 1, the unsigned value of the sixty-four 1 bits and the signed value of no machine integer of 64 bits; so exactly one machine integer of 64 bits has v as a value, and the literal is it: a reading of "value" under which no machine integer has v names none, a silence that offers no other value, as kk:t526-int-to-mint (3) reads the same word of Int2MInt's sentence. kk:t427-mint-literal-width's readings part only at a literal whose integer is the value of no machine integer of its width, signed or unsigned (its subject), which none of these is, so the case does not rest on it. The five literals are the five values of (2)-(4), in c's order.
+(6) The run. The program go is the start's one item. The rule's left side holds it, with no requires, so the rule applies (kk:t01-rule-applies), and the start's one successor is c with the five values (kk:t02-step-successors): each argument has one value, so each application denotes it (kk:t10-fn-innermost). No rule's left side holds c(...), the one rule's being go, so that configuration is final (kk:t06-final-configuration), and the only final configuration: c(5p64, 18446744073709551615p64, 0p64, 3p64, 2p64)."""
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2878-2882 (K 7.1.337)"
+quote = "The syntax of machine integers in K is the same as arbitrary-precision integers (i.e., an optional sign followed by a sequence of digits) except that machine integers always end in a suffix `pN` where `N` is an integer indicating the width in bits of the integer. The `MInt` sort is parametric, and this is reflected in the literals. For example, the sort of `0p8` is `MInt{8}`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2890-2891 (K 7.1.337)"
+quote = '''/*@ Machine integer of bit width and value. */ syntax {Width} MInt{Width} ::= r"[\\+\\-]?[0-9]+[pP][0-9]+" [token, prec(2), hook(MINT.literal)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2917-2920 (K 7.1.337)"
+quote = "You can also convert from an `Int` to an `MInt` using `Int2MInt`. Care must be given to ensure that the sort context where the `Int2MInt` operator appears has the correct bitwidth, as this will influence the width of the resulting `MInt`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2926 (K 7.1.337)"
+quote = "syntax {Width} MInt{Width} ::= Int2MInt(Int) [function, total, hook(MINT.integer), smt-hook(int2bv)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2066-2067 (K 7.1.337)"
+quote = "In the first, the `length` of the resulting `Bytes` in bytes is explicitly specified."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2201-2202 (K 7.1.337)"
+quote = "You can get the length of a `Bytes` term in O(1) time. The lenghth can be either an `Int` or an `MInt`. Currently, only 64-bit and 256-bit `MInt` types are supported."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:2205-2206 (K 7.1.337)"
+quote = "syntax Int ::= lengthBytes(Bytes) [function, total, hook(BYTES.length), smtlib(lengthBytes)] syntax {Width} MInt{Width} ::= lengthBytes(Bytes) [function, total, hook(BYTES.lengthMInt)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1031-1036 (K 7.1.337)"
+quote = "You can get the number of elements of a list in O(1) time. The output size can be either as an `Int` or as an `MInt`. Currently, only 64-bit and 256-bit `MInt` types are supported. When using `MInt`, the size is interpreted as an unsigned integer, and the size of the list must match the bounds of this `MInt` type, that is the size can't be larger than `2^64 - 1` for `MInt{64}` and `2^256 - 1` for `MInt{256}`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1039-1040 (K 7.1.337)"
+quote = "syntax Int ::= size(List)               [function, total, hook(LIST.size), symbol(sizeList), smtlib(smt_seq_len)] syntax {Width} MInt{Width} ::= size(List) [function, hook(LIST.sizeMInt), symbol(sizeMInt)]"
+
+[ruling.kore]
+statement = '''The written sentences. c is declared at five arguments of sort SortMInt{Sort64{}} and go with none, each with constructor{}(), functional{}() and injective{}() (kore.txt:10, 12), and the width sort is declared sort Sort64{} [nat{}("64")] (kore.txt:8). The one rule is one rewrite axiom at SortGeneratedTopCell{}, carrying the counter cell _DotVar0 through, with no priority mark and no requires (kore.txt:243-249): its left side's k cell holds go, and its right side's c of Int2MInt{Sort64{}} at 5, -1 and 18446744073709551616, lengthBytes{Sort64{}} at Int2Bytes(3, 6382179, BE), and sizeMInt{Sort64{}} at ListItem(1) ListItem(2) (kore.txt:248): the library's {Width} symbols, each applied at the sort argument Sort64{}.
+The theory under the conventions of kk:t02-step-successors [ruling.kore]. The axiom has number 50, so by (1) it is not guarded, and by (2) a state steps only by it, where its left side holds the state, to its right side.
+- The hooks' values. Each of the three symbols carries its hook and is declared with the sort parameter Width; at the instance Sort64{} kk:t454-sort-parametric-hook-signature [ruling.kore] (2) passes it where Sort64{} writes a width, and the symbol convention gives it the values K's text states at that width (kk:t405-hook-attribute (A)). The case's K text writes the width as the numeral of MInt{64} at each of c's places ([ruling] (1)), and the written text marks Sort64{}'s width twice, by the name's numeral and by nat{}("64") (kore.txt:8). Both marks give 64, the width the K text writes, so Sort64{} writes 64 under every account of which mark carries the width: which sorts write a width, and which width each writes, is the question kk:t454-sort-parametric-hook-signature [ruling.kore] (4) leaves unruled for a KORE sort, and here every mark the written text gives the sort gives 64. So the right side's five arguments are the machine integers of 64 bits of [ruling] (2)-(4): each has one value, and c, with its written functional axiom, has one value there.
+- The literals. A \dv of SortMInt{Sort64{}} is read as a literal of MInt's token syntax, suffix included (kk:t427-mint-literal-width (3)), and the five of the end below are [ruling] (5)'s, none of them t427's point.
+- At the start, whose k cell holds go: the left side holds it, and its one successor is P, whose k cell holds c(5p64, 18446744073709551615p64, 0p64, 3p64, 2p64) by the first bullet; the closure gives the start no successor outside P. At a state of P the left side does not hold it, go and c sharing no element by their written no-confusion axioms (in kore.txt beside their declarations; kore.txt:236 is SortS{}'s no-junk axiom over the two), so it has no successor and is final (kk:t06-final-configuration).
+- The ruled errata are out of the theory by their form, wherever the text holds one (kk:t35-set-concat-overlap's idem axiom of the library Set, which every kompiled text holds; kk:t100-ctor-unit).
+The start (kk:t439-kompiled-start). t439 states the start as the constructor pattern <generatedTop>(<k>(kseq(inj{SortS{}, SortKItem{}}(go), dotk)), C), under each of its readings and of kk:t440-hookless-token-dv's, with its counter C its one open point (t439 [ruling.kore] (4), (5)): <generatedCounter>(0) under initializer-value, the second argument of initGeneratedTopCell's equation, initGeneratedCounterCell(), whose one equation states it (both equations in every kompiled text, so kore.txt leaves them out); every counter, C quantified, under counter-unstated. initGeneratedTopCell's application at the map from $PGM to the program is a second name for the start only where the key at which initKCell looks $PGM up denotes an element (t439 [ruling.kore] (3), (4)); the start does not rest on it, so t440 does not bear.
+What the end turns on. P holds a sequence kseq{}(inj{SortS{}, SortKItem{}}(c(...)), dotk{}()) the start does not hold. kseq and dotk carry their attributes and no sentence that states their values (kk:t397-functional-attribute-alone [ruling.kore] (1)).
+- Under kk:t397-functional-attribute-alone's functional-axiom each sequence is one element, and so are the start and P: the end is P alone. Under its stated-laws-only, where dotk denotes two elements, P may denote two states while the closure lets the start reach only one of them, so the theory fixes no list of patterns as the end. So t397 bears.
+- kk:t03-applied-rule-blocks does not bear. Its readings part only at a state that a rule's left side holds where that rule's right side has no value (SCHEMA.md 2.3, "Where a point bears"); every reading of kk:t396-ctor-attribute-alone gives each kseq(x, k) and dotk at least one element (its reason (5)), and the right side's five applications have their values by the first bullet, LIST.sizeMInt's, which is declared without total, among them (2 is within the bound, [ruling] (4)), so the right side has a value at the start in every model.
+- kk:t396-ctor-attribute-alone and kk:t104-kseq-attributes do not bear: the states are told apart by the written no-confusion axioms of go and c and the cells', and no reading of t104 adds a sentence to the written theory (t104 [ruling.kore]).
+- kk:t538-bytes-mint-signedness, kk:t456-list-mint-variants-off-range and kk:t427-mint-literal-width do not bear: their open points are not met ([ruling] (3)-(5)), and their readings agree on every value used here.
+- kk:t439-kompiled-start's readings give the final different counters, <generatedCounter>(0) under initializer-value and every counter under counter-unstated (t439 [ruling.kore] (6)), so t439 bears.
+So [ruling.kore].end is open on kk:t397-functional-attribute-alone and kk:t439-kompiled-start, and the case rests on them at the KORE level only. [ruling] holds under each of their readings, and K's text gives the final configuration c(5p64, 18446744073709551615p64, 0p64, 3p64, 2p64). The default-mode end ([ruling.kore.default_end]) is the end under the registry's defaults for the two, functional-axiom and initializer-value: P alone, with kompile's symbol names, the five machine integers written as their literals' \dv of SortMInt{Sort64{}}, and the counter cell <generatedCounter>(\dv{SortInt{}}("0")). That end is execution's default, not the ruling.'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:8"
+quote = '''sort Sort64{} [nat{}("64")]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:10"
+quote = '''symbol Lblc'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'MInt'Unds'MInt'Unds'MInt'Unds'MInt'Unds'MInt{}(SortMInt{Sort64{}}, SortMInt{Sort64{}}, SortMInt{Sort64{}}, SortMInt{Sort64{}}, SortMInt{Sort64{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]'''
+
+[[ruling.kore.basis]]
+source = "kompiled"
+locator = "kore.txt:248"
+quote = '''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblc'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'MInt'Unds'MInt'Unds'MInt'Unds'MInt'Unds'MInt{}(LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{Sort64{}}(\dv{SortInt{}}("5")),LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{Sort64{}}(\dv{SortInt{}}("-1")),LblInt2MInt'LParUndsRParUnds'MINT'Unds'MInt'Unds'Int{Sort64{}}(\dv{SortInt{}}("18446744073709551616")),LbllengthBytes'LParUndsRParUnds'BYTES-HOOKED'Unds'MInt'Unds'Bytes{Sort64{}}(LblInt2Bytes'LParUndsCommUndsCommUndsRParUnds'BYTES-HOOKED'Unds'Bytes'Unds'Int'Unds'Int'Unds'Endianness{}(\dv{SortInt{}}("3"),\dv{SortInt{}}("6382179"),LblbigEndianBytes{}())),LblsizeMInt{Sort64{}}(Lbl'Unds'List'Unds'{}(LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("1"))),LblListItem{}(inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("2"))))))),dotk{}())),Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()))'''
+
+[ruling.kore.end]
+open = ["kk:t397-functional-attribute-alone", "kk:t439-kompiled-start"]
+
+[ruling.kore.default_end]
+finals = ['''Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortS{}, SortKItem{}}(Lblc'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'MInt'Unds'MInt'Unds'MInt'Unds'MInt'Unds'MInt{}(\dv{SortMInt{Sort64{}}}("5p64"),\dv{SortMInt{Sort64{}}}("18446744073709551615p64"),\dv{SortMInt{Sort64{}}}("0p64"),\dv{SortMInt{Sort64{}}}("3p64"),\dv{SortMInt{Sort64{}}}("2p64"))),dotk{}())),Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0")))''']
+readings = { functional-attribute-meaning = "functional-axiom", start-counter = "initializer-value" }
+
+[[note]]
+implementation = "kore.k"
+text = "Read, not run (check.py --no-run): kore.k answers KK-WAVE0-S2-PARAM on this text (native/TICKETS.toml, KK-WAVE0-S2-PARAM: the MINT hooks and LIST's and BYTES's MInt variants at the library's {Width} declarations). The case is settled, so the gap is no interpreter field: its kink document's end against that answer is a coverage gap."
+
+[rules]
+hook = ["MINT.integer", "BYTES.lengthMInt", "LIST.sizeMInt"]
