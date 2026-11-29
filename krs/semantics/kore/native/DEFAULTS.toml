@@ -507,6 +507,16 @@ parameter = "float-exponent-value"
 reading = "kk:t728-float-exponent#exponent"
 labels = ["KORE-NATIVE.t728-float-exponent-exponent", "KORE-NATIVE.t728-exponent-zero-unnamed"]
 
+# FLOATZERO (kore.k, fAtan2): atan2Float(Y, X) is the angle of the point (X, Y), the ordinate first;
+# at (0.0, X), X positive, a zero of binary64 whose sign is unnamed, at (Y, 0.0) pi/2 and the
+# application a residual. Alternative: abscissa-first, t532-abscissa-first-taken, killed by
+# native/controls/c1003-float-atan2-order ({c(true)} against the residual's answer).
+[[default]]
+entry = "kk:t532-float-atan2"
+parameter = "atan2-argument-order"
+reading = "kk:t532-float-atan2#ordinate-first"
+labels = ["KORE-NATIVE.t532-ordinate-first"]
+
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
 # host's, nearest with ties to even, a departure on an implementation's alternative (the entry holds
 # it as a [[note]]). Alternative: the text's rest, t142-rest-taken (the residual), killed by

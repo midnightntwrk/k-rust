@@ -1800,6 +1800,30 @@ misunderstanding = "kk:t728-float-exponent's reading field is taken: exponentFlo
   replace = '''rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hInt(0)'''
 
 [[mutation]]
+id = "t532-abscissa-first-taken"
+misunderstanding = "kk:t532-float-atan2's reading abscissa-first is taken: atan2Float(X, Y) is the angle of the point (X, Y), the first float the abscissa, against the registry's decided default ordinate-first (parameter atan2-argument-order). The edit is at rule t532-ordinate-first (kore.k, FLOATZERO), which then hands fAtan2Pt the second float as the ordinate. native/controls/c1003-float-atan2-order kills it: atan2(0.0, 1.0) is a zero of binary64 under the default, and eq of it with 0.0 true, {c(true)}; taken, the angle pi/2, no value stated, the application a residual (t532-quarter-turn-rest), at which eq answers KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t532-ordinate-first]: fAtan2(fVal(Y), fVal(X)) => fAtan2Pt(Y, X)'''
+  replace = '''rule [t532-ordinate-first]: fAtan2(fVal(Y), fVal(X)) => fAtan2Pt(X, Y)'''
+
+[[mutation]]
+id = "float-zero-any-unread"
+misunderstanding = "A FLOAT result the text states as a zero of its format with the sign unnamed (hZeroAny: kk:t725-float-exp-sin-cos-atan (3), kk:t531-float-log-tan-asin-acos (3), t532's ordinate-first) is not read back by the comparisons, which kk:t144-float-comparisons (1), (2) make the same at both zeros: the unnamed argument then keeps argTicket. The edit is at unnReadAs's zero rule (kore.k, FLOATZERO). native/controls/c1000-float-transcendental-at-zero kills it: c(1.0, 1.0, true x6) against the hook-argument ticket (c1003 too)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule unnReadAs(H, hZeroAny(N, M)) => hFl(fVal(Int2Float(0, N, M))) requires fCmpHook(H)'''
+  replace = '''rule unnReadAs(H, hZeroAny(_, _)) => hNoRead requires fCmpHook(H)'''
+
+[[mutation]]
+id = "t471-round-trip-unread"
+misunderstanding = "kk:t471-float2string-spelling's statement that String2Float of Float2String(F) is F itself, its format kept, is not read: String2Float at Float2String's unnamed string answers ticketFloatPointUnread. The edit is at rule t471-string2float-round-trip (kore.k, FLOATZERO). native/controls/c1006-string-float2string-string2float kills it: {c1(1.5, 1.0f)} against KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t471-string2float-round-trip]: fS2fBack(fVal(F)) => hFloat(F)'''
+  replace = '''rule [t471-string2float-round-trip]: fS2fBack(fVal(_)) => hTicket(ticketFloatPointUnread())'''
+
+[[mutation]]
 id = "float-literal-exponent-unread"
 misunderstanding = "A Float literal's exponent is not read: the value is the mantissa alone, against domains.md:1478-1483 (the mantissa times 10 to the exponent). The edit is at fPointInt's rule for a mantissa with an integer part (kore.k, FLOATSLICE), whose exponent text X is then unread. native/controls/c320-floatslice-values kills it: 1.5E+3 is 1500 in binary64, written 1500.0p53x11; unread, 1.5p53x11"
   [[mutation.edit]]
