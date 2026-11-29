@@ -3344,6 +3344,7 @@ module KORE-NATIVE
        <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), Sg, FL)) </namesNoDatum>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
+    requires notBool pCond in_keys(Sg)   // a run with no conditioned state (section 5b)
   // The verdicts, the requires judged as far as a number bears (judgeReqs, above), once; then the
   // least number they bound (leastBound).
   rule <k> judging(Cx, Rs, Sg, T:KorePattern, Res, Q, Seen, Fs, FL) => judged(Cx, Rs, Sg, T, Res, leastBound(Res), Q, Seen, Fs, FL) ... </k>
@@ -3380,10 +3381,14 @@ module KORE-NATIVE
   rule apartAll(Fa, L:KorePattern, ListItem(V:KorePattern) Ls) => match(Fa, L, V) ==K apart andBool apartAll(Fa, L, Ls)
   rule apartAll(_, _, _) => false [owise]
 
-  rule <k> judged(_, _, _, _, Res, Lo, _, _, _, _) => ended(stopEnd(whyAnswer(relevantWhy(Res, Lo)))) ... </k>
+  // An undecided verdict where its number bears: the run ends with its answer, unless it is the one
+  // such verdict and a match section 5b splits on (splitAt, undecidedAt): then the end is
+  // conditioned (CONDNF).
+  rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, Lo, Q, Seen, Fs, FL)
+        => undecidedAt(splitOnly(openVerdicts(Res, Lo), splitAt(Cx, Sg, Rs, T, Lo)), whyAnswer(relevantWhy(Res, Lo)), Cx, Rs, Sg, T, Q, Seen, Fs, FL) ... </k>
     requires relevantWhy(Res, Lo) =/=K noWhy andBool reqStopsAt(Res,Lo) ==K vals(.List)
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, noLeast, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>
-    requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List)
+    requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool notBool pCond in_keys(Sg)
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, least(I), Q, Seen, Fs, FL)
         => stepAt(Cx, Rs, Sg, T, Res, I, stepEv(Cx, Sg, Res, I), Q, Seen, Fs, FL) ... </k>
     requires relevantWhy(Res, least(I)) ==K noWhy andBool reqStopsAt(Res,least(I)) ==K vals(.List)
@@ -3431,7 +3436,7 @@ module KORE-NATIVE
   rule <k> stepped(Cx, _, Sg, T:KorePattern, Us, _, _, _, _) => ended(stopEnd(whyAnswer(steppedWhy(cxFa(Cx), Sg, T, Us)))) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, T, Us) =/=K noWhy
   rule <k> stepped(Cx, Rs, Sg, T:KorePattern, Us, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q unseen(Us, Seen), Seen |Set listSet(Us), Fs, FL) ... </k>
-    requires steppedWhy(cxFa(Cx), Sg, T, Us) ==K noWhy
+    requires steppedWhy(cxFa(Cx), Sg, T, Us) ==K noWhy andBool notBool pCond in_keys(Sg)
   // A step from T to the successors Us passes where T and each successor is read so (stepValuesWhy,
   // below) and every successor keeps each residual of unknown definedness T holds (residsKeptWhy).
   // Where such a residual R denotes nothing, T, an application holding it, denotes nothing too
@@ -3510,6 +3515,203 @@ module KORE-NATIVE
   rule residStepBy(false, resDefined(_)) => noWhy
   rule residStepBy(false, resUnknown) => why(silentAnswer())
   rule residStepBy(_, _) => why(unsupported(ticketUnbuilt())) [owise]
+
+  // ---------------------------------------------------------------- 5b. conditioned ends (CONDNF)
+  //
+  // Where the step's one undecided verdict at a term T is a ground left side L against T whose two
+  // heads differ, and the verdict rests on which element T is (an unnamed value or a residual
+  // inspected, silentAnswer: kk:t13-fn-no-equation's rest, kk:t14-total-no-equation's unnamed
+  // value) or on the apart fact of the two heads no sentence states (kk:t423-unstated-fact-
+  // conditional-end), the theory leaves undecided whether T is in L. T is a state, at most one
+  // element (the step's one-value facts; a residual of unknown definedness none or one), and L is
+  // ground, so in each model either every element of T is in L or none is: T meets L exactly where
+  // \ceil(\and(L, T)) holds, and lies outside it exactly where it does not. So the run goes on
+  // from T twice (rule [t423-condnf-split]), and the finals are the union of the two runs' finals:
+  //   - L not taken: T cut by L, the state's own condition (../SCHEMA.md 2.3, CONDNF, W1:
+  //     \and{S}(T, \not{S}(L))); the rule is apart from T there. Where T is then final, that is the
+  //     final (rule [t423-condnf-final]). Where T steps by another rule, the cut would have to stand
+  //     beside a successor as a predicate, which W1 to W3 do not write: the verdict's ticket stays
+  //     ([t13-condnf-cut-steps]);
+  //   - L taken: the predicate \ceil{S, S}(\and{S}(L, T)) (W2), carried to every state reached from
+  //     T ([t13-condnf-successors]); under it L matches T, at the empty valuation, since T has at
+  //     most one element and meets L ([t14-condnf-decided]). A state is its term with its
+  //     conditions, and is seen once as such, so a successor that is the same term under the same
+  //     predicate (c13: f(c) steps to f(c) again where f(c) is d's) is a state seen.
+  // The condition is the meaning of the inspection; kore.k computes no fact of the text for it. The
+  // finals are written in CONDNF's normal form (condFinal): the state, then its conditions, the
+  // operands of each \and in SCHEMA 2.3's order (patOrder, section 13), one operand alone written
+  // as itself (A6); the residual's definedness is not written (absorption).
+  // Kept as the verdict's ticket: another undecided verdict where the number bears beside it
+  // (openVerdicts), a left side with variables or a requires, one whose head is T's, a verdict
+  // that rests on another fact (a one-way or a one-value fact, an overload family), and a cut T
+  // that steps. The current state's conditions ride in the readings as pCond, which only this
+  // section reads; a run where no split was made never holds it.
+  syntax Param ::= "pCond" [symbol(pCond)]
+  syntax CondSet ::= conds(KoreSort, List, List, Answer) [symbol(conds)]   // the end's sort, the predicates (sorted), the left sides T is cut by, the ticket a cut T that steps answers
+                   | "noConds"                          [symbol(noConds)]
+  syntax CState ::= cst(KorePattern, CondSet) [symbol(cst)]   // a state of the search under conditions
+  syntax Split ::= "noSplit"                         [symbol(noSplit)]
+                 | split(KorePattern, KoreSort, Answer) [symbol(split)]   // the left side, the end's sort, the verdict's answer
+  syntax CondSort ::= condSortOf(KoreSort) [symbol(condSortOf)]
+                    | "noCondSort"          [symbol(noCondSort)]
+  syntax KItem ::= undecidedAt(Split, Answer, Ctx, List, Map, KorePattern, List, Set, Set, List) [symbol(undecidedAt)]
+
+  syntax CondSet ::= condsOf(Map) [function, total, symbol(condsOf)]
+  rule condsOf(Sg) => {Sg [ pCond ] orDefault noConds}:>CondSet
+
+  // A state under conditions: its conditions are the readings' pCond while it is judged. A term the
+  // search holds bare while a run holds conditions (a fork's term explored again, stepAt) is the
+  // current state's.
+  rule <k> explore(Cx, Rs, Sg, ListItem(cst(T:KorePattern, C:CondSet)) Q, Seen, Fs, FL)
+        => judging(Cx, Rs, Sg [ pCond <- C ], T, judgeReqs(Cx, Sg [ pCond <- C ], condResults(Cx, Sg [ pCond <- C ], Rs, T)), Q, Seen, Fs, FL) ... </k>
+  rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, ListItem(cst(T, condsOf(Sg))) Q, Seen, Fs, FL) ... </k>
+    requires pCond in_keys(Sg)
+
+  // The verdicts at a state under conditions: a ground left side with no requires that the state's
+  // predicates say it meets is matched ([t14-condnf-decided]), one it is cut by is apart; every
+  // other verdict is the search's (residResults).
+  syntax List ::= condResults(Ctx, Map, List, KorePattern) [function, total, symbol(condResults)]
+                | condRes(CondSet, Ctx, Map, Int, KorePattern, KorePattern, KorePattern) [function, total, symbol(condRes)]
+  rule condResults(_, _, .List, _) => .List
+  rule condResults(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern) => condRes(condsOf(Sg), Cx, Sg, I, L, R, T) condResults(Cx, Sg, Rs, T)
+  rule condResults(Cx, Sg, ListItem(_) Rs, T:KorePattern) => condResults(Cx, Sg, Rs, T) [owise]
+  rule [t14-condnf-decided]: condRes(conds(S:KoreSort, Ps, _, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, matched(.Map), R))
+    requires condTaken(L) andBool listHas(Ps, condMeet(S, lhsTerm(L), T))
+  rule condRes(conds(S:KoreSort, Ps, Ns, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, apart, R))
+    requires condTaken(L) andBool notBool listHas(Ps, condMeet(S, lhsTerm(L), T)) andBool listHas(Ns, lhsTerm(L))
+  rule condRes(_, Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern) => residResults(Cx, Sg, ListItem(rl(I, L, R)), T) [owise]
+  // A left side split on: no requires, no variable.
+  syntax Bool ::= condTaken(KorePattern) [function, total, symbol(condTaken)]
+                | listHas(List, KItem)   [function, total, symbol(listHas)]
+  rule condTaken(L:KorePattern) => lhsReq(L) ==K noReq andBool freeVars(L, .Set) ==K .Set
+  rule listHas(.List, _) => false
+  rule listHas(ListItem(X) L, Y) => X ==K Y orBool listHas(L, Y)
+  rule listHas(_, _) => false [owise]
+
+  // The one undecided verdict where the number bears, and the left side split on.
+  syntax Int ::= openVerdicts(List, Least) [function, total, symbol(openVerdicts)]
+  rule openVerdicts(.List, _) => 0
+  rule openVerdicts(ListItem(res(I, undecided(_), _)) Rs, Lo) => 1 +Int openVerdicts(Rs, Lo) requires relevantAt(I, Lo)
+  rule openVerdicts(ListItem(_) Rs, Lo) => openVerdicts(Rs, Lo) [owise]
+  syntax Split ::= splitOnly(Int, Split)                              [function, total, symbol(splitOnly)]
+                 | splitAt(Ctx, Map, List, KorePattern, Least)        [function, total, symbol(splitAt)]
+                 | splitOne(Split, Split)                             [function, total, symbol(splitOne)]
+                 | splitWhere(Ctx, Map, KorePattern, KorePattern)     [function, total, symbol(splitWhere)]
+                 | splitTest(Facts, Map, KorePattern, KorePattern, CondSort) [function, total, symbol(splitTest)]
+                 | splitVerdict(KorePattern, KoreSort, Match)         [function, total, symbol(splitVerdict)]
+  rule splitOnly(1, P) => P
+  rule splitOnly(_, _) => noSplit [owise]
+  rule splitAt(_, _, .List, _, _) => noSplit
+  rule splitAt(Cx, Sg, ListItem(rl(I, L:KorePattern, _)) Rs, T:KorePattern, Lo) => splitOne(splitWhere(Cx, Sg, L, T), splitAt(Cx, Sg, Rs, T, Lo))
+    requires relevantAt(I, Lo)
+  rule splitAt(Cx, Sg, ListItem(_) Rs, T:KorePattern, Lo) => splitAt(Cx, Sg, Rs, T, Lo) [owise]
+  rule splitOne(split(L:KorePattern, S:KoreSort, A:Answer), _) => split(L, S, A)
+  rule splitOne(noSplit, P) => P
+  rule splitWhere(Cx, Sg, L:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
+    requires condTaken(L)
+  rule splitWhere(_, _, _, _) => noSplit [owise]
+  // Two heads that differ, no overload axiom between them (section 3b), not decided by the state's
+  // conditions, and T no residual the readings mark defined (residMatch reads that one): the match is
+  // the heads' (section 4, headsAt), which rests on the apart fact alone, or on an unnamed value.
+  rule splitTest(Fa, Sg, `kore'App`(G:KoreSymbolId, .KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
+    => splitVerdict(`kore'App`(G, .KoreSorts, Gp), S, match(Fa, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts)))
+    requires F =/=K G andBool notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
+     andBool notBool condKnown(condsOf(Sg), S, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts))
+     andBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
+  rule splitTest(_, _, _, _, _) => noSplit [owise]
+  rule [t423-condnf-verdict]: splitVerdict(L:KorePattern, S:KoreSort, undecided(A:Answer)) => split(L, S, A)
+    requires A ==K silentAnswer() orBool A ==K unsupported(ticketUnstated())
+  rule splitVerdict(_, _, _) => noSplit [owise]
+  syntax Bool ::= condKnown(CondSet, KoreSort, KorePattern, KorePattern) [function, total, symbol(condKnown)]
+  rule condKnown(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern) => listHas(Ps, condMeet(S, L, T)) orBool listHas(Ns, L)
+  rule condKnown(_, _, _, _) => false [owise]
+  // The end's sort: a state's, the result sort of its head's declaration (every state is of the
+  // start's sort, section 5).
+  syntax CondSort ::= stateSort(Map, KorePattern) [function, total, symbol(stateSort)]
+                    | condDeclSort(SymDecl)       [function, total, symbol(condDeclSort)]
+  rule stateSort(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns)) => condDeclSort({Sy [ F ]}:>SymDecl)
+    requires F in_keys(Sy)
+  rule stateSort(_, _) => noCondSort [owise]
+  rule condDeclSort(sym(.KoreSortVars, _, R:KoreSort, _)) => condSortOf(R)
+  rule condDeclSort(_) => noCondSort [owise]
+
+  // The split, or the verdict's ticket. Terms the search holds bare when the first split is made
+  // were reached under no condition (condQueue).
+  rule [t423-condnf-ticket]: <k> undecidedAt(noSplit, A:Answer, _, _, _, _, _, _, _, _) => ended(stopEnd(A)) ... </k>
+  rule [t423-condnf-split]: <k> undecidedAt(split(L:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),
+                   Seen SetItem(condCut(condsOf(Sg), S, L, T, A)) SetItem(condTake(condsOf(Sg), S, L, T, A)), Fs, FL) ... </k>
+  syntax CState ::= condCut(CondSet, KoreSort, KorePattern, KorePattern, Answer)  [function, total, symbol(condCut)]
+                  | condTake(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condTake)]
+  rule condCut(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, Ps, Ns ListItem(L), A))
+  rule condCut(_, S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, .List, ListItem(L), A)) [owise]
+  rule condTake(conds(_, Ps, Ns, B:Answer), S:KoreSort, L:KorePattern, T:KorePattern, _) => cst(T, conds(S, condAdd(condMeet(S, L, T), Ps), Ns, B))
+  rule condTake(_, S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(condMeet(S, L, T)), .List, A)) [owise]
+  syntax List ::= condQueue(KoreSort, Answer, List) [function, total, symbol(condQueue)]
+  rule condQueue(_, _, .List) => .List
+  rule condQueue(S:KoreSort, A:Answer, ListItem(U:KorePattern) Q) => ListItem(cst(U, conds(S, .List, .List, A))) condQueue(S, A, Q)
+  rule condQueue(S:KoreSort, A:Answer, ListItem(X) Q) => ListItem(X) condQueue(S, A, Q) [owise]
+
+  // W2's predicate, the start meets L: \ceil{S, S}(\and{S}(L, T)), the \and's operands in order.
+  syntax KorePattern ::= condMeet(KoreSort, KorePattern, KorePattern) [function, total, symbol(condMeet)]
+                       | condAnd(KoreSort, List)                       [function, total, symbol(condAnd)]
+                       | condAndOf(KoreSort, Ops, List)                [function, total, symbol(condAndOf)]
+                       | condFinal(Map, Map, CondSet, KorePattern)     [function, total, symbol(condFinal)]
+                       | canonState(Canon, KorePattern)                [function, total, symbol(canonState)]
+  syntax KorePatterns ::= condPats(List) [function, total, symbol(condPats)]
+  syntax List ::= condAdd(KorePattern, List)       [function, total, symbol(condAdd)]
+                | condAddBy(Ops, KorePattern, List) [function, total, symbol(condAddBy)]
+                | condNots(KoreSort, List)          [function, total, symbol(condNots)]
+                | condSuccs(CondSet, List)          [function, total, symbol(condSuccs)]
+  rule condMeet(S:KoreSort, L:KorePattern, T:KorePattern) => \ceil { S , S } ( condAnd(S, ListItem(L) ListItem(T)) )
+  // A4, A5 and A6: the operands sorted by SCHEMA 2.3's order (a stable insertion sort, section 13),
+  // none repeated by construction, one alone written as itself. An order the sort does not tell (an
+  // operand patOrder does not rank) keeps the written order.
+  rule condAnd(S:KoreSort, Os) => condAndOf(S, opsSort(Os), Os)
+  rule condAndOf(_, opsOk(ListItem(P:KorePattern)), _) => P
+  rule condAndOf(S:KoreSort, opsOk(Os), _) => \and { S } ( condPats(Os) ) [owise]
+  rule condAndOf(S:KoreSort, opsStop(_), Os) => \and { S } ( condPats(Os) )
+  rule condPats(.List) => .KorePatterns
+  rule condPats(ListItem(P:KorePattern) Os) => `kore'Patterns`(P, condPats(Os))
+  rule condPats(ListItem(_) Os) => condPats(Os) [owise]
+  // A predicate added once, in order (so that one state under one set of predicates is one item).
+  rule condAdd(P:KorePattern, Ps) => Ps requires listHas(Ps, P)
+  rule condAdd(P:KorePattern, Ps) => condAddBy(opsInsert(P, Ps), P, Ps) requires notBool listHas(Ps, P)
+  rule condAddBy(opsOk(Os), _, _) => Os
+  rule condAddBy(_, P:KorePattern, Ps) => Ps ListItem(P) [owise]
+  rule condNots(_, .List) => .List
+  rule condNots(S:KoreSort, ListItem(L:KorePattern) Ns) => ListItem(\not { S } ( L )) condNots(S, Ns)
+  rule condNots(S:KoreSort, ListItem(_) Ns) => condNots(S, Ns) [owise]
+
+  // The final of a state under conditions ([t423-condnf-final]): the state in the canonical form
+  // (section 13), cut by each left side it is cut by (W1), under its predicates (W2).
+  rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) Ps)
+  rule condFinal(_, _, _, T:KorePattern) => T [owise]
+  rule canonState(canonOk(P:KorePattern), _) => P
+  rule canonState(_, T:KorePattern) => T [owise]
+  rule [t423-condnf-final]: <k> judged(Cx, Rs, Sg, St:KorePattern, Res, noLeast, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(condFinal(Sy, At, condsOf(Sg), St)), FL ListItem(condFinal(Sy, At, condsOf(Sg), St))) ... </k>
+       <symbols> Sy </symbols> <attrs> At </attrs>
+    requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool pCond in_keys(Sg)
+
+  // The successors of a state under conditions carry its predicates, not its cuts
+  // ([t13-condnf-successors]); a cut state that steps answers the cut verdict's ticket
+  // ([t13-condnf-cut-steps]).
+  rule condSuccs(_, .List) => .List
+  rule condSuccs(conds(S:KoreSort, Ps, _, A:Answer), ListItem(U:KorePattern) Us) => ListItem(cst(U, conds(S, Ps, .List, A))) condSuccs(conds(S, Ps, .List, A), Us)
+  rule condSuccs(C, ListItem(X) Us) => ListItem(X) condSuccs(C, Us) [owise]
+  syntax List ::= condCuts(CondSet)    [function, total, symbol(condCuts)]
+  syntax Answer ::= condTicket(CondSet) [function, total, symbol(condTicket)]
+  rule condCuts(conds(_, _, Ns, _)) => Ns
+  rule condCuts(_) => .List [owise]
+  rule condTicket(conds(_, _, _, A:Answer)) => A
+  rule condTicket(_) => unsupported(ticketUnbuilt()) [owise]
+  rule [t13-condnf-successors]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condsOf(Sg), Us), Seen), Seen |Set listSet(condSuccs(condsOf(Sg), Us)), Fs, FL) ... </k>
+    requires steppedWhy(cxFa(Cx), Sg, St, Us) ==K noWhy andBool pCond in_keys(Sg) andBool condCuts(condsOf(Sg)) ==K .List
+  rule [t13-condnf-cut-steps]: <k> stepped(Cx, _, Sg, St:KorePattern, Us, _, _, _, _) => ended(stopEnd(condTicket(condsOf(Sg)))) ... </k>
+    requires steppedWhy(cxFa(Cx), Sg, St, Us) ==K noWhy andBool pCond in_keys(Sg) andBool condCuts(condsOf(Sg)) =/=K .List
 
   // A fork (section 8): the state runs to its end under the parameter's reading, and endsOf gives
   // the end. Every fork is of one reading, a mark (evNeeds is made by residual's pResid and by
@@ -5278,8 +5480,8 @@ module KORE-NATIVE
   rule ticketDvMatch()   => "KK-WAVE0-S2-DV-MATCH"
   rule ticketUnbuilt()   => "KK-WAVE0-S2-UNBUILT"
   // SUBSTSLICE (section 16): a SUBSTITUTION hook's argument holding a value the substitution walk does
-  // not read (an unnamed or residual application, a collection term, a binder of other than two
-  // arguments, kk:t796-binder-middle-nonterminals), or a KVar it cannot decide.
+  // not read (an unnamed or residual application, a collection term, a binder of fewer than two
+  // arguments or with no KVar \dv first), or a KVar it cannot decide.
   syntax String ::= ticketSubstUnread() [function, total, symbol(ticketSubstUnread)]
   rule ticketSubstUnread() => "KK-WAVE0-S2-SUBST-UNREAD"
 
@@ -6689,6 +6891,16 @@ module KORE-NATIVE
   // [t475-json2string-unnamed] and [t795-json2string-converted]). syntax, t795's text-reading mutant
   // t795-syntax-taken, gives no value at t795's class (hNoValue). rest (a residual, hRest) is no
   // mutant: where nothing inspects the application its end is converted's (measured at c1531).
+  // A text whose only addition to the JSON sort is a subsort production from a sort with a constructor
+  // of its own, syntax JSON ::= Foo with syntax Foo ::= foo(), is kk:t803-json-sort-subsort-only's
+  // point: a subsort production is no constructor production of result sort JSON (t803 (2)), and the
+  // registry decides own-sort-productions (parameter json-subsort-extension): the text is unextended
+  // and t475 and t795 hold in it as at every unextended text (jsonSubOwn; rule
+  // [t803-json-subsort-own-sort-productions]). inherited-constructors, the mutation
+  // t803-inherited-constructors-taken, sets json.md:35-37 aside for the whole text, so no sentence
+  // states JSON2String's value at any term of it, kk:t13-fn-no-equation's point, decided rest: the
+  // residual (jRest, hRest). An injected foo() itself is no term of JSON-SYNTAX's constructors over
+  // literals, and keeps the ticket below.
   // Not ruled, so the ticket KK-WAVE0-S2-JSON-ARG (jOut): a text whose JSON sort has constructors of its
   // own (t475 (7), json.md:35-36's assumption set aside: jsonExtended); { 1 }, an object holding a value
   // that is no entry, and [ "k" : true ], an entry where a value stands (t795 (6), neither entry reads
@@ -6713,13 +6925,16 @@ module KORE-NATIVE
   // (subBelow); a key one of a String \dv below SortJSONKey{}.
   //   The unextended sort (jsonExtended): no symbol of result SortJSON{}, SortJSONs{} or SortJSONKey{}
   // that ctorExcluded does not exclude (a constructor) other than JSON-SYNTAX's six, and no sort below
-  // SortJSON{} other than the four domains' sorts, none below SortJSONKey{} but a String sort, none
-  // below SortJSONs{} (the closed relation's subBelow items).
+  // SortJSON{} other than the four domains' sorts and t803's sorts (a sort with a constructor of its
+  // own, ctorSelected at that result sort, not above SortJSON{}: jsonOwnSort), none below
+  // SortJSONKey{} but a String sort, none below SortJSONs{} (the closed relation's subBelow items).
+  // t803 (6) rules no other subsort: from a sort with no constructor, into JSONKey or JSONs, or with
+  // syntax Foo ::= JSON beside it; each keeps the ticket.
   //   The argument must be one element (valuesIn), else valuesIn's answer stops the run; an argument
   // with no value leaves none (hookApp at argNone); a sentence of the text that applies the symbol is
   // eqTicket's (hookBy). The value is stated whether or not a one-value fact is written (t475 (2), the
   // prose). Controls: c1530-jsonk-t475-json2string-unnamed, c1531-jsonk-t795-converted,
-  // c1532-jsonk-object-value-ticket.
+  // c1532-jsonk-object-value-ticket, c1800-kdt803-json-subsort-null.
   syntax Bool ::= jsonHook(String)                [function, total, symbol(jsonHook)]
                 | jsonSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonSym)]
                 | jsonDecl(Map, SymDecl)          [function, total, symbol(jsonDecl)]
@@ -6788,10 +7003,11 @@ module KORE-NATIVE
                 | jsonExtSyms(Map, Map, List)        [function, total, symbol(jsonExtSyms)]
                 | jsonExtSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonExtSym)]
                 | jsonAtSort(SymDecl)                [function, total, symbol(jsonAtSort)]
-                | jsonExtSubs(Map, Set, List)        [function, total, symbol(jsonExtSubs)]   // the attributes, the facts, the declared names
-                | jsonSubBad(Map, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
-                | jsonSubAt(Map, Set, KoreSort)      [function, total, symbol(jsonSubAt)]
-  rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(At, Fu, keys_list(At))
+                | jsonExtSubs(Map, Map, Set, List)   [function, total, symbol(jsonExtSubs)]   // the symbols, the attributes, the facts, the declared names
+                | jsonSubBad(Map, Map, Set, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
+                | jsonSubAt(Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAt)]
+                | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
+  rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(Sy, At, Fu, keys_list(At))
   rule jsonExtSyms(_, _, .List) => false
   rule jsonExtSyms(Sy, At, ListItem(F:KoreSymbolId) L) => jsonExtSym(Sy, At, F) orBool jsonExtSyms(Sy, At, L)
   rule jsonExtSyms(Sy, At, ListItem(_) L) => jsonExtSyms(Sy, At, L) [owise]
@@ -6803,20 +7019,49 @@ module KORE-NATIVE
   rule jsonAtSort(_) => false [owise]
   // Each declared name N (a sort's, among the attribute map's keys) as the sort N{}: below one of the
   // three sorts in the closed relation (subBelow) where it is no sort that sort admits below it.
-  rule jsonExtSubs(_, _, .List) => false
-  rule jsonExtSubs(At, Fu, ListItem(N:KoreId) L) => jsonSubAt(At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(At, Fu, L)
-  rule jsonExtSubs(At, Fu, ListItem(_) L) => jsonExtSubs(At, Fu, L) [owise]
-  rule jsonSubAt(At, Fu, A:KoreSort)
-    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(At, A, jsonSort(jsJ)))
-       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(At, A, jsonSort(jsJk)))
+  rule jsonExtSubs(_, _, _, .List) => false
+  rule jsonExtSubs(Sy, At, Fu, ListItem(N:KoreId) L) => jsonSubAt(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(Sy, At, Fu, L)
+  rule jsonExtSubs(Sy, At, Fu, ListItem(_) L) => jsonExtSubs(Sy, At, Fu, L) [owise]
+  rule jsonSubAt(Sy, At, Fu, A:KoreSort)
+    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJ)))
+       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJk)))
        orBool subBelow(A, jsonSort(jsJs)) in Fu
-  rule jsonSubBad(At, A:KoreSort, B:KoreSort)
+  rule jsonSubBad(Sy, At, Fu, A:KoreSort, B:KoreSort)
     => #if B ==K jsonSort(jsJ)
-       #then notBool (domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool"))
+       #then notBool (jsonDomain(At, A) orBool jsonOwnSort(Sy, At, Fu, A))
        #else #if B ==K jsonSort(jsJk) #then notBool domainSort(At, A, "STRING.String") #else B ==K jsonSort(jsJs) #fi #fi
+  rule jsonDomain(At, A:KoreSort)
+    => domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool")
+  // t803's sorts (kk:t803-json-sort-subsort-only (1), (2)): a sort A below SortJSON{} with a
+  // constructor of its own, a symbol ctorSelected reads as a constructor at result sort A, and A not
+  // above SortJSON{} (syntax Foo ::= JSON, t803 (6), is not ruled). jsonSubOwn: the text holds one,
+  // no domain's sort.
+  syntax Bool ::= jsonOwnSort(Map, Map, Set, KoreSort)   [function, total, symbol(jsonOwnSort)]    // the symbols, the attributes, the facts, the sort
+                | jsonOwnCtors(Map, Map, KoreSort, List) [function, total, symbol(jsonOwnCtors)]
+                | jsonResIs(SymDecl, KoreSort)           [function, total, symbol(jsonResIs)]
+                | jsonSubOwn(Facts)                      [function, total, symbol(jsonSubOwn)]
+                | jsonOwnSubs(Map, Map, Set, List)       [function, total, symbol(jsonOwnSubs)]
+  rule jsonOwnSort(Sy, At, Fu, A:KoreSort)
+    => notBool subBelow(jsonSort(jsJ), A) in Fu andBool jsonOwnCtors(Sy, At, A, keys_list(Sy))
+  rule jsonOwnCtors(_, _, _, .List) => false
+  rule jsonOwnCtors(Sy, At, A:KoreSort, ListItem(F:KoreSymbolId) L)
+    => (ctorSelected(Sy, At, F) andBool jsonResIs({Sy:Map [ F ]}:>SymDecl, A)) orBool jsonOwnCtors(Sy, At, A, L)
+    requires F in_keys(Sy)
+  rule jsonOwnCtors(Sy, At, A:KoreSort, ListItem(_) L) => jsonOwnCtors(Sy, At, A, L) [owise]
+  rule jsonResIs(sym(_, _, R:KoreSort, _), A:KoreSort) => R ==K A
+  rule jsonResIs(_, _) => false [owise]
+  rule jsonSubOwn(facts(Fu, _, _, At, Sy)) => jsonOwnSubs(Sy, At, Fu, keys_list(At))
+  rule jsonOwnSubs(_, _, _, .List) => false
+  rule jsonOwnSubs(Sy, At, Fu, ListItem(N:KoreId) L)
+    => (subBelow(`kore'Sort'App`(N, .KoreSorts), jsonSort(jsJ)) in Fu andBool notBool jsonDomain(At, `kore'Sort'App`(N, .KoreSorts))
+        andBool jsonOwnSort(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)))
+       orBool jsonOwnSubs(Sy, At, Fu, L)
+  rule jsonOwnSubs(Sy, At, Fu, ListItem(_) L) => jsonOwnSubs(Sy, At, Fu, L) [owise]
   // The argument's class: jIn, a term JSON's syntax has a string for (t475); jNon, t795's class; jOut,
-  // not ruled. jsonJoin is commutative: jOut over jNon over jIn.
-  syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)]
+  // not ruled. jsonJoin is commutative: jOut over jNon over jIn. jRest, the argument of a text where no
+  // sentence states JSON2String's value (t803's inherited-constructors): no rule of kore.k as written
+  // produces it, and jsonJoin never meets it (jsonSubRead reads the joined class).
+  syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)] | "jRest" [symbol(jRest)]
   syntax JCls ::= jsonJoin(JCls, JCls)                         [function, total, symbol(jsonJoin)]
                 | jsonTop(Facts, KorePattern)                  [function, total, symbol(jsonTop)]      // the argument: a value, or an entry alone
                 | jsonVal(Facts, KorePattern)                  [function, total, symbol(jsonVal)]      // a place a value stands
@@ -6874,7 +7119,12 @@ module KORE-NATIVE
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
                  | jsonArgs(Facts, KorePatterns)   [function, total, symbol(jsonArgs)]
                  | jsonArgsBy(Why, Bool, JCls)     [function, total, symbol(jsonArgsBy)]   // its one value, the text extended, its class
-  rule jsonArgs(Fa, `kore'Patterns`(V:KorePattern, .KorePatterns)) => jsonArgsBy(valuesIn(Fa, V), jsonExtended(Fa), jsonTop(Fa, V))
+  rule jsonArgs(Fa, `kore'Patterns`(V:KorePattern, .KorePatterns)) => jsonArgsBy(valuesIn(Fa, V), jsonExtended(Fa), jsonSubRead(jsonSubOwn(Fa), jsonTop(Fa, V)))
+  // In t803's text (jsonSubOwn), the argument's class as at an unextended text: own-sort-productions,
+  // the registry's decided default (json-subsort-extension; kk:t803-json-sort-subsort-only (5)).
+  syntax JCls ::= jsonSubRead(Bool, JCls) [function, total, symbol(jsonSubRead)]
+  rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, C:JCls) => C
+  rule jsonSubRead(false, C:JCls) => C
   rule jsonArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
   rule jsonArgsBy(why(A:Answer), _, _) => hargsStop(A)
   rule jsonArgsBy(noWhy, true, _) => hargsStop(unsupported(ticketJsonArg()))
@@ -6886,6 +7136,7 @@ module KORE-NATIVE
   rule [t475-json2string-unnamed]: jsonValue(jIn) => hUnnamed
   rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed
   rule jsonValue(jOut) => hNone   // jsonArgsBy gives hargsJson at no jOut
+  rule jsonValue(jRest) => hRest   // kk:t13-fn-no-equation's point, decided rest: the residual
   syntax String ::= ticketJsonArg() [function, total, symbol(ticketJsonArg)]   // JSON.json2string at an argument no entry rules
   rule ticketJsonArg() => "KK-WAVE0-S2-JSON-ARG"
 
@@ -10433,6 +10684,12 @@ module KORE-NATIVE
                | ordTextBy(Bool, DecLit, DecLit)          [function, total, symbol(ordTextBy)]   // one token, the two texts decoded
   rule patRank(`kore'App`(_:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => ranked(3)
   rule patRank(\dv { _:KoreSort } ( _:KoreString )) => ranked(21)
+  // The connectives a conditioned final writes (section 5b, CONDNF's A4), ranked as SCHEMA 2.3
+  // lists them; their fields: the sort or sorts, then the children (patFields).
+  rule patRank(\and { _:KoreSort } ( _:KorePatterns )) => ranked(6)
+  rule patRank(\not { _:KoreSort } ( _:KorePattern )) => ranked(8)
+  rule patRank(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => ranked(17)
+  rule patRank(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => ranked(19)
   rule patRank(_) => unranked [owise]
   rule patOrder(P:KorePattern, Q:KorePattern) => ordThen(ordRank(patRank(P), patRank(Q)), patFields(P, Q))
   rule ordRank(ranked(I), ranked(J)) => ordInt(I, J)
@@ -10441,6 +10698,14 @@ module KORE-NATIVE
     => ordThen(ordStr(symString(F), symString(G)), ordThen(ordSorts(Ss, Ts), ordKids(Ps, Qs)))
   rule patFields(\dv { S:KoreSort } ( L:KoreString ), \dv { T:KoreSort } ( M:KoreString ))
     => ordThen(ordSort(S, T), ordText(L, M))
+  rule patFields(\and { S:KoreSort } ( Ps:KorePatterns ), \and { T:KoreSort } ( Qs:KorePatterns ))
+    => ordThen(ordSort(S, T), ordKids(Ps, Qs))
+  rule patFields(\not { S:KoreSort } ( P:KorePattern ), \not { T:KoreSort } ( Q:KorePattern ))
+    => ordThen(ordSort(S, T), patOrder(P, Q))
+  rule patFields(\ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern ), \ceil { T1:KoreSort , T2:KoreSort } ( Q:KorePattern ))
+    => ordThen(ordSort(S1, T1), ordThen(ordSort(S2, T2), patOrder(P, Q)))
+  rule patFields(\equals { S1:KoreSort , S2:KoreSort } ( P1:KorePattern , P2:KorePattern ), \equals { T1:KoreSort , T2:KoreSort } ( Q1:KorePattern , Q2:KorePattern ))
+    => ordThen(ordSort(S1, T1), ordThen(ordSort(S2, T2), ordKids(`kore'Patterns`(P1, `kore'Patterns`(P2, .KorePatterns)), `kore'Patterns`(Q1, `kore'Patterns`(Q2, .KorePatterns)))))
   rule patFields(_, _) => ordStop(ticketUnbuilt()) [owise]
   rule ordThen(ordEq, O:Ord) => O
   rule ordThen(O:Ord, _) => O [owise]
@@ -12712,9 +12977,12 @@ module KORE-NATIVE
   //     An occurrence of a KVar is a \dv of a KVar sort, at its own sort or injected,
   //     inj{K, S}(\dv{K}(L)) at S. A constructor application (ctorSym) is walked argument by
   //     argument, and an injection of any other value inside. A constructor declared with binder{}()
-  //     of two arguments binds the KVar of its first (substitution.md:65-68, as t476 (2) reads binder):
-  //     in its second that KVar's occurrences are bound and stay (rule t476-bound-stays), and the
-  //     binding occurrence itself is never walked. A \dv of any other sort holds no KVar.
+  //     of two or more arguments binds the KVar of its first (substitution.md:65-68, as t476 (2) reads
+  //     binder): in its last, the bound term, that KVar's occurrences are bound and stay (rule
+  //     t476-bound-stays); an argument between the first and the last is outside the bound term, so
+  //     there they are free and replaced and no value put in is captured by that binder (t796 (2),
+  //     (6); rule t796-middle-free); the binding occurrence itself is never walked. A \dv of any
+  //     other sort holds no KVar.
   //   - Placement (place): the value V, a KItem, put at the occurrence's sort S is the element it is
   //     there: V itself at KItem, W where V is inj{S, KItem}(W), inj{Q, S}(W) where V is
   //     inj{Q, KItem}(W) with Q < S in the closed relation (the triangle at Q < S < KItem). Otherwise
@@ -12731,8 +12999,8 @@ module KORE-NATIVE
   //     [t13-rest] leaves an uncovered function. An uncovered argument decides before a capture or a
   //     part not read: the description names no term of T's sort there, whatever else the walk meets.
   // Not read (ticketSubstUnread): a value the walk meets that is no constructor application,
-  // injection or \dv (an unnamed or residual application, a collection term), a binder of other than
-  // two arguments (kk:t796-binder-middle-nonterminals) or whose first argument is no KVar \dv, a KVar
+  // injection or \dv (an unnamed or residual application, a collection term), a binder of fewer than
+  // two arguments or whose first argument is no KVar \dv (t796 (7) rules neither), a KVar
   // \dv with no literal, and a KVar argument the facts do not decide. The symbol in a left side
   // keeps the gate's ticketParam.
   syntax Bool ::= kvarText(String)  [function, total, symbol(kvarText)]
@@ -12942,7 +13210,8 @@ module KORE-NATIVE
                 | swVar(Facts, Map, Set, KoreSort, KvOf, KorePattern)       [function, total, symbol(swVar)]
                 | swPut(Facts, Set, KoreSort, KorePattern)                  [function, total, symbol(swPut)]
                 | swCap(FvRes, Set, SRes)                                   [function, total, symbol(swCap)]
-                | swBind(Facts, Map, Set, KoreSymbolId, KorePattern, KvOf, KorePattern) [function, total, symbol(swBind)]
+                | swBind(Facts, Map, Set, KoreSymbolId, KorePattern, KvOf, KorePatterns) [function, total, symbol(swBind)]
+                | swRest(Facts, Map, Set, KorePattern, KorePatterns)       [function, total, symbol(swRest)]
                 | place(Facts, KoreSort, KorePattern)                       [function, total, symbol(place)]
                 | placeBy(Facts, KoreSymbolId, KoreSort, KoreSort, KorePattern) [function, total, symbol(placeBy)]
   rule sw(Fa, M, Bd, \dv { S:KoreSort } ( L:KoreString ))
@@ -12956,9 +13225,9 @@ module KORE-NATIVE
   rule swHead(Fa, M, Bd, skInj, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)))
     => swWrap(F, Ss, sCons(sw(Fa, M, Bd, P), sOks(.KorePatterns)))
   rule swHead(Fa, M, Bd, skCtor, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => swWrap(F, Ss, swAll(Fa, M, Bd, Ps))
-  rule swHead(Fa, M, Bd, skBinder, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(Bo:KorePattern, .KorePatterns))))
-    => swBind(Fa, M, Bd, F, \dv { K } ( L ), #if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, Bo)
-  rule swHead(_, _, _, _, _) => sUnread(ticketSubstUnread()) [owise]   // skOther; a binder of other than two arguments or with no \dv first
+  rule swHead(Fa, M, Bd, skBinder, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(B1:KorePattern, Bs:KorePatterns))))
+    => swBind(Fa, M, Bd, F, \dv { K } ( L ), #if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, `kore'Patterns`(B1, Bs))
+  rule swHead(_, _, _, _, _) => sUnread(ticketSubstUnread()) [owise]   // skOther; a binder of fewer than two arguments or with no \dv first
   // An occurrence of the KVar X at the sort S: replaced where X is a key, else kept.
   rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)
   rule swVar(_, M, _, _, kvIs(X:KorePattern), O:KorePattern) => sOk(O) requires notBool X in_keys(M)
@@ -12978,11 +13247,22 @@ module KORE-NATIVE
     => sOk(`kore'App`(F, `kore'Sorts`(Q, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(W, .KorePatterns)))
     requires Q =/=K S andBool subBelow(Q, S) in Fu
   rule placeBy(_, _, _, _, _) => sUncov [owise]   // Q not below S: the ill-sorted replacement of t476 (7)
-  // kk:t476 (2): in a binder's bound term its KVar's occurrences are bound, so that KVar is no key there.
-  rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
-    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))
+  // A binder's arguments after its binding occurrence Z (kept, never walked): kk:t796 (1), (2), its
+  // last is the bound term, the ones between the first and the last are outside it (swRest).
+  rule swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Rs:KorePatterns)
+    => swWrap(F, .KoreSorts, sCons(sOk(Z), swRest(Fa, M, Bd, X, Rs)))
   rule swBind(_, _, _, _, _, kvBad(T), _) => sUnread(T)
   rule swBind(_, _, _, _, _, kvNone, _) => sUnread(ticketUnbuilt())   // kvKey gives no kvNone
+  // kk:t476 (2): in a binder's bound term, its last argument, its KVar's occurrences are bound, so that
+  // KVar is no key there and a value put in below it with that KVar free is a capture.
+  rule [t476-bound-stays]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(Bo:KorePattern, .KorePatterns))
+    => sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))
+  // kk:t796-binder-middle-nonterminals (2), (6): an argument between the first and the last is outside
+  // the bound term, so it is walked as the binder's context is: its occurrences of X are free and
+  // replaced, and a value put in there is captured by no binding of X.
+  rule [t796-middle-free]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, M, Bd, P), swRest(Fa, M, Bd, X, `kore'Patterns`(Q, Qs)))
+  rule swRest(_, _, _, _, .KorePatterns) => sUnread(ticketUnbuilt())   // swHead passes one argument at least
 
   // The free KVars of a value (fvOf): its occurrences of KVars not bound by a binder above them.
   syntax FvRes ::= fvs(Set)       [symbol(fvs)]
@@ -12993,15 +13273,22 @@ module KORE-NATIVE
                  | fvUnion(FvRes, FvRes)             [function, total, symbol(fvUnion)]
                  | fvKey(KvOf)                       [function, total, symbol(fvKey)]
                  | fvBind(KvOf, FvRes)               [function, total, symbol(fvBind)]
+                 | fvRest(Facts, KvOf, KorePatterns) [function, total, symbol(fvRest)]
   rule fvOf(Fa, \dv { S:KoreSort } ( L:KoreString )) => #if kvarSort(Fa, S) #then fvKey(kvKey(Fa, S, L)) #else fvs(.Set) #fi
   rule fvOf(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => fvHead(Fa, skindOf(Fa, `kore'App`(F, Ss, Ps)), `kore'App`(F, Ss, Ps))
   rule fvOf(_, _) => fvBad(ticketSubstUnread()) [owise]
   rule fvHead(Fa, skInjVar, `kore'App`(_:KoreSymbolId, `kore'Sorts`(K:KoreSort, _:KoreSorts), `kore'Patterns`(\dv { _:KoreSort } ( L:KoreString ), .KorePatterns))) => fvKey(kvKey(Fa, K, L))
   rule fvHead(Fa, skInj, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns))) => fvOf(Fa, P)
   rule fvHead(Fa, skCtor, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => fvAll(Fa, Ps)
-  rule fvHead(Fa, skBinder, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(Bo:KorePattern, .KorePatterns))))
-    => fvBind(#if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, fvOf(Fa, Bo))
+  rule fvHead(Fa, skBinder, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(B1:KorePattern, Bs:KorePatterns))))
+    => fvRest(Fa, #if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, `kore'Patterns`(B1, Bs))
   rule fvHead(_, _, _) => fvBad(ticketSubstUnread()) [owise]
+  // A binder's free KVars, as the walk reads its scope: the last argument's less the bound KVar, and
+  // the middle ones' all free (kk:t796-binder-middle-nonterminals (2)).
+  rule fvRest(Fa, Kv, `kore'Patterns`(Bo:KorePattern, .KorePatterns)) => fvBind(Kv, fvOf(Fa, Bo))
+  rule [t796-middle-free-fv]: fvRest(Fa, Kv, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => fvUnion(fvOf(Fa, P), fvRest(Fa, Kv, `kore'Patterns`(Q, Qs)))
+  rule fvRest(_, _, .KorePatterns) => fvBad(ticketUnbuilt())   // fvHead passes one argument at least
   rule fvAll(_, .KorePatterns) => fvs(.Set)
   rule fvAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => fvUnion(fvOf(Fa, P), fvAll(Fa, Ps))
   rule fvUnion(fvs(A), fvs(B)) => fvs(A |Set B)

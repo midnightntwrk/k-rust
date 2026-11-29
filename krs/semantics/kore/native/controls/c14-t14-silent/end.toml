@@ -17,13 +17,21 @@ each value of it is a hypothesis, under which the end at the KORE level is the s
 The shared rule of KCore and k-rust-a8 (NORTH-STAR) gives its end as the finals holding the
 unnamed application itself, f(c), where nothing inspects its value. Here the step inspects it: d steps to f(c)'s element, and whether d => f(c) applies to that element again asks
 whether f(c)'s element is d's, which no sentence states.
-The end, an interim. Where a match or a premise inspects such a value the end is conditioned
-(kk:t423-unstated-fact-conditional-end's kind), and no executor carries one until its normal form
-is ruled (../SCHEMA.md 2.3, "The patterns"). kore.k carries the unnamed application f(c) as d's
-successor (c25-t14-uninspected ends with it where nothing inspects it), and answers the match of d
-against it with the interim ticket unsupported("KK-EQ-SILENT"), never open(t14), which retires when
-conditioned ends land.
+The end. f(c) is one element, which is d's or is not, and no sentence says which. Where it is not
+d's, no rule applies to the state f(c), which is final (kk:t06-final-configuration). Where it is
+d's, the state f(c) is d's element, d => f(c) applies to it and steps it to f(c), the same element,
+and so on endlessly: no state is final. So the end is the state under the condition that it is not
+d's, one conditioned pattern, \and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}())) (the form of
+kk:t423-unstated-fact-conditional-end's first pattern), by the writing convention W1 of
+../SCHEMA.md 2.3's conditioned normal form (CONDNF, k-rust-a8's ruling of 2026-11-28; a match the
+theory leaves undecided, not taken: the state cut by the left side it may meet). One list in every
+model, while the element it denotes varies; never open(t14). The taken branch adds no final: under
+\ceil{SortS{}, SortS{}}(\and{SortS{}}(Lbld{}(), Lblf{}(Lblc{}()))) the successor f(c) is again d's
+element. kore.k computes this end (section 5b, rules t423-condnf-split and t423-condnf-final; the
+successor under the predicate is a state seen, t14-condnf-decided), as at c13-t13-uncovered; before
+it answered the match of d against f(c) with the interim ticket unsupported("KK-EQ-SILENT"). Where
+nothing inspects the value the end holds f(c) bare (c25-t14-uninspected).
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+finals = ['\and{SortS{}}(Lblf{}(Lblc{}()), \not{SortS{}}(Lbld{}()))']
