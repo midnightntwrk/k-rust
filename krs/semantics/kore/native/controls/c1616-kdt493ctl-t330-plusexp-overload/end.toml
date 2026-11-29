@@ -41,15 +41,15 @@ plusExp(inj(1), inj(2)) and plusExp(inj(2), inj(1)) would both be inj(3) at apar
 theory would have no model under overload-equal and injectivity-axiom. That reading is not taken
 here, since t493 (7) and the reading's "as though that sentence were written" make the attribute's
 sentence the written one.
-Under a8's reading of 2026-11-29 (t493's fourth reading, being added by e5 with KCore's rel44b;
-written injective-unless-equated here, a placeholder name) the attribute states plusExp's injectivity
-except where a sentence of the theory equates its terms (kk:t396-ctor-attribute-alone (10)'s
-criterion). The overload axiom :130 is such a sentence: it equates plusExp(inj(K0), inj(K1)) with
-inj(plusInt(K0, K1)), and with plusInt's equation it makes plusExp(inj(1), inj(2)) and
-plusExp(inj(2), inj(1)) one element. So the attribute states nothing beyond those sentences, and the
-end is again inj(3) under overload-equal, the unnamed application under distinct: the new reading
-does not bear either, and the end reads no injectivity of plusExp beyond what t330's reading makes of
-:116.
+Under injectivity-unless-equated (a8's ruling of 2026-11-29, KCore's rel44b, the registry's new
+default; e5 adds the [[reading]], not yet on main) the attribute states plusExp's no confusion with
+itself except where a no-claim sentence of the theory equates a pattern headed by plusExp with
+another pattern of Exp (kk:t396-ctor-attribute-alone (10)'s criterion). The overload axiom :130 is
+such a sentence: it equates plusExp(inj(K0), inj(K1)) with inj(plusInt(K0, K1)). So the attribute
+states no injectivity of plusExp, and no one value (written at :114), and the end is again inj(3)
+under overload-equal, the unnamed application under distinct: this reading does not bear either, and
+the end reads no injectivity of plusExp beyond what t330's reading makes of :116. Under this reading
+the composition question above does not arise.
 The strict end is open on t330; in default mode the end is the finals inj(3), the [default_end] below.
 '''
 

@@ -45,21 +45,21 @@ absent Lblidx{}(Y0..)), so the reading decides whether the theory holds one (t49
   theory (t493 [ruling.kore] (3)): it is a written axiom, and its axiom attribute anywhere{}() is ruled
   by no entry; under K's meaning of anywhere on a rule, that the rule applies wherever it matches
   (t491 [ruling.kore] (3)), it matches idx(e0, nil).
-- Under a8's reading of 2026-11-29 (t493's fourth reading, being added by e5 with KCore's rel44b;
-  written here injective-unless-equated, a placeholder name until the entry names it): injective{}()
-  states the symbol's injectivity except where a sentence of the theory equates the symbol's terms,
-  where it states nothing beyond them, the narrowing and criterion of kk:t396-ctor-attribute-alone
-  (10) and its reading stated-laws-only ("Where a sentence equates constructor terms in reason (4)'s
-  sense (the unit law ...) ... the attribute states nothing of the pairs it speaks of"). The anywhere
-  equation is such a sentence: idx(X0, X1) = VarE at X1 in nil equates idx's terms with any element
-  of Exp, idx's terms among them, as the unit law c(K, e()) = K equates c's. So the attribute states
-  no injectivity of idx, the theory has the models of its written sentences, and the end is the
-  finals done(idx(a, cons(inj(1), nil))), as under unique-output.
+- Under injectivity-unless-equated (a8's ruling of 2026-11-29, KCore's rel44b, the registry's new
+  default; e5 adds the [[reading]] to the entry, not yet on main): injective{}() states the
+  symbol's no confusion with itself, except where a sentence of the theory that is no claim (written
+  or added by a convention, simplifications included) equates a pattern headed by the symbol with
+  another pattern of its sort; there it states nothing beyond those sentences, kk:t396-ctor-attribute-
+  alone (10)'s criterion (rel44b RELEASE.md, a8's ruling). The test is of the sentences, not of the
+  run. The anywhere equation equates idx(X0, X1) with VarE, a pattern of Exp, so the attribute states
+  no injectivity of idx; it states no one value either, and idx's is written. The theory has the
+  models of its written sentences, and the end is the finals done(idx(a, cons(inj(1), nil))), as
+  under unique-output.
 So t493's point bears: injectivity-axiom gives no model, the other three the one final. The text
-separates injectivity-axiom from unique-output, attribute-only and the new reading, and not those
-three from each other (idx's functional axiom is written). The strict end is open on t493; in
-default mode the end is the finals, the [default_end] below, the same under unique-output and the
-new reading.
+separates injectivity-axiom from unique-output, attribute-only and injectivity-unless-equated, and
+not those three from each other (idx's functional axiom is written). The strict end is open on
+t493; in default mode the end is the finals, the [default_end] below, the same under unique-output
+and injectivity-unless-equated.
 '''
 
 [[end]]
@@ -67,4 +67,4 @@ open = "kk:t493-injective-attribute-alone"
 
 [default_end]
 finals = ['''Lbldone{}(Lblidx{}(Lbla{}(), Lblcons{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("1")), Lblnil{}())))''']
-defaults = { injective-attribute-meaning = "injective-unless-equated" }
+defaults = { injective-attribute-meaning = "injectivity-unless-equated" }
