@@ -6979,18 +6979,21 @@ endmodule
         assert!(plain["result"].get("state").is_some(), "{plain:#}");
     }
 
-    /// A default run whose step writes `countAllOccurrences` where occurrences overlap (`"aa"`
-    /// in `"aaa"`) takes krust's own pick `left-to-right` at string-count-overlapping-occurrences,
-    /// whose choice gives `rest`: the answer lists it under `readings` and, beside them, under
-    /// `picks` as `{row, pick}`. The same step's count of the empty needle takes the decided
-    /// defaults of count-empty-needle (`description`) and search-at-length (`occurs-at-length`),
-    /// which are under `readings` and not under `picks`. A run that takes a decided reading only
-    /// (rule-with-two-priorities' `priority-smaller`) lists no `picks`. Moved: the pick was chrchar-surrogate-number's
-    /// `no-value` at `chrChar(55296)`, now that row's default and no pick (cause: KCore's rel51),
-    /// and then replaceat-empty-off-range's `letter` at `replaceAtBytes(abcd, 5, "")`, now no pick,
-    /// the row decided `description` (cause: KCore's rel44a). Each of those picks gave no value,
-    /// so the step also took rule-blocks-with-undefined-result's decided `applied-blocks`; the
-    /// picks left at `rest` rows each give a value, so no step here takes it.
+    /// A default run whose step writes `Float2Int` of a NaN at a symbol declared `total` takes
+    /// krust's own pick `unspecified` at float-to-int-non-finite, whose choice gives `rest`: the
+    /// answer lists it under `readings` and, beside them, under `picks` as `{row, pick}`. The
+    /// same step's counts take decided readings, which are under `readings` and not under
+    /// `picks`: where occurrences overlap (`"aa"` in `"aaa"`) string-count-overlapping-occurrences'
+    /// default `left-to-right`, and at the empty needle the defaults of count-empty-needle
+    /// (`description`) and search-at-length (`occurs-at-length`). A run that takes a decided
+    /// reading only (rule-with-two-priorities' `priority-smaller`) lists no `picks`. Moved: the
+    /// pick was chrchar-surrogate-number's `no-value` at `chrChar(55296)`, now that row's default
+    /// and no pick (cause: KCore's rel51), then replaceat-empty-off-range's `letter` at
+    /// `replaceAtBytes(abcd, 5, "")`, now no pick, the row decided `description` (cause: KCore's
+    /// rel44a), and then string-count-overlapping-occurrences' `left-to-right`, now that row's
+    /// default and no pick (cause: KCore's rel64). The first two picks gave no value, so the step
+    /// also took rule-blocks-with-undefined-result's decided `applied-blocks`; `unspecified` at a
+    /// `total` symbol leaves a defined application, so no step here takes it.
     #[test]
     fn an_answer_lists_krusts_picks_beside_its_readings() {
         let mut service = RpcService::new(BackendSession::new(
@@ -6999,11 +7002,13 @@ endmodule
                 module TEST
                   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
                   hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                  hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
                   sort SortS{} []
                   hooked-symbol countAllOccurrences{}(SortString{}, SortString{}) : SortInt{} [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+                  hooked-symbol totalFloat2Int{}(SortFloat{}) : SortInt{} [function{}(), total{}(), hook{}("FLOAT.float2int")]
                   symbol go{}(SortString{}) : SortS{} [constructor{}(), functional{}()]
-                  symbol done{}(SortInt{}, SortInt{}) : SortS{} [constructor{}(), functional{}()]
-                  axiom{} \rewrites{SortS{}}(\and{SortS{}}(\top{SortS{}}(), go{}(S:SortString{})), \and{SortS{}}(\top{SortS{}}(), done{}(countAllOccurrences{}(S:SortString{}, \dv{SortString{}}("aa")), countAllOccurrences{}(S:SortString{}, \dv{SortString{}}(""))))) [UNIQUE'Unds'ID{}("step")]
+                  symbol done{}(SortInt{}, SortInt{}, SortInt{}) : SortS{} [constructor{}(), functional{}()]
+                  axiom{} \rewrites{SortS{}}(\and{SortS{}}(\top{SortS{}}(), go{}(S:SortString{})), \and{SortS{}}(\top{SortS{}}(), done{}(countAllOccurrences{}(S:SortString{}, \dv{SortString{}}("aa")), countAllOccurrences{}(S:SortString{}, \dv{SortString{}}("")), totalFloat2Int{}(\dv{SortFloat{}}("NaN"))))) [UNIQUE'Unds'ID{}("step")]
                 endmodule []"#,
             )
             .unwrap(),
@@ -7021,6 +7026,7 @@ endmodule
             response["result"]["readings"],
             json!([
                 { "parameter": "count-empty-needle", "reading": "description" },
+                { "parameter": "float-to-int-non-finite", "reading": "unspecified" },
                 { "parameter": "search-at-length", "reading": "occurs-at-length" },
                 { "parameter": "string-count-overlapping-occurrences", "reading": "left-to-right" }
             ]),
@@ -7028,7 +7034,7 @@ endmodule
         );
         assert_eq!(
             response["result"]["picks"],
-            json!([{ "row": "string-count-overlapping-occurrences", "pick": "left-to-right" }]),
+            json!([{ "row": "float-to-int-non-finite", "pick": "unspecified" }]),
             "{response:#}"
         );
         let state = encode_kore(&parse_pattern("a{}()").unwrap()).unwrap();

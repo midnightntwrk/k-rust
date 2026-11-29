@@ -281,9 +281,9 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 ///
 /// Where two occurrences of a non-empty `N` overlap, the prose's count of the indices `N`
 /// occurs at and the equations' count from the left differ (string-count-overlapping-occurrences,
-/// decided `rest`): a default-mode run takes krust's pick `left-to-right`, the equations' count,
-/// and records it; a strict run stops; work that must hold in every reading leaves the
-/// application unevaluated. Where the two counts agree no reading is taken.
+/// decided `left-to-right`): a default-mode run takes the default, the equations' count, and
+/// records it; a strict run stops; work that must hold in every reading leaves the application
+/// unevaluated. Where the two counts agree no reading is taken.
 ///
 /// Matching the UTF-8 of `N` in the UTF-8 of `S` finds exactly the occurrences that start and end
 /// on code point boundaries, since no code point's encoding starts inside another's.
@@ -304,22 +304,23 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let count = haystack.matches(needle).count();
     // Where occurrences overlap, the prose's count of every index an occurrence starts at and
     // the equations' count from the left differ: string-count-overlapping-occurrences, decided
-    // `rest`, where a default-mode run takes krust's pick `left-to-right`, `count`.
+    // `left-to-right`, `count`, which a default-mode run takes and records. Under another
+    // reading named for the run krust computes nothing here.
     if occurrences_at_every_index(haystack, needle)? != count {
-        return rest_at(
-            crate::open_point::OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES,
-            LEFT_TO_RIGHT,
-            &[],
-            &arguments[0],
-            i64::try_from(count).unwrap_or(i64::MAX),
-        );
+        use crate::open_point::{OpenPoint, chosen_reading};
+        let point = OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES;
+        let reading = chosen_reading(point, false);
+        return super::at_open_points(point, &[(point, reading)], &arguments[0], || {
+            (reading? == LEFT_TO_RIGHT)
+                .then(|| Stated::Answer(BuiltinResult::Value(int_term(BigInt::from(count)))))
+        });
     }
     Ok(BuiltinResult::Value(int_term(BigInt::from(count))))
 }
 
-/// string-count-overlapping-occurrences' krust pick, a reading of its entry and the mutant id of
-/// its haskell and krust columns: `countAllOccurrences(S, N)` counts the occurrences found from
-/// the left, each search resuming after the previous match, as the `domains.md` equations do.
+/// string-count-overlapping-occurrences' default, a reading of its entry:
+/// `countAllOccurrences(S, N)` counts the occurrences found from the left, each search resuming
+/// after the previous match, as the `domains.md` equations do.
 const LEFT_TO_RIGHT: &str = "left-to-right";
 
 /// The number of code point indices of `haystack` at which the non-empty `needle` occurs,

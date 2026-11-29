@@ -101,13 +101,17 @@ pub(super) fn check_attribute_semantics_with_overloads(
 /// smaller rank does. A rank is a natural number that the compiled definition carries as the
 /// attribute's string, and the backend reads it (`k_rust_kore::names::rule_priority`): a decimal
 /// numeral of digits only no larger than `k_rust_kore::names::MAX_RULE_PRIORITY` (2^53 - 1, the
-/// largest the wire carries exactly). Any other value (`-1`, `abc`, `+5`, `9007199254740992`)
-/// ranks nothing the definition can run, so it is an error at the sentence rather than when the
+/// largest the wire carries exactly). Any other value (`-1`, `abc`, `9007199254740992`) ranks
+/// nothing the definition can run, so it is an error at the sentence rather than when the
 /// backend loads the definition.
 ///
 /// The empty string is a `simplification`'s default rank, but a `priority` attribute whose value
-/// is empty (`[priority]`, `[priority()]`) or holds anything but digits states no numeral: its
-/// rank is the registry row priority-not-a-numeral, which the backend refuses at load
+/// is empty (`[priority]`, `[priority()]`) or holds anything but digits is the registry row
+/// priority-not-a-numeral, decided by the policy `nonnegative-numeral-else-unstated`, which the
+/// backend reads the same way (`k_rust_backend::open_point::priority_numeral_digits`). A sign
+/// and digits naming a non-negative integer (`+5`, `+0`, `-0`) state it, the policy's
+/// `as-integer`, and rank as their digits do; at every other value (`-1`, `abc`, a lone `+`)
+/// the policy picks `unstated`, which the backend refuses at load
 /// (`k_rust_backend::rule::AxiomError::PriorityNotANumeral`). It is refused here the same way,
 /// naming the row ([`not_a_numeral_message`]); an empty one is not read as the default 50.
 ///
@@ -144,13 +148,16 @@ fn check_rule_ranks(
             continue;
         };
         let value = crate::kompile::attribute_value_string(key.as_str(), value);
-        if key == AttributeKey::Priority
-            && (value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()))
-        {
-            diagnostics.push(invalid_attribute(not_a_numeral_message(&value), sentence));
-            continue;
-        }
-        if rule_priority(&value).is_none() {
+        let digits = if key == AttributeKey::Priority {
+            let Some(digits) = k_rust_backend::open_point::priority_numeral_digits(&value) else {
+                diagnostics.push(invalid_attribute(not_a_numeral_message(&value), sentence));
+                continue;
+            };
+            digits
+        } else {
+            value.as_str()
+        };
+        if rule_priority(digits).is_none() {
             diagnostics.push(invalid_attribute(
                 format!(
                     "Invalid value for {key} attribute: {value}. A rule priority is a natural number written in decimal digits, from 0 to {max}, the largest the wire carries exactly.",
@@ -163,14 +170,15 @@ fn check_rule_ranks(
     }
 }
 
-/// The refusal of a ranked sentence whose `priority` attribute's value `value` is empty or holds
-/// anything but digits ([`check_rule_ranks`]): it states no numeral, so the sentence's rank is
-/// the registry row priority-not-a-numeral, whose steps k-rust does not compute.
+/// The refusal of a ranked sentence whose `priority` attribute's value `value` states no
+/// non-negative integer ([`check_rule_ranks`]): neither digits only nor a sign and digits naming
+/// one, so the sentence's rank is the registry row priority-not-a-numeral's `unstated` pick,
+/// whose steps k-rust does not compute.
 fn not_a_numeral_message(value: &str) -> String {
     format!(
         "Invalid value for priority attribute: '{value}' states no numeral, so the rule's rank \
          is the registry row {row}, whose steps k-rust does not compute; write a natural number \
-         in decimal digits, or no priority attribute for the default.",
+         in decimal digits, optionally after a '+', or no priority attribute for the default.",
         row = k_rust_backend::registry_rows::PRIORITY_NOT_A_NUMERAL,
     )
 }
@@ -812,20 +820,28 @@ mod tests {
 
     /// A rule's empty priority (`[priority]`, `[priority()]`) states no numeral: it is refused
     /// at the sentence, naming the registry row priority-not-a-numeral, as the backend refuses
-    /// `priority{}("")` at load, not read as the default 50; so is a signed one. Contrast: the
-    /// numeral `7` is accepted, and a numeral too large for the wire is refused without the row.
+    /// `priority{}("")` at load, not read as the default 50; so is a negative one, a lone sign
+    /// and a non-numeral, where the row's policy `nonnegative-numeral-else-unstated` picks
+    /// `unstated`. Contrast: the numeral `7` is accepted, and so are a sign and digits naming a
+    /// non-negative integer (`+5`, `+0`, `-0`), the policy's `as-integer`; a numeral too large
+    /// for the wire is refused without the row, signed or not. Moved: `+5` was refused naming the
+    /// row while its default was `unstated` (cause: KCore's rel64).
     #[test]
     fn a_priority_that_states_no_numeral_is_refused_naming_its_row() {
         let row = k_rust_backend::registry_rows::PRIORITY_NOT_A_NUMERAL;
-        for value in ["", "+5", "-1"] {
+        for value in ["", "+", "-1", "-5", "abc"] {
             let refused = rank_diagnostics(value);
             assert_eq!(refused.len(), 1, "{value:?}: {refused:?}");
             assert_eq!(refused[0].code, DiagnosticCode::InvalidAttribute);
             assert!(refused[0].message.contains(row), "{}", refused[0].message);
         }
-        assert!(rank_diagnostics("7").is_empty());
-        let large = rank_diagnostics("9007199254740992");
-        assert_eq!(large.len(), 1, "{large:?}");
-        assert!(!large[0].message.contains(row), "{}", large[0].message);
+        for value in ["7", "+5", "+0", "-0"] {
+            assert!(rank_diagnostics(value).is_empty(), "{value:?}");
+        }
+        for large in ["9007199254740992", "+9007199254740992"] {
+            let refused = rank_diagnostics(large);
+            assert_eq!(refused.len(), 1, "{large:?}: {refused:?}");
+            assert!(!refused[0].message.contains(row), "{}", refused[0].message);
+        }
     }
 }

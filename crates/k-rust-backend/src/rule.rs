@@ -1426,9 +1426,10 @@ pub enum AxiomError {
     /// A `simplification` attribute whose string is neither empty nor a decimal numeral of
     /// digits only.
     InvalidPriority(String),
-    /// A `priority` attribute that states no decimal numeral of digits only ([`PriorityForm`]):
-    /// the form of the registry row priority-not-a-numeral (kk:t409-priority-not-numeral). The
-    /// text is valid KORE; k-rust does not yet compute the steps its default `unstated` leaves
+    /// A `priority` attribute that states no decimal numeral of digits only, nor a sign and
+    /// digits naming a non-negative integer ([`PriorityForm`]): the form of the registry row
+    /// priority-not-a-numeral (kk:t409-priority-not-numeral) where its policy picks `unstated`.
+    /// The text is valid KORE; k-rust does not yet compute the steps `unstated` leaves
     /// fixed (ticket krust-priority-unstated-follows) and refuses the axiom at load, naming the
     /// row.
     PriorityNotANumeral(PriorityForm),
@@ -1522,8 +1523,9 @@ impl std::fmt::Display for AxiomError {
             ),
             Self::PriorityNotANumeral(form) => write!(
                 formatter,
-                "unsupported: {form}, which states no decimal numeral of digits only, so the \
-                 axiom's number is the registry row {}, whose steps k-rust does not compute \
+                "unsupported: {form}, which states no decimal numeral of digits only nor a sign \
+                 and digits naming a non-negative integer, so the axiom's number is the \
+                 registry row {}'s unstated pick, whose steps k-rust does not compute \
                  (ticket krust-priority-unstated-follows), and it refuses the axiom; the text is \
                  valid KORE",
                 crate::registry_rows::PRIORITY_NOT_A_NUMERAL
@@ -5909,13 +5911,17 @@ fn stated_number(value: &str) -> Result<u64, AxiomError> {
         .ok_or_else(|| AxiomError::UnsupportedPriority(value.to_owned()))
 }
 
-/// A `priority` attribute that states no decimal numeral of digits only: the forms of the registry
-/// row priority-not-a-numeral (kk:t409-priority-not-numeral, its [ruling.kore] and reason (4)),
-/// at which the axiom's number is unstated ([`AxiomError::PriorityNotANumeral`]).
+/// A `priority` attribute that states no decimal numeral of digits only, nor a sign and digits
+/// naming a non-negative integer: the forms of the registry row priority-not-a-numeral
+/// (kk:t409-priority-not-numeral, its [ruling.kore] and reason (4)) at which its policy
+/// `nonnegative-numeral-else-unstated` takes `unstated`, the axiom's number being unstated
+/// ([`AxiomError::PriorityNotANumeral`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PriorityForm {
-    /// One string argument that is not one or more of the digits 0 to 9 and nothing else, the
-    /// empty string included; a string that is no UTF-8 is written with replacement characters.
+    /// One string argument that is neither one or more of the digits 0 to 9 and nothing else
+    /// nor a sign followed by them naming a non-negative integer
+    /// (`crate::open_point::priority_numeral_digits`), the empty string included (`"-1"`,
+    /// `"x1"`, a lone `"+"`); a string that is no UTF-8 is written with replacement characters.
     NotDigits(String),
     /// Sort parameters, whatever the argument (`priority{S}("7")`).
     SortParameters,
@@ -5943,8 +5949,11 @@ impl std::fmt::Display for PriorityForm {
 }
 
 /// The number one `priority` attribute, the application `symbol(arguments)`, states: a decimal
-/// numeral of digits only, read by [`stated_number`]. Any other form is the registry row
-/// priority-not-a-numeral ([`PriorityForm`]), refused.
+/// numeral of digits only, read by [`stated_number`], and, where the registry row
+/// priority-not-a-numeral's policy picks `as-integer`, a sign followed by digits naming a
+/// non-negative integer, read the same from its digits (`"+5"` states 5, `"-0"` 0;
+/// `crate::open_point::priority_numeral_digits`). Any other form is the row's, where the policy
+/// picks `unstated` ([`PriorityForm`]), refused.
 fn priority_number(symbol: &kore::Symbol, arguments: &[kore::Pattern]) -> Result<u64, AxiomError> {
     let refused = |form| Err(AxiomError::PriorityNotANumeral(form));
     if !symbol.sort_parameters.is_empty() {
@@ -5957,10 +5966,10 @@ fn priority_number(symbol: &kore::Symbol, arguments: &[kore::Pattern]) -> Result
         return refused(PriorityForm::NotAString);
     };
     match value.as_utf8() {
-        Ok(text) if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) => {
-            stated_number(text)
-        }
-        Ok(text) => refused(PriorityForm::NotDigits(text.to_owned())),
+        Ok(text) => match crate::open_point::priority_numeral_digits(text) {
+            Some(digits) => stated_number(digits),
+            None => refused(PriorityForm::NotDigits(text.to_owned())),
+        },
         Err(_) => refused(PriorityForm::NotDigits(
             String::from_utf8_lossy(value.as_bytes()).into_owned(),
         )),
@@ -7311,8 +7320,12 @@ mod tests {
 
     /// An `owise` rule ranks 200, as K's text gives it, and every number up to the largest the
     /// wire carries exactly ranks as stated. A larger number is valid KORE the backend does not
-    /// run; a string that is no numeral of digits only states no number
-    /// (kk:t409-priority-not-numeral).
+    /// run; a sign and digits naming a non-negative integer state it, as the registry row
+    /// priority-not-a-numeral's policy `nonnegative-numeral-else-unstated` picks `as-integer`
+    /// there (`"+40"` ranks 40, `"+0"` and `"-0"` rank 0), and every other string states no
+    /// number (kk:t409-priority-not-numeral; `"-5"` and a lone `"+"` are the row's `unstated`).
+    /// Moved: `"+40"` was refused naming the row while its default was `unstated` (cause:
+    /// KCore's rel64).
     #[test]
     fn owise_ranks_200_and_numbers_rank_as_stated() {
         let rank = |attributes: &str| {
@@ -7345,19 +7358,34 @@ mod tests {
             assert_eq!(error, AxiomError::UnsupportedPriority(unranked.into()));
             assert!(error.is_unsupported());
         }
+        assert_eq!(rank(r#"priority{}("+40")"#), Ok(40));
+        assert_eq!(rank(r#"priority{}("+5")"#), Ok(5));
+        assert_eq!(rank(r#"priority{}("+05")"#), Ok(5));
+        assert_eq!(rank(r#"priority{}("+0")"#), Ok(0));
+        assert_eq!(rank(r#"priority{}("-0")"#), Ok(0));
+        // A signed numeral reads its digits as a numeral of digits only does, the wire's bound
+        // included.
         assert_eq!(
-            rank(r#"priority{}("+40")"#),
-            Err(AxiomError::PriorityNotANumeral(PriorityForm::NotDigits(
-                "+40".into()
-            )))
+            rank(r#"priority{}("+9007199254740992")"#),
+            Err(AxiomError::UnsupportedPriority("9007199254740992".into()))
         );
+        for unstated in ["-5", "+", "-", "+-5"] {
+            assert_eq!(
+                rank(&format!(r#"priority{{}}("{unstated}")"#)),
+                Err(AxiomError::PriorityNotANumeral(PriorityForm::NotDigits(
+                    unstated.into()
+                ))),
+                "{unstated}"
+            );
+        }
     }
 
-    /// Every form of a priority attribute that states no decimal numeral of digits only is the
-    /// registry row priority-not-a-numeral, whose default `unstated` k-rust does not yet compute
-    /// (ticket krust-priority-unstated-follows): the axiom is refused at load as valid KORE the
-    /// backend does not run, and the refusal names the row. Contrast: the numeral `"7"` ranks 7,
-    /// and the same attribute with sort parameters is the row's form too.
+    /// Every form of a priority attribute that states no decimal numeral of digits only, nor a
+    /// sign and digits naming a non-negative integer, is the registry row priority-not-a-numeral
+    /// where its policy picks `unstated`, which k-rust does not yet compute (ticket
+    /// krust-priority-unstated-follows): the axiom is refused at load as valid KORE the backend
+    /// does not run, and the refusal names the row. Contrast: the numeral `"7"` ranks 7, and the
+    /// same attribute with sort parameters is the row's form too.
     #[test]
     fn a_priority_that_states_no_numeral_is_refused_naming_its_row() {
         let rank = |attributes: &str| {

@@ -11018,9 +11018,10 @@ fn folded_and_evaluated_applications_agree() {
 ///   sign); a run takes written-sign. (`-0.0 +Float 0.0` is no case: it is also the t143 point
 ///   zero-result-sign, and `FLOAT.add`'s cases replace it by `-0.0 +Float 1.5`, which rests on no
 ///   zero's sign.)
-/// - string-count-overlapping-occurrences (decided `rest`), where counting at every index and
-///   counting disjoint matches left to right differ: `countAllOccurrences("aaaa", "aa")`, 3 or 2;
-///   a run takes krust's pick left-to-right, 2, which the report marks `(krust pick)`.
+/// - string-count-overlapping-occurrences (decided `left-to-right`), where counting at every
+///   index and counting disjoint matches left to right differ: `countAllOccurrences("aaaa",
+///   "aa")`, 3 or 2; a run takes the default left-to-right, 2. Moved: the report marked it
+///   `(krust pick)` while the row was decided `rest` (cause: KCore's rel64).
 ///
 /// Moved: `chrChar(955)`, `ordChar("\U0001f980")` (string-code-point-above-255) and
 /// `replaceAll("aaa", "aa", "")` (string-replace-overlapping-occurrences) were left too; KCore's
@@ -11048,7 +11049,7 @@ const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
     (
         "STRING.countAllOccurrences",
         &[r#""aaaa""#, r#""aa""#],
-        "string-count-overlapping-occurrences=left-to-right (krust pick)",
+        "string-count-overlapping-occurrences=left-to-right",
         r#"\dv{SortInt{}}("2")"#,
     ),
 ];
