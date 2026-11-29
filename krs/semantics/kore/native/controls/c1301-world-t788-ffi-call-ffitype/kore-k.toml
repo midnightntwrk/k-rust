@@ -12,7 +12,7 @@
 #   hook{}("BYTES.Bytes") and hook{}("LIST.List"); FFIType declared by its KORE name with no attribute,
 #   sort SortFFIType{} [], with two constant constructors of the text, void and sint; constructors go and
 #   c(Bytes, Bytes); the text K-shaped (each constructor one value, injective, no confusion, and the no-junk
-#   axioms of S and of FFIType, FFIType's over void and sint); nil declared with hook{}("LIST.unit") at ()
+#   axiom of S) but for FFIType, which is left unclosed: no no-junk axiom over void and sint; nil declared with hook{}("LIST.unit") at ()
 #   : List, total, with the functional axiom kompile writes for it; three symbols declared with the hooks
 #   FFI.address, FFI.call and FFI.call_variadic at K's signatures (ffi.md:129, 85, 100): fa at (String) :
 #   Int, fc at (Int, List, List, FFIType) : Bytes, fv at (Int, List, List, List, FFIType) : Bytes, each
@@ -32,8 +32,9 @@
 #   no-confusion axiom; which of FFI's constants, if any, each is, is kk:t790-hook-constant-recognition's
 #   point (its (9) at FFI.call), and no stated value turns on it. By t798 [ruling.kore] (5) K's sentences
 #   of FFIType reach the text's sort of that name; kk:t778-ffi-hooks-ffitype (1) names FFIType's
-#   constructors, names no further element and does not state that it has none; the text's no-junk axiom closes its
-#   FFIType to void and sint. The end below reads no element of FFIType: the two calls have no stated
+#   constructors, names no further element and does not state that it has none. A no-junk axiom closing the
+#   text's FFIType to void and sint would rest on how they relate to FFI's #void and #sint, t790's open
+#   point, so the text writes none and its FFIType is unclosed. The end below reads no element of FFIType: the two calls have no stated
 #   value at any argument (kk:t778-ffi-hooks-ffitype (5), (10); kk:t788-ffi-world-results (3), (4)), so
 #   which return type each is passed changes nothing. The case plan's address argument fa("abs") is
 #   kept: the address is itself an application of FFI.address, a residual inside a residual.

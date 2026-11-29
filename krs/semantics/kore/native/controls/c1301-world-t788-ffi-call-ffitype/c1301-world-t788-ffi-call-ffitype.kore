@@ -29,6 +29,5 @@ module C1301-WORLD-T788-FFI-CALL-FFITYPE
   axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortBytes{}, Y1:SortBytes{}))) [constructor{}()]
   axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortBytes{}, K1:SortBytes{}))) [functional{}()]
   axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortBytes{}, X1:SortBytes{}), Lblc{}(Y0:SortBytes{}, Y1:SortBytes{})), Lblc{}(\and{SortBytes{}}(X0:SortBytes{}, Y0:SortBytes{}), \and{SortBytes{}}(X1:SortBytes{}, Y1:SortBytes{}))) [constructor{}()]
-  axiom{} \or{SortFFIType{}}(Lblvoid{}(), Lblsint{}(), \bottom{SortFFIType{}}()) [constructor{}()]
   axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortBytes{}, \exists{SortS{}}(X1:SortBytes{}, Lblc{}(X0:SortBytes{}, X1:SortBytes{}))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []
