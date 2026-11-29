@@ -5268,11 +5268,14 @@ module KORE-NATIVE
   // The hook a symbol is by its attribute: the string of its first hook attribute of the form
   // hook{}("H"), where every hook attribute it carries is that one (hookIs); "" otherwise, which no
   // row of the table names.
-  syntax String ::= hookOf(Map, KoreSymbolId) [function, total, symbol(hookOf)]
-                  | hookOfBy(Bool, String)    [function, total, symbol(hookOfBy)]
-                  | hookCand(List)            [function, total, symbol(hookCand)]   // the attributes
-  rule hookOf(At, F:KoreSymbolId) => hookOfBy(hookIs(At, F, hookCand({At:Map [ F ]}:>List)), hookCand({At:Map [ F ]}:>List))
+  // The candidate is computed once (hookOfAt binds it) and tested by hookIs.
+  syntax String ::= hookOf(Map, KoreSymbolId)               [function, total, symbol(hookOf)]
+                  | hookOfAt(Map, KoreSymbolId, String)     [function, total, symbol(hookOfAt)]   // the candidate
+                  | hookOfBy(Bool, String)                  [function, total, symbol(hookOfBy)]
+                  | hookCand(List)                          [function, total, symbol(hookCand)]   // the attributes
+  rule hookOf(At, F:KoreSymbolId) => hookOfAt(At, F, hookCand({At:Map [ F ]}:>List))
     requires F in_keys(At)
+  rule hookOfAt(At, F:KoreSymbolId, H) => hookOfBy(hookIs(At, F, H), H)
   rule hookOf(At, F:KoreSymbolId) => "" requires notBool F in_keys(At)
   rule hookOfBy(true, H) => H
   rule hookOfBy(false, _) => ""
