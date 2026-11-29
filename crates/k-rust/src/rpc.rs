@@ -6979,15 +6979,17 @@ endmodule
         assert!(plain["result"].get("state").is_some(), "{plain:#}");
     }
 
-    /// A default run whose step writes `chrChar` of a surrogate's number takes krust's own pick
-    /// `no-value` at chrchar-surrogate-number, whose choice gives `rest`: the answer lists it
-    /// under `readings` and, beside them, under `picks` as `{row, pick}`. A run that takes a
-    /// decided reading only (rule-with-two-priorities' `priority-smaller`) lists no `picks`.
-    /// Under that pick the rule applies with no value on its right-hand side, so the step also
-    /// takes rule-blocks-with-undefined-result's default `applied-blocks`
-    /// (kk:t03-applied-rule-blocks): `go(55296)` has no successor and is not final, where under
-    /// `undefined-rhs-does-not-block` it would be final. That reading is decided, so it is under
-    /// `readings` and not under `picks`.
+    /// A default run whose step writes `replaceAtBytes` of an empty source at an index past the
+    /// end takes krust's own pick `letter` at replaceat-empty-off-range, whose choice gives
+    /// `rest`: the answer lists it under `readings` and, beside them, under `picks` as
+    /// `{row, pick}`. A run that takes a decided reading only (rule-with-two-priorities'
+    /// `priority-smaller`) lists no `picks`. Under that pick the rule applies with no value on
+    /// its right-hand side, so the step also takes rule-blocks-with-undefined-result's default
+    /// `applied-blocks` (kk:t03-applied-rule-blocks): `go(abcd)` has no successor and is not
+    /// final, where under `undefined-rhs-does-not-block` it would be final. That reading is
+    /// decided, so it is under `readings` and not under `picks`. Moved: the pick was
+    /// chrchar-surrogate-number's `no-value` at `chrChar(55296)`, now that row's default and no
+    /// pick (cause: KCore's rel51).
     #[test]
     fn an_answer_lists_krusts_picks_beside_its_readings() {
         let mut service = RpcService::new(BackendSession::new(
@@ -6995,18 +6997,19 @@ endmodule
                 r#"[]
                 module TEST
                   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-                  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                  hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
                   sort SortS{} []
-                  hooked-symbol chrChar{}(SortInt{}) : SortString{} [function{}(), hook{}("STRING.chr")]
-                  symbol go{}(SortInt{}) : SortS{} [constructor{}(), functional{}()]
-                  symbol done{}(SortString{}) : SortS{} [constructor{}(), functional{}()]
-                  axiom{} \rewrites{SortS{}}(\and{SortS{}}(\top{SortS{}}(), go{}(N:SortInt{})), \and{SortS{}}(\top{SortS{}}(), done{}(chrChar{}(N:SortInt{})))) [UNIQUE'Unds'ID{}("step")]
+                  hooked-symbol replaceAtBytes{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{} [function{}(), hook{}("BYTES.replaceAt")]
+                  symbol go{}(SortBytes{}) : SortS{} [constructor{}(), functional{}()]
+                  symbol done{}(SortBytes{}) : SortS{} [constructor{}(), functional{}()]
+                  axiom{} \rewrites{SortS{}}(\and{SortS{}}(\top{SortS{}}(), go{}(B:SortBytes{})), \and{SortS{}}(\top{SortS{}}(), done{}(replaceAtBytes{}(B:SortBytes{}, \dv{SortInt{}}("5"), \dv{SortBytes{}}(""))))) [UNIQUE'Unds'ID{}("step")]
                 endmodule []"#,
             )
             .unwrap(),
             "TEST",
         ));
-        let state = encode_kore(&parse_pattern(r#"go{}(\dv{SortInt{}}("55296"))"#).unwrap()).unwrap();
+        let state =
+            encode_kore(&parse_pattern(r#"go{}(\dv{SortBytes{}}("abcd"))"#).unwrap()).unwrap();
         let response = request(
             &mut service,
             1,
@@ -7016,14 +7019,14 @@ endmodule
         assert_eq!(
             response["result"]["readings"],
             json!([
-                { "parameter": "chrchar-surrogate-number", "reading": "no-value" },
+                { "parameter": "replaceat-empty-off-range", "reading": "letter" },
                 { "parameter": "rule-blocks-with-undefined-result", "reading": "applied-blocks" }
             ]),
             "{response:#}"
         );
         assert_eq!(
             response["result"]["picks"],
-            json!([{ "row": "chrchar-surrogate-number", "pick": "no-value" }]),
+            json!([{ "row": "replaceat-empty-off-range", "pick": "letter" }]),
             "{response:#}"
         );
         let state = encode_kore(&parse_pattern("a{}()").unwrap()).unwrap();

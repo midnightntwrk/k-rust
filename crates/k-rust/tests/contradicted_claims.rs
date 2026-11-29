@@ -681,8 +681,8 @@ mod refusals {
     /// `Bytes` has one), at no open point and in every reading mode; its equation there pads to
     /// `-L` times `2^40` bytes and needs the same application again, so its attempt, which met
     /// the refusal, is undone. (Moved: the source was `chrChar` of a surrogate's number, now the
-    /// row chrchar-surrogate-number, where krust's answer at this `total` symbol is its recorded
-    /// pick, no unsupported hook. Move it again if `Int2Bytes` at a negative length gains a value
+    /// row chrchar-surrogate-number, where krust's answer at this `total` symbol is the
+    /// application left unevaluated, no unsupported hook. Move it again if `Int2Bytes` at a negative length gains a value
     /// or a reading.)
     pub(super) const REFUSALS: &str = r#"
 module MAIN
@@ -2269,7 +2269,7 @@ endmodule
     /// `cnt2`, `cntz` and `cnty` are `Int2Bytes`, whose value the definition does not give at a
     /// negative length such as `-1` (no `Bytes` has one), at no open point and in every reading
     /// mode; their equations hold there only. (Moved: the source was `chrChar` of a surrogate's
-    /// number, now the row chrchar-surrogate-number, where krust picks no value: at these
+    /// number, now the row chrchar-surrogate-number, whose default is no value: at these
     /// symbols, not declared `total`, that is `\bottom` with no equation attempted. Move this
     /// fixture again if `Int2Bytes` at a negative length gains a value or a reading.)
     ///
