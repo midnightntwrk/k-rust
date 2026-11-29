@@ -1292,6 +1292,28 @@ mod tests {
         }
     }
 
+    /// Under the named reading `kk:t538-bytes-mint-signedness#signed` a run takes `signed`, in
+    /// either mode: `B200[150p8]` is the byte at -106, which `getMInt` states no value of, where
+    /// the registry's default `unsigned` gives the byte at 150; the run records `signed`.
+    #[test]
+    fn a_named_signed_reading_reads_a_top_bit_index_as_negative() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{NamedReadings, ParameterReading, ReadingMode, ReadingScope};
+        let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let arguments = [zeros(200), word(8, 150_u32)];
+        let named = NamedReadings::from_ids(&["kk:t538-bytes-mint-signedness#signed"]).unwrap();
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let _run = ReadingScope::enter_named(mode, named.clone());
+            let (result, readings) = in_mode(mode, || evaluate("BYTES.getMInt", &arguments))
+                .unwrap_or_else(|point| panic!("{mode:?} stopped at {point}"));
+            assert!(
+                matches!(result, BuiltinResult::Bottom(_)),
+                "{mode:?}: {result:?}"
+            );
+            assert_eq!(readings, [ParameterReading::of(point, SIGNED)], "{mode:?}");
+        }
+    }
+
     /// At width 8 (kk:t538-bytes-mint-signedness (6), `B200` the 200 zero bytes): `B200[150p8]`
     /// is the byte at 150, `0p8`, under `unsigned` and none under `signed` (-106); the same for
     /// the update, the substrings and the replacement at 150; `B256[200p8]` is the byte at 200
