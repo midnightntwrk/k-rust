@@ -472,6 +472,11 @@ t476-uncovered-argument-uncovered-rest-taken = ["defaults"]
 t476-capture-not-prevented = ["hooks"]
 t476-bound-replaced = ["hooks"]
 t796-middle-bound = ["hooks"]
+# DEFCITE-B: kk:t796-binder-middle-nonterminals's point kvar-position (row
+# binder-middle-variable-position), off its default variable-last, at the one rule both t796's and
+# t476's kvar-position meet (t476-variable-last).
+t796-kvar-position-variable-first-taken = ["defaults"]
+t796-kvar-position-position-rest-taken = ["defaults"]
 t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
