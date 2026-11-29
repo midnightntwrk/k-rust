@@ -6,21 +6,24 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Case plan group ffi-world-rest (n1/CASEPLAN.toml), the two rows whose hooks K's text states at an
 #   argument sort with no sort hook: FFI.call and FFI.call_variadic, whose return type is of sort FFIType.
-#   The group's other five hooks are the group's earlier control's, not this one's; FFI.address stands
-#   here as the call's address argument.
-#   The text: Int, String, Bytes and List declared with hook{}("INT.Int"), hook{}("STRING.String"),
-#   hook{}("BYTES.Bytes") and hook{}("LIST.List"); FFIType declared by its KORE name with no attribute,
-#   sort SortFFIType{} [], with two constant constructors of the text, void and sint; constructors go and
-#   c(Bytes, Bytes); the text K-shaped (each constructor one value, injective, no confusion, and the no-junk
-#   axiom of S) but for FFIType, which is left unclosed: no no-junk axiom over void and sint; nil declared with hook{}("LIST.unit") at ()
-#   : List, total, with the functional axiom kompile writes for it; three symbols declared with the hooks
-#   FFI.address, FFI.call and FFI.call_variadic at K's signatures (ffi.md:129, 85, 100): fa at (String) :
-#   Int, fc at (Int, List, List, FFIType) : Bytes, fv at (Int, List, List, List, FFIType) : Bytes, each
-#   function{}() and no total{}(), no axiom stating a value of any; and the one rewrite axiom
-#   go => c(fc(fa("abs"), nil(), nil(), void()), fv(fa("printf"), nil(), nil(), nil(), sint())), each
-#   literal a \dv of String.
-#   The signatures. Every sort of fa, and every sort of fc and fv but the last argument, is one at which
-#   K's text states its hook by its sort hook (kk:t405-hook-attribute [ruling.kore] (2)). The last
+#   The group's other five hooks are the group's earlier control's, not this one's.
+#   The text: KItem declared by that name; Int, String, Bytes and List declared with hook{}("INT.Int"),
+#   hook{}("STRING.String"), hook{}("BYTES.Bytes") and hook{}("LIST.List"), List with the concat{}(),
+#   element{}() and unit{}() attributes naming cat, el and nil; FFIType declared by its KORE name with no
+#   attribute, sort SortFFIType{} [], with two constant constructors of the text, void and sint;
+#   constructors go and c(Bytes, Bytes); the text K-shaped (each constructor one value, injective, no
+#   confusion, and the no-junk axiom of S) but for FFIType, which is left unclosed: no no-junk axiom over
+#   void and sint; cat, el and nil declared with hook{}("LIST.concat") at (List, List) : List,
+#   hook{}("LIST.element") at (KItem) : List and hook{}("LIST.unit") at () : List, each total, nil with
+#   the functional axiom kompile writes for it; two symbols declared with the hooks FFI.call and
+#   FFI.call_variadic at K's signatures (ffi.md:85, 100): fc at (Int, List, List, FFIType) : Bytes, fv at
+#   (Int, List, List, List, FFIType) : Bytes, each function{}() and no total{}(), no axiom stating a value
+#   of either; and the one rewrite axiom go => c(fc(3, nil(), nil(), void()), fv(4, nil(), nil(), nil(),
+#   sint())), each literal a \dv of Int.
+#   The signatures. nil is at a sort at which K's text states LIST.unit: List's element{}() symbol is
+#   declared at SortKItem{}, as kk:t405-hook-attribute [ruling.kore] (2) asks of a collection's sort. Every
+#   sort of fc and fv but the last argument is one at which K's text states its hook by its sort hook
+#   (t405 [ruling.kore] (2)). The last
 #   argument of fc and fv is at SortFFIType{}, which carries no sort hook: kk:t798-hookless-library-sort-recognition
 #   [ruling.kore] (2) meets that test at a sort declared with no hook attribute whose whole name is
 #   SortFFIType{}, at FFI.call's fourth argument and FFI.call_variadic's fifth, exactly the positions
@@ -36,9 +39,10 @@
 #   text's FFIType to void and sint would rest on how they relate to FFI's #void and #sint, t790's open
 #   point, so the text writes none and its FFIType is unclosed. The end below reads no element of FFIType: the two calls have no stated
 #   value at any argument (kk:t778-ffi-hooks-ffitype (5), (10); kk:t788-ffi-world-results (3), (4)), so
-#   which return type each is passed changes nothing. The case plan's address argument fa("abs") is
-#   kept: the address is itself an application of FFI.address, a residual inside a residual.
-#   The values. Each of the three is world-dependent: its sentence says what a run does with native code
+#   which return type each is passed changes nothing. The case plan's address argument fa("abs"), an
+#   application of FFI.address, is replaced by Int literals: FFI.address is c1280's and c1281's, and a
+#   residual inside a residual is a point of its own (kore.k answers KK-WAVE0-L3-UNSTATED there).
+#   The values. Each of the two is world-dependent: its sentence says what a run does with native code
 #   and names no element of the theory (kk:t788-ffi-world-results (2); kk:t778-ffi-hooks-ffitype (5)).
 #   Each is declared a function and not total, so each application is one element or nothing, the same
 #   at every occurrence in a model (kk:t788-ffi-world-results (1)); no one-value fact is written. Whether
@@ -50,8 +54,7 @@
 #   The end under the registry's decided default rest (parameter random-and-uuid-results,
 #   kcore/open-points.toml, whose members include t788's seven hooks). Each application is its
 #   interpretation's own value or none; nothing computes it, and it stays a residual of unknown
-#   definedness. Where fa("abs") has no value, fc of it has none (kk:t10-fn-innermost (2)); where it has
-#   one, fc at it is again an application of no stated value. go's one rewrite axiom has no requires and
+#   definedness. go's one rewrite axiom has no requires and
 #   no competitor, so it applies at go (under kk:t03-applied-rule-blocks's decided default applied-blocks
 #   where its right side has no value). Where every application is one element, c of the two calls is
 #   go's one successor, which no axiom rewrites: final (kk:t06-final-configuration). Where one has none,
@@ -71,4 +74,4 @@ MODULE = "C1301-WORLD-T788-FFI-CALL-FFITYPE"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfa\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abs\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblvoid\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))),`kore'Patterns`(`kore'App`(#token(\"Lblfv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfa\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"printf\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblsint\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblvoid\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))),`kore'Patterns`(`kore'App`(#token(\"Lblfv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblsint\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
