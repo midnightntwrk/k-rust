@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c851-cases1-t715-int-min-max-abs.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the one
+#   values of lo, hi and mag, which the stated values are; none names another value.
+#   The text: a sort N declared with hook{}("INT.Int"); symbols lo and hi declared with hook{}("INT.min")
+#   and hook{}("INT.max") at (N, N) : N, and mag declared with hook{}("INT.abs") at (N) : N; constants go
+#   and c of ten arguments at N; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X0, .., X9))); and the rewrite axiom go => c(lo(3, -7), hi(3, -7), lo(5, 5),
+#   hi(5, 5), mag(-5), mag(0), mag(5), mag(-9223372036854775808), lo(-9223372036854775809, 0),
+#   hi(18446744073709551616, 0)), each argument a \dv{N}. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The signatures. K's text states INT.min and INT.max at (Int, Int) : Int and INT.abs at (Int) : Int
+#   (domains.md:1284-1285, 1293), and every sort of the three symbols is declared with INT.Int's sort
+#   hook, so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test, and the theory holds the hook's
+#   value, one element, at every argument (t405 [ruling.kore] (2)).
+#   The literals. Each writes the integer of its sign and decimal digits (t405 reason (11)), with no
+#   bound on its size (domains.md:1196-1197).
+#   The values, by kk:t715-int-min-max-abs, settled, its points: minInt(3, -7) = -7 and maxInt(3, -7) = 3;
+#   minInt(5, 5) = maxInt(5, 5) = 5; absInt(-5) = 5, absInt(0) = 0, absInt(5) = 5;
+#   absInt(-9223372036854775808) = 9223372036854775808, 2 to the 63, beyond the 64-bit signed integers,
+#   since Int has no bound and absInt sets no argument apart (t715 reason (4)); and
+#   minInt(-9223372036854775809, 0) = -9223372036854775809 and maxInt(18446744073709551616, 0) =
+#   18446744073709551616, the exact integers beyond 64 bits (t715 reason (4)).
+#   The step. go steps to c(-7, 3, 5, 5, 5, 0, 5, 9223372036854775808, -9223372036854775809,
+#   18446744073709551616), one element by c's one-value axiom, and to no other (kk:t02-step-successors
+#   [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so it is final
+#   (kk:t06-final-configuration).
+#   The end: that finals pattern, each value in its one spelling, Int2String's, the sign written only for
+#   a negative integer (domains.md:1822-1823). No unsettled entry bears: the end is the same in every
+#   model, and no ticket is answered, the three hooks having a value at every Int.
+
+[inputs]
+DEF = { "$file" = "c851-cases1-t715-int-min-max-abs.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C851-CASES1-T715-INT-MIN-MAX-ABS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-7\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9223372036854775808\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-9223372036854775809\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"18446744073709551616\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))))))))" } }]

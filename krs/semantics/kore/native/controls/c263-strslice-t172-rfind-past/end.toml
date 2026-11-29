@@ -4,6 +4,8 @@
 # it from this file.
 module = "C263-STRSLICE-T172-RFIND-PAST"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c260-strslice-t245-rfind-direction's, with the rewrite axiom go => c(rfnd("abc", "c", 5)).
 rfnd is STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as
 in c260.

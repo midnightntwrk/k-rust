@@ -1,12 +1,15 @@
 //! A rule whose left side matches and whose `requires` holds, but whose right side has no value
-//! there, beside a rule of a larger priority number (kk:t03-applied-rule-blocks): whether it
-//! blocks that rule is the parameter `rule-blocks-with-undefined-result`. Under its default,
-//! `applied-blocks`, `a(0)` has no successor; under `undefined-rhs-does-not-block` it steps to
-//! `c(0)`. A step at such an instance answers the parameter's open point in strict mode (and
-//! with no reading scope open, as a bare step has), and in default mode takes `applied-blocks`
-//! and records it on what it gives. Where no rule of a larger number may apply there, or the
-//! result is emptied by the `ensures` alone with the right side defined, both readings give the
-//! same successors, and the step takes no reading in either mode.
+//! there (kk:t03-applied-rule-blocks): whether it applies, and so blocks the rules of a larger
+//! priority number and keeps the configuration from being final, is the parameter
+//! `rule-blocks-with-undefined-result`. Under its default, `applied-blocks`, `a(0)` has no
+//! successor and is not final; under `undefined-rhs-does-not-block` it steps to `c(0)` beside a
+//! rule `a(X) => c(X)` of a larger number, and with no rule of a larger number that applies it is
+//! final (kk:t06-final-configuration: a final configuration is one no rule applies to). The
+//! readings so differ at every such instance, whatever the larger numbers hold. A step at one
+//! answers the parameter's open point in strict mode (and with no reading scope open, as a bare
+//! step has), and in default mode takes `applied-blocks` and records it on what it gives. Where
+//! the result is emptied by the `ensures` alone with the right side defined, the rule applies
+//! under both readings, and the step takes no reading in either mode.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::diagnostic::BackendDiagnostic;
@@ -195,7 +198,7 @@ type Leaf = (String, Vec<(&'static str, &'static str)>, Halt);
 
 /// The run from `term` in `mode`, `depth` steps deep, leaf by leaf.
 fn run(definition: &BackendDefinition, term: &str, depth: u64, mode: ReadingMode) -> Vec<Leaf> {
-    let result = crate::support::execute_checking_explore(
+    let result = k_rust_backend::rewrite::execute_with_solver(
         definition,
         subject(definition, term),
         ExecutionOptions {
@@ -267,82 +270,15 @@ fn an_undefined_result_beside_a_rule_that_may_apply_is_the_parameters_open_point
     }
 }
 
-/// t03 at `a(0)` under an Explore assignment: with no reading assigned the step stops as in
-/// strict mode and the run needs the parameter; with `applied-blocks` assigned it runs as
-/// default mode does, recording the reading; with `undefined-rhs-does-not-block` assigned,
-/// whose step krust does not compute, the run records a gap and the step stops at the point,
-/// taking no reading, which holds whatever the reading.
+/// Where no rule of a larger number applies at the undefined step's instances, the readings still
+/// differ: under `applied-blocks` `divides` applies at `a(0)`, which has no successor and is not
+/// final; under `undefined-rhs-does-not-block` no rule applies to `a(0)`, which is final. So
+/// strict mode stops at the parameter's open point and default mode takes `applied-blocks` and
+/// records it. The only rule of a larger number matches `a(1)`, which the probe of the
+/// variable-free `a(0)` refutes; or it matches `d(_)`, stored under another root; or there is
+/// none.
 #[test]
-fn an_explore_run_reads_rule_blocks_with_undefined_result_or_records_a_gap() {
-    use k_rust_backend::open_point::GapCause;
-    let definition = load(&[DIVIDES, FALLBACK]);
-    let point = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
-    let explored = |assignment: &[(&str, &str)]| {
-        let (result, needed, gaps) = crate::support::execute_explored(
-            &definition,
-            subject(&definition, ZERO),
-            ExecutionOptions {
-                max_depth: 1,
-                ..ExecutionOptions::default()
-            },
-            assignment,
-        );
-        let leaves = result
-            .leaves
-            .iter()
-            .map(|leaf| {
-                (
-                    leaf.readings()
-                        .iter()
-                        .map(|reading| (reading.parameter, reading.reading))
-                        .collect::<Vec<_>>(),
-                    match &leaf.halt_reason {
-                        HaltReason::Trivial { rule_id, .. } => Halt::Undefined(rule_id.clone()),
-                        HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
-                            point, ..
-                        }) => Halt::Open(*point),
-                        _ => Halt::Other,
-                    },
-                )
-            })
-            .collect::<Vec<_>>();
-        let gaps = gaps
-            .iter()
-            .map(|gap| (gap.point, gap.reading, gap.cause))
-            .collect::<Vec<_>>();
-        (leaves, needed, gaps)
-    };
-    assert_eq!(
-        explored(&[]),
-        (vec![(vec![], Halt::Open(point))], Some(point), vec![])
-    );
-    assert_eq!(
-        explored(&[APPLIED_BLOCKS]),
-        (
-            vec![(
-                vec![APPLIED_BLOCKS],
-                Halt::Undefined(Some("divides".to_owned()))
-            )],
-            None,
-            vec![]
-        )
-    );
-    assert_eq!(
-        explored(&[(APPLIED_BLOCKS.0, "undefined-rhs-does-not-block")]),
-        (
-            vec![(vec![], Halt::Open(point))],
-            None,
-            vec![(point, "undefined-rhs-does-not-block", GapCause::NotComputed)]
-        )
-    );
-}
-
-/// Where no rule of a larger number may apply at the undefined step's instances, both readings
-/// give `a(0)` no successor: neither mode stops or takes a reading. The only such rule matches
-/// `a(1)`, which the probe of the variable-free `a(0)` refutes; or it matches `d(_)`, stored
-/// under another root; or there is none.
-#[test]
-fn an_undefined_result_no_other_rule_may_follow_takes_no_reading() {
+fn an_undefined_result_no_other_rule_may_follow_depends_on_finality() {
     for rules in [
         &[DIVIDES, AT_ONE_LATER][..],
         &[DIVIDES, ELSEWHERE][..],
@@ -350,16 +286,115 @@ fn an_undefined_result_no_other_rule_may_follow_takes_no_reading() {
     ] {
         let definition = load(rules);
         let zero = printed(&definition, ZERO);
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            assert_eq!(
-                run(&definition, ZERO, 1, mode),
-                [(
-                    zero.clone(),
-                    vec![],
-                    Halt::Undefined(Some("divides".to_owned()))
-                )],
-                "{rules:?} {mode:?}"
+        assert_eq!(
+            run(&definition, ZERO, 1, ReadingMode::Strict),
+            [(
+                zero.clone(),
+                vec![],
+                Halt::Open(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+            )],
+            "{rules:?}"
+        );
+        assert_eq!(
+            run(&definition, ZERO, 1, ReadingMode::Default),
+            [(
+                zero.clone(),
+                vec![APPLIED_BLOCKS],
+                Halt::Undefined(Some("divides".to_owned()))
+            )],
+            "{rules:?}"
+        );
+    }
+}
+
+/// The text of the control c75-dd-t03-applied-blocks (c12-t03-false-ensures's), whose start is
+/// `d`: `f(a)` has no value, since the equation `f(a) = b ensures a = b` applies at `a` with a
+/// false `ensures` and so restricts the `owise` equation `f(X) = c`; and the one rule
+/// `d => f(a)` matches `d`. No rule of a larger number exists.
+const C75: &str = r#"[]
+module C12-T03-FALSE-ENSURES
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lbld{}())) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \equals{SortS{}, SortS{}} (Lbla{}(), Lblb{}())))) []
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Y:SortS{}), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblc{}(), \top{SortS{}} ()))) [owise{}()]
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblf{}(Lbla{}())) []
+endmodule []
+"#;
+
+/// c75's shape: the one rule `d => f(a)` applies at `d` and its right side has no value there,
+/// with no rule of a larger number. Under `applied-blocks` `d` has no successor and is not final
+/// (the end is {}); under `undefined-rhs-does-not-block` no rule applies to `d`, which is final
+/// (the end is {d}). So the step depends on the parameter by finality alone: in both execution
+/// modes a default-mode run takes `applied-blocks` and records it on its one leaf, `d`'s
+/// undefined step, and a strict run stops at `d` at the parameter's open point, taking no
+/// reading.
+#[test]
+fn a_lone_rule_with_an_undefined_right_side_depends_on_the_parameter_by_finality() {
+    let definition = BackendDefinition::internalize(
+        &parse_definition(C75).expect("the text parses"),
+        "C12-T03-FALSE-ENSURES",
+    )
+    .expect("the text loads");
+    let start = subject(&definition, "Lbld{}()");
+    let printed_start = format!("{:?}", start.term);
+    for execution_mode in [ExecutionMode::All, ExecutionMode::Any] {
+        for reading_mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let result = execute(
+                &definition,
+                start.clone(),
+                ExecutionOptions {
+                    max_depth: 2,
+                    mode: execution_mode,
+                    reading_mode,
+                    ..ExecutionOptions::default()
+                },
             );
+            let context = format!("{execution_mode:?} {reading_mode:?}: {result:#?}");
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("one leaf: {context}");
+            };
+            assert_eq!(format!("{:?}", leaf.pattern.term), printed_start, "{context}");
+            let readings = leaf
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter, reading.reading))
+                .collect::<Vec<_>>();
+            match reading_mode {
+                ReadingMode::Strict => {
+                    assert!(
+                        matches!(
+                            &leaf.halt_reason,
+                            HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                                point,
+                                ..
+                            }) if *point == OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+                        ),
+                        "{context}"
+                    );
+                    assert_eq!(readings, [], "{context}");
+                }
+                _ => {
+                    assert!(
+                        matches!(&leaf.halt_reason, HaltReason::Trivial { .. }),
+                        "{context}"
+                    );
+                    assert_eq!(readings, [APPLIED_BLOCKS], "{context}");
+                }
+            }
         }
     }
 }
@@ -835,24 +870,25 @@ mod symbolic {
         }
     }
 
-    /// A subject with variables is not probed: under the undefined sub-case's condition it may
-    /// simplify to a term the probe did not read, so a rule of a larger number its rule index
-    /// holds counts as one that may apply unless its left-hand side clashes with the subject at a
-    /// constructor or a literal. On `a(Y)` the index holds none beside `divides` alone, nor
-    /// beside `d(X) => c(X)`, which is stored under another root; then the undefined sub-case at
-    /// `Y = 0` has no successor under both readings and the step takes none. Beside the fallback
-    /// it answers the open point, and beside `a(1) => c(1)` too, whose literal meets the
-    /// subject's variable `Y`, though that rule applies at no instance of the sub-case (`Y = 0`):
-    /// the over-approximation, which only stops more often.
+    /// On `a(Y)` the undefined sub-case at `Y = 0` depends on the parameter whatever the rule
+    /// index holds of a larger number: beside the fallback, which applies there, the instance
+    /// steps to `c(0)` under `undefined-rhs-does-not-block`; with no rule of a larger number
+    /// (`divides` alone, or beside `d(X) => c(X)`, stored under another root) or one that applies
+    /// at no instance of the sub-case (`a(1) => c(1)`), it is final under that reading. Under
+    /// `applied-blocks` it has no successor and is not final, so without a default scope the
+    /// step answers the open point in every case.
     #[test]
-    fn a_symbolic_step_depends_where_its_index_holds_a_larger_number() {
-        assert_eq!(symbolic_step(&[DIVIDES]), Ok(1));
-        assert_eq!(symbolic_step(&[DIVIDES, ELSEWHERE]), Ok(1));
-        for later in [FALLBACK, AT_ONE_LATER] {
+    fn a_symbolic_step_depends_whatever_its_index_holds_of_a_larger_number() {
+        for rules in [
+            &[DIVIDES][..],
+            &[DIVIDES, ELSEWHERE][..],
+            &[DIVIDES, FALLBACK][..],
+            &[DIVIDES, AT_ONE_LATER][..],
+        ] {
             assert_eq!(
-                symbolic_step(&[DIVIDES, later]),
+                symbolic_step(rules),
                 Err(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT),
-                "{later}"
+                "{rules:?}"
             );
         }
     }
@@ -1022,30 +1058,32 @@ mod symbolic {
 
     /// On the symbolic `q(a(Y), Z)` the first rule gives `b(10 /Int Y)` where `Y =/= 0` and
     /// leaves an undefined sub-case at `Y = 0`. `q(d(X), C) => c(X)` clashes with the subject at
-    /// `a` against `d`, two symbols declared `constructor`, which no instance of `Y` or `Z` and
-    /// no simplification of the subject changes: it applies at no instance, both readings give
-    /// the sub-case no successor, and the step takes no reading in either mode. `q(a(X), d(W))`
-    /// meets the subject's variable `Z` with `d(W)`, so it may apply at an instance of the
-    /// sub-case: strict mode answers the open point and default mode records `applied-blocks`.
+    /// `a` against `d`, two symbols declared `constructor`: it applies at no instance, so the
+    /// sub-case is final under `undefined-rhs-does-not-block`. `q(a(X), d(W))` meets the
+    /// subject's variable `Z` with `d(W)`, so it may give an instance of the sub-case a
+    /// successor under that reading. Under `applied-blocks` the sub-case has no successor and is
+    /// not final, so beside either sibling strict mode answers the open point and default mode
+    /// records `applied-blocks`.
     #[test]
-    fn a_symbolic_sibling_clashing_at_a_constructor_takes_no_reading() {
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            assert_eq!(pair_step(PAIR_CLASH, mode), (Ok(1), vec![]), "{mode:?}");
+    fn a_symbolic_sibling_clashing_at_a_constructor_still_depends_on_the_parameter() {
+        for sibling in [PAIR_CLASH, PAIR_MAY] {
+            assert_eq!(
+                pair_step(sibling, ReadingMode::Strict),
+                (Err(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT), vec![]),
+                "{sibling}"
+            );
+            assert_eq!(
+                pair_step(sibling, ReadingMode::Default),
+                (
+                    Ok(1),
+                    vec![ParameterReading {
+                        parameter: APPLIED_BLOCKS.0,
+                        reading: APPLIED_BLOCKS.1,
+                    }]
+                ),
+                "{sibling}"
+            );
         }
-        assert_eq!(
-            pair_step(PAIR_MAY, ReadingMode::Strict),
-            (Err(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT), vec![])
-        );
-        assert_eq!(
-            pair_step(PAIR_MAY, ReadingMode::Default),
-            (
-                Ok(1),
-                vec![ParameterReading {
-                    parameter: APPLIED_BLOCKS.0,
-                    reading: APPLIED_BLOCKS.1,
-                }]
-            )
-        );
     }
 
     /// `e`, a constructor of `Cmd` over a `Key`.
@@ -1089,35 +1127,36 @@ mod symbolic {
     }
 
     /// On the symbolic `q(a(Y), e("v"))` the first rule leaves an undefined sub-case at `Y = 0`,
-    /// and `q(a(X), e("u"))` meets the subject only at the literals `"u"` and `"v"`. At a `Key`
-    /// declared with `hasDomainValues` and no hook, that the two are apart is sentence (a) of
-    /// `hookless-token-literal`: a default-mode step takes `distinct-elements`, records it, and
-    /// finds that the rule applies at no instance, so both readings of
-    /// `rule-blocks-with-undefined-result` give the sub-case no successor and it takes none. A
-    /// strict step takes no reading of the literals, so the rule may apply there, and the step
-    /// answers the open point of `rule-blocks-with-undefined-result` rather than decide the
-    /// literals apart. The contrast differs only in the sort's hook: at a `Key` hooked
-    /// `STRING.String` the two texts are distinct strings, the rule clashes in both modes, and the
-    /// step takes no reading.
+    /// and `q(a(X), e("u"))` meets the subject only at the literals `"u"` and `"v"`. Whether the
+    /// sibling applies there decides nothing of the step: if it does the sub-case has a
+    /// successor under `undefined-rhs-does-not-block`, and if not it is final, while under
+    /// `applied-blocks` it has neither. So whether the two literals are apart (at a `Key` with no
+    /// hook, sentence (a) of `hookless-token-literal`; at a `Key` hooked `STRING.String`, two
+    /// distinct strings) is not read: in both modes and at both sorts the step takes no reading
+    /// of `hookless-token-literal`, strict mode answers the open point of
+    /// `rule-blocks-with-undefined-result` and default mode records only `applied-blocks`.
     #[test]
-    fn a_symbolic_sibling_clashing_at_hookless_literals_clashes_only_where_the_point_is_read() {
+    fn a_symbolic_sibling_meeting_the_subject_at_two_literals_reads_neither_literal() {
         const HOOKLESS_KEY: &str = r#"sort SortKey{} [hasDomainValues{}()]"#;
         const HOOKED_KEY: &str =
             r#"hooked-sort SortKey{} [hook{}("STRING.String"), hasDomainValues{}()]"#;
-        let distinct = ParameterReading {
-            parameter: "hookless-token-literal",
-            reading: "distinct-elements",
-        };
-        assert_eq!(
-            keyed_step(HOOKLESS_KEY, ReadingMode::Default),
-            (Ok(1), vec![distinct])
-        );
-        assert_eq!(
-            keyed_step(HOOKLESS_KEY, ReadingMode::Strict),
-            (Err(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT), vec![])
-        );
-        for mode in [ReadingMode::Default, ReadingMode::Strict] {
-            assert_eq!(keyed_step(HOOKED_KEY, mode), (Ok(1), vec![]), "{mode:?}");
+        for key in [HOOKLESS_KEY, HOOKED_KEY] {
+            assert_eq!(
+                keyed_step(key, ReadingMode::Default),
+                (
+                    Ok(1),
+                    vec![ParameterReading {
+                        parameter: APPLIED_BLOCKS.0,
+                        reading: APPLIED_BLOCKS.1,
+                    }]
+                ),
+                "{key}"
+            );
+            assert_eq!(
+                keyed_step(key, ReadingMode::Strict),
+                (Err(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT), vec![]),
+                "{key}"
+            );
         }
     }
 }

@@ -1,0 +1,45 @@
+[]
+module C873-CASES2-T721-BYTES2INT-NONEMPTY
+  sort SortS{} []
+  // B is Bytes's domain and N Int's, by their sort hooks; E and G are plain sorts, their constructors
+  // read by their symbol attributes, and each constructor's id is the one kompile writes for the
+  // constant its attribute names, so that the id and the attribute name the same constant
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  sort SortG{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LbllittleEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("littleEndianBytes"), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  symbol LblsignedBytes{}() : SortG{} [constructor{}(), symbol'Kywd'{}("signedBytes"), functional{}(), injective{}()]
+  symbol LblunsignedBytes{}() : SortG{} [constructor{}(), symbol'Kywd'{}("unsignedBytes"), functional{}(), injective{}()]
+  // i2b and b2i are BYTES.int2bytes and BYTES.bytes2int by their hooks (domains.md:2082-2083)
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  hooked-symbol Lblb2i{}(SortB{}, SortE{}, SortG{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.bytes2int"), functional{}()]
+  // go, every c-term and the four constructors denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}, K6:SortN{}, K7:SortN{}, K8:SortN{}, K9:SortN{}, K10:SortN{}, K11:SortN{}, K12:SortN{}, K13:SortN{}, K14:SortN{}, K15:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LbllittleEndianBytes{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortG{}, \equals{SortG{}, R} (Val:SortG{}, LblsignedBytes{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortG{}, \equals{SortG{}, R} (Val:SortG{}, LblunsignedBytes{}())) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}, X6:SortN{}, X7:SortN{}, X8:SortN{}, X9:SortN{}, X10:SortN{}, X11:SortN{}, X12:SortN{}, X13:SortN{}, X14:SortN{}, X15:SortN{}))) []
+  // go steps to c of the sixteen points of kk:t721-bytes2int-nonempty, in the entry's order, each
+  // Bytes built by i2b: <01 02> = i2b(2, 258, BE), <80 00> = i2b(2, 32768, BE), <00 80> =
+  // i2b(2, 128, BE), <FF> = i2b(1, 255, BE), <80> = i2b(1, 128, LE), <00 01> = i2b(2, 1, BE),
+  // <00 FF> = i2b(2, 255, BE), <FF FF> = i2b(2, -1, BE), <01 00 .. 00> (nine bytes) =
+  // i2b(9, 2^64, BE), <80 00 .. 00> (nine bytes) = i2b(9, 2^71, BE), <FF .. FF> (nine bytes) =
+  // i2b(9, -1, LE)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblunsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), LblbigEndianBytes{}()), LbllittleEndianBytes{}(), LblunsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("32768"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("32768"), LblbigEndianBytes{}()), LbllittleEndianBytes{}(), LblsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("128"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("1"), \dv{SortN{}}("255"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblunsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("1"), \dv{SortN{}}("255"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("1"), \dv{SortN{}}("255"), LblbigEndianBytes{}()), LbllittleEndianBytes{}(), LblsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("1"), \dv{SortN{}}("128"), LbllittleEndianBytes{}()), LbllittleEndianBytes{}(), LblunsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("1"), \dv{SortN{}}("128"), LbllittleEndianBytes{}()), LbllittleEndianBytes{}(), LblsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("1"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblunsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("255"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("-1"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("9"), \dv{SortN{}}("18446744073709551616"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblunsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("9"), \dv{SortN{}}("2361183241434822606848"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblsignedBytes{}()), Lblb2i{}(Lbli2b{}(\dv{SortN{}}("9"), \dv{SortN{}}("-1"), LbllittleEndianBytes{}()), LbllittleEndianBytes{}(), LblsignedBytes{}()))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{}, Y5:SortN{}, Y6:SortN{}, Y7:SortN{}, Y8:SortN{}, Y9:SortN{}, Y10:SortN{}, Y11:SortN{}, Y12:SortN{}, Y13:SortN{}, Y14:SortN{}, Y15:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}, X6:SortN{}, X7:SortN{}, X8:SortN{}, X9:SortN{}, X10:SortN{}, X11:SortN{}, X12:SortN{}, X13:SortN{}, X14:SortN{}, X15:SortN{}), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{}, Y5:SortN{}, Y6:SortN{}, Y7:SortN{}, Y8:SortN{}, Y9:SortN{}, Y10:SortN{}, Y11:SortN{}, Y12:SortN{}, Y13:SortN{}, Y14:SortN{}, Y15:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortN{}}(X2:SortN{}, Y2:SortN{}), \and{SortN{}}(X3:SortN{}, Y3:SortN{}), \and{SortN{}}(X4:SortN{}, Y4:SortN{}), \and{SortN{}}(X5:SortN{}, Y5:SortN{}), \and{SortN{}}(X6:SortN{}, Y6:SortN{}), \and{SortN{}}(X7:SortN{}, Y7:SortN{}), \and{SortN{}}(X8:SortN{}, Y8:SortN{}), \and{SortN{}}(X9:SortN{}, Y9:SortN{}), \and{SortN{}}(X10:SortN{}, Y10:SortN{}), \and{SortN{}}(X11:SortN{}, Y11:SortN{}), \and{SortN{}}(X12:SortN{}, Y12:SortN{}), \and{SortN{}}(X13:SortN{}, Y13:SortN{}), \and{SortN{}}(X14:SortN{}, Y14:SortN{}), \and{SortN{}}(X15:SortN{}, Y15:SortN{}))) [constructor{}()]
+  axiom{} \not{SortE{}}(\and{SortE{}}(LbllittleEndianBytes{}(), LblbigEndianBytes{}())) [constructor{}()]
+  axiom{} \not{SortG{}}(\and{SortG{}}(LblsignedBytes{}(), LblunsignedBytes{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblb2i{}(K0:SortB{}, K1:SortE{}, K2:SortG{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LbllittleEndianBytes{}(), LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortG{}}(LblsignedBytes{}(), LblunsignedBytes{}(), \bottom{SortG{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, \exists{SortS{}}(X1:SortN{}, \exists{SortS{}}(X2:SortN{}, \exists{SortS{}}(X3:SortN{}, \exists{SortS{}}(X4:SortN{}, \exists{SortS{}}(X5:SortN{}, \exists{SortS{}}(X6:SortN{}, \exists{SortS{}}(X7:SortN{}, \exists{SortS{}}(X8:SortN{}, \exists{SortS{}}(X9:SortN{}, \exists{SortS{}}(X10:SortN{}, \exists{SortS{}}(X11:SortN{}, \exists{SortS{}}(X12:SortN{}, \exists{SortS{}}(X13:SortN{}, \exists{SortS{}}(X14:SortN{}, \exists{SortS{}}(X15:SortN{}, Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}, X6:SortN{}, X7:SortN{}, X8:SortN{}, X9:SortN{}, X10:SortN{}, X11:SortN{}, X12:SortN{}, X13:SortN{}, X14:SortN{}, X15:SortN{}))))))))))))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

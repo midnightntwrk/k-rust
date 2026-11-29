@@ -3,13 +3,16 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the added idem law is t35's
+#   unconditional form, which c102 is written not to hold.
 #   The text: c101-kerr-t35-left-out's, with the idempotency equality written under a premise:
 #   axiom{R} \implies{R}(\top{R}(), \equals{SortC{}, R}(cat(K:SortC{}, K:SortC{}), K:SortC{})) [idem{}()].
 #   The start is r(cat(el(a), el(b))).
 #   Not the erratum. kk:t35-set-concat-overlap [ruling.kore] (4)'s form is unconditional, "no \implies,
 #   \and or requires around it"; this sentence has an \implies around it, so it is not of the form, and a
 #   sentence of the same meaning in another form stays in the theory with its own no-model ((4)). It is
-#   the variant just outside t35's form that must stay.
+#   the variant just outside t35's form that must stay: \implies with the premise \top means its
+#   conclusion (kk:t745-propositional-connectives-quantifiers).
 #   Its meaning. By (3)'s steps the theory then has no model: at K = el(a), one element, cat(K, K) has no
 #   value (two sets with the item a in common, t35 [ruling]) while K has one.
 #   The end. The theory has no model, so no start has a final configuration in a model of it; the run

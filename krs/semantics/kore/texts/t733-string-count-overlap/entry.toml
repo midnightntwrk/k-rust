@@ -1,0 +1,102 @@
+id = "t733-string-count-overlap"
+kind = "text"
+family = "strings"
+subject = '''countAllOccurrences at a non-empty needle two of whose occurrences in the haystack overlap, here countAllOccurrences("aaa", "aa"): "aa" occurs at 0 and at 1, the prose counts the times a string occurs, and the library equation counts left to right, resuming past each occurrence it finds. replaceAll at such a needle is stated beside it and not ruled.'''
+rests_on = ["kk:t185-find-empty-needle", "kk:t172-find-out-of-range", "kk:t534-replace-ordinary", "kk:t730-string-concat"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1855 (K 7.1.337)", quote = '''  syntax Int ::= "countAllOccurrences" "(" haystack: String "," needle: String ")"            [function, total, hook(STRING.countAllOccurrences)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md.
+(1) What is stated. countAllOccurrences counts "the number of times a string occurs within another string" (1848-1849); it is declared total, hooked STRING.countAllOccurrences (1855), so c = countAllOccurrences("aaa", "aa") is exactly one integer (user_manual.md:546-551). Its equations (1896-1899), plain rules of the module's own K text (1877-1879), state 0 where findString(Source, ToCount, 0) < 0, and otherwise 1 + countAllOccurrences of the part of Source after the first occurrence. This entry is of a non-empty needle T two of whose occurrences in the haystack S overlap. At a needle with no overlapping occurrences the two sentences agree (kk:t732-string-count-replace-ordinary (4)); the empty needle, whose occurrences never overlap (kk:t185-find-empty-needle (5)), is kk:t176-count-empty-needle's point.
+(2) Occurrence. T occurs in S at i exactly when S is u T v with u of length i (kk:t185-find-empty-needle (2)). "aa" occurs in "aaa" at 0 ("" "aa" "a") and at 1 ("a" "aa" ""), and at no other index. The two occurrences share the character at 1: they overlap.
+(3) The equations. findString("aaa", "aa", 0) is the least index at which "aa" occurs, 0 (1763-1765; kk:t185-find-empty-needle (3), kk:t172-find-out-of-range (2)). 1898-1899 state c = 1 + countAllOccurrences(substrString("aaa", 2, 3), "aa"). (2, 3) is a valid pair, and its range [2..3) is "a" (1751-1755). "aa" occurs in "a" nowhere, so findString("a", "aa", 0) = -1 and 1896-1897 state countAllOccurrences("a", "aa") = 0. So the equations state c = 1. Each step resumes past the whole of the occurrence it found, so an occurrence that overlaps the one found is not met: the equations count the occurrences found left to right, none overlapping one counted before it. At "aaaa", "aa", occurring at 0, 1 and 2, they state 1 + countAllOccurrences("aa", "aa") = 2.
+(4) The prose. "The number of times a string occurs within another string" (1848-1849): by the premise of (2) "aa" occurs within "aaa" at two indices, 0 and 1, and the number of indices at which a string occurs is 2; at "aaaa" it is 3. The prose does not say whether occurrences that overlap are counted (kk:t185-find-empty-needle (5)), and its words carry two senses here: each index at which T occurs is one time it occurs, which counts 2; or a time T occurs is an occurrence apart from those already counted, which counts the occurrences left to right with none overlapping a counted one, 1, the equations' count.
+(5) Where the readings part. Under the first sense the prose and the total declaration give c = 2, and the equations state c = 1: two sentences of K's text on one operation give one application two values, as at kk:t186-replace-empty-needle (5), and no sentence of K's text orders them. Read together they have no model, since the equations are stated for every pair of strings and the total declaration gives c one value; so under that sense the equations yield at a haystack whose needle's occurrences overlap. Under the second sense the prose and the equations agree, c = 1, and every sentence holds. Each reading has its sentence: every-index rests on 1848-1849 read with the premise of occurrence, and left-to-right on 1896-1899, with 1848-1849 read in its second sense. The text leaves the choice between them open; the entry picks neither.
+(6) replaceAll, stated beside it and not ruled. "`replaceAll` replaces every occurrence" (1846), and 1917 states replaceAll(S, T, R) = replace(S, T, R, countAllOccurrences(S, T)). At ("aaa", "aa", "b") the count is 2 under every-index and 1 under left-to-right. The equations of replace (1911-1916) give "ba" at both counts: replace("aaa", "aa", "b", 1) is "" +String "b" +String replace("a", "aa", "b", 0) = "ba", and replace("aaa", "aa", "b", 2) is "b" +String replace("a", "aa", "b", 1), where "aa" does not occur in "a" and the owise equation states "a", so "ba" again. Read through those equations the count's point does not move replaceAll. But replace at a needle whose occurrences overlap is what kk:t534-replace-ordinary (6) leaves undecided, and the prose of replaceAll names no string in which two overlapping occurrences are both replaced, so replaceAll at such a needle is not ruled here.
+(7) A KORE text: the entry has no [ruling.kore]. Read: domains.md 1761-1770, 1840-1856 and 1895-1917.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1848-1849 (K 7.1.337)"
+quote = "You can also count the number of times a string occurs within another string using `countAllOccurrences`."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1855 (K 7.1.337)"
+quote = '''  syntax Int ::= "countAllOccurrences" "(" haystack: String "," needle: String ")"            [function, total, hook(STRING.countAllOccurrences)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1877-1879 (K 7.1.337)"
+quote = "What follows is a few String hooks which are deprecated and only are supported on certain outdated backends of K, as well as an implementation of several of the above operations in K."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1896-1899 (K 7.1.337)"
+quote = '''  rule countAllOccurrences(Source:String, ToCount:String) => 0
+            requires findString(Source, ToCount, 0) <Int 0
+  rule countAllOccurrences(Source:String, ToCount:String) => 1 +Int countAllOccurrences(substrString(Source, findString(Source, ToCount, 0) +Int lengthString(ToCount), lengthString(Source)), ToCount)
+            requires findString(Source, ToCount, 0) >=Int 0'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1763-1765 (K 7.1.337)"
+quote = "You can find the first (respectively, last) occurrence of a substring, starting at a certain `index`, in another string in O(N*M) time. Returns `-1` if the substring is not found."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1751-1755 (K 7.1.337)"
+quote = "1. the range generated includes the character at `startIndex` but excludes the character at `endIndex`, i.e., the range is `[startIndex..endIndex)`. 2. this function is only defined on valid indices (i.e., it is defined when `startIndex < endIndex` and `endIndex` is less than or equal to the string length)."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1842-1846 (K 7.1.337)"
+quote = '''You can replace one, some, or all occurrences of a string within another
+string in O(N*M) time. The `replaceAll`, `replace`, and `replaceFirst` methods
+are identical, except `replaceFirst` replaces exactly one ocurrence of the
+string, the first occurrence. `replace` replaces the first `times` occurrences.
+And `replaceAll` replaces every occurrence.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1911-1917 (K 7.1.337)"
+quote = '''  rule replace(Source:String, ToReplace:String, Replacement:String, Count:Int) =>
+       substrString(Source, 0, findString(Source, ToReplace, 0)) +String Replacement +String
+       replace(substrString(Source, findString(Source, ToReplace, 0) +Int lengthString(ToReplace), lengthString(Source)), ToReplace, Replacement, Count -Int 1)
+        requires Count >Int 0 andBool findString(Source, ToReplace, 0) >=Int 0
+  rule replace(Source:String, _, _, Count) => Source
+        requires Count >=Int 0 [owise]
+  rule replaceAll(Source:String, ToReplace:String, Replacement:String) => replace(Source, ToReplace, Replacement, countAllOccurrences(Source, ToReplace))'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[reading]]
+name = "every-index"
+statement = '''The prose holds at overlapping occurrences: countAllOccurrences(S, T) is the number of indices at which T occurs in S, each index one time it occurs (1848-1849, read with the premise of occurrence, kk:t185-find-empty-needle (2)), and the total declaration (1855) gives it that one value; the equations 1896-1899 yield at a haystack in which two occurrences of the needle overlap. Evidence: the sentence 1848-1849, read in its first sense ((4)).'''
+answer = 'countAllOccurrences("aaa", "aa") = 2'
+consequence = '''countAllOccurrences("aaaa", "aa") = 3. Wherever two occurrences of the needle overlap, the equation 1898 states a smaller count and is not read there; the text has models.'''
+value = "some"
+
+[[reading]]
+name = "left-to-right"
+statement = '''The equations 1896-1899 hold as written: countAllOccurrences(S, T) counts the occurrences of T that a search from index 0 finds, resuming past the whole of each, none overlapping one counted before it; the prose (1848-1849) is read in its second sense, a time T occurs being an occurrence apart from those counted, and agrees. Evidence: the sentences 1896-1899, with 1848-1849 read in its second sense ((3), (4)).'''
+answer = 'countAllOccurrences("aaa", "aa") = 1'
+consequence = '''countAllOccurrences("aaaa", "aa") = 2. Every sentence of K's text on countAllOccurrences holds at a non-empty needle, and the count is the one replaceAll's equation (1917) passes to replace.'''
+value = "some"
+
+[default]
+parameter = "string-count-overlapping-occurrences"
+reading = "rest"
+decided_by = "KCore"
+reason = '''At K 4a46d12314, domains.md:1848-1849 counts the times a string occurs. By kk:t185-find-empty-needle (2), “aa” occurs in “aaa” at indices 0 and 1, giving every-index's 2. The total declaration (1855) requires one integer. The equations (1896-1899) advance by the needle length and give left-to-right's 1. Counting only disjoint matches reconciles the prose with the equations under the second sense in kk:t733-string-count-overlap (4), but gives up the prose's count of those two indices. Keeping every-index would require dropping a written equation at this input. Those two requirements on one total count contradict each other. Even on the reconciled sense LLVM contradicts the equation. It advances one byte from the start of each match (runtime/strings/strings.cpp:347-361 [source]). Cases 001–003 give 2,3,2 on LLVM and 1,2,2 on Haskell (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.llvm.out and crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.haskell.out [measured]). The default is rest between the two counts where they part. Two parts of the text state incompatible values here, so this is a contradiction in the text, not a choice it leaves: the readings share no value, and the decision is rest, a depart row, whatever the backends do. A default names a hypothesis; it discharges nothing.'''
+
+[rules]
+hook = ["STRING.countAllOccurrences"]

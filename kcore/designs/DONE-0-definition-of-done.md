@@ -603,3 +603,29 @@ That agreement is an obligation on the evaluator. On this base, for example, fin
 
 The C8 part 3(d) amendment about the `kore-native-documents` gate cites the `premises.ts (bun)` step of `krs/semantics/kore/native/check-documents.sh`.
 That step runs `bun native/tools/premises.ts`.
+
+## Amendment 2026-11-28 — trusted base (4), `^%Int` at a negative exponent (SILENTFIX)
+
+The trusted-base item (4) says that at b < 0, m ≠ 0 the `intPowMod` arm "gives none, silent, since `A ^Int B` has no stated value there". Since `int-pow-negative` and `int-powmod-negative` are decided (`stated-value-else-none`, picking `integer-power` at |a| = 1), that holds only for a ≠ ±1.
+At b < 0, m ≠ 0 and a = ±1 the arm gives `(a ^ |b|).tmod m`: 1, or −1 at an odd |b|, reduced by m (`powmod_gamma`). At other bases it still reaches silent fallback (`powmod_silent`).
+The recorded limit in the same item applies only at a ≠ ±1. There the prose still states that `A ^%Int B C` and `(A ^Int B) %Int C` are equal in value, and Γ, which leaves each side to the interpretation, does not entail that equality. At a = ±1 both sides have the stated value, and Γ gives it.
+
+## Amendment 2026-11-27 — free parameter interpretations
+
+For C14, fix a text, readings and parameter interpretation H, and let cH be the parsed semantics with H installed.
+At each pair accepted by `tieCheck` under H, `own_of_tieCheck` quantifies over inhabited models of the selected text theory whose own free parameter graphs agree with H.
+For every sorted ground tuple, agreement at an own graph means that the model satisfies the equation to the denotation returned by `cH.paramVal`, or to bottom when it returns no value.
+`isFreeParameter` selects an unimplemented declaration exactly when evaluation's lookup also finds an unimplemented parameter.
+This includes raw generators with their evaluator default.
+An implemented parameter retains its graph obligation even when its implementation reads H at a silent point.
+
+Under `SchemaDvArity`, `SchemaNonFreeDomains` and `SchemaFallback` at cH, that model satisfies the entire Γown at cH.
+`domainsSchema_split` proves that the non-free families and free parameter graphs together cover the original domains schema.
+The step theorem `specSound_tieCheck` retains the all-accepted-pairs scope for the three schemas.
+With `coreOK`, `FnDet`, the condition decisions and a step at cH, both rule-family conclusions and the closed-rule successor conclusion hold in every such model.
+The interpretation and the step use the same H.
+The model quantifier ranges over agreeing pairs of a model and H.
+The computed checks on a census row are at the parsed interpretation. Instantiation at a different H requires the hypotheses at that H.
+
+When the list of free declarations is empty, `own_of_tieCheck_noFreeParameters` and `specSound_tieCheck_noFreeParameters` give the original conclusions over the selected theory alone.
+In a census row, `quantified.freeParameterGraphs` names the free declarations and `hypotheses.SchemaNonFreeDomains` reports the remaining domain obligation.

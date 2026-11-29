@@ -1,0 +1,29 @@
+Parse command line options                                   =  0.035s
+Importing: Source(Auto imported prelude)
+Importing: Source(<k-install>/include/kframework/builtin/prelude.md)
+Importing: Source(<k-install>/include/kframework/builtin/kast.md)
+Importing: Source(<k-install>/include/kframework/builtin/domains.md)
+Importing: Source(<scratch>/endian.k)
+Outer parsing [61 modules]                                   =  0.928s
+  New scanner: ENDIAN-CONFIG-CELLS                           =  0.213s
+  New scanner: STDOUT-STREAM-CONFIG-CELLS                    =  0.295s
+  New scanner: STDIN-STREAM-CONFIG-CELLS                     =  0.355s
+Parse configurations [3/3 declarations]                      =  0.608s
+  New scanner: ENDIAN-RULE-CELLS                             =  0.181s
+  New scanner: STRING-COMMON-RULE-CELLS                      =  0.241s
+  New scanner: ENDIAN-RULE-CELLS                             =  0.305s
+  New scanner: STDOUT-STREAM-RULE-CELLS                      =  0.379s
+  New scanner: STDIN-STREAM-RULE-CELLS                       =  0.349s
+  New scanner: K-IO-RULE-CELLS                               =  0.405s
+Parse rules [78/78 rules]                                    =  0.801s
+Validate parsed definition                                   =  0.414s
+Apply compile pipeline and validate definition               =  0.475s
+Kompile to kore                                              =  0.014s
+Save to disk                                                 =  0.104s
+  Print definition.kore                                      =  0.453s
+  Write decision tree                                        =  1.281s
+  ┌Executing: llvm-kompile <scratch>/ll/definition.kore <scratch>/ll/dt main -o <scratch>/ll/interpreter --
+  └interpreter: main                                         =  0.527s
+Backend                                                      =  2.262s
+Cleanup                                                      =  0.002s
+Total                                                        =  5.643s

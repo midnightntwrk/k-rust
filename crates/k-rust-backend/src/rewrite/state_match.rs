@@ -48,8 +48,7 @@
 //! hold nothing the existence of that path may rest on without having been decided: no
 //! implementation-chosen value (in another model the path may differ), no contradicted claim (a
 //! model of the claim may decide otherwise), no reading of a parameter that KCore's registry
-//! does not decide so, one only an Explore assignment gives (under another reading the path may
-//! differ; a decided reading, which a default-mode run takes, is KCore's own answer at the step,
+//! does not decide so (under another reading the path may differ; a decided reading, which a default-mode run takes, is KCore's own answer at the step,
 //! recorded with the reach, and leaves it clean), no simplification budget exhaustion and no
 //! failed
 //! condition simplification (a rule may have been left unapplied for lack of budget, or because
@@ -76,8 +75,7 @@
 //! the registry's open parameters in the run's reading mode, as the run's steps do
 //! ([`ExecutionOptions::reading_mode`](super::ExecutionOptions::reading_mode)): a default run's
 //! match takes a decided parameter's default reading (two hookless `Id` keys of a map are apart
-//! under `distinct-elements` of `hookless-token-literal`), an Explore run's its assignment's, and
-//! a strict run's none, its match being left undecided where it would rest on one. It reads apart
+//! under `distinct-elements` of `hookless-token-literal`), and a strict run's none, its match being left undecided where it would rest on one. It reads apart
 //! from the run (`open_point::read_apart`): a point it takes no reading of leaves the match
 //! undecided and never stops the run, and the readings it took are the state's own
 //! ([`StateMatch::readings`]), never the run's. A count is an answer too, and it holds under the
@@ -240,8 +238,8 @@ pub struct StateMatches {
 }
 
 /// For each count of [`StateMatches`] whose states have no entry of their own, the readings of
-/// open parameters those states' own matches took (each a default or Explore run's, in the run's
-/// reading mode; module documentation), sorted, each once: a count holds under the readings its
+/// open parameters those states' own matches took (each a default run's, in the run's reading
+/// mode; module documentation), sorted, each once: a count holds under the readings its
 /// states' verdicts took. Those their paths took are the run's own. Every list is empty in strict
 /// mode, where a verdict that would rest on a reading is undecided instead.
 ///
@@ -770,8 +768,8 @@ fn clean(diagnostics: &PathDiagnostics) -> bool {
 }
 
 /// Whether `reading` is one KCore's registry decides for its parameter (its default, or a pick
-/// of its policy: `Choice::admits`), as a default-mode run takes it, rather than one only an
-/// Explore assignment gives.
+/// of its policy: `Choice::admits`), as a default-mode run takes it, rather than one it does not
+/// decide.
 fn decided_reading(reading: ParameterReading) -> bool {
     crate::open_point::Parameter::named(reading.parameter)
         .is_some_and(|parameter| parameter.choice.admits(reading.reading))
@@ -848,14 +846,14 @@ mod tests {
     /// A path whose steps took the registry's decided reading of `hookless-token-literal`
     /// (`distinct-elements`, what a default-mode run takes) is clean: that reading is KCore's
     /// answer at the step. The contrast is `unconstrained`, a reading of the same entry the
-    /// registry does not decide, which only an Explore assignment gives: under another reading
-    /// the path may differ, so it is not clean.
+    /// registry does not decide, which no default-mode run takes: under another reading the
+    /// path may differ, so it is not clean.
     #[test]
     fn a_decided_reading_leaves_a_path_clean_and_an_explored_one_does_not() {
         let path = |reading: &'static str| {
             let mut path = PathDiagnostics::new_request();
             path.extend(&[BackendDiagnostic::ParameterReading(ParameterReading {
-                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
+                parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter_name(),
                 reading,
             })]);
             path
@@ -904,12 +902,12 @@ mod tests {
     /// target `cfg(x |-> V  R)`, but its map exists only if its keys are apart, which only the
     /// reading that literals of different texts denote distinct elements (`distinct-elements` of
     /// `hookless-token-literal`) gives. In a default-mode run the match takes that reading: the
-    /// state reaches, and the reach lists the reading. In a strict run, or an Explore run that
-    /// assigns nothing, the match takes no reading: the state is undecided (`not-ceil-free`, its
+    /// state reaches, and the reach lists the reading. In a strict run the match takes no
+    /// reading: the state is undecided (`not-ceil-free`, its
     /// existence owed), and the run's own record of stops is unchanged.
     #[test]
     fn a_state_match_inside_a_run_takes_the_runs_readings() {
-        use crate::open_point::{Assignment, DISTINCT_ELEMENTS, ReadingScope};
+        use crate::open_point::{DISTINCT_ELEMENTS, ReadingScope};
 
         let definition = hookless_map_definition();
         let key = |name: &str| format!(r#"\dv{{SortId{{}}}}("{name}")"#);
@@ -935,10 +933,10 @@ mod tests {
             chain: None,
         };
         let path = PathDiagnostics::new_request();
-        let distinct = ParameterReading {
-            parameter: OpenPoint::HOOKLESS_TOKEN_LITERAL.parameter,
-            reading: DISTINCT_ELEMENTS,
-        };
+        let distinct = crate::open_point::parameter_reading!(
+            OpenPoint::HOOKLESS_TOKEN_LITERAL,
+            DISTINCT_ELEMENTS
+        );
 
         // The match's own answer, in each mode: the verdict and its readings.
         for (mode, verdict, readings) in [
@@ -951,11 +949,6 @@ mod tests {
             ),
             (
                 ReadingMode::Strict,
-                Verdict::Undecided(UndecidedMatchReason::NotCeilFree),
-                Vec::new(),
-            ),
-            (
-                ReadingMode::explore(Assignment::empty()),
                 Verdict::Undecided(UndecidedMatchReason::NotCeilFree),
                 Vec::new(),
             ),
@@ -1028,26 +1021,26 @@ mod tests {
             10,
             ReadingMode::Default,
         );
-        let read = |reading: &'static str| ParameterReading {
-            parameter: "hook-at-declared-sort",
-            reading,
-        };
-        let with = |name: &str, term_conjunction: bool, reading: &'static str| StateMatch {
-            readings: vec![read(reading)],
+        use crate::open_point::parameter_reading;
+        let rest = parameter_reading!(OpenPoint::HOOK_AT_DECLARED_SORT, "rest");
+        let dedup = parameter_reading!(OpenPoint::HOOK_AT_DECLARED_SORT, "dedup");
+        let carries = parameter_reading!(OpenPoint::HOOK_AT_DECLARED_SORT, "hook-carries");
+        let with = |name: &str, term_conjunction: bool, reading: ParameterReading| StateMatch {
+            readings: vec![reading],
             ..reach(name, term_conjunction)
         };
-        matcher.keep_clean(with("a", true, "rest"), true);
-        matcher.keep_clean(with("d", true, "dedup"), false);
+        matcher.keep_clean(with("a", true, rest), true);
+        matcher.keep_clean(with("d", true, dedup), false);
         assert_eq!(matcher.found.count_readings, CountReadings::default());
-        matcher.keep_clean(with("b", true, "hook-carries"), true);
-        assert_eq!(matcher.found.count_readings.matched, [read("hook-carries")]);
-        matcher.keep_clean(with("c", false, "hook-carries"), true);
+        matcher.keep_clean(with("b", true, carries), true);
+        assert_eq!(matcher.found.count_readings.matched, [carries]);
+        matcher.keep_clean(with("c", false, carries), true);
         let found = matcher.finish();
         assert_eq!(found.first_clean_reach.unwrap().pattern, pattern("c"));
         assert_eq!(
             found.count_readings,
             CountReadings {
-                matched: vec![read("hook-carries"), read("rest")],
+                matched: vec![carries, rest],
                 ..CountReadings::default()
             }
         );
@@ -1068,10 +1061,10 @@ mod tests {
             10,
             ReadingMode::Default,
         );
-        let readings = vec![ParameterReading {
-            parameter: "hook-at-declared-sort",
-            reading: "hook-carries",
-        }];
+        let readings = vec![crate::open_point::parameter_reading!(
+            OpenPoint::HOOK_AT_DECLARED_SORT,
+            "hook-carries"
+        )];
         matcher.absorbed(
             MatchMark::Reach {
                 term_conjunction: false,

@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1302-io-t740-log-trace-unit.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Case plan group io-log-trace-unit (n1/CASEPLAN.toml): rows h:IO.log and h:IO.traceTerm.
+#   The text: K and KItem declared by those names; String declared with hook{}("STRING.String"); kseq at
+#   (KItem, K) : K and dotk at () : K, the sequence constructors as every text declares them
+#   (kk:t104-kseq-attributes); a and b, two constant constructors of the text's own at KItem; constructors
+#   go and c(K, K, K, K, K); the text K-shaped (each constructor one value, injective, no confusion, and
+#   the no-junk axioms of S, K and KItem); three symbols declared at K's signatures (domains.md:2669,
+#   2689, 2690): lf with hook{}("IO.log") at (String, String) : K, tr with hook{}("IO.traceTerm") at
+#   (KItem) : K and tk with hook{}("IO.traceTerm") at (K) : K, each function{}() and total{}() with the
+#   functional axiom kompile writes for a total symbol; and the one rewrite axiom go => c(lf("out",
+#   "hello"), lf("", ""), tr(a), tk(dotk()), tk(kseq(a, kseq(b, dotk())))), each literal a \dv of String.
+#   The names read are SortK{} and SortKItem{} (kk:t453-k-kitem-sort-hooks) and the sequence's symbols
+#   kseq and dotk (kk:t104-kseq-attributes); a and b stand for any two items, the points' 5, 1 and 2.
+#   The signatures. Every sort of each hooked symbol is one at which K's text states its hook: String by
+#   its sort hook, SortK{} and SortKItem{} by name (kk:t405-hook-attribute [ruling.kore] (2);
+#   kk:t453-k-kitem-sort-hooks [ruling.kore] (2)). IO.log is stated at (String, String) : K by #logToFile and
+#   IO.traceTerm at (KItem) : K by #trace and at (K) : K by #traceK, the two productions that carry the
+#   hook (kk:t405-hook-attribute A). So each symbol has t405 [ruling.kore] (2)'s convention: what K's text
+#   states of its hook at every value of its arguments.
+#   The values. kk:t740-io-logtofile-trace-unit, settled: #logToFile(N, V) is .K at every two strings,
+#   the empty string included ((1)); #trace(I) is .K at every KItem ((3)); #traceK(K) is .K at every K, at
+#   .K and at a sequence of several items as at one ((4)). The writing to a file and the printing are
+#   effects beside the value, which the value does not depend on ((2)). .K is dotk{}()
+#   (kk:t104-kseq-attributes). Each literal is one element of its sort (t405 [ruling.kore] (3)); a, b,
+#   dotk() and kseq(a, kseq(b, dotk())) are each one element (their functional axioms). So each of the
+#   five applications is dotk{}(), the same element at every occurrence; their functional axioms agree.
+#   The end. go's one rewrite axiom has no requires and no competitor, and its right side is the one
+#   element c(dotk(), dotk(), dotk(), dotk(), dotk()), go's one successor (kk:t02-step-successors). No
+#   axiom rewrites a c-term (go's left side is apart from it by no-confusion): final
+#   (kk:t06-final-configuration). The text decides it: the end is that one final, strict.
+#   What this control tells. t740 (4)'s reversal, #traceK's value unnamed (kk:t524-io-log-string's shape),
+#   gives c(dotk(), dotk(), dotk(), tk(dotk()), tk(kseq(a, kseq(b, dotk())))); a reading that takes a
+#   world-dependent hook's no stated value at IO.log or IO.traceTerm (kk:t468-rand-uuid-results's point)
+#   leaves residuals or no final; neither is this end.
+
+[inputs]
+DEF = { "$file" = "c1302-io-t740-log-trace-unit.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1302-IO-T740-LOG-TRACE-UNIT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"dotk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]

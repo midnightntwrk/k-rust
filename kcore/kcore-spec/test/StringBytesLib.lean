@@ -3,7 +3,7 @@
   `bytesHooks`; findings/KN-4-string-bytes.md §3). Run from the package root:
   `lake env lean test/StringBytesLib.lean`.
   - Each interpreted operation on concrete values, in the kernel (`hook`): positions count code
-    points (`"héllo"` has 5), an index off the sequence gives no value (`substrString` too), the
+    points (`"héllo"` has 5), an empty or reversed string range gives the empty string, the
     empty needle occurs at every position, `replace` with a negative count has none, the
     comparisons are lexicographic by code point, `String2Int` takes INT's syntax, `String2Base` both
     letter cases; Bytes are bytes 0–255, `Bytes2Int` in both byte orders and signednesses, `memset`'s
@@ -13,8 +13,7 @@
   - STRING-COMMON's and BYTES-SYMBOLIC-CEIL's hand-written axioms about the interpreted symbols,
     checked on all words over {a, b} up to a length (`replaceFirst`'s, `replace`'s and `findChar`'s
     equations, `countAllOccurrences`' and `replaceAll`'s at a non-empty needle, `padRightBytes`'
-    definedness); and the two places where the library's text and the interpretation part:
-    `substrString`'s functional axiom (`substrString("abc", 2, 1)` has no value) and
+    definedness); and
     `countAllOccurrences`' recursive equation at the empty needle (whose premise holds at
     `("a", "")` and makes the count its own successor; `hook` gives no value there, a silent point).
   - `f2-examples/strbytes.kompile.kore` (STRING and BYTES imported): the verdict, no uninterpreted parameter
@@ -49,45 +48,44 @@ example : hook stringConcat [s "ab", s "cé"] = some (some (s "abcé")) ∧
 example : hook stringOrd [s "A"] = some (some (int 65)) ∧ hook stringOrd [s "é"] = some (some (int 233)) ∧
     hook stringOrd [s "ab"] = some none ∧ hook stringOrd [s ""] = some none := by decide +kernel
 
-/-- `substrString` on `[start..end)`, start = end the empty string at 0 and at the length, no value
-at an empty range strictly inside; no value off valid indices. -/
+/-- `substrString` gives the empty string at end ≤ start. Indices outside the string contribute no characters. -/
 example : hook stringSubstr [s "hello", int 1, int 3] = some (some (s "el")) ∧
-    hook stringSubstr [s "hello", int 2, int 2] = some none ∧
+    hook stringSubstr [s "hello", int 2, int 2] = some (some (s "")) ∧
     hook stringSubstr [s "hello", int 0, int 0] = some (some (s "")) ∧
     hook stringSubstr [s "hello", int 5, int 5] = some (some (s "")) ∧
     hook stringSubstr [s "", int 0, int 0] = some (some (s "")) ∧
     hook stringSubstr [s "hello", int 0, int 5] = some (some (s "hello")) ∧
-    hook stringSubstr [s "hello", int 3, int 6] = some none ∧
-    hook stringSubstr [s "hello", int (-1), int 2] = some none ∧
-    hook stringSubstr [s "hello", int 3, int 2] = some none := by decide +kernel
+    hook stringSubstr [s "hello", int 3, int 6] = some (some (s "lo")) ∧
+    hook stringSubstr [s "hello", int (-1), int 2] = some (some (s "he")) ∧
+    hook stringSubstr [s "hello", int 3, int 2] = some (some (s "")) := by decide +kernel
 
 /-- `findString`: the first occurrence at or after the index, −1 if none, the empty needle at the
-index; no value at an index off 0 … length. -/
+index for 0 … length, −1 past the length, no value at a negative index. -/
 example : hook stringFind [s "abcabc", s "bc", int 0] = some (some (int 1)) ∧
     hook stringFind [s "abcabc", s "bc", int 2] = some (some (int 4)) ∧
     hook stringFind [s "abc", s "x", int 0] = some (some (int (-1))) ∧
     hook stringFind [s "abc", s "", int 1] = some (some (int 1)) ∧
     hook stringFind [s "abc", s "", int 3] = some (some (int 3)) ∧
-    hook stringFind [s "abc", s "a", int 4] = some none ∧
+    hook stringFind [s "abc", s "a", int 4] = some (some (int (-1))) ∧
     hook stringFind [s "abc", s "a", int (-1)] = some none := by decide +kernel
 
-/-- `rfindString`, where the two readings of its direction agree (kk:t245-rfind-direction): the
-index where the needle's last occurrence is there, −1 where it occurs nowhere; none where it occurs
-and its last occurrence is elsewhere (1 at or before 3, 4 at or after it), and off the positions. -/
+/-- Reverse search uses the last match at or before the index. -/
 example : hook stringRfind [s "abcabc", s "bc", int 4] = some (some (int 4)) ∧
-    hook stringRfind [s "abcabc", s "bc", int 3] = some none ∧
+    hook stringRfind [s "abcabc", s "bc", int 3] = some (some (int 1)) ∧
     hook stringRfind [s "abc", s "x", int 3] = some (some (int (-1))) ∧
     hook stringRfind [s "abc", s "", int 3] = some (some (int 3)) ∧
-    hook stringRfind [s "abc", s "", int 2] = some none ∧
-    hook stringRfind [s "abc", s "a", int 4] = some none := by decide +kernel
+    hook stringRfind [s "abc", s "", int 2] = some (some (int 2)) ∧
+    hook stringRfind [s "abc", s "a", int 4] = some (some (int 0)) ∧
+    hook stringRfind [s "abc", s "a", int (-1)] = some none ∧
+    silent stringRfind [s "abc", s "a", int (-1)] = true := by decide +kernel
 
 /-- `findChar` and `rfindChar`: a position of any needle character; −1 for no needle at any index. -/
 example : hook stringFindChar [s "hello", s "lo", int 0] = some (some (int 2)) ∧
     hook stringFindChar [s "hello", s "xyz", int 0] = some (some (int (-1))) ∧
     hook stringFindChar [s "hello", s "", int 9] = some (some (int (-1))) ∧
-    hook stringFindChar [s "hello", s "l", int 9] = some none ∧
+    hook stringFindChar [s "hello", s "l", int 9] = some (some (int (-1))) ∧
     hook stringRfindChar [s "hello", s "ox", int 4] = some (some (int 4)) ∧
-    hook stringRfindChar [s "hello", s "lo", int 5] = some none ∧
+    hook stringRfindChar [s "hello", s "lo", int 5] = some (some (int 4)) ∧
     hook stringRfindChar [s "hello", s "h", int 0] = some (some (int 0)) := by decide +kernel
 
 /-- `String2Bool`, `String2Int` (INT's syntax: an optional sign, digits, leading zeros admitted) and
@@ -110,7 +108,7 @@ example : hook string2Base [s "ff", int 16] = some (some (int 255)) ∧
 example : hook stringReplace [s "aXbXcX", s "X", s "-", int 2] = some (some (s "a-b-cX")) ∧
     hook stringReplace [s "aXbXcX", s "X", s "-", int 0] = some (some (s "aXbXcX")) ∧
     hook stringReplace [s "aXb", s "X", s "-", int (-1)] = some none ∧
-    hook stringReplace [s "ab", s "", s "-", int 2] = some (some (s "--ab")) ∧
+    hook stringReplace [s "ab", s "", s "-", int 2] = some (some (s "-a-b")) ∧
     hook stringReplace [s "aaa", s "aa", s "b", int 5] = some (some (s "ba")) ∧
     hook stringReplaceFirst [s "aXbX", s "X", s "-"] = some (some (s "a-bX")) ∧
     hook stringReplaceFirst [s "abc", s "", s "-"] = some (some (s "-abc")) ∧
@@ -215,9 +213,9 @@ example : (words 3).all (fun x => (words 2).all fun t => [[], ['c']].all fun r =
       else KStr.replaceFirst x t r == x
     | none => false) = true := by decide +kernel
 
-/-- STRING-COMMON's equations of `replace`, for counts 0 … 2. -/
+/-- STRING-COMMON's equations of `replace` on the domain of agreement, for counts 0 … 2. -/
 example : (words 3).all (fun x => (words 2).all fun t => [[], ['c']].all fun r => [0, 1, 2].all fun (k : Int) =>
-    match KStr.find x t 0 with
+    (t.isEmpty && (x.isEmpty || decide (1 < k))) || match KStr.find x t 0 with
     | some p => if 0 < k ∧ 0 ≤ p then
         ((KStr.substrString x 0 p).bind fun a => (KStr.substrString x (p + t.length) x.length).bind fun z =>
           (KStr.replace z t r (k - 1)).map fun w => a ++ r ++ w) == KStr.replace x t r k
@@ -226,7 +224,7 @@ example : (words 3).all (fun x => (words 2).all fun t => [[], ['c']].all fun r =
 
 /-- STRING-COMMON's equations of `findChar`: −1 for no needle; else the least of `findString` at the
 first needle character and `findChar` at the others, −1 counting as none. -/
-example : (words 3).all (fun x => (words 2).all fun cs => (List.range (x.length + 1)).all fun i =>
+example : (words 3).all (fun x => (words 2).all fun cs => (List.range (x.length + 2)).all fun i =>
     match cs with
     | [] => KStr.findChar x cs i == some (-1)
     | ch :: rest => KStr.findChar x cs i == ((KStr.find x [ch] i).bind fun a => (KStr.findChar x rest i).map fun d =>
@@ -268,12 +266,11 @@ example : [-1, 0, 2].all (fun (l : Int) => [-1, 0, 255, 256].all fun (v : Int) =
     (KBytes.padRight ['a'] l v).isSome == decide (0 ≤ l ∧ 0 ≤ v ∧ v < 256) &&
     (KBytes.padLeft ['a'] l v).isSome == decide (0 ≤ l ∧ 0 ≤ v ∧ v < 256)) = true := by decide +kernel
 
-/-- Where the library's text and the interpretation part: `substrString` has no value off valid
-indices (its text declares it `total`); at `("a", "")` the premise of `countAllOccurrences`'
+/-- `substrString` includes the available characters past the length. At `("a", "")` the premise of `countAllOccurrences`'
 recursive equation holds (`findString("a", "", 0) = 0`) and its right side calls the count at the
 same arguments (`substrString("a", 0 +Int 0, 1) = "a"`), so the equation makes the count its own
 successor. -/
-example : KStr.substrString "abc".toList 2 1 = none ∧ KStr.find "a".toList [] 0 = some 0 ∧
+example : KStr.substrString "abc".toList 0 4 = some "abc".toList ∧ KStr.find "a".toList [] 0 = some 0 ∧
     KStr.substrString "a".toList (0 + 0) 1 = some "a".toList := by decide +kernel
 
 /-! ## `strbytes`: STRING and BYTES imported, a rule computing with both -/

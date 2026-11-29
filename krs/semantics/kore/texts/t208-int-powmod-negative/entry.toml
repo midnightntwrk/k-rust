@@ -54,3 +54,6 @@ policy = "stated-value-else-none"
 picks = ["integer-power", "no-value"]
 decided_by = "KCore"
 reason = "At kk:t208-int-powmod-negative every reading keeps A ^%Int B C equal in value to (A ^Int B) %Int C, so the point is answered by int-pow-negative's pick at the same A and B, never independently: integer-power at |A| = 1 and no-value elsewhere; the default names a hypothesis and discharges nothing."
+
+[rules]
+hook = ["INT.powmod"]

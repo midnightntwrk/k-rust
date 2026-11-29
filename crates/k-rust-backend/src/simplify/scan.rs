@@ -321,8 +321,8 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                 };
                 if may_apply {
                     let point = crate::open_point::OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
-                    let reading = crate::open_point::ParameterReading::of(
-                        point,
+                    let reading = crate::open_point::parameter_reading!(
+                        crate::open_point::OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE,
                         crate::open_point::IN_ORDER,
                     );
                     match crate::open_point::answer(point, &[reading]) {
@@ -418,7 +418,7 @@ pub(super) fn scan_term_theory<K: TermTheory>(
                     && term.attributes().variables.is_empty()
                     && matches!(term.kind(), crate::term::TermKind::Application { arguments, .. }
                         if arguments.iter().all(applies_no_function))
-                    && matches!(crate::open_point::scope_key(), Some((_, true)))
+                    && matches!(crate::open_point::scope_key(), Some((_, true, _)))
                     && groups[position..].iter().any(|(_, rules)| {
                         rules.iter().any(|rule| {
                             rule.computed_attributes.owise_premise

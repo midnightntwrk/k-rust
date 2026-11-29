@@ -13,7 +13,6 @@ use super::{
     expect_arity, int_term, read_int,
 };
 use crate::{
-    choice_sampling,
     definition::DomainValueBound,
     externalize,
     term::{
@@ -295,6 +294,12 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// whatever `S` is, a symbolic one included; the unevaluated application also keeps the
 /// simplifier from applying the diverging equations.
 ///
+/// Where two occurrences of a non-empty `N` overlap, the prose's count of the indices `N`
+/// occurs at and the equations' count from the left differ (string-count-overlapping-occurrences,
+/// decided `rest`): a default-mode run takes krust's pick `left-to-right`, the equations' count,
+/// and records it; a strict run stops; work that must hold in every reading leaves the
+/// application unevaluated. Where the two counts agree no reading is taken.
+///
 /// Matching the UTF-8 of `N` in the UTF-8 of `S` finds exactly the occurrences that start and end
 /// on code point boundaries, since no code point's encoding starts inside another's.
 fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -317,9 +322,51 @@ fn count_all_occurrences(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let count = haystack.matches(needle).count();
     let rests = (holds_above_255(haystack) || holds_above_255(needle))
         && byte_occurrences(&byte_spelling(haystack), &byte_spelling(needle))?.len() != count;
+    // Where occurrences overlap, the prose's count of every index an occurrence starts at and
+    // the equations' count from the left differ: string-count-overlapping-occurrences, decided
+    // `rest`, where a default-mode run takes krust's pick `left-to-right`, `count`.
+    if occurrences_at_every_index(haystack, needle)? != count {
+        let coupled: &[(crate::open_point::OpenPoint, &'static str)] = if rests {
+            &[(
+                crate::open_point::OpenPoint::STRING_CODE_POINT_ABOVE_255,
+                CODE_POINTS,
+            )]
+        } else {
+            &[]
+        };
+        return rest_at(
+            crate::open_point::OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES,
+            LEFT_TO_RIGHT,
+            &[],
+            coupled,
+            &arguments[0],
+            i64::try_from(count).unwrap_or(i64::MAX),
+        );
+    }
     above_255(rests, &arguments[0], || {
         Ok(BuiltinResult::Value(int_term(BigInt::from(count))))
     })
+}
+
+/// string-count-overlapping-occurrences' krust pick, a reading of its entry and the mutant id of
+/// its haskell and krust columns: `countAllOccurrences(S, N)` counts the occurrences found from
+/// the left, each search resuming after the previous match, as the `domains.md` equations do.
+const LEFT_TO_RIGHT: &str = "left-to-right";
+
+/// The number of code point indices of `haystack` at which the non-empty `needle` occurs,
+/// overlapping occurrences included (the entry's `every-index`). It differs from the count from
+/// the left exactly where two occurrences overlap.
+fn occurrences_at_every_index(haystack: &str, needle: &str) -> HookResult<usize> {
+    let mut count = 0;
+    for (step, offset) in code_point_offsets(haystack).enumerate() {
+        if step % 1024 == 0 {
+            crate::stop::check()?;
+        }
+        if haystack[offset..].starts_with(needle) {
+            count += 1;
+        }
+    }
+    Ok(count)
 }
 
 /// `replaceAll(S, N, R)` replaces the occurrences `countAllOccurrences(S, N)` counts, found from
@@ -387,9 +434,24 @@ fn replace_all(arguments: &[Term]) -> HookResult<BuiltinResult> {
             in_bytes.extend_from_slice(&bytes[from..]);
             byte_spelling(&replaced) != in_bytes
         };
-    above_255(rests, &arguments[0], || {
-        Ok(BuiltinResult::Value(string_term(replaced)))
-    })
+    // Where two occurrences of the needle share a code point, the String the hook gives rests on
+    // string-replace-overlapping-occurrences (kk:t785-replace-overlap, decided `rest`): krust
+    // takes the occurrences from the left without overlap, the row's mutant
+    // `consume-disjoint-matches`, which a default-mode run records. Two occurrences overlap
+    // exactly where the occurrences at every index outnumber those found from the left.
+    let overlapping =
+        occurrences_at_every_index(haystack, needle)? != haystack.matches(needle).count();
+    at_own_pick(
+        crate::open_point::OpenPoint::STRING_REPLACE_OVERLAPPING_OCCURRENCES,
+        CONSUME_DISJOINT_MATCHES,
+        overlapping,
+        &arguments[0],
+        || {
+            above_255(rests, &arguments[0], || {
+                Ok(BuiltinResult::Value(string_term(replaced)))
+            })
+        },
+    )
 }
 
 /// `replaceAll(S, "", R)` under krust's picks ([`empty_needle`]): `R` at each of the `n + 1`
@@ -436,8 +498,7 @@ fn replaced_at_every_position(haystack: &str, replacement: &str) -> BuiltinResul
 /// the run records the rows' `rest` and leaves the application unevaluated, defined (the symbols
 /// are `total`) where its arguments are. A strict run stops at `point`
 /// (`super::at_open_points`), and work that must hold in every reading leaves the application
-/// so. Under an Explore assignment of `description` it defers to search-at-length's rest, and
-/// computes nothing either; under another reading krust computes nothing here, a gap.
+/// so.
 fn empty_needle(
     point: crate::open_point::OpenPoint,
     picks: &[(crate::open_point::OpenPoint, &'static str)],
@@ -667,6 +728,10 @@ const OCCURS_AT_LENGTH: &str = "occurs-at-length";
 /// string-code-point-above-255's krust pick (the mutant id of its text, haskell and krust
 /// columns): a String is a sequence of code points, and a hook answers on them.
 const CODE_POINTS: &str = "code-points";
+/// string-replace-overlapping-occurrences' krust pick (the mutant id of its text and haskell
+/// columns): `replaceAll` replaces the occurrences found from the left, each search after the
+/// previous match, so of two occurrences sharing a code point only the first is replaced.
+const CONSUME_DISJOINT_MATCHES: &str = "consume-disjoint-matches";
 
 /// The application at `point`, whose parameter is decided `rest`, beside the parameters of
 /// `also`, whose readings the outcome rests on as well (`at` the argument holding the point). A
@@ -674,9 +739,7 @@ const CODE_POINTS: &str = "code-points";
 /// with the picks of `coupled`, the rows its value rests on as well, records them all with the
 /// readings of `also`, and gives `value`, the integer the picks give; a strict run stops at
 /// `point`; work that must hold in every reading leaves the application unevaluated
-/// (`super::at_open_points`). Under an Explore assignment of `rest` each interpretation gives its
-/// own value or none, so no reading of `also` states more here ([`Stated::Nothing`]); under
-/// another assigned reading of `point` krust computes nothing, a gap.
+/// (`super::at_open_points`).
 fn rest_at(
     point: crate::open_point::OpenPoint,
     pick: &'static str,
@@ -858,21 +921,42 @@ fn byte_search(
 ///   gives it (`crate::open_point::chosen_or_picked`; the pick is no registry decision);
 /// - a strict run stops there, and work that must hold in every reading (no scope, a
 ///   withholding one) leaves the application unevaluated, as at any `rest`
-///   (`super::at_open_point`); an Explore run takes the assigned `rest`, computing no value and
-///   recording `rest`, or stops where the parameter is unassigned.
+///   (`super::at_open_point`).
 fn above_255(
     rests: bool,
     at: &Term,
     answer: impl FnOnce() -> HookResult<BuiltinResult>,
 ) -> HookResult<BuiltinResult> {
-    use crate::open_point::{OpenPoint, REST, chosen_or_picked, is_krust_pick};
+    at_own_pick(
+        crate::open_point::OpenPoint::STRING_CODE_POINT_ABOVE_255,
+        CODE_POINTS,
+        rests,
+        at,
+        answer,
+    )
+}
+
+/// A `STRING` hook's `answer`, krust's own value `pick`, where `rests` says whether it rests on
+/// `point`, a row decided `rest` whose senses differ at the instance; as at [`above_255`], which
+/// is this at string-code-point-above-255: where it does not rest nothing is read, and where it
+/// does a default-mode run takes `pick`, records it by that name and gives `answer`, a strict
+/// run stops there, work that must hold in every reading leaves the application unevaluated,
+/// and an Explore run takes its assigned reading.
+fn at_own_pick(
+    point: crate::open_point::OpenPoint,
+    pick: &'static str,
+    rests: bool,
+    at: &Term,
+    answer: impl FnOnce() -> HookResult<BuiltinResult>,
+) -> HookResult<BuiltinResult> {
+    use crate::open_point::{REST, chosen_or_picked, is_krust_pick};
     if !rests {
         return answer();
     }
-    let point = OpenPoint::STRING_CODE_POINT_ABOVE_255;
-    let reading = chosen_or_picked(point, false, CODE_POINTS);
-    // Only krust's pick computes the code-point answer; every caller's `answer` is a value
-    // already computed, so taking it first reads no other point.
+    let reading = chosen_or_picked(point, false, pick);
+    // Only krust's pick computes krust's answer; a caller's `answer` is a value already
+    // computed, or one that reads only points of its own, which a pick taken here records with
+    // it.
     let picked = if is_krust_pick(point, reading) {
         Some(answer()?)
     } else {
@@ -916,18 +1000,13 @@ fn parse_integer(value: &str, radix: u32) -> Option<BigInt> {
         .flatten()
 }
 
-/// Whether `value`, `Base2String`'s value on `arguments`, holds a letter digit: a radix above 10
-/// writes the digits from 10 up as letters, whose case the definition leaves to the backend
-/// (`super::chosen_value`, `LetterCase`). Decimal digits and the sign read the same in either
-/// case.
-pub(super) fn writes_a_letter_digit(arguments: &[Term], value: &Term) -> bool {
-    let radix_above_ten = matches!(arguments, [_, radix]
-        if read_int(radix).is_some_and(|radix| radix > BigInt::from(10)));
-    radix_above_ten
-        && read_string(value)
-            .is_some_and(|text| text.chars().any(|digit| digit.is_ascii_alphabetic()))
-}
-
+/// `Base2String(I, N)`, `N` in `2..=36`, writes `I` in radix `N`. At a radix above 10 the digits
+/// from 10 up are letters, whose case is the open point base2string-letter-case
+/// (kk:t466-string-int-conversions-off-syntax): a result that holds one rests on it, and a
+/// default-mode run takes `lowercase` and records it, a strict run stops, and work that must hold
+/// in every reading leaves the application unevaluated (`super::at_open_point`); `uppercase`
+/// gives the same digits in upper case. A result of the digits 0 to 9 and the sign alone reads
+/// the same in either case and takes no reading.
 fn base_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.base2string", arguments, 2)?;
     let Some(value) = read_int(&arguments[0]) else {
@@ -941,22 +1020,20 @@ fn base_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(base) = read_base(&base) else {
         return Ok(BuiltinResult::Bottom(Undefinedness::Undescribed));
     };
-    if let Some(seed) = choice_sampling::seed() {
-        // The letter case the seed chooses, one per model: digits and the sign read the same in
-        // both, so only a text with a letter digit takes an open value.
-        let text = value.to_str_radix(base);
-        if text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
-            choice_sampling::taken(super::ChosenClass::LetterCase);
-        }
-        return Ok(BuiltinResult::Value(string_term(
-            if choice_sampling::bit(seed) {
-                text.to_ascii_uppercase()
-            } else {
-                text
-            },
-        )));
+    let text = value.to_str_radix(base);
+    if !text.bytes().any(|byte| byte.is_ascii_alphabetic()) {
+        return Ok(BuiltinResult::Value(string_term(text)));
     }
-    Ok(BuiltinResult::Value(string_term(value.to_str_radix(base))))
+    let point = crate::open_point::OpenPoint::BASE2STRING_LETTER_CASE;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], &arguments[0], || {
+        let text = match reading? {
+            crate::open_point::LOWERCASE => text,
+            crate::open_point::UPPERCASE => text.to_ascii_uppercase(),
+            _ => return None,
+        };
+        Some(Stated::Answer(BuiltinResult::Value(string_term(text))))
+    })
 }
 
 fn string_to_int(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -989,8 +1066,8 @@ fn int_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// excludes `no-value`, and the application is a defined value left unevaluated, taking no
 /// reading (`super::at_open_point`).
 fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
-    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39), a gap
-    // under Explore; no reading states nothing here.
+    // `some-value` states a value it does not name (t174-chr-off-range/entry.toml:39); no
+    // reading states nothing here.
     super::absent_at_open_point(
         crate::open_point::OpenPoint::CHR_ORD_OFF_RANGE,
         crate::open_point::NO_VALUE,
@@ -1035,8 +1112,7 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     use crate::open_point::{NO_VALUE, OpenPoint, chosen_or_picked, is_krust_pick};
     let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
     let reading = chosen_or_picked(point, false, NO_VALUE);
-    // Under `rest` (`None`) the application left unevaluated is the reading's answer; under an
-    // Explore assignment of another reading krust computes nothing here, a gap.
+    // Under `rest` (`None`) the application left unevaluated is the reading's answer.
     super::at_open_point(point, &[reading], &arguments[0], || {
         is_krust_pick(point, reading)
             .then_some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
@@ -1307,7 +1383,10 @@ mod tests {
 
     /// `countAllOccurrences` and `replaceAll` take the occurrences found from the left, each
     /// search after the previous match; with an empty needle the `domains.md` equations give
-    /// `count = 1 + count`, so neither value is determined, whatever the haystack.
+    /// `count = 1 + count`, so neither value is determined, whatever the haystack. Moved:
+    /// `replaceAll("aaa", "aa", "x")` gave `"xa"` here, outside a run's scope; its two
+    /// occurrences share a code point, so it rests on string-replace-overlapping-occurrences
+    /// and is withheld here ([`replace_all_at_overlapping_occurrences_rests_on_the_row`]).
     #[test]
     fn count_and_replace_all_take_leftmost_disjoint_matches_and_no_empty_needle() {
         let count = |haystack: Term, needle: &str| {
@@ -1324,7 +1403,6 @@ mod tests {
         };
         for (haystack, needle, occurrences, replaced) in [
             ("abab", "ab", 2, "xx"),
-            ("aaa", "aa", 1, "xa"),
             ("a🦀é🦀", "🦀", 2, "axéx"),
             ("abc", "d", 0, "abc"),
             ("", "a", 0, ""),
@@ -1338,6 +1416,22 @@ mod tests {
                 replace_all(string_term(haystack), needle, "x"),
                 BuiltinResult::Value(string_term(replaced)),
                 "replaceAll({haystack:?}, {needle:?}, \"x\")"
+            );
+        }
+        // Overlapping occurrences: the count is string-count-overlapping-occurrences' point
+        // (every index 2, from the left 1), and `replaceAll` is
+        // string-replace-overlapping-occurrences' point; work outside a reading scope withholds
+        // both.
+        for (hook, result) in [
+            ("countAllOccurrences", count(string_term("aaa"), "aa")),
+            ("replaceAll", replace_all(string_term("aaa"), "aa", "x")),
+        ] {
+            assert!(
+                matches!(
+                    result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { .. })
+                ),
+                "{hook}(\"aaa\", \"aa\"): {result:?}"
             );
         }
         let symbolic = Term::variable(crate::term::Variable::new(
@@ -1361,6 +1455,72 @@ mod tests {
             );
         }
         assert_eq!(count(symbolic, "a"), BuiltinResult::NotApplicable);
+    }
+
+    /// `replaceAll(S, N, R)` where two occurrences of `N` in `S` share a code point rests on
+    /// string-replace-overlapping-occurrences (decided `rest`): a default-mode run gives krust's
+    /// disjoint matches and records them as its pick `consume-disjoint-matches`, a strict run
+    /// stops at the row, and work outside a run's scope leaves the application unevaluated;
+    /// `"aaaa"` with `"aa"` is such an instance, its occurrences at 0, 1 and 2 overlapping,
+    /// although its disjoint matches leave nothing over. Where no two occurrences overlap
+    /// (`"abab"` with `"ab"`), nothing is read.
+    #[test]
+    fn replace_all_at_overlapping_occurrences_rests_on_the_row() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{OpenPoint, ParameterReading, ReadingMode};
+        let point = OpenPoint::STRING_REPLACE_OVERLAPPING_OCCURRENCES;
+        let replace_all = |haystack: &str, needle: &str, replacement: &str| {
+            vec![
+                string_term(haystack),
+                string_term(needle),
+                string_term(replacement),
+            ]
+        };
+        for (arguments, expected) in [
+            (replace_all("aaa", "aa", "b"), "ba"),
+            (replace_all("aaaa", "aa", "b"), "bb"),
+            (replace_all("xababay", "aba", ""), "xbay"),
+            (replace_all("🦀🦀🦀", "🦀🦀", "c"), "c🦀"),
+        ] {
+            let evaluation = || super::evaluate("STRING.replaceAll", &arguments, declared(None));
+            assert_eq!(
+                in_mode(ReadingMode::Default, evaluation),
+                Ok((
+                    BuiltinResult::Value(string_term(expected)),
+                    vec![ParameterReading::of(point, CONSUME_DISJOINT_MATCHES)]
+                )),
+                "{arguments:?}: default"
+            );
+            assert_eq!(
+                in_mode(ReadingMode::Strict, evaluation),
+                Err(point),
+                "{arguments:?}: strict"
+            );
+            assert!(
+                matches!(
+                    evaluation(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(at),
+                        ..
+                    })) if at == point
+                ),
+                "{arguments:?}: withheld outside a run"
+            );
+        }
+        for (arguments, expected) in [
+            (replace_all("abab", "ab", "x"), "xx"),
+            (replace_all("aXa", "a", "b"), "bXb"),
+            (replace_all("aa", "aa", "b"), "b"),
+        ] {
+            let evaluation = || super::evaluate("STRING.replaceAll", &arguments, declared(None));
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, evaluation),
+                    Ok((BuiltinResult::Value(string_term(expected)), vec![])),
+                    "{arguments:?}: {mode:?}"
+                );
+            }
+        }
     }
 
     /// In a default-mode run, as at [`evaluates_string_operations_by_code_point`].
@@ -1504,17 +1664,71 @@ mod tests {
             ),
             BuiltinResult::Value(int_term(BigInt::from(-255)))
         );
-        assert_eq!(
-            evaluate(
-                "STRING.base2string",
-                vec![int_term((-255).into()), int_term(16.into())]
-            ),
-            BuiltinResult::Value(string_term("-ff"))
-        );
+        // A result of the digits 0 to 9 and the sign alone reads no letter case
+        // (`base_to_string_reads_the_letter_case_at_a_letter_digit`).
+        for (value, base, text) in [(-255, 10, "-255"), (-255, 2, "-11111111"), (9, 16, "9")] {
+            assert_eq!(
+                evaluate(
+                    "STRING.base2string",
+                    vec![int_term(value.into()), int_term(base.into())]
+                ),
+                BuiltinResult::Value(string_term(text)),
+                "Base2String({value}, {base})"
+            );
+        }
         assert_eq!(
             evaluate("STRING.string2int", vec![string_term("4x")]),
             BuiltinResult::Bottom(Undefinedness::Undescribed)
         );
+    }
+
+    /// kk:t466-string-int-conversions-off-syntax, point base2string-letter-case: a result of
+    /// `Base2String` that holds a digit from 10 up rests on the letters' case. A strict run stops
+    /// there, a default-mode run takes `lowercase`, records it, and gives the lower-case letters,
+    /// and outside a run's scope the application is left unevaluated. A result of the digits 0 to 9 and the sign alone,
+    /// a radix above 10 included, takes no reading in any mode.
+    #[test]
+    fn base_to_string_reads_the_letter_case_at_a_letter_digit() {
+        use crate::builtin::open_point_scopes::{assert_reads, in_mode};
+        use crate::open_point::{LOWERCASE, OpenPoint, ReadingMode};
+        let point = OpenPoint::BASE2STRING_LETTER_CASE;
+        let base_to_string = |value: i64, base: i64| {
+            move || {
+                super::evaluate(
+                    "STRING.base2string",
+                    &[int_term(value.into()), int_term(base.into())],
+                    declared(None),
+                )
+            }
+        };
+        for (value, base, lower) in [(255, 16, "ff"), (-255, 16, "-ff"), (10, 11, "a"), (35, 36, "z")]
+        {
+            assert_reads(
+                point,
+                LOWERCASE,
+                &BuiltinResult::Value(string_term(lower)),
+                base_to_string(value, base),
+            );
+            assert!(
+                matches!(
+                    base_to_string(value, base)(),
+                    Ok(BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                        point: Some(stopped),
+                        ..
+                    })) if stopped == point
+                ),
+                "Base2String({value}, {base}) outside a scope"
+            );
+        }
+        for (value, base, text) in [(9, 16, "9"), (-9, 36, "-9"), (255, 36, "73"), (5, 2, "101")] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert_eq!(
+                    in_mode(mode, base_to_string(value, base)),
+                    Ok((BuiltinResult::Value(string_term(text)), vec![])),
+                    "Base2String({value}, {base}) {mode:?}"
+                );
+            }
+        }
     }
 
     /// In a default-mode run, as at [`evaluates_string_operations_by_code_point`].

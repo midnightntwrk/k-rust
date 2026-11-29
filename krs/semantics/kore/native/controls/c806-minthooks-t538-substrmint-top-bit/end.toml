@@ -6,7 +6,8 @@ module = "C806-MINTHOOKS-T538-SUBSTRMINT-TOP-BIT"
 argument = '''
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), M{W} with
 hook{}("MINT.MInt") at one parameter and a plain sort 8; a plain sort E with BE declared with the
-symbol attribute of K's BE; i2b, len and sm declared with the hooks BYTES.int2bytes, length and
+symbol attribute of K's BE, its KORE id LblbigEndianBytes, the one kompile writes for that constant;
+i2b, len and sm declared with the hooks BYTES.int2bytes, length and
 substrMInt, sm at (B, M{8}, M{8}) : B, an instance of K's {Width} declaration (domains.md:2133;
 kk:t454-sort-parametric-hook-signature, per instance); the one-value axioms of go, every c-term and
 BE; go and c apart; and the one rewrite axiom go => c(len(sm(i2b(200, 0, BE), 150p8, 180p8))). The

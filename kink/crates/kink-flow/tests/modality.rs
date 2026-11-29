@@ -820,7 +820,7 @@ const CORPUS_MINIMUMS: Minimums = at_least(250, 200, 60, 50);
 /// 500 ms manifests are the only ones the clock may leave uncompared (both timed out): its
 /// minimum of compared pairs is 9 below the 29 compared; every other minimum is what was
 /// compared.
-const CORPUS: [(&str, &[&str], Minimums); 39] = [
+const CORPUS: [(&str, &[&str], Minimums); 41] = [
     ("bytes-map", &["FLOW.toml"], at_least(1, 0, 0, 0)),
     // The chain patterns' corpus (no minimum: it is there for `tests/query.rs`).
     ("chain", &["FLOW.toml"], at_least(0, 0, 0, 0)),
@@ -835,6 +835,10 @@ const CORPUS: [(&str, &[&str], Minimums); 39] = [
     // a state set and a path set of a counted run agree.
     ("clock", &["FLOW.toml"], at_least(0, 0, 0, 0)),
     ("collections/cellmap", &["FLOW.toml"], at_least(6, 4, 2, 2)),
+    // `compare --explain`'s corpus and `[run] determinacy`'s (no minimum: they are there for
+    // `tests/compare_explain.rs`-style explain tests and `tests/determinacy.rs`).
+    ("compare-explain", &["FLOW.toml"], at_least(0, 0, 0, 0)),
+    ("determinacy", &["FLOW.toml"], at_least(0, 0, 0, 0)),
     ("collections/collenv", &["FLOW.toml"], at_least(9, 6, 2, 2)),
     ("collections/collimp", &["FLOW.toml"], at_least(8, 6, 3, 3)),
     (
@@ -1047,6 +1051,18 @@ mod kink_tier {
     #[ignore = "kink"]
     fn modality_on_the_chain_corpus() {
         corpus_specification("chain", &["FLOW.toml"]);
+    }
+
+    #[test]
+    #[ignore = "kink"]
+    fn modality_on_the_compare_explain_corpus() {
+        corpus_specification("compare-explain", &["FLOW.toml"]);
+    }
+
+    #[test]
+    #[ignore = "kink"]
+    fn modality_on_the_determinacy_corpus() {
+        corpus_specification("determinacy", &["FLOW.toml"]);
     }
 
     #[test]

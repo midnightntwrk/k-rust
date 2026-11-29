@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c993-kdundesc-t468-sext-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C993-KDUNDESC-T468-SEXT-REST"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; sx is not total and gains no one-value axiom, so "no one-value fact is written"
+stands of sx.
+The text: c820-kddefcite-t712-chrchar-surrogate's shape, with sx declared with hook{}("MINT.sext") at
+(N) : N, N a sort hooked INT.Int, function{}() and no total{}(), and the rewrite axiom go => c(sx(5)).
+The text's own declaration is no total one, where K's text declares signExtendMInt total
+(domains.md:3067), and its sorts are not MInt's. No name is read.
+The value of sx(5). No sentence of K's text describes MINT.sext (kk:t563-mint-sext (1), (3)), so the
+hook attribute states nothing at any argument, and at the written text the symbol convention adds
+nothing at any sort, no sort being one at which K's text states the hook: the sorts here change
+nothing (kk:t405-hook-attribute reason (14), [ruling.kore] (2)). sx is a function, so sx(5) is one
+integer or nothing; no one-value fact is written. Whether it has a value is the point
+kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value (t405
+(14)), decided rest (registry parameter random-and-uuid-results): the application stays a residual of
+unknown definedness (kore.k section 11, HOOK-UNDESCRIBED, [t468-undescribed-rest]). As at c820, the end
+under rest is the one final c(sx(5)), unconditioned (../SCHEMA.md 2.3, CONDNF).
+The strict end. The text does not decide t468's point: under closure-none sx(5) has no value and go
+has no final, {}; under any-member and rest the final holds a value no sentence names. No one end
+follows from the text, so the strict end is open on kk:t468-rand-uuid-results. The end above is the
+[default_end], under the registry's decided default rest (parameter random-and-uuid-results).
+What this control tells. t468-closure-none-taken-undescribed (no value at any argument) gives go no
+successor under applied-blocks, {}; that is not the residual.
+'''
+
+[[end]]
+open = "kk:t468-rand-uuid-results"
+
+[default_end]
+finals = ['Lblc{}(Lblsx{}(\dv{SortN{}}("5")))']
+defaults = { random-and-uuid-results = "rest" }

@@ -1,0 +1,35 @@
+# The end the native kore.k must give the control c870-cases2-t730-string-concat (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C870-CASES2-T730-STRING-CONCAT"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and cat's one
+value, which its total{}() already states; none names another value.
+The text: a sort T declared with hook{}("STRING.String"); a symbol cat declared with
+hook{}("STRING.concat") at (T, T) : T, function and total; constants go and c of five arguments at
+T; the one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, .., X4))); and
+the rewrite axiom go => c(cat("ab", "cd"), cat("", "ab"), cat("ab", ""), cat("", ""),
+cat(cat("a", "b"), "c")), each literal a \dv{T}. No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)).
+The signature. K's text states STRING.concat at (String, String) : String (domains.md:1725), and
+every sort of cat is declared with STRING.String's sort hook, so cat passes kk:t405-hook-attribute
+[ruling.kore] (2)'s test, and the theory holds the hook's value, one element, at every pair of
+strings (t405 [ruling.kore] (2)).
+The literals. Each \dv of T is the string its literal decodes to (t405 (12)), here printable ASCII
+characters standing for themselves, and "" the string of no characters.
+The values, by kk:t730-string-concat, settled, its points: "ab" +String "cd" = "abcd";
+"" +String "ab" = "ab" and "ab" +String "" = "ab"; "" +String "" = ""; and "a" +String "b" +String
+"c", grouped to the left (its reason (4)), written here cat(cat("a", "b"), "c"), = "abc".
+The step. go steps to c("abcd", "ab", "ab", "", "abc"), one element by c's one-value axiom, and to no
+other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart
+axiom, so it is final (kk:t06-final-configuration).
+The end: that finals pattern, each string printable ASCII and so written as itself (../SCHEMA.md 2.3,
+"The patterns"). No unsettled entry bears: the end is the same in every model, and no ticket is
+answered, cat having a value at every pair of strings.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortT{}}("abcd"), \dv{SortT{}}("ab"), \dv{SortT{}}("ab"), \dv{SortT{}}(""), \dv{SortT{}}("abc"))''']

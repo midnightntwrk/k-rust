@@ -1,0 +1,45 @@
+[]
+module C902-CASES3-T34-MAP-VALUES
+  sort SortS{} []
+  sort SortKItem{} []
+  // M is a Map sort by its sort hook, its element bind at (KItem, KItem); the unit, element and concat keys as kompile writes them
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblp{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblq{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblv{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblw{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // merge, bind and empty are MAP.concat, MAP.element and MAP.unit by their hooks; their names say nothing.
+  // merge carries element{}() as kompile writes it on the library's concatenation
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [element{}(Lblbind{}()), function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  // every bind-term, empty, go, every r-term, p, q, v and w denote exactly one element; merge has no
+  // written one-value sentence (MAP.concat has none where its operands share a key)
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblbind{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortM{}, \equals{SortM{}, R} (Val:SortM{}, Lblempty{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortM{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblp{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblq{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblv{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblw{}())) [functional{}()]
+  // no element is both go and an r-term; the keys p and q are apart, and so are the values v and w
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblr{}(X0:SortM{}))) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lblp{}(), Lblq{}())) [constructor{}()]
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lblv{}(), Lblw{}())) [constructor{}()]
+  // go steps to r of: q |-> w then p |-> v; p |-> v then q |-> w, nested with the unit; p |-> w and q |-> v; the empty map
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblmerge{}(Lblbind{}(Lblq{}(), Lblw{}()), Lblbind{}(Lblp{}(), Lblv{}())))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblmerge{}(Lblmerge{}(Lblempty{}(), Lblbind{}(Lblp{}(), Lblv{}())), Lblbind{}(Lblq{}(), Lblw{}())))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblmerge{}(Lblbind{}(Lblq{}(), Lblv{}()), Lblbind{}(Lblp{}(), Lblw{}())))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblempty{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblr{}(Y0:SortM{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortM{}), Lblr{}(Y0:SortM{})), Lblr{}(\and{SortM{}}(X0:SortM{}, Y0:SortM{}))) [constructor{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lblp{}(), Lblv{}())) [constructor{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lblp{}(), Lblw{}())) [constructor{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lblq{}(), Lblv{}())) [constructor{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lblq{}(), Lblw{}())) [constructor{}()]
+  axiom{} \or{SortKItem{}}(Lblp{}(), Lblq{}(), Lblv{}(), Lblw{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortM{}, Lblr{}(X0:SortM{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

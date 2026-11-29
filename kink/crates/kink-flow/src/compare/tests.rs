@@ -247,6 +247,8 @@ fn an_answer_is_read_by_the_protocol() {
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
+        class: None,
     };
     assert_eq!(
         read_answer(
@@ -1158,6 +1160,8 @@ fn a_view_judged_by_acceptance_compares_accept_and_reject() {
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
+        class: None,
     };
     let verdict = |row: &Value| {
         (
@@ -1254,6 +1258,7 @@ fn a_view_judged_by_acceptance_compares_accept_and_reject() {
         silence: None,
         definition: &Acceptance::Rejected,
         refused_everywhere: true,
+        refusal_undecided: false,
         refusal: None,
     };
     let rows = answered_rows(
@@ -1332,6 +1337,7 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         silence: None,
         definition: &Acceptance::Rejected,
         refused_everywhere: true,
+        refusal_undecided: false,
         refusal: None,
     };
     let mock = Mock::judging(Vec::new());
@@ -1373,6 +1379,8 @@ fn a_program_rejected_before_it_runs_is_rejected_on_the_definition_side() {
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
+        class: None,
     };
     let equal = || ("equal".to_owned(), Value::Null, Value::Null);
     let different = || ("different".to_owned(), Value::Null, Value::Null);
@@ -1485,6 +1493,7 @@ fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_ste
         silence: None,
         definition: &accepted,
         refused_everywhere: false,
+        refusal_undecided: false,
         refusal: None,
     };
     let rejected = Stated {
@@ -1497,6 +1506,8 @@ fn a_definition_reads_its_acceptance_from_its_ends_alone_beside_an_undefined_ste
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
+        class: None,
     };
     let no_trace = NotCompared::RejectedBeforeRun("no run".to_owned());
     let rows = answered_rows(
@@ -1539,6 +1550,8 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 metrics: None,
                 readings: Default::default(),
                 picks: Default::default(),
+                assumes: Default::default(),
+                class: None,
             })
         );
     assert_eq!(
@@ -1553,6 +1566,8 @@ fn an_answer_is_read_by_what_its_request_asked() {
                 metrics: None,
                 readings: Default::default(),
                 picks: Default::default(),
+                assumes: Default::default(),
+                class: None,
             })
         );
     // Without an end view the end's cells may be left out.
@@ -1573,6 +1588,8 @@ fn an_answer_is_read_by_what_its_request_asked() {
             metrics: None,
             readings: Default::default(),
             picks: Default::default(),
+            assumes: Default::default(),
+            class: None,
         })
     );
     assert_eq!(
@@ -1587,6 +1604,8 @@ fn an_answer_is_read_by_what_its_request_asked() {
             metrics: None,
             readings: Default::default(),
             picks: Default::default(),
+            assumes: Default::default(),
+            class: None,
         })
     );
     for (bytes, asked, expected) in [
@@ -1723,6 +1742,8 @@ fn stated(end: StatedEnd, cells: bool, observations: bool) -> Stated {
         metrics: None,
         readings: Default::default(),
         picks: Default::default(),
+        assumes: Default::default(),
+        class: None,
     }
 }
 
@@ -2002,6 +2023,131 @@ fn an_end_view_that_compares_no_cell_is_not_compared() {
     );
     let horizon = stated(StatedEnd::Horizon, false, true);
     assert_eq!(judged(&mixed, &horizon)["verdict"], "different");
+}
+
+/// Where the class of an end of the definition's run is not decided, an end view decides only
+/// what holds under every class it may have: refused at every end, the view asks whether the
+/// answer rejects; otherwise it compares the answer with the ends. A rejection is then among the
+/// definition's outcomes (`not-compared`, for the acceptance view's reason, never a word
+/// difference), and an agreement of cells with an end that may be a refusal is none, while a
+/// difference of cells, or a run that did not end, differs under both. Where some end is decided
+/// to be no refusal, the cells' agreement stands. An implementation silent at an incomplete end
+/// gives no value whatever the definition's side: `incomplete` on every view.
+#[test]
+fn an_end_view_beside_an_undecided_class_decides_what_every_class_gives() {
+    let implementation = second(&format!(
+        "{END}, {{ name = \"accepts\", kind = \"accepts\" }}"
+    ));
+    let ends = BTreeSet::new();
+    let words = BTreeSet::from(["final"]);
+    let undecided = Acceptance::NotCompared(NotCompared::Undecided("why".to_owned()));
+    let equal = Judged::Equal {
+        omitted: Vec::new(),
+        compared_cells: 4,
+    };
+    let different = Judged::Different {
+        difference: json!({"format": "krs-difference/3", "cell": "acc"}),
+        omitted: Vec::new(),
+        distance: Distance {
+            differing_cells: 1,
+            compared_cells: 4,
+        },
+    };
+    let rows =
+        |end: Judged, stated: &Stated, refusal_undecided: bool, silence: Option<&Silence>| {
+            let mock = Mock {
+                end,
+                ..Mock::judging(Vec::new())
+            };
+            answered_rows(
+                &mock,
+                &implementation,
+                stated,
+                Some((&ends, &words)),
+                &[],
+                None,
+                Some(&AcceptanceSide {
+                    definition: &undecided,
+                    refused_everywhere: false,
+                    refusal_undecided,
+                    refusal: None,
+                    silence,
+                }),
+            )
+            .unwrap()
+        };
+    let verdicts = |rows: &[Value]| {
+        rows.iter()
+            .map(|row| json!([row["verdict"], row["reason"]]))
+            .collect::<Vec<_>>()
+    };
+    let not_compared = json!(["not-compared", "undecided"]);
+    let ended = stated(StatedEnd::Ended(EndWord::Final), true, false);
+    let rejected = stated(
+        StatedEnd::Rejected {
+            message: None,
+            refused: None,
+        },
+        false,
+        false,
+    );
+    let horizon = stated(StatedEnd::Horizon, false, true);
+    for refusal_undecided in [true, false] {
+        // A rejection never differs by its word from an end whose class is undecided.
+        assert_eq!(
+            verdicts(&rows(equal.clone(), &rejected, refusal_undecided, None)),
+            [not_compared.clone(), not_compared.clone()]
+        );
+        // A difference of cells, or no end, differs whatever the class.
+        assert_eq!(
+            verdicts(&rows(different.clone(), &ended, refusal_undecided, None)),
+            [json!(["different", null]), not_compared.clone()]
+        );
+        assert_eq!(
+            verdicts(&rows(equal.clone(), &horizon, refusal_undecided, None))[0],
+            json!(["different", null])
+        );
+    }
+    // An agreement of cells stands only where some end is decided to be no refusal.
+    assert_eq!(
+        verdicts(&rows(equal.clone(), &ended, true, None)),
+        [not_compared.clone(), not_compared.clone()]
+    );
+    assert_eq!(
+        verdicts(&rows(equal.clone(), &ended, false, None)),
+        [json!(["equal", null]), not_compared]
+    );
+    // A silent implementation is a gap on every view, whatever the definition's side.
+    let silence = Silence {
+        definition: None,
+        implementation: Some(json!("\"KK-9\"")),
+        undecided: Some("why".to_owned()),
+    };
+    assert_eq!(
+        verdicts(&rows(equal, &rejected, true, Some(&silence))),
+        [
+            json!([INCOMPLETE_VERDICT, null]),
+            json!([INCOMPLETE_VERDICT, null])
+        ]
+    );
+
+    // Which summaries leave it undecided whether the definition refuses at every end.
+    let summary = |declared: &str| json!({"declared": declared});
+    assert!(refused_everywhere_undecided(&[
+        summary("refused"),
+        summary("undecided")
+    ]));
+    assert!(refused_everywhere_undecided(&[summary("overlap")]));
+    assert!(!refused_everywhere_undecided(&[
+        summary("finished"),
+        summary("undecided")
+    ]));
+    assert!(!refused_everywhere_undecided(&[
+        summary("none"),
+        summary("undecided")
+    ]));
+    assert!(!refused_everywhere_undecided(&[summary("refused")]));
+    assert!(!refused_everywhere_undecided(&[]));
 }
 
 /// Every entry says how far apart the two sides are (README "Verdicts", `distance`), and the
@@ -3035,6 +3181,8 @@ fn an_answer_lists_the_picks_its_run_took() {
             metrics: None,
             readings: BTreeSet::new(),
             picks: BTreeSet::new(),
+            assumes: BTreeSet::new(),
+            class: None,
         }
     );
     assert_eq!(
@@ -3125,6 +3273,278 @@ fn an_ill_shaped_picks_member_is_malformed() {
     }
 }
 
+// ---- assumes: the hypotheses an adapter adopted ----
+
+/// The names `names`, as a set.
+fn names(names: &[&str]) -> BTreeSet<String> {
+    names.iter().map(|name| (*name).to_owned()).collect()
+}
+
+/// `assumes` is read as a set of names, in every answer whatever its end; absent or `[]` it
+/// states none, and an answer without it reads exactly as before. The row's `answer` shows none
+/// of it; the document's row states it beside the answer, only where it is nonempty.
+#[test]
+fn an_answer_lists_the_hypotheses_its_adapter_adopted() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    let plain = read_answer(br#"{"end": "final", "readings": []}"#, asked).unwrap();
+    assert!(plain.assumes.is_empty());
+    assert_eq!(
+        read_answer(br#"{"end": "final", "readings": [], "assumes": []}"#, asked).unwrap(),
+        plain
+    );
+    let two = read_answer(
+        br#"{"end": "final", "readings": [], "assumes": ["free-constructors", "a-later-one"]}"#,
+        asked,
+    )
+    .unwrap();
+    assert_eq!(two.assumes, names(&["a-later-one", "free-constructors"]));
+    assert_eq!(two.value(), plain.value());
+    let mut row = json!({"implementation": "cpu"});
+    with_answer(&mut row, &plain);
+    assert_eq!(
+        row,
+        json!({"implementation": "cpu", "answer": plain.value()})
+    );
+    with_answer(&mut row, &two);
+    assert_eq!(row["assumes"], json!(["a-later-one", "free-constructors"]));
+    for end in [
+        r#""end": "stopped""#,
+        r#""end": "rejected""#,
+        r#""end": "could-not-apply", "reason": "x""#,
+    ] {
+        let bytes = format!(r#"{{{end}, "readings": [], "assumes": ["free-constructors"]}}"#);
+        let read = read_answer(bytes.as_bytes(), asked).unwrap();
+        assert_eq!(read.assumes, names(&["free-constructors"]), "{bytes}");
+    }
+}
+
+/// A cached answer keeps its `assumes`: the answer cache stores the implementation's stdout as
+/// written, and a cache hit is read by the protocol's own reading.
+#[test]
+fn a_cached_answer_keeps_its_assumptions() {
+    let dir = std::env::temp_dir().join(format!("kink-flow-assumes-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let store = kink_corpus::Store::new(&dir);
+    let implementation = second(END);
+    let key = AnswerKey::new(&implementation, "aa", "bb");
+    let stdout =
+        br#"{"end": "could-not-apply", "reason": "x", "readings": [], "assumes": ["free-constructors"]}"#;
+    key.write(&store, stdout);
+    let cached = key.read(&store).expect("the answer is cached");
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    assert_eq!(
+        read_answer(&cached, asked).unwrap().assumes,
+        names(&["free-constructors"])
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Every shape of `assumes` that is no list of distinct nonblank names makes the answer
+/// `malformed`, naming what is wrong, whatever its `end`, as a malformed `readings` does.
+#[test]
+fn an_ill_shaped_assumes_member_is_malformed() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    for (member, expected) in [
+        (
+            r#""assumes": "free-constructors""#,
+            "`assumes` is not a JSON array",
+        ),
+        (r#""assumes": {}"#, "`assumes` is not a JSON array"),
+        (r#""assumes": null"#, "`assumes` is not a JSON array"),
+        (r#""assumes": [1]"#, "`assumes[0]` is not a string"),
+        (r#""assumes": [""]"#, "`assumes[0]` is blank"),
+        (
+            r#""assumes": ["free-constructors", "  "]"#,
+            "`assumes[1]` is blank",
+        ),
+        (
+            r#""assumes": ["free-constructors", "free-constructors"]"#,
+            "`assumes[1]`: `free-constructors` is listed twice",
+        ),
+    ] {
+        for end in [
+            r#""end": "final""#,
+            r#""end": "rejected""#,
+            r#""end": "could-not-apply", "reason": "x""#,
+            r#""end": "exhausted", "reason": "x""#,
+            r#""end": "unavailable", "reason": "x""#,
+        ] {
+            let bytes = format!(r#"{{{end}, "readings": [], {member}}}"#);
+            let failure = read_answer(bytes.as_bytes(), asked).unwrap_err();
+            assert_eq!(failure.kind, "malformed", "{bytes}: {}", failure.detail);
+            assert!(
+                failure.detail.starts_with(expected),
+                "{bytes}: {}",
+                failure.detail
+            );
+        }
+    }
+}
+
+// ---- class: the kind of could-not-apply an adapter states ----
+
+/// `class` is read on a `could-not-apply` answer as its one word; absent it states none, and an
+/// answer without it reads exactly as before. The row's `answer` shows none of it; the
+/// document's row states it beside the answer, only where the answer states one.
+#[test]
+fn a_could_not_apply_answer_states_its_class() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    let plain = read_answer(
+        br#"{"end": "could-not-apply", "reason": "x", "readings": []}"#,
+        asked,
+    )
+    .unwrap();
+    assert_eq!(plain.class, None);
+    let classed = read_answer(
+        br#"{"end": "could-not-apply", "reason": "x", "readings": [], "class": "backend-refused"}"#,
+        asked,
+    )
+    .unwrap();
+    assert_eq!(classed.class.as_deref(), Some("backend-refused"));
+    assert_eq!(classed.end, plain.end);
+    assert_eq!(classed.value(), plain.value());
+    let mut row = json!({"implementation": "cpu"});
+    with_answer(&mut row, &plain);
+    assert_eq!(
+        row,
+        json!({"implementation": "cpu", "answer": plain.value()})
+    );
+    with_answer(&mut row, &classed);
+    assert_eq!(row["class"], json!("backend-refused"));
+    assert_eq!(row["answer"], plain.value());
+}
+
+/// A cached `could-not-apply` answer keeps its `class`: the answer cache stores the
+/// implementation's stdout as written, and a cache hit is read by the protocol's own reading.
+#[test]
+fn a_cached_answer_keeps_its_class() {
+    let dir = std::env::temp_dir().join(format!("kink-flow-class-cache-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let store = kink_corpus::Store::new(&dir);
+    let implementation = second(END);
+    let key = AnswerKey::new(&implementation, "aa", "bb");
+    let stdout =
+        br#"{"end": "could-not-apply", "reason": "x", "readings": [], "class": "adapter-refused"}"#;
+    key.write(&store, stdout);
+    let cached = key.read(&store).expect("the answer is cached");
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    assert_eq!(
+        read_answer(&cached, asked).unwrap().class.as_deref(),
+        Some("adapter-refused")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A `class` that is no one word makes a `could-not-apply` answer `malformed`, naming what is
+/// wrong; and a `class` beside any other end word makes the answer `malformed`, whatever its
+/// shape, since the member means nothing there.
+#[test]
+fn an_ill_shaped_or_misplaced_class_is_malformed() {
+    let asked = Asked {
+        observe: false,
+        end_view: false,
+    };
+    for (member, expected) in [
+        (r#""class": ["backend-refused"]"#, "`class` is not a string"),
+        (r#""class": 1"#, "`class` is not a string"),
+        (r#""class": null"#, "`class` is not a string"),
+        (r#""class": """#, "`class` is blank"),
+        (r#""class": "  ""#, "`class` is blank"),
+        (
+            r#""class": "backend refused""#,
+            "`class` is `backend refused`, which holds whitespace",
+        ),
+        (
+            r#""class": "backend-refused\n""#,
+            "`class` is `backend-refused\n`, which holds whitespace",
+        ),
+    ] {
+        let bytes =
+            format!(r#"{{"end": "could-not-apply", "reason": "x", "readings": [], {member}}}"#);
+        let failure = read_answer(bytes.as_bytes(), asked).unwrap_err();
+        assert_eq!(failure.kind, "malformed", "{bytes}: {}", failure.detail);
+        assert!(
+            failure.detail.starts_with(expected),
+            "{bytes}: {}",
+            failure.detail
+        );
+    }
+    let observing = Asked {
+        observe: true,
+        end_view: false,
+    };
+    for (end, asked) in [
+        (r#""end": "final""#, asked),
+        (r#""end": "stopped""#, asked),
+        (r#""end": "horizon", "observations": {}"#, observing),
+        (r#""end": "rejected""#, asked),
+        (r#""end": "unavailable", "reason": "x""#, asked),
+        (r#""end": "exhausted", "reason": "x""#, asked),
+    ] {
+        let bytes = format!(r#"{{{end}, "readings": [], "class": "backend-refused"}}"#);
+        let failure = read_answer(bytes.as_bytes(), asked).unwrap_err();
+        assert_eq!(failure.kind, "malformed", "{bytes}: {}", failure.detail);
+        assert!(
+            failure.detail.contains("states no `class`"),
+            "{bytes}: {}",
+            failure.detail
+        );
+        // The same answer without the member reads.
+        let without = format!(r#"{{{end}, "readings": []}}"#);
+        let read = read_answer(without.as_bytes(), asked);
+        assert!(
+            read.as_ref()
+                .map_or_else(|failure| failure.kind != "malformed", |_| true),
+            "{without}: {read:?}"
+        );
+    }
+}
+
+/// `compare --fill`'s text names each implementation's `could-not-apply` answers by class, those
+/// without one apart, on a line of its own only where it has any.
+#[test]
+fn a_fill_counts_could_not_apply_answers_by_class() {
+    let entry = |name: &str, classes: Value, unclassed: usize| {
+        json!({"implementation": name,
+               "counts": {"ran": 1, "present": 0, "refused": 0, "failed": 0},
+               "could_not_apply": {"classes": classes, "unclassed": unclassed},
+               "ran": [], "present": [], "refused": [], "failed": []})
+    };
+    let document = json!({
+        "schema": fill::FILL_SCHEMA,
+        "refusal": null,
+        "records": null,
+        "implementations": [
+            entry("a", json!({"adapter-refused": 1, "backend-refused": 3}), 2),
+            entry("b", json!({}), 0),
+            entry("c", json!({}), 1),
+        ],
+    });
+    assert_eq!(
+        fill::text(&document).unwrap(),
+        "a: 1 ran, 0 present, 0 refused, 0 failed\n  could-not-apply: adapter-refused 1, \
+         backend-refused 3; 2 without a class\nb: 1 ran, 0 present, 0 refused, 0 failed\nc: 1 \
+         ran, 0 present, 0 refused, 0 failed\n  could-not-apply: 1 without a class\n"
+    );
+}
+
 /// A gap the definition leaves (`incomplete`, the definition silent and the answer answering)
 /// carries the answer's picks as `registry`, sorted, and its detail names each; its verdict and
 /// status are unchanged. Without picks, or where the implementation is the silent side, or both
@@ -3144,6 +3564,7 @@ fn a_gap_the_definition_leaves_names_the_answer_s_picks() {
     let definition_silent = Silence {
         definition: Some(json!("\"KK-7\"")),
         implementation: None,
+        undecided: None,
     };
     let gap = definition_silent.row(view, "krust-direct");
     let mut rows = vec![gap.clone()];
@@ -3175,10 +3596,12 @@ fn a_gap_the_definition_leaves_names_the_answer_s_picks() {
         Silence {
             definition: None,
             implementation: Some(json!("\"KK-9\"")),
+            undecided: None,
         },
         Silence {
             definition: Some(json!("\"KK-7\"")),
             implementation: Some(json!("\"KK-9\"")),
+            undecided: None,
         },
     ] {
         let row = silence.row(view, "krust-direct");

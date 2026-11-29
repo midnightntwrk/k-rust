@@ -937,10 +937,10 @@ fn a_state_only_the_mutant_backend_refuses_is_unsupported() {
 
 #[test]
 fn a_mark_that_a_state_set_merge_moved_to_the_result_list_is_no_evidence() {
-    // DIAMOND's two paths converge on d(N); only the `c` path reads a chosen value (the letter
-    // case of `Base2String(255, 16)`; moved: it read the size of a two-key `keys_list`, whose mark
-    // `order` became the open point collection-member-order, kk:t451-collection-member-order,
-    // which marks nothing), and under state sets its mark is on the result's list, not on the
+    // DIAMOND's two paths converge on d(N); only the `c` path reads a chosen value (the rounding
+    // of the tie `Float2Int(2.5)`; moved: it read `Base2String`'s letter case, now the open point
+    // base2string-letter-case, and before that the size of a two-key `keys_list`, now the open
+    // point collection-member-order, recorded readings that mark nothing), and under state sets its mark is on the result's list, not on the
     // merged leaf. As the baseline it
     // makes every case `baseline-incomplete`; as the mutant on all paths every would-be kill
     // (d(N) is not the other side's d(N + 1)) `unsupported`; on one path the mutant follows `b`,

@@ -1,0 +1,52 @@
+# The end the native kore.k must give the control c990-kdundesc-t792-sort-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C990-KDUNDESC-T792-SORT-REST"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts are go apart from c, c one-to-one and the no-junk axioms of
+SortK{} (a alone) and SortS{}; srt and gk are not total and gain no one-value axiom, so neither
+application is given a value or denied one.
+The text: c820-kddefcite-t712-chrchar-surrogate's shape, with a sort K and a constant a of it, srt
+declared with hook{}("KREFLECTION.sort") at (K) : T, function{}() and no total{}(), as K's text
+declares #sort (domains.md:2381); gk declared with hook{}("KREFLECTION.getKLabel") at (K) : I,
+function{}() and no total{}(), as K's text declares getsymbol (2383), I a sort of no hook standing
+for its result sort KItem; c of two arguments, with its one-value and apart axioms; and the rewrite
+axiom go => c(srt(a), gk(a)). No name is read.
+The value of srt(a). No sentence of K's text describes KREFLECTION.sort (kk:t792-kreflection-sort-getsymbol
+(2)), so the hook attribute states nothing at any argument, and at the written text the symbol
+convention adds nothing, no sort being one at which K's text states the hook (kk:t405-hook-attribute
+reason (14), [ruling.kore] (2)). srt is a function, so srt(a) is one string or nothing; no one-value
+fact is written. Whether it has a value is kk:t468-rand-uuid-results's point, which t792 takes at this
+hook, decided rest (registry parameter random-and-uuid-results): each interpretation gives the
+application its own String or none, and kore.k computes nothing there, the application staying a
+residual of unknown definedness (kore.k section 11, HOOK-UNDESCRIBED, [t792-kreflection-rest]).
+The value of gk(a). The same holds of getsymbol: no sentence describes KREFLECTION.getKLabel
+(t792 (2)), and the name, which suggests the symbol at a term's head, states no value (t792 (3)).
+gk is a function, so gk(a) is one element of I or nothing, no one-value fact is written, and t792
+takes t468's point at this hook too, decided rest: gk(a) stays a residual of unknown definedness by
+the same rule, undClass reading KREFLECTION.getKLabel as KREFLECTION.sort (undKrefl). go's rule has
+no requires, so it applies at go under t03's decided default applied-blocks; where srt(a) is one
+element v and gk(a) one element w, c(v, w) is go's one successor, final
+(kk:t06-final-configuration); where either is none, c of it is none (kk:t10-fn-innermost (2)) and go
+has no final. So in every model c(srt(a), gk(a)) denotes exactly the finals, the definedness
+conditions of both absorbed, each residual occurring under an application only (../SCHEMA.md 2.3,
+CONDNF), as at c820. The end under rest is that one final, unconditioned.
+The strict end. The text does not decide t792's point: under closure-none neither application has a
+value and go has no final, {}; under any-member and rest the finals hold values no sentence names.
+No one end follows from the text, so the strict end is open on kk:t792-kreflection-sort-getsymbol.
+The end above is the [default_end], under the registry's decided default rest (parameter
+random-and-uuid-results, kk:t468-rand-uuid-results's row, decided with t468's at these two hooks,
+t792 (5)).
+What this control tells. t792-closure-none-taken (no value at any term) gives go no successor under
+applied-blocks, {}; that is not the residual. Before KKUNDESC kore.k answered KK-WAVE0-S2-HOOK here.
+'''
+
+[[end]]
+open = "kk:t792-kreflection-sort-getsymbol"
+
+[default_end]
+finals = ['Lblc{}(Lblsrt{}(Lbla{}()), Lblgk{}(Lbla{}()))']
+defaults = { random-and-uuid-results = "rest" }

@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   Node COLLSLICE, lane COLL3: LIST.range and LIST.push at their stated values.
 #   The text: c242's sorts and LIST symbols, with rng hooked LIST.range at (L, N, N) : L and push hooked
 #   LIST.push at (SortKItem{}, L) : L, so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test
@@ -13,8 +15,8 @@
 #   get(push(k(7), el(k(1))), 0), size(push(k(7), el(k(1))))).
 #   The values. range(L, A, B) removes A elements from the front of L and B from the back
 #   (domains.md:1012-1014): rng(L3, 1, 1) is the sequence k(2); rng(L3, 0, 3) removes all three, the empty
-#   sequence. pushList(K, L) adds K to the front of L (951), total (954): push(k(7), k(1), k(2)) is
-#   k(7), k(1), k(2); get of push(k(7), k(1)) at 0 is its first item, k(7) (960-963); its size is 2
+#   sequence. pushList(K, L) adds K to the front of L (951), total (954): it is ListItem(K) L, at every
+#   element K and list L (kk:t564-list-push). So push(k(7), k(1), k(2)) is k(7), k(1), k(2); get of push(k(7), k(1)) at 0 is its first item, k(7) (960-963); its size is 2
 #   (1039). Each hook gives the operation's value, one element (kk:t405-hook-attribute (A)), and q of
 #   values is one element, a constructor at the values.
 #   The end. One final: q at those values, each List value written in SCHEMA 2.3's sequence normal

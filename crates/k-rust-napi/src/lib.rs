@@ -8,11 +8,15 @@ pub mod direct_answer;
 pub mod end_form;
 mod erratum_sentences;
 mod expected_ends;
+mod float_text;
+mod form_rewrites;
 pub mod fuzz;
 mod kompiled_start;
 mod lexical_census;
+mod llvm_end;
 pub mod pattern_reading;
 mod ruling_status;
+mod stated_facts;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -817,6 +821,16 @@ pub fn control_expected_end_native(
         .map_err(napi_error)
 }
 
+/// The ends of the native control in `control_dir` in the shape of an entry's
+/// (`entry_expected_ends_native`), read from its `end.toml`: the strict `[[end]]` block's end,
+/// `assignment` `null`, then, where the control states a `[default_end]` (`README.md`, "A
+/// control's default-mode end"), its end in default mode, `assignment` its `defaults`. The JSON
+/// list of records is `entry_expected_ends_native`'s.
+#[napi]
+pub fn control_expected_ends_native(control_dir: String) -> Result<String> {
+    expected_ends::read_control_dir_ends(Path::new(&control_dir)).map_err(napi_error)
+}
+
 /// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,
 /// holds, where it is written with one UTF-8 string argument (`kore::query::attribute_string`):
 /// a `Source` attribute's path, a `label`'s name.
@@ -1514,4 +1528,110 @@ pub fn replace_kore_attributes_native(
         })
         .collect::<Result<Vec<_>>>()?;
     k_rust::kore::splice::replace_attributes_many(&definition_text, &edits).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` with each side `φ` of each rewrite axiom written
+/// `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, which denotes what `φ` denotes in every model,
+/// and every other byte unchanged; as JSON `{ text, applied }`, one `applied` entry per rewrite
+/// reached (`form_rewrites::wrap_rewrite_sides`). A side already of that form is left as is. A
+/// left side `\and{S}(L, Q)` holding a requires clause `Q` (`\equals{T,S}(c, \dv{T}("true"))`) is
+/// written `\and{S}(Q, L)` instead (`requires-moved-first`; already so: `requires-first`), of the
+/// same denotation since `\and` is commutative. A text that does not parse, and an axiom with a
+/// `\rewrites` off its spine, are errors.
+#[napi]
+pub fn wrap_rewrite_sides_native(definition_text: String) -> Result<String> {
+    form_rewrites::wrap_rewrite_sides(&definition_text).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` with `hasDomainValues{}()` added to each sort
+/// declaration that carries a `hook` attribute and lacks it, and every other byte unchanged; as
+/// JSON `{ text, applied }`, one `applied` entry per sort given the attribute
+/// (`form_rewrites::add_has_domain_values`). A hookless sort is never touched.
+#[napi]
+pub fn add_has_domain_values_native(definition_text: String) -> Result<String> {
+    form_rewrites::add_has_domain_values(&definition_text).map_err(napi_error)
+}
+
+/// The one-module KORE definition `definition_text` with the emitted prelude's declarations of
+/// `SortK`, `SortKItem` and `inj` and `inj`'s `simplification` axiom written at the start of its
+/// module, except those it already holds identically, and every other byte unchanged; as JSON
+/// `{ text, applied }`, one `applied` entry per sentence written and one, kind `reused`, per
+/// sentence held (`form_rewrites::add_k_prelude`). A text declaring `inj`, `kseq`, `dotk`, `SortK`
+/// or `SortKItem` other than by one sentence equal to the prelude's, or with other than one module,
+/// is refused.
+#[napi]
+pub fn add_k_prelude_native(definition_text: String) -> Result<String> {
+    form_rewrites::add_k_prelude(&definition_text).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` with those of `constructor{}()`, `functional{}()` and
+/// `injective{}()` it lacks, in that order, added to each symbol declaration marked neither
+/// `function` nor `constructor` whose own marks show no evaluation, and every other byte
+/// unchanged; as JSON `{ text, hypothesis, applied, left }`
+/// (`form_rewrites::mark_free_constructors`). This takes the named hypothesis
+/// "every-non-function-symbol-is-a-free-constructor": `hypothesis` names it exactly when a symbol
+/// was marked. A text that does not parse, an unmarked declaration with an attribute the
+/// classification does not know, and a symbol to be marked that an axiom's `\equals` equates,
+/// are errors.
+#[napi]
+pub fn mark_free_constructors_native(definition_text: String) -> Result<String> {
+    form_rewrites::mark_free_constructors(&definition_text).map_err(napi_error)
+}
+
+/// The one-module KORE definition `definition_text` converted into the control kompile writes
+/// for the same declarations as far as their constructors and total functions go: each
+/// constructor's missing marks, and its functional, injectivity, no-confusion and no-junk axioms,
+/// each total function's `functional{}()` mark and functional axiom, every input byte kept; as
+/// JSON `{ text, applied, skipped, contradictions }` (`form_rewrites::kompile_shape`). The text
+/// written states what was added, so no hypothesis is taken; `applied` lists every mark and axiom
+/// added, `contradictions` each pair of the control's axioms that deny each other where their
+/// sorts are inhabited (an overload equation and a no-confusion axiom), on every run. A text
+/// of other than one module, a symbol of another class than function or constructor, and an
+/// axiom equating a constructor's applications, are errors.
+#[napi]
+pub fn kompile_shape_native(definition_text: String) -> Result<String> {
+    form_rewrites::kompile_shape(&definition_text).map_err(napi_error)
+}
+
+/// Each axiom holding no `\rewrites` of the KORE definition `definition_text`, with what the
+/// stated-fact reader recognises it as, as a JSON array (`stated_facts::stated_fact_axioms`). A
+/// text that does not parse is an error.
+#[napi]
+pub fn stated_fact_axioms_native(definition_text: String) -> Result<String> {
+    stated_facts::stated_fact_axioms(&definition_text).map_err(napi_error)
+}
+
+/// The end `end_text` the LLVM backend wrote for the case `definition_text`, read as the set of
+/// finals it denotes with each Float domain value in its canonical text, as JSON `{ finals,
+/// floats }` (`llvm_end::normalize_llvm_end`). `sort_json`, when given, is the end's sort (the
+/// start's) as a KORE JSON v1 sort: a final whose own sort LLVM wrote as `(null)` is read at it.
+/// An end it cannot read is an error naming why.
+#[napi]
+pub fn normalize_llvm_end_native(
+    definition_text: String,
+    end_text: String,
+    sort_json: Option<String>,
+) -> Result<String> {
+    llvm_end::normalize_llvm_end(&definition_text, &end_text, sort_json.as_deref())
+        .map_err(napi_error)
+}
+
+/// [`normalize_llvm_end_native`] with each Float domain value in kore.k's spelling, a NaN or an
+/// infinity kept as written (`llvm_end::normalize_llvm_end_kore_spelling`).
+#[napi]
+pub fn normalize_llvm_end_kore_spelling_native(
+    definition_text: String,
+    end_text: String,
+    sort_json: Option<String>,
+) -> Result<String> {
+    llvm_end::normalize_llvm_end_kore_spelling(&definition_text, &end_text, sort_json.as_deref())
+        .map_err(napi_error)
+}
+
+/// kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix
+/// included), as JSON `{ text }`, or `{ refused, reason }` with `refused` one of `nan`,
+/// `infinity`, `above-range` and `unreadable` (`float_text::kore_k_float_text`). It never throws.
+#[napi]
+pub fn kore_k_float_text_native(literal: String) -> String {
+    float_text::kore_k_float_text(&literal)
 }

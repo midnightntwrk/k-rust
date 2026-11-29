@@ -1,0 +1,56 @@
+id = "t782-unification-world"
+kind = "text"
+family = "kequal"
+subject = "The sort MetaVariable, which the module UNIFICATION (unification.k, a module with no prose) declares with no production beside its seven hooks: what K's text states of its elements. The seven hooks (renameVariables, variables, metaVariables, variablesMap, rename, freezeVariables, unifiable), each declared function, impure and not total, are kk:t789-unification-world-results's."
+rests_on = ["kk:t192-sort-no-constructor"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/unification.k:20 (K 7.1.337)", quote = "syntax MetaVariable" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+statement = "MetaVariable is a sort with no production: no constructor, token or subsort production builds an element of it, and no declaration of K's text has an argument or a result of sort MetaVariable. It has an element in every model, which no closed term denotes; how many it has is not stated, and no sentence relates it to the seven hooks declared beside it, whose values this entry does not rule (kk:t789-unification-world-results)."
+reason = '''
+A bare line number is a line of unification.k.
+(1) The sentences. unification.k is K text with no prose: after its copyright comment and a requires of domains.md, the module UNIFICATION imports SET, declares the seven hooked symbols (6-18) and the sort MetaVariable (20), and ends (22). It has no rule. Located by file name: UNIFICATION and MetaVariable occur among K's builtin files, docs/ and the tutorial in unification.k alone. So the declarations are the whole of what K's text says of MetaVariable.
+(2) MetaVariable. syntax MetaVariable (20) declares the sort with no production, no hook and no attribute, and no declaration of unification.k, nor of any other text read, takes or gives a MetaVariable. Every carrier of a model is non-empty (introduction-to-matching-logic.tex:704-710), so MetaVariable has an element in every model, and no closed term denotes one, as kk:t192-sort-no-constructor (1) rules of a sort with no constructor. No sentence says how many elements it has, or ties it to #metaKVariables, whose result is a Set (10). How MetaVariable stands to sorts above it, such as KItem, is not ruled here.
+(3) Not ruled here: the seven hooks, each declared function, impure and not total, at which no sentence names a value; whether they have one at an argument is kk:t468-rand-uuid-results's point at those hooks, which kk:t789-unification-world-results states. The entry has no [ruling.kore]. Read: unification.k whole.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/unification.k:3-22 (K 7.1.337)"
+quote = '''module UNIFICATION
+  imports SET
+
+  syntax K ::= #renameVariables(K)  [function, hook(UNIFICATION.renameVariables), impure]
+
+  syntax Set ::= #variables(K)    [function, hook(UNIFICATION.variables), impure]
+
+  syntax Set ::= #metaKVariables(K)    [function, hook(UNIFICATION.metaVariables), impure]
+
+  syntax KItem ::= #variablesMap(K) [function, hook(UNIFICATION.variablesMap), impure]
+
+  syntax {Sort} Sort ::= #renameMetaKVariables(Sort, Set)    [function, hook(UNIFICATION.rename), impure]
+
+  syntax {Sort} Sort ::= #freezeKVariables(Sort, K) [function, hook(UNIFICATION.freezeVariables), impure]
+
+  syntax Bool ::= #unifiable(K,K) [function, hook(UNIFICATION.unifiable), impure]
+
+  syntax MetaVariable
+
+endmodule'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-710 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$,
+called the \emph{carrier of sort $s$ of $M$}, is assumed
+non-empty; and a function
+$\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$
+for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the
+\emph{interpretation} of $\sigma$ in $M$.'''
+
+[rules]
+sort = ["SortMetaVariable"]

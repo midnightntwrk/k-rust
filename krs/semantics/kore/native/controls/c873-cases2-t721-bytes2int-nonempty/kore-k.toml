@@ -1,0 +1,53 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c873-cases2-t721-bytes2int-nonempty.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the added facts are go apart from c, c one-to-one, LE apart from BE and Sg
+#   from Us, the no-junk axioms of SortS{}, SortE{} and SortG{}, and the one values of i2b and b2i,
+#   which their total{}() already states; none gives a Bytes literal a value or names a value of b2i.
+#   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
+#   G; constants LE, BE at E and Sg, Us at G, declared with symbol'Kywd'{}("littleEndianBytes"),
+#   ("bigEndianBytes"), ("signedBytes"), ("unsignedBytes"), the attributes K's text gives LE, BE, Signed
+#   and Unsigned (domains.md:2044, 2054), each constant's KORE id the one kompile writes for the
+#   production its attribute names (LbllittleEndianBytes, LblbigEndianBytes, LblsignedBytes,
+#   LblunsignedBytes); i2b declared with hook{}("BYTES.int2bytes") at (N, N, E) : B
+#   and b2i with hook{}("BYTES.bytes2int") at (B, E, G) : N, both function and total (domains.md:2082,
+#   2083); the one-value axioms of go, of every c-term and of the four constants; the apart axiom
+#   \not(\and(go, c(X0, .., X15))); and the rewrite axiom go => c(..) of sixteen applications of b2i, the
+#   points of kk:t721-bytes2int-nonempty in the entry's order, each Bytes built by i2b. No sort or symbol
+#   name is read; the four constants are read by their symbol attribute (HOOK-PLAN.md 6.2 (c),
+#   BYTESSLICE's interim reading).
+#   The Bytes. No Bytes literal has a stated value (kk:t405-hook-attribute (12)), so each Bytes of t721's
+#   points is built by Int2Bytes, whose value at a length of at least 0 is the length low-order bytes of
+#   I in two's complement in byte order E (kk:t180-int2bytes-length, settled, its statement):
+#   i2b(2, 258, BE) = <01 02>; i2b(2, 32768, BE) = <80 00>; i2b(2, 128, BE) = <00 80>;
+#   i2b(1, 255, BE) = <FF>; i2b(1, 128, LE) = <80>; i2b(2, 1, BE) = <00 01>; i2b(2, 255, BE) = <00 FF>;
+#   i2b(2, -1, BE) = <FF FF> (t180's own point); i2b(9, 18446744073709551616, BE), 2^64, = <01> then
+#   eight <00>; i2b(9, 2361183241434822606848, BE), 2^71, = <80> then eight <00>; i2b(9, -1, LE) = nine
+#   <FF>, the low-order bytes of -1 being all 0xFF at every length.
+#   The values, by kk:t721-bytes2int-nonempty, settled, its points: b2i(<01 02>, BE, Us) = 258 and
+#   (<01 02>, LE, Us) = 513 (its reason (4)); (<80 00>, BE, Sg) = -32768, (<80 00>, LE, Sg) = 128 and
+#   (<00 80>, BE, Sg) = 128 ((5): the byte order decides the sign as well as the magnitude);
+#   (<FF>, BE, Us) = 255, (<FF>, BE, Sg) = -1, (<FF>, LE, Sg) = -1; (<80>, LE, Us) = 128,
+#   (<80>, LE, Sg) = -128; (<00 01>, BE, Us) = 1, (<00 FF>, BE, Sg) = 255, (<FF FF>, BE, Sg) = -1; and at
+#   nine bytes, beyond 64 bits ((6)): 18446744073709551616, -2361183241434822606848 and -1. No Bytes here
+#   is .Bytes (kk:t445-bytes2int-empty's point) and every Endianness and Signedness is one of BYTES' own
+#   constructors (kk:t357-endianness-extended and kk:t495-bytes-foreign-enum-value set apart others).
+#   The step. go steps to c of those sixteen values, one element by c's one-value axiom, and to no other
+#   (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart axiom, so
+#   it is final (kk:t06-final-configuration).
+#   The end: that finals pattern, each Int in its numeral, the sign written only for a negative integer
+#   (domains.md:1822-1823). No unsettled entry bears: the end is the same in every model, and no ticket
+#   is answered; no Bytes value is in the end (G10), only Ints.
+
+[inputs]
+DEF = { "$file" = "c873-cases2-t721-bytes2int-nonempty.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C873-CASES2-T721-BYTES2INT-NONEMPTY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"258\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"513\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-32768\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"128\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"128\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"255\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"128\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-128\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"255\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"18446744073709551616\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-2361183241434822606848\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))))))))))))))" } }]

@@ -287,6 +287,6 @@ theorem own_of_report {Rs Cs Hs k c choices}
       I ⊧ᴵP theory Rs Cs Hs k → I ⊧ᴵP Γown c (detNames k c) := by
   rw [accepted_eq] at ht
   obtain ⟨hv, hd, hf⟩ := schemas_of_goals hs
-  exact own_of_tieCheck ht hv hd hf
+  exact own_of_tieCheck_fullDomains ht hv hd hf
 
 end KCore.LegacyTie

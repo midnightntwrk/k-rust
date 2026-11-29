@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c853-cases1-t30-implies-undefined (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C853-CASES1-T30-IMPLIES-UNDEFINED"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the
+one values of impl and eq; a one-value axiom quantifies over elements, so it gives
+eq(tdiv(1, 0), 0) and the impl over it no value (tdiv, not total, gains none).
+The text: a sort N declared with hook{}("INT.Int") and a sort B declared with hook{}("BOOL.Bool");
+constants go and c of one argument at B; a symbol impl declared with hook{}("BOOL.implies") at
+(B, B) : B, a symbol tdiv declared with hook{}("INT.tdiv") at (N, N) : N, function{}() and no
+total{}(), and a symbol eq declared with hook{}("INT.eq") at (N, N) : B; the one-value axioms of go
+and of every c-term; the apart axiom \not(\and(go, c(X0))); and the one rewrite axiom
+go => c(impl(false, eq(tdiv(1, 0), 0))). No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+to (3)).
+The signatures. impl passes kk:t405-hook-attribute [ruling.kore] (2)'s test at (Bool, Bool) : Bool
+(domains.md:1126), tdiv at (Int, Int) : Int and eq at (Int, Int) : Bool (domains.md:1256-1258, 1332).
+The value. tdiv(1, 0) has no value (kk:t31-int-division), so eq(tdiv(1, 0), 0) has none, an
+application to an argument with no value having none (kk:t30-hooks-strict (1)). So
+impl(false, eq(tdiv(1, 0), 0)) has none, whatever its first argument is: t30's statement names
+impliesBool ("The same holds of orBool, orElseBool, impliesBool"). The library's rule
+false impliesBool _:Bool => true (domains.md:1166) gives true at every value of its second argument,
+and an argument that denotes nothing is no value (t30 (1)). kk:t714-bool-andthen-orelse-implies-xor-ne
+rules impliesBool's values at pairs of Bool values only and leaves this point to t30 (t714 (7)). So the
+right side c(impl(false, eq(tdiv(1, 0), 0))) denotes nothing (kk:t10-fn-innermost).
+The step at go. The rule's left side holds go and its right side has no value: kk:t03-applied-rule-
+blocks's point, decided in the strict run by the registry (parameter rule-blocks-with-undefined-
+result, default applied-blocks), as at c46-h2-int-div-zero and c622-keqite-cond-undefined: go has no
+successor and is no final configuration, so the end is {}, done of the empty set. Were the second
+argument skipped because the first is false, go would step to c(true).
+'''
+
+[[end]]
+finals = []

@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c1041-gram-assoc-chain (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1041-GRAM-ASSOC-CHAIN"
+argument = '''
+The text (n1 CASEPLAN group gram-assoc-chain), K-shaped: sorts S and R, constructors p(S, S) : S,
+a, b, c : S, go : R and r(S, S) : R, with kompile's one-value, injectivity, no-confusion and no-junk
+axioms. One rewrite axiom: go => r(\left-assoc{}(p(a, b, c)), \right-assoc{}(p(a, b, c))).
+Validity. Condition 1b is read of each binary application of the chain the notation stands for, not of
+the written inner p(a, b, c) (kk:t691-assoc-chain (2)); p is declared p(S, S) : S, so at every
+application of either chain both argument sorts agree, and the text is valid.
+What the two arguments stand for. \left-assoc{}(p(a, b, c)) stands for the chain nested on the left,
+p(p(a, b), c) (t691 (1)(a)); \right-assoc{}(p(a, b, c)) for the chain nested on the right,
+p(a, p(b, c)) (t691 (1)(b)). Both are p's chains at a binary head with three operands, the case
+(1)(a)-(b) rules; no point of t691 (3) is met.
+The run. go's rule has no condition and applies at go (kk:t01-rule-applies); its right side is one
+element, every symbol in it a constructor with one value, so go has the one successor
+r(p(p(a, b), c), p(a, p(b, c))) (kk:t02-step-successors) and no point of kk:t03-applied-rule-blocks
+is met. No left side holds an r-term (go is apart from r), so it is final
+(kk:t06-final-configuration). The end is that one final, written as the chains it stands for.
+What this control tells. p is a free constructor (injective, its terms apart from a, b, c), so
+p(p(a, b), c) and p(a, p(b, c)) are different elements: reading either notation as the other grouping,
+or both as one, gives another final; reading 1b of the inner application as written refuses the text.
+'''
+
+[[end]]
+finals = ['Lblr{}(Lblp{}(Lblp{}(Lbla{}(), Lblb{}()), Lblc{}()), Lblp{}(Lbla{}(), Lblp{}(Lblb{}(), Lblc{}())))']

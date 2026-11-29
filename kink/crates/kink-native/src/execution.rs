@@ -826,10 +826,9 @@ pub const READING_MODE: ReadingModeArg = ReadingModeArg::Default;
 /// Whether `reading` is decided: the registry row of its parameter has a choice that takes it,
 /// its `default`, or one of its policy's `picks` (k-rust-backend `Choice::admits`). This is the
 /// one test k-rust's default mode applies before it takes and records a reading
-/// (`open_point::answer`), so a default-mode run records no other; k-rust's own test
-/// `the_parameters_mirror_kcores_registry` holds `PARAMETERS` to `kcore/open-points.toml` row by
-/// row, so the answer is the registry's. A parameter this build's registry does not hold is not
-/// decided.
+/// (`open_point::answer`), so a default-mode run records no other; k-rust's build generates
+/// `PARAMETERS` from `kcore/open-points.toml` row by row, so the answer is the registry's. A
+/// parameter this build's registry does not hold is not decided.
 #[must_use]
 pub fn reading_decided(reading: &ReadingOutput) -> bool {
     k_rust_backend::open_point::Parameter::named(&reading.parameter)
@@ -3671,8 +3670,7 @@ fn execute_with_watchdog(
 ///
 /// Where the constructor start cannot be built, admission decides by `mode` as its docs direct:
 /// in default mode, kink's ([`READING_MODE`]), the start is the application, whose evaluation
-/// the run reads and records, with no content reading; in strict mode, and in an Explore mode
-/// that does not read the point `distinct-elements`, it is refused, and the run with it
+/// the run reads and records, with no content reading; in strict mode it is refused, and the run with it
 /// ([`ExecutionAdapterFailure::InvalidState`], with the refusal's reason).
 ///
 /// # Errors
@@ -4032,6 +4030,7 @@ mod tests {
             state: state.clone(),
             diagnostics: Vec::new(),
             readings,
+            picks: Vec::new(),
             candidates: None,
             remainder: None,
             depth: 1,
@@ -4153,6 +4152,7 @@ mod tests {
             state: state.clone(),
             diagnostics: Vec::new(),
             readings: Vec::new(),
+            picks: Vec::new(),
             candidates: None,
             remainder: None,
             depth: 1,
@@ -4748,6 +4748,7 @@ mod tests {
             state: constant("Lblunit"),
             diagnostics: Vec::new(),
             readings: Vec::new(),
+            picks: Vec::new(),
             candidates,
             remainder: None,
             depth: 1,
@@ -5187,6 +5188,7 @@ mod tests {
             state: state.clone(),
             diagnostics: Vec::new(),
             readings: Vec::new(),
+            picks: Vec::new(),
             candidates: None,
             remainder: None,
             depth: 0,

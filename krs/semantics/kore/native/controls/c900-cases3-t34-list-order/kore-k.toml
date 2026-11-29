@@ -1,0 +1,61 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c900-cases3-t34-list-order.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the shaped text adds cat's
+#   unit laws and one-value axiom, which state no value LIST.concat's hook does not (t34 [ruling.kore]
+#   (2)(b); the argument already reads the unit laws through t100), so the four finals stand by meaning
+#   on either text; but kore.k reads no equation of a hooked symbol and answers KK-WAVE0-S2-HOOK-EQ on
+#   the shaped one, where this text exists to kill t34-list-ordered-as-set-taken and
+#   t34-list-repeat-no-value-taken.
+#   kk:t34-collection-values at LIST.List, LIST.unit, LIST.element and LIST.concat, and at the attribute
+#   keys concat, element and unit as kompile writes them (kk:t794-collection-sort-keys).
+#   The text: a sort L declared with hook{}("LIST.List") and the attributes concat{}(cat), element{}(el)
+#   and unit{}(nil); cat, el and nil declared with hook{}("LIST.concat") at (L, L) : L,
+#   hook{}("LIST.element") at (SortKItem{}) : L and hook{}("LIST.unit") at () : L, cat also carrying
+#   element{}(el) and unit{}(nil) as the library's _List_ does (t34 [ruling.kore] (1) and its basis, definition.kore:129-131);
+#   constructors go at () : S, r at (L) : S, a and b at () : SortKItem{}; the one-value axioms of every
+#   el-term, nil, go, every r-term, a and b; the apart axioms of go and every r-term, and of a and b; and
+#   five rewrite axioms of go, each with no priority attribute: go => r(cat(el(b), el(a))),
+#   go => r(cat(el(a), el(b))), go => r(cat(cat(el(a), el(b)), el(a))),
+#   go => r(cat(el(a), cat(el(b), cat(nil, el(a))))) and go => r(nil). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. L is LIST.List's domain by its sort hook and its element symbol is declared at
+#   (SortKItem{}), so cat, el and nil are the concatenation, element and unit of L (t405 [ruling.kore]
+#   (2)), and L's values are the finite sequences of elements of SortKItem{} (t34 [ruling.kore] (2) and
+#   (3)). The sort's attribute keys name the unit, element and concatenation that the hooks already make
+#   them and state no sentence (kk:t794-collection-sort-keys); t34's meaning reaches the text by the hook
+#   attributes (t34 [ruling.kore] (1)). One key adds a
+#   sentence: cat, a hooked-symbol at (L, L) : L, carries exactly one unit{}(nil{}()), nil of no argument
+#   and result L, so the theory holds the unit laws cat(K, nil) = K and cat(nil, K) = K
+#   (kk:t100-ctor-unit [ruling.kore] (2)). Those are t34 [ruling.kore] (2)(b)'s first two sentences at L,
+#   so they state no value the hooks do not, and no axiom of the text is of t100 (4)'s erratum form (no
+#   apart or no-confusion axiom applies cat).
+#   The values, by t34 reason (3): a List value is a sequence, in which the order counts and an item may
+#   repeat; _List_ is defined at every two lists, associative, with .List its unit. a and b each denote
+#   one element and are apart. So cat(el(b), el(a)) is the sequence b, a and cat(el(a), el(b)) the
+#   sequence a, b: two lists (t34 [ruling], "ListItem(1) ListItem(2) and ListItem(2) ListItem(1) are two
+#   lists"; [ruling.kore] (2)(c), the same items in the same order). cat(cat(el(a), el(b)), el(a)) and
+#   cat(el(a), cat(el(b), cat(nil, el(a)))) are both the sequence a, b, a, by associativity and the unit
+#   (t34 [ruling.kore] (2)(b)); a is two places of it, a repeat that gives a sequence of three items, not
+#   the sequence a, b (reason (3)). nil is the empty sequence. Each concatenation has its value at every
+#   pair of lists, so no right side lacks a value.
+#   The step. The five rules have one number, 50, and each matches go: go steps to the four values
+#   r(b, a), r(a, b), r(a, b, a) and r(empty), each one element by r's one-value axiom
+#   (kk:t02-step-successors [ruling.kore] (2) and (3)). No left side holds an r-term, by the apart axiom
+#   of go and the r-terms, so each is final (kk:t06-final-configuration).
+#   The end: those four finals, written in ../SCHEMA.md 2.3's normal form of a library collection (a
+#   convention, not a ruling): a List's nest flattened right-nested, its units dropped, its items in the
+#   written order, never sorted or merged. So the two spellings of a, b, a are one final,
+#   r(cat(el(a), cat(el(b), el(a)))), and b, a and a, b are two. No unsettled entry bears: the end is the
+#   same in every model.
+
+[inputs]
+DEF = { "$file" = "c900-cases3-t34-list-order.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C900-CASES3-T34-LIST-ORDER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`_Set_`(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`_Set_`(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

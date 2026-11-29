@@ -2,7 +2,7 @@ id = "t529-string2token-hooked-sort"
 kind = "text"
 family = "tokens"
 subject = "STRING.string2token declared into a token sort with a hook, as StringToInt(String) [function, total, hook(STRING.string2token)] at Int (hook INT.Int): what K's text states of its value at a string that is a literal of the sort, as \"07\", and at one that is not, as \"abc\"."
-rests_on = ["kk:t405-hook-attribute", "kk:t528-string2token", "kk:t296-total-silent-hook"]
+rests_on = ["kk:t405-hook-attribute", "kk:t528-string2token", "kk:t296-total-silent-hook", "kk:t742-kvar-sort"]
 
 [text]
 declaration = { source = "manual", locator = "docs/user_manual.md:631 (K 7.1.337)", quote = "syntax Bar ::= StringToBar(String) [function, total, hook(STRING.string2token)]" }
@@ -21,7 +21,8 @@ What the text does not determine.
   - Read with D as the description of the sort's elements, the token of text abc is no element of Int, and the "no validation" sentence says only that the conversion does not check its argument: the value is then one integer, which total requires and no sentence names, as at a total function no sentence covers (kk:t296-total-silent-hook (3)).
   - Read as a statement that such a token exists in the sort, the sentence gives Int an element that D says it lacks, and total forbids the way out of no value: the three sentences then have no model at the point.
   - No sentence read prefers one of these: the manual's warning is stated of the conversion at any sort, with an instance at a sort of the text's own (user_manual.md:637-638), and D is stated of the sort, not of the conversions into it.
-(5) Sentences read: user_manual.md 608-649 (the token attribute, the conversions between token sorts); domains.md 1194-1217 (Int's sort and token syntax), 2262-2302 (program identifiers). STRING.token2string at a sort with a hook, the converse, is not ruled here: at the element 7 the texts 7 and 07 write one element (kk:t405-hook-attribute D), and which String the conversion gives is another point (kk:t527-token2string (4)).
+  - The same point at K's own KVar. KVar is a token sort with a hook (substitution.md:44), so in (2)'s reach; String2KVar is declared function and total with the hook STRING.string2token in KVAR-COMMON (substitution.md:51), which KVAR imports and SUBSTITUTION imports in turn (substitution.md:57-58, 91-93); and KVar has no element but the identifiers of its form (kk:t742-kvar-sort (3)). So at a string of no such form, as "1x", or "_-1", which freshKVar(-1) gives by its rule (substitution.md:54; kk:t742-kvar-sort (7)), the three sentences of this reason meet as at StringToInt("abc"). Under no-model, then, every text that holds KVAR-COMMON's declarations, as every text importing KVAR or SUBSTITUTION, has sentences with no model at those strings. The declaration speaks at every string, so freshKVar adds no instance that String2KVar's totality does not already give.
+(5) Sentences read: user_manual.md 608-649 (the token attribute, the conversions between token sorts); domains.md 1194-1217 (Int's sort and token syntax), 2262-2302 (program identifiers); substitution.md 33-60 and 88-94 (KVar's modules, SUBSTITUTION's imports). STRING.token2string at a sort with a hook, the converse, is not ruled here: at the element 7 the texts 7 and 07 write one element (kk:t405-hook-attribute D), and which String the conversion gives is another point (kk:t527-token2string (4)).
 (6) So per SCHEMA.md 2.2 the readings that fix the value off the literals, unnamed-element and no-model, are joined by rest.'''
 
 [[ruling.basis]]
@@ -86,3 +87,6 @@ text = "kink-flow refuses a definition that declares a token-creating hook into 
 [[note]]
 implementation = "kore.k"
 text = "kore.k at b5121336b4 (krust krun of its kcompile, a hand-written module declaring a hooked-symbol of (SortString{}) : SortInt{} with hook{}(\"STRING.string2token\"), SortInt{} hooked INT.Int, and the rewrite d{}() => s2i{}(\\dv{SortString{}}(\"07\")) from d{}()) answers unsupported(\"KK-WAVE0-S2-HOOK\"): its token hooks' signature names a token sort with no hook (TOKENSLICE, sigSort at tokenDomain), so the application fails the signature test at Int and the gate answers its hook ticket, at a literal string as at any other."
+
+[rules]
+hook = ["STRING.string2token"]

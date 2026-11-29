@@ -229,7 +229,7 @@ KIND_DIR = {'case': 'cases', 'text': 'texts'}
 ID_FORM = {'case': re.compile(r'c\d\d+-[a-z0-9-]+\Z'), 'text': re.compile(r't\d\d+-[a-z0-9-]+\Z')}
 STATUSES = ('settled', 'unsettled')
 KOMPILE = ('accepts', 'rejects', 'not-run')
-SOURCES = ('manual', 'tutorial', 'domains', 'builtin-module', 'kore-syntax', 'prelude', 'kompiled', 'matching-logic')
+SOURCES = ('manual', 'tutorial', 'domains', 'builtin-module', 'kore-syntax', 'kore-implicits', 'prelude', 'kompiled', 'matching-logic')
 FRONTEND = ('as-ruled', 'differs', 'manual-silent')
 # form -> the further fields a text ruling of that form carries
 FORMS = {'means': (), 'same-text': ('other',), 'differs-in': ('other', 'sentences'), 'no-sentence': (),
@@ -3257,9 +3257,13 @@ def reading_coverage(package, registry=None):
 #   (b) a control that kills a decided parameter's alternative mutant lists the parameter, unless it
 #       marks that kill spurious, with a reason.
 # A decided parameter is one an entry's [default] (or [[default]] table) names: its point, and its
-# default reading or its policy's picks. Its alternative mutants, against a reading R it lists, are
-# the mutants that take another reading than R at its point (reading_coverage's takers, by name or
-# by prose), waived mutants out (a waived mutant kills nothing). A policy's alternatives, for (b),
+# default reading or its policy's picks; or, at a settled entry with no default, a decided departure
+# row (settled_departure), its reading the row's default. Its alternative mutants, against a
+# reading R it lists, are the mutants that take another reading than R at its point (reading_coverage's
+# takers, by name or by prose), waived mutants out (a waived mutant kills nothing), and at each point
+# that takes its row (row_takers: the family entries at kk:t468-rand-uuid-results's row). At a
+# settled point (settled_point) no reading is there to take: the alternatives are the mutants of the
+# departure row's column mutants (DEPART_ALTERNATIVES, departure_takers). A policy's alternatives, for (b),
 # are the mutants of every reading at its point, a pick's own among them: taking one pick at every
 # instance parts from the policy wherever it picks the other.
 # The kill evidence is native/kink.lock, TOML read as plumbing: kink-flow records one killer per
@@ -3271,8 +3275,13 @@ def reading_coverage(package, registry=None):
 #                  or the control has no document in its [compare] rows (it is newer than the lock);
 #   unattested     every alternative mutant is recorded, and each one killed is killed by another
 #                  document: this control's kill is neither recorded nor refuted.
-# None of the three is a fault. A fault: a listed parameter no entry decides, or a reading that is
-# not its default or a pick; a parameter with no alternative mutant, or whose recorded alternatives
+#   waiting ticket a listed parameter has no alternative mutant, and the control's strict document
+#                  has an expectation waiver (FLOW.toml [[waiver]] check = "expectation"): kore.k
+#                  answers that waiver's ticket at the control, so no kore.k mutant can take another
+#                  reading there, and the defaults wait on the ticket the waiver already records. Once
+#                  kore.k reaches the end the waiver lapses (kink), and the row is a fault again.
+# None of the four is a fault. A fault: a listed parameter no entry decides, or a reading that is
+# not its default or a pick; a parameter with no alternative mutant (outside waiting ticket), or whose recorded alternatives
 # all survive; a marker of a mutant that is no decided parameter's alternative; and (b), which binds
 # only the recorded killer (a kill of a control kink.lock does not name is not seen).
 # Every document of a control counts as its kill: kore.k computes the decided defaults in every
@@ -3283,6 +3292,7 @@ SPURIOUS = 'spurious'
 HELD = 'held'
 PENDING_RECORD = 'pending record'
 UNATTESTED = 'unattested'
+WAITING_TICKET = 'waiting ticket'
 CONTROLS_DIR = f'{NATIVE}/controls/'
 
 
@@ -3296,7 +3306,9 @@ def control_of(document):
 
 def control_end_defaults(package):
     """control dir -> {'defaults': {parameter: reading}, 'spurious': {mutant: reason}}, from the
-    blocks of its end.toml that state them (expect.ts admits them on the strict block only)."""
+    blocks of its end.toml that state them (expect.ts admits them on the strict block only) and from
+    its top-level [default_end]'s `defaults` (expect.ts's CONTROL_DEFAULT_END, which refuses both
+    in one control)."""
     root = os.path.join(package, NATIVE, 'controls')
     out = {}
     if not os.path.isdir(root):
@@ -3304,6 +3316,9 @@ def control_end_defaults(package):
     for c in sorted(os.listdir(root)):
         data = load_toml_or_none(os.path.join(root, c, 'end.toml')) or {}
         defaults, spurious = {}, {}
+        default_end = data.get('default_end')
+        if isinstance(default_end, dict) and isinstance(default_end.get(END_DEFAULTS), dict):
+            defaults.update(default_end[END_DEFAULTS])
         for block in data.get('end', []) if isinstance(data.get('end'), list) else []:
             if not isinstance(block, dict):
                 continue
@@ -3316,9 +3331,16 @@ def control_end_defaults(package):
     return out
 
 
-def decided_parameters(loaded):
-    """parameter -> {'entry', 'point' (reading_ids' whole point name), 'readings' (the default's
-    reading, or the policy's picks), 'policy' (bool)}, from each entry's [default] tables."""
+def decided_parameters(loaded, registry=None):
+    """parameter -> {'entry', 'point' (reading_ids' whole point name), 'points' (that point and the
+    points of the entries that take its row, row_takers), 'readings' (the default's reading, or the
+    policy's picks), 'policy' (bool), 'departures' (DEPART_ALTERNATIVES' column mutants, at a
+    settled point only)}, from each entry's [default] tables and, at a settled entry with no
+    default, from the registry's decided departure row alone (settled_departure). `registry` is the
+    registry's rows (None: no row is read, and no point takes another's row)."""
+    rows = registry or []
+    takers = row_takers(loaded, rows)
+    by_id = {e['id']: e for e in loaded}
     out = {}
     for entry in loaded:
         several = several_points(entry)
@@ -3327,10 +3349,103 @@ def decided_parameters(loaded):
             if not is_text(p):
                 continue
             point = entry['id'] + (f'/{d[POINT]}' if several and is_text(d.get(POINT)) else '')
+            points = [point] + ([] if several else takers.get(entry['id'], []))
             if is_text(d.get('reading')):
-                out[p] = {'entry': entry['id'], 'point': point, 'readings': [d['reading']], 'policy': False}
+                out[p] = {'entry': entry['id'], 'point': point, 'points': points, 'readings': [d['reading']],
+                          'policy': False, 'departures': []}
             elif is_texts(d.get('picks')):
-                out[p] = {'entry': entry['id'], 'point': point, 'readings': list(d['picks']), 'policy': True}
+                out[p] = {'entry': entry['id'], 'point': point, 'points': points, 'readings': list(d['picks']),
+                          'policy': True, 'departures': []}
+    for row in rows:
+        name, entry = row.get('name'), by_id.get(str(row.get('entry'))[3:])
+        if entry is None or not is_text(name) or not settled_point(entry, row):
+            continue
+        departures = depart_mutants(row)
+        if name in out:
+            out[name]['departures'] = departures
+            continue
+        if not settled_departure(entry, row):
+            continue
+        reading, picks = open_point_text(row, 'default'), row.get('picks')
+        if reading is None and not is_texts(picks):
+            continue
+        point = entry['id'] + (f'/{row[POINT]}' if is_text(row.get(POINT)) else '')
+        out[name] = {'entry': entry['id'], 'point': point, 'points': [point],
+                     'readings': [reading] if reading is not None else list(picks),
+                     'policy': reading is None, 'departures': departures}
+    return out
+
+
+# --- the points that take another entry's row (TOOLS2, k-rust-a8, 2026-11-29) ---------------------
+# An entry that rests on an unsettled entry is unsettled, and its readings are named after that
+# entry's (SCHEMA.md 2.2, rests_on). Where such an entry E has no [default] and no registry row of its
+# own, nothing decides its point but the row of the entry R it rests on whose readings it names: E's
+# point is R's at further text, decided by R's row (kk:t792-kreflection-sort-getsymbol and the family
+# entries at kk:t468-rand-uuid-results's row random-and-uuid-results). So the mutants that take
+# another reading at E's point are alternatives of R's parameter, as R's own are. The link is read
+# from structure: E unsettled, of one point, with no default and no row; R one of E's rests_on, of one
+# point, with a row of no point; the names of E's readings exactly R's. Where several R qualify the
+# link is not read (no one row is named).
+def row_takers(loaded, registry):
+    """entry id R -> the ids of the entries whose point takes R's registry row, in the catalogue's
+    order (see above). Empty where there is no registry."""
+    if not registry:
+        return {}
+    with_row = {str(r.get('entry'))[3:] for r in registry if not is_text(r.get(POINT))}
+    own_row = {str(r.get('entry'))[3:] for r in registry}
+    by_id = {e['id']: e for e in loaded}
+
+    def names(entry):
+        readings = entry.get('reading')
+        return sorted(r.get('name') for r in readings if isinstance(r, dict)) \
+            if isinstance(readings, list) and readings else None
+
+    out = {}
+    for e in loaded:
+        ruling = e.get('ruling')
+        if not isinstance(ruling, dict) or ruling.get('status') != 'unsettled' or 'default' in e \
+                or e['id'] in own_row or several_points(e) or names(e) is None:
+            continue
+        rests = e.get('rests_on') if isinstance(e.get('rests_on'), list) else []
+        found = [r[3:] for r in rests if is_text(r) and r.startswith('kk:') and r[3:] in with_row
+                 and r[3:] in by_id and not several_points(by_id[r[3:]]) and names(by_id[r[3:]]) == names(e)]
+        if len(found) == 1:
+            out.setdefault(found[0], []).append(e['id'])
+    return out
+
+
+# --- a departure at a settled point (TOOLS2, k-rust-a8, 2026-11-29) --------------------------------
+# A decided departure row (DEPART) whose point is settled, a settled entry's or a point of an entry
+# of several that no [[reading]] names (kk:t796-binder-middle-nonterminals/middle-scope), has no
+# reading to take there: the text's value and each implementation's that the decision departs from
+# are the alternatives, and the row names each one's mutant, a column's `mutant`. Its mutant id is
+# the name rule's (mutant_name) with that name for the reading, <tNNN>[-<point>]-<mutant>-taken (as
+# t184-from-start-taken and t184-no-value-taken at find-negative-index).
+DEPART_ALTERNATIVES = 'mutant'
+
+
+def settled_point(entry, row):
+    """Whether the registry row is a decided departure (DEPART) at a settled point of the entry: the
+    entry settled, or of several points with no [[reading]] whose points name the row's point."""
+    if row.get('status') != 'decided' or row.get('kind') != DEPART:
+        return False
+    ruling = entry.get('ruling')
+    if isinstance(ruling, dict) and ruling.get('status') == 'settled':
+        return True
+    point = row.get(POINT)
+    return is_text(point) and several_points(entry) and not readings_of_point(entry, point)
+
+
+def depart_mutants(row):
+    """The column mutants a departure row names (DEPART_ALTERNATIVES), each once, the row's own
+    default and picks out, in the columns' order."""
+    columns = row.get('columns') if isinstance(row.get('columns'), list) else []
+    decided = {open_point_text(row, 'default')} | set(row.get('picks') if is_texts(row.get('picks')) else [])
+    out = []
+    for c in columns:
+        m = c.get(DEPART_ALTERNATIVES) if isinstance(c, dict) else None
+        if is_text(m) and m not in decided and m not in out:
+            out.append(m)
     return out
 
 
@@ -3347,16 +3462,17 @@ def lock_evidence(package):
     return rows, known
 
 
-def end_defaults_check(controls, decided, takers_at, lock, known, mutants):
+def end_defaults_check(controls, decided, takers_at, lock, known, mutants, waiting=None):
     """The END_DEFAULTS check over structured inputs: controls (control_end_defaults), decided
     (decided_parameters), takers_at ({(point, reading): [mutant]}, waived mutants out), lock and
-    known (lock_evidence), mutants (MUTATIONS.toml's ids). {'rows': [(control, parameter, reading,
-    status, detail)], 'faults': [str]}."""
+    known (lock_evidence), mutants (MUTATIONS.toml's ids), waiting (expectation_waived_controls).
+    {'rows': [(control, parameter, reading, status, detail)], 'faults': [str]}."""
     rows, faults = [], []
+    waiting = waiting or {}
 
     def alternatives(p, reading):
-        point = decided[p]['point']
-        return sorted({m for (pt, r), ms in takers_at.items() if pt == point and r != reading for m in ms})
+        points = decided[p].get('points') or [decided[p]['point']]
+        return sorted({m for (pt, r), ms in takers_at.items() if pt in points and r != reading for m in ms})
 
     alt_of = {}
     for p, d in decided.items():
@@ -3374,6 +3490,11 @@ def end_defaults_check(controls, decided, takers_at, lock, known, mutants):
                               f'({", ".join(decided[p]["readings"])})')
                 continue
             alts = alternatives(p, r)
+            if not alts and c in waiting:
+                rows.append((c, p, r, WAITING_TICKET,
+                             f'no mutant takes another reading at kk:{decided[p]["point"]}, and kore.k answers '
+                             f'{waiting[c] or "a ticket"} at the control (its expectation waiver)'))
+                continue
             if not alts:
                 faults.append(f'{where}: no mutant takes another reading at kk:{decided[p]["point"]}')
                 continue
@@ -3413,6 +3534,21 @@ def end_defaults_check(controls, decided, takers_at, lock, known, mutants):
     return {'rows': rows, 'faults': faults}
 
 
+def departure_takers(decided, mutants, waived=()):
+    """{(point, mutant name): [mutant]} of each decided parameter's departures at a settled point
+    (DEPART_ALTERNATIVES): the mutants, waived ones out, that take <tNNN>[-<point>]-<name>-taken at
+    each of its points (mutant_name, takes), in `mutants`' order."""
+    out = {}
+    for d in decided.values():
+        for point in d.get('points') or [d['point']]:
+            eid, _, at = point.partition('/')
+            for dep in d.get('departures', []):
+                name = mutant_name(eid, dep, at or None)
+                found = out.setdefault((point, dep), [])
+                found.extend(m for m in mutants if takes(m, name) and m not in waived and m not in found)
+    return out
+
+
 def end_defaults_report(package, report):
     """end_defaults_check over the package's files and the readings report's takers."""
     waived = mutation_waivers(package)
@@ -3420,9 +3556,31 @@ def end_defaults_report(package, report):
     for row in report['ids']:
         takers_at.setdefault((row['point'], row['reading']), []).extend(
             m for m in row['mutants'] if m not in waived)
+    registry, _ = load_open_points(open_points_path(package))
+    decided = decided_parameters(loaded_entries(package), registry)
+    mutants = [m for m, _ in native_mutations(package)]
+    for key, ms in departure_takers(decided, mutants, waived).items():
+        takers_at.setdefault(key, []).extend(m for m in ms if m not in takers_at[key])
     lock, known = lock_evidence(package)
-    return end_defaults_check(control_end_defaults(package), decided_parameters(loaded_entries(package)),
-                              takers_at, lock, known, {m for m, _ in native_mutations(package)})
+    return end_defaults_check(control_end_defaults(package), decided, takers_at, lock, known, set(mutants),
+                              expectation_waived_controls(package))
+
+
+def expectation_waived_controls(package):
+    """control dir -> its ticket (None where it names none), for each `[[waiver]] check =
+    "expectation"` of native/FLOW.toml whose program is a control's strict document,
+    native/controls/<c>/kore-k.toml: the document its `defaults` stand for (END_DEFAULTS,
+    WAITING_TICKET)."""
+    data = load_toml_or_none(os.path.join(package, NATIVE, FLOW_FILE)) or {}
+    rows = data.get('waiver') if isinstance(data.get('waiver'), list) else []
+    out = {}
+    for w in rows:
+        if not isinstance(w, dict) or w.get('check') != 'expectation' or not is_text(w.get('program')):
+            continue
+        c = control_of(w['program'])
+        if c is not None and w['program'] == f'{CONTROLS_DIR}{c}/kore-k.toml':
+            out[c] = w['ticket'] if is_text(w.get('ticket')) else None
+    return out
 
 
 def status_class(status):
@@ -4150,7 +4308,7 @@ def main(args, package=PACKAGE):
         print(f'end defaults: {c}: {p} = {r}: {status}' + (f' ({detail})' if detail else ''))
     for f in ends['faults']:
         print(f'end defaults: FAIL {f}')
-    counted_ends = {s: sum(1 for row in ends['rows'] if row[3] == s) for s in (HELD, PENDING_RECORD, UNATTESTED)}
+    counted_ends = {s: sum(1 for row in ends['rows'] if row[3] == s) for s in (HELD, PENDING_RECORD, UNATTESTED, WAITING_TICKET)}
     print('end defaults: ' + ', '.join(f'{n} {s}' for s, n in counted_ends.items())
           + f', {len(ends["faults"])} faults (kink.lock records one killer per mutant)')
     fine = (passed == len(entries) and registry_fine and readings_fine and not cycles

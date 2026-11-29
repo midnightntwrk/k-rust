@@ -1,0 +1,221 @@
+//! The text of `open_point::PARAMETERS`, generated from `KCore`'s registry, and the files it
+//! is generated from.
+//!
+//! k-rust-backend's build script includes this file and writes the text to
+//! `$OUT_DIR/registry_parameters.rs`, which `open_point` includes; so does k-rust's
+//! `build/source_digest.rs`, which hashes the same text into k-rust's build identity, since the
+//! compiler reads it as one of the backend's sources.
+//!
+//! The registry (`kcore/open-points.toml`) is `KCore`'s, and krust carries no copy of it: each of
+//! its rows but the frontend rows (`src/registry_frontend_rows.rs`, which the backend does not
+//! read) becomes one `Parameter`, in the registry's order, with the row's `name`, `entry`,
+//! `point` and choice (`default`, or `policy` and `picks`, or undecided), the readings of its
+//! entry at its point (the names of the entry's `[[reading]]` tables,
+//! `krs/semantics/kore/texts/<dir>/entry.toml`, at an entry of several points those whose
+//! `points` name the row's), and on a departure row (`kind = "depart"`) its columns' mutant ids.
+//! Nothing else of a row is carried, and nothing is inferred: the registry's own checker holds a
+//! row to its rules, and the backend's tests hold krust's code to the rows.
+//!
+//! A file it cannot read as it expects is an error of one line naming the file and, for an
+//! entry, the registry row that names it.
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+
+#[expect(
+    dead_code,
+    reason = "the generator reads only the rows' names; the file's other items serve registry_rows"
+)]
+mod frontend {
+    include!("../src/registry_frontend_rows.rs");
+}
+
+/// The registry, from the repository's root.
+pub const REGISTRY: &str = "kcore/open-points.toml";
+
+/// The directory of the catalogue's entries, from the repository's root: `kk:<dir>`'s file is
+/// `<CATALOGUE><dir>/entry.toml` (as `open_point`'s compile-time checks name it).
+pub const CATALOGUE: &str = "krs/semantics/kore/texts/";
+
+/// `PARAMETERS`' value and the files it is generated from.
+pub struct Generated {
+    /// The text of `PARAMETERS`' value, an expression `&[Parameter { .. }, ..]`; or the one-line
+    /// error of the first file that could not be read as expected.
+    pub text: Result<String>,
+    /// The files read for it, up to that one: the registry, then each entry file a row names, in
+    /// the order read (an entry several rows name once per row).
+    pub inputs: Vec<PathBuf>,
+}
+
+type Result<T> = std::result::Result<T, String>;
+
+/// The TOML file at `file` (from `repository`), read for `context`, which names the file (and,
+/// for an entry, the registry row that names it).
+fn read_toml(
+    repository: &Path,
+    file: &str,
+    context: &str,
+    inputs: &mut Vec<PathBuf>,
+) -> Result<toml::Table> {
+    let path = repository.join(file);
+    inputs.push(path.clone());
+    let text = std::fs::read_to_string(&path)
+        .map_err(|error| format!("{context}: cannot read the file: {error}"))?;
+    text.parse().map_err(|error: toml::de::Error| {
+        let line = error
+            .span()
+            .map(|span| text[..span.start].matches('\n').count() + 1);
+        let at = line
+            .map(|line| format!(" at line {line}"))
+            .unwrap_or_default();
+        format!("{context}: the file is no TOML{at}: {}", error.message())
+    })
+}
+
+fn string<'a>(table: &'a toml::Table, key: &str, context: &str) -> Result<Option<&'a str>> {
+    table
+        .get(key)
+        .map(|value| {
+            value
+                .as_str()
+                .ok_or_else(|| format!("{context}: {key} is not a string"))
+        })
+        .transpose()
+}
+
+fn strings<'a>(value: &'a toml::Value, key: &str, context: &str) -> Result<Vec<&'a str>> {
+    let not = || format!("{context}: {key} is not an array of strings");
+    value
+        .as_array()
+        .ok_or_else(not)?
+        .iter()
+        .map(|item| item.as_str().ok_or_else(not))
+        .collect()
+}
+
+fn tables<'a>(table: &'a toml::Table, key: &str, context: &str) -> Result<Vec<&'a toml::Table>> {
+    let not = || format!("{context}: {key} is not an array of tables");
+    let Some(value) = table.get(key) else {
+        return Ok(Vec::new());
+    };
+    value
+        .as_array()
+        .ok_or_else(not)?
+        .iter()
+        .map(|value| value.as_table().ok_or_else(not))
+        .collect()
+}
+
+/// The names of `entry`'s `[[reading]]` tables at `point`, in the file's order, each once: at
+/// `None`, an entry of one point, every table's; at `Some(point)`, those whose `points` name
+/// `point`. A reading of an entry of several points without `points` answers points no registry
+/// row names yet (krs/semantics/kore/SCHEMA.md 2.4: a `points` name is a registered point), so it
+/// is a reading of none of the registered points.
+fn readings_at<'a>(
+    entry: &'a toml::Table,
+    point: Option<&str>,
+    context: &str,
+) -> Result<Vec<&'a str>> {
+    let mut names = Vec::new();
+    for table in tables(entry, "reading", context)? {
+        let name = string(table, "name", context)?
+            .ok_or_else(|| format!("{context}: a [[reading]] has no name"))?;
+        let at_point = match (point, table.get("points")) {
+            (None, _) => true,
+            (Some(_), None) => false,
+            (Some(point), Some(points)) => {
+                strings(points, &format!("reading {name}'s points"), context)?.contains(&point)
+            }
+        };
+        if at_point && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    Ok(names)
+}
+
+fn list(names: &[&str]) -> String {
+    let items: Vec<String> = names.iter().map(|name| format!("{name:?}")).collect();
+    format!("&[{}]", items.join(", "))
+}
+
+/// `PARAMETERS`' value, from the registry and the catalogue under `repository`, the
+/// repository's root.
+pub fn parameters(repository: &Path) -> Generated {
+    let mut inputs = Vec::new();
+    let text = generate(repository, &mut inputs);
+    Generated { text, inputs }
+}
+
+fn generate(repository: &Path, inputs: &mut Vec<PathBuf>) -> Result<String> {
+    let registry = read_toml(repository, REGISTRY, REGISTRY, inputs)?;
+    let frontend: Vec<&str> = frontend::FRONTEND_ROWS.iter().map(|row| row.name).collect();
+    let mut text = String::from("&[\n");
+    for row in tables(&registry, "parameter", REGISTRY)? {
+        let name = string(row, "name", REGISTRY)?
+            .ok_or_else(|| format!("{REGISTRY}: a [[parameter]] row has no name"))?;
+        if frontend.contains(&name) {
+            continue;
+        }
+        let at_row = format!("registry row {name} ({REGISTRY})");
+        let entry = string(row, "entry", &at_row)?.ok_or_else(|| format!("{at_row}: no entry"))?;
+        let point = string(row, "point", &at_row)?;
+        let directory = entry
+            .strip_prefix("kk:")
+            .ok_or_else(|| format!("{at_row}: entry {entry} is not kk:<dir>"))?;
+        let file = format!("{CATALOGUE}{directory}/entry.toml");
+        let mut context = format!("{at_row}, entry {file}");
+        if let Some(point) = point {
+            let _ = write!(context, " at point {point}");
+        }
+        let entry_toml = read_toml(repository, &file, &context, inputs)?;
+        let readings = readings_at(&entry_toml, point, &context)?;
+        let kind = match string(row, "kind", &at_row)? {
+            None => "RowKind::Choice".to_owned(),
+            Some("depart") => {
+                let mut mutants = Vec::new();
+                for column in tables(row, "columns", &at_row)? {
+                    if let Some(mutant) = string(column, "mutant", &at_row)?
+                        && !mutants.contains(&mutant)
+                    {
+                        mutants.push(mutant);
+                    }
+                }
+                format!("RowKind::Departure {{ mutants: {} }}", list(&mutants))
+            }
+            Some(other) => return Err(format!("{at_row}: kind {other:?} is not \"depart\"")),
+        };
+        let choice = match (
+            string(row, "status", &at_row)?,
+            string(row, "default", &at_row)?,
+            string(row, "policy", &at_row)?,
+        ) {
+            (Some("undecided"), None, None) => "Choice::Undecided".to_owned(),
+            (Some("decided"), Some(default), None) => format!("Choice::Default({default:?})"),
+            (Some("decided"), None, Some(policy)) => {
+                let picks = row
+                    .get("picks")
+                    .ok_or_else(|| format!("{at_row}: policy {policy} has no picks"))?;
+                format!(
+                    "Choice::Policy {{ name: {policy:?}, picks: {} }}",
+                    list(&strings(picks, "picks", &at_row)?)
+                )
+            }
+            (status, default, policy) => {
+                return Err(format!(
+                    "{at_row}: status {status:?} with default {default:?} and policy \
+                     {policy:?} is none of undecided, decided with a default, decided with a \
+                     policy"
+                ));
+            }
+        };
+        let _ = writeln!(
+            text,
+            "    Parameter {{ name: {name:?}, entry: {entry:?}, point: {point:?}, readings: {}, \
+             kind: {kind}, choice: {choice} }},",
+            list(&readings)
+        );
+    }
+    text.push(']');
+    Ok(text)
+}

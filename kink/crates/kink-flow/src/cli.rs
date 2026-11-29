@@ -708,7 +708,8 @@ const RUN_OPTIONS: &[VerbOption] = &[
         "--program ID",
         "with --full: run the mutants on this program only (repeatable); every baseline still \
          runs, each recorded cell is the one a full run records, a mutation none of them kills is \
-         not-killed-on-selection, and the lock is read, never written",
+         not-killed-on-selection (undecided-on-selection where a selected run did not decide), \
+         and the lock is read, never written",
     ),
     option(
         "--programs-from SUMMARY",

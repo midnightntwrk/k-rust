@@ -1,0 +1,22 @@
+[]
+module C903-CASES3-T105-SYMBOLIC-RULE
+  sort SortS{} []
+  symbol Lbla{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // every a-term, b and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortS{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortS{}))) [functional{}()]
+  // no element is both an a-term and b, an a-term and a c-term, or a c-term and b
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortS{}), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortS{}), Lblc{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortS{}), Lblb{}())) []
+  // a(X) => X with symbolic, c(X) => X with concrete, both at a ground start
+  axiom{} \rewrites{SortS{}} (Lbla{}(X:SortS{}), X:SortS{}) [symbolic{}()]
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortS{}), X:SortS{}) [concrete{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbla{}(X0:SortS{}), Lbla{}(Y0:SortS{})), Lbla{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblb{}(), Lblc{}(Y0:SortS{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortS{}), Lblc{}(Y0:SortS{})), Lblc{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortS{}, Lbla{}(X0:SortS{})), Lblb{}(), \exists{SortS{}}(X0:SortS{}, Lblc{}(X0:SortS{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

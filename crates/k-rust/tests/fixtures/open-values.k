@@ -1,9 +1,10 @@
 requires "substitution.md"
 
-// Rules whose results read values the definition leaves open (Base2String's letter case,
-// minFloat of the two zeros, substOne's names under a binder, a Float2Int tie, an inexact
-// Int2Float or root, a floor rounding to a zero, the ECDSA failure value) beside rules that read
-// determined values (String2Bytes and a hex digest among them, AM-1 and AM-2).
+// Rules whose results read values the definition leaves open (minFloat of the two zeros,
+// substOne's names under a binder, a Float2Int tie, an inexact Int2Float or root, a floor
+// rounding to a zero, the ECDSA failure value) beside rules that read determined values (a hex
+// digest among them, AM-2) and rules that read a decided open point (Base2String's letter case,
+// base2string-letter-case; String2Bytes, bytes-string-char-map).
 // `kprove_proves_no_claim_that_depends_on_an_open_value` in cli.rs.
 module OPEN
   imports DOMAINS
@@ -14,17 +15,18 @@ module OPEN
   syntax Bytes ::= EcdsaRecover(Bytes, Int, Bytes, Bytes) [function, hook(KRYPTO.ecdsaRecover)]
                  | Keccak256raw(Bytes) [function, hook(KRYPTO.keccak256raw)]
   syntax String ::= Keccak256(Bytes) [function, hook(KRYPTO.keccak256)]
-  syntax Pgm ::= b2s(Int, Int) | s2b(String) | sub(Exp, Exp, KVar) | r(KItem) | ccase(Int)
-               | mn(Float, Float) | rt(Int, Int) | f2i(Float) | rec(Bytes, Int, Bytes, Bytes)
-               | mx(Float, Float) | g(Int) | eqk(Int) | i2f(Int) | rtf(Float, Int) | fl(Float)
+  syntax Pgm ::= b2s(Int, Int) | s2b(String) | sub(Exp, Exp, KVar) | r(KItem) | tcmp(Float)
+               | mn(Float, Float) | bnd(Float) | f2i(Float) | rec(Bytes, Int, Bytes, Bytes)
+               | mx(Float, Float) | g(Float) | eqk(Float) | i2f(Int) | rtf(Float, Int) | fl(Float)
                | kec(Bytes) | kraw(Bytes)
   configuration <k> $PGM:Pgm </k>
   rule b2s(I, B) => r(Base2String(I, B))
   rule s2b(S) => r(String2Bytes(S))
   rule sub(T, V, X) => r(T[V / X])
-  rule ccase(I) => r(Base2String(I, 16) ==String "ff")
+  rule tcmp(F) => r(Float2Int(F) ==Int 2)
   rule mn(X:Float, Y:Float) => r(minFloat(X, Y))
-  rule rt(I, B) => r(String2Base(Base2String(I, B), B))
+  // At a tie between 2 and 3, true whichever way it rounds.
+  rule bnd(F) => r(Float2Int(F) >=Int 2)
   rule f2i(F) => r(Float2Int(F))
   rule rec(H, V, R, S) => r(EcdsaRecover(H, V, R, S))
   rule mx(X:Float, Y:Float) => r(maxFloat(X, Y))
@@ -34,7 +36,7 @@ module OPEN
   rule kec(B) => r(Keccak256(B))
   rule kraw(B) => r(Keccak256raw(B))
   // Decided through a rule condition, and through apartness of `==K` against the other case.
-  rule g(I) => r(1) requires Base2String(I, 16) ==String "ff"
-  rule g(I) => r(2) requires Base2String(I, 16) =/=String "ff"
-  rule eqk(I) => r(Base2String(I, 16) ==K "FF")
+  rule g(F) => r(1) requires Float2Int(F) ==Int 2
+  rule g(F) => r(2) requires Float2Int(F) =/=Int 2
+  rule eqk(F) => r(Float2Int(F) ==K 3)
 endmodule

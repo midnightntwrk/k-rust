@@ -1437,10 +1437,7 @@ fn load_readings(
     };
     let mut readings = Vec::new();
     if value_productions.iter().any(owes_definedness) {
-        readings.push(crate::open_point::ParameterReading::of(
-            crate::open_point::OpenPoint::ANYWHERE_PRODUCTION_VALUE,
-            crate::open_point::IS_VALUE,
-        ));
+        readings.push(crate::open_point::ANYWHERE_PRODUCTION_IS_VALUE);
     }
     if totals.iter().any(owes_definedness) {
         readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
@@ -3325,7 +3322,7 @@ impl BackendDefinition {
     /// `open_point::rests_on_load_reading`: the load answers by it and marks each rule whose
     /// discharge rested on it (`ComputedRuleAttributes::discharge_rests_on_production_value`),
     /// which does not withhold the discharge as another open point would; a strict run stops
-    /// there, naming the parameter, and an Explore run that does not assign it needs it.
+    /// there, naming the parameter.
     ///
     /// Such heads come from krust's from-source frontend, which emits `value-production` without
     /// a functional axiom where kompile writes `functional` and the axiom: a translation mutant

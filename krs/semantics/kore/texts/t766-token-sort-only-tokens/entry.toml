@@ -1,0 +1,70 @@
+id = "t766-token-sort-only-tokens"
+kind = "text"
+family = "tokens"
+subject = '''Whether a token sort with no hook, as KConfigVar (syntax KConfigVar [token], kast.md:40) or a user's syntax Key ::= r"k[0-9]+" [token], has elements that are no token of it. The token attribute's sentence says the sort "will be inhabited by domain values", which reads as the tokens being among its elements or as its elements being tokens only. At the KORE level: whether a sort declared with hasDomainValues{}() and no hook{}() has elements that no \dv of it denotes, the no junk that kk:t440-hookless-token-dv (1) leaves to none of its readings.'''
+rests_on = ["kk:t19-token-sort-pred", "kk:t405-hook-attribute", "kk:t14-total-no-equation", "kk:t192-sort-no-constructor"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/kast.md:40 (K 7.1.337)", quote = "  syntax KConfigVar [token]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What every reading shares.
+(1) The sentence. "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values. Sorts inhabited by domain values must not have any constructors declared" (user_manual.md:610-612). The first sentence is said of the KORE text the generator writes: the sort is one whose inhabitants are domain values. The second forbids constructors at such a sort, so in a text that obeys it no constructor term is an element of the sort.
+(2) What is settled around the point. A token of a sort with no hook is an element of its sort, written as a domain value of the sort, and two of its tokens with different texts are different elements (kk:t19-token-sort-pred [ruling], reasons (1) and (4)). Which texts such a sort has tokens of, beyond those its productions parse, is kk:t443-hookless-token-beyond-regex's point; what a written \dv of the sort denotes, one element or not, apart from another or not, is kk:t440-hookless-token-dv's. A sort with a hook is outside this entry: its elements are the domain its hook names (kk:t405-hook-attribute D), as Int is the integers. What is left is this entry's point: whether the sort has an element that is no token at all.
+What the text does not determine.
+(3) "Inhabited by" names who lives in the sort and does not say whether it names all of them.
+  - Read as inclusion: the tokens are among the sort's elements, and "must not have any constructors declared" takes away constructor terms, not every other element. No sentence then says that every element of the sort is a token, as no sentence says that every element of a sort is built by its constructors (kk:t396-ctor-attribute-alone (4), last bullet), and an element no token names is unstated, as kk:t192-sort-no-constructor leaves the elements of a sort with no constructor.
+  - Read as the sort's whole population: the inhabitants of the sort are domain values, so every element of it is one of its tokens; the second sentence fits this reading, removing constructors because the sort holds domain values and nothing else.
+  - No sentence read chooses. The words admit both, and the second sentence is consistent with both: it forbids one kind of other element, and says neither that it was the only kind nor that others remain.
+(4) Where the readings part. Not at a token: under both, each token of the sort is an element ((2)). They part at an element of the sort that no token names, which a run meets as the value of a term that is no token: a total function of the sort that no equation covers, as f() : KConfigVar declared total with no equation, has exactly one value that the text does not name (kk:t14-total-no-equation). Under only-dvs that value is some token of the sort, of a text the text leaves open; under inhabited-includes-dvs it may be an element that is no token. So a claim shown at every token of the sort holds at every element of it under only-dvs, a variable of the sort and such a value included, and not under inhabited-includes-dvs.
+(5) The KORE level. The written KORE of a token sort with no hook declares it with hasDomainValues{}() and no hook{}(), and its no-junk axiom is \or{S}(\top{S}(), \bottom{S}()), which every model satisfies (kk:t440-hookless-token-dv [ruling.kore] (1), at SortKey{}): no written sentence states that every element of the sort is in what some \dv of it denotes. KORE's text gives \dv a production and the sort signature \dv{S}(#String) : S and no meaning (kore-syntax.md:209-210; kore-implicits.md:59-62). Under only-dvs the theory holds that the carrier of the sort is the union of what \dv{S}(L) denotes over every string literal L, which no one KORE sentence writes, the literals being infinitely many; under inhabited-includes-dvs it holds nothing more. kk:t440-hookless-token-dv (1) leaves this to none of its readings, and this entry holds it: whichever reading of that entry holds, the carrier may or may not have elements beyond its domain values.
+(6) Beside the neighbours. The readings here are independent of kk:t443-hookless-token-beyond-regex's and kk:t440-hookless-token-dv's: they say which tokens there are and what a \dv denotes, and this entry says whether anything else is there. Taken together, only-dvs with kk:t443-hookless-token-beyond-regex's no-value would make the sort's elements exactly the tokens its productions parse, and only-dvs with every-string-one-element or distinct-elements of kk:t440-hookless-token-dv would make the carrier the elements the \dv of every string literal denote. kk:t19-token-sort-pred (1) and kk:t443-hookless-token-beyond-regex (1) state the part both readings share, "Every token is an element of its sort; different token texts at that hookless sort denote distinct elements", and neither argues only-dvs; this entry holds that point open. kk:t765-identifier-sorts (3) leaves it unruled at Id for the reason (3) gives here, that no sentence says nothing else inhabits the sort.
+(7) No rest. inhabited-includes-dvs states nothing of elements beyond the tokens, so it already leaves to each model whether the sort has one; a reading that the sort has an element that is no token would need a sentence that says so, and none does.
+(8) Read: user_manual.md 600-649 (the token attribute and the conversions between token sorts) and 688-700; kast.md 36-42; the manual's other lines that write "domain value", located by grep -n (2925, on unparsing, and 3158 and 3167, in a list of features with no documentation yet), which say nothing of a sort's elements; kore-syntax.md 209-210 and kore-implicits.md 59-62. domains.md and kast.md write "domain value" nowhere (grep -c). Not read: the tutorial beyond what kk:t19-token-sort-pred and kk:t443-hookless-token-beyond-regex cite.'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:610-612 (K 7.1.337)"
+quote = "The `token` attribute signals to the Kore generator that the associated sort will be inhabited by domain values. Sorts inhabited by domain values must not have any constructors declared."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/kast.md:40-41 (K 7.1.337)"
+quote = "syntax KConfigVar [token] syntax KItem ::= KConfigVar"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:209-210 (K 7.1.337)"
+quote = '''    // Domain values
+    | "\dv" "{" <sort> "}" "(" <string-literal> ")"'''
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:59-62 (K 7.1.337)"
+quote = '''## Domain values ... \dv{S}(#String) : S'''
+
+[[reading]]
+name = "inhabited-includes-dvs"
+statement = "The token attribute's sentence says that the sort's tokens, its domain values, are among its elements and that no constructor builds one of them. It states nothing of whether the sort has other elements, and no sentence of K's text does."
+answer = '''Every token of KConfigVar, as $PGM, is an element of it; whether KConfigVar has an element that is no token is left to each model. At the KORE level no sentence states a no junk of SortKConfigVar{}, and a model may have an element of it that no \dv{SortKConfigVar{}}(L) denotes.'''
+consequence = "A claim shown at every token of the sort is not thereby shown at every element of it: a variable of the sort, or the value of a total function of the sort that no equation covers, may denote an element that is no token."
+value = "not-a-value"
+
+[[reading]]
+name = "only-dvs"
+statement = '''The token attribute's sentence says that the inhabitants of the sort are domain values: every element of the sort is one of its tokens. At the KORE level, at a sort declared with hasDomainValues{}() and no hook{}(), every element of the sort is in what some \dv of the sort denotes.'''
+answer = '''Every element of KConfigVar is a token of it. At the KORE level the carrier of SortKConfigVar{} is the union of what \dv{SortKConfigVar{}}(L) denotes over every string literal L, a statement no single KORE sentence writes.'''
+consequence = "A claim shown at every token of the sort holds at every element of it, a variable of the sort and the value of a total function no equation covers included; which tokens there are stays kk:t443-hookless-token-beyond-regex's point, and what each domain value denotes kk:t440-hookless-token-dv's."
+value = "not-a-value"
+
+[rules]
+attribute = ["token"]
+
+[default]
+parameter = "hookless-token-sort-inhabitants"
+reading = "inhabited-includes-dvs"
+decided_by = "KCore"
+reason = '''At K 4a46d12314, user_manual.md:610-612 says the associated sort “will be inhabited by domain values” and forbids declared constructors. One sentence reads two ways: the tokens are among the sort's elements (inhabited-includes-dvs), or they are all of them (only-dvs). No other sentence of K's text selects between them, and the emitted no-junk disjunct for tokens is top (kk:t440-hookless-token-dv [ruling.kore] (1)), so this is a choice the text leaves, not a contradiction. Rule 2 would take the evaluating backend's sense, but no measurement shows one: in PROBE17 cases 001-003 a function into the sort with no equation stopped on LLVM and stayed unevaluated on Haskell, and both no value and an unevaluated term are allowed under either reading; case 004 compared equal tokens as true on both (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.llvm.out and crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.haskell.out [measured]). A backend's internal representation of the sort is not evidence of which reading it takes as an evaluator, so it is not cited. With no evidence for the stronger reading, the default is the ground both readings share, inhabited-includes-dvs: every token is an element of its sort and different token texts denote different elements (kk:t440-hookless-token-dv#distinct-elements), and nothing is said of other elements. only-dvs stays a reading and its mutant, which a measurement separating the readings could still decide. This keeps kk:t443-hookless-token-beyond-regex#element and tokenApart. A default names a hypothesis; it discharges nothing.'''

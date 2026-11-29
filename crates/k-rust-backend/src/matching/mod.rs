@@ -1235,7 +1235,7 @@ fn match_terms_with_context_reporting_bindings(
     subject: &Term,
     equation_root: bool,
     instances: Instances,
-) -> (MatchResult, Bindings, Option<TakenInstance>) {
+) -> (MatchResult, Bindings, Unforced) {
     match_terms_reporting_instance(
         mode,
         sorts,
@@ -1355,13 +1355,19 @@ fn match_terms_reporting_bindings(
 /// reaches no `requires`, `ensures` or right-hand side), every instance gives the same
 /// conditions and the same successor, so this instance decides the attempt as a forced match
 /// does: the head is `None`.
+///
+/// Also returns, where the match decomposed two applications of one production of a ruled
+/// overload family and the rule reads one of that decomposition's open variables, whether every
+/// family so decomposed is closed under meets ([`OverloadedDecomposition::read_family`]): the
+/// bindings are then the only ones only by the production's injectivity at uncovered arguments,
+/// whose row the attempt asks (`rewrite::apply`).
 pub(crate) fn match_rule_reporting_instance(
     definition: &BackendDefinition,
     pattern: &Term,
     subject: &Term,
     unread: &BTreeSet<Variable>,
-) -> (MatchResult, Option<Name>) {
-    let (result, _, instance) = match_terms_reporting_instance(
+) -> (MatchResult, Option<Name>, Option<bool>) {
+    let (result, _, unforced) = match_terms_reporting_instance(
         MatchMode::Rewrite,
         definition.sort_graph(),
         Some(definition),
@@ -1372,8 +1378,59 @@ pub(crate) fn match_rule_reporting_instance(
         Scopes::Apart,
         Instances::Taken,
     );
-    let head = instance.and_then(|instance| instance.read_head(unread));
-    (result, head)
+    let head = unforced
+        .instance
+        .and_then(|instance| instance.read_head(unread));
+    let overloaded = OverloadedDecomposition::read_family(unforced.overloaded.as_ref(), unread);
+    (result, head, overloaded)
+}
+
+/// [`match_rule_in_definition`], with the overloaded decomposition a success rests on
+/// ([`OverloadedDecomposition`]), for a caller that reads the success's bindings as the only
+/// ones.
+pub(crate) fn match_rule_noting_overloads(
+    definition: &BackendDefinition,
+    pattern: &Term,
+    subject: &Term,
+) -> (MatchResult, Option<OverloadedDecomposition>) {
+    let (result, _, unforced) = match_terms_reporting_instance(
+        MatchMode::Rewrite,
+        definition.sort_graph(),
+        Some(definition),
+        pattern,
+        subject,
+        false,
+        &NO_FRAMES,
+        Scopes::Apart,
+        Instances::Withheld,
+    );
+    (result, unforced.overloaded)
+}
+
+/// [`match_terms_in_definition`], merging into `noted` the overloaded decomposition a success
+/// rests on ([`OverloadedDecomposition::merge`]): for a caller that builds on the success's
+/// bindings as the only ones (a rule's or a claim's match recovered pair by pair,
+/// `rewrite::recover`), which asks the row once its match is decided.
+pub(crate) fn match_terms_noting_overloads(
+    mode: MatchMode,
+    definition: &BackendDefinition,
+    pattern: &Term,
+    subject: &Term,
+    noted: &mut Option<OverloadedDecomposition>,
+) -> MatchResult {
+    let (result, _, unforced) = match_terms_reporting_instance(
+        mode,
+        definition.sort_graph(),
+        Some(definition),
+        pattern,
+        subject,
+        mode == MatchMode::Evaluate,
+        &NO_FRAMES,
+        Scopes::Unknown,
+        Instances::Withheld,
+    );
+    OverloadedDecomposition::merge(noted, unforced.overloaded);
+    result
 }
 
 /// The instance a `Sufficient` match took at a non-free head ([`Matcher::instance_application`]).
@@ -1411,7 +1468,84 @@ impl TakenInstance {
     }
 }
 
-/// [`match_terms_reporting_bindings`], and the instance a `Sufficient` match was found by.
+/// The decomposition a successful match made of two applications of one production of a ruled
+/// overload family (kk:t407-overload-uncovered, [`Matcher::overloaded_decomposition`]): the
+/// match binds the arguments of the pattern's application to those of the subject's, which
+/// makes the two equal, so its bindings suffice; they are the only ones only by the
+/// production's injectivity at uncovered arguments, which is `overload-equal`'s and which the
+/// family's reading may not give. A caller that reads the bindings as every way the pattern
+/// holds, refuting by a condition false under them or claiming its successors complete, asks
+/// the row ([`crate::open_point::separates_overload_family`]); one that reads none of
+/// [`OverloadedDecomposition::open`] gets the same conditions and result under every
+/// assignment of those arguments.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) struct OverloadedDecomposition {
+    /// Whether every family decomposed through is closed under meets.
+    pub(crate) meet_closed: bool,
+    /// The variables of the decomposed pattern applications, which another assignment of their
+    /// arguments may bind otherwise ([`Matcher::overloaded_open`]).
+    pub(crate) open: BTreeSet<Variable>,
+}
+
+impl OverloadedDecomposition {
+    /// Whether the sentence applied by these bindings reads one of the open variables: some
+    /// open variable is not among `unread` (as [`TakenInstance::read_head`]).
+    pub(crate) fn read(&self, unread: &BTreeSet<Variable>) -> bool {
+        self.open.iter().any(|variable| !unread.contains(variable))
+    }
+
+    /// Where `decomposition` is one whose open variables the sentence applied by its bindings
+    /// reads ([`Self::read`]), whether every family it decomposed through is closed under meets:
+    /// the closure the row is asked at (`open_point::separates_overload_family`). `None` where
+    /// there is none or the sentence reads none of its open variables, so every assignment of
+    /// those arguments gives the same conditions and result.
+    pub(crate) fn read_family(
+        decomposition: Option<&Self>,
+        unread: &BTreeSet<Variable>,
+    ) -> Option<bool> {
+        decomposition
+            .filter(|decomposition| decomposition.read(unread))
+            .map(|decomposition| decomposition.meet_closed)
+    }
+
+    /// Merge a later read family ([`Self::read_family`]) into `taken`: closed under meets only
+    /// where both are.
+    pub(crate) fn merge_read(taken: &mut Option<bool>, later: Option<bool>) {
+        if let Some(meet_closed) = later {
+            *taken = Some(taken.unwrap_or(true) && meet_closed);
+        }
+    }
+
+    /// Merge a later part's decomposition into `taken`, that of the parts before it: closed
+    /// under meets only where both families are, and the open variables of both.
+    pub(crate) fn merge(taken: &mut Option<Self>, later: Option<Self>) {
+        match (taken.as_mut(), later) {
+            (_, None) => {}
+            (None, later) => *taken = later,
+            (Some(taken), Some(later)) => {
+                taken.meet_closed &= later.meet_closed;
+                taken.open.extend(later.open);
+            }
+        }
+    }
+}
+
+/// What a successful match's bindings that are not forced rest on: the instance it took at a
+/// non-free head ([`TakenInstance`]) and the overloaded decomposition it made
+/// ([`OverloadedDecomposition`]); both `None` where its bindings are forced or rest only on an
+/// equation's algebraic decomposition.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct Unforced {
+    pub(crate) instance: Option<TakenInstance>,
+    pub(crate) overloaded: Option<OverloadedDecomposition>,
+}
+
+/// A concluded match ([`Matcher::conclude`]) with the overloaded decomposition a success rests
+/// on ([`Matcher::conclude_noting_overloads`]).
+type Concluded = ((MatchResult, Bindings), Option<OverloadedDecomposition>);
+
+/// [`match_terms_reporting_bindings`], and what a `Sufficient` match rests on: the instance it
+/// was found by and the overloaded decomposition it made ([`Unforced`]).
 #[allow(clippy::too_many_arguments)]
 fn match_terms_reporting_instance(
     mode: MatchMode,
@@ -1423,14 +1557,14 @@ fn match_terms_reporting_instance(
     unread_frames: &BTreeSet<Variable>,
     scopes: Scopes,
     instances: Instances,
-) -> (MatchResult, Bindings, Option<TakenInstance>) {
+) -> (MatchResult, Bindings, Unforced) {
     let _span = measure::algorithm_span(Algorithm::BackendMatchingSyntactic);
     measure::bump(Counter::MatchingProblems);
     if pattern == subject {
         return (
             MatchResult::Success(Substitution::new()),
             Bindings::Forced,
-            None,
+            Unforced::default(),
         );
     }
     debug_assert!(
@@ -1468,7 +1602,7 @@ fn match_terms_reporting_instance(
             )),
             MatchMode::Implies => unreachable!(),
         };
-        return (result, Bindings::Forced, None);
+        return (result, Bindings::Forced, Unforced::default());
     }
 
     let matcher = |instance_arm: bool| {
@@ -1486,7 +1620,11 @@ fn match_terms_reporting_instance(
         matcher
     };
     let original = || vec![(pattern.clone(), subject.clone())];
-    let (first, candidate) = matcher(false).finish_noting_instances(original);
+    let ((first, overloaded), candidate) = matcher(false).finish_noting_instances(original);
+    let first_unforced = || Unforced {
+        instance: None,
+        overloaded: overloaded.clone(),
+    };
     // A pair of applications of one non-free symbol left the problem open. An equation holds
     // at every instance of its left-hand side, and a rule's left-hand side written as `f(X)`
     // has `f(t)` among its instances, so binding `X = t` gives an instance whatever `f` is: no
@@ -1498,15 +1636,18 @@ fn match_terms_reporting_instance(
         || !candidate
         || matches!(first.0, MatchResult::Success(_) | MatchResult::Failed(_))
     {
-        return (first.0, first.1, None);
+        return (first.0, first.1, first_unforced());
     }
     match matcher(true).finish_noting_instance(original) {
-        ((MatchResult::Success(substitution), _), instance) => (
+        (((MatchResult::Success(substitution), _), overloaded), instance) => (
             MatchResult::Success(substitution),
             Bindings::Sufficient,
-            instance,
+            Unforced {
+                instance,
+                overloaded,
+            },
         ),
-        _ => (first.0, first.1, None),
+        _ => (first.0, first.1, first_unforced()),
     }
 }
 
@@ -1622,6 +1763,9 @@ struct Matcher<'a> {
     /// and for a refutation only where it does not hold without them
     /// ([`Matcher::refuted_without_overload_readings`]).
     overloaded_decomposition: Option<bool>,
+    /// The variables of the pattern applications of every such decomposition: another
+    /// assignment of their arguments may bind them otherwise ([`OverloadedDecomposition::open`]).
+    overloaded_open: BTreeSet<Variable>,
     /// Whether such a pair is left undecided rather than decomposed: set on the matcher
     /// [`Matcher::refuted_without_overload_readings`] runs, which asks whether a refutation
     /// holds without that injectivity.
@@ -1796,6 +1940,7 @@ impl<'a> Matcher<'a> {
             tentative_arguments: false,
             overload_lifts: Vec::new(),
             overloaded_decomposition: None,
+            overloaded_open: BTreeSet::new(),
             defers_overloaded_decomposition: false,
             instance_arm: false,
             instance_candidate: false,
@@ -1828,33 +1973,57 @@ impl<'a> Matcher<'a> {
         self,
         original: impl FnOnce() -> Vec<(Term, Term)>,
     ) -> (MatchResult, Bindings) {
-        self.finish_noting_instances(original).0
+        self.finish_noting_instances(original).0.0
     }
 
-    /// [`Matcher::finish_reporting_bindings`], and whether the run left open a pair that an
+    /// [`Matcher::finish_reporting_bindings`], with the overloaded decomposition a success rests
+    /// on ([`Matcher::conclude_noting_overloads`]), and whether the run left open a pair that an
     /// instance may decide ([`Matcher::instance_candidate`]).
     fn finish_noting_instances(
         mut self,
         original: impl FnOnce() -> Vec<(Term, Term)>,
-    ) -> ((MatchResult, Bindings), bool) {
+    ) -> (Concluded, bool) {
         let result = self.run();
         let candidate = self.instance_candidate;
-        (self.conclude(result, original), candidate)
+        (self.conclude_noting_overloads(result, original), candidate)
     }
 
-    /// [`Matcher::finish_reporting_bindings`], and the instance the pairs compared as instances
-    /// took: the head of the first ([`Matcher::instance_head`]) and the variables of all of them
-    /// another instance may bind otherwise ([`Matcher::instance_open`]).
+    /// [`Matcher::finish_reporting_bindings`], with the overloaded decomposition a success rests
+    /// on, and the instance the pairs compared as instances took: the head of the first
+    /// ([`Matcher::instance_head`]) and the variables of all of them another instance may bind
+    /// otherwise ([`Matcher::instance_open`]).
     fn finish_noting_instance(
         mut self,
         original: impl FnOnce() -> Vec<(Term, Term)>,
-    ) -> ((MatchResult, Bindings), Option<TakenInstance>) {
+    ) -> (Concluded, Option<TakenInstance>) {
         let result = self.run();
         let instance = self.instance_head.take().map(|head| TakenInstance {
             head,
             open: std::mem::take(&mut self.instance_open),
         });
-        (self.conclude(result, original), instance)
+        (self.conclude_noting_overloads(result, original), instance)
+    }
+
+    /// [`Matcher::conclude`], and, for a success, the decomposition of applications of one
+    /// production of a ruled overload family it made ([`Matcher::overloaded_decomposition`]),
+    /// whose bindings suffice and are the only ones only by the production's injectivity at
+    /// uncovered arguments. It is reported whether or not another cause (an instance) already
+    /// left the bindings sufficient, so that a caller that reads the instance's bindings as
+    /// forced (none of its open variables read) still asks the row for these.
+    fn conclude_noting_overloads(
+        mut self,
+        result: Result<(), FailReason>,
+        original: impl FnOnce() -> Vec<(Term, Term)>,
+    ) -> Concluded {
+        let overloaded = self
+            .overloaded_decomposition
+            .map(|meet_closed| OverloadedDecomposition {
+                meet_closed,
+                open: std::mem::take(&mut self.overloaded_open),
+            });
+        let concluded = self.conclude(result, original);
+        let overloaded = overloaded.filter(|_| matches!(concluded.0, MatchResult::Success(_)));
+        (concluded, overloaded)
     }
 
     fn conclude(
@@ -1866,8 +2035,9 @@ impl<'a> Matcher<'a> {
         // arguments (kk:t407-overload-uncovered): where the family's reading does not give it, a
         // refutation refutes nothing and the bindings only suffice, as past a tentative
         // decomposition.
-        // A success is not asked: its bindings are given as sufficient only, which holds in
-        // every reading. Nor is a refutation that holds with no such pair decomposed and no
+        // A success is not asked here: its bindings are given as sufficient only, which holds in
+        // every reading, and the decomposition goes with them to a caller that would read them
+        // as the only ones, which asks ([`Matcher::conclude_noting_overloads`]). Nor is a refutation that holds with no such pair decomposed and no
         // overload reading taken, which is one in every reading.
         if let Some(meet_closed) = self.overloaded_decomposition
             && !self.tentative_arguments
@@ -2169,7 +2339,10 @@ impl<'a> Matcher<'a> {
                     // apart only under it, unless their sorts already are: hookless literals
                     // of different texts under sentence (a) of kk:t440-hookless-token-dv, the
                     // two zero tokens of a Float format under `written-sign`, and a pair with
-                    // an above-range Float side under none.
+                    // an above-range Float side under krust's pick `overflow-to-infinity` where
+                    // it reads the two as different values (an above-range left-hand side
+                    // against another subject), and under none where it reads them as one
+                    // infinity.
                     let route = ReadingPair::of_domain_values(&pattern, &subject).filter(|_| {
                         sort_relation(pattern_sort, subject_sort) != SortRelation::Distinct
                     });
@@ -2275,6 +2448,8 @@ impl<'a> Matcher<'a> {
                     }
                     self.overloaded_decomposition =
                         Some(self.overloaded_decomposition.unwrap_or(true) && meet_closed);
+                    self.overloaded_open
+                        .extend(pattern.attributes().variables.iter().cloned());
                 }
                 self.match_subterms(
                     pattern_arguments,
@@ -4670,12 +4845,10 @@ fn check_stored_duplicate_keys(
 /// `hook-carries` of hook-at-declared-sort (`SetSortKind`); under `dedup` the set is the one
 /// holding the element once, which may match, and `rest` names no value for it. So a match that
 /// rests on it, a refutation or the claim that its solutions are all the solutions, is made
-/// only where a step takes `hook-carries`, a default-mode run, which records it, or an Explore
-/// scope assigning it (`open_point::answer_readings`). A strict run stops there, the
-/// `open(<parameter>)` halt minted by the caller's poll (`rewrite::apply`,
-/// `open_point::stopped_since`), as a match has no opaque atom to carry the split; an Explore
-/// scope that assigns nothing records the point as needed; work that takes no reading leaves
-/// the match undecided. A caller asks only where its answer depends on it (a repeat it found,
+/// only where a step takes `hook-carries`, a default-mode run, which records it
+/// (`open_point::answer_readings`). A strict run stops there, the `open(<parameter>)` halt
+/// minted by the caller's poll (`rewrite::apply`, `open_point::stopped_since`), as a match has
+/// no opaque atom to carry the split; work that takes no reading leaves the match undecided. A caller asks only where its answer depends on it (a repeat it found,
 /// or a side that [`collections::set_side_may_repeat`]), so that a match no reading changes
 /// takes none, and reads `false` as the match left undecided, never as another answer.
 ///
@@ -4683,9 +4856,8 @@ fn check_stored_duplicate_keys(
 /// interpretation chooses, or nothing" (kk:t207-hook-result-sort): whether it matches differs
 /// between the interpretations, so the pair left undecided, which states only what holds under
 /// every interpretation, is `rest`'s answer. The reading is taken and recorded, as default mode
-/// records a `rest`, and no gap is noted. Under `dedup` the set is the union of its elements,
-/// one value the match could decide, which the matcher does not compute: a gap
-/// (`open_point::note_unanswered`).
+/// records a `rest`. Under `dedup` the set is the union of its elements, one value the match
+/// could decide, which the matcher does not compute.
 pub(super) fn elements_read_distinct(definition: &crate::term::SetDefinition) -> bool {
     let Some(point) = definition.set_kind.repeat_open_point() else {
         return true;
@@ -4696,7 +4868,6 @@ pub(super) fn elements_read_distinct(definition: &crate::term::SetDefinition) ->
         return false;
     }
     if reading != Some(crate::open_point::HOOK_CARRIES) {
-        crate::open_point::note_unanswered(point);
         return false;
     }
     crate::open_point::answer_readings(point, &[reading]) == crate::open_point::Answer::Read

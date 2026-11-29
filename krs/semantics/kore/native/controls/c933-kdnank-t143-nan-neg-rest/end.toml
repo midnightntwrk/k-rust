@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c933-kdnank-t143-nan-neg-rest (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C933-KDNANK-T143-NAN-NEG-REST"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Decided point read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk
+and neg's one value, which its total{}() already states and the reading's some relies on; none
+names which NaN neg(NaN) is.
+The text: a sort F declared with hook{}("FLOAT.Float"); neg declared with hook{}("FLOAT.neg"), a
+function and total, at the sorts K's text declares --Float (domains.md:1562); constants go and c of
+one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one rewrite
+axiom go => c(neg(NaN)), the literal a \dv of F. No name is read (kk:t405-hook-attribute
+[ruling.kore] (1) to (3)).
+The literal. NaN is a NaN literal of binary64 (domains.md:1497, 1484-1490), one element by
+kk:t90-float-literal-forms's point nan-literal-identity, decided one-positive-nan (registry parameter
+float-nan-literal-identity).
+neg(NaN). kk:t143-float-special-operands's point neg-nan, decided neg-nan (parameter float-neg-nan):
+the value is a NaN of the operand's format, which NaN datum not said. Which one, its sign as signFloat
+observes it and whether it is the literal's element as ==K observes it, is the refinement
+nan-sign-after-negation (t143 (c)), which the registry decides rest (parameter
+float-nan-sign-after-negation, a departure: PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md:1163,
+gives no usable sense). The reading's value is some: --Float is declared total and its operand is
+one element, so the application has one value in each interpretation, a datum no sentence names. So
+the application stands unnamed in the c-term (rule t143-nan-sign-after-negation-rest), which denotes
+one element, and c's one-value axiom gives the c-term one value; nothing applies to c-terms, so the
+end is {c(neg(NaN))}.
+What this control tells. Under the probe alternative sign-kept (--Float of the literal is the
+literal's element; mutation t143-nan-sign-after-negation-sign-kept-taken) the value is written as that
+element, {c(NaNp53x11)}. Before KDNANK kore.k answered KK-WAVE0-S2-FLOAT-NAN here. PROBE14's cases
+012 and 017 (signFloat(--Float NaN), (--Float NaN) ==K NaN) are controls c950 and c951 since
+KDUNNAMED: rest's answer at each is the unnamed application (rules t296-hook-arg-unnamed and
+t296-keq-unnamed), where KK-WAVE0-S2-HOOK-ARG and KK-WAVE0-S2-DV-MATCH stood before.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblneg{}(\dv{SortF{}}("NaN")))']

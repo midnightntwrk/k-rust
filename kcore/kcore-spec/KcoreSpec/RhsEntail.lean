@@ -74,10 +74,8 @@ omit [Inhabited M] in
 theorem boolLaw (hI : I ⊧ᴵP Spec.specFull k) {s : String} (hb : hookedBool k s = true)
     {ax : Kore.Axiom} (ha : ax ∈ Spec.boolAxioms (Spec.namedSort s)) :
     I ⊧ᴵ (Spec.readingItem k "kk:t405-hook-attribute" ax).pat := by
-  apply hI _ (.inl (.inl ⟨_, List.mem_append_right _ (List.mem_append_left _
-    (List.mem_append_right _ (List.mem_map.mpr ⟨("kk:t405-hook-attribute", ax), ?_, rfl⟩))), rfl⟩))
-  exact List.mem_append_left _ (List.mem_append_left _ (List.mem_flatMap.mpr
-    ⟨_, (show Spec.namedSort s ∈ Spec.hookedSorts k "BOOL.Bool" by simpa [hookedBool, List.any_eq_true] using hb), List.mem_map.mpr ⟨ax, ha, rfl⟩⟩))
+  apply hI _ (Spec.specFull_of_boolAxiom (S := Spec.namedSort s) ?_ ha)
+  simpa [hookedBool, List.any_eq_true] using hb
 
 /-- Bool coverage and apartness distinguish its literals at every inhabitant. -/
 theorem falseEnsures {s t : String} (hI : I ⊧ᴵP Spec.specFull k)
@@ -146,14 +144,13 @@ private theorem singletonAt {M : Type} [Inhabited M] {I : Interpretation KoreAML
   rw [← fresh hf e w a]
   simpa only [interp_evar, Function.update_same] using (eq a ha).symm
 
-theorem literalAt {k : Kore.Definition} {M : Type} [Inhabited M]
+theorem literalAt_of_law {k : Kore.Definition} {M : Type} [Inhabited M]
     {I : Interpretation KoreAML.Sym M} {s l : String} {σ n : M}
-    (hI : I ⊧ᴵP Spec.specFull k) (hb : hookedBool k s = true) (hl : l = "true" ∨ l = "false")
+    (hI : I ⊧ᴵP Spec.specFull k)
+    (ax : I ⊧ᴵ (Spec.readingItem k "kk:t405-hook-attribute" (Spec.dvOneAx (Spec.namedSort s) l)).pat)
     (hs : IsSort I σ) (hS : ∀ a, I.evalSymb (.sort s) a ↔ a = σ) (hn : Inh I σ n)
     (e : Valuation M) :
     ∃ w, Inh I σ w ∧ ∀ a, Inh I σ a → ((dv s l).interpret I e a ↔ a = w) := by
-  have ax := boolLaw hI hb (ax := Spec.dvOneAx (Spec.namedSort s) l) (by
-    rcases hl with rfl | rfl <;> simp [Spec.boolAxioms])
   let u : Valuation M := ⟨fun _ => σ, e.evalSvar⟩
   have one : I ⊧ᴵ (sortGuard ⟨1⟩ ⇒ (singletonBody s ⟨2⟩ (dv s l) ≡ inhOf R)) := by
     let X := evarKey (Spec.evarK "X" (Spec.namedSort s))
@@ -176,6 +173,15 @@ theorem literalAt {k : Kore.Definition} {M : Type} [Inhabited M]
     ((interp_inhOf_of (S := R) (σ := σ) (e := u) (fun _ => Iff.rfl)).mpr hn)
   obtain ⟨w, hw, he⟩ := singletonAt (definedLaw hI) (ceilLaw hI) hs hS hs (by decide) rfl h
   exact ⟨w, hw, fun a ha => ((Closed.app (Closed.sym _) (Closed.sym _)).interp e u a).trans (he a ha)⟩
+
+theorem literalAt {k : Kore.Definition} {M : Type} [Inhabited M]
+    {I : Interpretation KoreAML.Sym M} {s l : String} {σ n : M}
+    (hI : I ⊧ᴵP Spec.specFull k) (hb : hookedBool k s = true) (hl : l = "true" ∨ l = "false")
+    (hs : IsSort I σ) (hS : ∀ a, I.evalSymb (.sort s) a ↔ a = σ) (hn : Inh I σ n)
+    (e : Valuation M) :
+    ∃ w, Inh I σ w ∧ ∀ a, Inh I σ a → ((dv s l).interpret I e a ↔ a = w) := by
+  exact literalAt_of_law hI (boolLaw hI hb (ax := Spec.dvOneAx (Spec.namedSort s) l) (by
+    rcases hl with rfl | rfl <;> simp [Spec.boolAxioms])) hs hS hn e
 
 private def inputs (q : Equation) :=
   (conjChain acFuel q.guards).filter fun g =>

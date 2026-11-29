@@ -1149,8 +1149,6 @@ fn chosen_value_met(
         k_rust_backend::builtin::ChosenClass::Order
         | k_rust_backend::builtin::ChosenClass::Item
         | k_rust_backend::builtin::ChosenClass::FloatDestination
-        | k_rust_backend::builtin::ChosenClass::NanSign
-        | k_rust_backend::builtin::ChosenClass::LetterCase
         | k_rust_backend::builtin::ChosenClass::SignedZero
         | k_rust_backend::builtin::ChosenClass::FreshName
         | k_rust_backend::builtin::ChosenClass::FloatRounding
@@ -1779,6 +1777,7 @@ fn run_backend_in_execution(
                 // and diagnostics, and an incomplete entry's description; none reads a trace.
                 retain_trace: false,
                 reading_mode: options.reading_mode,
+                named_readings: k_rust_backend::open_point::NamedReadings::default(),
             },
             solver,
         );
@@ -2090,8 +2089,8 @@ fn run_backend_in_execution(
         // The match of the final states is part of the run's answer, so it reads the
         // registry's open parameters as the run's steps do, in a scope of the run's mode (the
         // run's own has closed): a default run takes a parameter's default reading and reports
-        // it beside the run's other readings, a strict run stops the match there, taking none,
-        // and an Explore run follows its assignment.
+        // it beside the run's other readings, and a strict run stops the match there, taking
+        // none.
         let readings = k_rust_backend::open_point::ReadingScope::enter(options.reading_mode);
         let matches = match_disjunction_with_solver(
             backend,
@@ -3254,8 +3253,8 @@ mod chosen_row_naming_tests {
             "order; registry row collection-member-order"
         );
         assert_eq!(
-            chosen_class_and_row("FLOAT.sign", ChosenClass::NanSign),
-            "nan-sign"
+            chosen_class_and_row("FLOAT.min", ChosenClass::SignedZero),
+            "signed-zero"
         );
         assert_eq!(
             chosen_class_and_row("OWN.hook", ChosenClass::OutsideDomain),

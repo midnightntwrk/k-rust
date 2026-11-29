@@ -19,6 +19,12 @@ use k_rust::{
         ResultModalityOutput,
     },
     diagnostic::DiagnosticCode,
+    k_rust_backend::{
+        definedness::ceil_term,
+        evaluation::{EvaluationMode, with_evaluation},
+        open_point::{ReadingMode, read_request},
+        rule::Predicate,
+    },
     kast::Sort,
     kompile::{ConfigurationAssembler, ProgramGrammar},
 };
@@ -243,7 +249,10 @@ fn a_mutant_whose_anywhere_rule_reaches_a_stored_array_access_is_never_killed_th
 
 /// Review M2: data implies existence. Every stuck end of SIMPLE's array, matrix, exception,
 /// division and thread programs (one-header map keys only: locations and names) that is data
-/// is shown to exist, and the array and matrix ends are data.
+/// is shown to exist, and the array and matrix ends are data. Both are judged in k-rust's
+/// default reading mode under decided readings, as the campaign's judge does
+/// (`exec::run`'s `decided_data` and `term_exists`): the ends exist under the readings their
+/// runs took, which `ground_defined`, taking none, withholds.
 #[test]
 fn every_simple_data_end_exists() {
     let compiled = simple();
@@ -310,8 +319,28 @@ fn every_simple_data_end_exists() {
                         .admit_unverified(&state, &[])
                         .internalize_term()
                         .expect("the leaf internalizes");
-                    let data = definition.is_data(&term, &definition.data_heads());
-                    Ok::<_, BackendError>((data, definition.ground_defined(&term)))
+                    // Both judged as a campaign judges an end: in k-rust's default reading
+                    // mode, under the decided readings the run takes, an answer resting on
+                    // another reading or on an open point being none.
+                    let decided = |work: &dyn Fn() -> bool| {
+                        read_request(ReadingMode::Default, definition, &[], work)
+                            .decided()
+                            .is_some_and(|(answer, _)| answer)
+                    };
+                    let heads = definition.data_heads();
+                    let data = decided(&|| definition.is_data(&term, &heads));
+                    let defined = term.attributes().ceil_free()
+                        || decided(&|| {
+                            with_evaluation(EvaluationMode::Proof, || {
+                                ceil_term(definition, &term)
+                            })
+                            .is_ok_and(|obligations| {
+                                obligations
+                                    .iter()
+                                    .all(|obligation| matches!(obligation, Predicate::True))
+                            })
+                        });
+                    Ok::<_, BackendError>((data, defined))
                 })
                 .expect("the backend selects its definition");
             assert!(!data || defined, "{name}: a data end is not shown to exist");

@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1409-rangebuf-t717-remove-improper.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane RANGE3: the removal at a range that holds no key, kk:t717-rangemap-update-improper-range's point
+#   remove-improper-range, at the registry's decided default rest (parameter rangemap-remove-improper-range;
+#   native/DEFAULTS.toml).
+#   The text: as c1408's, with rem at (R, Range) : R (RANGEMAP.removeRng, not total) in place of upd. Write
+#   n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and [a, b) for LblRangeMap'Coln'Range{}(a, b).
+#   The start is r(([0, 5) r|-> 1) [ [4, 2) <- undef ]): [4, 2) holds no key (t717 (1)).
+#   The value. Under rest the removal is the map unchanged or has no value, as each interpretation gives
+#   (the text's M and the measured abort have no common outcome): a residual of unknown definedness. kore.k
+#   does not build that residual on section 12's path (the rerun's residual mark is read by H1's hookAtBy
+#   only), so the answer is the ticket KK-WAVE0-S2-RANGE-REST (native/TICKETS.toml).
+#   The end: that ticket. It kills t717-remove-improper-range-remove-unchanged-taken (the one final
+#   r([0, 5) r|-> 1)) and t717-remove-improper-range-remove-no-value-taken (done of the empty set).
+
+[inputs]
+DEF = { "$file" = "c1409-rangebuf-t717-remove-improper.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1409-RANGEBUF-T717-REMOVE-IMPROPER"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-REST\\\"\",\"String\"))" } }]

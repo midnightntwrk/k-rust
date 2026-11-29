@@ -545,9 +545,9 @@ fn fired_stops_early_under_all_paths_so_a_cut_after_the_firing_is_still_a_hit() 
 
 #[test]
 fn a_coverage_fact_resting_on_a_vanished_candidate_is_never_a_hit() {
-    // SIBLING's `sib-chosen` reads the letter case of `Base2String(255, 16)` (moved: it read
-    // `keys_list`'s order of two keys, whose mark `order` became the open point
-    // collection-member-order, kk:t451-collection-member-order, which marks nothing).
+    // SIBLING's `sib-chosen` reads the rounding of the tie `Float2Int(2.5)` (moved: it read
+    // `Base2String`'s letter case, now the open point base2string-letter-case, and before that
+    // `keys_list`'s order of two keys, now the open point collection-member-order).
     let definition = &SIBLING.compiled().definition();
     // A depth bound and no work bound: under `max_work` every leaf would carry every run fact
     // (ARCHITECTURE 5.2), and the off-leaf case would not arise.

@@ -3361,8 +3361,10 @@ fn output_with_readings(command: &mut Command) -> (Output, Vec<String>) {
     (output, readings_of_report(&text))
 }
 
-/// The rows of a readings report (`--report-readings`) as `parameter=reading`, checking that
-/// each names its parameter's registry entry.
+/// The rows of a readings report (`--report-readings`) as `parameter=reading`, and as
+/// `parameter=reading (krust pick)` for a row marked `"pick":true`, krust's own pick at a row
+/// whose choice gives `rest`; checking that each names its parameter's registry entry and that
+/// the mark, where present, is `true`.
 fn readings_of_report(text: &str) -> Vec<String> {
     let rows: Vec<serde_json::Value> = serde_json::from_str(text)
         .unwrap_or_else(|error| panic!("the readings report is no JSON array ({error}): {text}"));
@@ -3375,7 +3377,13 @@ fn readings_of_report(text: &str) -> Vec<String> {
                 k_rust_backend::open_point::Parameter::named(parameter).map(|named| named.entry),
                 "{text}"
             );
-            format!("{parameter}={reading}")
+            match row.get("pick") {
+                None => format!("{parameter}={reading}"),
+                Some(serde_json::Value::Bool(true)) => {
+                    format!("{parameter}={reading} (krust pick)")
+                }
+                Some(other) => panic!("a pick mark {other} in {text}"),
+            }
         })
         .collect()
 }
@@ -3544,8 +3552,9 @@ fn kore_simplify_in(root: &Path, definition: &Path, pattern: &str) -> String {
 /// amount of work, counted in definedness discharges (`--trace-aggregate`), not in time: of a
 /// symbolic `Keccak256(B)`, which no evaluation reads, it keeps the parse unevaluated, and of
 /// `Keccak256(String2Bytes("execute()"))`, the shape KEVM's `#abiCallData` reaches, whose
-/// conversion and digest are determined (AM-1 and AM-2 of `docs/amendments.md`), it gives the
-/// digest's bytes. Between GAP K1 and A1 a proof withheld that conversion, and the parse of the
+/// conversion the default reading mode reads as bytes-string-char-map's decided `latin1` and
+/// whose digest is determined (AM-2 of `docs/amendments.md`), it gives the digest's bytes.
+/// Between GAP K1 and A1 a proof withheld that conversion, and the parse of the
 /// digest stayed unevaluated as of the symbolic one. Two faults made this diverge. The predicate simplifier expanded
 /// `\ceil(findString(Keccak256(B), "0x", 0))` (`findString` and `Keccak256` are partial) to
 /// itself beside `\ceil(Keccak256(B))`, which the known `lengthString(replace(Keccak256(B), ..))
@@ -3598,8 +3607,9 @@ fn kore_simplify_of_a_hex_parse_of_an_unread_digest_ends_with_bounded_work() {
 
 /// The same parse of a partial `Bytes2String` of a symbolic `B` (`B2S` of
 /// `fixtures/hex-parse-unread.k`, hooked `BYTES.bytes2string` and not declared `total`) ends with
-/// a bounded amount of work and keeps the parse unevaluated. AM-1 gives the conversion a value on
-/// every byte sequence, which `builtin::defined_on_every_argument` states since GAP ticket K9;
+/// a bounded amount of work and keeps the parse unevaluated. Every reading of
+/// bytes-string-char-map gives the conversion a value on every byte sequence, which
+/// `builtin::defined_on_every_argument` states since GAP ticket K9;
 /// before K9 fixed the predicate simplifier's recursion on `\ceil(findString(B2S(B), "0x", 0))`,
 /// which the digests met too, stating it made this simplification exhaust its native stack.
 /// `String2Bytes` at a partial symbol stays undecided on a symbolic string (nothing is stated
@@ -9008,7 +9018,11 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
     // 2026-11-28, that krust picks its own value at a `rest` row in default mode); each is
     // recorded by name (the report; no decided reading, so `readings::warns` holds of each).
     assert_eq!(actual, expected, "{stdout}");
-    for reading in ["search-at-length=occurs-at-length", "find-negative-index=from-start"] {
+    // Each is marked a pick in the report (`"pick":true`).
+    for reading in [
+        "search-at-length=occurs-at-length (krust pick)",
+        "find-negative-index=from-start (krust pick)",
+    ] {
         assert!(
             readings.contains(&reading.to_owned()),
             "{reading}: {readings:?}"
@@ -9099,10 +9113,14 @@ fn krun_executes_hook_edges_to_the_backend_results() {
 /// Whether a String holds a surrogate code point the definition does not settle (K's string
 /// syntax writes one, KORE's literals cannot): `chrChar(55296)` is the open point
 /// chrchar-surrogate-number, decided `rest`. A default-mode run takes krust's own pick
-/// `no-value` there and records it by name, so the step that writes `chrChar(55296)` has no
-/// successor and the run ends before it, at `surrogate`. Moved: the run kept the application
-/// unevaluated, with an unsupported-hook warning, recording nothing (cause: the owner's ruling,
-/// relayed by a8 2026-11-28, that krust picks its own value at a `rest` row in default mode).
+/// `no-value` there and records it by name, so the rule that writes `chrChar(55296)` applies
+/// with no value on its right-hand side. That step takes rule-blocks-with-undefined-result's
+/// default `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading the run records
+/// too: `surrogate` has no successor and is not final, so the run has no final state and
+/// prints `\bottom` (under `undefined-rhs-does-not-block` it would end at `surrogate`). Moved:
+/// the run kept the application unevaluated, with an unsupported-hook warning, recording
+/// nothing (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value
+/// at a `rest` row in default mode).
 #[test]
 fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
@@ -9127,8 +9145,16 @@ fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
         "{stdout}"
     );
     assert_eq!(
+        stdout.trim(),
+        r"\bottom{SortGeneratedTopCell{}}()",
+        "{stdout}"
+    );
+    assert_eq!(
         readings,
-        ["chrchar-surrogate-number=no-value"],
+        [
+            "chrchar-surrogate-number=no-value (krust pick)",
+            APPLIED_BLOCKS_READING
+        ],
         "{stdout}"
     );
 }
@@ -9241,7 +9267,7 @@ endmodule
     assert!(stdout.contains("LblFloat2Int"), "{stdout}");
     assert_eq!(
         readings,
-        ["float-to-int-non-finite=unspecified"],
+        ["float-to-int-non-finite=unspecified (krust pick)"],
         "{stdout}"
     );
     let (strict, strict_readings) = run(&["--strict-readings"]);
@@ -9321,20 +9347,23 @@ endmodule
             readings,
         )
     };
-    // Each pick is reported by name; none is a decided reading.
+    // Each pick is reported by name, marked a pick (`"pick":true`); none is a decided reading.
     for (program, value, picks) in [
         (
             "count",
             r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))"#,
-            &["count-empty-needle=description", "search-at-length=occurs-at-length"][..],
+            &[
+                "count-empty-needle=description (krust pick)",
+                "search-at-length=occurs-at-length (krust pick)",
+            ][..],
         ),
         (
             "replace",
             r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("xaxbx"))"#,
             &[
-                "count-empty-needle=description",
-                "replace-empty-needle=description-past-length",
-                "search-at-length=occurs-at-length",
+                "count-empty-needle=description (krust pick)",
+                "replace-empty-needle=description-past-length (krust pick)",
+                "search-at-length=occurs-at-length (krust pick)",
             ][..],
         ),
     ] {
@@ -10401,7 +10430,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.chr",
         &["Int"],
         "String",
-        &[&["65"], &["233"], &["255"]],
+        &[&["65"], &["233"], &["255"], &["955"]],
     ),
     (
         "STRING.concat",
@@ -10481,7 +10510,7 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "STRING.ord",
         &["String"],
         "Int",
-        &[&[r#""\xff""#], &[r#""é""#]],
+        &[&[r#""\xff""#], &[r#""é""#], &[r#""\U0001f980""#]],
     ),
     (
         "STRING.replaceAll",
@@ -10788,16 +10817,17 @@ endmodule
 /// string-code-point-above-255 re-pin: the fold takes no reading, so it leaves as written the
 /// cases whose value rests on a character above 255, where the byte sense holds no string of one
 /// such character (KCore's row string-code-point-above-255, decided `rest`, krust's pick
-/// recorded in a run): `chrChar(955)`, `chrChar(128000)`, `lengthString("héllo\U0001f980")` and
-/// `ordChar("\U0001f980")`. Each is replaced by a neighbour every reading determines alike, a
-/// character at or below 255 (`chrChar(233)`, `lengthString("héllo")`, `ordChar("\xff")`), and
-/// `chrChar` above 255 is pinned unfolded in `kompile_passes`
-/// (`folds_string_chr_only_for_unicode_scalar_values`).
+/// recorded in a run). `chrChar(955)` and `ordChar("\U0001f980")` stay cases, among the ones the
+/// fold leaves ([`FOLD_LEAVES`]); `chrChar(128000)` and `lengthString("héllo\U0001f980")` are
+/// replaced by neighbours every reading determines alike (`chrChar(233)`,
+/// `lengthString("héllo")`, beside `ordChar("\xff")`), and `chrChar` above 255 is pinned
+/// unfolded in `kompile_passes` (`folds_string_chr_only_for_unicode_scalar_values`).
 ///
 /// float-zero-literal-sign re-pin: the fold is work that must hold in every reading, so it leaves
-/// as written the cases whose result rests on which zero a zero token names
-/// ([`FOLD_LEAVES_AT_ZERO_LITERAL_SIGN`]), and only those; the run evaluates them to the same
-/// values, taking written-sign and recording it (`--report-readings`).
+/// as written the cases whose result rests on which zero a zero token names.
+///
+/// The fold leaves as written exactly the cases of [`FOLD_LEAVES`]. Both runs evaluate each of
+/// them to its value there, taking the reading it names and recording it (`--report-readings`).
 #[test]
 fn folded_and_evaluated_applications_agree() {
     let manifest: toml::Value =
@@ -10860,7 +10890,7 @@ fn folded_and_evaluated_applications_agree() {
         })
         .expect("the rule for lits is emitted");
     // Each `res` of the rule, in the order the definition writes them, beside its case: the fold
-    // leaves a hooked application in exactly the cases at float-zero-literal-sign.
+    // leaves a hooked application in exactly the cases of `FOLD_LEAVES`.
     let mut left = Vec::new();
     hooked_results(literal_rule, &mut left);
     let cases = FOLDED_HOOK_CASES
@@ -10876,9 +10906,9 @@ fn folded_and_evaluated_applications_agree() {
         .collect::<BTreeSet<_>>();
     assert_eq!(
         left,
-        FOLD_LEAVES_AT_ZERO_LITERAL_SIGN
+        FOLD_LEAVES
             .iter()
-            .copied()
+            .map(|(hook, case, ..)| (*hook, *case))
             .collect::<BTreeSet<_>>(),
         "the fold leaves a hooked application in {literal_rule}"
     );
@@ -10909,31 +10939,130 @@ fn folded_and_evaluated_applications_agree() {
     let (literal, runtime) = (run("lits"), run("rts"));
     assert!(literal.0.contains("Lblres{}("), "{}", literal.0);
     assert_eq!(literal.0, runtime.0);
-    // Both runs evaluate the cases the fold leaves, taking written-sign, the default reading, and
-    // recording it, and take the same readings.
-    assert!(
-        literal
-            .1
-            .iter()
-            .any(|reading| reading == "float-zero-literal-sign=written-sign"),
-        "{:?}",
-        literal.1
+    // The run evaluates each case the fold leaves to its value: the value of each `res` of the
+    // final configuration, in the order of the cases.
+    let mut values = Vec::new();
+    result_values(
+        &parse_pattern(&literal.0).unwrap_or_else(|error| panic!("{error}: {}", literal.0)),
+        &mut values,
     );
+    assert_eq!(values.len(), cases.len(), "{}", literal.0);
+    for (hook, case, _, value) in FOLD_LEAVES {
+        let index = cases
+            .iter()
+            .position(|known| known == &(*hook, *case))
+            .expect("a case of FOLDED_HOOK_CASES");
+        assert_eq!(
+            values[index].as_ref(),
+            Some(&parse_pattern(value).unwrap()),
+            "{hook} of {case:?}"
+        );
+    }
+    // Both runs take, and record, the reading each case the fold leaves rests on, and take the
+    // same readings.
+    for (hook, case, reading, _) in FOLD_LEAVES {
+        assert!(
+            literal.1.iter().any(|taken| taken == reading),
+            "{hook} of {case:?}: {reading} not among {:?}",
+            literal.1
+        );
+    }
     assert_eq!(literal.1, runtime.1);
     fs::remove_dir_all(root).unwrap();
 }
 
-/// The cases of [`FOLDED_HOOK_CASES`] whose result rests on which zero a zero token names
-/// (kk:t290-float-literal-neg-zero, the point float-zero-literal-sign): `-0.0 *Float 1.0`,
-/// `roundFloat(-0.0, 24, 8)` and `signFloat(-0.0)` (each of the zero's sign). The fold takes no
-/// reading, so it leaves them as written; a run takes written-sign. (`-0.0 +Float 0.0` is no
-/// case: it is also the t143 point zero-result-sign, and `FLOAT.add`'s cases replace it by
-/// `-0.0 +Float 1.5`, which rests on no zero's sign.)
-const FOLD_LEAVES_AT_ZERO_LITERAL_SIGN: &[(&str, &[&str])] = &[
-    ("FLOAT.mul", &["-0.0", "1.0"]),
-    ("FLOAT.round", &["-0.0", "24", "8"]),
-    ("FLOAT.sign", &["-0.0"]),
+/// The cases of [`FOLDED_HOOK_CASES`] the fold leaves as written, because their value rests on a
+/// reading of a row of KCore's registry and the fold takes no reading: each with that reading as
+/// `--report-readings` lists it (`parameter=reading`), which a default-mode run takes and records,
+/// and the value the run gives (a domain value of the hook's result sort, as KORE).
+/// - float-zero-literal-sign (kk:t290-float-literal-neg-zero), which zero a zero token names:
+///   `-0.0 *Float 1.0`, `roundFloat(-0.0, 24, 8)` and `signFloat(-0.0)` (each of the zero's
+///   sign); a run takes written-sign. (`-0.0 +Float 0.0` is no case: it is also the t143 point
+///   zero-result-sign, and `FLOAT.add`'s cases replace it by `-0.0 +Float 1.5`, which rests on no
+///   zero's sign.)
+/// - string-code-point-above-255 (decided `rest`), where the byte sense holds no string of one
+///   character above 255: `chrChar(955)` and `ordChar("\U0001f980")`; a run takes krust's pick
+///   code-points, the string of the one character U+03BB and the code point 0x1F980 = 129408.
+/// - string-count-overlapping-occurrences (decided `rest`), where counting at every index and
+///   counting disjoint matches left to right differ: `countAllOccurrences("aaaa", "aa")`, 3 or 2;
+///   a run takes krust's pick left-to-right, 2.
+/// - string-replace-overlapping-occurrences (decided `rest`), where two occurrences of the needle
+///   share a character: `replaceAll("aaa", "aa", "")`; a run takes the text's sense,
+///   consume-disjoint-matches, `"a"`.
+///
+/// The readings at the three rows decided `rest` are krust's picks, so the report marks them
+/// `(krust pick)`.
+const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
+    (
+        "FLOAT.mul",
+        &["-0.0", "1.0"],
+        "float-zero-literal-sign=written-sign",
+        r#"\dv{SortFloat{}}("-0e+00p53x11")"#,
+    ),
+    (
+        "FLOAT.round",
+        &["-0.0", "24", "8"],
+        "float-zero-literal-sign=written-sign",
+        r#"\dv{SortFloat{}}("-0e+00p24x8")"#,
+    ),
+    (
+        "FLOAT.sign",
+        &["-0.0"],
+        "float-zero-literal-sign=written-sign",
+        r#"\dv{SortBool{}}("true")"#,
+    ),
+    (
+        "STRING.chr",
+        &["955"],
+        "string-code-point-above-255=code-points (krust pick)",
+        r#"\dv{SortString{}}("λ")"#,
+    ),
+    (
+        "STRING.ord",
+        &[r#""\U0001f980""#],
+        "string-code-point-above-255=code-points (krust pick)",
+        r#"\dv{SortInt{}}("129408")"#,
+    ),
+    (
+        "STRING.countAllOccurrences",
+        &[r#""aaaa""#, r#""aa""#],
+        "string-count-overlapping-occurrences=left-to-right (krust pick)",
+        r#"\dv{SortInt{}}("2")"#,
+    ),
+    (
+        "STRING.replaceAll",
+        &[r#""aaa""#, r#""aa""#, r#""""#],
+        "string-replace-overlapping-occurrences=consume-disjoint-matches (krust pick)",
+        r#"\dv{SortString{}}("a")"#,
+    ),
 ];
+
+/// For each `res` application in `pattern`, in preorder, the first domain value it holds, in
+/// preorder: the value of a `res` of a hooked result (`res(kseq(inj(V), dotk()))`).
+fn result_values(pattern: &Pattern, values: &mut Vec<Option<Pattern>>) {
+    fn first_value(pattern: &Pattern) -> Option<Pattern> {
+        match pattern {
+            Pattern::DomainValue { .. } => Some(pattern.clone()),
+            Pattern::Application { arguments, .. }
+            | Pattern::AssociativeApplication { arguments, .. }
+            | Pattern::And { arguments, .. } => arguments.iter().find_map(first_value),
+            _ => None,
+        }
+    }
+    match pattern {
+        Pattern::Application { symbol, arguments } if symbol.name == "Lblres" => {
+            values.push(arguments.iter().find_map(first_value));
+        }
+        Pattern::Application { arguments, .. }
+        | Pattern::AssociativeApplication { arguments, .. }
+        | Pattern::And { arguments, .. } => {
+            for argument in arguments {
+                result_values(argument, values);
+            }
+        }
+        _ => {}
+    }
+}
 
 /// For each `res` application in `pattern`, in preorder, whether it holds an application of one
 /// of [`folded_hook_definition`]'s hooked functions `hk<n>`.
@@ -15527,11 +15656,13 @@ fn krun_lists_keys_in_the_documented_order() {
     );
 }
 
-/// Both results of the search read the letter case of `Base2String(255, 16)`, a value the
-/// definition leaves open (docs/compatibility.md, "Marks in executions"): `krun` warns of the mark
-/// once per run, not once per result. (Moved: they read the listing order of `keys_list`, the
-/// mark `order`, which became the open point collection-member-order,
-/// kk:t451-collection-member-order, and marks nothing.)
+/// Both results of the search read the tie `Float2Int(2.5)` (class `float-rounding`), a value
+/// the definition leaves open (docs/compatibility.md, "Marks in executions"): `krun` warns of the
+/// mark once per run, not once per result. (Moved: they read the listing order of `keys_list`,
+/// the mark `order`, which became the open point collection-member-order,
+/// kk:t451-collection-member-order, and marks nothing; then the letter case of
+/// `Base2String(255, 16)`, which became the decided open point base2string-letter-case, a
+/// recorded reading and no mark.)
 #[test]
 fn krun_warns_of_a_mark_once_per_run() {
     let (root, definition) = fixture();
@@ -15540,10 +15671,11 @@ fn krun_warns_of_a_mark_once_per_run() {
         r#"
 module ONCE
   imports DOMAINS
-  syntax Pgm ::= s(Int) | a(String) | b(String)
+  imports FLOAT
+  syntax Pgm ::= s(Float) | a(Int) | b(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(N) => a(Base2String(N, 16))
-  rule s(N) => b(Base2String(N, 16))
+  rule s(F) => a(Float2Int(F))
+  rule s(F) => b(Float2Int(F))
 endmodule
 "#,
     )
@@ -15551,7 +15683,7 @@ endmodule
     let output = Command::new(env!("CARGO_BIN_EXE_krust"))
         .args(["krun", definition.to_str().unwrap()])
         .args(["--main-module", "ONCE", "--syntax-module", "ONCE"])
-        .args(["--sort", "Pgm", "--expression", "s(255)", "--io", "off"])
+        .args(["--sort", "Pgm", "--expression", "s(2.5)", "--io", "off"])
         .arg("--search-final")
         .stdin(Stdio::null())
         .output()
@@ -15566,17 +15698,19 @@ endmodule
     );
     let warnings = stderr
         .lines()
-        .filter(|line| line.starts_with("warning: ") && line.contains("STRING.base2string"))
+        .filter(|line| line.starts_with("warning: ") && line.contains("FLOAT.float2int"))
         .count();
     assert_eq!(warnings, 1, "{stderr}");
 }
 
 /// A mark on the run's list alone still warns, once: under strategy all, the candidate that read
-/// the letter case of `Base2String(255, 16)` is undefined on its two digits and vanishes beside
-/// its defined sibling, so no result carries the mark, but in another model the candidate may be
-/// defined and give another result. (Moved: the candidate read the listing order of `keys_list`,
-/// the mark `order`, which became the open point collection-member-order,
-/// kk:t451-collection-member-order, and marks nothing.)
+/// the tie `Float2Int(2.5)` is undefined under k-rust's rounding to the even 2 and vanishes
+/// beside its defined sibling, so no result carries the mark, but in the model that rounds up to
+/// 3 the candidate is defined and gives another result. (Moved: the candidate read the listing
+/// order of `keys_list`, the mark `order`, which became the open point collection-member-order,
+/// kk:t451-collection-member-order, and marks nothing; then the letter case of
+/// `Base2String(255, 16)`, which became the decided open point base2string-letter-case, a
+/// recorded reading and no mark.)
 #[test]
 fn krun_warns_of_a_mark_on_the_run_list_alone() {
     let (root, definition) = fixture();
@@ -15585,9 +15719,10 @@ fn krun_warns_of_a_mark_on_the_run_list_alone() {
         r#"
 module ALONE
   imports DOMAINS
-  syntax Pgm ::= s(Int) | x(Int) | y(Int)
+  imports FLOAT
+  syntax Pgm ::= s(Float) | x(Int) | y(Int)
   configuration <k> $PGM:Pgm </k>
-  rule s(N) => x(1 /Int (lengthString(Base2String(N, 16)) -Int 2))
+  rule s(F) => x(1 /Int (Float2Int(F) -Int 2))
   rule s(_) => y(1)
 endmodule
 "#,
@@ -15597,7 +15732,7 @@ endmodule
         let output = Command::new(env!("CARGO_BIN_EXE_krust"))
             .args(["krun", definition.to_str().unwrap()])
             .args(["--main-module", "ALONE", "--syntax-module", "ALONE"])
-            .args(["--sort", "Pgm", "--expression", "s(255)", "--io", "off"])
+            .args(["--sort", "Pgm", "--expression", "s(2.5)", "--io", "off"])
             .args(extra)
             .stdin(Stdio::null())
             .output()
@@ -15611,7 +15746,7 @@ endmodule
         );
         let warnings = stderr
             .lines()
-            .filter(|line| line.starts_with("warning: ") && line.contains("STRING.base2string"))
+            .filter(|line| line.starts_with("warning: ") && line.contains("FLOAT.float2int"))
             .collect::<Vec<_>>();
         assert_eq!(warnings.len(), 1, "{extra:?}: {stderr}");
         assert!(
@@ -15721,12 +15856,13 @@ module NANSIGN
 endmodule
 "#;
 
-/// domains.md gives the `NaN` literal no sign bit, so a model of the definition may give
-/// `signFloat` of a NaN either value: no claim about it is proven or disproved, in binary64, in a
-/// format the backend does not compute, or as a constant in a rule; that it is some Bool is
-/// proven, and the sign of `-0.0` is still proven. An execution answers `false`.
+/// domains.md gives the `NaN` literal no sign bit; the registry row float-nan-literal-identity
+/// decides it (`one-positive-nan`, a positive sign), so a default-mode proof takes that default
+/// at `signFloat` of a NaN and proves that it is `false`, in binary64, in a format the backend
+/// does not compute, and as a constant in a rule, and does not prove that it is `true`; that it
+/// is some Bool is proven, and the sign of `-0.0` is still proven. An execution answers `false`.
 #[test]
-fn kprove_proves_no_claim_that_depends_on_the_sign_of_a_nan() {
+fn kprove_proves_the_sign_of_a_nan_under_its_decided_reading() {
     let source = format!(
         "{NAN_SIGN}
 module NANSIGN-SPEC
@@ -15741,15 +15877,18 @@ endmodule
 "
     );
     let (verdicts, output) = order_claim_verdicts(&source, "NANSIGN", "NANSIGN-SPEC");
+    assert_ne!(
+        claim_verdict(&verdicts, "nan-true", &output),
+        "proven",
+        "nan-true: {output}"
+    );
     for claim in [
         "nan-false",
-        "nan-true",
         "wide-nan-false",
         "constant-nan-false",
+        "nan-some",
+        "negative-zero",
     ] {
-        assert_undecided(&verdicts, claim, &output);
-    }
-    for claim in ["nan-some", "negative-zero"] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",
@@ -15765,18 +15904,30 @@ endmodule
     }
 }
 
-/// A claim whose truth depends on a value the definition leaves open (Base2String's letter
-/// case, `minFloat` and `maxFloat` of `+0.0` and `-0.0`, the names `substOne` gives the binders
-/// it traverses, and since GAP K1 a `Float2Int` tie, an inexact `Int2Float` or root, a floor
-/// rounding to a zero and the empty Bytes of a failed ECDSA recovery) holds in some models of the
-/// definition and not in others, so
-/// it is neither proven nor disproved, whether its verdict came from the final state, from a rule
-/// condition (`cond-upper`) or from the apartness of `==K` against the other case (`eqk-false`). A
-/// withheld application is an unknown value of its sort, so `rt-valid`, which holds for every
-/// value the hook admits, is not proven either. Claims that need only that a value exists, and
-/// claims over determined neighbours, are proven; but a value outside a partial hook's described
-/// domain may also be `\bottom` (class `outside-domain`, `defined: false`), so even the claim that
-/// some value is reached is not proven there (`ecdsa-some`, `rtf-negative-some`).
+/// A claim whose truth depends on a value the definition leaves open (`minFloat` and `maxFloat`
+/// of `+0.0` and `-0.0`, the names `substOne` gives the binders it traverses, and since GAP K1 a
+/// `Float2Int` tie, an inexact `Int2Float` or root, a floor rounding to a zero and the empty Bytes
+/// of a failed ECDSA recovery) holds in some models of the definition and not in others, so it
+/// is neither proven nor disproved, whether its verdict came from the final state (`tie-cmp`),
+/// from a rule condition (`cond-up`) or from the apartness of `==K` against the other case
+/// (`eqk-false`). A withheld application is an unknown value of its sort, so `tie-bounded`, which
+/// holds for both values a tie between 2 and 3 may round to, is not proven either. Claims that
+/// need only that a value exists, and claims over determined neighbours, are proven; but a value
+/// outside a partial hook's described domain may also be `\bottom` (class `outside-domain`,
+/// `defined: false`), so even the claim that some value is reached is not proven there
+/// (`ecdsa-some`, `rtf-negative-some`).
+///
+/// A decided open point is no open value in a default-mode proof: `Base2String(255, 16)` takes
+/// base2string-letter-case's `lowercase` and `String2Bytes("\xe9")` bytes-string-char-map's
+/// `latin1`, each recorded in the readings, so `b2s-lower` and `s2b-latin1` are proven and
+/// `b2s-upper` is disproved.
+///
+/// Moved: `case-cmp`, `rt-valid`, `cond-upper` and `eqk-false` read Base2String's letter case,
+/// undecided while it was the class `letter-case`; under the decided point they are proven or
+/// disproved, so the final-state, condition, apartness and every-admitted-value cases read a
+/// `Float2Int` tie instead (`tie-cmp`, `tie-bounded`, `cond-up`, `eqk-false`). `b2s-lower` and
+/// `b2s-upper` were undecided (cause: the point base2string-letter-case, `lowercase` taken and
+/// recorded).
 ///
 /// GAP K1 re-pin: `s2b-latin1`, `f2i-tie` and `ecdsa-failure` were proven, on k-rust's then
 /// stated readings (byte per code point, ties to even, the empty Bytes). No text fixes them:
@@ -15784,10 +15935,10 @@ endmodule
 /// `krypto.md` describes `ECDSARecover` only on a 32-byte hash with a recoverable signature, so
 /// each claim fails in a model the definition admits, and none is a consequence of it.
 ///
-/// GAP A1 re-pin: `s2b-latin1` and `kec-lower` (undecided from K1) are proven: AM-1 of
-/// `docs/amendments.md` reads `String2Bytes` as one byte per code point and AM-2 a hex digest as
-/// lowercase, so in every model the definition with its amendments admits `String2Bytes("\xe9")`
-/// is `b"\xe9"` and `Keccak256(b"")` the lowercase hex of its digest.
+/// GAP A1 re-pin: `s2b-latin1` and `kec-lower` (undecided from K1) are proven: AM-2 reads a hex
+/// digest as lowercase, so in every model the definition with its amendments admits
+/// `Keccak256(b"")` is the lowercase hex of its digest. `s2b-latin1` was proven by AM-1, since
+/// retired: it is proven now by the recorded reading `latin1`.
 ///
 /// GAP A2 re-pin: `i2f-inexact`, `rtf-inexact` and `fl-half` are proven, and `i2f-zero` with
 /// them. `Int2Float` and an inexact root are correctly rounded under roundTiesToEven, `Int2Float`
@@ -15810,13 +15961,13 @@ module OPEN-SPEC
   imports OPEN
   claim [b2s-lower]: <k> b2s(255, 16) => r("ff") </k>
   claim [b2s-upper]: <k> b2s(255, 16) => r("FF") </k>
-  claim [case-cmp]: <k> ccase(255) => r(true) </k>
+  claim [tie-cmp]: <k> tcmp(2.5) => r(true) </k>
   claim [min-zeros]: <k> mn(0.0, -0.0) => r(-0.0) </k>
   claim [subst-y0]: <k> sub(lam(String2KVar("y"), app(String2KVar("x"), String2KVar("y"))), String2KVar("y"), String2KVar("x")) => r(lam(String2KVar("y0"), app(String2KVar("y"), String2KVar("y0")))) </k>
-  claim [rt-valid]: <k> rt(255, 16) => r(255) </k>
+  claim [tie-bounded]: <k> bnd(2.5) => r(true) </k>
   claim [max-zeros]: <k> mx(-0.0, 0.0) => r(0.0) </k>
-  claim [cond-upper]: <k> g(255) => r(2) </k>
-  claim [eqk-false]: <k> eqk(255) => r(false) </k>
+  claim [cond-up]: <k> g(2.5) => r(2) </k>
+  claim [eqk-false]: <k> eqk(2.5) => r(false) </k>
   claim [b2s-some]: <k> b2s(255, 16) => r(?_S:String) </k>
   claim [b2s-digits]: <k> b2s(9, 10) => r("9") </k>
   claim [mn-determined]: <k> mn(1.0, -0.0) => r(-0.0) </k>
@@ -15850,16 +16001,15 @@ endmodule
 "#,
         include_str!("fixtures/open-values.k")
     );
-    let (verdicts, output) = order_claim_verdicts(&source, "OPEN", "OPEN-SPEC");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&source, "OPEN", "OPEN-SPEC", &[]);
     for claim in [
-        "b2s-lower",
-        "b2s-upper",
-        "case-cmp",
+        "tie-cmp",
         "min-zeros",
         "subst-y0",
-        "rt-valid",
+        "tie-bounded",
         "max-zeros",
-        "cond-upper",
+        "cond-up",
         "eqk-false",
         "f2i-tie",
         "ecdsa-failure",
@@ -15894,11 +16044,26 @@ endmodule
         "kraw-digest",
         "s2b-latin1",
         "kec-lower",
+        "b2s-lower",
     ] {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
             "proven",
             "{claim}: {output}"
+        );
+    }
+    assert_eq!(
+        claim_verdict(&verdicts, "b2s-upper", &output),
+        "disproved",
+        "{output}"
+    );
+    for reading in [
+        "base2string-letter-case=lowercase",
+        "bytes-string-char-map=latin1",
+    ] {
+        assert!(
+            readings.iter().any(|taken| taken == reading),
+            "{reading}: {readings:?}"
         );
     }
 }
@@ -16226,8 +16391,9 @@ endmodule
         ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
         ("rfind-direction", "at-or-before"),
-        ("find-negative-index", "from-start"),
-        ("rfind-below-zero", "bound-at-or-before"),
+        // krust's two picks, which the report marks as such.
+        ("find-negative-index", "from-start (krust pick)"),
+        ("rfind-below-zero", "bound-at-or-before (krust pick)"),
     ] {
         assert!(
             readings.contains(&format!("{parameter}={reading}")),
@@ -16861,13 +17027,19 @@ endmodule
         ),
         "{output}"
     );
-    // Each proof takes the residue: run alone, each reports it, and warns of nothing.
+    // Each proof takes the residue: run alone, each reports it, and warns of nothing. Under the
+    // residue `h(X)` has no value at `X = 0p8`, so the step `a(X) => b(h(X))` applies with an
+    // undefined result there and takes rule-blocks-with-undefined-result's default
+    // `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading each proof reports too.
+    // For `one` that sub-case (`X ==MInt 1p8` and `X ==MInt 0p8`) is empty, but the solver reads
+    // no `MINT` operation, so it is not shown empty, and the reading is taken over it: the test
+    // over-approximates (docs/compatibility.md#undefined-steps-in-proofs).
     for claim in ["one", "any"] {
         let (_, output, readings) =
             claim_verdicts_and_readings(source, "CEIL", "CEIL-SPEC", &["--claim", claim]);
         assert_eq!(
             readings,
-            ["mint-literal-out-of-range=residue"],
+            ["mint-literal-out-of-range=residue", APPLIED_BLOCKS_READING],
             "{claim}: {output}"
         );
         assert!(!output.contains("took the reading"), "{claim}: {output}");
@@ -16906,15 +17078,16 @@ endmodule
 /// GAP A2: a nonzero Float literal rounding to a zero names the zero of its sign, so the zero
 /// `-1.0e-400` rounds to is negative and `tiny` is proven.
 ///
-/// float-literal-above-range re-pin: `1.0e400`, where IEEE 754 overflows, is the open point
-/// float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses of the
-/// value sentence part there (the format's nearest value, the largest finite one, against
-/// +Infinity), and a proof takes no reading of the point that separates such a literal from
-/// another Float, so every claim through it is open, neither proven nor disproved: the
-/// destination check at `r(1.0e400)` against `r(Infinity)` is undecided (`big-inf`, `eq-inf`,
-/// `id-lit`), and so is whether `g(1.0e400) = 1` applies at the largest finite value (`gidx`,
-/// `grhs`, `gctor`). The follow-up converting an above-range literal to krust's pick in a
-/// default-mode run moves these claims again.
+/// float-literal-above-range re-pin (krust's pick): `1.0e400`, where IEEE 754 overflows, is the
+/// open point float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses
+/// of the value sentence part there (the format's nearest value, the largest finite one, against
+/// +Infinity). A default-mode proof takes krust's pick `overflow-to-infinity` where it separates
+/// such a literal from another Float, and says so: `g(1.0e400) = 1` does not apply at the
+/// largest finite value, so `gidx`, `grhs` and `gctor` are proven under the pick, each naming
+/// it, and not saved (`tiny` is not saved either: its circularities are those proofs). The
+/// destination check at `r(1.0e400)` against `r(Infinity)`, which the pick reads as one
+/// infinity but the term layer does not identify, stays undecided (`big-inf`, `eq-inf`,
+/// `id-lit`).
 #[test]
 fn kprove_proves_claims_through_every_float_literal_on_its_one_element() {
     let source = format!(
@@ -16937,8 +17110,22 @@ endmodule
         "proven",
         "{output}"
     );
-    for claim in ["big-inf", "eq-inf", "id-lit", "gidx", "grhs", "gctor"] {
+    for claim in ["big-inf", "eq-inf", "id-lit"] {
         assert_undecided(&verdicts, claim, &output);
+    }
+    for claim in ["gidx", "grhs", "gctor"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
+        assert!(
+            output.contains(&format!(
+                "the proof of claim LIT-SPEC.{claim} took the reading overflow-to-infinity of \
+                 the open parameter float-literal-above-range"
+            )),
+            "{claim}: {output}"
+        );
     }
 }
 
@@ -25210,7 +25397,13 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     // sort too, whose concatenation is nilpotent (t35), so the collection has no value, the step
     // applies with an undefined result, and the run prints `\bottom`, reporting that it took the
     // reading, a decided one it does not warn of
-    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open).
+    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The duplicate is the K
+    // text's own: a `<task>` holds only its `<k>`, so two completed tasks are one cell term, and
+    // kk:t35-set-concat-overlap (settled) gives `S T` no value where `S` and `T` share an
+    // element. That the step applies there and gives no
+    // successor while the state it leaves is not final is rule-blocks-with-undefined-result's
+    // default `applied-blocks` (kk:t03-applied-rule-blocks); under `undefined-rhs-does-not-block`
+    // that state would be final and printed. The run records that decided reading too.
     let (success, stdout, stderr, readings) = set_cell_run(&[]);
     assert!(success, "Set-cell variant: {stderr}");
     assert_eq!(
@@ -25228,7 +25421,8 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         [
             CONSTRUCTOR_ONE_VALUE_READING,
             FUNCTIONAL_AXIOM_READING,
-            SET_CELL_READING
+            SET_CELL_READING,
+            APPLIED_BLOCKS_READING
         ],
         "{stderr}"
     );
@@ -25259,6 +25453,11 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
 /// The readings report's row of the default reading of hook-at-declared-sort, which a default run
 /// takes over an overlapping Set-cell collection.
 const SET_CELL_READING: &str = "hook-at-declared-sort=hook-carries";
+
+/// The readings report's row of rule-blocks-with-undefined-result's default reading, which a
+/// default run takes at a step whose rule applies with no value on its right-hand side
+/// (kk:t03-applied-rule-blocks): such a state has no successor and is not final.
+const APPLIED_BLOCKS_READING: &str = "rule-blocks-with-undefined-result=applied-blocks";
 
 /// The readings report's rows of the default readings a default run takes where it reads a term
 /// holding `dotk` or `kseq` as at most one element: no sentence of a kompiled text states their
@@ -25453,7 +25652,12 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
     // whose concatenation is nilpotent (t35), so the collection has no value; the step that
     // builds it applies with an undefined result (its `\ceil` is refuted), and the run ends with
     // no successor, reporting that it took the reading, a decided one it does not warn of
-    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The undefined step is
+    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The duplicate is the K
+    // text's own (a `<task>` holds only its `<k>`), and kk:t35-set-concat-overlap (settled)
+    // gives a concatenation of sets sharing an element no value. That the step applies there
+    // and the state it leaves is not final is rule-blocks-with-undefined-result's default
+    // `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading the run records too;
+    // under `undefined-rhs-does-not-block` that state would be final. The undefined step is
     // reported at the depth it would reach. Before that, the map's keys are domain values of a
     // sort with no hook, and a step that tells two of them apart answers the open point
     // hookless-token-literal (kk:t440-hookless-token-dv): the default run takes its default
@@ -25481,7 +25685,8 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
                 CONSTRUCTOR_ONE_VALUE_READING,
                 FUNCTIONAL_AXIOM_READING,
                 "hook-at-declared-sort=hook-carries",
-                "hookless-token-literal=distinct-elements"
+                "hookless-token-literal=distinct-elements",
+                APPLIED_BLOCKS_READING
             ],
             "{program}: {stderr}"
         );

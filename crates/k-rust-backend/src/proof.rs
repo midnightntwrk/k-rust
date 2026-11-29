@@ -65,7 +65,7 @@ use crate::{
         check_disjunctive_implication_of,
     },
     matching::{
-        MatchMode, MatchResult, match_terms_in_definition, solve_collection_pairs_in_definition,
+        MatchMode, MatchResult, match_terms_noting_overloads, solve_collection_pairs_in_definition,
     },
     rewrite::{
         HaltReason, IndeterminateReason, Pattern, RecoveredMatch, Refutation, RemainderBranch,
@@ -2385,6 +2385,7 @@ fn apply_claim(
     fresh_counter: &mut FreshCounter,
 ) -> Stoppable<ClaimApplication> {
     let mut instance = None;
+    let mut overloaded = None;
     let application = apply_claim_noting_instance(
         definition,
         claim,
@@ -2393,16 +2394,39 @@ fn apply_claim(
         solver,
         fresh_counter,
         &mut instance,
+        &mut overloaded,
     )?;
-    Ok(match (application, instance) {
-        (ClaimApplication::NotApplicable, Some(head)) => ClaimApplication::Indeterminate(
+    Ok(match (application, instance, overloaded) {
+        (ClaimApplication::NotApplicable, Some(head), _) => ClaimApplication::Indeterminate(
             ClaimIndeterminateReason::UnstatedFact(crate::matching::MissingFact::Injectivity(head)),
         ),
-        (application, _) => application,
+        // A match through two applications of one production of a ruled overload family binds
+        // what suffices; that the claim applies under no other bindings is the production's
+        // injectivity at uncovered arguments (kk:t407-overload-uncovered). The not-applicable
+        // verdict rests on it, so the row is asked (`open_point::separates_overload_family`):
+        // a default-mode proof in a family closed under meets reads it, records the reading and
+        // keeps the verdict; otherwise the verdict is withheld at the point, which a strict
+        // proof reports as `open(overload-uncovered-arguments)`. An applied claim rests on its
+        // bindings' sufficiency alone and asks nothing.
+        (ClaimApplication::NotApplicable, None, Some(meet_closed))
+            if !crate::open_point::separates_overload_family(meet_closed) =>
+        {
+            ClaimApplication::Indeterminate(ClaimIndeterminateReason::Simplification(
+                crate::simplify::SimplificationError::OpenPoint {
+                    point: crate::open_point::OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS,
+                    term: subject.term.clone(),
+                },
+            ))
+        }
+        (application, _, _) => application,
     })
 }
 
-/// [`apply_claim`], recording in `instance` the head of the instance its match took, if any.
+/// [`apply_claim`], recording in `instance` the head of the instance its match took, if any, and
+/// in `overloaded`, where its match decomposed through an overloaded production whose open
+/// variables the claim reads, whether every family so decomposed is closed under meets
+/// (`matching::OverloadedDecomposition::read_family`).
+#[allow(clippy::too_many_arguments)]
 fn apply_claim_noting_instance(
     definition: &BackendDefinition,
     claim: &ReachabilityClaim,
@@ -2411,20 +2435,29 @@ fn apply_claim_noting_instance(
     solver: &dyn SmtSolver,
     fresh_counter: &mut FreshCounter,
     instance: &mut Option<crate::term::Name>,
+    overloaded: &mut Option<bool>,
 ) -> Stoppable<ClaimApplication> {
+    use crate::matching::OverloadedDecomposition;
     let claim = freshen_claim(claim, subject, fresh_counter);
     let claim_variables = variables_of_claim(&claim);
+    let unread = claim_unread_variables(&claim);
     // The claim's initial match withholds a match by one instance at a non-free head: a pair the
     // matcher leaves open is recovered and unified below, which keeps it as a condition
     // equivalent to the pair, the exact answer. Taking an instance where no exact answer exists
     // is open work (krust-proof-initial-instance): the initial match takes an instance only once
     // the proof can hold the non-instance cases as a withheld remainder, which a
     // `ClaimApplication::Applied` remainder is not (it is a state to prove like any other).
-    let matched = match_terms_in_definition(
+    let mut decomposition = None;
+    let matched = match_terms_noting_overloads(
         MatchMode::Rewrite,
         definition,
         &claim.lhs.term,
         &subject.term,
+        &mut decomposition,
+    );
+    OverloadedDecomposition::merge_read(
+        overloaded,
+        OverloadedDecomposition::read_family(decomposition.as_ref(), &unread),
     );
     // A match the matcher could not decide leaves the claim's applicability open: some instance
     // of the claim may apply, so it is not read as not applicable.
@@ -2451,7 +2484,8 @@ fn apply_claim_noting_instance(
             substitution,
             remainder,
         } => {
-            let recovered = match recover_indeterminate_match(
+            let mut decomposition = None;
+            let recovered = recover_indeterminate_match(
                 definition,
                 &claim.lhs.term.attributes().variables,
                 substitution,
@@ -2462,7 +2496,13 @@ fn apply_claim_noting_instance(
                     ..SimplificationOptions::default()
                 },
                 solver,
-            )? {
+                &mut decomposition,
+            );
+            OverloadedDecomposition::merge_read(
+                overloaded,
+                OverloadedDecomposition::read_family(decomposition.as_ref(), &unread),
+            );
+            let recovered = match recovered? {
                 Ok(recovered) => recovered,
                 Err(error) => {
                     return Ok(ClaimApplication::Indeterminate(
@@ -2528,10 +2568,17 @@ fn apply_claim_noting_instance(
                                     // binding the subject's variables, or a symbolic
                                     // configuration at the initial match. That case is left
                                     // withholding (ticket krust-proof-initial-instance).
-                                    *instance =
-                                        collection.instance.as_ref().and_then(|taken| {
-                                            taken.read_head(&claim_unread_variables(&claim))
-                                        });
+                                    *instance = collection
+                                        .instance
+                                        .as_ref()
+                                        .and_then(|taken| taken.read_head(&unread));
+                                    OverloadedDecomposition::merge_read(
+                                        overloaded,
+                                        OverloadedDecomposition::read_family(
+                                            collection.overloaded.as_ref(),
+                                            &unread,
+                                        ),
+                                    );
                                     let mut matched = MatchSolution::from_parts(
                                         collection.matched.substitution().clone(),
                                         solution.into_parts().1,
@@ -7886,13 +7933,15 @@ mod tests {
         BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
     }
 
-    /// Answers every query as satisfiable or contingent, except its first satisfiability query
-    /// about a predicate that mentions `gtInt`, which stops: with `request`, it cancels that
-    /// token, the request's, and polls for a stop, as a solver polls before each attempt;
-    /// without, it returns a stop of its own that no later poll observes. Counts those queries.
+    /// Answers every query as satisfiable or contingent, except its satisfiability query number
+    /// `stop_at` (from 0) about a predicate that mentions `gtInt`, which stops: with `request`,
+    /// it cancels that token, the request's, and polls for a stop, as a solver polls before each
+    /// attempt; without, it returns a stop of its own that no later poll observes. Counts those
+    /// queries.
     struct StopsAtBottomCheck {
         request: Option<crate::stop::CancellationToken>,
         stops: bool,
+        stop_at: usize,
         bottom_checks: std::sync::atomic::AtomicUsize,
     }
 
@@ -7906,7 +7955,7 @@ mod tests {
                 && self
                     .bottom_checks
                     .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-                    == 0
+                    == self.stop_at
                 && self.stops
             {
                 match &self.request {
@@ -7937,22 +7986,26 @@ mod tests {
     /// "not bottom") leaves no `Trivial` leaf. The loop no longer re-reads the request's flag
     /// after the phase, so the check itself returns the stop: whether the request's token was
     /// cancelled before the check answered, or the check's query stopped for a cause no later
-    /// poll observes.
+    /// poll observes. So does a stop of the step's own emptiness test of the same instances,
+    /// which it asks before it reads rule-blocks-with-undefined-result there
+    /// (`step::blocking_entry`), the query before the bottom check.
     #[test]
     fn a_stop_before_the_undefined_step_bottom_check_leaves_no_trivial_leaf() {
         let definition = undefined_step_definition();
         let claim = claim_with_label(&definition, "undefined-step");
-        let solver = |request, stops| StopsAtBottomCheck {
+        let solver = |request, stops, stop_at| StopsAtBottomCheck {
             request,
             stops,
+            stop_at,
             bottom_checks: std::sync::atomic::AtomicUsize::new(0),
         };
 
-        // Control: the undefined instances are not shown empty, so they are a `Trivial` leaf;
-        // their bottom check is the proof's first satisfiability query about `gtInt`. The proof
-        // goes on to the `done` successor, as deep as that leaf (the horizon), whose constraint
-        // `gtInt(X, 0)` the loop and the destination check query twice more.
-        let unstopped = solver(None, false);
+        // Control: the undefined instances are not shown empty, so they are a `Trivial` leaf.
+        // The proof's first satisfiability query about `gtInt` is the step's emptiness test of
+        // those instances, and their bottom check the second. The proof goes on to the `done`
+        // successor, as deep as that leaf (the horizon), whose constraint `gtInt(X, 0)` the
+        // loop and the destination check query twice more.
+        let unstopped = solver(None, false, 0);
         let control = prove_claim(&definition, claim, ProofOptions::default(), &unstopped).unwrap();
         assert_eq!(control.stopped, None, "{control:#?}");
         assert!(
@@ -7966,12 +8019,17 @@ mod tests {
             unstopped
                 .bottom_checks
                 .load(std::sync::atomic::Ordering::SeqCst),
-            3
+            4
         );
 
-        for request in [Some(crate::stop::CancellationToken::new()), None] {
+        for (request, stop_at) in [
+            (Some(crate::stop::CancellationToken::new()), 1),
+            (None, 1),
+            (Some(crate::stop::CancellationToken::new()), 0),
+            (None, 0),
+        ] {
             let token = request.clone().unwrap_or_default();
-            let stopping = solver(request, true);
+            let stopping = solver(request, true, stop_at);
             let result = token
                 .scope(|| prove_claim(&definition, claim, ProofOptions::default(), &stopping))
                 .unwrap();

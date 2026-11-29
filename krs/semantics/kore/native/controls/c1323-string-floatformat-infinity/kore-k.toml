@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1323-string-floatformat-infinity.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts F and T declared with hook{}("FLOAT.Float") and hook{}("STRING.String"); ff at
+#   (F, T) : T declared with hook{}("STRING.floatFormat"), function and not total, as K's text declares
+#   Float2String(Float, format) (domains.md:1814); constructors go and c of two arguments, K-shaped; and
+#   the one rewrite axiom go => c(ff(Infinity, "%Re"), ff(-Infinity, "%RE")), each literal a \dv of its
+#   sort, the tokens with no suffix. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   This is the case c1007-string-floatformat-binary sets aside: the plan's instances of
+#   kk:t472-floatformat-mpfr-precision (4)(d), which rest on the value the token Infinity names.
+#   Which value the token names is kk:t144-float-comparisons's open point (its (6)):
+#   - ends: Infinity names the value above every other Float value and -Infinity the value below every
+#     other, each an infinite value of its format, here binary64, the format of a token with no suffix
+#     (domains.md:1484-1490). t472 (4)(d), settled for mpfr 4.2.2, the version read: MPFR writes a value
+#     that is not real as inf at e and INF at E, with a sign before it as the value's sign and the flags
+#     give, so with no flag the characters of Float2String(Infinity, "%Re") are inf and those of
+#     Float2String(-Infinity, "%RE") are -INF, the value below every other being the negative infinity
+#     (its sign bit set, as c830-kdfloat8-t144-infinity-sign argues from kk:t727-float-sign (1) and
+#     kk:t140-float-ieee-references (1), (7)). t472 (5)(a), settled for mpfr 4.2.2, N1570 and N3220: no
+#     width is written, so nothing is padded, and those characters are the whole strings. The rounding
+#     mode (t472 (4)(a); N by default) leaves an infinity as it is. t472's three open points reach neither
+#     string: (6), the precision of the mpfr_t, and (5)(d), the number of an exponent's digits, bear only
+#     on a real value's digits and exponent, which inf and -INF have none of; (5)(e) is of a negative
+#     zero. Float2String's value there is stated by reference to mpfr_printf (t472 (2)), and the manual
+#     gives each string, so each application has exactly one value, "inf" and "-INF". c is a constructor,
+#     go's rule has no requires and c-terms are no left side (kk:t06-final-configuration), so the end is
+#     {c("inf", "-INF")}.
+#   - rest: each token names some value of its format in each interpretation, finite ones among them,
+#     where %Re writes a significand and an exponent, never inf. So c("inf", "-INF") is go's final in
+#     some models and not in others, and no list of finals is the same in all of them.
+#   The readings give different ends, so the strict end is t144's open point,
+#   open("kk:t144-float-comparisons") (../SCHEMA.md 2.3, `open`). t472's open points do not bear: under
+#   ends no reading of them changes either string (above), and under rest no assignment of them fixes one
+#   list of finals, so no pair of assignments that differ only at a t472 point gives different sets of
+#   ends ("Where a point bears"). kk:t90-float-literal-forms (3) reads the token as the infinity of its
+#   sign, as c1007 notes, but the controls that read the token rest its value on t144, whose text column
+#   is rest.
+#   In default mode the registry's float-infinity-token-order is decided ends, and the end is
+#   {c("inf", "-INF")}, the [default_end] below.
+#   What this control tells. t144-floatformat-rest-taken (the token's value open per interpretation,
+#   at kore.k's rule t144-floatformat-infinity-ends) leaves the strings unstated, the ticket
+#   KK-WAVE0-S2-FLOAT-INFINITY rather than these finals (krust krun of the mutant's kcompile). A reader that drops the sign of -Infinity ends
+#   c("inf", "INF"); one that writes C's infinity form or pads to a width gives other strings; a no-value
+#   reading of floatFormat, which no sentence carries, gives go no successor under applied-blocks, {}.
+
+[inputs]
+DEF = { "$file" = "c1323-string-floatformat-infinity.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1323-STRING-FLOATFORMAT-INFINITY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"inf\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-INF\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

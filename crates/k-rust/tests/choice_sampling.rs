@@ -230,8 +230,6 @@ const CONSOLE: &[u8] = b"ABC";
 /// Programs whose run reads a value of the class.
 const POWER: &[Program] = &[
     program("float-destination", PROBES, "mixed(0.1f)"),
-    program("nan-sign", PROBES, "nan(0.0)"),
-    program("letter-case", PROBES, "b2s(255)"),
     program("signed-zero", PROBES, "mz(0.0)"),
     program("fresh-name", PROBES, "sub(lam(y, app(x, y)), 1, x)"),
     program("fresh-association", FRESH, "mk(3)"),
@@ -267,15 +265,26 @@ const CONTROLS: &[Program] = &[
     program("collection-member-order", PROBES, "keysOne(1)"),
     program("collection-member-order", PROBES, "choiceOne(1)"),
     program("float-destination", PROBES, "mixed(0.5)"),
-    program("nan-sign", PROBES, "sg(-0.0)"),
-    program("letter-case", PROBES, "b2s(9)"),
+    // Moved from the probes, where it was the mark `nan-sign`: `signFloat` of a NaN is the
+    // decided point nan-literal-identity, whose default `one-positive-nan` a default-mode run
+    // records, no class, which no seed changes.
+    program("float-nan-literal-identity", PROBES, "nan(0.0)"),
+    program("float-zero-literal-sign", PROBES, "sg(-0.0)"),
+    // Moved from the probes, where `b2s(255)` was `letter-case`: Base2String's letter case is
+    // the open point base2string-letter-case, whose `lowercase` a default run takes and records,
+    // and which no seed changes; `b2s(9)` holds no letter digit and reads nothing.
+    program("base2string-letter-case", PROBES, "b2s(255)"),
+    program("base2string-letter-case", PROBES, "b2s(9)"),
     program("signed-zero", PROBES, "mz(1.0)"),
     program("fresh-name", PROBES, "sub(app(x, x), 1, x)"),
     program("console", PROBES, "rd(3)"),
     program("console", PROBES, "rd(1)"),
     program("fresh-association", FRESH, "one(3)"),
-    program("AM-1", GAP, r#"s2b("\xe9")"#),
-    program("AM-1", GAP, r#"b2s(b"\xc3\xa9")"#),
+    // The byte conversions are the open point bytes-string-char-map
+    // (kk:t461-bytes-string-char-map), whose `latin1` a default run takes and records, and which
+    // no seed changes.
+    program("bytes-string-char-map", GAP, r#"s2b("\xe9")"#),
+    program("bytes-string-char-map", GAP, r#"b2s(b"\xc3\xa9")"#),
     program("AM-1", GAP, r#"enc("\xe9")"#),
     program("AM-2", GAP, r#"kec(b"")"#),
     program("AM-2", GAP, r#"kraw(b"")"#),

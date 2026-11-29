@@ -8,11 +8,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use k_rust::{
-    backend::{ReadingModeArg, SearchResponse},
+    backend::{PickOutput, ReadingModeArg, SearchResponse},
     builtin::embedded,
     direct_answer::{
         Budget, DirectAnswer, DirectFailure, RecordDocument, direct_answer, direct_record,
-        normal_end, search_answer, tickets,
+        direct_record_under, normal_end, search_answer, tickets,
     },
     kast::Sort,
     kompile::{
@@ -351,12 +351,12 @@ endmodule []
     }
 }
 
-/// A start holding a constructor with a `unit{}()` attribute keeps its undecided definedness as a
-/// reason even in a theory with no rewrite axiom: krust does not yet read the unit law, so its
-/// final would be the start spelled outside the theory's normal form (`c(e(), e())` for `e()`;
-/// a8 ruling 2026-11-28, ticket krust-constructor-attribute-sites). The controls c171 and c173.
+/// A start holding a constructor with a `unit{}()` attribute answers no finals even in a theory
+/// with no rewrite axiom: krust does not yet read the unit law, so its final would be the start
+/// spelled outside the theory's normal form (`c(e(), e())` for `e()`; a8 ruling 2026-11-28,
+/// ticket krust-constructor-attribute-sites). The controls c171 and c173.
 #[test]
-fn a_start_holding_a_unit_constructor_stays_undecided_without_rewrite_axioms() {
+fn a_start_holding_a_unit_constructor_answers_no_finals() {
     for control in [
         "native/controls/c171-nomodel-t396-unit-near-miss/kore-k.toml",
         "native/controls/c173-nomodel-unit-c-unvalued/kore-k.toml",
@@ -370,6 +370,50 @@ fn a_start_holding_a_unit_constructor_stays_undecided_without_rewrite_axioms() {
                 record.answer
             );
         }
+    }
+}
+
+/// A theory with a symbol declared, unhooked, with `unit{}(e())` states its unit law
+/// (kk:t100-ctor-unit [ruling.kore] (2)), which krust does not read, so it gives no finals in
+/// either mode: the controls' ends are a term the law equates with the start (c97: `x` for
+/// `plus(x, .E)`), a step the law enables (c98: `{.E}`), and no model of the theory (c106, c125,
+/// c170: the law beside an injectivity or apartness fact, kk:t100-ctor-unit (3)), where krust
+/// answered the start or conditioned finals. The contrasts answer finals: c100, the same
+/// sentences without the attribute, and c900, whose `unit{}(..)` is a hooked list's.
+#[test]
+fn a_theory_with_an_unread_unit_law_answers_no_finals() {
+    for control in [
+        "c97-kerr-t100-unit",
+        "c98-kerr-t100-unit-step",
+        "c106-kerr-t100-b-swapped",
+        "c125-kdefaults-t396-unit-one-way",
+        "c170-nomodel-t396-unit-ctor",
+    ] {
+        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            match direct_record(&text, &module, &start, BUDGET, mode)
+                .unwrap()
+                .answer
+            {
+                DirectAnswer::Unsupported { ticket, cause } => {
+                    assert_eq!(ticket, tickets::DECLARATION, "{control} {mode:?}: {cause}");
+                    assert!(cause.contains("unit"), "{control} {mode:?}: {cause}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
+    for control in ["c100-kerr-t100-no-unit", "c900-cases3-t34-list-order"] {
+        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        let record =
+            direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
+        assert!(
+            matches!(record.answer, DirectAnswer::Finals(_)),
+            "{control}: {:?}",
+            record.answer
+        );
     }
 }
 
@@ -827,11 +871,11 @@ fn a_marks_answer_names_its_row() {
     };
     assert!(
         listed(json!({
-            "hook": "STRING.base2string",
-            "class": "letter-case",
-            "row": "base2string-letter-case"
+            "hook": "FLOAT.neg",
+            "class": "nan-sign",
+            "row": "float-neg-nan"
         }))
-        .contains("(letter-case, row base2string-letter-case)")
+        .contains("(nan-sign, row float-neg-nan)")
     );
     let unrowed = listed(json!({"hook": "MYHOOKS.off", "class": "outside-domain"}));
     assert!(unrowed.contains("(outside-domain)"), "{unrowed}");
@@ -850,7 +894,11 @@ fn a_marks_answer_names_its_row() {
 
 /// A default run past chrChar's range takes the registry's reading of chr-ord-off-range and the
 /// record names it by its full id; the same text in strict mode stops there and the record
-/// names no reading.
+/// names no reading. Under `no-value` the rule `chr(N) => done(chrChar(N))` applies with no value
+/// on its right-hand side, so the run also takes rule-blocks-with-undefined-result's default
+/// `applied-blocks` (kk:t03-applied-rule-blocks): `chr(-1)` has no successor and is not final,
+/// so the run has no final state, where under `undefined-rhs-does-not-block` `chr(-1)` would be
+/// one. The record names both.
 #[test]
 fn a_default_run_records_its_readings_and_a_strict_run_none() {
     let (definition, start) = compile(HOOKS, "chr(-1)");
@@ -858,7 +906,7 @@ fn a_default_run_records_its_readings_and_a_strict_run_none() {
         direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
     assert_eq!(
         default.readings,
-        ["kk:t174-chr-off-range#no-value"],
+        [APPLIED_BLOCKS, "kk:t174-chr-off-range#no-value"],
         "{:?}",
         default.answer
     );
@@ -877,15 +925,94 @@ fn a_default_run_records_its_readings_and_a_strict_run_none() {
 }
 
 /// A record document must state `readings`: one without it does not read, and the same document
-/// with the member reads.
+/// with the member reads. `picks` is optional on reading, a record of none.
 #[test]
 fn a_record_without_readings_does_not_read() {
     let with = json!({"answer": "exhausted", "cause": "the depth bound", "readings": []});
     let document = RecordDocument::from_json(&with.to_string()).unwrap();
     assert!(document.readings.is_empty());
+    assert!(document.picks.is_empty());
     let without = json!({"answer": "exhausted", "cause": "the depth bound"});
     let error = RecordDocument::from_json(&without.to_string()).unwrap_err();
     assert!(error.to_string().contains("readings"), "{error}");
+    let picked = json!({"answer": "exhausted", "cause": "the depth bound", "readings": [],
+        "picks": [{"row": "chrchar-surrogate-number", "pick": "no-value"}]});
+    let document = RecordDocument::from_json(&picked.to_string()).unwrap();
+    assert_eq!(document.picks, [pick("chrchar-surrogate-number", "no-value")]);
+}
+
+const PICKS: &str = r#"
+module MAIN
+  imports DOMAINS
+  imports FLOAT
+  syntax Pgm ::= chr(Int) | tchr(Int) | "nan" | find(Int) | done(String) | doneI(Int)
+  syntax String ::= totalChr(Int) [function, total, hook(STRING.chr)]
+  syntax Float ::= f(Float) [function, total]
+  rule f(F) => F
+  configuration <k> $PGM:Pgm </k>
+  rule chr(N) => done(chrChar(N))
+  rule tchr(N) => done(totalChr(N))
+  rule nan => doneI(Float2Int(f(NaN)))
+  rule find(I) => doneI(findString("hello", "h", I))
+endmodule
+"#;
+
+/// The full id of rule-blocks-with-undefined-result's default `applied-blocks`, which a default
+/// run takes at a step whose rule applies with no value on its right-hand side.
+const APPLIED_BLOCKS: &str = "kk:t03-applied-rule-blocks#applied-blocks";
+
+fn pick(row: &str, pick: &str) -> PickOutput {
+    PickOutput {
+        row: row.to_owned(),
+        pick: pick.to_owned(),
+    }
+}
+
+/// A default run's record names, beside its readings, krust's own picks at rows whose choice
+/// gives `rest`, by row and pick: `no-value` at chrChar of a surrogate's number
+/// (chrchar-surrogate-number), `unspecified` at a `total` symbol hooked to chrChar there and at
+/// `Float2Int` of NaN (float-to-int-non-finite, the hook declared `total`), and `from-start` at
+/// a find from a negative index (find-negative-index). A run reading only decided rows
+/// (chr-ord-off-range's `no-value` at chrChar(-1), the same name as a pick elsewhere, and the
+/// `applied-blocks` of rule-blocks-with-undefined-result its step then takes, kk:t03) and a
+/// strict run record none, and the document writes `picks` as `[]`.
+#[test]
+fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
+    for (program, row, name) in [
+        ("chr(55296)", "chrchar-surrogate-number", "no-value"),
+        ("tchr(55296)", "chrchar-surrogate-number", "unspecified"),
+        ("nan", "float-to-int-non-finite", "unspecified"),
+        ("find(-1)", "find-negative-index", "from-start"),
+    ] {
+        let (definition, start) = compile(PICKS, program);
+        let record =
+            direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
+        assert_eq!(record.picks, [pick(row, name)], "{program}: {record:?}");
+        let id = k_rust_backend::open_point::Parameter::named(row)
+            .unwrap()
+            .reading_id(name);
+        assert!(record.readings.contains(&id), "{program}: {record:?}");
+        let document = serde_json::to_value(record.document().unwrap()).unwrap();
+        assert_eq!(
+            document["picks"],
+            json!([{"row": row, "pick": name}]),
+            "{program}"
+        );
+        let strict =
+            direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Strict).unwrap();
+        assert!(strict.picks.is_empty(), "{program}: {strict:?}");
+    }
+    let (definition, start) = compile(PICKS, "chr(-1)");
+    let decided =
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
+    assert_eq!(
+        decided.readings,
+        [APPLIED_BLOCKS, "kk:t174-chr-off-range#no-value"],
+        "{decided:?}"
+    );
+    assert!(decided.picks.is_empty(), "{decided:?}");
+    let document = serde_json::to_value(decided.document().unwrap()).unwrap();
+    assert_eq!(document["picks"], json!([]));
 }
 
 /// Every ticket is a whole name of the tickets' alphabet (`^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$`,
@@ -1069,5 +1196,56 @@ fn a_symbolic_run_answers_its_end_in_normal_form() {
             assert_eq!(end_form::end_shape_violation(&sort_s(), &finals), None);
         }
         other => panic!("{other:?}"),
+    }
+}
+
+/// Named readings (`direct_record_under`): the run takes them and its record lists them whole,
+/// in either mode, beside the answer it gives under them; a reading krust's code has no path for
+/// is a could-not-apply naming the parameter, taking none; a malformed list gives no answer.
+#[test]
+fn a_run_under_named_readings_lists_them_or_could_not_apply_them() {
+    let applied = "kk:t03-applied-rule-blocks#applied-blocks";
+    let signed = "kk:t538-bytes-mint-signedness#signed";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        let record =
+            direct_record_under(PLAIN_START, "M", "Lbla{}()", BUDGET, mode, &[signed, applied])
+                .unwrap();
+        match &record.answer {
+            DirectAnswer::Finals(finals) => assert_eq!(printed(finals), [compact("Lbla{}()")]),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(record.readings, [applied, signed], "{mode:?}");
+        assert!(record.picks.is_empty(), "{mode:?}");
+        let document = record.document().unwrap();
+        assert_eq!(document.parameter, None);
+
+        let other = "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block";
+        let record =
+            direct_record_under(PLAIN_START, "M", "Lbla{}()", BUDGET, mode, &[other]).unwrap();
+        match &record.answer {
+            DirectAnswer::CouldNotApply { parameter, cause } => {
+                assert_eq!(parameter, "rule-blocks-with-undefined-result");
+                assert!(cause.contains(other), "{cause}");
+            }
+            answer => panic!("{answer:?}"),
+        }
+        assert!(record.readings.is_empty());
+        let document = serde_json::to_value(record.document().unwrap()).unwrap();
+        assert_eq!(document["answer"], json!("could-not-apply"));
+        assert_eq!(
+            document["parameter"],
+            json!("rule-blocks-with-undefined-result")
+        );
+
+        for malformed in [
+            &["kk:t03-applied-rule-blocks#no-such-reading"][..],
+            &["t03#applied-blocks"],
+            &[applied, applied],
+        ] {
+            let failure =
+                direct_record_under(PLAIN_START, "M", "Lbla{}()", BUDGET, mode, malformed)
+                    .unwrap_err();
+            assert!(failure.0.contains("malformed"), "{failure}");
+        }
     }
 }

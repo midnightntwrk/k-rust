@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c1020-listoff-t356-make (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1020-LISTOFF-T356-MAKE"
+argument = '''
+Case plan group list-off-range-make (n1/CASEPLAN.toml): LIST.make at a negative length,
+kk:t356-list-off-range's point makeList(-1, 0).
+The text: c581's sorts and List symbols (S, KItem, N hooked INT.Int, L hooked LIST.List with concat
+cat, element el at KItem and unit nil), q and k constructors, K-shaped (one value each, injective, no
+confusion, no junk), and mk hooked LIST.make at (N, KItem) : L, function{}() and not total, as K's
+text declares makeList (domains.md:988), so it passes kk:t405-hook-attribute [ruling.kore] (2)'s
+test. No name is read.
+The start is q(mk(-1, k(0)), nil, nil, k(0), 0).
+The point. makeList(n, v) creates a list of n elements each holding v (domains.md:984-985); no list
+has -1 elements, so the sentence describes no list, and makeList is declared function, not total:
+K's text says nothing there (t356 (1), (3)). The point is open between the candidates no-value (the
+application has no value) and rest (its value is the interpretation's, a list or none);
+from-back-update states nothing of makeList, as rest (t356 (6)).
+The strict end. Under rest the start denotes q at whatever list the interpretation gives, or
+nothing, so no one end follows from the text: the end is open on kk:t356-list-off-range.
+The end under the registry's decided default no-value (parameter list-off-range, kcore/open-points.toml).
+mk(-1, k(0)) has no value, so q at an argument with no value has none (kk:t10-fn-innermost (2)): the
+start denotes nothing, and the end is done of the empty set (kk:t07-undefined-initial-term). The
+off-range application sits in the start, so no rule and no kk:t03-applied-rule-blocks default is
+leaned on. Kept apart from updateList's and fillList's controls (c1021, c1022): each ends {} under the
+default, so one program could not tell which of the three a mutant gave a value. It kills a mutant
+that gives makeList a value at a negative length.
+'''
+
+[[end]]
+open = "kk:t356-list-off-range"
+
+[default_end]
+finals = []
+defaults = { list-off-range = "no-value" }

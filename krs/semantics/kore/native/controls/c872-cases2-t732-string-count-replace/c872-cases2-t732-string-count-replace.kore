@@ -1,0 +1,30 @@
+[]
+module C872-CASES2-T732-STRING-COUNT-REPLACE
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; no name says anything
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortT{}, SortT{}, SortT{}, SortT{}, SortT{}, SortT{}, SortT{}, SortN{}, SortT{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // cnt, rall and rfst are STRING.countAllOccurrences, STRING.replaceAll and STRING.replaceFirst by their hooks
+  hooked-symbol Lblcnt{}(SortT{}, SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.countAllOccurrences"), functional{}()]
+  hooked-symbol Lblrall{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceAll"), functional{}()]
+  hooked-symbol Lblrfst{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceFirst"), functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortT{}, K5:SortT{}, K6:SortT{}, K7:SortT{}, K8:SortT{}, K9:SortT{}, K10:SortT{}, K11:SortN{}, K12:SortT{}, K13:SortT{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortT{}, X5:SortT{}, X6:SortT{}, X7:SortT{}, X8:SortT{}, X9:SortT{}, X10:SortT{}, X11:SortN{}, X12:SortT{}, X13:SortT{}))) []
+  // go steps to c of the fourteen points of kk:t732-string-count-replace-ordinary, in the entry's
+  // order: cnt("abcabc", "bc"), cnt("aaa", "a"), cnt("abc", "x"), cnt("ab", "abc");
+  // rall("abcabc", "bc", "XY"), rall("aaa", "a", ""), rall("abc", "x", "y");
+  // rfst("abcabc", "bc", "XY"), rfst("aaa", "aa", "b"), rfst("abc", "x", "y"); rfst("ab", "", "x");
+  // cnt("", "a"), rall("", "a", "b"), rfst("", "a", "b")
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblcnt{}(\dv{SortT{}}("abcabc"), \dv{SortT{}}("bc")), Lblcnt{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("a")), Lblcnt{}(\dv{SortT{}}("abc"), \dv{SortT{}}("x")), Lblcnt{}(\dv{SortT{}}("ab"), \dv{SortT{}}("abc")), Lblrall{}(\dv{SortT{}}("abcabc"), \dv{SortT{}}("bc"), \dv{SortT{}}("XY")), Lblrall{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("a"), \dv{SortT{}}("")), Lblrall{}(\dv{SortT{}}("abc"), \dv{SortT{}}("x"), \dv{SortT{}}("y")), Lblrfst{}(\dv{SortT{}}("abcabc"), \dv{SortT{}}("bc"), \dv{SortT{}}("XY")), Lblrfst{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("aa"), \dv{SortT{}}("b")), Lblrfst{}(\dv{SortT{}}("abc"), \dv{SortT{}}("x"), \dv{SortT{}}("y")), Lblrfst{}(\dv{SortT{}}("ab"), \dv{SortT{}}(""), \dv{SortT{}}("x")), Lblcnt{}(\dv{SortT{}}(""), \dv{SortT{}}("a")), Lblrall{}(\dv{SortT{}}(""), \dv{SortT{}}("a"), \dv{SortT{}}("b")), Lblrfst{}(\dv{SortT{}}(""), \dv{SortT{}}("a"), \dv{SortT{}}("b")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortT{}, Y5:SortT{}, Y6:SortT{}, Y7:SortT{}, Y8:SortT{}, Y9:SortT{}, Y10:SortT{}, Y11:SortN{}, Y12:SortT{}, Y13:SortT{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortT{}, X5:SortT{}, X6:SortT{}, X7:SortT{}, X8:SortT{}, X9:SortT{}, X10:SortT{}, X11:SortN{}, X12:SortT{}, X13:SortT{}), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortT{}, Y5:SortT{}, Y6:SortT{}, Y7:SortT{}, Y8:SortT{}, Y9:SortT{}, Y10:SortT{}, Y11:SortN{}, Y12:SortT{}, Y13:SortT{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortN{}}(X2:SortN{}, Y2:SortN{}), \and{SortN{}}(X3:SortN{}, Y3:SortN{}), \and{SortT{}}(X4:SortT{}, Y4:SortT{}), \and{SortT{}}(X5:SortT{}, Y5:SortT{}), \and{SortT{}}(X6:SortT{}, Y6:SortT{}), \and{SortT{}}(X7:SortT{}, Y7:SortT{}), \and{SortT{}}(X8:SortT{}, Y8:SortT{}), \and{SortT{}}(X9:SortT{}, Y9:SortT{}), \and{SortT{}}(X10:SortT{}, Y10:SortT{}), \and{SortN{}}(X11:SortN{}, Y11:SortN{}), \and{SortT{}}(X12:SortT{}, Y12:SortT{}), \and{SortT{}}(X13:SortT{}, Y13:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblcnt{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblrall{}(K0:SortT{}, K1:SortT{}, K2:SortT{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblrfst{}(K0:SortT{}, K1:SortT{}, K2:SortT{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, \exists{SortS{}}(X1:SortN{}, \exists{SortS{}}(X2:SortN{}, \exists{SortS{}}(X3:SortN{}, \exists{SortS{}}(X4:SortT{}, \exists{SortS{}}(X5:SortT{}, \exists{SortS{}}(X6:SortT{}, \exists{SortS{}}(X7:SortT{}, \exists{SortS{}}(X8:SortT{}, \exists{SortS{}}(X9:SortT{}, \exists{SortS{}}(X10:SortT{}, \exists{SortS{}}(X11:SortN{}, \exists{SortS{}}(X12:SortT{}, \exists{SortS{}}(X13:SortT{}, Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortT{}, X5:SortT{}, X6:SortT{}, X7:SortT{}, X8:SortT{}, X9:SortT{}, X10:SortT{}, X11:SortN{}, X12:SortT{}, X13:SortT{}))))))))))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

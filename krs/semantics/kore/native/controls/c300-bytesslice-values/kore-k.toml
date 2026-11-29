@@ -3,26 +3,33 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 #   G; constants LE, BE at E and Sg, Us at G, declared with symbol'Kywd'{}("littleEndianBytes"),
 #   ("bigEndianBytes"), ("signedBytes"), ("unsignedBytes"), the attributes K's text gives LE, BE, Signed
-#   and Unsigned (domains.md:2044, 2054); symbols declared with the hooks BYTES.int2bytes, bytes2int,
+#   and Unsigned (domains.md:2043-2044, 2053-2054). Each constant's KORE id is the one kompile writes for
+#   the production its attribute names, LbllittleEndianBytes, LblbigEndianBytes, LblsignedBytes and
+#   LblunsignedBytes, so the id and the attribute name one constant and a reader of either reads the
+#   same text (written LE, BE, Sg and Us below); symbols declared with the hooks BYTES.int2bytes, bytes2int,
 #   length, concat, reverse, substr, get, update, replaceAt and memset at the sorts K's text states them
 #   at; the one-value axioms of go, of every mid- and c-term and of the four constants; go, mid and c
 #   pairwise apart; and two rewrite axioms: go => mid(i2b(2, -2, BE)) and mid(X) => c(len(X),
 #   b2i(X, BE, Us), b2i(X, LE, Sg), get(X, 1), b2i(rev(X), BE, Us), b2i(sub(cat(X, i2b(1, 7, LE)), 1, 3),
 #   BE, Us), b2i(upd(X, 0, 1), BE, Us), b2i(rat(i2b(4, 0, BE), 1, X), BE, Us), b2i(mset(i2b(3, 7, LE), 1,
 #   0, -1), BE, Us)). The run starts at go. No sort or symbol name is read; the four constants are read
-#   by their symbol attribute (HOOK-PLAN.md 6.2 (c), BYTESSLICE's interim reading).
+#   by their symbol attribute (HOOK-PLAN.md 6.2 (c), BYTESSLICE's interim reading), and the ids agree
+#   with it, so the end does not rest on which of the two marks names the constant. (The sorts keep the
+#   names E and G, not the SortEndianness and SortSignedness kompile writes; the end reads no sort name.)
 #   The values. A Bytes value is a finite sequence of bytes, 0 to 255 (kk:t405-hook-attribute [ruling] D).
 #   - i2b(2, -2, BE) = [0xff, 0xfe]: the 2 low-order bytes of -2 in two's complement, 0xfffe, most
 #     significant first (kk:t180-int2bytes-length (2)). So go steps to mid of that value, and mid(X)
 #     steps with X that value.
-#   - len(X) = 2 (domains.md:2205). get(X, 1) = 0xfe = 254, 1 a valid index (kk:t177-bytes-valid-index).
+#   - len(X) = 2 (domains.md:2205; kk:t720-bytes-empty-length-concat-reverse). get(X, 1) = 0xfe = 254, 1 a valid index (kk:t177-bytes-valid-index).
 #   - b2i(X, BE, Us) = 0xfffe = 65534; b2i(X, LE, Sg): the least significant byte first, 0xfeff, whose
 #     top bit is 1, so in two's complement 0xfeff - 0x10000 = -257 (domains.md:2059-2063).
 #   - rev(X) = [0xfe, 0xff], read BE unsigned 0xfeff = 65279 (2196).
-#   - cat(X, i2b(1, 7, LE)) = [0xff, 0xfe, 0x07]; sub of it at [1..3) = [0xfe, 0x07] = 65031 (2126,
+#   - cat(X, i2b(1, 7, LE)) = [0xff, 0xfe, 0x07]; sub of it at [1..3) = [0xfe, 0x07] = 65031 (kk:t520-bytes-substr; 2126,
 #     2136-2139: 0 <= 1 <= 3 <= 3).
 #   - upd(X, 0, 1) = [0x01, 0xfe] = 510 (2101-2105: 0 a valid index, 1 in 0..255).
 #   - rat(i2b(4, 0, BE), 1, X) = [0x00, 0xff, 0xfe, 0x00] = 16776704: 1 + 2 = 3 a valid index of a

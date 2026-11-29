@@ -270,7 +270,7 @@ use crate::execution::{AdaptedExecution, AdaptedLeaf, HaltClass, RunFacts};
 /// names it (kink-campaign `identity`), and every store keys on that identity: the campaign
 /// manifest's `kink` member, kink-flow's result key and its tier-1 context (packet CACHE-ID). Bump
 /// it whenever this module changes what it excludes. Its history is in git.
-pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion/v11";
+pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion/v12";
 
 /// The hooks for which k-rust 8f8ad57c5 says it may compute a value the definition leaves open,
 /// the hooks for which its classifier `chosen_value` (`k-rust-backend/src/builtin.rs`;
@@ -285,7 +285,11 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// Those of 8f8ad57c5 are the match arms (`MAP.keys_list`, `MAP.values`, `SET.set2list`,
 /// `MAP.choice`, `SET.choice`, `STRING.base2string`, `SUBSTITUTION.substOne`, `IO.read`), the six
 /// Float operations `float::mixed_destination` reads (`BinaryOperation::of`), `FLOAT.sign`
-/// (`float::nan_sign`) and `FLOAT.min`/`FLOAT.max` (`float::signed_zeros`, already among the six).
+/// (`float::nan_sign`, until rel22) and `FLOAT.min`/`FLOAT.max` (`float::signed_zeros`, already
+/// among the six). k-rust rel22 removed `FLOAT.sign`: `signFloat` of a NaN is the decided registry
+/// point `nan-literal-identity` (row float-nan-literal-identity, `one-positive-nan`), which a
+/// default-mode run takes and records on the leaf, so no value of it is a class, and it is on
+/// none of kink's lists (a run is judged by its own readings).
 /// Pinned against the k-rust source, and the source text of those functions by digest, by the
 /// kink-native test `implementation_chosen_hooks_are_k_rusts`.
 ///
@@ -325,6 +329,7 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "SET.set2list",
     "MAP.choice",
     "SET.choice",
+    "RANGEMAP.choice",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
@@ -334,7 +339,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "FLOAT.div",
     "FLOAT.min",
     "FLOAT.max",
-    "FLOAT.sign",
 ];
 
 /// The hooks whose value k-rust's prelude text (`k-rust/builtin/domains.md` at 501f18b9) leaves
@@ -351,8 +355,7 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 ///
 /// - `Float2String`'s string is "determined by the backend"; with a format it is what
 ///   `mpfr_printf` gives.
-/// - `RangeMap`'s `choice` is "arbitrarily chosen", and its `keys_list` and `values` state no
-///   order, as `Map`'s, which k-rust names.
+/// - `RangeMap`'s `keys_list` and `values` state no order, as `Map`'s, which k-rust names.
 /// - `randInt`/`srandInt` are pseudorandom on concrete backends and uninterpreted on symbolic
 ///   ones; the deprecated String hooks and the `K-REFLECTION` hooks that read the process or
 ///   the environment are "largely unsupported"; and every I/O hook returns what "the underlying
@@ -372,6 +375,14 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// and above 255, where the map names no byte sequence, k-rust gives `String2Bytes` no value and
 /// lists the application on the run's `unsupportedHooks`. So no value of the pair is one k-rust
 /// picks, and a run is judged by its own lists (see the module documentation).
+///
+/// `RangeMap`'s `choice`, which domains.md calls "arbitrarily chosen" (676-679), was off the list
+/// from the RANGEMAP sweep (definition-exclusion v12) until k-rust rel25, while k-rust took no value
+/// at two or more keys. Since rel25 KCore's row `rangemap-choice-which-key` decides `rest` there
+/// (a departure: no rule of the text picks the key), and a default-mode run takes krust's own
+/// pick, the least bound key, recording `least-first` by name, and classes the value `item`
+/// (k-rust `chosen_value`, as `MAP.choice` and `SET.choice`); so it is on
+/// [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`], judged by the run, never by the census.
 ///
 /// Not added, because domains.md fixes the value: `encodeBytes`/`decodeBytes` (a named
 /// encoding), the logging hooks (`IO.log`, `IO.logString`, `IO.traceTerm`, which return `.K`),
@@ -415,11 +426,6 @@ pub const DOMAINS_OPEN_HOOKS: &[(&str, &str, &str)] = &[
         "INT.srand",
         "1347-1349",
         "on concrete backends, compute a pseudorandom integer",
-    ),
-    (
-        "RANGEMAP.choice",
-        "676-679",
-        "You can get an arbitrarily chosen key of a `RangeMap`",
     ),
     (
         "RANGEMAP.keys_list",
@@ -787,6 +793,7 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "SET.set2list",
     "MAP.choice",
     "SET.choice",
+    "RANGEMAP.choice",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
@@ -796,7 +803,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "FLOAT.div",
     "FLOAT.min",
     "FLOAT.max",
-    "FLOAT.sign",
     "STRING.float2string",
     "STRING.floatFormat",
     "STRING.category",
@@ -804,7 +810,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "STRING.uuid",
     "INT.rand",
     "INT.srand",
-    "RANGEMAP.choice",
     "RANGEMAP.keys_list",
     "RANGEMAP.values",
     "KREFLECTION.configuration",
@@ -889,7 +894,6 @@ pub const RUN_LIST_HOOKS: &[&str] = &[
     "STRING.uuid",
     "INT.rand",
     "INT.srand",
-    "RANGEMAP.choice",
     "RANGEMAP.keys_list",
     "RANGEMAP.values",
     "KREFLECTION.configuration",

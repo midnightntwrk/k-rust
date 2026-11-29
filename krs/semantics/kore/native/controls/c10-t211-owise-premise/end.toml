@@ -4,6 +4,10 @@
 # from this file.
 module = "C10-T211-OWISE-PREMISE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; the model whose elements are the
+constants' satisfies it, and it states nothing of f at a, so e' stating nothing there stands.
 The text: at the one sort SortS{}, f a function symbol; e, f(X0) = b where X0 is a, with
 priority{}("250"); e', f(X0) = c with owise{}(), whose premise is the shape kompile writes for
 an owise equation (kk:t12-eq-priority-owise [ruling.kore], its kore.txt:103-152): the negation of
@@ -15,7 +19,7 @@ e' has no sibling of a smaller number, so its A_200 is \bottom and it enters as 
 is e''s premise under \exists. The number orders the equations, and the written premise is kept
 (kk:t426-eq-owise-beside-numbered-sibling (6): owise adds the number 200 "and nothing else").
 At a. e''s written premise holds nowhere at a: \exists Y. X0 in Y and Y in a holds with Y the
-element of a, so its negation fails. So e' states nothing at a, A_250 is empty there, and e
+element of a, so its negation fails (kk:t745-propositional-connectives-quantifiers, kk:t746-definedness-equality-membership, kk:t750-element-variable). So e' states nothing at a, A_250 is empty there, and e
 enters unchanged: f(a) = b. As kk:t211-eq-owise-prio250 [ruling.kore] rules of this shape beside
 a sibling above 200, the theory gives the sibling's value; K's order, owise first, is unreachable
 from that premise, which is t211's recorded frontend difference and no text with no model

@@ -848,7 +848,8 @@ impl ReadingArgs {
 struct ReportReadingsArgs {
     /// Write the readings of KCore's open parameters the command took, decided or not, to FILE:
     /// a JSON array of `{"parameter": P, "reading": R, "entry": "kk:<dir>"}`, one per distinct
-    /// reading, sorted, `[]` when none. It is written on failure too. When FILE is an existing
+    /// reading, sorted, `[]` when none; a row of krust's own pick at a row whose choice gives
+    /// `rest` also carries `"pick": true`. It is written on failure too. When FILE is an existing
     /// directory, the command writes a file of its own in it, `<command>-<process id>.json`.
     /// Without the flag, the environment variable `KRUST_REPORT_READINGS` names the file; the
     /// flag takes precedence.
@@ -3632,9 +3633,6 @@ fn kore_rpc(options: KoreRpcArgs) -> Result<(), Box<dyn Error>> {
         k_rust_backend::open_point::ReadingMode::Default => {
             k_rust::backend::ReadingModeArg::Default
         }
-        k_rust_backend::open_point::ReadingMode::Explore(_) => {
-            unreachable!("the command line names no Explore mode")
-        }
     };
     rpc::serve(backend, (options.host.as_str(), options.port), reading_mode)
 }
@@ -3658,7 +3656,7 @@ fn kore_simplify(options: KoreSimplifyArgs) -> Result<(), Box<dyn Error>> {
         // an undecided parameter): no simplified form is the answer, so nothing is written.
         k_rust_backend::open_point::RequestAnswer::Open(point) => Err(format!(
             "the simplification stopped at a step depending on {parameter}, taking no reading of it (open-point halt open({parameter}))",
-            parameter = point.parameter
+            parameter = point.parameter_name()
         )
         .into()),
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
@@ -4623,9 +4621,9 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         if result.status == ProofStatus::Proven {
             // A proof that rests only on decided readings proves the claim under the semantics'
             // answers at those points (the saved-proof digest keys the registry), and is saved
-            // listing them; one that rests on a reading no registry choice admits (an Explore
-            // assignment, a load reading that only withholds) is no such proof, and its claim is
-            // not saved (a8 ruling 2026-11-28).
+            // listing them; one that rests on a reading no registry choice admits (a load
+            // reading that only withholds) is no such proof, and its claim is not saved (a8
+            // ruling 2026-11-28).
             if result
                 .readings
                 .iter()

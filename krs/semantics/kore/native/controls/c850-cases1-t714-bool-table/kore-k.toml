@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c850-cases1-t714-bool-table.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the one
+#   values of athen, oelse, impl, bxor and neq at Bool values, which the table gives; every argument
+#   here has a value, so they bear on no short circuit and name no other value.
+#   The text: a sort B declared with hook{}("BOOL.Bool"); symbols athen, oelse, impl, bxor and neq
+#   declared with hook{}("BOOL.andThen"), hook{}("BOOL.orElse"), hook{}("BOOL.implies"),
+#   hook{}("BOOL.xor") and hook{}("BOOL.ne"), each at (B, B) : B; constants go and c of twenty arguments
+#   at B; the one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, .., X19)));
+#   and the rewrite axiom go => c(..), whose twenty arguments are each of the five operations, in that
+#   order, at (true, true), (true, false), (false, true) and (false, false), each argument a \dv{B}. No
+#   name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The signatures. K's text states the five hooks at (Bool, Bool) : Bool (domains.md:1122-1129), and
+#   every sort of the five symbols is declared with BOOL.Bool's sort hook, so each passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test, and the theory holds the hook's value, one element,
+#   at every pair of values (t405 [ruling.kore] (2)).
+#   The literals. "true" and "false" are the literals of Bool, their values true and false (t405
+#   [ruling] (D); reason (13); domains.md:1084).
+#   The values, by kk:t714-bool-andthen-orelse-implies-xor-ne, settled, its points: andThenBool true,
+#   false, false, false (its reason (5)); orElseBool true, true, true, false (5); impliesBool true, false,
+#   true, true (4); xorBool false, true, true, false, its value at (true, false) the prose's (3), whether
+#   or not the simplification B xorBool false => B (domains.md:1152) is read as a sentence, which t714 (3)
+#   leaves undecided and which changes nothing; and =/=Bool false, true, true, false (3). Every argument
+#   of every application has a value, so no short circuit bears (t714 (7)).
+#   The step. go steps to c(true, false, false, false, true, true, true, false, true, false, true, true,
+#   false, true, true, false, false, true, true, false), one element by c's one-value axiom, and to no
+#   other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart
+#   axiom, so it is final (kk:t06-final-configuration).
+#   The end: that finals pattern. No unsettled entry bears: the end is the same in every model, and no
+#   ticket is answered, the five hooks having a value at every pair of Bool values.
+
+[inputs]
+DEF = { "$file" = "c850-cases1-t714-bool-table.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C850-CASES1-T714-BOOL-TABLE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))))))))))))))))))" } }]

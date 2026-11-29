@@ -1,0 +1,48 @@
+# The end the native kore.k must give the control c840-selfcyc-self-application-final (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C840-SELFCYC-SELF-APPLICATION-FINAL"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the one added axiom is SortS{}'s no-junk (a and b); f is not total and gains
+no one-value axiom, so whether f(a) has a value, and which, no sentence decides.
+Lane SELFCYC, beside c24-self-equation: c24's self-equation with no rewrite axiom, so the residual
+stands in the final configuration and no left side meets it.
+The text: at the one sort SortS{}, f a function symbol with function{}() alone (no functional{}(),
+no total{}(), and no one-value axiom for f); e, f(X0) = f(X0) where X0 is a, with no mark (50); e',
+f(X0) = b for every X0, with owise{}() (200). Each constant denotes one element, and a and b do not
+share one. No rewrite axiom is written. The start is f(a).
+At f(a). e's argument pattern matches a and its premise holds, so e applies at a
+(kk:t11-eq-applies) and restricts e', whose A_200 holds e's premise at a
+(kk:t12-eq-priority-owise [ruling.kore]): e' states nothing at a. e states f(a) = f(a), and an
+equality of a pattern with itself is the whole carrier at every valuation, so it holds in every
+model and bounds f(a) neither from above nor from below (kk:t13-fn-no-equation, widened
+2026-11-25, reason (6)). By [ruling.kore], "Where else the point stands", {f(a)} is a set C of
+that ruling (a single self-application), and since no other written axiom applies f at a and no
+one-value fact covers it, f(a) is t13's point: by function{}() it denotes at most one element, and
+whether one, and which, no written sentence decides.
+The decided default. KCore's registry decides t13's point (parameter
+function-application-without-equation, default rest; KDEFAULTS, k-rust-a8's ruling (A) of
+2026-11-27), so no fork is made. Rest computes nothing at f(a) (k-rust-a8, KDROWS3): the
+application stays as written, a residual that denotes, per interpretation, none or one element. No
+rule applies to any state, so the start is final wherever it denotes a state
+(kk:t06-final-configuration); where f(a) denotes none, the start denotes no state and there is no
+final configuration (kk:t07-undefined-initial-term). So the pattern Lblf{}(Lbla{}()) denotes
+exactly the finals in every model, and its definedness condition is absorbed at depth 0
+(../SCHEMA.md 2.3's conditioned normal form, absorption; "The definedness of a residual
+application the state holds is not written"). No left side is matched against f(a), so nothing
+inspects which element it is, and the end is finals [Lblf{}(Lbla{}())], unconditioned, as
+c136-kd4-t13-uninspected's is its residual f(c).
+The alternatives part from it, which is what the control pins: read as a cycle with no reading,
+the self-application is evaluated again while it is on the stack and the run answers
+unsupported("KK-EQ-CYCLE") (mutation eq-self-application-is-cycle, against t13 (6): the equation
+applies, fixes no value, and the point is t13's); were the owise equation read as unrestricted
+beside a self-equation, f(a) = b would be the value, and the end {b}. c24-self-equation holds the
+same equations but steps d to f(a), where d's left side meets the residual and kore.k answers the
+interim KK-EQ-SILENT; here no left side does.
+'''
+
+[[end]]
+finals = ["Lblf{}(Lbla{}())"]

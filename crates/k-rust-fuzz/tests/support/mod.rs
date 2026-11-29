@@ -570,7 +570,7 @@ fixture!(
 pub const CHOSEN_PROGRAMS: &[Program] = &[
     program!("chosen/keys.pgm"),
     program!("chosen/set.pgm"),
-    program!("chosen/hex.pgm"),
+    program!("chosen/tie.pgm"),
 ];
 fixture!(CHOSEN, "chosen/chosen.k", "CHOSEN", CHOSEN_PROGRAMS);
 fixture!(

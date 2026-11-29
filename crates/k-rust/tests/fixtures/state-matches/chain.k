@@ -5,9 +5,11 @@
 //   to the `b` branch's state there, so a run without a chain merges it.
 // - `mark(N)`: `me` to `e(N)` or `mf` to `f(N)`, both then ending with `<out> N </out>` at depth
 //   2; the step from `e(N)`, met first, reads an implementation-chosen value
-//   (`lengthString(Base2String(255, 16))`, whose letter case is open, 2 in either case), the
-//   step from `f(N)` reads nothing. (Moved: it read `size(keys_list(...))` of a two-key map,
-//   whose order is now the open point collection-member-order, which marks nothing.)
+//   (`minInt(Float2Int(2.5), 2)`: the tie `Float2Int(2.5)` is 2 or 3, class float-rounding,
+//   and the minimum is 2 in either case), the step from `f(N)` reads nothing. (Moved: it read
+//   `size(keys_list(...))` of a two-key map, whose order is now the open point
+//   collection-member-order, which marks nothing; then `lengthString(Base2String(255, 16))`,
+//   whose letter case is now the decided reading base2string-letter-case, recorded and no mark.)
 // - `loop(N)`: counts N down to 0, one state per value, then ends.
 
 module CHAIN-SYNTAX
@@ -21,7 +23,7 @@ endmodule
 module CHAIN
   imports CHAIN-SYNTAX
   imports INT
-  imports STRING
+  imports FLOAT
   imports BOOL
 
   syntax KItem ::= b(Int) [symbol(b)] | c(Int) [symbol(c)] | t(Int) [symbol(t)]
@@ -40,7 +42,7 @@ module CHAIN
   rule [me]: <k> mark(N) => e(N) ... </k>
   rule [mf]: <k> mark(N) => f(N) ... </k>
   rule [ed]: <k> e(N) => .K ... </k>
-             <out> _ => N +Int lengthString(Base2String(255, 16)) -Int 2 </out>
+             <out> _ => N +Int minInt(Float2Int(2.5), 2) -Int 2 </out>
   rule [fd]: <k> f(N) => .K ... </k> <out> _ => N </out>
 
   rule [down]: <k> loop(N) => loop(N -Int 1) ... </k> requires N >Int 0

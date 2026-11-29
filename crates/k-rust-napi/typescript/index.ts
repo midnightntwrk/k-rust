@@ -5,6 +5,7 @@ import {
   compileBackendNative,
   compileDefinitionNative,
   controlExpectedEndNative,
+  controlExpectedEndsNative,
   createBackendNative,
   decodeKoreLabelNative,
   endShapeViolationNative,
@@ -37,6 +38,15 @@ import {
   renumberGeneratedVariablesNative,
   replaceKoreAttributesNative,
   runFuzzCampaignNative,
+  wrapRewriteSidesNative,
+  addHasDomainValuesNative,
+  addKPreludeNative,
+  markFreeConstructorsNative,
+  kompileShapeNative,
+  statedFactAxiomsNative,
+  normalizeLlvmEndNative,
+  normalizeLlvmEndKoreSpellingNative,
+  koreKFloatTextNative,
   type NativeBackend,
   type NativeDiagnostic,
   type NativeCompileDefinitionOptions,
@@ -551,6 +561,18 @@ export interface ParameterReading {
   reading: string
 }
 
+/**
+ * A value krust picks for itself at a registry row whose choice gives `rest` (`unspecified`
+ * included): `row` the row's registry name, `pick` the pick's name. A result's `readings` list
+ * a pick as any other reading; its `picks` tell it from a decided reading of the same name at
+ * another row (`no-value` at chrchar-surrogate-number, a pick, and at int-pow-negative, a
+ * decided reading).
+ */
+export interface KrustPick {
+  row: string
+  pick: string
+}
+
 export interface ExecuteOptions {
   state: Kore
   moduleName?: string
@@ -882,6 +904,8 @@ export interface ExecutionLeaf {
    * 'default'), sorted, each once: the leaf is those readings' answer. Absent when none.
    */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
   /** Present on branch and cut-point halts. */
   candidates?: ExecutionCandidate[]
   /** The branch's remaining path candidate, when one remains. */
@@ -1168,8 +1192,6 @@ export type ChosenClass =
   | 'order'
   | 'item'
   | 'float-destination'
-  | 'nan-sign'
-  | 'letter-case'
   | 'signed-zero'
   | 'fresh-name'
   | 'effect-order'
@@ -1528,6 +1550,14 @@ export interface SearchOptions {
   maxSimplificationIterations?: number
   /** How the search reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
+  /**
+   * Named readings the search runs under, each a reading id `kk:<entry>#<reading>` or
+   * `kk:<entry>/<point>#<reading>`: at a point they name the search takes their reading, in
+   * either mode, and every state's `readings` lists them; elsewhere it reads as `readingMode`
+   * says. A malformed list, or a reading krust has no path for (or one the definition's load
+   * contradicts), is refused before the search runs. Only `search` and `searchPaths` read it.
+   */
+  readings?: string[]
   schemaVersion?: number
 }
 
@@ -1735,6 +1765,8 @@ export interface SearchResult {
   shortCircuitReadings?: ShortCircuitReading[]
   /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 export interface PathSearchResult {
@@ -1761,6 +1793,8 @@ export interface PathSearchResult {
   shortCircuitReadings?: ShortCircuitReading[]
   /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 export interface SearchMatch {
@@ -1797,6 +1831,8 @@ export interface PatternSearchResult {
   shortCircuitReadings?: ShortCircuitReading[]
   /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 export interface PathSearchMatch {
@@ -1833,6 +1869,8 @@ export interface PathPatternSearchResult {
   shortCircuitReadings?: ShortCircuitReading[]
   /** Every reading of an open parameter the search took, the work that decided whether further results may exist included; absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 export interface PatternOptions {
@@ -1954,6 +1992,8 @@ export interface ProofResult {
   leaves: ProofLeaf[]
   /** The readings of open parameters the proof's steps took; the status holds under them. Absent when none. */
   readings?: ParameterReading[]
+  /** The distinct values among `readings` krust picks for itself at a row whose choice gives `rest`; absent when none. */
+  picks?: KrustPick[]
 }
 
 /**
@@ -3163,6 +3203,32 @@ export class KoreDefinition {
   }
 
   /**
+   * `normalizeEnd(sort, finals)` after each Float `\dv` is written in kore.k's spelling of its
+   * value (`koreKFloatText`, `1500.0p53x11`), as `normalizeLlvmEndKoreSpelling` writes the LLVM
+   * leg's finals, so both legs' finals are read alike. Only a `\dv` at a sort this definition
+   * declares with `hook{}("FLOAT.Float")` changes; every other `\dv` is kept as written, and so is
+   * a NaN or an infinity (one NaN text would erase a computed NaN's sign, the open point
+   * float-nan-sign-after-negation, decided rest). The respelling comes first, so finals told apart
+   * only by two spellings of one Float value are merged by the normal form. `floats` lists each
+   * value respelled, `{sort, written, canonical}` with `canonical` kore.k's spelling, once per sort
+   * and text, as `LlvmEnd.floats` does. Throws, naming why, where a final is no pattern or `sort`
+   * no sort, a `\dv` is at a sort the definition does not declare or at a sort variable, or a Float
+   * `\dv` is above range or unreadable (naming the literal).
+   */
+  normalizeEndKoreSpelling(
+    sort: KoreSort,
+    finals: Kore[],
+  ): { finals: Kore[]; floats: LlvmEnd['floats'] } {
+    const end = JSON.parse(
+      this.native.normalizeEndKoreSpelling(
+        JSON.stringify(sort),
+        finals.map((pattern) => JSON.stringify(pattern)),
+      ),
+    ) as { finals: string[]; floats: LlvmEnd['floats'] }
+    return { finals: end.finals.map((json) => JSON.parse(json) as Kore), floats: end.floats }
+  }
+
+  /**
    * Whether the written end `finals` at the end's sort `sort` is in normal form up to the names of
    * its variables (a8, 2026-11-28): `normalizeEnd(sort, finals)` is the written finals each with
    * its variables renamed on its own (the canonical form's alpha-normalisation, no law), the
@@ -3463,12 +3529,26 @@ export interface ControlEnd {
  * are that set, compared as sets, read by the reader of `entryExpectedEnds`. Throws, naming the
  * control, where the file is missing; where `end` is a plain `[end]` table or no block; where no
  * block or two are strict, or two blocks name one set; where a key other than `module`,
- * `argument`, `end` and `module_absent` stands; where an end or readings are malformed; where
- * `readings` names an id twice; and where no block names the set
- * (`… has no [[end]] block under the readings [...]`).
+ * `argument`, `end`, `default_end` and `module_absent` stands; where an end, readings or a
+ * `[default_end]` are malformed; where `readings` names an id twice; and where no block names the
+ * set (`… has no [[end]] block under the readings [...]`). The strict run is the strict block,
+ * the text's end, whether or not the control states a `[default_end]`.
  */
 export function controlExpectedEnd(controlDir: string, readings: readonly string[] = []): ControlEnd {
   return JSON.parse(controlExpectedEndNative(controlDir, [...readings])) as ControlEnd
+}
+
+/**
+ * The ends of the native control directory `controlDir` in the shape of an entry's
+ * (`entryExpectedEnds`): the strict `[[end]]` block's end, `assignment` `null`, then, where its
+ * `end.toml` states a top-level `[default_end]` (`krs/semantics/kore/native/README.md`, "A
+ * control's default-mode end"), the end of its strict document in default mode, `assignment` the
+ * registry readings its `defaults` names. Throws where `controlExpectedEnd` throws, and where
+ * `[default_end]` has no `defaults`, stands beside `module_absent` or beside the strict block's
+ * own `defaults`.
+ */
+export function controlExpectedEnds(controlDir: string): ExpectedEnd[] {
+  return JSON.parse(controlExpectedEndsNative(controlDir)) as ExpectedEnd[]
 }
 
 /**
@@ -3811,6 +3891,411 @@ export function replaceKoreAttributes(definitionText: string, edits: KoreAttribu
     definitionText,
     edits.map(({ attributes, ...target }) => ({ ...target, attributes: JSON.stringify(attributes) })),
   )
+}
+
+/**
+ * A KORE definition's text after a form rewrite (`wrapRewriteSides`, `addHasDomainValues`), and
+ * each place the rewrite reached, in module and sentence order. Every byte of the input outside
+ * the change is kept; where nothing changed, `text` is the input.
+ */
+export interface KoreFormRewrite<Applied> {
+  text: string
+  applied: Applied[]
+}
+
+/**
+ * What `wrapRewriteSides` did to one side of a rewrite. `requires-moved-first` and
+ * `requires-first` are given to a left side only: one holding a requires clause, whose clause was
+ * written first, or was first already.
+ */
+export type KoreRewriteSideOutcome = 'wrapped' | 'already-wrapped' | 'requires-moved-first' | 'requires-first'
+
+/** One rewrite of an axiom that `wrapRewriteSides` reached. */
+export interface KoreRewriteWrap {
+  module: string
+  /** The axiom's index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** The rewrite's index among the axiom's rewrites, in written order: 0 for an axiom that is one rewrite. */
+  rewrite: number
+  /** The rewrite's sort, as KORE writes it (`SortGeneratedTopCell{}`). */
+  sort: string
+  left: KoreRewriteSideOutcome
+  right: KoreRewriteSideOutcome
+}
+
+/** One sort declaration `addHasDomainValues` gave the attribute. */
+export interface KoreDomainValuesAdded {
+  module: string
+  /** The declaration's index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** The sort's name. */
+  sort: string
+}
+
+/**
+ * The KORE definition `definitionText` with each side `φ` of each rewrite axiom written
+ * `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort. `\top{S}()` denotes all of `S`, so the new side
+ * denotes what `φ` does in every model, and the axiom states what it stated. The rewrites of an
+ * axiom are its pattern, the right operand of an `\implies` and each operand of an `\and` on that
+ * spine. A left side holding a requires clause, `\and{S}(L, Q)` with `Q` an
+ * `\equals{T,S}(c, \dv{T}("true"))`, is not wrapped: it is written `\and{S}(Q, L)`, the two
+ * operands' own bytes exchanged (`requires-moved-first`). `\and` denotes intersection, which is
+ * commutative, so the side denotes what it did. A left side already `\and{S}(Q, L)` is left as is
+ * (`requires-first`). Any other conjunction in a left side is wrapped as a whole. A side already
+ * `\and{S}(\top{S}(), φ)` (two operands, `\top` at the rewrite's sort first) is left as is and
+ * reported `already-wrapped`, so a second run changes nothing. Claims and axioms with no rewrite
+ * are untouched. Only the inserted or exchanged bytes differ from the input.
+ * Throws where the text does not parse, and where an axiom holds a `\rewrites` off its spine
+ * (which patterns are rule sides is then not determined), naming the module and sentence.
+ */
+export function wrapRewriteSides(definitionText: string): KoreFormRewrite<KoreRewriteWrap> {
+  return JSON.parse(wrapRewriteSidesNative(definitionText)) as KoreFormRewrite<KoreRewriteWrap>
+}
+
+/**
+ * The KORE definition `definitionText` with `hasDomainValues{}()` added at the end of the
+ * attribute list of each sort declaration that carries a `hook` attribute and no `hasDomainValues`
+ * one. A hooked sort's domain values are keyed on its hook (kk:t405-hook-attribute D), so the
+ * attribute adds no sentence there. A sort with no `hook` attribute, whatever its keyword, is never
+ * touched: there kk:t440-hookless-token-dv leaves open what the attribute states. Only the inserted
+ * bytes are new. Throws where the text does not parse.
+ */
+export function addHasDomainValues(definitionText: string): KoreFormRewrite<KoreDomainValuesAdded> {
+  return JSON.parse(addHasDomainValuesNative(definitionText)) as KoreFormRewrite<KoreDomainValuesAdded>
+}
+
+/**
+ * One sentence `addKPrelude` wrote, or (kind `reused`) one of the case equal to a sentence it
+ * would have written, which it did not write.
+ */
+export interface KoreSentenceAdded {
+  module: string
+  /** Its index among the module's sentences in the text written, from 0, every kind counted. */
+  sentence: number
+  kind: 'sort' | 'symbol' | 'axiom' | 'reused'
+  /** The name it declares; `null` for the axiom. */
+  name: string | null
+}
+
+/**
+ * The one-module KORE definition `definitionText` with the declarations of `SortK`, `SortKItem`
+ * and `inj` (with `sortInjection{}()`) and `inj`'s axiom written at the start of its module, each
+ * exactly as the KORE prelude krust emits has it, in that prelude's order. A sentence the case
+ * already holds (equal as a KORE sentence, attributes in the same order) is not written again and
+ * is reported `reused`; a case's declaration of `inj`, `kseq`, `dotk`, `SortK` or `SortKItem` is
+ * accepted only as its one declaration of that name, equal to the prelude's. So each declaration
+ * written declares a name the case does not, each name is declared once, and the axiom carries
+ * `simplification{}()` (a claim, no sentence of the theory, kk:t217-simp-ens): every model of the
+ * case extends to one of the text. The case's sentences move later by the number written: take
+ * sentence positions from the text written. Only the inserted bytes are new; when nothing is
+ * written the text is unchanged. Throws where the text does not parse, has other than one module,
+ * or declares one of those names otherwise (naming each with its sentences).
+ */
+export function addKPrelude(definitionText: string): KoreFormRewrite<KoreSentenceAdded> {
+  return JSON.parse(addKPreludeNative(definitionText)) as KoreFormRewrite<KoreSentenceAdded>
+}
+
+/** The name of the hypothesis `markFreeConstructors` takes. */
+export const FREE_CONSTRUCTOR_HYPOTHESIS = 'every-non-function-symbol-is-a-free-constructor'
+
+/** One symbol declaration `markFreeConstructors` marked a free constructor. */
+export interface KoreConstructorMarked {
+  module: string
+  /** The declaration's index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** The symbol's name. */
+  symbol: string
+  /**
+   * The attributes added, in the order written: those of `constructor`, `functional` and
+   * `injective` the declaration lacked, `constructor` always first.
+   */
+  marks: Array<'constructor' | 'functional' | 'injective'>
+  /** The hypothesis the marks take. */
+  hypothesis: typeof FREE_CONSTRUCTOR_HYPOTHESIS
+}
+
+/**
+ * One symbol declaration marked neither function nor constructor that `markFreeConstructors`
+ * left so, because a mark of its own shows its applications are evaluated.
+ */
+export interface KoreSymbolLeft {
+  module: string
+  /** The declaration's index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** The symbol's name. */
+  symbol: string
+  /**
+   * What shows it: `hooked-symbol` (the keyword), or the attribute's name (`hook`, `sortInjection`,
+   * `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`, `alias`, `alias-rec`).
+   */
+  mark: string
+}
+
+/**
+ * What `markFreeConstructors` wrote. Unlike `KoreFormRewrite`, the text need not mean what the
+ * input means: `hypothesis` is `FREE_CONSTRUCTOR_HYPOTHESIS` exactly when `applied` is not empty,
+ * and then an answer on `text` holds under that hypothesis; `null` means `text` is the input.
+ */
+export interface KoreHypothesisRewrite {
+  text: string
+  hypothesis: typeof FREE_CONSTRUCTOR_HYPOTHESIS | null
+  applied: KoreConstructorMarked[]
+  /** Declarations still marked neither way; a backend running only marked symbols may refuse there. */
+  left: KoreSymbolLeft[]
+}
+
+/**
+ * The KORE definition `definitionText` with `constructor{}()`, `functional{}()` and
+ * `injective{}()`, those of them it lacks and in that order, added at the end of the attribute
+ * list of each symbol declaration that carries neither `function{}()` nor `constructor{}()` and
+ * whose own marks show no evaluation. This does NOT keep the text's meaning: it takes the named
+ * hypothesis "every non-function symbol is a free constructor" (`FREE_CONSTRUCTOR_HYPOTHESIS`),
+ * and the result names it. The three marks state that one hypothesis: a free constructor's
+ * application denotes exactly one element (`functional`), and distinct argument tuples give
+ * distinct elements (`injective`). A declaration with the `hooked-symbol` keyword, or an attribute
+ * `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`, `macro-rec`,
+ * `alias` or `alias-rec`, is left and listed in `left`; one whose attributes are all `total`,
+ * `functional`, `injective` or marks of how it is written is marked. A second run marks nothing
+ * and returns `hypothesis: null`. Only the inserted bytes are new. Throws, naming the sentence,
+ * where the text does not parse, where an unmarked declaration carries an attribute the
+ * classification does not know, and where a symbol to be marked heads an operand of an `\equals`
+ * on an axiom's spine (the text equates its applications, so the hypothesis would contradict it);
+ * an equation whose other operand is headed by a `function` symbol, or one left, is about that
+ * symbol's value and refuses nothing.
+ */
+export function markFreeConstructors(definitionText: string): KoreHypothesisRewrite {
+  return JSON.parse(markFreeConstructorsNative(definitionText)) as KoreHypothesisRewrite
+}
+
+/** One mark or axiom `kompileShape` added. */
+export interface KoreShapeAdded {
+  module: string
+  /**
+   * The index, among the module's sentences in the text written, of the sentence it is in (a mark
+   * or attribute, at a sentence of the input, which keeps its index) or is (a new axiom, after the
+   * module's last sentence).
+   */
+  sentence: number
+  /**
+   * The constructor or total function it is about, `inj` for the injection composition axiom;
+   * `null` for a no-junk axiom, which is about a sort.
+   */
+  symbol: string | null
+  /** The other constructor of a no-confusion axiom; otherwise `null`. */
+  other: string | null
+  /**
+   * The constructor's sort, or the no-junk axiom's, as KORE writes it; `S3`, its result sort, for
+   * the injection composition axiom.
+   */
+  sort: string
+  /**
+   * `injection-composition-axiom`: kompile's `inj{S2, S3}(inj{S1, S2}(T)) = inj{S1, S3}(T)`
+   * `[simplification{}()]`, written where the text declares the sort injection;
+   * `simplification-attribute`: that attribute added to the text's own composition axiom.
+   * `assoc-axiom`, `idem-axiom`, `unit-axiom`: the law a function's `assoc{}()`, `idem{}()` or
+   * `unit{}(u())` mark states (`f(f(K1, K2), K3) = f(K1, f(K2, K3))`, `f(K, K) = K`,
+   * `f(K, u()) = K` and `f(u(), K) = K`); `assoc-attribute`, `idem-attribute`, `unit-attribute`:
+   * that attribute added to the text's own law axiom.
+   */
+  added:
+    | 'constructor-mark'
+    | 'functional-mark'
+    | 'injective-mark'
+    | 'functional-axiom'
+    | 'injectivity-axiom'
+    | 'no-confusion-axiom'
+    | 'no-junk-axiom'
+    | 'functional-attribute'
+    | 'constructor-attribute'
+    | 'injection-composition-axiom'
+    | 'simplification-attribute'
+    | 'assoc-axiom'
+    | 'idem-axiom'
+    | 'unit-axiom'
+    | 'assoc-attribute'
+    | 'idem-attribute'
+    | 'unit-attribute'
+}
+
+/** A sort with constructors or subsorts that `kompileShape` gave no no-junk axiom, and why. */
+export interface KoreNoJunkSkipped {
+  module: string
+  sort: string
+  /**
+   * `domain-values`: a `hooked-sort`, or one carrying `hook`, `hasDomainValues` or `token`;
+   * `dv-in-text`: the text writes a domain value of it; `not-declared`: the module does not
+   * declare it. Its elements need not all be constructor applications.
+   */
+  reason: 'domain-values' | 'dv-in-text' | 'not-declared'
+}
+
+/**
+ * Two axioms of the control `kompileShape` wrote that deny each other wherever the sorts they
+ * quantify over are inhabited. `overload-vs-no-confusion`: the text's overload equation
+ * `f(K0, inj(K1), …) = g(K0, K1, …)` of an anywhere symbol `f`, where its overload `g` is a
+ * constructor of `f`'s sort, so the control also holds their no-confusion axiom, which denies the
+ * equation as soon as each of `g`'s argument sorts has an element. Inhabitation is not tested, so
+ * the report over-approximates.
+ */
+export interface KoreShapeContradiction {
+  module: string
+  /** The overload equation's index among the module's sentences, the same in input and output. */
+  sentence: number
+  /** `f`, the anywhere symbol. */
+  symbol: string
+  /** `g`, its overload, a constructor of `f`'s sort. */
+  other: string
+  /** `f`'s sort as KORE writes it. */
+  sort: string
+  kind: 'overload-vs-no-confusion'
+}
+
+/** What `kompileShape` wrote: a new control, and every mark and axiom it states beyond the input. */
+export interface KoreShapeConversion {
+  text: string
+  applied: KoreShapeAdded[]
+  skipped: KoreNoJunkSkipped[]
+  /**
+   * The control's contradicting axiom pairs, reported on every run, a run on `kompileShape`'s own
+   * output included (where `applied` is empty): a consumer must not take the control as consistent
+   * before they are ruled on.
+   */
+  contradictions: KoreShapeContradiction[]
+}
+
+/**
+ * The one-module KORE definition `definitionText` converted into the control kompile writes for
+ * the same declarations, as far as their constructors and total functions go. This is a
+ * conversion, not a rewrite keeping the input's meaning: the text written is a new control that
+ * itself states each constructor's marks (`constructor{}()`, `functional{}()`, `injective{}()`)
+ * and kompile's functional, injectivity, no-confusion and no-junk axioms for it, and for each
+ * function marked `total{}()` (hooked or not) the `functional{}()` mark and kompile's functional
+ * axiom, in declaration order with the constructors' (a function not marked total is left as it
+ * is), so no hypothesis is taken;
+ * `applied` lists every mark and axiom added. A constructor is a symbol marked `constructor`, or
+ * marked neither function nor constructor and carrying only attributes a free constructor is
+ * consistent with. Every input byte is kept; new axioms follow the module's last sentence, and an
+ * axiom the text already states (same parameters and pattern) is given kompile's attribute rather
+ * than written again, so a second run adds nothing. A sort that may hold other elements gets no
+ * no-junk axiom and is listed in `skipped`. The sort injection `symbol inj{From, To}(From) : To
+ * [sortInjection{}()]` is shaped as kompile shapes it: the subsort relation is the one the text's
+ * subsort axioms (`[subsort{A, B}()]`, kompile's form) state, the injection composition axiom is
+ * written, and a sort's no-junk axiom also takes `\exists{S}(Val:A, inj{A, S}(Val:A))` for each
+ * sort `A` below it in the relation's transitive closure (a sort with subsorts and no constructor
+ * gets one too). Throws, naming the sentence, where the text has other than one module, declares
+ * a symbol of another class (`hooked-symbol`, `hook`, `anywhere`, `assoc`, `comm`, `idem`,
+ * `unit`, `macro`, `alias` ...), a `sortInjection` symbol declared otherwise, an attribute the
+ * classification does not know or a constructor with sort parameters, equates a constructor's
+ * applications in an axiom's `\equals` (which the added axioms would contradict), writes a
+ * `subsort` attribute on another axiom than kompile's subsort axiom, states a subsort cycle,
+ * applies `inj` at a pair outside the closure, or names a constructor as the overloading symbol of
+ * a `symbol-overload`. Each kept overload equation whose overload is a constructor of the anywhere
+ * symbol's sort is listed in `contradictions`. Run it before `addKPrelude`.
+ */
+export function kompileShape(definitionText: string): KoreShapeConversion {
+  return JSON.parse(kompileShapeNative(definitionText)) as KoreShapeConversion
+}
+
+/** A fact k-rust-kore's stated-fact reader recognises an axiom as (`statedFactAxioms`). */
+export interface KoreStatedFact {
+  /**
+   * `one-value`: the symbol has one value at every argument; `apart`: the two symbols share no
+   * element; `one-way`: the symbol is injective ("no confusion, same constructor").
+   */
+  form: 'one-value' | 'apart' | 'one-way'
+  /** The one symbol, or for `apart` the two in the order the axiom writes them. */
+  symbols: string[]
+}
+
+/** One axiom of `statedFactAxioms`. */
+export interface KoreStatedFactAxiom {
+  module: string
+  /** Its index among the module's sentences, from 0, every kind counted. */
+  sentence: number
+  /** What the stated-fact reader recognises it as; `null` where none. */
+  fact: KoreStatedFact | null
+  /** The catalogue entry ruling it a compiler erratum (no fact then); `null` where none. */
+  erratum: string | null
+  /** The named silence it stands at (no fact then); `null` where none. */
+  silence: { entry: string; point: string } | null
+}
+
+/**
+ * Each axiom of the KORE definition `definitionText` that holds no `\rewrites` (so not a rule's),
+ * in module and sentence order, with what k-rust-kore's stated-fact reader
+ * (`kore::stated_facts::stated_fact`, the one the backend's load reads facts with) recognises it
+ * as, read in the whole text. An axiom carrying `simplification{}()` states no fact. Throws where
+ * the text does not parse.
+ */
+export function statedFactAxioms(definitionText: string): KoreStatedFactAxiom[] {
+  return JSON.parse(statedFactAxiomsNative(definitionText)) as KoreStatedFactAxiom[]
+}
+
+/** An end the LLVM backend wrote, read by `normalizeLlvmEnd`. */
+export interface LlvmEnd {
+  /**
+   * The finals the end denotes the union of, each a KORE JSON v1 document, each once, in one order
+   * (k-rust's pattern order), as krust's own answer gives its `finals`.
+   */
+  finals: string[]
+  /** Each Float domain value written in another text than its canonical one, once per sort and text. */
+  floats: { sort: string; written: string; canonical: string }[]
+}
+
+/**
+ * The end `endText`, one KORE pattern as the LLVM backend writes a search's end (nothing before
+ * or after it), of the case whose KORE definition is `definitionText`, as the set of finals it
+ * denotes: the operands of an `\or{SortGeneratedTopCell{}}` (nested ones too), else the end itself,
+ * each once in one order; each `\dv` at a sort the definition declares with
+ * `hook{}("FLOAT.Float")` written in its value's canonical text (`0.15000000000000000e4` and
+ * `1500.0p53x11` are one), every other `\dv` as written. The finals are not put in the normal form
+ * of a conditioned end: `KoreDefinition.normalizeEnd` takes that on both sides of a comparison.
+ * `sort`, when given, is the end's sort (the start's): the backend writes `(null)` for a final's
+ * own sort (a `\dv`'s sort, an injection's target), and every final of a search from a start at a
+ * sort is at that sort, so such a final is read at `sort`.
+ * Throws, naming why, where the definition or the end does not parse, a `\dv` is at a sort the
+ * definition does not declare, a Float `\dv` has no canonical text, or a `(null)` is no final's
+ * own sort or no `sort` is given.
+ */
+export function normalizeLlvmEnd(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
+  return JSON.parse(
+    normalizeLlvmEndNative(definitionText, endText, sort === undefined ? undefined : JSON.stringify(sort)),
+  ) as LlvmEnd
+}
+
+/**
+ * `normalizeLlvmEnd` with each Float `\dv` in kore.k's spelling of its value (`koreKFloatText`,
+ * `1500.0p53x11`) instead of its canonical text; `floats[].canonical` holds that spelling. A NaN
+ * or an infinity is kept as written (one NaN text would erase a computed NaN's sign, the open
+ * point float-nan-sign-after-negation, decided rest). Throws as `normalizeLlvmEnd` does, and where
+ * a Float `\dv` is above range.
+ */
+export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
+  return JSON.parse(
+    normalizeLlvmEndKoreSpellingNative(definitionText, endText, sort === undefined ? undefined : JSON.stringify(sort)),
+  ) as LlvmEnd
+}
+
+/**
+ * kore.k's spelling of the Float value a literal names (`koreKFloatText`), or why it writes none:
+ * `nan` and `infinity` are left raw (one NaN text would erase a computed NaN's sign, the open point
+ * float-nan-sign-after-negation, decided rest; which value an infinity token names is open in
+ * kore.k), `above-range` names no value, and `unreadable` has no canonical Float text.
+ */
+export type KoreKFloatText =
+  | { text: string }
+  | { refused: 'nan' | 'infinity' | 'above-range' | 'unreadable'; reason: string }
+
+/**
+ * kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix
+ * included): the value's exact decimal expansion, an integer part, `.`, and its fractional digits
+ * (`0` for an integer), `-` before a negative value, `0.0` and `-0.0` for the zeros, and the suffix
+ * `pNxM` in every format (`1.5e3` gives `1500.0p53x11`, `0.1f` gives
+ * `0.100000001490116119384765625p24x8`). The value is read as krust's canonical Float text reads
+ * the literal. Never throws: a literal it writes no text for gives `{ refused, reason }`.
+ */
+export function koreKFloatText(literal: string): KoreKFloatText {
+  return JSON.parse(koreKFloatTextNative(literal)) as KoreKFloatText
 }
 
 /** A term in canonical form (`RunnableDefinition.canonicalTerm`). */

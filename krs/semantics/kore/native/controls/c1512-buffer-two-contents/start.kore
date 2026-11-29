@@ -1,0 +1,1 @@
+Lblchk{}(Lblconcat{}(Lblempty{}(), \dv{SortString{}}("ab")), Lblconcat{}(Lblempty{}(), \dv{SortString{}}("ba")))

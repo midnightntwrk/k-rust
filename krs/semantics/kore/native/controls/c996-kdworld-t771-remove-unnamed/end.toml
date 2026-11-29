@@ -1,0 +1,29 @@
+# The end the native kore.k must give the control c996-kdworld-t771-remove-unnamed (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C996-KDWORLD-T771-REMOVE-UNNAMED"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; none names rm("f")'s element (R has no constructor and gains no no-junk axiom).
+The text: c992-kdundesc-t296-total-unnamed's shape, with rm declared with hook{}("IO.remove") at
+(T) : R, T a sort hooked STRING.String and R a sort of the text's own, function{}() and total{}() with
+the functional axiom kompile writes for it, as K's text declares #remove total, and the rewrite axiom
+go => c(rm("f")). No name is read.
+The value of rm("f"). IO.remove is world-dependent: K's text says #remove deletes a file and gives .K
+or an IOError, and which one is the world's (kk:t771-io-world-hooks (1), (11)); no sentence names the
+element. The written one-value fact states exactly one value at every argument, so rm("f") is one
+element no sentence names (kk:t771-io-world-hooks (11); kk:t296-total-silent-hook (1), (3)): the
+unnamed application, which stands as itself (kore.k section 11, KKWORLD, [t771-remove-unnamed]). The
+sorts change nothing: K's text states no value of the hook at any argument, so the symbol convention
+adds nothing at any sort (kk:t405-hook-attribute [ruling.kore] (2)). go's rule applies at go, and c(rm("f")),
+one element, is its one successor, final (kk:t06-final-configuration). The end is that one final.
+What this control tells. t771-remove-none-unread (no value where none is stated, against t771 (11) and
+t296) gives go no successor under t03's decided default applied-blocks, {}; that is not the unnamed
+value. Before KKWORLD kore.k answered KK-WAVE0-S2-HOOK here.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblrm{}(\dv{SortT{}}("f")))']

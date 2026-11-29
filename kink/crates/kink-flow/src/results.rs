@@ -490,6 +490,14 @@ pub fn diagnostic_host_exclusion(
 
 /// The digest of a baseline row's `run` part, which depends neither on the program id nor on
 /// any other test of the campaign. `None` when the row has no `run`.
+/// Whether `KINK_FLOW_PROGRESS` is set (to anything but empty or `0`): every live definition
+/// baseline then writes a line to stderr when it starts and when it ends, with its program and
+/// its wall time, so a run that never ends names the program it is on. Diagnostics only: it
+/// changes no run, document, key or record.
+pub fn progress_enabled() -> bool {
+    std::env::var_os("KINK_FLOW_PROGRESS").is_some_and(|value| !value.is_empty() && value != "0")
+}
+
 pub fn run_digest(row: &Value) -> Option<Sha256Digest> {
     let run = row.get("run")?;
     // A row with an observation record ([`baseline_row`]) digests both, so that a record whose
@@ -1279,7 +1287,17 @@ impl<'a> BaselineRunner<'a> {
     /// does not otherwise carry: a comparable run's slots can then rest on the thread's stack.
     pub(crate) fn run_noted(&self, test: TestCase) -> (ProgramResult, bool) {
         let mut unjudged = false;
+        let progress = progress_enabled().then(|| (test.id.clone(), std::time::Instant::now()));
+        if let Some((id, _)) = &progress {
+            eprintln!("kink-flow progress: baseline {id} start");
+        }
         let result = self.run_judged(test, &mut unjudged);
+        if let Some((id, started)) = &progress {
+            eprintln!(
+                "kink-flow progress: baseline {id} end after {} ms",
+                started.elapsed().as_millis()
+            );
+        }
         (result, unjudged)
     }
 
@@ -2978,6 +2996,10 @@ pub(crate) struct BaselineAnswer<'r> {
     runner: BaselineRunner<'r>,
 }
 
+/// The panic message of a test's stop of the command ([`STOP_AFTER_SLICES`]).
+#[cfg(test)]
+pub(crate) const STOPPED: &str = "stopped mid-mutation by the test";
+
 #[cfg(test)]
 thread_local! {
     /// A test's programs (by id) whose worker answer the calling thread reads as outside
@@ -3000,6 +3022,21 @@ thread_local! {
     /// How many mutant loads of leads made ahead across mutations (`run --jobs`) a call of the
     /// kill search took in place of loading and checking the mutant again.
     pub(crate) static ADOPTED_LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The most programs of one slice of a full row (`search::Search::full_slices`), in place of
+    /// the command's.
+    pub(crate) static FULL_SLICE: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
+    /// How many tier-1 records each slice of a full row wrote, slice after slice.
+    pub(crate) static FULL_SLICE_WRITES: std::cell::RefCell<Vec<usize>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// How many workers' mutant runs the command's session held for each pooled campaign call of
+    /// the kill search, call after call.
+    pub(crate) static HELD_MUTANT_RUNS: std::cell::RefCell<Vec<usize>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The command stops (panics with [`STOPPED`]) once this many slices of full rows wrote
+    /// their records, as a kill stops it mid-mutation.
+    pub(crate) static STOP_AFTER_SLICES: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
     /// Every worker's mutant load is read as one that met a stack stop, so none is adopted.
     pub(crate) static STACK_STOPPED_LOADS: std::cell::Cell<bool> =
         const { std::cell::Cell::new(false) };

@@ -717,11 +717,10 @@ pub struct BackendCapabilities {
     /// The identity of the open-parameter registry this build reads
     /// (`k_rust_backend::open_point::registry_sha256`): the SHA-256, in 64 lowercase
     /// hexadecimal digits, of the UTF-8 bytes of krust's canonical registry text
-    /// (`open_point::registry_text`), compiled into the build from its `PARAMETERS` mirror, one
-    /// `name=...` line per parameter each ending in `\n`; not the bytes of KCore's
-    /// `kcore/open-points.toml`, which the registry's equality test keeps the mirror equal in
-    /// content to. With the request's reading mode it is the identity a stored result that rests
-    /// on readings is keyed on.
+    /// (`open_point::registry_text`), compiled into the build from its `PARAMETERS`, which the
+    /// build generates from KCore's `kcore/open-points.toml`, one `name=...` line per parameter
+    /// each ending in `\n`; not the bytes of that file. With the request's reading mode it is
+    /// the identity a stored result that rests on readings is keyed on.
     pub registry_sha256: &'static str,
 }
 
@@ -1147,6 +1146,7 @@ impl<K, S> ExecutionLeaf<K, S> {
             state: had,
             diagnostics,
             readings,
+            picks,
             candidates,
             remainder,
             depth,
@@ -1168,6 +1168,7 @@ impl<K, S> ExecutionLeaf<K, S> {
                 state,
                 diagnostics,
                 readings,
+                picks,
                 candidates,
                 remainder,
                 depth,
@@ -1605,7 +1606,7 @@ pub struct StateMatchOutput<K = Value> {
     /// The readings of open parameters the verdict holds under ([`wire::ReadingOutput`]),
     /// sorted, each once: those the path's steps took and those the state's own match took,
     /// which reads in the run's reading mode (a default run's match takes a decided parameter's
-    /// default, an Explore run's its assignment's, a strict run's none; a chain's match takes
+    /// default, a strict run's none; a chain's match takes
     /// none in any mode). A reading the match took is never among the run's own readings, nor
     /// does it make the prefix unclean. Omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1619,7 +1620,7 @@ pub struct StateMatchOutput<K = Value> {
 /// the counts whose states have no entry of their own: each key lists the readings of open
 /// parameters ([`wire::ReadingOutput`]) those states' own matches took, sorted, each once, and
 /// is omitted when it lists none. A match reads in the run's reading mode (a default run's
-/// match takes a decided parameter's default, an Explore run's its assignment's). A strict run's
+/// match takes a decided parameter's default). A strict run's
 /// match takes none, and a state whose verdict would rest on a reading is `undecided-match`
 /// there instead, so a strict run lists none. The readings the states' paths took are the run's
 /// own.
@@ -1706,7 +1707,7 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 
 /// A value the definition leaves open that a run read: the hook that computed it and what the
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
-/// values": `order`, `item`, `float-destination`, `nan-sign`, `letter-case`, `signed-zero`,
+/// values": `order`, `item`, `float-destination`, `signed-zero`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
 /// `literal`). For `fresh-association`, the
 /// compiler's association of a rule's two or more `!` names with counter offsets, `hook` is that
@@ -2558,6 +2559,11 @@ pub struct ExecutionLeaf<K = Value, S = K> {
     /// Omitted when none; a strict-mode run takes none, and stops at such a step instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`wire::PickOutput`]), each `{row, pick}`; `readings` lists them too.
+    /// Omitted when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<wire::PickOutput>,
     /// Successors reported by a branch or cut-point halt, including each successor's diagnostics.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub candidates: Option<Vec<ExecutionCandidateOutput<K>>>,
@@ -2958,6 +2964,11 @@ pub struct ProofResultOutput<K> {
     /// leaf's. Absent when none; a strict-mode proof takes none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<wire::ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`wire::PickOutput`]), each `{row, pick}`; `readings` lists them too.
+    /// Absent when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<wire::PickOutput>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -3017,7 +3028,7 @@ fn proof_leaf_open_point(outcome: &k_rust_backend::proof::ProofLeafOutcome) -> O
         } => point,
         _ => return None,
     };
-    Some(point.parameter.to_owned())
+    Some(point.parameter_name().to_owned())
 }
 
 /// Where the proof left one state of the claim's search.
@@ -3126,6 +3137,59 @@ pub enum BackendErrorKind {
     /// ([`Backend::execute_kore_with_condition`]): the stop criterion is undefined on this run,
     /// so the request has no result. The message names the rule, the depth and the reason.
     StopConditionRefused,
+    /// The request's named readings (`readings`) are no set of readings: an id that names no
+    /// open point or no reading of it, an entry of several points named without its point, or
+    /// two readings of one point (`k_rust_backend::open_point::NamedReadingError`).
+    InvalidReadings,
+    /// krust cannot apply one of the request's named readings: its code has no path that takes
+    /// that reading of the parameter, or the definition's load read the parameter by another
+    /// reading. The message names the parameter. A could-not-apply, not a malformed request.
+    ReadingNotApplied,
+}
+
+/// The named readings of a request's reading ids `ids` (`k_rust_backend::open_point::NamedReadings`),
+/// an error of kind [`BackendErrorKind::InvalidReadings`] or
+/// [`BackendErrorKind::ReadingNotApplied`] where they are none krust can run under.
+///
+/// # Errors
+/// As above, the message naming the id and, for a could-not-apply, the parameter.
+pub fn named_readings(
+    ids: &[String],
+) -> Result<k_rust_backend::open_point::NamedReadings, BackendError> {
+    k_rust_backend::open_point::NamedReadings::from_ids(ids).map_err(|error| {
+        let kind = if error.could_not_apply() {
+            BackendErrorKind::ReadingNotApplied
+        } else {
+            BackendErrorKind::InvalidReadings
+        };
+        BackendError::of_kind(kind, error.to_string())
+    })
+}
+
+/// The error of a run under `named` over a definition whose load recorded `load_readings`,
+/// where the load contradicts one of them (`NamedReadings::load_conflict`): a
+/// [`BackendErrorKind::ReadingNotApplied`] naming the parameter and both readings.
+///
+/// # Errors
+/// As above.
+pub fn named_readings_apply(
+    named: &k_rust_backend::open_point::NamedReadings,
+    load_readings: &[k_rust_backend::open_point::ParameterReading],
+) -> Result<(), BackendError> {
+    match named.load_conflict(load_readings) {
+        None => Ok(()),
+        Some((asked, load)) => Err(BackendError::of_kind(
+            BackendErrorKind::ReadingNotApplied,
+            format!(
+                "krust cannot apply the hypothesis {}: the definition's load read {} by {}, \
+                 and its verdicts rest on that reading",
+                k_rust_backend::open_point::Parameter::named(asked.parameter)
+                    .map_or_else(|| asked.parameter.to_owned(), |row| row.reading_id(asked.reading)),
+                asked.parameter,
+                load.reading,
+            ),
+        )),
+    }
 }
 
 impl BackendError {
@@ -3911,11 +3975,14 @@ impl Backend {
         request.validate_schema()?;
         let schema_version = request.schema_version;
         let mut options = search_options(&request);
+        // The named readings are refused before anything runs, as is a load that contradicts one.
+        options.named_readings = named_readings(&request.readings)?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
         // The search reads the state only as associated: it validates and internalizes it.
         let definition = self.associate_request(module, [&mut syntax])?;
+        named_readings_apply(&options.named_readings, definition.load_readings())?;
         self.with_solver_on(definition, &[&syntax], |definition, solver| {
             definition
                 .validate_executable_pattern(&syntax)
@@ -3992,11 +4059,14 @@ impl Backend {
         request.validate_schema()?;
         let schema_version = request.schema_version;
         let mut options = search_options(&request);
+        // The named readings are refused before anything runs, as is a load that contradicts one.
+        options.named_readings = named_readings(&request.readings)?;
         let mut syntax = request.state;
         options.request_names = RequestNames::of_received(&[&syntax]);
         let module = request.module_name.as_deref();
         // The search reads the state only as associated: it validates and internalizes it.
         let definition = self.associate_request(module, [&mut syntax])?;
+        named_readings_apply(&options.named_readings, definition.load_readings())?;
         self.with_solver_on(definition, &[&syntax], |definition, solver| {
             definition
                 .validate_executable_pattern(&syntax)
@@ -4612,6 +4682,7 @@ impl Backend {
                     .into_iter()
                     .collect(),
                 provided_hooks: result.provided_hooks,
+                picks: wire::picks_output(result.readings.iter().copied()),
                 readings: wire::readings_output(result.readings),
                 leaves: result
                     .leaves
@@ -4880,6 +4951,9 @@ fn bounded_search_options(
         // The responses carry each reported state's trace.
         retain_trace: true,
         reading_mode: reading_mode.into(),
+        // A search request's named readings are read apart, refused where they are none
+        // (`named_readings`).
+        named_readings: k_rust_backend::open_point::NamedReadings::default(),
     }
 }
 
@@ -5949,8 +6023,6 @@ mod tests {
             ChosenClass::Order,
             ChosenClass::Item,
             ChosenClass::FloatDestination,
-            ChosenClass::NanSign,
-            ChosenClass::LetterCase,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,

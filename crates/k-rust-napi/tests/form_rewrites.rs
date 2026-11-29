@@ -1,0 +1,649 @@
+//! The JSON behind `wrapRewriteSides` and `addHasDomainValues` (`src/form_rewrites.rs`), compiled
+//! here on its own: the crate's library links against Node's symbols and has no test harness.
+//! Every KORE text is read back through k-rust-kore's parser and compared as a definition.
+
+#[path = "../src/form_rewrites.rs"]
+mod form_rewrites;
+
+use k_rust::kore::{
+    ast::{Definition, Pattern, Sentence, Sort, Symbol},
+    parser::parse_definition,
+    query::attribute,
+};
+use serde_json::{Value, json};
+
+/// A native control with a requires clause in a rule's left side and hooked sorts.
+const CONTROL: &str = include_str!(
+    "../../../krs/semantics/kore/native/controls/c707-req-true-applies/c707-req-true-applies.kore"
+);
+
+/// A native control kept unmarked on purpose (KK-KSHAPE's `KEPT_BY_HAND` in
+/// `krs/semantics/kore/native/tools/kshape.ts`): hooked sorts, a rule, a hooked `function{}()`
+/// symbol, and two symbols that are neither function nor constructor and carry no mark, so
+/// marking has declarations to mark and others it must leave alone. A K-shaped control such as
+/// `CONTROL` has every constructor marked, and marking finds nothing there.
+const UNMARKED_CONTROL: &str = include_str!(
+    "../../../krs/semantics/kore/native/controls/c205-strslice-t171-substr-empty/c205-strslice-t171-substr-empty.kore"
+);
+
+fn call(rewrite: fn(&str) -> Result<String, String>, text: &str) -> Value {
+    serde_json::from_str(&rewrite(text).unwrap_or_else(|error| panic!("{error}"))).unwrap()
+}
+
+fn text_of(result: &Value) -> &str {
+    result["text"].as_str().unwrap()
+}
+
+fn read(text: &str) -> Definition {
+    parse_definition(text).unwrap_or_else(|error| panic!("{error}"))
+}
+
+fn places(result: &Value) -> Vec<(String, usize)> {
+    result["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            (
+                entry["module"].as_str().unwrap().to_owned(),
+                usize::try_from(entry["sentence"].as_u64().unwrap()).unwrap(),
+            )
+        })
+        .collect()
+}
+
+fn and_top(sort: &Sort, inner: &Pattern) -> Pattern {
+    Pattern::And {
+        sort: sort.clone(),
+        arguments: vec![Pattern::Top { sort: sort.clone() }, inner.clone()],
+    }
+}
+
+#[test]
+fn the_json_reports_each_rewrite_and_each_sort() {
+    let text = "[]\nmodule M\n  hooked-sort SortInt{} [hook{}(\"INT.Int\")]\n  sort S{} []\n  \
+                symbol a{}() : S{} []\n  axiom {} \\rewrites{S{}}(a{}(), \
+                \\and{S{}}(\\top{S{}}(), a{}())) []\nendmodule []\n";
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, text);
+    assert_eq!(
+        wrapped["applied"],
+        json!([{
+            "module": "M", "sentence": 3, "rewrite": 0, "sort": "S{}",
+            "left": "wrapped", "right": "already-wrapped",
+        }])
+    );
+    let added = call(form_rewrites::add_has_domain_values, text);
+    assert_eq!(
+        added["applied"],
+        json!([{ "module": "M", "sentence": 0, "sort": "SortInt" }])
+    );
+    assert_eq!(
+        text_of(&added),
+        text.replace(
+            "[hook{}(\"INT.Int\")]",
+            "[hook{}(\"INT.Int\"), hasDomainValues{}()]"
+        )
+    );
+}
+
+#[test]
+fn a_refusal_names_the_axiom() {
+    let text = "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} []\n  axiom {} \
+                \\or{S{}}(\\rewrites{S{}}(a{}(), a{}()), a{}()) []\nendmodule []\n";
+    let error = form_rewrites::wrap_rewrite_sides(text).expect_err("refused");
+    assert!(
+        error.starts_with("sentence 2 of module \"M\" is refused:"),
+        "{error}"
+    );
+}
+
+/// Both rewrites over a real control: the result parses, the sentences listed changed exactly as
+/// reported, and every other sentence is the control's.
+#[test]
+fn over_a_native_control_only_the_listed_sentences_change() {
+    let original = read(CONTROL);
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, CONTROL);
+    let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+    let result = read(text_of(&added));
+
+    let wrapped_places = places(&wrapped);
+    let added_places = places(&added);
+    assert!(!wrapped_places.is_empty() && !added_places.is_empty());
+    let lefts: Vec<&str> = wrapped["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            assert_eq!(
+                entry["right"], "wrapped",
+                "a control's right side is not yet wrapped"
+            );
+            entry["left"].as_str().unwrap()
+        })
+        .collect();
+    // c707's r1 holds its requires clause after its pattern; r2 holds none.
+    assert_eq!(lefts, ["requires-moved-first", "wrapped"]);
+
+    let has_domain_values = Pattern::Application {
+        symbol: Symbol {
+            name: "hasDomainValues".to_owned(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: Vec::new(),
+    };
+    assert_eq!(original.modules.len(), result.modules.len());
+    for (before_module, after_module) in original.modules.iter().zip(&result.modules) {
+        assert_eq!(before_module.name, after_module.name);
+        assert_eq!(before_module.sentences.len(), after_module.sentences.len());
+        for (index, (before, after)) in before_module
+            .sentences
+            .iter()
+            .zip(&after_module.sentences)
+            .enumerate()
+        {
+            let place = (before_module.name.clone(), index);
+            if wrapped_places.contains(&place) {
+                let (
+                    Sentence::Axiom {
+                        pattern: before_pattern,
+                        attributes: before_attributes,
+                        ..
+                    },
+                    Sentence::Axiom {
+                        pattern: after_pattern,
+                        attributes: after_attributes,
+                        ..
+                    },
+                ) = (before, after)
+                else {
+                    panic!("sentence {index} of {} is no axiom", before_module.name);
+                };
+                let Pattern::Rewrites { sort, left, right } = &**before_pattern else {
+                    panic!("the control's rule is not one rewrite");
+                };
+                let rewrite = wrapped_places.iter().position(|p| *p == place).unwrap();
+                let expected_left = match lefts[rewrite] {
+                    "wrapped" => and_top(sort, left),
+                    _ => {
+                        let Pattern::And { sort, arguments } = &**left else {
+                            panic!("a requires side is no conjunction");
+                        };
+                        Pattern::And {
+                            sort: sort.clone(),
+                            arguments: vec![arguments[1].clone(), arguments[0].clone()],
+                        }
+                    }
+                };
+                let expected = Pattern::Rewrites {
+                    sort: sort.clone(),
+                    left: Box::new(expected_left),
+                    right: Box::new(and_top(sort, right)),
+                };
+                assert_eq!(**after_pattern, expected);
+                assert_eq!(before_attributes, after_attributes);
+            } else if added_places.contains(&place) {
+                let (
+                    Sentence::SortDeclaration {
+                        attributes: before_attributes,
+                        ..
+                    },
+                    Sentence::SortDeclaration {
+                        attributes: after_attributes,
+                        ..
+                    },
+                ) = (before, after)
+                else {
+                    panic!("sentence {index} of {} is no sort", before_module.name);
+                };
+                assert!(attribute(before_attributes, "hook").is_some());
+                let mut expected = before_attributes.clone();
+                expected.0.push(has_domain_values.clone());
+                assert_eq!(*after_attributes, expected);
+            } else {
+                assert_eq!(before, after, "sentence {index} of {}", before_module.name);
+                if let Sentence::SortDeclaration { attributes, .. } = after {
+                    assert!(
+                        attribute(attributes, "hook").is_none()
+                            || attribute(attributes, "hasDomainValues").is_some()
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_free_constructor_json_names_its_hypothesis_on_each_mark_and_only_where_one_is_taken() {
+    let text = "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} []\n  symbol f{}(S{}) : S{} \
+                [function{}()]\n  symbol inj{A, B}(A) : B [sortInjection{}()]\nendmodule []\n";
+    let marked = call(form_rewrites::mark_free_constructors, text);
+    let hypothesis = "every-non-function-symbol-is-a-free-constructor";
+    assert_eq!(marked["hypothesis"], hypothesis);
+    assert_eq!(
+        marked["applied"],
+        json!([{
+            "module": "M",
+            "sentence": 1,
+            "symbol": "a",
+            "marks": ["constructor", "functional", "injective"],
+            "hypothesis": hypothesis,
+        }])
+    );
+    assert_eq!(
+        marked["left"],
+        json!([{ "module": "M", "sentence": 3, "symbol": "inj", "mark": "sortInjection" }])
+    );
+    assert_eq!(
+        text_of(&marked),
+        text.replace(
+            "a{}() : S{} []",
+            "a{}() : S{} [constructor{}(), functional{}(), injective{}()]"
+        )
+    );
+    let again = call(form_rewrites::mark_free_constructors, text_of(&marked));
+    assert_eq!(again["hypothesis"], Value::Null);
+    assert_eq!(again["applied"], json!([]));
+    assert_eq!(text_of(&again), text_of(&marked));
+}
+
+/// All three rewrites over a real, unmarked control: only the symbol declarations reported marked
+/// differ from the meaning-preserving rewrites' text, each by those of `constructor{}()`,
+/// `functional{}()` and `injective{}()` it lacked, in that order, at the end of its list, as its
+/// entry's `marks` reports; a symbol declaration left unmarked (the hooked function) is unchanged.
+#[test]
+fn over_a_native_control_marking_changes_only_the_listed_declarations() {
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, UNMARKED_CONTROL);
+    let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+    let marked = call(form_rewrites::mark_free_constructors, text_of(&added));
+    let before = read(text_of(&added));
+    let after = read(text_of(&marked));
+    let marked_places = places(&marked);
+    assert!(!marked_places.is_empty());
+    let symbol_declarations = before
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter(|sentence| matches!(sentence, Sentence::SymbolDeclaration { .. }))
+        .count();
+    assert!(
+        marked_places.len() < symbol_declarations,
+        "some symbol declaration is left unmarked"
+    );
+    let reported_marks: Vec<Vec<&str>> = marked["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            entry["marks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|mark| mark.as_str().unwrap())
+                .collect()
+        })
+        .collect();
+    for (before_module, after_module) in before.modules.iter().zip(&after.modules) {
+        for (index, (was, now)) in before_module
+            .sentences
+            .iter()
+            .zip(&after_module.sentences)
+            .enumerate()
+        {
+            let Some(place) = marked_places
+                .iter()
+                .position(|place| *place == (before_module.name.clone(), index))
+            else {
+                assert_eq!(was, now, "sentence {index} of {}", before_module.name);
+                continue;
+            };
+            let (
+                Sentence::SymbolDeclaration {
+                    attributes: was_attributes,
+                    ..
+                },
+                Sentence::SymbolDeclaration {
+                    attributes: now_attributes,
+                    ..
+                },
+            ) = (was, now)
+            else {
+                panic!("sentence {index} of {} is no symbol", before_module.name);
+            };
+            assert!(attribute(was_attributes, "function").is_none());
+            assert!(attribute(was_attributes, "constructor").is_none());
+            let lacking: Vec<&str> = ["constructor", "functional", "injective"]
+                .into_iter()
+                .filter(|name| attribute(was_attributes, name).is_none())
+                .collect();
+            assert_eq!(reported_marks[place], lacking, "sentence {index}");
+            let mut expected = was_attributes.clone();
+            expected
+                .0
+                .extend(lacking.iter().map(|name| Pattern::Application {
+                    symbol: Symbol {
+                        name: (*name).to_owned(),
+                        sort_parameters: Vec::new(),
+                    },
+                    arguments: Vec::new(),
+                }));
+            assert_eq!(*now_attributes, expected);
+        }
+    }
+}
+
+/// Every native control, after the two meaning-preserving rewrites, is marked or refused only
+/// because an axiom equates a symbol it would mark: no control carries an unmarked symbol whose
+/// marks the classification does not know. The counts are printed for the record, not pinned.
+#[test]
+fn every_native_control_is_classified_and_refused_only_where_an_axiom_equates_a_symbol() {
+    let controls = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/controls");
+    let mut ids: Vec<_> = std::fs::read_dir(&controls)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|dir| dir.join("kore-k.toml").is_file())
+        .collect();
+    ids.sort();
+    let (mut changed, mut unchanged, mut symbols, mut with_left) = (0, 0, 0, 0);
+    let mut refused = Vec::new();
+    for dir in &ids {
+        let id = dir.file_name().unwrap().to_string_lossy().into_owned();
+        let case: toml::Value =
+            toml::from_str(&std::fs::read_to_string(dir.join("kore-k.toml")).unwrap()).unwrap();
+        let text = match &case["inputs"]["DEF"] {
+            toml::Value::String(text) => text.clone(),
+            other => std::fs::read_to_string(dir.join(other["$file"].as_str().unwrap())).unwrap(),
+        };
+        let wrapped = call(form_rewrites::wrap_rewrite_sides, &text);
+        let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+        match form_rewrites::mark_free_constructors(text_of(&added)) {
+            Ok(json) => {
+                let result: Value = serde_json::from_str(&json).unwrap();
+                let marked = result["applied"].as_array().unwrap().len();
+                assert_eq!(result["hypothesis"].is_null(), marked == 0, "{id}");
+                if marked == 0 {
+                    unchanged += 1;
+                } else {
+                    changed += 1;
+                    symbols += marked;
+                }
+                if !result["left"].as_array().unwrap().is_empty() {
+                    with_left += 1;
+                }
+            }
+            Err(error) => {
+                assert!(
+                    error.contains("it equates applications of"),
+                    "{id}: {error}"
+                );
+                refused.push(id);
+            }
+        }
+    }
+    eprintln!(
+        "{} controls: {changed} changed ({symbols} symbols marked), {unchanged} unchanged, {} \
+         refused {refused:?}, {with_left} with symbols left",
+        ids.len(),
+        refused.len()
+    );
+}
+
+#[test]
+fn the_kompile_shape_json_lists_each_mark_and_axiom_and_takes_no_hypothesis() {
+    let text = "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} []\n  symbol f{}(S{}) : S{} \
+                [function{}()]\nendmodule []\n";
+    let shaped = call(form_rewrites::kompile_shape, text);
+    assert!(shaped.get("hypothesis").is_none());
+    let entry = |sentence: usize, symbol: Value, added: &str| {
+        json!({ "module": "M", "sentence": sentence, "symbol": symbol, "other": null,
+                "sort": "S{}", "added": added })
+    };
+    assert_eq!(
+        shaped["applied"],
+        json!([
+            entry(1, json!("a"), "constructor-mark"),
+            entry(1, json!("a"), "functional-mark"),
+            entry(1, json!("a"), "injective-mark"),
+            entry(3, json!("a"), "functional-axiom"),
+            entry(4, Value::Null, "no-junk-axiom"),
+        ])
+    );
+    assert_eq!(shaped["skipped"], json!([]));
+    assert_eq!(shaped["contradictions"], json!([]));
+    let written = read(text_of(&shaped));
+    let expected = read(
+        "[]\nmodule M\n  sort S{} []\n  symbol a{}() : S{} [constructor{}(), functional{}(), \
+         injective{}()]\n  symbol f{}(S{}) : S{} [function{}()]\n  axiom{R} \\exists{R}(Val:S{}, \
+         \\equals{S{}, R}(Val:S{}, a{}())) [functional{}()]\n  axiom{} \\or{S{}}(a{}(), \
+         \\bottom{S{}}()) [constructor{}()]\nendmodule []\n",
+    );
+    assert_eq!(written, expected);
+    let again = call(form_rewrites::kompile_shape, text_of(&shaped));
+    assert_eq!(again["applied"], json!([]));
+    assert_eq!(again["contradictions"], json!([]));
+    assert_eq!(text_of(&again), text_of(&shaped));
+}
+
+/// An anywhere symbol overloaded by a constructor of its own sort (the c380-ovl-covered-lower
+/// shape): the overload equation and the no-confusion axiom deny each other, listed under
+/// `contradictions` on both runs, while the second run's `applied` is empty.
+#[test]
+fn the_kompile_shape_json_lists_an_overload_contradicting_a_no_confusion_on_every_run() {
+    let text = "[]\nmodule M\n  sort SortE{} []\n  sort SortV{} []\n  \
+                symbol inj{From, To}(From) : To [sortInjection{}()]\n  \
+                symbol Lblv{}() : SortV{} []\n  \
+                symbol LblsumEE{}(SortE{}, SortE{}) : SortE{} [anywhere{}(), functional{}(), \
+                injective{}()]\n  \
+                symbol LblsumEI{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), \
+                injective{}()]\n  \
+                axiom{R} \\exists{R}(Val:SortE{}, \\equals{SortE{}, R}(Val:SortE{}, \
+                inj{SortV{}, SortE{}}(From:SortV{}))) [subsort{SortV{}, SortE{}}()]\n  \
+                axiom{R} \\equals{SortE{}, R}(LblsumEE{}(K0:SortE{}, inj{SortV{}, SortE{}}(K1:SortV{})), \
+                LblsumEI{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblsumEE{}(), LblsumEI{}())]\n\
+                endmodule []\n";
+    let expected = json!([{ "module": "M", "sentence": 7, "symbol": "LblsumEE",
+                            "other": "LblsumEI", "sort": "SortE{}",
+                            "kind": "overload-vs-no-confusion" }]);
+    let shaped = call(form_rewrites::kompile_shape, text);
+    assert_eq!(shaped["contradictions"], expected);
+    let again = call(form_rewrites::kompile_shape, text_of(&shaped));
+    assert_eq!(again["applied"], json!([]));
+    assert_eq!(again["contradictions"], expected);
+}
+
+/// A census, not a policy: every native control after the two meaning-preserving rewrites,
+/// converted. Every refusal has a known reason, and every control converted converts to itself a
+/// second time. Counts, and the controls where the refusals differ from where
+/// `markFreeConstructors` refuses or leaves a symbol, are printed for the record, not pinned.
+#[test]
+fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason() {
+    let controls = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/controls");
+    let mut ids: Vec<_> = std::fs::read_dir(&controls)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|dir| dir.join("kore-k.toml").is_file())
+        .collect();
+    ids.sort();
+    let (mut shaped, mut unchanged) = (0, 0);
+    let mut added: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut skipped: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut refused: std::collections::BTreeMap<&str, Vec<String>> =
+        std::collections::BTreeMap::new();
+    let mut mismatched = Vec::new();
+    let mut total_functions = Vec::new();
+    let mut contradicting = Vec::new();
+    for dir in &ids {
+        let id = dir.file_name().unwrap().to_string_lossy().into_owned();
+        let case: toml::Value =
+            toml::from_str(&std::fs::read_to_string(dir.join("kore-k.toml")).unwrap()).unwrap();
+        let text = match &case["inputs"]["DEF"] {
+            toml::Value::String(text) => text.clone(),
+            other => std::fs::read_to_string(dir.join(other["$file"].as_str().unwrap())).unwrap(),
+        };
+        let wrapped = call(form_rewrites::wrap_rewrite_sides, &text);
+        let rewritten = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
+        let input = text_of(&rewritten);
+        let free_stops = match form_rewrites::mark_free_constructors(input) {
+            Ok(json) => {
+                let result: Value = serde_json::from_str(&json).unwrap();
+                !result["left"].as_array().unwrap().is_empty()
+            }
+            Err(_) => true,
+        };
+        match form_rewrites::kompile_shape(input) {
+            Ok(json) => {
+                let result: Value = serde_json::from_str(&json).unwrap();
+                let applied = result["applied"].as_array().unwrap();
+                if applied.is_empty() {
+                    unchanged += 1;
+                } else {
+                    shaped += 1;
+                }
+                for entry in applied {
+                    *added
+                        .entry(entry["added"].as_str().unwrap().to_owned())
+                        .or_default() += 1;
+                }
+                // The total functions given a mark or an axiom, by control.
+                let written = read(text_of(&result));
+                let functions: Vec<&str> = written.modules[0]
+                    .sentences
+                    .iter()
+                    .filter_map(|sentence| match sentence {
+                        Sentence::SymbolDeclaration {
+                            symbol, attributes, ..
+                        } if attribute(attributes, "function").is_some() => {
+                            Some(symbol.name.as_str())
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                if applied
+                    .iter()
+                    .any(|entry| functions.contains(&entry["symbol"].as_str().unwrap_or("")))
+                {
+                    total_functions.push(id.clone());
+                }
+                for entry in result["skipped"].as_array().unwrap() {
+                    *skipped
+                        .entry(entry["reason"].as_str().unwrap().to_owned())
+                        .or_default() += 1;
+                }
+                for entry in result["contradictions"].as_array().unwrap() {
+                    contradicting.push(format!(
+                        "{id} ({} {} vs {} at {}, sentence {})",
+                        entry["kind"].as_str().unwrap(),
+                        entry["symbol"].as_str().unwrap(),
+                        entry["other"].as_str().unwrap(),
+                        entry["sort"].as_str().unwrap(),
+                        entry["sentence"],
+                    ));
+                }
+                let again = call(form_rewrites::kompile_shape, text_of(&result));
+                assert_eq!(again["applied"], json!([]), "{id}");
+                assert_eq!(again["contradictions"], result["contradictions"], "{id}");
+                assert_eq!(text_of(&again), text_of(&result), "{id}");
+                if free_stops {
+                    mismatched.push(format!("{id} (shaped)"));
+                }
+            }
+            Err(error) => {
+                // The arms test phrases in turn; the later reasons' phrases come first, as an
+                // earlier reason's phrase may occur in them.
+                let reason = if error.contains("carries anywhere but") {
+                    "anywhere-declaration"
+                } else if error.contains("not the overload equation kompile writes") {
+                    "overload-form"
+                } else if error.contains("kompile writes these laws only for functions") {
+                    "law-on-constructor"
+                } else if error.contains("whose law axioms kompile writes for a function of one") {
+                    "law-form"
+                } else if error.contains("it equates applications of") {
+                    "equated-constructor"
+                } else if error.contains("shows its applications evaluated") {
+                    "evaluated-class"
+                } else if error.contains("does not know") {
+                    "unknown-attribute"
+                } else if error.contains("sort parameters") {
+                    "parametric"
+                } else if error.contains("modules, not one") {
+                    "module-count"
+                } else if error.contains("carries sortInjection but") {
+                    "injection-declaration"
+                } else if error.contains("outside the subsort relation") {
+                    "injection-outside-relation"
+                } else if error.contains("cycle through") {
+                    "subsort-cycle"
+                } else if error.contains("not the subsort axiom")
+                    || error.contains("does not declare the sort injection")
+                    || error.contains("does not name two")
+                {
+                    "subsort-form"
+                } else if error.contains("overloading symbol") {
+                    "overloaded-constructor"
+                } else {
+                    panic!("{id}: {error}")
+                };
+                refused.entry(reason).or_default().push(id.clone());
+                if !free_stops {
+                    mismatched.push(format!("{id} (refused: {error})"));
+                }
+            }
+        }
+    }
+    let counts: Vec<String> = refused
+        .iter()
+        .map(|(reason, ids)| format!("{reason} {}", ids.len()))
+        .collect();
+    eprintln!(
+        "{} controls: {shaped} shaped, {unchanged} unchanged, {} refused ({}); added {added:?}; \
+         no-junk skipped {skipped:?}; refused {refused:?}; total functions shaped in \
+         {total_functions:?}; contradictions in {contradicting:?}; differing from \
+         markFreeConstructors' stops {mismatched:?}",
+        ids.len(),
+        refused.values().map(Vec::len).sum::<usize>(),
+        counts.join(", ")
+    );
+    assert!(shaped > 0);
+}
+
+/// The native control the LLVM wrap was found on: hooked Float sorts, hand-written fact axioms.
+const C320: &str = include_str!(
+    "../../../krs/semantics/kore/native/controls/c320-floatslice-values/c320-floatslice-values.kore"
+);
+
+#[test]
+fn the_k_prelude_opens_c320_and_its_own_sentences_follow_unchanged() {
+    let added = call(form_rewrites::add_k_prelude, C320);
+    assert_eq!(
+        added["applied"],
+        json!([
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 0, "kind": "sort", "name": "SortK" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 1, "kind": "sort", "name": "SortKItem" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 2, "kind": "symbol", "name": "inj" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 3, "kind": "axiom", "name": null },
+        ])
+    );
+    let before = read(C320);
+    let after = read(text_of(&added));
+    assert_eq!(after.modules.len(), 1);
+    assert_eq!(
+        after.modules[0].sentences[4..],
+        before.modules[0].sentences[..]
+    );
+    let prelude = k_rust::llvm_wrap::k_prelude_sentences();
+    assert_eq!(after.modules[0].sentences[..4], prelude[..]);
+    // A second run writes nothing: the text now holds each prelude sentence, as the prelude has it.
+    let again = call(form_rewrites::add_k_prelude, text_of(&added));
+    assert_eq!(text_of(&again), text_of(&added));
+    assert_eq!(
+        again["applied"],
+        json!([
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 0, "kind": "reused", "name": "SortK" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 1, "kind": "reused", "name": "SortKItem" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 2, "kind": "reused", "name": "inj" },
+            { "module": "C320-FLOATSLICE-VALUES", "sentence": 3, "kind": "reused", "name": null },
+        ])
+    );
+}

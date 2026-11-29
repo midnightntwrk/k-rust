@@ -2,32 +2,32 @@
  "implementations": {
   "haskell": {
    "finals": [
-    "inj{SortS,SortKItem}(Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int(30,2))"
+    "inj{SortS,SortKItem}(Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool(30,true))"
    ],
    "version": "K v7.1.337: kompile --backend haskell; krun --search (kore-exec 0.1.155)"
   },
   "llvm": {
    "finals": [
-    "inj{SortS,SortKItem}(Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int(30,2))"
+    "inj{SortS,SortKItem}(Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool(30,true))"
    ],
    "version": "K v7.1.337: kompile --backend llvm --enable-search; krun --search (llvm backend 0.1.140)"
   }
  },
  "inputs": {
-  "answer": "a863e1ac00c80804dac1187509a758f60be109c95a369eaa98cdb2df1709d422",
-  "def.k": "d9fbef975e03a7027e8e666bfef0f95a87e3cc393577230960d9937ed5427198",
+  "answer": "17ea61584f24cd813d9fa2e71236e50354444d2becd051f148e3ace07b88ece6",
+  "def.k": "e8afbc7fa26dec67a67ccb5c2781e415a4103abe4fd87ab08c50d09db824d240",
   "pgm": "7162167889ea3775de43f6f3e196e0d4e79ac124034ba3a4a531e3a3065e1f63"
  },
  "kompile": {
   "command": "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs",
   "exit": 0,
-  "kore.txt": "7d19210efc8ba98b11670f26288c954b3f37289111d2eaef0b366d38c31589f5",
+  "kore.txt": "d2fec5eb1255f4b23949a84c244841ae958adafa51c3cc8237b5964b1a0ce258",
   "message": null,
   "release": "K v7.1.337"
  },
  "ruling_canonical": {
   "settled": [
-   "inj{SortS,SortKItem}(Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Int(30,2))"
+   "inj{SortS,SortKItem}(Lblr'LParUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'Int'Unds'Bool(30,true))"
   ]
  }
 }

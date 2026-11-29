@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1282-kdmutwad-t792-sort-dropped.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c990-kdundesc-t792-sort-rest's srt alone, declared with hook{}("KREFLECTION.sort") at (K) : T,
+#   T a sort hooked STRING.String, function{}() and no total{}(), as K's text declares #sort
+#   (domains.md:2381); a constant a of K; a constant d; the one-value axioms of go, a, every c-term and d,
+#   the apart axioms of go, the c-terms and d; and the rewrite axioms go => c(srt(a)) and c(X) => d, as at
+#   c741-resid-dropped-by-step. No name is read.
+#   The value of srt(a), as at c990: no sentence of K's text describes KREFLECTION.sort
+#   (kk:t405-hook-attribute reason (14)), srt is a function with no one-value fact written, so whether
+#   srt(a) has a value is kk:t468-rand-uuid-results's point, which kk:t792-kreflection-sort-getsymbol takes
+#   at #sort and getsymbol with t468's readings, under the registry row random-and-uuid-results
+#   (kcore/open-points.toml), decided rest: each interpretation gives srt(a) its own String or none
+#   (kore.k section 11, HOOK-UNDESCRIBED, [t792-kreflection-rest]).
+#   The end, per interpretation. Where srt(a) is one element v, go steps to c(v), c(v) to d (c(X) binds X to
+#   v), and d is final, apart from go and every c-term: {d}. Where srt(a) is none, go's right side denotes
+#   nothing (kk:t10-fn-innermost (2)), and under kk:t03-applied-rule-blocks's decided default
+#   applied-blocks go's rule applies and gives no successor, and go is no final configuration
+#   (kk:t06-final-configuration): {}. So the end is conditioned on srt(a)'s definedness, {d} where defined
+#   and {} where not. kore.k writes no conditioned end, so the answer is KK-EQ-SILENT (../SCHEMA.md 2.3,
+#   "A value the text names none of"), at the step from the c-term, whose successor d does not hold the
+#   residual the match bound to X (residsKeptWhy), as at c741.
+#   What this control tells. t792-any-member-taken (srt(a) one string the text does not name, at every
+#   interpretation) gives {d}; c990's end, the residual final, cannot tell it from rest, the unnamed
+#   application and the residual being one term in a final. t792-closure-none-taken gives go no
+#   successor, {}.
+
+[inputs]
+DEF = { "$file" = "c1282-kdmutwad-t792-sort-dropped.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1282-KDMUTWAD-T792-SORT-DROPPED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]

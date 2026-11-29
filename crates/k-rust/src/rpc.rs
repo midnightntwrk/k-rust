@@ -1010,7 +1010,7 @@ impl RpcService {
                     )
                     | HaltReason::Simplification(SimplificationError::OpenPoint {
                         point, ..
-                    }) => Some(point.parameter),
+                    }) => Some(point.parameter_name()),
                     _ => None,
                 };
                 if let Some(parameter) = open_point {
@@ -1027,9 +1027,10 @@ impl RpcService {
                     output.insert("rule".into(), Value::String(rule).into());
                 }
                 // k-rust extension: the readings of open parameters the run's steps took in
-                // default mode, each `{parameter, reading}`; absent when none.
-                if let Some(readings) = readings_value(&leaf.readings()) {
-                    output.insert("readings".into(), readings);
+                // default mode, each `{parameter, reading}`, and krust's picks among them, each
+                // `{row, pick}`; each absent when none.
+                for (key, value) in readings_members(&leaf.readings()) {
+                    output.insert(key.into(), value.into());
                 }
                 output.insert(
                     "state".into(),
@@ -1134,20 +1135,17 @@ fn read_request_answer(
     match k_rust_backend::open_point::read_request(mode, definition, literals, work) {
         k_rust_backend::open_point::RequestAnswer::Open(point) => Ok(RpcValue::object([(
             "open-point",
-            RpcValue::from(Value::String(point.parameter.to_owned())),
+            RpcValue::from(Value::String(point.parameter_name().to_owned())),
         )])),
         k_rust_backend::open_point::RequestAnswer::Answered { value, readings } => {
             let mut value = value?;
-            if let Some(readings) = readings_value(&readings) {
+            for (key, member) in readings_members(&readings) {
                 match &mut value {
                     RpcValue::Object(object) => {
-                        object.insert("readings".into(), readings);
+                        object.insert(key.into(), member.into());
                     }
                     RpcValue::Plain(Value::Object(object)) => {
-                        let RpcValue::Plain(readings) = readings else {
-                            unreachable!("readings are plain values")
-                        };
-                        object.insert("readings".into(), readings);
+                        object.insert(key.into(), member);
                     }
                     _ => {}
                 }
@@ -2518,23 +2516,35 @@ fn execute_state(
     Ok(RpcValue::Object(state))
 }
 
-/// k-rust extension: `readings` as an answer lists them, each `{parameter, reading}`; `None`
-/// when there are none, so that the key is absent.
-fn readings_value(readings: &[k_rust_backend::open_point::ParameterReading]) -> Option<RpcValue> {
-    (!readings.is_empty()).then(|| {
-        Value::Array(
-            readings
-                .iter()
-                .map(|reading| {
-                    serde_json::json!({
-                        "parameter": reading.parameter,
-                        "reading": reading.reading,
-                    })
-                })
-                .collect(),
-        )
-        .into()
-    })
+/// k-rust extension: the members an answer lists `readings` by: `readings`, each
+/// `{parameter, reading}`, and beside it `picks`, each `{row, pick}`, the distinct ones among
+/// them that are krust's own picks at a row whose choice gives `rest`
+/// (`k_rust::backend::picks_output`); none when there are no readings, so that both keys are
+/// absent, and no `picks` when none is a pick.
+fn readings_members(
+    readings: &[k_rust_backend::open_point::ParameterReading],
+) -> Vec<(&'static str, Value)> {
+    if readings.is_empty() {
+        return Vec::new();
+    }
+    let listed = readings
+        .iter()
+        .map(|reading| {
+            serde_json::json!({
+                "parameter": reading.parameter,
+                "reading": reading.reading,
+            })
+        })
+        .collect();
+    let mut members = vec![("readings", Value::Array(listed))];
+    let picks = k_rust::backend::picks_output(readings.iter().copied());
+    if !picks.is_empty() {
+        members.push((
+            "picks",
+            serde_json::to_value(picks).expect("a pick is plain JSON"),
+        ));
+    }
+    members
 }
 
 /// `state`, an `execute` state object, with the answer of a state whose successors a step left
@@ -2557,10 +2567,10 @@ fn with_undecided_answer(
     let (point, rule) = match undecided {
         UndecidedStep::Indeterminate(IndeterminateReason::OpenPoint { rule_id, point })
         | UndecidedStep::Incomplete(IndeterminateReason::OpenPoint { rule_id, point }) => {
-            (Some(point.parameter), Some(rule_id))
+            (Some(point.parameter_name()), Some(rule_id))
         }
         UndecidedStep::Simplification(SimplificationError::OpenPoint { point, .. }) => {
-            (Some(point.parameter), None)
+            (Some(point.parameter_name()), None)
         }
         // A fact of a symbol no sentence states (the injectivity of a non-free head a rule
         // matched by one instance, kk:t493): no parameter, but the rule whose match needs it.
@@ -2581,8 +2591,8 @@ fn with_undecided_answer(
     if let Some(rule) = rule.filter(|_| with_rule) {
         object.insert("rule-id".into(), Value::String(rule.clone()).into());
     }
-    if let Some(readings) = readings_value(readings) {
-        object.insert("readings".into(), readings);
+    for (key, value) in readings_members(readings) {
+        object.insert(key.into(), value.into());
     }
     state
 }
@@ -2596,11 +2606,11 @@ fn execute_applied_state(
     let RpcValue::Object(object) = &mut state else {
         unreachable!("execute_state always returns an object")
     };
-    // k-rust extension: the readings the candidate's own work took (`readings`).
-    if let Some(readings) = readings_value(&k_rust_backend::diagnostic::parameter_readings(
+    // k-rust extension: the readings the candidate's own work took (`readings`, `picks`).
+    for (key, value) in readings_members(&k_rust_backend::diagnostic::parameter_readings(
         &applied.diagnostics,
     )) {
-        object.insert("readings".into(), readings);
+        object.insert(key.into(), value.into());
     }
     object.insert(
         "rule-id".into(),
@@ -6967,6 +6977,60 @@ endmodule
         let plain = request(&mut strict, 6, "simplify", json!({ "state": narrow }));
         assert!(plain["result"].get("readings").is_none(), "{plain:#}");
         assert!(plain["result"].get("state").is_some(), "{plain:#}");
+    }
+
+    /// A default run whose step writes `chrChar` of a surrogate's number takes krust's own pick
+    /// `no-value` at chrchar-surrogate-number, whose choice gives `rest`: the answer lists it
+    /// under `readings` and, beside them, under `picks` as `{row, pick}`. A run that takes a
+    /// decided reading only (rule-with-two-priorities' `priority-smaller`) lists no `picks`.
+    /// Under that pick the rule applies with no value on its right-hand side, so the step also
+    /// takes rule-blocks-with-undefined-result's default `applied-blocks`
+    /// (kk:t03-applied-rule-blocks): `go(55296)` has no successor and is not final, where under
+    /// `undefined-rhs-does-not-block` it would be final. That reading is decided, so it is under
+    /// `readings` and not under `picks`.
+    #[test]
+    fn an_answer_lists_krusts_picks_beside_its_readings() {
+        let mut service = RpcService::new(BackendSession::new(
+            parse_definition(
+                r#"[]
+                module TEST
+                  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
+                  sort SortS{} []
+                  hooked-symbol chrChar{}(SortInt{}) : SortString{} [function{}(), hook{}("STRING.chr")]
+                  symbol go{}(SortInt{}) : SortS{} [constructor{}(), functional{}()]
+                  symbol done{}(SortString{}) : SortS{} [constructor{}(), functional{}()]
+                  axiom{} \rewrites{SortS{}}(\and{SortS{}}(\top{SortS{}}(), go{}(N:SortInt{})), \and{SortS{}}(\top{SortS{}}(), done{}(chrChar{}(N:SortInt{})))) [UNIQUE'Unds'ID{}("step")]
+                endmodule []"#,
+            )
+            .unwrap(),
+            "TEST",
+        ));
+        let state = encode_kore(&parse_pattern(r#"go{}(\dv{SortInt{}}("55296"))"#).unwrap()).unwrap();
+        let response = request(
+            &mut service,
+            1,
+            "execute",
+            json!({ "state": state, "max-depth": 1 }),
+        );
+        assert_eq!(
+            response["result"]["readings"],
+            json!([
+                { "parameter": "chrchar-surrogate-number", "reading": "no-value" },
+                { "parameter": "rule-blocks-with-undefined-result", "reading": "applied-blocks" }
+            ]),
+            "{response:#}"
+        );
+        assert_eq!(
+            response["result"]["picks"],
+            json!([{ "row": "chrchar-surrogate-number", "pick": "no-value" }]),
+            "{response:#}"
+        );
+        let state = encode_kore(&parse_pattern("a{}()").unwrap()).unwrap();
+        let mut decided = two_priorities_service("50");
+        let response = request(&mut decided, 1, "execute", json!({ "state": state }));
+        assert!(response["result"].get("readings").is_some(), "{response:#}");
+        assert!(response["result"].get("picks").is_none(), "{response:#}");
     }
 
     /// At a branch, each next state lists the readings its own candidate took: with `a => b` at

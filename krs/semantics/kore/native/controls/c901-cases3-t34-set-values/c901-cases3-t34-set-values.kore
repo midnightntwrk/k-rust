@@ -1,0 +1,36 @@
+[]
+module C901-CASES3-T34-SET-VALUES
+  sort SortS{} []
+  sort SortKItem{} []
+  // C is a Set sort by its sort hook, its element el at KItem; the unit, element and concat keys as kompile writes them
+  hooked-sort SortC{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortC{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // cat, el and nil are SET.concat, SET.element and SET.unit by their hooks; their names say nothing.
+  // cat carries element{}() as kompile writes it on the library's concatenation
+  hooked-symbol Lblcat{}(SortC{}, SortC{}) : SortC{} [element{}(Lblel{}()), function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortC{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortC{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  // every el-term, nil, go, every r-term, a and b denote exactly one element; cat has no written
+  // one-value sentence (SET.concat has none where its operands share an item)
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortC{}, \equals{SortC{}, R} (Val:SortC{}, Lblnil{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortC{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, Lblb{}())) [functional{}()]
+  // no element is both go and an r-term; a and b are apart
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblr{}(X0:SortC{}))) []
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  // go steps to r of: b then a; a then b with a unit inside; b alone; the empty set
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblcat{}(Lblel{}(Lblb{}()), Lblel{}(Lbla{}())))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblcat{}(Lblel{}(Lbla{}()), Lblcat{}(Lblnil{}(), Lblel{}(Lblb{}()))))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblel{}(Lblb{}()))) []
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblnil{}())) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblr{}(Y0:SortC{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortC{}), Lblr{}(Y0:SortC{})), Lblr{}(\and{SortC{}}(X0:SortC{}, Y0:SortC{}))) [constructor{}()]
+  axiom{} \or{SortKItem{}}(Lbla{}(), Lblb{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortC{}, Lblr{}(X0:SortC{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

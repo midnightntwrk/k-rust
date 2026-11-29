@@ -489,8 +489,8 @@ fn spawning_a_duplicate_ground_cell_reaches_an_open_point() {
     // `functional{}()` alone. A step outside every run withholds it, so it cannot tell the two
     // elements one and stops at the instantiation (krust-load-claims-carry-readings); a default
     // run takes `functional-axiom` and then hook-at-declared-sort's default `hook-carries`
-    // (Trivial); `a_duplicate_ground_cell_is_needed_or_a_gap_under_explore` reads the point
-    // under the scopes that take no reading of it.
+    // (Trivial); a strict step stops at the attribute
+    // (`a_duplicate_ground_cell_stops_strict_at_the_functional_attribute`).
     let definition = ground_cell_set_definition();
     let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
@@ -610,22 +610,10 @@ fn spawning_beside_a_total_injective_function_into_the_value_sort_keeps_the_clai
     }
 }
 
-/// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] under an Explore
-/// assignment. With nothing assigned it stops at hook-at-declared-sort and the run needs the
-/// point. With `dedup` assigned it stops too and records a gap: krust computes no value of the
-/// repeated cell under `dedup` (only `hook-carries`, under which the set has none). With `rest`
-/// assigned, under which the set is "an element of the declared sort the interpretation
-/// chooses, or nothing" (kk:t207-hook-result-sort), the set is left unevaluated, its
-/// definedness the opaque `\ceil`, which is `rest`'s answer: the step branches on it, applying
-/// where the set has a value and trivially where it has none, records `rest`, and notes no gap
-/// (moved: a stop and a `NamesNoValue` gap). With `hook-carries` assigned the step takes that
-/// reading and applies with an undefined result. Outside Explore (the strict contrast) the step
-/// stops and records neither.
+/// The step of [`spawning_a_duplicate_ground_cell_reaches_an_open_point`] in strict mode.
 #[test]
-fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
-    use k_rust_backend::open_point::{
-        Assignment, ExploreGap, GapCause, OpenPoint, ReadingMode, ReadingScope,
-    };
+fn a_duplicate_ground_cell_stops_strict_at_the_functional_attribute() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
     let definition = ground_cell_set_definition();
     let value = r#"\dv{SortValue{}}("a")"#;
     let subject = Pattern {
@@ -639,133 +627,20 @@ fn a_duplicate_ground_cell_is_needed_or_a_gap_under_explore() {
         satisfiability: Ok(Satisfiability::Sat),
         validity: Ok(Validity::Contingent),
     };
-    let point = OpenPoint::HOOK_AT_DECLARED_SORT;
-    let stopped_at = |mode: ReadingMode, point: OpenPoint| {
-        let scope = ReadingScope::enter(mode);
-        let result =
-            rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
-        assert!(
-            matches!(
-                &result,
-                RewriteResult::Indeterminate {
-                    reason: IndeterminateReason::OpenPoint { point: stopped, .. },
-                    ..
-                } if *stopped == point
-            ),
-            "{mode:?}: {result:#?}"
-        );
-        (scope.needed(), scope.gaps())
-    };
-    let stopped = |mode: ReadingMode| stopped_at(mode, point);
     // The cell's value, which makes it a repeated element, rests on `f`'s `functional{}()`
-    // alone (kk:t397): the strict step stops there first, taking no reading (moved from
-    // hook-at-declared-sort, which it no longer reaches), and every Explore assignment below
-    // assigns that parameter its default `functional-axiom`, so that the step reaches the point.
-    assert_eq!(
-        stopped_at(ReadingMode::Strict, OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING),
-        (None, vec![])
-    );
-    let functional = crate::support::FUNCTIONAL_AXIOM;
-    // The repeated cell is at most one element only under kk:t400-ctor-functional's `one-value`
-    // (the fixture writes no one-value sentence of the cell), which the `hook-carries` step reads
-    // where it reports the set `\bottom`: every assignment gives it its default too.
-    let one_value = k_rust_backend::open_point::ParameterReading {
-        parameter: "constructor-term-value-count",
-        reading: "one-value",
-    };
-    let assigned = || {
-        Assignment::empty()
-            .with(functional.parameter, functional.reading)
-            .expect("a reading of kk:t397-functional-attribute-alone")
-            .with(one_value.parameter, one_value.reading)
-            .expect("a reading of kk:t400-ctor-functional")
-    };
-    assert_eq!(
-        stopped(ReadingMode::explore(assigned())),
-        (Some(point), vec![])
-    );
-    let dedup = assigned()
-        .with(point.parameter, "dedup")
-        .expect("a reading of kk:t207-hook-result-sort");
-    assert_eq!(
-        stopped(ReadingMode::explore(dedup)),
-        (
-            None,
-            vec![ExploreGap {
-                point,
-                reading: "dedup",
-                cause: GapCause::NotComputed,
-            }]
-        )
-    );
-    let rest = assigned()
-        .with(point.parameter, "rest")
-        .expect("a reading of kk:t207-hook-result-sort");
-    {
-        let scope = ReadingScope::enter(ReadingMode::explore(rest));
-        let result =
-            rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
-        assert!(
-            matches!(
-                &result,
-                RewriteResult::Branch { branches, trivial, .. }
-                    if !branches.is_empty() && !trivial.is_empty()
-            ),
-            "rest: {result:#?}"
-        );
-        assert_eq!(
-            (
-                scope.needed(),
-                scope.gaps(),
-                scope
-                    .readings()
-                    .iter()
-                    .map(|reading| (reading.parameter, reading.reading))
-                    .collect::<Vec<_>>()
-            ),
-            (
-                None,
-                vec![],
-                vec![
-                    (functional.parameter, functional.reading),
-                    (point.parameter, "rest")
-                ]
-            ),
-            "rest"
-        );
-    }
-    let carries = assigned()
-        .with(point.parameter, "hook-carries")
-        .expect("a reading of kk:t207-hook-result-sort");
-    let scope = ReadingScope::enter(ReadingMode::explore(carries));
+    // alone (kk:t397): the strict step stops there first, before hook-at-declared-sort.
+    let _scope = ReadingScope::enter(ReadingMode::Strict);
     let result =
         rewrite_step_with_solver(&definition, &subject, &mut FreshCounter::default(), &solver);
-    // Under `hook-carries` the set holding the cell twice has no value, so the rule applies
-    // with an undefined result: a trivial step of `spawn-duplicate` over the subject.
     assert!(
         matches!(
             &result,
-            RewriteResult::Trivial(pattern, applications)
-                if pattern == &subject
-                    && applications.len() == 1
-                    && applications[0].rule_id == "spawn-duplicate"
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::OpenPoint { point, .. },
+                ..
+            } if *point == OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING
         ),
-        "hook-carries: {result:#?}"
-    );
-    assert_eq!(
-        (scope.needed(), scope.gaps(), scope.readings()),
-        (
-            None,
-            vec![],
-            vec![
-                one_value,
-                functional,
-                k_rust_backend::open_point::ParameterReading {
-                    parameter: point.parameter,
-                    reading: "hook-carries",
-                }
-            ]
-        )
+        "{result:#?}"
     );
 }
 
@@ -958,6 +833,14 @@ fn rewrite_coverage_definition() -> BackendDefinition {
 /// in the cell-map and cell-set ones.
 const REWRITE_COVERAGE_HEADS: [&str; 2] = ["box", "overloadedList"];
 const CELL_COVERAGE_HEADS: [&str; 1] = ["heat"];
+
+/// The reading `hook-carries` of hook-at-declared-sort, as a scope records it; a named constant,
+/// so `cargo check --tests` checks the reading against the registry row.
+const HOOK_CARRIES: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading::at(
+        k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT,
+        "hook-carries",
+    );
 
 /// The rigid contrast of a coverage fixture: `source` with each head it declares
 /// `[anywhere{}(), injective{}()]` declared with `functional{}()` beside those attributes, and
@@ -2134,7 +2017,14 @@ fn internalizes_a_nested_bottom_rewrite_rhs_as_trivial() {
     };
     let mut fresh = FreshCounter::default();
 
+    // The undefined step depends on `rule-blocks-with-undefined-result`
+    // (kk:t03-applied-rule-blocks): under `undefined-rhs-does-not-block` no rule applies to the
+    // subject, which is final. A default-mode scope takes `applied-blocks`.
+    let scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let result = rewrite_step(&definition, &subject, &mut fresh);
+    drop(scope);
 
     assert!(
         matches!(
@@ -2352,10 +2242,12 @@ fn a_trivial_rule_shadows_lower_priority_rules() {
         RewriteResult::Trivial(pattern, _) if pattern == initial
     ));
     drop(scope);
-    let applied_blocks = k_rust_backend::open_point::ParameterReading {
-        parameter: point.parameter,
-        reading: "applied-blocks",
-    };
+    const APPLIED_BLOCKS: k_rust_backend::open_point::ParameterReading =
+        k_rust_backend::open_point::ParameterReading::at(
+            k_rust_backend::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+            "applied-blocks",
+        );
+    let applied_blocks = APPLIED_BLOCKS;
     assert!(matches!(
         execute(&definition, initial.clone(), ExecutionOptions::default())
             .leaves
@@ -2730,6 +2622,12 @@ fn trivial_only_sequence_with_a_satisfiable_remainder_is_not_bottom() {
     let solver = indeterminate_sat_solver();
     let mut fresh = FreshCounter::default();
 
+    // The trivial sub-case depends on `rule-blocks-with-undefined-result`
+    // (kk:t03-applied-rule-blocks): under `undefined-rhs-does-not-block` no rule applies to its
+    // instances, which are final. A default-mode scope takes `applied-blocks`.
+    let _scope = k_rust_backend::open_point::ReadingScope::enter(
+        k_rust_backend::open_point::ReadingMode::Default,
+    );
     let RewriteResult::Branch {
         branches,
         remainder: Some(remainder),
@@ -3806,7 +3704,15 @@ fn assert_solver_verdicts(
             validity: validity.clone(),
         };
         let mut fresh = FreshCounter::default();
+        // An undefined sub-case the verdict leaves depends on `rule-blocks-with-undefined-result`
+        // (kk:t03-applied-rule-blocks: its instances are final under
+        // `undefined-rhs-does-not-block`), which a step takes, as `applied-blocks`, only in a
+        // default-mode scope.
+        let scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
         let result = rewrite_step_with_solver(definition, subject, &mut fresh, &solver);
+        drop(scope);
         match expected {
             VerdictLeaf::Finished(constraints) => {
                 let (applied, trivial) = match result {
@@ -6505,10 +6411,31 @@ fn predicates_budget_exhausted(limit: usize) -> BackendDiagnostic {
     }
 }
 
+/// What a path through the `lower-grow` candidate's step records: the reading `applied-blocks`
+/// its undefined step takes ([`applied_blocks_reading`]), then the work of the candidate's
+/// construction ([`lower_grow_work`]).
+fn lower_grow_diagnostics(definition: &BackendDefinition) -> Vec<BackendDiagnostic> {
+    let mut diagnostics = vec![applied_blocks_reading()];
+    diagnostics.extend(lower_grow_work(definition));
+    diagnostics
+}
+
+/// The reading `applied-blocks` of `rule-blocks-with-undefined-result`
+/// (kk:t03-applied-rule-blocks), which a default-mode step takes where an undefined step's
+/// right-hand side may have no value: its instances have no successor and are not final under
+/// it, while under `undefined-rhs-does-not-block` the larger numbers are tried there or they are
+/// final.
+fn applied_blocks_reading() -> BackendDiagnostic {
+    BackendDiagnostic::ParameterReading(k_rust_backend::open_point::ParameterReading {
+        parameter: "rule-blocks-with-undefined-result",
+        reading: "applied-blocks",
+    })
+}
+
 /// What constructing the `lower-grow` candidate emits: the definedness obligation of
 /// `grow(tag(50))` exhausts the budget through the `grow` equation's condition, and so does
 /// the right-hand side itself.
-fn lower_grow_diagnostics(definition: &BackendDefinition) -> Vec<BackendDiagnostic> {
+fn lower_grow_work(definition: &BackendDefinition) -> Vec<BackendDiagnostic> {
     vec![
         predicates_budget_exhausted(1),
         BackendDiagnostic::RuleConditionUnsimplified {
@@ -6566,7 +6493,9 @@ fn a_step_attributes_a_candidates_own_work_to_that_candidate_only() {
     assert_eq!(lower.halt_reason, HaltReason::Stuck);
     assert_eq!(lower.diagnostics, lower_grow_diagnostics(&definition));
     assert_eq!(first.halt_reason, HaltReason::Stuck);
-    assert_eq!(first.diagnostics, []);
+    // The step's successor set rests on the reading its undefined step took, so the sibling
+    // records it too; none of the candidate's work.
+    assert_eq!(first.diagnostics, [applied_blocks_reading()]);
     assert_eq!(undefined.diagnostics, lower_grow_diagnostics(&definition));
     // The lower rule was applied to the remainder `not (X < 0)`: the undefined step keeps it,
     // beside the failing obligation.
@@ -6605,7 +6534,7 @@ fn a_breadth_bound_frontier_state_carries_the_diagnostics_of_its_derivation() {
     assert_eq!(lower.halt_reason, HaltReason::BreadthBound);
     assert_eq!(lower.diagnostics, lower_grow_diagnostics(&definition));
     assert_eq!(first.halt_reason, HaltReason::BreadthBound);
-    assert_eq!(first.diagnostics, []);
+    assert_eq!(first.diagnostics, [applied_blocks_reading()]);
 }
 
 /// A branch leaf is the parent state: it carries the parent path's diagnostics, and each
@@ -6632,7 +6561,8 @@ fn a_branch_leaf_reports_each_candidates_diagnostics_on_that_candidate() {
     assert!(
         matches!(&undefined.halt_reason, HaltReason::Trivial { rule_id: Some(rule), .. } if rule == "lower-grow")
     );
-    assert_eq!(leaf.diagnostics, []);
+    // The branch leaf's step took `applied-blocks` at its undefined step.
+    assert_eq!(leaf.diagnostics, [applied_blocks_reading()]);
     let HaltReason::Branch {
         branches,
         remainder: None,
@@ -6644,11 +6574,15 @@ fn a_branch_leaf_reports_each_candidates_diagnostics_on_that_candidate() {
         .iter()
         .map(|branch| (branch.label.as_deref().unwrap(), branch.diagnostics.clone()))
         .collect::<Vec<_>>();
+    // Each candidate records, after its own work, the reading its step took at the undefined
+    // step (`with_blocking_reading`).
+    let mut lower_grow = lower_grow_work(&definition);
+    lower_grow.push(applied_blocks_reading());
     assert_eq!(
         candidates,
         [
-            ("lower-grow", lower_grow_diagnostics(&definition)),
-            ("first", Vec::new())
+            ("lower-grow", lower_grow),
+            ("first", vec![applied_blocks_reading()])
         ]
     );
 }
@@ -6836,9 +6770,10 @@ fn a_right_hand_side_alternatives_own_work_stays_on_its_candidate() {
             &satisfiable_solver(),
         );
         assert_eq!(explored.leaves.len(), 2, "{mode:?}: {:#?}", explored.leaves);
+        // The alternative's step leaves no undefined sub-case, so it takes no reading.
         assert_eq!(
             leaf_ending_in(&explored, "held").diagnostics,
-            lower_grow_diagnostics(&definition),
+            lower_grow_work(&definition),
             "{mode:?}"
         );
         assert_eq!(
@@ -6866,7 +6801,7 @@ fn a_right_hand_side_alternatives_own_work_stays_on_its_candidate() {
         .collect::<Vec<_>>();
     assert_eq!(
         candidates,
-        [lower_grow_diagnostics(&definition), Vec::new()]
+        [lower_grow_work(&definition), Vec::new()]
     );
 }
 
@@ -7182,8 +7117,8 @@ fn a_candidates_diagnostics_keep_emission_order_across_units() {
     );
 
     let grown = leaf_ending_in(&result, "held");
-    let mut expected = vec![missing_hook()];
-    expected.extend(lower_grow_diagnostics(&definition));
+    let mut expected = vec![applied_blocks_reading(), missing_hook()];
+    expected.extend(lower_grow_work(&definition));
     assert_eq!(grown.diagnostics, expected);
 }
 
@@ -7961,6 +7896,10 @@ fn equation_requires_budget_exhaustion_is_diagnosed_and_keeps_the_halt() {
         }
     }
     assert_eq!(path.len(), 3, "{path:?}");
+    // The step that reached it left an undefined sub-case beside it (`leaves[0]`, where
+    // `\ceil(prepare(S))` fails), whose right-hand side may have no value and whose instances no
+    // solver refutes: it took `applied-blocks`, recorded first.
+    path.insert(0, applied_blocks_reading());
     assert_eq!(run.result.leaves[1].diagnostics, path);
 }
 
@@ -14020,8 +13959,18 @@ fn matching_injective_function_heads_is_indeterminate_in_rewriting() {
     );
 }
 
+/// The rule `overloadState(upper(X)) => overloadResult(X)` at
+/// `overloadState(inj(lower(token("value"))))`: the match lifts `inj(lower(..))` to
+/// `upper(inj(..))` and decomposes the two applications of `upper`, binding `X`, which the right
+/// side reads. The rule applies by that binding in every reading; that `X = inj(token("value"))`
+/// is the only binding, and so the step's successor the only one, is `upper`'s injectivity,
+/// kk:t407-overload-uncovered's row overload-uncovered-arguments (`X` may be an application
+/// no production more specific than `upper` covers). So a default-mode step reads the row and
+/// records overload-equal, and a step outside every reading scope, which takes no reading, ends
+/// undecided at the point. (Before, the match's binding was read as forced outside every scope.)
 #[test]
 fn rewrites_through_a_direct_symbol_overload() {
+    use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
     let definition = overload_rewrite_definition();
     let value = r#"token{}(\dv{SortToken{}}("value"))"#;
     let subject = Pattern {
@@ -14033,9 +13982,31 @@ fn rewrites_through_a_direct_symbol_overload() {
     };
     let mut fresh = FreshCounter::default();
 
+    let withheld = rewrite_step(&definition, &subject, &mut fresh);
+    assert!(
+        matches!(
+            &withheld,
+            RewriteResult::Indeterminate {
+                reason: IndeterminateReason::OpenPoint { point, .. },
+                ..
+            } if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+        ),
+        "{withheld:?}"
+    );
+
+    let scope = ReadingScope::enter(ReadingMode::Default);
     let RewriteResult::Finished(applied) = rewrite_step(&definition, &subject, &mut fresh) else {
         panic!("directly overloaded constructors should match during rewriting");
     };
+    assert!(
+        scope.readings().iter().any(
+            |reading| reading.parameter == "overload-uncovered-arguments"
+                && reading.reading == "overload-equal"
+        ),
+        "{:?}",
+        scope.readings()
+    );
+    drop(scope);
 
     assert_eq!(
         applied.pattern.term,
@@ -14447,10 +14418,7 @@ fn taking_hook_carries<T>(step: impl FnOnce() -> T) -> T {
     let result = step();
     assert_eq!(
         scope.readings(),
-        [k_rust_backend::open_point::ParameterReading {
-            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
-            reading: "hook-carries",
-        }]
+        [HOOK_CARRIES]
     );
     result
 }
@@ -14651,10 +14619,7 @@ fn branches_for_set_elements_while_preserving_an_open_subject_frame() {
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
     assert_eq!(
         scope.readings(),
-        [k_rust_backend::open_point::ParameterReading {
-            parameter: k_rust_backend::open_point::OpenPoint::HOOK_AT_DECLARED_SORT.parameter,
-            reading: "hook-carries",
-        }]
+        [HOOK_CARRIES]
     );
     drop(scope);
     let RewriteResult::Branch {
@@ -16442,7 +16407,7 @@ fn instance_step_leaves(
     initial: &str,
     branch_mode: ExecutionBranchMode,
 ) -> Vec<ExecutionLeaf> {
-    crate::support::execute_checking_explore(
+    execute_with_solver(
         definition,
         Pattern {
             term: internal_term(definition, initial),

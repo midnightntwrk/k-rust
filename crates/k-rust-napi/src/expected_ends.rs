@@ -7,7 +7,12 @@
 //! The same reader reads the ends a native control states in its `end.toml`
 //! (`krs/semantics/kore/native/README.md`, "Controls"): its `[[end]]` blocks, each an end of the
 //! same forms under the hypotheses its optional `readings` key names, one block strict; a caller
-//! names a set of hypotheses and gets the block under that set.
+//! names a set of hypotheses and gets the block under that set. A control has an entry's shape
+//! (`README.md`, "A control's default-mode end"): where it states a top-level `[default_end]`,
+//! that is the end of its strict document in default mode, under the registry readings its
+//! `defaults` names, as an entry's `[ruling.kore.default_end]` is under its `readings`; the
+//! strict block stays the text's end. [`ControlEnds::expected_ends`] gives the two in the shape
+//! of an entry's ends.
 //!
 //! The module uses no Node-API item, so `tests/expected_ends.rs` compiles it on its own: this
 //! crate's library has no test harness (its code links against Node's symbols).
@@ -203,31 +208,83 @@ impl ControlEnd {
     }
 }
 
-/// The keys an `end.toml` may hold: the argument for the ends, the ends, the module whose theory
-/// is read, and the marker that the module is absent from the text.
-const CONTROL_KEYS: [&str; 4] = ["argument", "end", "module", "module_absent"];
+/// The ends a native control's `end.toml` states.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ControlEnds {
+    /// The `[[end]]` blocks, in written order.
+    pub blocks: Vec<ControlEnd>,
+    /// The control's `[default_end]`: the end of its strict document in default mode, its
+    /// `assignment` the registry readings its `defaults` names; `None` where it states none.
+    pub default_end: Option<ExpectedEnd>,
+}
+
+impl ControlEnds {
+    /// The control's ends in the shape of an entry's ([`expected_ends`]): the strict block's end
+    /// (`assignment` `None`), then the default-mode end where one is stated.
+    pub fn expected_ends(&self) -> Vec<ExpectedEnd> {
+        self.blocks
+            .iter()
+            .filter(|block| block.readings().is_empty())
+            .map(|block| block.end.clone())
+            .chain(self.default_end.clone())
+            .collect()
+    }
+}
+
+/// The keys an `end.toml` may hold: the argument for the ends, the default-mode end, the ends,
+/// the module whose theory is read, and the marker that the module is absent from the text.
+const CONTROL_KEYS: [&str; 5] = ["argument", "default_end", "end", "module", "module_absent"];
+
+const CONTROL_DEFAULT_END: &str = "end.toml [default_end]";
 
 /// The end the control in `control_dir` states under the set of hypotheses `readings`, read from
 /// its `end.toml` by [`control_ends`] and chosen by [`control_end_under`], as the JSON
 /// [`control_end_json`] gives.
 pub fn read_control_dir(control_dir: &Path, readings: &[String]) -> Result<String, String> {
     let control = control_dir.display().to_string();
-    let text = std::fs::read_to_string(control_dir.join("end.toml"))
-        .map_err(|error| format!("{control}: cannot read end.toml: {error}"))?;
-    let ends = control_ends(&control, &text)?;
+    let ends = read_control_ends(control_dir)?;
     Ok(control_end_json(control_end_under(
-        &control, &ends, readings,
+        &control,
+        &ends.blocks,
+        readings,
     )?))
 }
 
-/// The `[[end]]` blocks that the `end.toml` text `text` states, in written order. `end` is an
-/// array of tables, one or more; each block holds one end of the forms of `[ruling.kore.end]`
-/// and optionally `readings`, a list of distinct strings. Exactly one block is strict (it names
-/// no hypothesis), and no two blocks name one set of hypotheses, compared as sets: so each set
-/// chooses at most one block. A plain `[end]` table, an empty array, a key other than `module`,
-/// `argument`, `end` and `module_absent`, and a `module_absent` other than `true` are errors, so
-/// no end is left unread. `control` names the control in errors.
-pub fn control_ends(control: &str, text: &str) -> Result<Vec<ControlEnd>, String> {
+/// The ends of the control in `control_dir` in the shape of an entry's, as the JSON [`to_json`]
+/// gives for an entry: the strict block's record, then the `[default_end]` record where the
+/// control states one ([`ControlEnds::expected_ends`]).
+pub fn read_control_dir_ends(control_dir: &Path) -> Result<String, String> {
+    let ends = read_control_ends(control_dir)?.expected_ends();
+    to_json(Some(ends.as_slice()))
+}
+
+fn read_control_ends(control_dir: &Path) -> Result<ControlEnds, String> {
+    let control = control_dir.display().to_string();
+    let text = std::fs::read_to_string(control_dir.join("end.toml"))
+        .map_err(|error| format!("{control}: cannot read end.toml: {error}"))?;
+    control_ends(&control, &text)
+}
+
+/// The ends that the `end.toml` text `text` states: its `[[end]]` blocks, in written order, and
+/// its `[default_end]`. `end` is an array of tables, one or more; each block holds one end of the
+/// forms of `[ruling.kore.end]` and optionally `readings`, a list of distinct strings, and the
+/// annotations `defaults` (a non-empty table of non-empty strings) and `spurious` (an array of
+/// tables), which leave the end as it is. Exactly one block is strict (it names no hypothesis),
+/// and no two blocks name one set of hypotheses, compared as sets: so each set chooses at most
+/// one block. A plain `[end]` table, an empty array, a key other than `module`, `argument`, `end`,
+/// `default_end` and `module_absent`, and a `module_absent` other than `true` are errors, so no
+/// end is left unread.
+///
+/// `[default_end]` holds one end of the same forms and `defaults`, the registry readings it is
+/// taken under (parameter to reading), which become its `assignment`: the counterpart of an
+/// entry's `[ruling.kore.default_end]` and its `readings`. It is refused without `defaults`,
+/// beside `module_absent` (whose every end is refused), and beside `defaults` on the strict
+/// block, since the defaults then stand in `[default_end]` only. Unlike an entry's, it may stand
+/// beside a strict end that is not open: where a registry departure decides a point the text
+/// settles, the strict end is the text's settled answer and `[default_end]` the decision's. Which
+/// registry row it names is checked by KRS's `native/tools/expect.ts` (`CONTROL_DEPART_END`); this
+/// reader has no registry. `control` names the control in errors.
+pub fn control_ends(control: &str, text: &str) -> Result<ControlEnds, String> {
     let root: toml::Table = text
         .parse()
         .map_err(|error| format!("{control}: end.toml is not valid TOML: {error}"))?;
@@ -236,17 +293,18 @@ pub fn control_ends(control: &str, text: &str) -> Result<Vec<ControlEnd>, String
         .find(|key| !CONTROL_KEYS.contains(&key.as_str()))
     {
         return Err(format!(
-            "{control}: end.toml has the unknown key {key:?}; its keys are module, argument, end and module_absent"
+            "{control}: end.toml has the unknown key {key:?}; its keys are module, argument, end, default_end and module_absent"
         ));
     }
-    match root.get("module_absent") {
-        None | Some(toml::Value::Boolean(true)) => {}
+    let module_absent = match root.get("module_absent") {
+        None => false,
+        Some(toml::Value::Boolean(true)) => true,
         Some(other) => {
             return Err(format!(
                 "{control}: end.toml module_absent is written only as true, not {other}"
             ));
         }
-    }
+    };
     let blocks = match root.get("end") {
         None => return Err(format!("{control}: end.toml states no [[end]] block")),
         Some(toml::Value::Array(blocks)) => blocks,
@@ -266,6 +324,7 @@ pub fn control_ends(control: &str, text: &str) -> Result<Vec<ControlEnd>, String
         return Err(format!("{control}: end.toml states no [[end]] block"));
     }
     let mut ends: Vec<ControlEnd> = Vec::with_capacity(blocks.len());
+    let mut strict_defaults = false;
     for (index, block) in blocks.iter().enumerate() {
         let name = format!("end.toml end[{index}]");
         let toml::Value::Table(block) = block else {
@@ -279,6 +338,27 @@ pub fn control_ends(control: &str, text: &str) -> Result<Vec<ControlEnd>, String
             .remove("readings")
             .map(|value| read_hypotheses(control, &name, &value))
             .transpose()?;
+        // Annotations on the end, which do not change what it is: `defaults`, the decided
+        // registry rows the end rests on (a table of parameter to reading), and `spurious`, the
+        // mutants it kills only spuriously (an array of tables). KRS's `check.py` checks them
+        // against the registry and `kink.lock`; here only their shape is read.
+        if let Some(value) = block.remove("defaults") {
+            read_defaults(control, &name, &value)?;
+            strict_defaults |= hypotheses.as_deref().unwrap_or_default().is_empty();
+        }
+        if let Some(value) = block.remove("spurious") {
+            for (index, mutant) in array(control, &name, "spurious", &value)?
+                .iter()
+                .enumerate()
+            {
+                if !mutant.is_table() {
+                    return Err(format!(
+                        "{control}: {name} spurious[{index}] is a {}, not a table",
+                        mutant.type_str()
+                    ));
+                }
+            }
+        }
         let end = ControlEnd {
             hypotheses,
             end: read_end(control, &name, &block, None)?,
@@ -305,7 +385,80 @@ pub fn control_ends(control: &str, text: &str) -> Result<Vec<ControlEnd>, String
             "{control}: end.toml has no strict [[end]] block; exactly one block names no readings"
         ));
     }
-    Ok(ends)
+    let default_end = root
+        .get("default_end")
+        .map(|value| read_control_default_end(control, value, module_absent, strict_defaults))
+        .transpose()?;
+    Ok(ControlEnds {
+        blocks: ends,
+        default_end,
+    })
+}
+
+/// A control's `[default_end]` (see [`control_ends`]): its one end key, its `assignment` the
+/// table `defaults`.
+fn read_control_default_end(
+    control: &str,
+    value: &toml::Value,
+    module_absent: bool,
+    strict_defaults: bool,
+) -> Result<ExpectedEnd, String> {
+    let name = CONTROL_DEFAULT_END;
+    let toml::Value::Table(table) = value else {
+        return Err(format!(
+            "{control}: {name} is a {}, not a table",
+            value.type_str()
+        ));
+    };
+    if module_absent {
+        return Err(format!(
+            "{control}: {name} stands beside module_absent, whose every end is refused"
+        ));
+    }
+    if strict_defaults {
+        return Err(format!(
+            "{control}: {name} stands beside defaults on the strict [[end]] block; the defaults stand in default_end only"
+        ));
+    }
+    let mut table = table.clone();
+    let defaults = table
+        .remove("defaults")
+        .ok_or_else(|| format!("{control}: {name} has no defaults"))?;
+    let defaults = read_defaults(control, name, &defaults)?;
+    Ok(ExpectedEnd {
+        assignment: Some(defaults),
+        ..read_end(control, name, &table, None)?
+    })
+}
+
+/// A `defaults` table, of a block or of `[default_end]`: a non-empty table of parameter names to
+/// non-empty reading names.
+fn read_defaults(
+    control: &str,
+    name: &str,
+    value: &toml::Value,
+) -> Result<BTreeMap<String, String>, String> {
+    let toml::Value::Table(defaults) = value else {
+        return Err(format!(
+            "{control}: {name} defaults is a {}, not a table",
+            value.type_str()
+        ));
+    };
+    if defaults.is_empty() {
+        return Err(format!("{control}: {name} defaults is an empty table"));
+    }
+    defaults
+        .iter()
+        .map(|(parameter, reading)| {
+            let reading = string(control, name, &format!("defaults.{parameter}"), reading)?;
+            if reading.is_empty() {
+                return Err(format!(
+                    "{control}: {name} defaults.{parameter} is an empty string"
+                ));
+            }
+            Ok((parameter.clone(), reading))
+        })
+        .collect()
 }
 
 /// The block of `ends` whose hypotheses are the set `readings`, compared as sets; the empty set

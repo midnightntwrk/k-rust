@@ -245,6 +245,12 @@ definition and taken apart, each as KORE JSON v1:
   E1 and absorption, bottom-up; then an `\or` at `sort` is split into finals, `\bottom` at `sort`
   dropped, each final's variables renamed on its own (`VarAlpha0`, ...), duplicate finals merged
   and the list put in one order. Two ends agree where their normal forms are equal lists.
+- `definition.normalizeEndKoreSpelling(sort, finals)` gives `{ finals, floats }`: `normalizeEnd`
+  of the finals after each `\dv` at a sort hooked to `FLOAT.Float` is written in kore.k's
+  spelling of its value, as `normalizeLlvmEndKoreSpelling` writes the LLVM leg's (below), a NaN
+  or an infinity kept as written and every other `\dv` untouched; `floats` lists each value
+  respelled as `normalizeLlvmEndKoreSpelling`'s does. An above-range or unreadable Float, or a
+  `\dv` at an undeclared sort, throws, naming it.
 - `definition.isNormalEnd(sort, finals)` tests that a written end is in normal form up to the
   names of its variables (a8, 2026-11-28): `normalizeEnd` of it is the written finals each
   renamed on its own with no law applied, the list's order not counted. A final written with `X`
@@ -316,9 +322,33 @@ the set asked for, compared as sets (the strict block for none), with `hypothese
 in written order, `null` where the key is absent. A block whose readings are inadmissible states
 `unsupported = "KK-…"`, given as `kind` `unsupported` with the ticket its one id. A missing
 `end.toml`; an `end` that is a plain `[end]` table or no block; no strict block or two; two blocks
-of one set; a key other than `module`, `argument`, `end` and `module_absent`; a malformed end or
-readings; an id asked for twice; and a set no block names
+of one set; a key other than `module`, `argument`, `end`, `default_end` and `module_absent`; a
+malformed end or readings; an id asked for twice; and a set no block names
 (`<control>: end.toml has no [[end]] block under the readings [...]`) throw, naming the control.
+The strict block is the text's end, whether or not the control states a `[default_end]`.
+
+`controlExpectedEnds(controlDir)` reads a native control's ends in an entry's shape, as
+`entryExpectedEnds` gives them: the strict block's end with `assignment` `null`, then, where the
+`end.toml` states a top-level `[default_end]` (`krs/semantics/kore/native/README.md`, "A control's
+default-mode end"), the end of its strict document in default mode, whose `assignment` is its
+`defaults`, the registry readings it is taken under. `[default_end]` holds one end key and
+`defaults`, a non-empty table of non-empty readings; without `defaults`, beside `module_absent`, or
+beside `defaults` on the strict block it throws. It may stand beside a settled strict end, where a
+registry departure decides a point the text settles; which row it names is checked by
+`native/tools/expect.ts`, not here.
+
+`krustDirectAnswerNative(definitionKore, moduleName, startKore, maxDepth, maxBreadth,
+readingMode?, readings?)` gives krust's own record of a native case as the JSON of
+`k_rust::direct_answer::RecordDocument` (`{answer, finals?, reason?, cause?, readings,
+parameter?, picks}`). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
+`kk:<entry>/<point>#<reading>` at an entry of several points), asks for the end under those named
+readings: the run takes each at its point, in either `readingMode`, and the record's `readings`
+lists them whole beside the readings the run took. Where krust cannot apply one (its code has no
+path that takes that reading, the definition's load read the parameter by another reading, or a
+step at it computes by another reading), `answer` is `could-not-apply`, with `cause` and
+`parameter` (the registry parameter's name) and `readings` `[]`. A malformed list (an id that
+names no open point or no reading of it, an entry of several points named without its point, two
+readings of one point) throws. A search's options take the same list as `readings`.
 
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's
@@ -336,6 +366,104 @@ through `]`, and the result is parsed again and must read as the definition with
 lists replaced. A comment inside a replaced list goes with it. A text that does not parse, a
 module or sentence it does not have (named in the error), a name two sentences declare, and two
 edits of one list throw.
+
+`wrapRewriteSides(definitionText)` and `addHasDomainValues(definitionText)` are two rewrites of a
+KORE definition's form that keep its meaning (`kore::form_rewrites`). Each returns
+`{ text, applied }`: the new text, every byte outside the change as written, and one report per
+place reached (`module`, `sentence` index). `wrapRewriteSides` writes each side `φ` of each
+rewrite axiom as `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, which denotes what `φ` does in
+every model. The rewrites of an axiom are its pattern, the right operand of an `\implies` and each
+operand of an `\and` on that spine. A left side holding a requires clause, `\and{S}(L, Q)` with `Q`
+an `\equals{T,S}(c, \dv{T}("true"))`, is not wrapped: its two operands are exchanged, giving
+`\and{S}(Q, L)`, which denotes the same set since `\and` is commutative. A left side already
+`\and{S}(Q, L)` is left as is. Each report gives the rewrite's index in the axiom, its `sort`, and
+`left` and `right`, each `wrapped` or `already-wrapped` (a side already of that form, two
+operands, is left as is). `left` may also be `requires-moved-first` or `requires-first`. Claims
+are not touched. A `\rewrites` off the spine throws, naming the axiom. `addHasDomainValues`
+appends `hasDomainValues{}()` to the attribute list of each sort declaration that carries a `hook`
+attribute and lacks it, and reports the `sort`. A hookless sort is never touched. Both parse the
+text written again, which must read as the definition with exactly the reported changes.
+
+`markFreeConstructors(definitionText)` is a third rewrite of another kind: it does not keep the
+text's meaning but takes a named hypothesis, `FREE_CONSTRUCTOR_HYPOTHESIS`
+(`every-non-function-symbol-is-a-free-constructor`). It appends those of `constructor{}()`,
+`functional{}()` and `injective{}()` it lacks, in that order, to each symbol declaration marked
+neither `function` nor `constructor` whose own marks show no evaluation: a free constructor's
+application denotes exactly one element and distinct argument tuples give distinct elements, so
+all three state the one hypothesis. It returns `{ text, hypothesis, applied, left }`: `applied`
+lists each declaration marked (`module`, `sentence`, `symbol`, `marks`, the attributes added in
+order, and `hypothesis`); `hypothesis` is the hypothesis's name exactly when
+`applied` is not empty, so an answer on `text` is recorded as holding under it, and `null` when
+`text` is the input. `left` lists each unmarked declaration it left (`mark`: `hooked-symbol`, or
+the attribute `hook`, `sortInjection`, `anywhere`, `assoc`, `comm`, `idem`, `unit`, `macro`,
+`macro-rec`, `alias` or `alias-rec`). It throws, naming the sentence, at an unmarked declaration
+with an attribute it does not classify, and where a symbol it would mark heads an operand of an
+`\equals` on an axiom's spine, since the text then equates that symbol's applications; an
+equation whose other operand is headed by a `function` symbol, or one left, states that symbol's
+value and refuses nothing.
+
+`kompileShape(definitionText)` is a conversion, not a rewrite: it writes a new control, the one
+kompile writes for the same declarations as far as their constructors go, and returns
+`{ text, applied, skipped, contradictions }`. Each constructor (a symbol marked `constructor`, or one
+`markFreeConstructors` would mark) gets the marks it lacks of `constructor{}()`, `functional{}()`
+and `injective{}()`, and after the module's last sentence come kompile's axioms in its order:
+per constructor its functional axiom, for arity above 0 its injectivity axiom, and a no-confusion
+axiom with each later constructor of its sort; then per sort a no-junk axiom. The text written
+states these itself, so it takes no hypothesis; `applied` lists every mark and axiom added
+(`module`, `sentence`, `symbol`, `other`, `sort`, `added`). An axiom the text already states is
+given kompile's attribute (`functional-attribute`, `constructor-attribute`) instead of being
+written twice, so a second run adds nothing. A sort that may hold other elements (domain values,
+a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. Kompile's sort
+injection `inj{From, To}(From) : To [sortInjection{}()]` is shaped too: the subsort relation is
+the one the text's subsort axioms (`[subsort{A, B}()]`) state, the injection composition axiom is
+written (`injection-composition-axiom`), and a sort's no-junk axiom takes a disjunct
+`\exists{S}(Val:A, inj{A, S}(Val:A))` per sort below it in the transitive closure. An anywhere
+symbol declared as kompile declares an overloading symbol (`anywhere{}()`, `functional{}()`,
+`injective{}()`, no `constructor` or `total`) gets every axiom a constructor gets and no mark, and
+an axiom whose `symbol-overload` attribute names it must be kompile's overload equation
+`f(K0, inj(K1), …) = g(K0, K1, …)`. Where `g` is a constructor of `f`'s sort, the control then
+holds both that equation and the no-confusion axiom between `f` and `g`, which deny each other
+wherever `g`'s argument sorts are inhabited (kompile writes both). Each such pair is listed in
+`contradictions` (`module`, `sentence`: the equation's, `symbol`: `f`, `other`: `g`, `sort`:
+`f`'s, `kind`: `overload-vs-no-confusion`), inhabitation untested, on every run including a run
+on the function's own output (unlike `applied`, which that run leaves empty), so a consumer does
+not take such a control as consistent unruled. A function marked `idem{}()` or `unit{}(u())` gets the law
+axioms those marks state (`idem-axiom`, `unit-axiom`, before its functional axiom), and one marked
+`assoc{}()` the associativity axiom (`assoc-axiom`); kompile writes no `assoc` mark, so that axiom
+is never inferred. It throws,
+naming the sentence, for a text of other than one module, a symbol of another class (hooked,
+collection laws, macros, an injection or anywhere symbol declared otherwise; `unit` or `idem` on
+a symbol not marked function, whose law kompile writes only for functions; a law on a function
+not of one sort `S × S → S`, or with a unit not a constant of `S`), an axiom equating a
+constructor's applications, another axiom carrying an anywhere symbol's overload attribute, and a
+subsort relation kompile would not state (a `subsort` attribute
+off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named as an
+overloading symbol).
+
+Three exports serve running a native case on the LLVM backend (`k_rust::llvm_wrap`).
+`addKPrelude(definitionText)` returns `{ text, applied }` with the declarations of `SortK`,
+`SortKItem` and `inj` (`sortInjection{}()`) and `inj`'s `simplification` axiom, taken from the KORE
+prelude krust emits, written at the start of the case's one module; each report gives the
+`sentence` index in the text written, its `kind` and the `name` it declares (`null` for the axiom).
+A sentence the case already holds, equal as a KORE sentence (attributes in the same order), is not
+written again and is reported with kind `reused` at its index in the text written; when nothing is
+written the text comes back unchanged. A text with other than one module, or declaring `inj`,
+`kseq`, `dotk`, `SortK` or `SortKItem` other than by one sentence equal to the prelude's, throws,
+naming each.
+`statedFactAxioms(definitionText)` lists each axiom holding no `\rewrites` as
+`{module, sentence, fact, erratum, silence}`: `fact` is what `kore::stated_facts::stated_fact`
+recognises it as (`{form, symbols}`, `form` one of `one-value`, `apart`, `one-way`) or `null`;
+`erratum` and `silence` name a reason it states none. `normalizeLlvmEnd(definitionText, endText)`
+reads one end pattern LLVM wrote as `{ finals, floats }`: the operands of an
+`\or{SortGeneratedTopCell{}}` (else the pattern itself) as a set of KORE JSON v1 documents, each
+once in one order, with each `\dv` at a sort hooked to `FLOAT.Float` in its canonical text, and
+`floats` listing each value respelled. A `\dv` at an undeclared sort, or a Float text with no
+canonical text, throws, naming it. `normalizeLlvmEndKoreSpelling(definitionText, endText)` is
+the same with each Float `\dv` in kore.k's spelling of its value (below), a NaN or an infinity
+kept as written, and an above-range one refused. `koreKFloatText(literal)` gives kore.k's spelling of the value
+a Float literal names (`k_rust_domain::kore_k_float_text`: its exact decimal expansion and the
+suffix `pNxM`, `1.5e3` giving `1500.0p53x11`) as `{ text }`, or `{ refused, reason }` with
+`refused` one of `nan`, `infinity`, `above-range` and `unreadable`; it never throws.
 
 `erratumSentences(definitionText, moduleName)` reports the sentences of the module `moduleName`
 and of every module it imports, transitively, that k-rust-kore's errata matcher

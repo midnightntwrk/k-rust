@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c798-kd790-t790-id-renamed (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It kills t790-by-kywd-taken and t790-by-id-taken (MUTATIONS.toml).
+module = "C798-KD790-T790-ID-RENAMED"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E;
+one constant le at E declared with symbol'Kywd'{}("littleEndianBytes"), LE's attribute
+(domains.md:2043), whose id, Lblle, is none of the ids kompile writes for BYTES' constants (Lbl
+followed by a symbol(_) argument, user_manual.md:341-344: LbllittleEndianBytes, LblbigEndianBytes,
+LblsignedBytes, LblunsignedBytes); i2b declared with hook{}("BYTES.int2bytes") at (N, N, E) : B,
+function and total (domains.md:2083); constants go and c of one argument at B; the one-value axioms
+of go, of every c-term and of le; the apart axiom \not(\and(go, c(X0))); and the rewrite axiom
+go => c(i2b(2, 258, le)). The run starts at go.
+The value of i2b(2, 258, le). Its order argument is a symbol whose two marks part: its
+symbol'Kywd' names LE and its id names none of the constants, LE's id renamed. That is
+kk:t790-hook-constant-recognition's point (5), unsettled, its readings by-kywd (le is LE: the bytes
+<02 01>), by-id (le is none of BYTES' constants, a value outside them: kk:t495-bytes-foreign-enum-value's
+point, KK-WAVE0-S2-BYTES-ENUM) and rest (the text states the hook convention at a constant only where
+both marks name it, so the application has no stated value). The registry decides the point rest
+(kcore/open-points.toml, parameter hook-constant-recognition). Rest fixes no value there, so the
+application stays a residual of unknown definedness (kore.k BYTESSLICE, [t790-marks-part-rest],
+constMark; hookRestBy, as at c207-strslice-t176-count-empty). go's rule has no requires, so it
+applies at go under t03's decided default applied-blocks; c(i2b(..)) is go's one successor where the
+application is an element, a c-term no rule rewrites, final (kk:t06-final-configuration). The
+definedness condition is absorbed, the residual occurring under an application only (../SCHEMA.md
+2.3, CONDNF), as at c207: the end is that one final, unconditioned. It holds no Bytes value, only the
+application, so G10 does not bear.
+What this control tells. t790-by-kywd-taken gives c(<02 01>), an end holding a Bytes value,
+KK-WAVE0-S2-BYTES-END (G10); t790-by-id-taken KK-WAVE0-S2-BYTES-ENUM (t495's point); neither is the
+residual.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("258"), Lblle{}()))']

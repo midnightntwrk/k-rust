@@ -1,0 +1,27 @@
+[]
+module C990-KDUNDESC-T792-SORT-REST
+  sort SortS{} []
+  sort SortK{} []
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  sort SortI{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}, SortI{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  // srt is KREFLECTION.sort, by its hook: function, not total, as K's text declares #sort (domains.md:2381)
+  hooked-symbol Lblsrt{}(SortK{}) : SortT{} [function{}(), hook{}("KREFLECTION.sort")]
+  // gk is KREFLECTION.getKLabel, by its hook: function, not total, as K's text declares getsymbol (domains.md:2383)
+  hooked-symbol Lblgk{}(SortK{}) : SortI{} [function{}(), hook{}("KREFLECTION.getKLabel")]
+  // go, a and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortK{}, \equals{SortK{}, R} (Val:SortK{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}, K1:SortI{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}, X1:SortI{}))) []
+  // go steps to c of srt and gk at a
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsrt{}(Lbla{}()), Lblgk{}(Lbla{}()))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}, Y1:SortI{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}, X1:SortI{}), Lblc{}(Y0:SortT{}, Y1:SortI{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}), \and{SortI{}}(X1:SortI{}, Y1:SortI{}))) [constructor{}()]
+  axiom{} \or{SortK{}}(Lbla{}(), \bottom{SortK{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, \exists{SortS{}}(X1:SortI{}, Lblc{}(X0:SortT{}, X1:SortI{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

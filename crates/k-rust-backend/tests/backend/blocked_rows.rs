@@ -1,7 +1,8 @@
 //! What krust answers at registry rows whose reading it once took silently, each shown on a
 //! small text. When krust's behaviour at a row is changed to record its reading, the test of that
 //! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
-//! `overload-uncovered-arguments` and `cell-below-its-collection`, below).
+//! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`
+//! and `binder-middle-capture`, below).
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
@@ -14,8 +15,6 @@
 //! - `start-counter`: initializer-value at a run's start; ticket krust-start-counter-reading.
 //! - `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
 //!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
-//! - `bytes-string-char-map`: latin1 in `Bytes2String` and `String2Bytes`; ticket
-//!   krust-bytes-latin1-map.
 //! - `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
 //!   krust-hookless-dv-reading.
 //! - `bytes-pad-added-length`: fewest in `padLeftBytes` and `padRightBytes`; ticket
@@ -29,8 +28,6 @@
 //! - `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true at an
 //!   equation's and a claim's `requires` (a rewrite rule's records both); ticket
 //!   krust-equation-requires-readings.
-//! - `float-literal-above-range`: overflow-to-infinity where the default is rest, in
-//!   `parse_f32` and `parse_f64`; ticket krust-float-literal-above-range.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
@@ -41,6 +38,25 @@
 //!     values whose byte spellings agree (`"Ā"`, `"\xc4\x80"`);
 //!   - `String2Token` at a `Bytes`-kind sort of a `String` holding a code point above U+00FF,
 //!     which names no element, where the byte sense names the token of its UTF-8 bytes.
+//! - `string-replace-large-count` and `string-replace-overlapping-occurrences`: at
+//!   `replace(S, N, R, K)`, which has no evaluator, the definition's `domains.md` equations give
+//!   the value, replacing through the last match at a count of 2^64 or more
+//!   (`replace-through-last-match`) and consuming each match where two occurrences share a code
+//!   point (`consume-disjoint-matches`); no step records either and a strict run does not stop.
+//!   `replaceAll` records the latter (`builtin::string`'s `replace_all`); ticket
+//!   krust-replace-equation-rows.
+//! - `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
+//!   apartness), which separates two `Array` values written by the library's private `arr`
+//!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
+//!   map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
+//!   ticket krust-array-value-identity.
+//! - `hook-constant-recognition`: by-id, in `Bytes2Int` and `Int2Bytes` with a length
+//!   (`builtin::bytes`, `read_endianness` and `read_signedness`), which take a nullary symbol for
+//!   `LE`, `BE`, `Signed` or `Unsigned` by its name alone (`LbllittleEndianBytes`, ...) and never
+//!   read its `symbol'Kywd'`. Where a written text's two marks part (the name one constant, the
+//!   keyword another or none), krust gives the by-id value with no record and a strict run does
+//!   not stop; where they agree, as on every kompiled text, every reading gives that value;
+//!   ticket krust-hook-constant-recognition.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
@@ -89,7 +105,7 @@ fn set_variable_text(rules: &[(&str, &str)], variable: &str) -> BackendDefinitio
 
 /// The leaves of the run of `definition` from `initial` in reading mode `mode`.
 fn run(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<ExecutionLeaf> {
-    crate::support::execute_checking_explore(
+    k_rust_backend::rewrite::execute_with_solver(
         definition,
         Pattern {
             term: internal_term(definition, initial),
@@ -129,7 +145,7 @@ fn names_set_variable_row(reason: &IndeterminateReason) -> bool {
         reason,
         IndeterminateReason::OpenPoint { point, .. }
             if *point == OpenPoint::REWRITE_FREE_SET_VARIABLE
-            && point.parameter == "rewrite-free-set-variable"
+            && point.parameter_name() == "rewrite-free-set-variable"
     )
 }
 
@@ -222,7 +238,7 @@ fn stopping_at_branches_a_set_variable_step_goes_on_beside_its_open_alternative(
     let sets = set_variable_text(&[("a{}(X)", "b{}(X)")], "@X");
     let initial = internal_term(&sets, "a{}(c{}())");
     let diagonal = internal_term(&sets, "b{}(c{}())");
-    let stopping = crate::support::execute_checking_explore(
+    let stopping = k_rust_backend::rewrite::execute_with_solver(
         &sets,
         Pattern {
             term: initial.clone(),
@@ -448,7 +464,7 @@ fn names_overload_row(reason: &IndeterminateReason) -> bool {
         reason,
         IndeterminateReason::OpenPoint { point, .. }
             if *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
-            && point.parameter == "overload-uncovered-arguments"
+            && point.parameter_name() == "overload-uncovered-arguments"
     )
 }
 
@@ -801,6 +817,402 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
     assert!(open_at_overload_row(&leaves, &subject), "Strict: {leaves:#?}");
 }
 
+/// The library's `Set` (of `KItem`s), holding the overload family's terms under `Exp < KItem`
+/// and `tag()` of the unrelated sort `Tag`, and two rules that pick an element `element`, an
+/// application of a production of the family over `X:Int` and `E`, out of a bag of them:
+/// `pick`, whose right side reads `X`, and `drop` under `bin`, whose right side reads neither
+/// `X` nor `E`.
+fn overloaded_set(element: &str) -> String {
+    OVERLOADED_SET.replace("ELEMENT", element)
+}
+
+/// [`overloaded_set`]'s sentences, `ELEMENT` standing for the picked element.
+const OVERLOADED_SET: &str = r#"
+  sort SortKItem{} []
+  sort SortTag{} []
+  symbol tag{}() : SortTag{} [constructor{}(), functional{}()]
+  axiom{R} \exists{R}(Val:SortKItem{},
+      \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortExp{}, SortKItem{}}(From:SortExp{})))
+      [subsort{SortExp{}, SortKItem{}}()]
+  axiom{R} \exists{R}(Val:SortKItem{},
+      \equals{SortKItem{}, R}(Val:SortKItem{}, inj{SortTag{}, SortKItem{}}(From:SortTag{})))
+      [subsort{SortTag{}, SortKItem{}}()]
+  hooked-sort SortSet{}
+    [hook{}("SET.Set"), unit{}(setUnit{}()), element{}(setItem{}()), concat{}(setConcat{}())]
+  hooked-symbol setUnit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol setItem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol setConcat{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  symbol bag{}(SortSet{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol bin{}(SortSet{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol got{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(bag{}(setConcat{}(
+          setItem{}(inj{SortExp{}, SortKItem{}}(ELEMENT)), Rest:SortSet{})),
+        \top{SortExp{}}()),
+      \and{SortExp{}}(got{}(X:SortInt{}), \top{SortExp{}}())
+  ) [label{}("pick")]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(bin{}(setConcat{}(
+          setItem{}(inj{SortExp{}, SortKItem{}}(ELEMENT)), Rest:SortSet{})),
+        \top{SortExp{}}()),
+      \and{SortExp{}}(done{}(), \top{SortExp{}}())
+  ) [label{}("drop")]
+"#;
+
+/// overload-uncovered-arguments in a rewrite-mode collection match: the rule `pick`,
+/// `bag(SetItem(p(X, E)) Rest) => got(X)`, at `bag(SetItem(p(one(), a)) SetItem(tag()))`, `p` a
+/// constructor production of the family no equation is headed by, so that nothing but the
+/// rule's match asks the row: `m(X:Int, E:Int)` at `a = one()` in the family closed by `m`, and
+/// `l(X:Int, E:Exp)` at `a = c()` in the family without it. The collection solver places
+/// `p(X, E)` at `p(one(), a)` and decomposes the two applications of `p`: `X = one()`, `E = a`
+/// make them equal, so the rule applies by those bindings in every reading, but they are the
+/// only ones (so `got(one())` the only successor) only by `p`'s injectivity at `(one(), a)`,
+/// which no more specific production covers: overload-equal's. In the closed family the policy
+/// picks overload-equal: a default run steps to `got(one())` and records it; a strict run stops
+/// at the subject, open(overload-uncovered-arguments), taking none. In the other the policy
+/// picks overload-equal-covered-only, which does not give it: both runs stop there, taking no
+/// reading of the row. (Before, the solution's bindings were read as forced: the run stepped
+/// with no reading.) Contrast: `drop`, `bin(..) => done()`, reads neither `X` nor `E`, so every
+/// assignment of `p`'s arguments gives its successor, and its step asks nothing: both runs in
+/// both families step to `done()` with no reading of the row.
+#[test]
+fn a_collection_match_through_an_overloaded_production_asks_the_row() {
+    let bag = |root: &str, element: &str| {
+        format!(
+            "{root}{{}}(setConcat{{}}(setItem{{}}(inj{{SortExp{{}}, SortKItem{{}}}}({element})), \
+             setItem{{}}(inj{{SortTag{{}}, SortKItem{{}}}}(tag{{}}()))))"
+        )
+    };
+    let families = [
+        (
+            "closed",
+            overload_family_text_with(true, &overloaded_set("m{}(X:SortInt{}, E:SortInt{})")),
+            "m{}(one{}(), one{}())",
+        ),
+        (
+            "open",
+            overload_family_text_with(false, &overloaded_set("l{}(X:SortInt{}, E:SortExp{})")),
+            "l{}(one{}(), c{}())",
+        ),
+    ];
+    for (family, definition, element) in &families {
+        let pick = bag("bag", element);
+        let subject = internal_term(definition, &pick);
+        let leaves = run(definition, &pick, ReadingMode::Default);
+        if *family == "closed" {
+            let got = internal_term(definition, "got{}(one{}())");
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == got
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                ),
+                "{family}, Default: {leaves:#?}"
+            );
+        } else {
+            assert!(
+                open_at_overload_row_reading(&leaves, &subject, &[COVERED_OVERLOAD_EQUAL]),
+                "{family}, Default: {leaves:#?}"
+            );
+        }
+        let leaves = run(definition, &pick, ReadingMode::Strict);
+        assert!(
+            open_at_overload_row(&leaves, &subject),
+            "{family}, Strict: {leaves:#?}"
+        );
+
+        let drop = bag("bin", element);
+        let done = internal_term(definition, "done{}()");
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = run(definition, &drop, mode);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == done
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && !leaf.readings().contains(&OVERLOAD_EQUAL)
+                ),
+                "{family}, drop, {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// [`a_collection_match_through_an_overloaded_production_asks_the_row`]'s rules outside a
+/// collection, `ELEMENT` standing for the decomposed pattern: `head`, `hd(ELEMENT) => got(X)`,
+/// whose right side reads `X`, and `tail`, `tl(ELEMENT) => done()`, which reads neither `X` nor
+/// `E`.
+const OVERLOADED_DIRECT: &str = r#"
+  symbol hd{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol tl{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol got{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(hd{}(ELEMENT), \top{SortExp{}}()),
+      \and{SortExp{}}(got{}(X:SortInt{}), \top{SortExp{}}())
+  ) [label{}("head")]
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(tl{}(ELEMENT), \top{SortExp{}}()),
+      \and{SortExp{}}(done{}(), \top{SortExp{}}())
+  ) [label{}("tail")]
+"#;
+
+/// overload-uncovered-arguments at a rule's direct match (`rewrite::apply`'s `initial_match`),
+/// as [`a_collection_match_through_an_overloaded_production_asks_the_row`] at a collection's:
+/// the rule `head`, `hd(p(X, E)) => got(X)`, at `hd(p(one(), a))`, with `p(X, E)` the same
+/// pattern at the same subject in each family. The match decomposes the two applications of
+/// `p`: `X = one()`, `E = a` make them equal, so the rule applies by them in every reading, but
+/// `got(one())` is the only successor only by `p`'s injectivity at `(one(), a)`, which no more
+/// specific production covers. In the family closed by `m` a default run steps to `got(one())`
+/// and records overload-equal; a strict run stops at the subject, taking none. In the family
+/// without `m` both runs stop there, taking no reading of the row. (Before, the match's bindings
+/// were read as forced: both runs stepped to `got(one())` with no reading, strict included.)
+/// Contrast: `tail`, `tl(p(X, E)) => done()`, reads neither variable, so its step asks nothing:
+/// both runs in both families step to `done()` with no reading of the row.
+#[test]
+fn a_direct_match_through_an_overloaded_production_asks_the_row() {
+    let families = [
+        (
+            "closed",
+            overload_family_text_with(
+                true,
+                &OVERLOADED_DIRECT.replace("ELEMENT", "m{}(X:SortInt{}, E:SortInt{})"),
+            ),
+            "m{}(one{}(), one{}())",
+        ),
+        (
+            "open",
+            overload_family_text_with(
+                false,
+                &OVERLOADED_DIRECT.replace("ELEMENT", "l{}(X:SortInt{}, E:SortExp{})"),
+            ),
+            "l{}(one{}(), c{}())",
+        ),
+    ];
+    for (family, definition, element) in &families {
+        let head = format!("hd{{}}({element})");
+        let subject = internal_term(definition, &head);
+        let leaves = run(definition, &head, ReadingMode::Default);
+        if *family == "closed" {
+            let got = internal_term(definition, "got{}(one{}())");
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == got
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && leaf.readings() == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]
+                ),
+                "{family}, Default: {leaves:#?}"
+            );
+        } else {
+            assert!(
+                open_at_overload_row_reading(&leaves, &subject, &[COVERED_OVERLOAD_EQUAL]),
+                "{family}, Default: {leaves:#?}"
+            );
+        }
+        let leaves = run(definition, &head, ReadingMode::Strict);
+        assert!(
+            open_at_overload_row(&leaves, &subject),
+            "{family}, Strict: {leaves:#?}"
+        );
+
+        let tail = format!("tl{{}}({element})");
+        let done = internal_term(definition, "done{}()");
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = run(definition, &tail, mode);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == done
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && !leaf.readings().contains(&OVERLOAD_EQUAL)
+                ),
+                "{family}, tail, {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// The claims of [`a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row`],
+/// `ELEMENT` standing for the decomposed pattern and `GROUND` for the element the subject holds:
+/// the rule `enter`, `begin() => held(GROUND)`, into the state `held(GROUND)`, which no rule
+/// steps; the all-path goal `begin() => got(one())`; and two all-path circularities over
+/// `held(ELEMENT)`: `refuted`, `held(ELEMENT) ∧ ¬(X = one()) => got(X)`, whose `requires` reads
+/// `X` and is false at the binding `X = one()`, and `covers`, `held(ELEMENT) => got(X)`.
+const OVERLOADED_CLAIMS: &str = r#"
+  symbol two{}() : SortInt{} [constructor{}(), functional{}()]
+  symbol begin{}() : SortExp{} [constructor{}(), functional{}()]
+  symbol held{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol got{}(SortInt{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  alias weakAlwaysFinally{S}(S) : S where weakAlwaysFinally{S}(@X:S) := @X:S []
+  axiom{} \rewrites{SortExp{}}(
+      \and{SortExp{}}(begin{}(), \top{SortExp{}}()),
+      \and{SortExp{}}(held{}(GROUND), \top{SortExp{}}())
+  ) [label{}("enter")]
+  claim{} \implies{SortExp{}}(
+      \and{SortExp{}}(begin{}(), \top{SortExp{}}()),
+      weakAlwaysFinally{SortExp{}}(got{}(one{}()))
+  ) [label{}("goal")]
+  claim{} \implies{SortExp{}}(
+      \and{SortExp{}}(held{}(ELEMENT),
+        \not{SortExp{}}(\equals{SortInt{}, SortExp{}}(X:SortInt{}, one{}()))),
+      weakAlwaysFinally{SortExp{}}(got{}(X:SortInt{}))
+  ) [label{}("refuted")]
+  claim{} \implies{SortExp{}}(
+      \and{SortExp{}}(held{}(ELEMENT), \top{SortExp{}}()),
+      weakAlwaysFinally{SortExp{}}(got{}(X:SortInt{}))
+  ) [label{}("covers")]
+"#;
+
+/// The proof of `definition`'s claim `goal` in `mode`, with the claim labelled `circularity`, if
+/// any, as its one circularity.
+fn prove_goal(
+    definition: &BackendDefinition,
+    circularity: Option<&str>,
+    mode: ReadingMode,
+) -> k_rust_backend::proof::ProofResult {
+    let claim = |label: &str| {
+        definition
+            .reachability_claims()
+            .iter()
+            .find(|claim| claim.attributes.label.as_deref() == Some(label))
+            .unwrap_or_else(|| panic!("the claim {label} exists"))
+    };
+    let circularities = circularity.map(claim).into_iter().collect::<Vec<_>>();
+    k_rust_backend::proof::prove_claim(
+        definition,
+        claim("goal"),
+        &circularities,
+        k_rust_backend::proof::ProofOptions {
+            reading_mode: mode,
+            ..k_rust_backend::proof::ProofOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .expect("the proof runs")
+}
+
+/// overload-uncovered-arguments at a claim's not-applicable verdict (`proof::apply_claim`), as
+/// [`a_direct_match_through_an_overloaded_production_asks_the_row`] at a rule's match: the
+/// circularity `refuted`, `held(p(X, E)) ∧ ¬(X = one()) => got(X)`, at the state
+/// `held(p(one(), a))` the goal's proof reaches from `begin()` in one step, with `p(X, E)` and
+/// `p(one(), a)` that test's pattern and element in each family. The match decomposes the two
+/// applications of `p` and binds `X = one()`, `E = a`, at which the `requires` is false. That
+/// the circularity applies under no other binding, so that the verdict not-applicable holds, is
+/// `p`'s injectivity at `(one(), a)`, which no more specific production covers: the row's
+/// question. In the family closed by `m` a default proof reads it, keeps the verdict and records
+/// overload-equal: no circularity applies, the state has no step, and its leaf is a stuck
+/// refutation, `Disproved` (`held(..)` is no instance of `got(one())`). A strict proof takes no
+/// reading and withholds the verdict, so the state's leaf is
+/// `open(overload-uncovered-arguments)`, attributed to `refuted`, and the proof `Indeterminate`.
+/// In the family without `m` the policy picks overload-equal-covered-only, which does not give
+/// the injectivity: both proofs end there, the default one taking no reading of the row.
+/// Contrasts: the goal's proof with no circularity takes no reading of the row in either family,
+/// so the reading above is the verdict's; and `covers`, `held(p(X, E)) => got(X)`, applies by
+/// the binding `X = one()`, which suffices whatever other bindings exist, so it asks nothing:
+/// every proof is `Proven`, with no reading of the row. (No proof runs outside every reading
+/// scope: `prove_claim` always enters one, so that case of `apply_claim`, which answers as a
+/// strict proof does, is not reachable from the public API.)
+#[test]
+fn a_claims_not_applicable_verdict_through_an_overloaded_production_asks_the_row() {
+    use k_rust_backend::proof::{
+        ClaimIndeterminateReason, ProofIndeterminateReason, ProofLeafOutcome, ProofStatus,
+    };
+    use k_rust_backend::simplify::SimplificationError;
+    let claims = |element: &str, ground: &str| {
+        OVERLOADED_CLAIMS
+            .replace("ELEMENT", element)
+            .replace("GROUND", ground)
+    };
+    let families = [
+        (
+            "closed",
+            overload_family_text_with(
+                true,
+                &claims("m{}(X:SortInt{}, E:SortInt{})", "m{}(one{}(), one{}())"),
+            ),
+            "m{}(one{}(), one{}())",
+        ),
+        (
+            "open",
+            overload_family_text_with(
+                false,
+                &claims("l{}(X:SortInt{}, E:SortExp{})", "l{}(one{}(), c{}())"),
+            ),
+            "l{}(one{}(), c{}())",
+        ),
+    ];
+    for (family, definition, element) in &families {
+        let refuted = definition
+            .reachability_claims()
+            .iter()
+            .find(|claim| claim.attributes.label.as_deref() == Some("refuted"))
+            .expect("the claim refuted exists");
+        assert!(
+            !refuted.lhs.constraints.is_empty(),
+            "{family}: the requires stays a condition: {refuted:#?}"
+        );
+        let state = internal_term(definition, &format!("held{{}}({element})"));
+        let withheld = |result: &k_rust_backend::proof::ProofResult| {
+            result.status == ProofStatus::Indeterminate
+                && matches!(
+                    result.leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == state
+                        && matches!(
+                            &leaf.outcome,
+                            ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Claim {
+                                claim_id,
+                                reason: ClaimIndeterminateReason::Simplification(
+                                    SimplificationError::OpenPoint { point, term },
+                                ),
+                            }) if claim_id == &refuted.attributes.unique_id
+                                && *point == OpenPoint::OVERLOAD_UNCOVERED_ARGUMENTS
+                                && *term == state
+                        )
+                )
+        };
+
+        let default = prove_goal(definition, Some("refuted"), ReadingMode::Default);
+        if *family == "closed" {
+            assert!(
+                default.status == ProofStatus::Disproved
+                    && matches!(
+                        default.leaves.as_slice(),
+                        [leaf] if leaf.pattern.term == state
+                            && matches!(leaf.outcome, ProofLeafOutcome::Stuck)
+                    )
+                    && default.readings == [COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL],
+                "{family}, Default: {default:#?}"
+            );
+        } else {
+            assert!(
+                withheld(&default) && default.readings == [COVERED_OVERLOAD_EQUAL],
+                "{family}, Default: {default:#?}"
+            );
+        }
+        let strict = prove_goal(definition, Some("refuted"), ReadingMode::Strict);
+        assert!(
+            withheld(&strict) && strict.readings.is_empty(),
+            "{family}, Strict: {strict:#?}"
+        );
+
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let alone = prove_goal(definition, None, mode);
+            assert!(
+                !alone.readings.contains(&OVERLOAD_EQUAL),
+                "{family}, no circularity, {mode:?}: {alone:#?}"
+            );
+            let covered = prove_goal(definition, Some("covers"), mode);
+            assert!(
+                covered.status == ProofStatus::Proven
+                    && !covered.readings.contains(&OVERLOAD_EQUAL),
+                "{family}, covers, {mode:?}: {covered:#?}"
+            );
+        }
+    }
+}
+
 /// kk:t332-ovl-fun-lhs-int's shape: the constructor `dblExp(Exp)` overloading the function
 /// `dblInt(Int)` (the overload axiom `dblExp(inj(K0)) = inj(dblInt(K0))`, `dblInt(one) = two`,
 /// `dblInt(two) = four`), the rule `run(dblExp(V)) => done0()` beside `run(X) => done1()`
@@ -915,7 +1327,8 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     );
     let pattern = internal_term(&definition, "c{}()");
     let subject = internal_term(&definition, "dblExp{}(c{}())");
-    let point = OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION;
+    const OVERLOAD_EQUAL: ParameterReading =
+        ParameterReading::at(OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION, "overload-equal");
     let attempt = |mode: Option<ReadingMode>| {
         let scope = mode.map(ReadingScope::enter);
         let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
@@ -925,16 +1338,7 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
     assert_eq!(
         recorded,
-        Some((
-            vec![
-                ParameterReading {
-                    parameter: point.parameter,
-                    reading: "overload-equal"
-                },
-                FUNCTIONAL_AXIOM
-            ],
-            None
-        ))
+        Some((vec![OVERLOAD_EQUAL, FUNCTIONAL_AXIOM], None))
     );
     let (result, recorded) = attempt(Some(ReadingMode::Strict));
     assert!(matches!(result, MatchResult::Indeterminate { .. }), "{result:?}");
@@ -1623,6 +2027,206 @@ fn a_cell_injected_into_its_list_collection_is_the_one_instance_list() {
             leaves(&definition, &stuck, mode),
             vec![(true, internal_term(&definition, &stuck), 0)],
             "{mode:?}"
+        );
+    }
+}
+
+/// kk:t796-binder-middle-nonterminals' production `syntax Exp ::= "let" KVar "=" Exp "in" Exp
+/// [binder]`, a binder of three nonterminals, and the rule `go(B) => done(B[REPLACEMENT /
+/// VARIABLE])`, whose substitution a step computes at the body the run starts from.
+fn binder_middle_text(replacement: &str, variable: &str) -> BackendDefinition {
+    let application = subst_one("B:SortExp{}", replacement, variable);
+    load(&format!(
+        r#"
+  hooked-sort SortKVar{{}} [hook{{}}("KVAR.KVar"), hasDomainValues{{}}()]
+  sort SortExp{{}} []
+  sort SortC{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}},
+      \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, inj{{SortKVar{{}}, SortExp{{}}}}(From:SortKVar{{}})))
+      [subsort{{SortKVar{{}}, SortExp{{}}}}()]
+  symbol letE{{}}(SortKVar{{}}, SortExp{{}}, SortExp{{}}) : SortExp{{}}
+    [constructor{{}}(), functional{{}}(), injective{{}}(), binder{{}}()]
+  hooked-symbol substOne{{}}(SortExp{{}}, SortExp{{}}, SortKVar{{}}) : SortExp{{}}
+    [function{{}}(), hook{{}}("SUBSTITUTION.substOne")]
+  symbol go{{}}(SortExp{{}}) : SortC{{}} [constructor{{}}()]
+  symbol done{{}}(SortExp{{}}) : SortC{{}} [constructor{{}}()]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(go{{}}(B:SortExp{{}}), \top{{SortC{{}}}}()),
+      \and{{SortC{{}}}}(done{{}}({application}), \top{{SortC{{}}}}())
+  ) [label{{}}("subst")]
+"#
+    ))
+}
+
+/// The `KVar` token `name`.
+fn kvar_token(name: &str) -> String {
+    format!(r#"\dv{{SortKVar{{}}}}("{name}")"#)
+}
+
+/// The `KVar` token `name` at the sort `Exp`.
+fn exp_var(name: &str) -> String {
+    format!("inj{{SortKVar{{}}, SortExp{{}}}}({})", kvar_token(name))
+}
+
+/// `let NAME = MIDDLE in BODY`.
+fn let_in(name: &str, middle: &str, body: &str) -> String {
+    format!("letE{{}}({}, {middle}, {body})", kvar_token(name))
+}
+
+/// `T[A / B]`.
+fn subst_one(body: &str, replacement: &str, variable: &str) -> String {
+    format!(
+        "substOne{{}}({body}, {replacement}, {})",
+        kvar_token(variable)
+    )
+}
+
+/// `go(BODY)`.
+fn go(body: &str) -> String {
+    format!("go{{}}({body})")
+}
+
+/// The leaves of the run of `definition` from `go(body)` in reading mode `mode`, evaluated as
+/// an execution: the names `substOne` gives under a binder are the class `fresh-name`, which
+/// only an execution takes (`builtin::chosen_value`).
+fn executing(definition: &BackendDefinition, body: &str, mode: ReadingMode) -> Vec<ExecutionLeaf> {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, &go(body)),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            evaluation: k_rust_backend::evaluation::EvaluationMode::Execution,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+}
+
+/// Whether `reason` is the point `point`.
+fn names_point(reason: &IndeterminateReason, point: &str) -> bool {
+    matches!(
+        reason,
+        IndeterminateReason::OpenPoint { point: at, .. } if at.parameter_name() == point
+    )
+}
+
+/// binder-middle-variable-position (kk:t796-binder-middle-nonterminals, point kvar-position,
+/// decided variable-last): `(let x = x in x)[y / x]`. The middle `x` lies outside the bound term
+/// and is replaced, the last is bound and kept; which argument is the KVar decides the value
+/// (`variable-first` gives the term unchanged). A default-mode run takes `variable-last`,
+/// records it, and steps to `done(let x = y in x)`; a strict run stops before the step at the
+/// point. Moved: krust gave the value with no record and a strict run stepped too (ticket
+/// krust-binder-middle-substitution).
+#[test]
+fn a_binder_middle_substitution_records_its_variable_position() {
+    let body = let_in("x", &exp_var("x"), &exp_var("x"));
+    let definition = binder_middle_text(&exp_var("y"), "x");
+    let replaced = internal_term(
+        &definition,
+        &format!("done{{}}({})", let_in("x", &exp_var("y"), &exp_var("x"))),
+    );
+    let default = executing(&definition, &body, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == replaced
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [ParameterReading {
+                    parameter: "binder-middle-variable-position",
+                    reading: "variable-last",
+                }]
+        ),
+        "{default:#?}"
+    );
+    let strict = executing(&definition, &body, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &go(&body))
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "binder-middle-variable-position"))
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+}
+
+/// binder-middle-capture (kk:t796-binder-middle-nonterminals, point middle-scope, decided
+/// `rest`): `(let y = x in y)[y / x]`, the replacement `y` landing in the middle nonterminal and
+/// holding the binder's bound variable free. The default `rest` names no value, so a
+/// default-mode run gives none: its one leaf holds the application unevaluated, not the text's
+/// `let y = y in y` nor a renamed term, and records `rest` (beside `variable-last`, under which
+/// the case arises). A strict run stops before the step at the point. Moved: krust gave `let y = y in y`
+/// with no record and a strict run stepped to it (ticket krust-binder-middle-substitution).
+#[test]
+fn a_binder_middle_capture_gives_no_value() {
+    let body = let_in("y", &exp_var("x"), &exp_var("y"));
+    let definition = binder_middle_text(&exp_var("y"), "x");
+    let text_value = internal_term(
+        &definition,
+        &format!("done{{}}({})", let_in("y", &exp_var("y"), &exp_var("y"))),
+    );
+    let strict = executing(&definition, &body, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &go(&body))
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "binder-middle-capture"))
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+    let unevaluated = internal_term(
+        &definition,
+        &format!("done{{}}({})", subst_one(&body, &exp_var("y"), "x")),
+    );
+    assert_ne!(unevaluated, text_value);
+    let default = executing(&definition, &body, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == unevaluated
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [
+                    ParameterReading {
+                        parameter: "binder-middle-capture",
+                        reading: "rest",
+                    },
+                    ParameterReading {
+                        parameter: "binder-middle-variable-position",
+                        reading: "variable-last",
+                    },
+                ]
+        ),
+        "{default:#?}"
+    );
+}
+
+/// Contrast: `(let x = w in x)[y / x]`, whose middle holds neither `x` nor `y`, is the same
+/// middle under every reading of binder-middle-variable-position, so the step reads no row
+/// of kk:t796-binder-middle-nonterminals: both modes step to `done(let x = w in x)` and record
+/// nothing.
+#[test]
+fn a_binder_middle_holding_neither_kvar_reads_no_row() {
+    let body = let_in("x", &exp_var("w"), &exp_var("x"));
+    let definition = binder_middle_text(&exp_var("y"), "x");
+    let unchanged = internal_term(&definition, &format!("done{{}}({body})"));
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = executing(&definition, &body, mode);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == unchanged
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings().is_empty()
+            ),
+            "{mode:?}: {leaves:#?}"
         );
     }
 }

@@ -47,17 +47,20 @@
 //!
 //! **The record.** Beside the answer, never inside it, a [`DirectRecord`] names the readings of
 //! open parameters the run used, by their full ids ([`reading_ids`]); its JSON document
-//! ([`RecordDocument`]) requires the list. A strict run (the native flow's leg) uses none.
+//! ([`RecordDocument`]) requires the list. Beside it, `picks` names those of them krust picked
+//! for itself at a row whose choice gives `rest`, each `{row, pick}` ([`picks`]). A strict run
+//! (the native flow's leg) uses none.
 
 #![deny(clippy::wildcard_enum_match_arm)]
 
 use crate::backend::{
     Backend, BackendDiagnosticOutput, BackendError, BackendErrorKind, BackendOptions,
     ConditionIndeterminacyOutput, Exhausted, IncompleteSearchOutput, KoreSearchResponse,
-    ReadingModeArg, SearchFailureOutput, SearchRequest, SearchResponse, SearchTypeArg,
-    SmtFailureOutput, StopCause,
+    PickOutput, ReadingModeArg, ReadingOutput, SearchFailureOutput, SearchRequest,
+    SearchResponse, SearchTypeArg, SmtFailureOutput, StopCause, picks_of_readings,
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
+use k_rust_backend::open_point::NamedReadings;
 use k_rust_backend::rule::ClassifiedAxiom;
 use k_rust_backend::session::BackendSession;
 use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
@@ -210,10 +213,19 @@ pub enum DirectAnswer<K = Pattern> {
     Exhausted {
         cause: String,
     },
+    /// krust cannot give the end under the request's named readings ([`direct_record_under`]):
+    /// its code has no path that takes the named reading of `parameter` (a registry parameter's
+    /// name), the definition's load read `parameter` by another reading, or the run met a step
+    /// at `parameter` that computes by another reading and stopped there. `cause` names the
+    /// hypothesis. No end is stated.
+    CouldNotApply {
+        parameter: String,
+        cause: String,
+    },
 }
 
-/// A run that gives no answer: a stop of the host, or a defect of krust (a strict search that
-/// took a reading). The text says which.
+/// A run that gives no answer: a stop of the host, a defect of krust (a strict search that
+/// took a reading), or a malformed list of named readings. The text says which.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DirectFailure(pub String);
 
@@ -371,9 +383,15 @@ pub fn search_error_reason(error: &BackendError) -> Reason {
         // does not answer.
         // BackendErrorKind is this crate's own, so a kind added to it fails to compile here until
         // it has a row.
-        Some(BackendErrorKind::StopConditionRefused) | None => {
-            Reason::Unsupported(tickets::UNMAPPED)
-        }
+        // [`direct_record_under`] refuses named readings before the search, answering
+        // could-not-apply; should the search refuse them, it is a kind this table does not
+        // answer either.
+        Some(
+            BackendErrorKind::StopConditionRefused
+            | BackendErrorKind::InvalidReadings
+            | BackendErrorKind::ReadingNotApplied,
+        )
+        | None => Reason::Unsupported(tickets::UNMAPPED),
     }
 }
 
@@ -615,10 +633,36 @@ pub fn search_answer<K: Clone>(
     rewrites_stated: bool,
     end: impl FnOnce(Vec<K>) -> Result<Vec<K>, DirectFailure>,
 ) -> Result<DirectAnswer<K>, DirectFailure> {
-    if mode == ReadingModeArg::Strict && !response.readings.is_empty() {
+    search_answer_under(
+        response,
+        mode,
+        &NamedReadings::default(),
+        rewrites_stated,
+        end,
+    )
+}
+
+/// [`search_answer`] of a search under the named readings `named`: a strict search takes those
+/// and no other reading, so one other in its response is a defect, no answer.
+///
+/// # Errors
+/// As [`search_answer`].
+pub fn search_answer_under<K: Clone>(
+    response: &SearchResponse<K>,
+    mode: ReadingModeArg,
+    named: &NamedReadings,
+    rewrites_stated: bool,
+    end: impl FnOnce(Vec<K>) -> Result<Vec<K>, DirectFailure>,
+) -> Result<DirectAnswer<K>, DirectFailure> {
+    let unnamed = response
+        .readings
+        .iter()
+        .filter(|reading| named.reading_of(&reading.parameter) != Some(reading.reading.as_str()))
+        .count();
+    if mode == ReadingModeArg::Strict && unnamed > 0 {
         return Err(DirectFailure(format!(
-            "a strict search took {} reading(s) of an open parameter",
-            response.readings.len()
+            "a strict search took {unnamed} reading(s) of an open parameter its named readings \
+             do not name"
         )));
     }
     if response.initial_bottom && !response.states.is_empty() {
@@ -729,7 +773,8 @@ pub fn search_answer<K: Clone>(
         DirectAnswer::Finals(finals) => end(finals).map(DirectAnswer::Finals),
         answer @ (DirectAnswer::Refused { .. }
         | DirectAnswer::Unsupported { .. }
-        | DirectAnswer::Exhausted { .. }) => Ok(answer),
+        | DirectAnswer::Exhausted { .. }
+        | DirectAnswer::CouldNotApply { .. }) => Ok(answer),
     }
 }
 
@@ -875,6 +920,24 @@ pub fn reading_id(parameter: &str, reading: &str) -> Result<String, DirectFailur
 /// # Errors
 /// [`DirectFailure`] for a reading of a parameter the registry does not name.
 pub fn reading_ids<K>(response: &SearchResponse<K>) -> Result<Vec<String>, DirectFailure> {
+    let mut ids = std::collections::BTreeSet::new();
+    for reading in recorded_readings(response) {
+        ids.insert(reading_id(&reading.parameter, &reading.reading)?);
+    }
+    Ok(ids.into_iter().collect())
+}
+
+/// The distinct values krust picks for itself among every reading the search recorded
+/// ([`reading_ids`]'s), sorted, each `{row, pick}` ([`PickOutput`]): a default run takes such a
+/// pick at a row whose choice gives `rest`, `unspecified` included; a strict run takes none.
+pub fn picks<K>(response: &SearchResponse<K>) -> Vec<PickOutput> {
+    let readings = recorded_readings(response).cloned().collect::<Vec<_>>();
+    picks_of_readings(&readings)
+}
+
+/// Every reading the search recorded: the response's own list and those of each state's path,
+/// the finals' and the incomplete entries'.
+fn recorded_readings<K>(response: &SearchResponse<K>) -> impl Iterator<Item = &ReadingOutput> {
     let entry_states = response.incomplete.iter().flat_map(|entry| match entry {
         IncompleteSearchOutput::ResultBound => Vec::new(),
         IncompleteSearchOutput::BreadthBound { states } => states.iter().collect(),
@@ -886,27 +949,27 @@ pub fn reading_ids<K>(response: &SearchResponse<K>) -> Result<Vec<String>, Direc
         | IncompleteSearchOutput::PlacementBound { state, .. }
         | IncompleteSearchOutput::Smt { state, .. } => vec![state],
     });
-    let mut ids = std::collections::BTreeSet::new();
-    for reading in response.readings.iter().chain(
+    response.readings.iter().chain(
         response
             .states
             .iter()
             .chain(entry_states)
             .flat_map(|state| state.readings.iter()),
-    ) {
-        ids.insert(reading_id(&reading.parameter, &reading.reading)?);
-    }
-    Ok(ids.into_iter().collect())
+    )
 }
 
 /// krust's record of a native case: its answer, and beside it, never inside it, the readings of
 /// open parameters the run used, as full reading ids (k-rust-a8's ruling: every leg's record
 /// carries `readings`; an empty list says no reading was used). A strict run uses none; an answer
-/// decided before the search (at parse or load) uses none.
+/// decided before the search (at parse or load) uses none. `picks` names those of them that are
+/// krust's own picks at a row whose choice gives `rest` ([`picks`]), by row and pick name, so
+/// that a consumer tells a pick from a decided reading of the same name at another row;
+/// `readings` lists them too.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DirectRecord {
     pub answer: DirectAnswer,
     pub readings: Vec<String>,
+    pub picks: Vec<PickOutput>,
 }
 
 /// The kind of answer of a [`RecordDocument`].
@@ -917,6 +980,7 @@ pub enum AnswerKind {
     Refused,
     Unsupported,
     Exhausted,
+    CouldNotApply,
 }
 
 /// The reason of a refused or unsupported answer: the entry id or ticket, and the K `String`
@@ -930,8 +994,10 @@ pub struct ReasonDocument {
 }
 
 /// A [`DirectRecord`] as JSON, the document the binding gives an adapter:
-/// `{answer, finals?, reason?, cause?, readings}`, `finals` each a KORE JSON v1 document (a
-/// string). `readings` is required: a document without it does not read.
+/// `{answer, finals?, reason?, cause?, readings, picks}`, `finals` each a KORE JSON v1 document
+/// (a string), `picks` each `{row, pick}`. `readings` is required: a document without it does
+/// not read. `picks` is always written, `[]` when none; a document without it reads as one with
+/// none, as a record written before the member was.
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RecordDocument {
@@ -942,7 +1008,12 @@ pub struct RecordDocument {
     pub reason: Option<ReasonDocument>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
+    /// The registry parameter a `could-not-apply` answer names; absent on every other answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameter: Option<String>,
     pub readings: Vec<String>,
+    #[serde(default)]
+    pub picks: Vec<PickOutput>,
 }
 
 impl RecordDocument {
@@ -972,6 +1043,11 @@ impl DirectRecord {
                     .map_err(|error| DirectFailure(error.to_string()))?,
             })
         };
+        let parameter = if let DirectAnswer::CouldNotApply { parameter, .. } = &self.answer {
+            Some(parameter.clone())
+        } else {
+            None
+        };
         let (answer, finals, reason, cause) = match &self.answer {
             DirectAnswer::Finals(finals) => (
                 AnswerKind::Finals,
@@ -1000,13 +1076,18 @@ impl DirectRecord {
             DirectAnswer::Exhausted { cause } => {
                 (AnswerKind::Exhausted, None, None, Some(cause.clone()))
             }
+            DirectAnswer::CouldNotApply { cause, .. } => {
+                (AnswerKind::CouldNotApply, None, None, Some(cause.clone()))
+            }
         };
         Ok(RecordDocument {
             answer,
             finals,
             reason,
             cause,
+            parameter,
             readings: self.readings.clone(),
+            picks: self.picks.clone(),
         })
     }
 }
@@ -1070,10 +1151,105 @@ pub fn direct_record(
     budget: Budget,
     mode: ReadingModeArg,
 ) -> Result<DirectRecord, DirectFailure> {
+    direct_record_under(
+        definition_kore,
+        module_name,
+        start_kore,
+        budget,
+        mode,
+        &[] as &[&str],
+    )
+}
+
+/// The full ids of the named readings `named`, sorted ([`reading_id`]).
+fn named_ids(named: &NamedReadings) -> Vec<String> {
+    let mut ids: Vec<String> = named
+        .readings()
+        .iter()
+        .filter_map(|reading| reading_id(reading.parameter, reading.reading).ok())
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// The could-not-apply record of a hypothesis krust cannot apply: no reading is taken.
+fn could_not_apply(parameter: &str, cause: String) -> DirectRecord {
+    DirectRecord {
+        answer: DirectAnswer::CouldNotApply {
+            parameter: parameter.to_owned(),
+            cause,
+        },
+        readings: Vec::new(),
+        picks: Vec::new(),
+    }
+}
+
+/// The parameter a search under `named` stopped at, taking no reading, where `named` names it:
+/// under the named readings a run stops at a point they name only where a step there computes
+/// by another reading than theirs (`open_point::answer`), so the hypothesis is not applied there.
+fn stopped_at_named<K>(response: &SearchResponse<K>, named: &NamedReadings) -> Option<String> {
+    let named_stop = |failure: &SearchFailureOutput<K>| {
+        if let SearchFailureOutput::OpenPoint { parameter, .. } = failure {
+            named
+                .reading_of(parameter)
+                .is_some()
+                .then(|| parameter.clone())
+        } else {
+            None
+        }
+    };
+    response.incomplete.iter().find_map(|entry| {
+        if let IncompleteSearchOutput::Indeterminate { reason, .. }
+        | IncompleteSearchOutput::Simplification { error: reason, .. } = entry
+        {
+            named_stop(reason)
+        } else {
+            None
+        }
+    })
+}
+
+/// [`direct_record`] under the named readings `readings`, each a reading id
+/// `kk:<entry>[/<point>]#<reading>` (`k_rust_backend::open_point::NamedReadings`): the end
+/// under them, the run taking each named reading at its point in either mode and reading the
+/// points they do not name as `mode` says. The record's `readings` lists the named readings
+/// whole beside those the run took, so a consumer reads `readings ⊇ H`; its `picks` name none of
+/// them.
+///
+/// The answer is [`DirectAnswer::CouldNotApply`], naming the parameter and taking no reading,
+/// where krust's code has no path that takes a named reading (refused before the text is read),
+/// where the definition's load read the parameter by another reading, or where the run met a
+/// step at a named parameter that computes by another reading and stopped there.
+///
+/// # Errors
+/// [`DirectFailure`] where the run gives no answer, as [`direct_record`]'s, and where `readings`
+/// is malformed: an id that names no open point or no reading of it, an entry of several points
+/// named without its point, or two readings of one point.
+pub fn direct_record_under<S: AsRef<str>>(
+    definition_kore: &str,
+    module_name: &str,
+    start_kore: &str,
+    budget: Budget,
+    mode: ReadingModeArg,
+    readings: &[S],
+) -> Result<DirectRecord, DirectFailure> {
+    let named = match NamedReadings::from_ids(readings) {
+        Ok(named) => named,
+        Err(error @ k_rust_backend::open_point::NamedReadingError::NoCodePath { parameter, .. }) => {
+            return Ok(could_not_apply(parameter, error.to_string()));
+        }
+        Err(error) => {
+            return Err(DirectFailure(format!(
+                "the request's named readings are malformed: {error}"
+            )));
+        }
+    };
+    let ids = named_ids(&named);
     let before_search = |answer: Result<DirectAnswer, DirectFailure>| {
         answer.map(|answer| DirectRecord {
             answer,
-            readings: Vec::new(),
+            readings: ids.clone(),
+            picks: Vec::new(),
         })
     };
     let definition = match parse_definition(definition_kore) {
@@ -1144,18 +1320,39 @@ pub fn direct_record(
             )));
         }
     };
+    // A theory that states a unit law krust does not read has no end krust can give
+    // ([`unread_unit_law`]): refused before the search, whatever the start holds.
+    if let Some(symbol) = unread_unit_law(&definition) {
+        return before_search(Ok(DirectAnswer::Unsupported {
+            ticket: tickets::DECLARATION,
+            cause: format!(
+                "the symbol {symbol} carries unit{{}}(..), whose unit law krust does not read \
+                 (ticket krust-constructor-attribute-sites; kk:t100-ctor-unit): the run's finals \
+                 need not be the theory's end, and the theory may have no model"
+            ),
+        }));
+    }
     // Whether the theory states a rewrite axiom, of the axioms as classified, before the load
     // drops any rule it does not take ([`search_answer`]).
-    // A start that holds a constructor with a `unit{}()` attribute is answered as if a rewrite
-    // axiom were stated: krust does not yet read the unit law (ticket
-    // krust-constructor-attribute-sites), so its final would be the start spelled outside the
-    // normal form the theory gives (`c(e(), e())` for `e()`), and the open definedness stays the
-    // honest answer (a8 ruling 2026-11-28 on kk:t413-inj-no-subsort-pair; controls c171, c173).
     let rewrites_stated = loaded
         .classified_axioms()
         .iter()
-        .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }))
-        || holds_unit_constructor(&definition, &start);
+        .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }));
+    // A load that read a named parameter by another reading computed its verdicts under that
+    // one: the run cannot take the named reading (the text's and the start's refusals above
+    // hold under every reading, so they answer first).
+    if let Some((asked, load)) = named.load_conflict(loaded.load_readings()) {
+        return Ok(could_not_apply(
+            asked.parameter,
+            format!(
+                "krust cannot apply the hypothesis {}: the definition's load read {} by {}, and \
+                 its verdicts rest on that reading",
+                reading_id(asked.parameter, asked.reading)?,
+                asked.parameter,
+                load.reading
+            ),
+        ));
+    }
     let mut backend = match Backend::from_session(
         BackendSession::with_definition(loaded),
         BackendOptions::DEFAULT,
@@ -1174,6 +1371,7 @@ pub fn direct_record(
         max_depth: Some(budget.max_depth),
         max_breadth: Some(budget.max_breadth),
         reading_mode: mode,
+        readings: ids.clone(),
         ..SearchRequest::new(start)
     };
     let response: KoreSearchResponse = match backend.search_kore(request) {
@@ -1185,54 +1383,77 @@ pub fn direct_record(
             ));
         }
     };
+    if let Some(parameter) = stopped_at_named(&response, &named) {
+        let hypothesis = named
+            .reading_of(&parameter)
+            .map(|reading| reading_id(&parameter, reading))
+            .transpose()?
+            .unwrap_or_else(|| parameter.clone());
+        return Ok(could_not_apply(
+            &parameter,
+            format!(
+                "krust cannot apply the hypothesis {hypothesis}: the run met a step at \
+                 {parameter} that computes by another reading, and stopped there"
+            ),
+        ));
+    }
+    let mut readings = reading_ids(&response)?;
+    readings.extend(ids);
+    readings.sort();
+    readings.dedup();
     Ok(DirectRecord {
-        answer: search_answer(&response, mode, rewrites_stated, |finals| {
+        answer: search_answer_under(&response, mode, &named, rewrites_stated, |finals| {
             let sort = start_sort.ok_or_else(|| {
                 DirectFailure("a start that reads against the module has no sort".to_owned())
             })?;
             normal_end(&definition, module_name, &sort, &finals)
         })?,
-        readings: reading_ids(&response)?,
+        readings,
+        picks: picks(&response)
+            .into_iter()
+            .filter(|pick| named.reading_of(&pick.row) != Some(pick.pick.as_str()))
+            .collect(),
     })
 }
 
-/// Whether `start` applies a symbol `definition` declares with both `constructor{}()` and a
-/// `unit{}(..)` attribute: a unit law the theory states and krust does not yet read.
-fn holds_unit_constructor(definition: &Definition, start: &Pattern) -> bool {
-    let has = |attributes: &k_rust_kore::kore::ast::Attributes, name: &str| {
-        attributes.0.iter().any(|attribute| {
-            matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == name)
-        })
-    };
-    let unit_constructors: std::collections::BTreeSet<&str> = definition
+/// The first symbol `definition` declares, with no hook, carrying a `unit{}(..)` attribute: a
+/// unit law the theory states and krust does not read.
+///
+/// Such a declaration of `c` with `unit{}(e())` states `c(K, e()) = K` and `c(e(), K) = K`
+/// (kk:t100-ctor-unit [ruling.kore] (2)). The backend reads a unit only as a hooked collection's
+/// law, so a run of such a theory can answer a final the law equates with another term, spelled
+/// outside the end's normal form (`plus(x, .E)` for `x`), miss or take a step the law decides,
+/// and, where `c` is also injective or apart from `e` (a written fact, or `constructor{}()` read
+/// by the decided default of kk:t396-ctor-attribute-alone), meet a theory with no model
+/// (kk:t100-ctor-unit (3)). No model is the theory's, not the start's, so the request is refused
+/// wherever such a declaration stands, whatever the start holds. A hooked symbol is no such
+/// declaration: a collection's concatenation carries `unit{}(..)` as kompile writes it, and its
+/// unit law is the collection's, which the backend reads.
+fn unread_unit_law(definition: &Definition) -> Option<&str> {
+    definition
         .modules
         .iter()
         .flat_map(|module| &module.sentences)
-        .filter_map(|sentence| match sentence {
+        .find_map(|sentence| match sentence {
             k_rust_kore::kore::ast::Sentence::SymbolDeclaration {
-                symbol, attributes, ..
-            } => (has(attributes, "constructor") && has(attributes, "unit"))
+                hooked: false,
+                symbol,
+                attributes,
+                ..
+            } => attributes
+                .0
+                .iter()
+                .any(|attribute| {
+                    matches!(attribute, Pattern::Application { symbol, .. } if symbol.name == "unit")
+                })
                 .then_some(symbol.name.as_str()),
-            k_rust_kore::kore::ast::Sentence::Import { .. }
+            k_rust_kore::kore::ast::Sentence::SymbolDeclaration { hooked: true, .. }
+            | k_rust_kore::kore::ast::Sentence::Import { .. }
             | k_rust_kore::kore::ast::Sentence::SortDeclaration { .. }
             | k_rust_kore::kore::ast::Sentence::AliasDeclaration { .. }
             | k_rust_kore::kore::ast::Sentence::Axiom { .. }
             | k_rust_kore::kore::ast::Sentence::Claim { .. } => None,
         })
-        .collect();
-    if unit_constructors.is_empty() {
-        return false;
-    }
-    let mut stack = vec![start];
-    while let Some(pattern) = stack.pop() {
-        if let Pattern::Application { symbol, .. } = pattern
-            && unit_constructors.contains(symbol.name.as_str())
-        {
-            return true;
-        }
-        stack.extend(k_rust_kore::kore::walk::children(pattern));
-    }
-    false
 }
 
 #[cfg(test)]

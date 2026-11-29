@@ -3178,8 +3178,9 @@ struct HeadScalars {
     stated_ceil_conditions: bool,
     /// How the decision reads a parameter of KCore's registry (`open_point::scope_key`): a
     /// verdict a default-mode run decided on a reading is no verdict for a nested evaluation that
-    /// withholds it, nor one a withholding evaluation left undecided a run's.
-    reading: Option<(crate::open_point::ReadingMode, bool)>,
+    /// withholds it, nor one a withholding evaluation left undecided a run's; nor one taken under
+    /// other named readings (`open_point::scope_key`).
+    reading: Option<(crate::open_point::ReadingMode, bool, u64)>,
 }
 
 /// A head's content, borrowed from a kept key ([`ConditionMemoHead::view`]) or from a decision's
@@ -4567,26 +4568,20 @@ fn defined_arm(
             region.stated
         } else {
             match region.picked {
-                // A default-mode run decides by the parameter's choice and records it, and an
-                // Explore run by its assigned reading.
+                // A default-mode run decides by the parameter's choice and records it.
                 Some(picked)
-                    if crate::open_point::decides_by_reading(region.point, &region.readings) =>
+                    if crate::open_point::decides_symbolically(region.point, &region.readings) =>
                 {
                     picked
                 }
                 None if region.unstated => {
                     // The reading taken states nothing in the open region (`rest`): the
                     // condition left opaque is its answer, taken and recorded as default mode
-                    // records a `rest`, with no gap.
-                    crate::open_point::decides_by_reading(region.point, &region.readings);
+                    // records a `rest`.
+                    crate::open_point::decides_symbolically(region.point, &region.readings);
                     return Ok(predicate.clone());
                 }
-                picked => {
-                    if picked.is_none() {
-                        // An Explore run whose assigned reading states, in the open region,
-                        // what the decider does not state.
-                        crate::open_point::note_unanswered(region.point);
-                    }
+                _ => {
                     // The split holds under every reading: the opaque atom carries the condition.
                     return Ok(predicate.clone());
                 }
@@ -9741,15 +9736,12 @@ fn root_builtin(
         // (`open_point::answer_readings`). A default-mode run takes the parameter's reading;
         // under `hook-carries` the hook is the library's operation at this sort too, so the
         // set is `\bottom` as below, and the reading is recorded. Elsewhere the evaluation
-        // stops there, naming the point: a strict run's halt (an Explore run's where the point
-        // is unassigned, which records it as needed), or work that takes no reading, which
-        // reads the stop as an undecided outcome. Under `rest`, taken as `hook-carries` is and
-        // recorded, the set's value is "an element of the declared sort the interpretation
+        // stops there, naming the point: a strict run's halt, or work that takes no reading,
+        // which reads the stop as an undecided outcome. Under `rest`, taken as `hook-carries` is
+        // and recorded, the set's value is "an element of the declared sort the interpretation
         // chooses, or nothing" (kk:t207-hook-result-sort): the set left unevaluated, its
         // definedness the opaque `\ceil` the definedness walk leaves under `rest`, states only
-        // what holds under every interpretation, which is `rest`'s answer, and no gap. An
-        // Explore assignment of `dedup`, under which the set is the union of its elements, is
-        // one krust computes nothing of here: a gap (`open_point::note_unanswered`).
+        // what holds under every interpretation, which is `rest`'s answer.
         if let TermKind::Set { definition, .. } = term.kind()
             && let Some(point) = definition.set_kind.repeat_open_point()
         {
@@ -9760,9 +9752,6 @@ fn root_builtin(
                 return Ok(ControlFlow::Continue(None));
             }
             let carries = reading == Some(crate::open_point::HOOK_CARRIES);
-            if read && !carries {
-                crate::open_point::note_unanswered(point);
-            }
             if !(read && carries) {
                 return Err(SimplificationError::OpenPoint {
                     point,
@@ -14793,16 +14782,10 @@ mod tests {
             ),
             "{classes:?}"
         );
-        assert!(
-            matches!(
-                classes[2],
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    defined: true,
-                    ..
-                })
-            ),
-            "{classes:?}"
-        );
+        // Moved: a letter digit was the class letter-case, withheld in a proof as a defined
+        // value; it is the open point base2string-letter-case now, whose decided `lowercase` the
+        // default-mode scope takes, giving "ff" (kk:t466-string-int-conversions-off-syntax).
+        assert!(matches!(classes[2], BuiltinResult::Value(_)), "{classes:?}");
         assert!(
             matches!(
                 classes[3],

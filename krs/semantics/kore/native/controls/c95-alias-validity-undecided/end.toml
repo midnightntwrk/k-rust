@@ -4,11 +4,15 @@
 # beside it from this file.
 module = "C95-ALIAS-VALIDITY-UNDECIDED"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the one added axiom is SortS{}'s no-junk (a and b), which applies no alias,
+so fix is still applied by no pattern and its validity is still undecided.
 The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
 \not(\and(a, b)), the rewrite axiom a => b, and the alias fix{}(X:SortS{}) := \mu{}(@Z:SortS{},
 X:SortS{}), which no pattern of the text applies. The start is a.
 Validity. A valid alias sentence's right side is a valid pattern of the declared result sort
-(kore-syntax.md:313, definition condition 4c; kk:t419-alias-sentence (3)). A fixpoint's sort and
+(kore-syntax.md:313, definition condition 4c; kk:t419-alias-sentence (3)). A fixpoint's sort (kk:t690-mu-nu-meaning (1)) and
 its operand's sort are what kore.k does not read, so it does not decide 4c here: the text may be
 invalid, and an invalid text has no theory (kk:t412-ill-sorted-application (2)). Validity is a
 condition on the whole text, whatever a run reads (k-rust-a8's ruling, KK-ALIAS-2), so the alias

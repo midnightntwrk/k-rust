@@ -1,0 +1,40 @@
+[]
+module C797-KD790-T790-SIGN-SWAPPED
+  sort SortS{} []
+  // B is Bytes's domain and N Int's, by their sort hooks; E and G are plain sorts. BE's id and
+  // symbol'Kywd' name one constant, as kompile writes them; G's two constructors have Signed's and
+  // Unsigned's keywords exchanged: the symbol whose id is LblsignedBytes carries Unsigned's
+  // symbol'Kywd', and the symbol whose id is LblunsignedBytes Signed's
+  hooked-sort SortB{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  sort SortG{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol LblbigEndianBytes{}() : SortE{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes"), functional{}(), injective{}()]
+  symbol LblsignedBytes{}() : SortG{} [constructor{}(), symbol'Kywd'{}("unsignedBytes"), functional{}(), injective{}()]
+  symbol LblunsignedBytes{}() : SortG{} [constructor{}(), symbol'Kywd'{}("signedBytes"), functional{}(), injective{}()]
+  // i2b and b2i are BYTES.int2bytes and BYTES.bytes2int, by their hooks: function and total, as
+  // K's text declares them (domains.md:2082-2083)
+  hooked-symbol Lbli2b{}(SortN{}, SortN{}, SortE{}) : SortB{} [function{}(), total{}(), hook{}("BYTES.int2bytes"), functional{}()]
+  hooked-symbol Lblb2i{}(SortB{}, SortE{}, SortG{}) : SortN{} [function{}(), total{}(), hook{}("BYTES.bytes2int"), functional{}()]
+  // go, every c-term and the three constructors denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortE{}, \equals{SortE{}, R} (Val:SortE{}, LblbigEndianBytes{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortG{}, \equals{SortG{}, R} (Val:SortG{}, LblsignedBytes{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortG{}, \equals{SortG{}, R} (Val:SortG{}, LblunsignedBytes{}())) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of the bytes <FF FE> = i2b(2, 65534, BE) read big-endian under the symbol named
+  // LblsignedBytes, whose symbol'Kywd' is Unsigned's
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblb2i{}(Lbli2b{}(\dv{SortN{}}("2"), \dv{SortN{}}("65534"), LblbigEndianBytes{}()), LblbigEndianBytes{}(), LblsignedBytes{}()))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{} \not{SortG{}}(\and{SortG{}}(LblsignedBytes{}(), LblunsignedBytes{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lbli2b{}(K0:SortN{}, K1:SortN{}, K2:SortE{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblb2i{}(K0:SortB{}, K1:SortE{}, K2:SortG{}))) [functional{}()]
+  axiom{} \or{SortE{}}(LblbigEndianBytes{}(), \bottom{SortE{}}()) [constructor{}()]
+  axiom{} \or{SortG{}}(LblsignedBytes{}(), LblunsignedBytes{}(), \bottom{SortG{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

@@ -3,9 +3,11 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: c92-alias-recursive's (constants a and b, their one-value and apart axioms, the alias
 #   loop{}(X:SortS{}) := loop{}(X:SortS{}) and the rewrite axiom a => loop(b)), and one more axiom,
-#   \nu{}(@X:SortS{}, @X:SortS{}), a greatest fixpoint. The start is a.
+#   \nu{}(@X:SortS{}, @X:SortS{}), a greatest fixpoint, of sort SortS{} (kk:t690-mu-nu-meaning (1)). The start is a.
 #   The refusal's premise. Under kk:t481-recursive-alias's decided default undefined
 #   (parameter recursive-alias-application) an axiom applying a recursive alias leaves the module no
 #   theory, and the request is refused naming t481 (../SCHEMA.md 2.3, refused); that refusal is of a

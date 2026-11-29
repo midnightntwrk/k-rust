@@ -5,9 +5,12 @@
 //!
 //! Every run is on a private copy of `testdata/flow/determinacy`, driven through
 //! `kink_flow::cli::run`. Its baseline shows an integer in base 10, which no run reads an open
-//! value of; `hex` shows it in base 16, so on `big` (255) its run takes `"ff"`, whose letter case
-//! the definition leaves open (k-rust class `letter-case`), and on `nine` it takes `"9"`, which
-//! has no letter and agrees.
+//! value of; `tie` adds `Float2Int(I / 510)` to it first, so on `big` (255) its run rounds 0.5,
+//! a tie whose integer the definition leaves open ("the nearest integer" names 0 and 1; k-rust
+//! class `float-rounding`), and on `nine` it rounds 9 / 510, no tie, to 0, and agrees.
+//!
+//! Moved for k-rust's base2string-letter-case: the open value was `Base2String`'s letter case
+//! (`hex` showed 255 in base 16, `"ff"`), now a decided open point and no mark.
 
 mod flow_support;
 
@@ -118,9 +121,9 @@ fn timeless(value: &Value) -> Value {
     }
 }
 
-/// With the key, `hex` is killed by `big` on its determinacy slot alone: its end slots are
+/// With the key, `tie` is killed by `big` on its determinacy slot alone: its end slots are
 /// `unknown` (its run gave no side), the slot names its subjects, the kill has no ends difference,
-/// and `nine`, where `hex` reads no open value, agrees on every slot. `decimal-again` survives
+/// and `nine`, where `tie` reads no open value, agrees on every slot. `decimal-again` survives
 /// with the slot agreeing, and `off-by-one` is killed by its end with the slot agreeing. A second
 /// run serves every program from tier 1 with the same entries.
 #[test]
@@ -128,13 +131,13 @@ fn timeless(value: &Value) -> Value {
 fn a_mutant_that_reaches_an_open_value_is_killed_by_the_determinacy_slot() {
     let manifest = fixture("killed", true);
     let document = run(&manifest, &serial());
-    let hex = row(&document, "hex");
+    let tie = row(&document, "tie");
     assert_eq!(
-        (hex["status"].as_str(), hex["killer"].as_str()),
+        (tie["status"].as_str(), tie["killer"].as_str()),
         (Some("killed"), Some("big")),
-        "{hex:#}"
+        "{tie:#}"
     );
-    let big = entry(hex, "big");
+    let big = entry(tie, "big");
     assert_eq!(big["outcome"], "distinguish", "{big:#}");
     assert_eq!(
         big["slots"],
@@ -152,7 +155,7 @@ fn a_mutant_that_reaches_an_open_value_is_killed_by_the_determinacy_slot() {
     assert_eq!(big["cause"], Value::Null, "{big:#}");
     // `nine`, where the run reads no open value, agrees on every slot where it ran before the
     // kill.
-    if let Some(nine) = hex["executed"]
+    if let Some(nine) = tie["executed"]
         .as_array()
         .unwrap()
         .iter()
@@ -186,7 +189,7 @@ fn a_mutant_that_reaches_an_open_value_is_killed_by_the_determinacy_slot() {
     // Tier 1: the second run's entries are the first's, read from the store.
     let warm = run(&manifest, &serial());
     assert_eq!(verdicts(&warm), verdicts(&document));
-    for id in ["hex", "decimal-again", "off-by-one"] {
+    for id in ["tie", "decimal-again", "off-by-one"] {
         for (cold, warm) in row(&document, id)["executed"]
             .as_array()
             .unwrap()
@@ -214,7 +217,7 @@ fn a_mutant_that_reaches_an_open_value_is_killed_by_the_determinacy_slot() {
     }
 }
 
-/// Without the key nothing changes: `hex` is `unknown` with reason `implementation-chosen-value`,
+/// Without the key nothing changes: `tie` is `unknown` with reason `implementation-chosen-value`,
 /// as before the key existed, no entry has a determinacy slot, the tier-1 context does not name
 /// it, and the other rows keep their verdicts.
 #[test]
@@ -222,13 +225,13 @@ fn a_mutant_that_reaches_an_open_value_is_killed_by_the_determinacy_slot() {
 fn without_the_key_a_mutant_that_reaches_an_open_value_is_unknown() {
     let with = run(&fixture("with-key", true), &serial());
     let document = run(&fixture("without-key", false), &serial());
-    let hex = row(&document, "hex");
+    let tie = row(&document, "tie");
     assert_eq!(
-        (hex["status"].as_str(), hex["reason"].as_str()),
+        (tie["status"].as_str(), tie["reason"].as_str()),
         (Some("unknown"), Some("implementation-chosen-value")),
-        "{hex:#}"
+        "{tie:#}"
     );
-    assert_eq!(entry(hex, "big")["outcome"], "unknown", "{hex:#}");
+    assert_eq!(entry(tie, "big")["outcome"], "unknown", "{tie:#}");
     for row in document["mutations"].as_array().unwrap() {
         for entry in row["executed"].as_array().unwrap() {
             assert!(entry["slots"].get("determinacy").is_none(), "{entry:#}");
@@ -241,14 +244,16 @@ fn without_the_key_a_mutant_that_reaches_an_open_value_is_unknown() {
     let others = |document: &Value| {
         verdicts(document)
             .into_iter()
-            .filter(|(id, ..)| id != "hex")
+            .filter(|(id, ..)| id != "tie")
             .collect::<Vec<_>>()
     };
     assert_eq!(others(&document), others(&with));
 }
 
 /// A baseline that itself reads the open value keeps today's verdict with the key: the program is
-/// not comparable, and every row is as without the key.
+/// not comparable, and every row is as without the key. The baseline is the fixture's `tie`, whose
+/// run on `big` rounds the tie 0.5; its one mutation, `decimal`, shows the integer alone, which
+/// reads no open value.
 #[test]
 #[ignore = "kink"]
 fn a_baseline_that_reads_an_open_value_keeps_its_verdict() {
@@ -256,18 +261,21 @@ fn a_baseline_that_reads_an_open_value_keeps_its_verdict() {
         let manifest = fixture(test, key);
         let spec = manifest.with_file_name("determinacy.k");
         let text = fs::read_to_string(&spec).unwrap();
-        let hex = text.replace("str(Base2String(I, 10))", "str(Base2String(I, 16))");
-        assert_ne!(hex, text);
-        fs::write(&spec, hex).unwrap();
+        let tie = text.replace(
+            "str(Base2String(I, 10))",
+            "str(Base2String(I +Int Float2Int(Int2Float(I, 53, 11) /Float 510.0), 10))",
+        );
+        assert_ne!(tie, text);
+        fs::write(&spec, tie).unwrap();
         fs::write(
             manifest.with_file_name("MUTATIONS.toml"),
             r#"[[mutation]]
 id = "decimal"
-note = "shows the integer in base 10, which reads no open value"
+note = "shows the integer alone in base 10, which reads no open value"
 
   [[mutation.edit]]
   rule = "show"
-  find = "Base2String(I, 16)"
+  find = "Base2String(I +Int Float2Int(Int2Float(I, 53, 11) /Float 510.0), 10)"
   replace = "Base2String(I, 10)"
 "#,
         )
@@ -289,7 +297,7 @@ note = "shows the integer in base 10, which reads no open value"
 }
 
 /// Two jobs give the serial run's document, and `--full` the first-kill run's verdicts, with
-/// `hex` killed by `big` alone (its run on `nine` agreeing on every slot) and `off-by-one` by both
+/// `tie` killed by `big` alone (its run on `nine` agreeing on every slot) and `off-by-one` by both
 /// programs.
 #[test]
 #[ignore = "kink"]
@@ -314,8 +322,8 @@ fn jobs_and_full_read_a_determinacy_kill_as_any_kill() {
         },
     );
     assert_eq!(verdicts(&full), verdicts(&serial_document));
-    assert_eq!(row(&full, "hex")["killed_by"], serde_json::json!(["big"]));
-    let nine = entry(row(&full, "hex"), "nine");
+    assert_eq!(row(&full, "tie")["killed_by"], serde_json::json!(["big"]));
+    let nine = entry(row(&full, "tie"), "nine");
     assert_eq!(nine["outcome"], "agree", "{nine:#}");
     assert_eq!(nine["slots"]["determinacy"]["outcome"], "agree", "{nine:#}");
     assert_eq!(

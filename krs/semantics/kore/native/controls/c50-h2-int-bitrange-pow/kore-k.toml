@@ -3,6 +3,10 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); bits, sbits and pow, not
+#   total, gain no one-value axiom, so they state nothing of the values the argument derives.
 #   The text: a sort N declared with hook{}("INT.Int"); symbols bits and sbits declared with
 #   hook{}("INT.bitRange") and hook{}("INT.signExtendBitRange") at (N, N, N) : N, and pow with
 #   hook{}("INT.pow") at (N, N) : N, each function{}() and no total{}(); constants go and c of four

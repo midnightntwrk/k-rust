@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c871-cases2-t731-string-ne-le-gt-ge (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C871-CASES2-T731-STRING-NE-LE-GT-GE"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the one
+values of ne, le, gt and ge, which their total{}() already states; none names another value.
+The text: a sort T declared with hook{}("STRING.String") and a sort B with hook{}("BOOL.Bool");
+symbols ne, le, gt and ge declared with hook{}("STRING.ne"), hook{}("STRING.le"),
+hook{}("STRING.gt") and hook{}("STRING.ge"), each at (T, T) : B, function and total; constants go and
+c of twenty-one arguments at B; the one-value axioms of go and of every c-term; the apart axiom
+\not(\and(go, c(X0, .., X20))); and the rewrite axiom go => c(..), whose arguments are the points of
+kk:t731-string-ne-le-gt-ge in the entry's order: ne at ("a", "a"), ("a", "b"), ("", "a"); le at
+("a", "b"), ("b", "a"), ("a", "a"), ("a", "ab"), ("", "a"), ("", ""); gt at ("b", "a"), ("a", "b"),
+("a", "a"), ("ab", "a"), ("", "a"), ("a", ""); ge at ("b", "a"), ("a", "b"), ("a", "a"), ("a", "ab"),
+("a", ""), ("", ""), each literal a \dv{T}. No name is read (kk:t405-hook-attribute [ruling.kore]
+(1) to (3)).
+The signatures. K's text states the four hooks at (String, String) : Bool (domains.md:1866,
+1870-1872), and every sort of the four symbols is declared with the sort hook K's text states it at,
+so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test, and the theory holds the hook's value,
+one element, at every pair of strings (t405 [ruling.kore] (2)).
+The literals. Each \dv of T is the string its literal decodes to (t405 (12)), here Basic Latin
+letters standing for themselves, and "" the string of no characters.
+The values, by kk:t731-string-ne-le-gt-ge, settled, its points: =/=String false, true, true;
+<=String true, false, true, true, true, true; >String true, false, false, true, false, true;
+>=String true, false, true, false, true, true. At a string and itself =/=String and >String are
+false and <=String and >=String true; a proper prefix, "a" of "ab" and "" of "a", is below the
+longer string (its reasons (3) and (5)).
+The step. go steps to c of those twenty-one Bool values, one element by c's one-value axiom, and to
+no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by the apart
+axiom, so it is final (kk:t06-final-configuration).
+The end: that finals pattern, true and false written as Bool's literals (t405 [ruling] (D); reason
+(13); domains.md:1084). No unsettled entry bears: the end is the same in every model, and no ticket
+is answered, the four hooks having a value at every pair of strings.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"))''']

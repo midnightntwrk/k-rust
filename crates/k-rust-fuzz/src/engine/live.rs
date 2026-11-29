@@ -9,7 +9,7 @@ use std::{
 };
 
 use k_rust::{
-    backend::{Backend, CancellationToken, Exhausted, HaltReasonOutput, StopCause},
+    backend::{Backend, CancellationToken, Exhausted, HaltReasonOutput, ReadingOutput, StopCause},
     k_rust_backend::{
         data_term::{DataHeads, Finding, names::Refusal},
         definition::BackendDefinition,
@@ -1926,18 +1926,30 @@ fn run_sides(
 /// ([`DataHere::Foreign`]) has no reading there, so it is not data in both and cannot be
 /// compared; it is marked ([`exec::LeafReport::undeclared_in_other`]) so that the judge names
 /// that reason (FZ-ENGINE-R4 review B1).
+///
+/// The other definition judges under decided readings, as the case's runs read; the readings an
+/// end kept as data took join the case's ([`CaseResult::readings`]), since the comparison of
+/// that end rests on them.
 fn judge_data_in(other: &mut Executor, result: &mut CaseResult) {
+    let mut taken = Vec::new();
     for leaf in &mut result.leaves {
         if leaf.data_end == Some(true) {
             match other.data_here(&leaf.state) {
-                DataHere::Data => {}
-                DataHere::NotData => leaf.data_end = Some(false),
-                DataHere::Foreign => {
+                (DataHere::Data, readings) => taken.extend(readings),
+                (DataHere::NotData, _) => leaf.data_end = Some(false),
+                (DataHere::Foreign, _) => {
                     leaf.data_end = Some(false);
                     leaf.undeclared_in_other = true;
                 }
             }
         }
+    }
+    if !taken.is_empty() {
+        let readings: std::collections::BTreeSet<_> = std::mem::take(&mut result.readings)
+            .into_iter()
+            .chain(taken.into_iter().map(ReadingOutput::from))
+            .collect();
+        result.readings = readings.into_iter().collect();
     }
 }
 

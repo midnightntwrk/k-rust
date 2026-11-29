@@ -1,0 +1,34 @@
+# The end the native kore.k must give the control c290-kkcollq-map-inclusion-updateall (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C290-KKCOLLQ-MAP-INCLUSION-UPDATEALL"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Lane KKCOLLQ: MAP.inclusion and MAP.updateAll at their stated values (n1 CASEPLAN group
+map-inclusion-updateall).
+The text: N declared with INT.Int's sort hook and B with BOOL.Bool's; M with MAP.Map's, its element
+bind at (SortKItem{}, SortKItem{}), so merge, bind and empty (MAP.concat, MAP.element, MAP.unit), incl
+at (M, M) : B (MAP.inclusion) and upd at (M, M) : M (MAP.updateAll) pass kk:t405-hook-attribute
+[ruling.kore] (2)'s test; r and k are constructors, so k(1) to k(7) are seven elements, pairwise apart.
+Write a|->b for bind(k(a), k(b)). Every concatenation written joins maps of disjoint keys, so each map
+term is the map of its pairs (kk:t34-collection-values; kk:t36-map-concat not reached).
+The start is r(incl(1|->2, (1|->2)(3|->4)), incl((1|->2)(3|->4), 1|->2), incl(1|->2, (1|->5)(3|->4)),
+incl(1|->2, 1|->2), incl(empty, 3|->4), upd((1|->2)(3|->4), (3|->5)(6|->7)), upd(1|->2, 1|->2),
+upd(1|->2, 3|->4)).
+The values. M1 <=Map M2 is true where every pair of M1 is a pair of M2, a key M2 binds to another value
+counting as absent, and true at two equal maps (kk:t455-map-inclusion, points 1-5): true, false (3|->4
+is no pair of 1|->2), false (1 is bound to 5, not 2), true, true (.Map has no pair). updateMap(M1, M2)
+holds every pair of M2 and every pair of M1 whose key M2 does not bind (kk:t502-map-update-all, points
+1-3): (1|->2)(3|->5)(6|->7), 1|->2, (1|->2)(3|->4). Each hook gives the operation's value, one element
+(kk:t405-hook-attribute (A)), and r of values is one element, a constructor at the values.
+The end. One final: r at those values, each Map value written in SCHEMA 2.3's normal form, and no
+rule, so the run ends there. The end is settled (both entries are). It kills a mutant that reads
+inclusion of the keys alone (c1-map-inclusion-keys-only: incl(1|->2, (1|->5)(3|->4)) true) and one under
+which M1's value wins at a shared key (c1-map-update-all-first-wins: upd((1|->2)(3|->4), (3|->5)(6|->7))
+would be (1|->2)(3|->4)(6|->7)).
+'''
+
+[[end]]
+finals = ['''Lblr{}(\dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblk{}(\dv{SortN{}}("5"))), Lblbind{}(Lblk{}(\dv{SortN{}}("6")), Lblk{}(\dv{SortN{}}("7"))))), Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblmerge{}(Lblbind{}(Lblk{}(\dv{SortN{}}("1")), Lblk{}(\dv{SortN{}}("2"))), Lblbind{}(Lblk{}(\dv{SortN{}}("3")), Lblk{}(\dv{SortN{}}("4")))))''']

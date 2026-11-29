@@ -85,8 +85,10 @@
 //! 6. After every call, each program's baseline row from that call is compared, by run
 //!    digest, with its cached record. Any difference is a corpus error: the mutation gets the
 //!    status `error` with reason `baseline-mismatch:<program id>` (or
-//!    `baseline-count-mismatch`), nothing is written to tier 1 for it, and the run stops.
-//! 7. After a verdict, every live test whose outcome is cacheable (killed, agree, or, since
+//!    `baseline-count-mismatch`), nothing of that call is written to tier 1, and the run stops
+//!    (under `--full` the records of the row's earlier slices stay, below).
+//! 7. After a verdict (under `--full`, after each slice's call, below), every live test whose
+//!    outcome is cacheable (killed, agree, or, since
 //!    CF-33d, an unknown of a judged run, with its cause; [`crate::outcomes::cacheable`]) gets a
 //!    tier-1 record, unless its call's plan carries a mutant-scope failure, and the mutation's
 //!    outcome file keeps the call's compiled edit ([`EditWitness`]). The report is written after
@@ -108,7 +110,15 @@
 //!   call anyway.
 //! - The fold (step 5) is `derive_mutant_report` under `Full` over C's outcomes then the call's
 //!   tests, with the same `outcome-conflict` and `Infrastructure` rules.
-//! - Records follow step 7 unchanged. Each row carries `killed_by`, every killing program in
+//! - The call over L runs in consecutive slices of L ([`Search::full_slices`]), each a campaign
+//!   call with its own drift check, and each slice's records (step 7) are written once its call
+//!   is done, so a stopped run loses at most one slice and the workers' mutant runs a row holds
+//!   at once are one slice's (the row still keeps each live cell's evidence until its verdict,
+//!   which its executed entries and projections read). A record is a function of its key and, with tier 1 on, a program's
+//!   outcome does not depend on the programs before it in the call (step 2), so each slice
+//!   writes the record the whole call writes; the slices fold into the row's one call, so the
+//!   row, the document and the lock do not depend on the cut.
+//! - Each row carries `killed_by`, every killing program in
 //!   corpus order (null under first-kill, which establishes one killer), its `killer` is k when k
 //!   is among them, else the first of them in C (C from the call's compiled edit or the stored
 //!   one, with the same no-witness fallback), so it is the first-kill row's killer, and its
@@ -132,15 +142,21 @@
 //!   none of them kills is [`NOT_KILLED_ON_SELECTION`], never `survived` (a program left out may
 //!   kill it), in its own status and under each listed projection; its kill check is not run and
 //!   its expectation not checked. An O with no program, where the corpus has comparable ones, is
-//!   such a row ([`NO_SELECTED_PROGRAM`]). `timeout` and `unknown` keep their meaning, of the
-//!   selected cells.
+//!   such a row ([`NO_SELECTED_PROGRAM`]). A `timeout` or `unknown` that rests on the mutant's
+//!   runs of the selected programs (its `executed` lists some) is [`UNDECIDED_ON_SELECTION`],
+//!   with the status those runs give as `selected_status`, in its own status and under each
+//!   listed projection: no selected program kills it, a program left out may, so it says
+//!   nothing of the corpus either, and its kill check and expectation are no more run. A
+//!   `timeout` or `unknown` decided before any program runs (the mutant's scope: baseline
+//!   findings, a lowering limit, ...) is of the mutation, not of the selection, and keeps its
+//!   status.
 //! - The lock's killers are read (a row's `recorded_killer`, and its killer where that program
 //!   is selected and kills), but the lock's verdicts are of the whole corpus: it is neither
 //!   compared nor written (`lock.reason` `programs`), and `--locked` and `--verify` are refused
 //!   with a selection. krs adds `--lock` to a run of the corpus's own list, so `--lock` itself is
 //!   accepted.
 //! - The document names the selection ([`PROGRAMS_SELECTED`]), counts its
-//!   [`NOT_KILLED_ON_SELECTION`] rows, and its `matrix` holds the selected programs alone.
+//!   [`NOT_KILLED_ON_SELECTION`] and [`UNDECIDED_ON_SELECTION`] rows, and its `matrix` holds the selected programs alone.
 //!
 //! A tier-1 record is the outcome of one executed test, and the schedule decides only whether a
 //! test is executed, never what an executed test's request, sides or slots are; wherever tier 1
@@ -369,6 +385,13 @@ use std::{
     time::Instant,
 };
 
+/// The fewest programs of one slice of a full row ([`Search::full_slices`]).
+pub const FULL_SLICE_MIN: usize = 32;
+
+/// The programs of one slice of a full row per job the command may run at once
+/// ([`Search::full_slices`]).
+pub const FULL_SLICE_PER_JOB: usize = 4;
+
 /// The run document's file in the cache directory, rewritten after every mutation.
 pub const REPORT_FILE: &str = "report.json";
 
@@ -450,6 +473,15 @@ pub const STATUSES: [&str; 9] = [
 /// expectation is not checked. Not in [`STATUSES`]: a document without a selection counts no
 /// such row, and its `counts` stay as they are; a document with one counts it too.
 pub const NOT_KILLED_ON_SELECTION: &str = "not-killed-on-selection";
+
+/// The status of a mutation that no selected program kills where some selected program's run of
+/// the mutant does not decide (a `timeout` or an `unknown` of the selected cells, which the row
+/// names as `selected_status`), under a selection of programs ([`RunOptions::programs`]): a
+/// program left out might kill it, so, as of a [`NOT_KILLED_ON_SELECTION`] row, nothing was asked
+/// of the corpus, its kill check is not run (exit 0, `reference/checks.toml`) and its expectation
+/// is not checked; it is told apart from that row because a cell the selection asked is not
+/// decided. Not in [`STATUSES`], and counted only in a document with a selection.
+pub const UNDECIDED_ON_SELECTION: &str = "undecided-on-selection";
 
 /// The reason of a [`NOT_KILLED_ON_SELECTION`] row whose O holds no program: no selected program
 /// is comparable.
@@ -750,6 +782,9 @@ struct Search<'a, 's> {
     /// The lead made ahead for the mutation now searched (`run --jobs`, [`ahead::Leads`]), until
     /// the call it was made for takes it; `None` otherwise.
     lead: Option<ahead::Lead<'a>>,
+    /// Whether the call now made is a later slice of a full row whose mutant already ran
+    /// unrefused in an earlier slice ([`Search::full_slices`]), so its pool needs no lead.
+    mutant_ran: bool,
     /// The start of each program's mutant side, by program id, while a grammar mutation's search
     /// runs ([`Search::search_grammar`]): the mutant's own term of each program its grammar
     /// parses to another configuration. Empty otherwise, so every rule mutant runs the

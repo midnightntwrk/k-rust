@@ -109,7 +109,7 @@ pub struct ProofDependence {
 /// `reading` of the registry parameter named `parameter` when the parameter's choice admits it
 /// (its default, or one of its policy's picks): a decided reading, the semantics' answer at the
 /// point. `None` for an unknown parameter, an undecided one, and a reading its choice does not
-/// take, such as an Explore assignment's other reading or a load reading that only withholds.
+/// take, such as a load reading that only withholds.
 pub fn decided_reading(parameter: &str, reading: &str) -> Option<ParameterReading> {
     let parameter = Parameter::named(parameter)?;
     let reading = match &parameter.choice {
@@ -123,10 +123,10 @@ pub fn decided_reading(parameter: &str, reading: &str) -> Option<ParameterReadin
     })
 }
 
-/// Whether `reading` is decided ([`decided_reading`]), so that a proof resting on it may be
-/// saved.
+/// Whether `reading` is decided ([`decided_reading`], k-rust-backend's
+/// [`ParameterReading::is_decided`]), so that a proof resting on it may be saved.
 pub fn is_decided(reading: ParameterReading) -> bool {
-    decided_reading(reading.parameter, reading.reading).is_some()
+    reading.is_decided()
 }
 
 /// The unique id `k-rust-backend` gives a claim with neither a unique id nor a label, which every
@@ -444,13 +444,6 @@ pub fn saved_proofs_digest_under_reading(
         match assumptions.reading_mode {
             k_rust_backend::open_point::ReadingMode::Default => part(b"default"),
             k_rust_backend::open_point::ReadingMode::Strict => part(b"strict"),
-            k_rust_backend::open_point::ReadingMode::Explore(assignment) => {
-                part(b"explore");
-                for reading in assignment.readings() {
-                    part(reading.parameter.as_bytes());
-                    part(reading.reading.as_bytes());
-                }
-            }
         }
         part(b"open-point-registry");
         part(k_rust_backend::open_point::registry_text().as_bytes());
@@ -1367,9 +1360,6 @@ mod tests {
     /// At a row decided `rest`, the value krust picks for itself in default mode (owner ruling,
     /// relayed by a8 2026-11-28) is no registry decision: it is not decided, so a proof resting
     /// on it is not saved and a run that takes it warns of it. The row's own `rest` is decided.
-    /// Known residual: replace-empty-needle's `description` is a pick of its policy (within the
-    /// length), so it counts as decided by name even where an Explore assignment takes it at
-    /// `replaceAll`, past the length.
     #[test]
     fn krust_picks_at_rest_rows_are_not_decided() {
         for (parameter, pick) in [
@@ -1384,6 +1374,8 @@ mod tests {
             ("replaceat-empty-off-range", "unspecified"),
             ("chrchar-surrogate-number", "unspecified"),
             ("float-to-int-non-finite", "unspecified"),
+            // krust's own pick at `--Float` of a NaN, the format's one NaN.
+            ("float-nan-sign-after-negation", "sign-kept"),
         ] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.krust_pick(pick), "{parameter} {pick}");

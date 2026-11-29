@@ -198,6 +198,11 @@ struct Tally {
     refused: Vec<Value>,
     /// The programs whose answer failed: `{program, failure}`.
     failed: Vec<Value>,
+    /// Its `could-not-apply` answers (by a run, its record or the cache) by the class each states
+    /// ([`read_class`]): evidence for the corpus's inventory, never a count of `counts`.
+    classes: BTreeMap<String, usize>,
+    /// Its `could-not-apply` answers that state no class.
+    unclassed: usize,
 }
 
 /// The fill's document ([`command`]) over compare's preparation `filling`, writing the answers
@@ -382,6 +387,16 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                     }
                     answer
                 });
+                // A `could-not-apply` answer, counted by the class its adapter states, whatever
+                // gave it.
+                if let Ok((stated, _)) = &answer
+                    && matches!(stated.end, StatedEnd::CouldNotApply(_))
+                {
+                    match &stated.class {
+                        Some(class) => *tally.classes.entry(class.clone()).or_default() += 1,
+                        None => tally.unclassed += 1,
+                    }
+                }
                 let failure = answer.err();
                 // What of the row compare settles the record by: its failure.
                 let row = json!({"failure": failure.as_ref().map(Failure::value)});
@@ -428,6 +443,10 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
                         "refused": tally.refused.len(),
                         "failed": tally.failed.len(),
                     },
+                    "could_not_apply": {
+                        "classes": tally.classes,
+                        "unclassed": tally.unclassed,
+                    },
                     "ran": tally.ran,
                     "present": tally.present,
                     "refused": tally.refused,
@@ -442,7 +461,9 @@ pub(super) fn filled(filling: &Filling<'_>, mut records: Records) -> Value {
 }
 
 /// The `--output text` rendering of a fill document: one line per implementation with its
-/// counts, one per failed or refused program under it, and the records' line.
+/// counts, one with its `could-not-apply` answers by class where it has any (`could-not-apply:
+/// backend-refused 3, adapter-refused 1; 2 without a class`), one per failed or refused program
+/// under it, and the records' line.
 ///
 /// # Errors
 ///
@@ -471,6 +492,25 @@ pub fn text(document: &Value) -> Result<String, String> {
             counts["refused"],
             counts["failed"],
         ));
+        let could_not_apply = &entry["could_not_apply"];
+        let classes = could_not_apply["classes"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(class, count)| format!("{class} {count}"))
+            .collect::<Vec<_>>();
+        let unclassed = could_not_apply["unclassed"].as_u64().unwrap_or(0);
+        if !classes.is_empty() || unclassed > 0 {
+            let mut line = format!("  could-not-apply: {}", classes.join(", "));
+            if unclassed > 0 {
+                if !classes.is_empty() {
+                    line.push_str("; ");
+                }
+                line.push_str(&format!("{unclassed} without a class"));
+            }
+            out.push_str(&line);
+            out.push('\n');
+        }
         for failed in entry["failed"].as_array().into_iter().flatten() {
             out.push_str(&format!(
                 "  failed {}: {}: {}\n",

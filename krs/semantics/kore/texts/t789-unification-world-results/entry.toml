@@ -1,0 +1,122 @@
+id = "t789-unification-world-results"
+kind = "text"
+family = "kequal"
+subject = "Whether the seven hooks of UNIFICATION (renameVariables, variables, metaVariables, variablesMap, rename, freezeVariables, unifiable), each declared function, impure and not total in a module with no prose (unification.k), have a value at an argument, here at the K terms 5 and .K: no sentence names a value of any. The sort MetaVariable declared beside them is kk:t782-unification-world's."
+rests_on = ["kk:t405-hook-attribute", "kk:t468-rand-uuid-results"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/unification.k:18 (K 7.1.337)", quote = "syntax Bool ::= #unifiable(K,K) [function, hook(UNIFICATION.unifiable), impure]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+What is stated, under every reading. A bare line number is a line of unification.k.
+(1) The sentences. unification.k is K text with no prose: after its copyright comment and a requires of domains.md, the module UNIFICATION imports SET, declares the seven hooked symbols (6-18) and the sort MetaVariable (20), and ends (22). It has no rule. Located by file name: UNIFICATION and the seven symbols' names occur among K's builtin files, docs/ and the tutorial in unification.k alone. So the declarations are the whole of what K's text says of these hooks.
+(2) What each declaration states. #renameVariables(K) is of sort K, #variables(K) and #metaKVariables(K) of sort Set, #variablesMap(K) of sort KItem, #unifiable(K, K) of sort Bool; #renameMetaKVariables and #freezeKVariables are declared with a sort parameter, {Sort} Sort ::= (14, 16), so at each sort their result is of the sort of their first argument. function bounds each application to at most one value (user_manual.md:540-544). No declaration carries total, so nothing bounds it from below (user_manual.md:546-551 states that bound only for a symbol so marked). A symbol is interpreted in a model as one function of its arguments (introduction-to-matching-logic.tex:704-710), so within one model every occurrence of one application at one argument denotes one set: every occurrence of #unifiable(5, 5) one Bool, or every one nothing. So #unifiable(5, 5) ==Bool #unifiable(5, 5) is true or has no value (kk:t30-hooks-strict), never false.
+(3) No value is named. The names speak of the variables of a K, of meta variables, of a map of variables, of renaming and freezing variables, and of two K being unifiable. A name is no sentence: no sentence of K's text says what a variable of a K is, which variables are meta, what renaming or freezing gives, or when two K are unifiable. A symbol is interpreted on the elements of its argument sorts (introduction-to-matching-logic.tex:704-710), and no sentence gives an element of K variables or says which written term of it a hook reads. So the values the names suggest (#variables(.K) the empty set, #unifiable(5, 5) true, #unifiable(5, 6) false) are hypotheses, not readings, and no reading below names them.
+(4) impure. No sentence of K's text describes the attribute: it is in neither the manual's Attribute Index nor its Internal Attribute Index (user_manual.md:3024-3123, transcribed by N1's ROWS.toml [manual], not re-read whole), and unification.k, where it stands on each of the seven declarations, holds no prose. The manual uses the word only in its memo warning: "such an impure function" (user_manual.md:1547-1549), an adjective of a function used in a side condition and given no rules for every input, and impure, the name of that example's function (user_manual.md:1552-1559). Among the builtin files the word's one use in prose is an adjective of a side effect, beside a value the sentence states in words (domains.md:2681-2683; kk:t468-rand-uuid-results (2)). None of these is a sentence on the attribute, and the adjective of a side effect is at most a candidate meaning about execution, no reading. So impure states no value and does not lift (2)'s bound. No sentence names the element an application is, so it may differ from one model to another; it never differs between occurrences in one model.
+What the text does not determine.
+(5) So at every argument each of the seven is an application of a function, not total, at which no sentence states a value, a hooked symbol whose hook states no value (kk:t405-hook-attribute A gives a hook only what K's text states of it): a value or none at each application. That is kk:t468-rand-uuid-results's point, which it rules for randInt, srandInt and newUUID (its (5)); here it is the same point at seven further hooks, not one of its own, and is decided with t468's. Its readings are taken over: closure-none, no value at any argument; any-member, one value of the sort at each argument, the same at every occurrence, unnamed; rest, either per interpretation. Under none of them is a value named, and under none do two occurrences of one application part (2).
+(6) Not ruled here: the sort MetaVariable (kk:t782-unification-world); what an application with no value does to a term that holds it (kk:t30-hooks-strict). Read: unification.k whole; user_manual.md 536-552 (the function and total attributes) and 1545-1569 (the memo warning); domains.md 2681-2683.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/unification.k:3-22 (K 7.1.337)"
+quote = '''module UNIFICATION
+  imports SET
+
+  syntax K ::= #renameVariables(K)  [function, hook(UNIFICATION.renameVariables), impure]
+
+  syntax Set ::= #variables(K)    [function, hook(UNIFICATION.variables), impure]
+
+  syntax Set ::= #metaKVariables(K)    [function, hook(UNIFICATION.metaVariables), impure]
+
+  syntax KItem ::= #variablesMap(K) [function, hook(UNIFICATION.variablesMap), impure]
+
+  syntax {Sort} Sort ::= #renameMetaKVariables(Sort, Set)    [function, hook(UNIFICATION.rename), impure]
+
+  syntax {Sort} Sort ::= #freezeKVariables(Sort, K) [function, hook(UNIFICATION.freezeVariables), impure]
+
+  syntax Bool ::= #unifiable(K,K) [function, hook(UNIFICATION.unifiable), impure]
+
+  syntax MetaVariable
+
+endmodule'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:540-544 (K 7.1.337)"
+quote = '''The `function`
+attribute tells K that a given symbol should be simplified immediately when it
+appears anywhere in the configuration. Semantically, it means that evaluation
+of that symbol will result in at most one return value (that is, the symbol is
+a *partial function*).'''
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:546-551 (K 7.1.337)"
+quote = "The `total` attribute indicates that a symbol cannot be equal to matching logic bottom; in other words, it has *at least* one value for every possible set of arguments. It can be added to a production with the `function` attribute to indicate to the symbolic reasoning engine that a given symbol is a *total function*, that is it has *exactly* one return value for every possible input."
+
+[[ruling.basis]]
+source = "manual"
+locator = "docs/user_manual.md:1547-1559 (K 7.1.337)"
+quote = '''**Warning:** A function declared with the `memo` attribute must not use
+uninterpreted functions in the side-condition of any rule. Memoizing such an
+impure function is unsound. To see why, consider the following rules:
+
+```k
+syntax Bool ::= impure( Int ) [function]
+
+syntax Int ::= unsound( Int ) [function, memo]
+rule unsound(X:Int) => X +Int 1 requires impure(X)
+rule unsound(X:Int) => X        requires notBool impure(X)
+```
+
+Because the function `impure` is not given rules to cover all inputs, `unsound`'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:2681-2683 (K 7.1.337)"
+quote = '''Terms can also be logged to standard error in _surface syntax_, rather than as
+KORE using `#trace`. This operator has similar semantics to `#logToFile` (i.e.
+it returns `.K`, but prints as an impure side effect).'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:704-710 (K 7.1.337)"
+quote = '''An $S$-sorted set $\{M_s\}_{s\in S}$, where each set $M_s$,
+called the \emph{carrier of sort $s$ of $M$}, is assumed
+non-empty; and a function
+$\sigma_M:M_{s_1}\times\cdots\times M_{s_n} \rightarrow {\cal P}(M_s)$
+for each symbol $\sigma\in\Sigma_{s_1\ldots s_n,s}$, called the
+\emph{interpretation} of $\sigma$ in $M$.'''
+
+
+[[reading]]
+name = "closure-none"
+statement = "None of the seven has a value at any argument, as kk:t468-rand-uuid-results's closure-none takes of randInt, srandInt and newUUID."
+answer = "#renameVariables(5), #variables(.K), #metaKVariables(.K), #variablesMap(5), #renameMetaKVariables(5, .Set) and #freezeKVariables(5, .K) at Int, #unifiable(5, 5) and #unifiable(5, 6) denote nothing."
+consequence = "A rule whose right side applies one of the seven gives no successor there, and a requires that applies #unifiable gives the rule no instance."
+value = "none"
+
+[[reading]]
+name = "any-member"
+statement = "Each application has one value of its sort at each argument, the same at every occurrence, which the text does not name: #renameVariables a K, #variables and #metaKVariables a Set, #variablesMap a KItem, #unifiable a Bool, #renameMetaKVariables and #freezeKVariables an element of their first argument's sort."
+answer = "#variables(.K) is some Set, not stated to be .Set; #unifiable(5, 5) and #unifiable(5, 6) are each some Bool, neither named, each the same at every occurrence."
+consequence = "A rule whose right side applies one of them has a successor holding a value the text does not determine; a requires on #unifiable(5, 5) holds in some models and fails in others."
+value = "some"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation each application has no value or one value of its sort, the same at every occurrence at one argument, as that interpretation gives."
+answer = "#unifiable(5, 5) is, per interpretation, nothing or one Bool; #variables(.K) nothing or one Set; and so for the others."
+consequence = "Only what holds under closure-none and every choice of any-member is a consequence of the text: no value of the seven is ever named, and two occurrences of one application never part."
+value = "some-or-none"
+
+[[note]]
+implementation = "kcore"
+text = "This entry's point is kk:t468-rand-uuid-results's at further hooks, so it is decided by t468's registry row, random-and-uuid-results, and adds no row of its own; that row is to cover the class of world hooks that are not total, with no stated value and no one-value fact."
+
+[rules]
+hook = ["UNIFICATION.renameVariables", "UNIFICATION.variables", "UNIFICATION.metaVariables", "UNIFICATION.variablesMap", "UNIFICATION.rename", "UNIFICATION.freezeVariables", "UNIFICATION.unifiable"]

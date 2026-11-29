@@ -1,0 +1,18 @@
+[]
+module T745-PROPOSITIONAL-CONNECTIVES-QUANTIFIERS
+  sort SortS{} []
+  sort SortT{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblf{}(SortT{}) : SortS{} []
+  // the whole carrier of SortS
+  axiom{} \top{SortS{}}() []
+  // the complement of the empty set
+  axiom{} \not{SortS{}}(\bottom{SortS{}}()) []
+  // the intersection of a and b is inside their union
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbla{}(), Lblb{}()), \or{SortS{}}(Lbla{}(), Lblb{}())) []
+  // the complement of the complement of a is a
+  axiom{} \iff{SortS{}}(\not{SortS{}}(\not{SortS{}}(Lbla{}())), Lbla{}()) []
+  // what f gives at every element of SortT is inside what it gives at some element
+  axiom{} \implies{SortS{}}(\forall{SortS{}}(X:SortT{}, Lblf{}(X:SortT{})), \exists{SortS{}}(X:SortT{}, Lblf{}(X:SortT{}))) []
+endmodule []

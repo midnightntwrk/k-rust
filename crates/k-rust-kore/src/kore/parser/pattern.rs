@@ -14,6 +14,9 @@ impl Parser<'_> {
         let mut stack: Vec<Frame> = Vec::new();
         let mut value = None;
         loop {
+            if value.is_none() && self.null_sorts && self.at(TokenKind::LParen) {
+                value = Some(self.null_sort()?);
+            }
             if value.is_none() {
                 let name = self.expect(TokenKind::Id)?.text.to_owned();
                 if self.consume(TokenKind::LBrace).is_none() {
@@ -47,6 +50,24 @@ impl Parser<'_> {
                 arguments: frame.arguments,
             });
         }
+    }
+
+    /// The tokens `(`, `null`, `)` in a sort's place, read as [`super::NULL_SORT`] (only under
+    /// [`super::parse_pattern_with_null_sorts`]).
+    fn null_sort(&mut self) -> Result<Sort, ParseError> {
+        self.expect(TokenKind::LParen)?;
+        let name = self.expect(TokenKind::Id)?;
+        if name.text != "null" {
+            return Err(ParseError {
+                offset: name.offset,
+                message: format!(
+                    "expected `null` after `(` in a sort's place, found `{}`",
+                    name.text
+                ),
+            });
+        }
+        self.expect(TokenKind::RParen)?;
+        Ok(Sort::Variable(super::NULL_SORT.to_owned()))
     }
 
     pub(super) fn sort_variables(&mut self) -> Result<Vec<String>, ParseError> {

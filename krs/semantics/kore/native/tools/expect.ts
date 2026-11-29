@@ -704,14 +704,99 @@ function classify(tableOf: Map<string, Hypothesis>, value: unknown, where: strin
   return { readings: sorted, document };
 }
 
-// A control's end.toml keys: module, argument, end, and optionally module_absent = true. `readings`
-// outside a block is refused here (END_BLOCKS).
+// A control's end.toml keys: module, argument, end, and optionally module_absent = true and
+// default_end (CONTROL_DEFAULT_END). `readings` outside a block is refused here (END_BLOCKS).
 function controlKeys(doc: Record<string, unknown>, where: string): void {
-  const keys = Object.keys(doc).filter((k) => k !== "module_absent").sort();
+  const keys = Object.keys(doc).filter((k) => k !== "module_absent" && k !== "default_end").sort();
   if (JSON.stringify(keys) !== JSON.stringify(["argument", "end", "module"])) {
-    throw new Refusal(`${where}: keys must be module, argument (${CONTROLS_ARGUE_THEIR_END}) and [[end]] blocks (${END_BLOCKS}), and optionally module_absent, found ${JSON.stringify(Object.keys(doc))}`);
+    throw new Refusal(`${where}: keys must be module, argument (${CONTROLS_ARGUE_THEIR_END}) and [[end]] blocks (${END_BLOCKS}), and optionally module_absent and default_end (${CONTROL_DEFAULT_END}), found ${JSON.stringify(Object.keys(doc))}`);
   }
   if (doc.module_absent !== undefined && doc.module_absent !== true) throw new Refusal(`${where}: module_absent is written only as true (${MODULE_ABSENT})`);
+  if (doc.module_absent !== undefined && doc.default_end !== undefined) throw new Refusal(`${where}: default_end beside module_absent, whose every end is refused (${MODULE_ABSENT})`);
+}
+
+// CONTROL_DEFAULT_END (k-rust-a8's ruling (2), 2026-11-29): a control's end.toml may state a
+// top-level [default_end] beside its [[end]] blocks: one end key and `defaults`, the table
+// parameter = reading of the registry's decided readings that end is taken under. The strict block
+// then states what the text settles, an open end; the strict document (readings{}()) is written
+// from default_end, since kore.k's no-hypothesis run answers each decided point's default, as an
+// entry's is (DEFAULT_MODE_DOCUMENT). The defaults then stand in default_end only: the strict block
+// stating its own `defaults` beside it is refused. The strict end is open, or it is settled where a
+// registry departure decides the point (CONTROL_DEPART_END); a default_end beside any other strict
+// end is refused. The shape is checked here; tools/check.py checks `defaults` against the registry.
+const CONTROL_DEFAULT_END =
+  "a control's [default_end] (one end key and defaults) is its strict document's end, beside a strict block that states no defaults and whose end is open, or settled under CONTROL_DEPART_END";
+
+// CONTROL_DEPART_END (k-rust-a8, 2026-11-29): a decided registry row of kind depart at a settled
+// point (its entry settled, or a point of an entry of several that no [[reading]] names, as
+// kk:t796-binder-middle-nonterminals/middle-scope) is where the text's answer and the decision
+// differ: the text settles the point, and the decision departs from it. There a control's strict
+// [[end]] is the text's settled answer and its [default_end] the decision's, so a default_end
+// stands beside a settled strict end where its defaults name such a row, at the row's decided
+// reading (its default, or a pick of its policy): the parameter is the row's name. A settled strict
+// end whose default_end names no such row is refused: no decision departs from the text there.
+const CONTROL_DEPART_END =
+  "a control's [default_end] beside a settled strict end names a decided registry departure row at a settled point, at its decided reading";
+
+// The decided departure rows at a settled point (CONTROL_DEPART_END): row name -> its decided
+// readings. `entryOf` gives the entry.toml table of a kk: id, undefined where there is none.
+function settledDepartures(rows: unknown[], entryOf: (id: string) => Record<string, unknown> | undefined): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const value of rows) {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
+    const row = value as Record<string, unknown>;
+    if (row.status !== "decided" || row.kind !== "depart" || typeof row.name !== "string" || typeof row.entry !== "string") continue;
+    const entry = entryOf(row.entry);
+    if (entry === undefined) continue;
+    const ruling = entry.ruling as Record<string, unknown> | undefined;
+    const readings = Array.isArray(entry.reading) ? (entry.reading as Record<string, unknown>[]) : [];
+    const several = Array.isArray(entry.default) || readings.some((r) => r !== null && typeof r === "object" && "points" in r);
+    const point = row.point;
+    const settled = ruling?.status === "settled"
+      || (typeof point === "string" && several
+        && !readings.some((r) => Array.isArray(r?.points) && (r.points as unknown[]).includes(point)));
+    if (!settled) continue;
+    const decided = typeof row.default === "string" && row.default !== ""
+      ? [row.default]
+      : Array.isArray(row.picks) ? row.picks.filter((p): p is string => typeof p === "string") : [];
+    if (decided.length > 0) out.set(row.name, decided);
+  }
+  return out;
+}
+
+// The registry's settled departures, read once: $KORE_IN_K_OPEN_POINTS, else kcore/open-points.toml
+// at the checkout's root (as tools/check.py reads it); none where there is no file.
+let departuresRead: Map<string, string[]> | undefined;
+function registryDepartures(): Map<string, string[]> {
+  if (departuresRead !== undefined) return departuresRead;
+  const file = process.env.KORE_IN_K_OPEN_POINTS || path.join(corpusRoot, "..", "..", "..", "kcore", "open-points.toml");
+  const rows = fs.existsSync(file) ? readToml(file).parameter : [];
+  departuresRead = settledDepartures(Array.isArray(rows) ? rows : [], (id) => {
+    if (!id.startsWith("kk:")) return undefined;
+    for (const dir of ["texts", "cases"]) {
+      const f = path.join(corpusRoot, dir, id.slice(3), "entry.toml");
+      if (fs.existsSync(f)) return readToml(f);
+    }
+    return undefined;
+  });
+  return departuresRead;
+}
+
+function controlDefaultEnd(value: unknown, strict: Block, where: string, departures: Map<string, string[]> = new Map()): End {
+  const t = { ...table(value, where) };
+  if (t.defaults === undefined) throw new Refusal(`${where}: no defaults (${CONTROL_DEFAULT_END})`);
+  const defaults = defaultsOfBlock(t.defaults, `${where}.defaults`);
+  delete t.defaults;
+  if (strict.defaults !== undefined) throw new Refusal(`${where}: beside defaults on the strict block; they stand in default_end only (${CONTROL_DEFAULT_END})`);
+  if (strict.end.open === undefined) {
+    const named = Object.entries(defaults).filter(([p]) => departures.has(p));
+    if (named.length === 0) throw new Refusal(`${where}: beside a strict end that is not open, and its defaults name no decided registry departure row at a settled point (${CONTROL_DEPART_END})`);
+    for (const [p, r] of named) {
+      const decided = departures.get(p)!;
+      if (!decided.includes(r)) throw new Refusal(`${where}.defaults: ${p} = ${r}, where the departure row decides ${decided.join(", ")} (${CONTROL_DEPART_END})`);
+    }
+  }
+  return endOf(t, where);
 }
 
 // A control's blocks (END_BLOCKS), read from its end.toml's `end` value: each block's end and its
@@ -918,6 +1003,9 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
     if (!absent && !modules.includes(doc.module)) throw new Refusal(`${id}/${text}: no module ${doc.module}`);
     if (absent && modules.includes(doc.module)) throw new Refusal(`${id}/${text}: a module ${doc.module}, against ${MODULE_ABSENT}`);
     const blocks = blocksOf(doc.end, `${id}/end.toml end`);
+    const defaultEnd = doc.default_end === undefined
+      ? undefined
+      : controlDefaultEnd(doc.default_end, blocks.find((b) => b.readings.length === 0)!, `${id}/end.toml default_end`, registryDepartures());
     blocks.forEach((block, i) => {
       const where = `${id}/end.toml end[${i}]`;
       if (absent && block.end.refused !== MODULE_ABSENT_ENTRY) throw new Refusal(`${where}: not refused = "${MODULE_ABSENT_ENTRY}" (${MODULE_ABSENT})`);
@@ -929,8 +1017,12 @@ function programs(binding: Binding, readingsOf: Map<string, Hypothesis>, waiting
         return;
       }
       if (statesInadmissible) throw new Refusal(`${where}: its end is ${TICKET_INADMISSIBLE}, but its readings are admissible`);
-      const finals = finalsOf(binding, def, module, id, block.end, where);
-      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end: block.end, finals, readings: hyps.readings, argument });
+      // CONTROL_DEFAULT_END: the strict document takes default_end where the control states one.
+      const defaultMode = defaultEnd !== undefined && block.readings.length === 0;
+      const end = defaultMode ? defaultEnd : block.end;
+      const endWhere = defaultMode ? `${id}/end.toml default_end` : where;
+      const finals = finalsOf(binding, def, module, id, end, endWhere);
+      out.push({ id, document: hyps.document, source: `${id}/end.toml`, text, module, end, finals, readings: hyps.readings, argument, ...(defaultMode ? { defaultMode } : {}) });
     });
   }
   return out;
@@ -997,7 +1089,8 @@ function documentOf(binding: Binding, kore: ReturnType<Binding["RunnableDefiniti
     `# A kink case of the native kore.k (native/FLOW.toml): ${p.id}.`,
     `# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.`,
     `# Written by native/tools/expect.ts from ${path.basename(p.source)}; do not edit it by hand.`,
-    ...(p.defaultMode && p.backend === undefined ? [`# Its end is [ruling.kore.default_end]: the entry has a [default] (expect.ts's rule DEFAULT_MODE_DOCUMENT).`] : []),
+    ...(p.defaultMode && p.backend === undefined && p.argument === undefined ? [`# Its end is [ruling.kore.default_end]: the entry has a [default] (expect.ts's rule DEFAULT_MODE_DOCUMENT).`] : []),
+    ...(p.defaultMode && p.argument !== undefined ? [`# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).`] : []),
     ...(p.defaultMode && p.backend !== undefined ? [`# Its end is [ruling.kore.default_end]: the case states one (expect.ts's rule CASE_DEFAULT_END).`] : []),
     ...(p.backend !== undefined ? [`# Its text is the case's ${p.backend} kompiled text (expect.ts's rule CASE_TEXTS).`] : []),
     ...argument,
@@ -1204,6 +1297,89 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     }
     report(got === want, `case document: ${name}`, got, want);
   }
+  // CONTROL_DEFAULT_END: a control's [default_end] beside its strict block.
+  const strictBlock = (end: End, defaults?: Record<string, string>): Block => ({ end, readings: [], ...(defaults ? { defaults } : {}) });
+  const fixtureDefaults = { "fixture-point": "first" };
+  const controlModes: [string, unknown, Block, string][] = [
+    ["a default_end beside an open strict block: its end", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ open: [own] }), JSON.stringify(nomodelEnd)],
+    ["a finals default_end: its end", { finals: [], defaults: fixtureDefaults }, strictBlock({ open: [own, other] }), JSON.stringify({ finals: [] })],
+    ["a default_end with no defaults", { ...nomodelEnd }, strictBlock({ open: [own] }), "refused"],
+    ["a default_end with empty defaults", { ...nomodelEnd, defaults: {} }, strictBlock({ open: [own] }), "refused"],
+    ["a default_end with `readings` for defaults", { ...nomodelEnd, readings: fixtureDefaults }, strictBlock({ open: [own] }), "refused"],
+    ["a default_end with two end keys", { ...nomodelEnd, finals: [], defaults: fixtureDefaults }, strictBlock({ open: [own] }), "refused"],
+    ["a default_end beside a strict end that is not open", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ finals: [] }), "refused"],
+    ["a default_end beside a strict block's own defaults", { ...nomodelEnd, defaults: fixtureDefaults }, strictBlock({ open: [own] }, fixtureDefaults), "refused"],
+  ];
+  // CONTROL_DEPART_END: beside a settled strict end, a default_end whose defaults name a settled departure.
+  const departs = new Map([["fixture-depart", ["rest"]]]);
+  const departModes: [string, unknown, Block, string][] = [
+    ["a default_end beside a settled strict end, at a settled departure: its end", { finals: [], defaults: { "fixture-depart": "rest" } }, strictBlock({ finals: ["a"] }), JSON.stringify({ finals: [] })],
+    ["a settled departure beside another decided default", { finals: [], defaults: { "fixture-depart": "rest", "fixture-point": "first" } }, strictBlock({ nomodel: own }), JSON.stringify({ finals: [] })],
+    ["a settled departure at another reading", { finals: [], defaults: { "fixture-depart": "no-value" } }, strictBlock({ finals: ["a"] }), "refused"],
+    ["a settled strict end, its defaults no departure", { finals: [], defaults: fixtureDefaults }, strictBlock({ finals: ["a"] }), "refused"],
+    ["a settled departure and the strict block's own defaults", { finals: [], defaults: { "fixture-depart": "rest" } }, strictBlock({ finals: ["a"] }, { "fixture-depart": "rest" }), "refused"],
+    ["an open strict end, the departure named: its end", { ...nomodelEnd, defaults: { "fixture-depart": "rest" } }, strictBlock({ open: [own] }), JSON.stringify(nomodelEnd)],
+  ];
+  const allControlModes: [string, unknown, Block, string, Map<string, string[]>][] = [
+    ...controlModes.map(([n, v, s, w]): [string, unknown, Block, string, Map<string, string[]>] => [n, v, s, w, new Map()]),
+    ...departModes.map(([n, v, s, w]): [string, unknown, Block, string, Map<string, string[]>] => [n, v, s, w, departs]),
+  ];
+  for (const [name, value, strict, want, departures] of allControlModes) {
+    let got: string;
+    try {
+      got = JSON.stringify(controlDefaultEnd(value, strict, name, departures));
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      got = "refused";
+    }
+    report(got === want, `control document: ${name}`, got, want);
+  }
+  // CONTROL_DEPART_END: the refusal beside a settled strict end names the rule.
+  {
+    let why = "";
+    try {
+      controlDefaultEnd({ finals: [], defaults: fixtureDefaults }, strictBlock({ finals: ["a"] }), "fixture", departs);
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      why = e.message;
+    }
+    report(why.includes(CONTROL_DEPART_END), "control document: the settled-end refusal names CONTROL_DEPART_END", why, CONTROL_DEPART_END);
+  }
+  // settledDepartures: which registry rows decide a settled point.
+  const departRow = (over: Record<string, unknown>): Record<string, unknown> => ({ name: "r", entry: "kk:t96-settled", status: "decided", kind: "depart", default: "rest", ...over });
+  const entries: Record<string, Record<string, unknown>> = {
+    "kk:t96-settled": { ruling: { status: "settled" } },
+    "kk:t95-open": { ruling: { status: "unsettled" }, reading: [{ name: "a" }, { name: "rest" }] },
+    "kk:t99-sev": { ruling: { status: "unsettled" }, default: [{}], reading: [{ name: "a", points: ["open-one"] }, { name: "b", points: ["open-one"] }] },
+  };
+  const departCases: [string, Record<string, unknown>, string][] = [
+    ["a depart row at a settled entry", departRow({}), JSON.stringify([["r", ["rest"]]])],
+    ["a policy depart row at a settled entry: its picks", departRow({ default: undefined, policy: "p", picks: ["x", "y"] }), JSON.stringify([["r", ["x", "y"]]])],
+    ["a depart row at an unsettled entry's open point", departRow({ entry: "kk:t95-open" }), "[]"],
+    ["a depart row at a point no reading names", departRow({ entry: "kk:t99-sev", point: "fixed" }), JSON.stringify([["r", ["rest"]]])],
+    ["a depart row at a point readings name", departRow({ entry: "kk:t99-sev", point: "open-one" }), "[]"],
+    ["an undecided depart row", departRow({ status: "undecided" }), "[]"],
+    ["a row of no kind", departRow({ kind: undefined }), "[]"],
+    ["a row of no entry of the catalogue", departRow({ entry: "kk:t1-none" }), "[]"],
+  ];
+  for (const [name, row, want] of departCases) {
+    const got = JSON.stringify([...settledDepartures([row], (id) => entries[id])]);
+    report(got === want, `settled departures: ${name}`, got, want);
+  }
+  // controlKeys: default_end is admitted, and refused beside module_absent.
+  const keysOf = (doc: Record<string, unknown>): string => {
+    try {
+      controlKeys(doc, "fixture");
+      return "admitted";
+    } catch (e) {
+      if (!(e instanceof Refusal)) throw e;
+      return "refused";
+    }
+  };
+  const base = { module: "M", argument: "a", end: [] };
+  report(keysOf({ ...base, default_end: {} }) === "admitted", "control keys: default_end admitted", keysOf({ ...base, default_end: {} }), "admitted");
+  report(keysOf({ ...base, module_absent: true, default_end: {} }) === "refused", "control keys: default_end beside module_absent", keysOf({ ...base, module_absent: true, default_end: {} }), "refused");
+  report(keysOf({ ...base, defaults: {} }) === "refused", "control keys: a top-level defaults", keysOf({ ...base, defaults: {} }), "refused");
   // DEFAULT_END_RESTATES without the binding: ends of keys other than finals, and the outcome's kind.
   const noFinals = (a: End, b: End, w: string): boolean => endsAgree(a, b, () => { throw new Refusal(`${w}: finals read without the binding`); }, () => null, w);
   const kindOf = (r: Restatement): string => r.kind === "agrees" ? `agrees:${r.reading}` : r.kind === "mismatch" ? `mismatch:${r.reading}` : r.kind;

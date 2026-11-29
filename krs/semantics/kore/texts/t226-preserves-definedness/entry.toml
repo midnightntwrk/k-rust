@@ -36,3 +36,6 @@ statement = "kompile writes the rule as one rewrite axiom of the same form as a 
 source = "kompiled"
 locator = "kore.txt:97"
 quote = '''[UNIQUE'Unds'ID{}("fae1e65288e35406cb399b88643aa8ae3469226cfe44c75b93474ada42cabc29"), preserves-definedness{}()]'''
+
+[rules]
+attribute = ["preserves-definedness"]

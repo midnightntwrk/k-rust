@@ -418,11 +418,12 @@ fn an_undefined_step_is_undefined_and_never_a_hit() {
 #[test]
 fn a_chosen_value_leaf_is_unsupported_never_a_miss_or_a_hit() {
     // With the default work bound every leaf carries every run fact; without a budget only
-    // the leaf's own diagnostics count (review S5). The chosen value is the letter case of
-    // `Base2String(10, 16)` (moved: `keys_list`'s order of two keys, its mark `order`, became the
-    // open point collection-member-order, kk:t451-collection-member-order, which marks nothing).
+    // the leaf's own diagnostics count (review S5). The chosen value is the rounding of the tie
+    // `Float2Int(10.5)` (moved: `Base2String(10, 16)`'s letter case, now the open point
+    // base2string-letter-case, and before that `keys_list`'s order of two keys, now the open
+    // point collection-member-order, recorded readings that mark nothing).
     for options in budgets() {
-        let result = chosen().run_with("hex(10)", &options, &TargetNeeds::default(), &[]);
+        let result = chosen().run_with("tie(10)", &options, &TargetNeeds::default(), &[]);
         let leaf = only_leaf(&result);
         assert_eq!(leaf.halt, HaltReasonOutput::Stuck);
         assert!(
@@ -440,10 +441,10 @@ fn a_chosen_value_leaf_is_unsupported_never_a_miss_or_a_hit() {
                 );
             }
         }
-        let other = chosen().run_with("hex(15)", &options, &TargetNeeds::default(), &[]);
+        let other = chosen().run_with("tie(15)", &options, &TargetNeeds::default(), &[]);
         assert_eq!(class(&other, &[false], false), OutcomeClass::Unsupported);
-        // A decimal digit: the same in either case, no mark.
-        let determined = chosen().run_with("hex(9)", &options, &TargetNeeds::default(), &[]);
+        // No tie (9 exactly): the same in every rounding, no mark.
+        let determined = chosen().run_with("tie(9)", &options, &TargetNeeds::default(), &[]);
         assert!(only_leaf(&determined).natural_end);
         assert_eq!(class(&determined, &[false], false), OutcomeClass::Miss);
     }
@@ -523,17 +524,18 @@ fn a_pattern_target_is_matched_with_its_requires() {
 
 #[test]
 fn a_match_that_rests_on_an_implementation_chosen_value_is_undecided() {
-    // `Base2String(255, 16)` writes its letter digits in a case the definition leaves to the
-    // backend (`letter-case`), and its length is 2 in either case: the execution-mode match
-    // reads k-rust's `ff` and matches, and the proof-mode match does not decide. The leaf itself
-    // (`listKeys(1, 1)`, one key) carries no mark.
-    // Moved off `Set2List`'s order of two items: an open point, withheld in both match modes.
+    // `Float2Int(2.5)` rounds a tie the definition does not fix (`float-rounding`) to 2 or 3,
+    // and half of it is 1 either way: the execution-mode match reads k-rust's 2 and matches, and
+    // the proof-mode match does not decide. The leaf itself (`listKeys(1, 1)`, one key) carries
+    // no mark.
+    // Moved off `Base2String`'s letter case, now the open point base2string-letter-case, and
+    // before that `Set2List`'s order of two items: open points, withheld in both match modes.
     let result = chosen().run_with(
         "listKeys(1, 1)",
         &CaseOptions::default(),
         &TargetNeeds::default(),
         &[
-            "<out> L </out> requires lengthString(Base2String(size(L) +Int 254, 16)) ==Int 2",
+            "<out> L </out> requires Float2Int(Int2Float(size(L), 53, 11) +Float 1.5) /Int 2 ==Int 1",
             "<out> L </out> requires size(L) ==Int 1",
         ],
     );
@@ -544,42 +546,42 @@ fn a_match_that_rests_on_an_implementation_chosen_value_is_undecided() {
     assert!(!leaf.natural_end);
     assert_eq!(class(&result, &[false], false), OutcomeClass::Unsupported);
     // The cause, as far as a run shows it (the match notes no facts of its own work): without a
-    // letter digit the same target is decided, ...
+    // tie the same target is decided, ...
     let decimal = chosen().run_with(
         "listKeys(1, 1)",
         &CaseOptions::default(),
         &TargetNeeds::default(),
-        &["<out> L </out> requires lengthString(Base2String(size(L) +Int 8, 16)) ==Int 1"],
+        &["<out> L </out> requires Float2Int(Int2Float(size(L), 53, 11) +Float 1.0) ==Int 2"],
     );
     let leaf = only_leaf(&decimal);
     assert!(leaf.is_clean(), "{:?}", leaf.unclean);
     assert_eq!(leaf.matches, [true]);
-    // ... and the letter case is the `letter-case` mark where an execution reads it.
-    assert_letter_case_is_a_mark(&CaseOptions::default());
+    // ... and the tie's rounding is the `float-rounding` mark where an execution reads it.
+    assert_tie_rounding_is_a_mark(&CaseOptions::default());
 }
 
-/// Where an execution reads `Base2String`'s letter case (`hex(10)` writes `a`), the leaf's
-/// `implementation-chosen-value` names `STRING.base2string [letter-case]`: a mark, not an open
-/// point, at which a strict run would stop unmarked. The undecided-match tests rest on it, since
-/// the matcher reports no facts of its own work.
-fn assert_letter_case_is_a_mark(options: &CaseOptions) {
-    let result = chosen().run_with("hex(10)", options, &TargetNeeds::default(), &[]);
+/// Where an execution reads the rounding of `Float2Int`'s tie (`tie(10)` rounds 10.5 to 10), the
+/// leaf's `implementation-chosen-value` names `FLOAT.float2int [float-rounding]`: a mark, not an
+/// open point, at which a strict run would stop unmarked. The undecided-match tests rest on it,
+/// since the matcher reports no facts of its own work.
+fn assert_tie_rounding_is_a_mark(options: &CaseOptions) {
+    let result = chosen().run_with("tie(10)", options, &TargetNeeds::default(), &[]);
     assert_eq!(
         hooks::reason_hooks(&result, UnjudgedReason::ImplementationChosenValue),
         std::collections::BTreeSet::from([crate::report::ReasonHook::chosen(
-            "STRING.base2string",
-            "letter-case"
+            "FLOAT.float2int",
+            "float-rounding"
         )])
     );
 }
 
 #[test]
 fn matches_are_judged_on_unclean_decidable_leaves() {
-    // The leaf carries the `letter-case` mark of `Base2String(10, 16)` (moved: `keys_list`'s order
-    // of two keys, its mark `order`, became the open point collection-member-order,
-    // kk:t451-collection-member-order, which marks nothing).
+    // The leaf carries the `float-rounding` mark of `Float2Int(10.5)` (moved: `Base2String(10,
+    // 16)`'s letter case, now the open point base2string-letter-case, and before that
+    // `keys_list`'s order of two keys, now the open point collection-member-order).
     let result = chosen().run_with(
-        "hex(10)",
+        "tie(10)",
         &CaseOptions::default(),
         &TargetNeeds::default(),
         &["<k> .K </k>"],
@@ -790,7 +792,9 @@ fn run_strict(
 /// configuration before it, judged. Under strict readings (a utility check) the run stops at that
 /// open point, taking no reading, and the leaf is no undefined step and no end: a differential
 /// side is incomplete with `halt-open-point`. Without the competing rule the same step is a
-/// clean undefined step resting on no reading.
+/// clean undefined step resting on the same reading (kk:t03-applied-rule-blocks): under
+/// `undefined-rhs-does-not-block` no rule would apply to `a(0)` and it would be final, so the
+/// readings differ by finality and the run records `applied-blocks` there too.
 #[test]
 fn a_step_depending_on_whether_an_undefined_result_blocks_takes_the_decided_reading() {
     let options = CaseOptions {
@@ -838,7 +842,8 @@ fn a_step_depending_on_whether_an_undefined_result_blocks_takes_the_decided_read
     let leaf = only_leaf(&defined);
     assert_eq!(leaf.halt, HaltReasonOutput::Stuck, "{leaf:#?}");
     assert_eq!(super::reasons::incomplete(&defined), None);
-    // The same undefined step with no rule of a larger number: an undefined step, an end.
+    // The same undefined step with no rule of a larger number: an undefined step, an end. It
+    // still rests on `applied-blocks`: under the other reading `a(0)` would be final.
     let alone = support::BLOCKS_ALONE
         .compiled()
         .run_with("a(0)", &options, &needs, &[]);
@@ -848,7 +853,7 @@ fn a_step_depending_on_whether_an_undefined_result_blocks_takes_the_decided_read
         "{leaf:#?}"
     );
     assert_eq!(super::reasons::incomplete(&alone), None);
-    assert!(alone.readings.is_empty(), "{:?}", alone.readings);
+    assert_eq!(alone.readings, decided.readings, "{:?}", alone.readings);
 }
 
 #[test]
@@ -1407,19 +1412,20 @@ fn the_class_names_and_key_order_are_fixed() {
 
 #[test]
 fn a_no_match_that_rests_on_an_implementation_chosen_value_is_undecided() {
-    // Review B1: `Base2String(255, 16)` is `ff` or `FF`, a letter case the definition leaves to
-    // the backend. Whichever case the target names, execution mode decides (k-rust writes `ff`:
-    // `FF` is refuted, `ff` matched) and proof mode does not, so neither direction may give
-    // `NotMatched` (a `miss`) or `Matched`.
-    // Moved off `Set2List`'s order of two items: an open point, withheld in both match modes.
+    // Review B1: `Float2Int(2.5)` is 2 or 3, a tie whose rounding the definition does not fix.
+    // Whichever integer the target names, execution mode decides (k-rust rounds to 2: 3 is
+    // refuted, 2 matched) and proof mode does not, so neither direction may give `NotMatched` (a
+    // `miss`) or `Matched`.
+    // Moved off `Base2String`'s letter case, now the open point base2string-letter-case, and
+    // before that `Set2List`'s order of two items: open points, withheld in both match modes.
     for options in budgets() {
         let result = chosen().run_with(
             "listKeys(1, 1)",
             &options,
             &TargetNeeds::default(),
             &[
-                "<out> L </out> requires Base2String(size(L) +Int 254, 16) ==String \"FF\"",
-                "<out> L </out> requires Base2String(size(L) +Int 254, 16) ==String \"ff\"",
+                "<out> L </out> requires Float2Int(Int2Float(size(L), 53, 11) +Float 1.5) ==Int 3",
+                "<out> L </out> requires Float2Int(Int2Float(size(L), 53, 11) +Float 1.5) ==Int 2",
             ],
         );
         let leaf = only_leaf(&result);
@@ -1428,23 +1434,23 @@ fn a_no_match_that_rests_on_an_implementation_chosen_value_is_undecided() {
         for reached in [false, true] {
             assert_eq!(class(&result, &[reached], false), OutcomeClass::Unsupported);
         }
-        // The cause (the match notes no facts of its own work): over a decimal digit, the same
-        // in either case, both modes decide, so the refutation is a `miss` and the match a
-        // match; the letter case is the `letter-case` mark where an execution reads it.
+        // The cause (the match notes no facts of its own work): over no tie, the same in every
+        // rounding, both modes decide, so the refutation is a `miss` and the match a match; the
+        // tie's rounding is the `float-rounding` mark where an execution reads it.
         let decimal = chosen().run_with(
             "listKeys(1, 1)",
             &options,
             &TargetNeeds::default(),
             &[
-                "<out> L </out> requires Base2String(size(L) +Int 8, 16) ==String \"8\"",
-                "<out> L </out> requires Base2String(size(L) +Int 8, 16) ==String \"9\"",
+                "<out> L </out> requires Float2Int(Int2Float(size(L), 53, 11) +Float 1.0) ==Int 3",
+                "<out> L </out> requires Float2Int(Int2Float(size(L), 53, 11) +Float 1.0) ==Int 2",
             ],
         );
         let leaf = only_leaf(&decimal);
         assert!(leaf.is_clean(), "{:?}", leaf.unclean);
         assert_eq!(leaf.matches, [false, true]);
         assert_eq!(class(&decimal, &[false], false), OutcomeClass::Miss);
-        assert_letter_case_is_a_mark(&options);
+        assert_tie_rounding_is_a_mark(&options);
     }
 }
 
@@ -1509,18 +1515,18 @@ fn run_facts_on_no_leaf_are_found() {
             row: None,
         }
     };
-    let letter_case = || chosen("STRING.base2string", "letter-case");
+    let tie = || chosen("FLOAT.float2int", "float-rounding");
     let none: [BackendDiagnosticOutput<KorePattern>; 0] = [];
     assert!(!run::facts_off_leaves(&[], &[], || none.iter()));
-    let on_a_leaf = [mark("STRING.base2string", "letter-case")];
-    assert!(!run::facts_off_leaves(&[letter_case()], &[], || on_a_leaf.iter()));
-    // A vanished candidate read `STRING.substr` outside its domain; no leaf carries it.
+    let on_a_leaf = [mark("FLOAT.float2int", "float-rounding")];
+    assert!(!run::facts_off_leaves(&[tie()], &[], || on_a_leaf.iter()));
+    // A vanished candidate read `FLOAT.root` outside its domain; no leaf carries it.
     assert!(run::facts_off_leaves(
-        &[letter_case(), chosen("STRING.substr", "outside-domain")],
+        &[tie(), chosen("FLOAT.root", "outside-domain")],
         &[],
         || on_a_leaf.iter()
     ));
-    assert!(run::facts_off_leaves(&[letter_case()], &[], || none.iter()));
+    assert!(run::facts_off_leaves(&[tie()], &[], || none.iter()));
 }
 
 #[test]
@@ -1553,10 +1559,11 @@ fn run_facts_on_no_leaf_block_miss_and_stuck_only() {
     );
     // The flag is not a determinism break.
     assert!(flagged(vec![natural()]).determinism_breaks().is_empty());
-    // Every fixture run in one path carries its facts on its leaf: `hex(10)`'s letter case.
-    // Moved off `listKeys(1, 2)`: an open point, where a strict run stops having read no value.
+    // Every fixture run in one path carries its facts on its leaf: `tie(10)`'s rounding.
+    // Moved off `hex(10)`'s letter case, now the open point base2string-letter-case, and before
+    // that `listKeys(1, 2)`: open points, where a strict run stops having read no value.
     for options in budgets() {
-        let one_path = chosen().run_with("hex(10)", &options, &TargetNeeds::default(), &[]);
+        let one_path = chosen().run_with("tie(10)", &options, &TargetNeeds::default(), &[]);
         assert!(
             only_leaf(&one_path)
                 .unclean
@@ -1565,8 +1572,8 @@ fn run_facts_on_no_leaf_block_miss_and_stuck_only() {
         assert_eq!(
             only_leaf(&one_path).hooks.chosen,
             [crate::report::ReasonHook::chosen(
-                "STRING.base2string",
-                "letter-case"
+                "FLOAT.float2int",
+                "float-rounding"
             )]
         );
         assert!(!one_path.run_facts_off_leaves);
@@ -1742,10 +1749,10 @@ fn an_end_steered_by_an_unsupported_hook_is_never_clean() {
 
 #[test]
 fn a_vanished_candidate_s_chosen_value_flags_the_all_paths_run() {
-    // Review B3 and S5, VANISH `pick(1, 2)`: `split` reads the letter case of
-    // `Base2String(255, 16)` and vanishes beside `plain` (moved: it read `keys_list`'s order of two
-    // keys, whose mark `order` became the open point collection-member-order,
-    // kk:t451-collection-member-order, which marks nothing). Without a work budget under all
+    // Review B3 and S5, VANISH `pick(1, 2)`: `split` reads the rounding of the tie
+    // `Float2Int(2.5)` and vanishes beside `plain` (moved: it read `Base2String`'s letter case,
+    // now the open point base2string-letter-case, and before that `keys_list`'s order of two
+    // keys, now the open point collection-member-order). Without a work budget under all
     // paths the surviving leaf is clean and the flag is set; with the budget the leaf carries the
     // mark; on one path the step marks the leaf.
     let fixture = support::VANISH.compiled();
@@ -1828,8 +1835,9 @@ fn an_unsupported_case_names_the_reason_the_engine_decided() {
         UnjudgedReason::ContradictedClaim
     );
     // VANISH `pick(1, 2)` on all paths: under the work budget k-rust copies every run fact onto
-    // every leaf (KINK-27's conservative copy), so the vanished path's chosen value (the letter
-    // case of `Base2String(255, 16)`) is on the surviving leaf; without a budget it is on no leaf.
+    // every leaf (KINK-27's conservative copy), so the vanished path's chosen value (the
+    // rounding of the tie `Float2Int(2.5)`) is on the surviving leaf; without a budget it is on no
+    // leaf.
     // (Moved: VANISH read `keys_list`'s order of two keys, whose mark `order` became the open
     // point collection-member-order, kk:t451-collection-member-order, which marks nothing.)
     let fixture = support::VANISH.compiled();

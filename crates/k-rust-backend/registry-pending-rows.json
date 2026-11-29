@@ -36,10 +36,6 @@
     "point": "fillList at a negative length alone"
   },
   {
-    "name": "rangemap-improper-range",
-    "point": "RangeMap's elementRng, updateRng, removeRng and removeAll at an improper range"
-  },
-  {
     "name": "ecdsa-off-domain",
     "point": "ECDSAPubKey and ECDSARecover outside their documented inputs"
   },
@@ -54,10 +50,6 @@
   {
     "name": "float-destination",
     "point": "the result format of a Float operation over a binary32 and a binary64 operand"
-  },
-  {
-    "name": "nan-sign",
-    "point": "the sign bit signFloat gives of a NaN"
   },
   {
     "name": "signed-zero",

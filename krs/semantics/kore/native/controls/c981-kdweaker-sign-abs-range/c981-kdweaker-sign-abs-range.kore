@@ -1,0 +1,25 @@
+[]
+module C981-KDWEAKER-SIGN-ABS-RANGE
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // sign is FLOAT.sign and abs FLOAT.abs, each total, at the sorts K's text declares signFloat and absFloat (domains.md:1536, 1608)
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign"), functional{}()]
+  hooked-symbol Lblabs{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.abs"), functional{}()]
+  // the functional axioms kompile writes for a symbol declared total: every sign-term and every abs-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblsign{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortF{}, \equals{SortF{}, R} (Val:SortF{}, Lblabs{}(K0:SortF{}))) [functional{}()]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
+  // go steps to c of signFloat of absFloat at a binary32 literal past its format's rounding threshold
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsign{}(Lblabs{}(\dv{SortF{}}("1.0e39f"))))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortB{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}), Lblc{}(Y0:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortB{}, Lblc{}(X0:SortB{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

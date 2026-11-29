@@ -63,8 +63,6 @@ pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
 pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
 /// `LIST.fill` at a negative length alone.
 pub const LIST_FILL_NEGATIVE_LENGTH: &str = "list-fill-negative-length";
-/// `RANGEMAP.elementRng`, `updateRng`, `removeRng` and `removeAll` at an improper range.
-pub const RANGEMAP_IMPROPER_RANGE: &str = "rangemap-improper-range";
 /// `KRYPTO.ecdsaPubKey` and `KRYPTO.ecdsaRecover` outside their documented inputs.
 pub const ECDSA_OFF_DOMAIN: &str = "ecdsa-off-domain";
 /// `KRYPTO.bn128add`, `bn128mul` and `bn128ate` at an argument that is no point.
@@ -73,11 +71,6 @@ pub const BN128_OFF_DOMAIN: &str = "bn128-off-domain";
 pub const MINT_SORT_WITHOUT_WIDTH: &str = "mint-sort-without-width";
 /// The chosen class `float-destination`.
 pub const FLOAT_DESTINATION: &str = "float-destination";
-/// The chosen class `nan-sign`.
-pub const NAN_SIGN: &str = "nan-sign";
-/// The case of `STRING.base2string`'s letter digits, the row of the chosen class `letter-case`
-/// (kk:t466-string-int-conversions-off-syntax, point base2string-letter-case).
-pub const BASE2STRING_LETTER_CASE: &str = "base2string-letter-case";
 /// The chosen class `signed-zero`.
 pub const SIGNED_ZERO: &str = "signed-zero";
 /// The chosen class `fresh-name`.
@@ -136,10 +129,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
         point: "fillList at a negative length alone",
     },
     PendingRow {
-        name: RANGEMAP_IMPROPER_RANGE,
-        point: "RangeMap's elementRng, updateRng, removeRng and removeAll at an improper range",
-    },
-    PendingRow {
         name: ECDSA_OFF_DOMAIN,
         point: "ECDSAPubKey and ECDSARecover outside their documented inputs",
     },
@@ -154,10 +143,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_DESTINATION,
         point: "the result format of a Float operation over a binary32 and a binary64 operand",
-    },
-    PendingRow {
-        name: NAN_SIGN,
-        point: "the sign bit signFloat gives of a NaN",
     },
     PendingRow {
         name: SIGNED_ZERO,
@@ -186,89 +171,9 @@ pub fn pending(name: &str) -> Option<&'static PendingRow> {
     PENDING_ROWS.iter().find(|row| row.name == name)
 }
 
-/// A registry row whose point is met in krust's K frontend (`crates/k-rust`: the loader, the
-/// token grammar, kompile) and nowhere in the backend's steps, so it is no
-/// [`Parameter`]: no step reads it, no [`crate::open_point::ReadingScope`] records it, and
-/// [`crate::open_point::PARAMETERS`], the mirror of what the backend reads, leaves it out.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct FrontendRow {
-    /// The row's registry name.
-    pub name: &'static str,
-    /// The row's catalogue entry, `kk:<dir>`, as the registry states it.
-    pub entry: &'static str,
-}
-
-/// The registry row of `kk:t434-literal-equal-prec-regex`: a literal token production and a
-/// regex matching it at its whole length, both at one written precedence.
-pub const LITERAL_EQUAL_PREC_REGEX: &str = "literal-equal-prec-regex";
-
-/// The registry row of `kk:t430-literal-two-prec`: one literal in two token productions at two
-/// precedences.
-pub const LITERAL_TWO_TOKEN_PRODUCTIONS: &str = "literal-two-token-productions";
-
-/// The registry row of `kk:t431-literal-keyword-and-token`: one literal as a keyword and in a
-/// token production.
-pub const LITERAL_KEYWORD_AND_TOKEN_PRODUCTION: &str = "literal-keyword-and-token-production";
-
-/// The registry row of `kk:t433-literal-own-prec-before-regex`: a literal token production and
-/// a regex matching it at its whole length at a higher precedence.
-pub const LITERAL_OWN_PREC_BELOW_REGEX: &str = "literal-own-prec-below-regex";
-
-/// The registry row of `kk:t435-literal-rule-view`: a literal token production beside a regex
-/// matching it, in the view of a rule, a context, a claim or a configuration.
-pub const LITERAL_OWN_PREC_IN_RULE_VIEW: &str = "literal-own-prec-in-rule-view";
-
-/// The registry row of `kk:t230-claim-reading`, point claim-modality: the claim type of a claim
-/// written with neither one-path nor all-path. The frontend writes the claim's KORE, its type
-/// included, so no backend step reads the point.
-pub const CLAIM_WITHOUT_PATH_ATTRIBUTE: &str = "claim-without-path-attribute";
-
-/// The registry row of `kk:t230-claim-reading`, point unmentioned-counter: a cell a claim does
-/// not mention, the generated counter, on the claim's right side. The frontend writes the
-/// claim's KORE, the right side's cells included, so no backend step reads the point.
-pub const CLAIM_UNMENTIONED_COUNTER: &str = "claim-unmentioned-counter";
-
-/// The registry rows krust's frontend answers ([`FrontendRow`]), in the registry's order: an
-/// explicit list, never a name pattern. Its source is KRS's frontend index,
-/// `krs/semantics/kore/FRONTEND-TESTS.toml` (branch `kdfrontcov`, not on main yet), whose
-/// entries are the lexer points kompile rejects the texts of, which have no KORE (the two claim
-/// rows of `kk:t230-claim-reading` join them: kompile rejects that text, and the claim's KORE is
-/// the frontend's writing); the
-/// cross-check of this list against that index waits until the index is on main. Until then
-/// `tests/backend/open_points.rs` checks each row here against the registry file and the
-/// catalogue: a registry row with this entry, whose text kompile rejects (`[text] kompile =
-/// "rejects"`, so no KORE of kompile's reaches a backend at the point), and no parameter of
-/// [`crate::open_point::PARAMETERS`] shares its entry.
-pub const FRONTEND_ROWS: &[FrontendRow] = &[
-    FrontendRow {
-        name: LITERAL_EQUAL_PREC_REGEX,
-        entry: "kk:t434-literal-equal-prec-regex",
-    },
-    FrontendRow {
-        name: LITERAL_TWO_TOKEN_PRODUCTIONS,
-        entry: "kk:t430-literal-two-prec",
-    },
-    FrontendRow {
-        name: LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
-        entry: "kk:t431-literal-keyword-and-token",
-    },
-    FrontendRow {
-        name: LITERAL_OWN_PREC_BELOW_REGEX,
-        entry: "kk:t433-literal-own-prec-before-regex",
-    },
-    FrontendRow {
-        name: LITERAL_OWN_PREC_IN_RULE_VIEW,
-        entry: "kk:t435-literal-rule-view",
-    },
-    FrontendRow {
-        name: CLAIM_WITHOUT_PATH_ATTRIBUTE,
-        entry: "kk:t230-claim-reading",
-    },
-    FrontendRow {
-        name: CLAIM_UNMENTIONED_COUNTER,
-        entry: "kk:t230-claim-reading",
-    },
-];
+// `FrontendRow`, the frontend rows' names and `FRONTEND_ROWS`, in a file of their own that the
+// build script reads too, to leave these rows out of `open_point::PARAMETERS`.
+include!("registry_frontend_rows.rs");
 
 /// Whether `name` is a frontend row ([`FRONTEND_ROWS`]).
 pub fn is_frontend_row(name: &str) -> bool {
@@ -276,15 +181,15 @@ pub fn is_frontend_row(name: &str) -> bool {
 }
 
 /// The row a recorded implementation-chosen value of class `class` at `hook` names: a class
-/// names its own row, except `order` and `item` (collection-member-order), `letter-case`
-/// (base2string-letter-case) and `outside-domain`, whose row is the hook's. `None` for an `outside-domain` value of a hook the shared set has no
-/// row for: a hook a definition's own table serves outside krust's default table.
+/// names its own row, except `order` and `item` (collection-member-order; `item` at
+/// `RANGEMAP.choice` rangemap-choice-which-key) and `outside-domain`, whose row is the hook's.
+/// `None` for an `outside-domain` value of a hook the shared set has no row for: a hook a
+/// definition's own table serves outside krust's default table.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
+        ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
-        ChosenClass::NanSign => NAN_SIGN,
-        ChosenClass::LetterCase => BASE2STRING_LETTER_CASE,
         ChosenClass::SignedZero => SIGNED_ZERO,
         ChosenClass::FreshName => FRESH_NAME,
         ChosenClass::EffectOrder => EFFECT_ORDER,
@@ -315,9 +220,11 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// the in-domain applications too, for want of an evaluator. A `RangeMap` value is itself an
 /// application of a `RANGEMAP` hook left unevaluated (`builtin::rangemap`), and which one a step
 /// refuses first depends on the value's shape (`updateRng(.RangeMap, R, V)` is refused at
-/// `RANGEMAP.unit`), so every `RANGEMAP` refusal names the row of the hooks still without an
-/// evaluator, rangemap-improper-range. rangemap-off-domain's points have an evaluator, and a
-/// refusal names it no longer.
+/// `RANGEMAP.unit`), so every `RANGEMAP` refusal names the rows of the hooks still without an
+/// evaluator off their described arguments: `updateRng` at an improper range
+/// (rangemap-update-improper-range) and `removeRng` and `removeAll` at one
+/// (rangemap-remove-improper-range). rangemap-off-domain's and rangemap-empty-range-element's
+/// points have an evaluator, and a refusal names them no longer.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     (
@@ -333,7 +240,13 @@ const REFUSALS: &[(&str, &[&str])] = &[
         ],
     ),
     ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
-    ("RANGEMAP.", &[RANGEMAP_IMPROPER_RANGE]),
+    ("RANGEMAP.", RANGEMAP_REFUSAL_ROWS),
+];
+
+/// The rows every `RANGEMAP` refusal names ([`REFUSALS`]).
+const RANGEMAP_REFUSAL_ROWS: &[&str] = &[
+    "rangemap-update-improper-range",
+    "rangemap-remove-improper-range",
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -427,8 +340,6 @@ mod tests {
             ChosenClass::Order,
             ChosenClass::Item,
             ChosenClass::FloatDestination,
-            ChosenClass::NanSign,
-            ChosenClass::LetterCase,
             ChosenClass::SignedZero,
             ChosenClass::FreshName,
             ChosenClass::EffectOrder,
@@ -438,11 +349,8 @@ mod tests {
             let named = chosen_row("ANY.hook", class).expect("a class names its row");
             assert!(is_known_row(named), "{class:?}: {named}");
             // A class of its own row is spelled as the row, so a warning naming the class
-            // names the row; `letter-case`'s row is the registry's base2string-letter-case.
-            if !matches!(
-                class,
-                ChosenClass::Order | ChosenClass::Item | ChosenClass::LetterCase
-            ) {
+            // names the row.
+            if !matches!(class, ChosenClass::Order | ChosenClass::Item) {
                 assert_eq!(named, class.name(), "{class:?}");
             }
         }
@@ -483,26 +391,15 @@ mod tests {
             );
         }
         // The points of kk:t143-float-special-operands are registry readings, no class: no
-        // site classifies these hooks outside-domain, and nan-sign and signed-zero name their
-        // own rows at every hook.
-        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div"] {
+        // site classifies these hooks outside-domain, and signed-zero names its own row at
+        // every hook. (`signFloat` of a NaN is no class either: the registry reading
+        // float-nan-literal-identity.)
+        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div", "FLOAT.sign"] {
             assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
-        }
-        for hook in ["FLOAT.abs", "FLOAT.neg"] {
-            assert_eq!(
-                chosen_row(hook, ChosenClass::NanSign),
-                Some(NAN_SIGN),
-                "{hook}"
-            );
         }
         assert_eq!(
             chosen_row("FLOAT.sub", ChosenClass::SignedZero),
             Some(SIGNED_ZERO)
-        );
-        // base2string's letter digits are its own row, told apart by class.
-        assert_eq!(
-            chosen_row("STRING.base2string", ChosenClass::LetterCase),
-            Some(BASE2STRING_LETTER_CASE)
         );
         assert_eq!(
             chosen_row("STRING.length", ChosenClass::OutsideDomain),
@@ -558,8 +455,13 @@ mod tests {
         assert!(!refusal_text("FLOAT.minValue", &format).contains("float-min-value-off-domain"));
         // Every RANGEMAP hook, the unit a value's shape may make refused first included.
         for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.updateRng"] {
-            assert_eq!(refusal_rows(hook), &[RANGEMAP_IMPROPER_RANGE], "{hook}");
+            assert_eq!(refusal_rows(hook), RANGEMAP_REFUSAL_ROWS, "{hook}");
         }
+        // The key a range map's `choice` gives at two or more keys names its own row.
+        assert_eq!(
+            chosen_row("RANGEMAP.choice", ChosenClass::Item),
+            Some("rangemap-choice-which-key")
+        );
         // A namespace key matches no other namespace's hook.
         assert!(refusal_rows("RANGEMAPX.unit").is_empty());
         assert!(refusal_rows("FLOAT.add").is_empty());
@@ -579,6 +481,20 @@ mod tests {
             readings_tsv_problems("x\tfloat-to-int-non-finite\tunspecified\n"),
             Vec::<String>::new()
         );
+        // krust's own pick sign-kept at float-nan-sign-after-negation; a name that is neither a
+        // reading of the entry nor one of krust's own picks there is no recordable name.
+        assert_eq!(
+            readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-kept\n"),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            readings_tsv_problems("x\tfloat-nan-sign-after-negation\tsign-flips\n"),
+            vec![
+                "line 1: sign-flips is no reading of float-nan-sign-after-negation \
+                 (kk:t143-float-special-operands)"
+                    .to_owned()
+            ]
+        );
         assert_eq!(
             readings_tsv_problems("x\tlist-off-range\tunspecified\n"),
             vec![
@@ -591,8 +507,8 @@ mod tests {
             vec!["line 1: no-such-row names no registry row".to_owned()]
         );
         assert_eq!(
-            readings_tsv_problems("x\tnan-sign\tsome-value\n"),
-            vec!["line 1: nan-sign is a pending row, which no run reads".to_owned()]
+            readings_tsv_problems("x\tsigned-zero\tsome-value\n"),
+            vec!["line 1: signed-zero is a pending row, which no run reads".to_owned()]
         );
         assert_eq!(
             readings_tsv_problems("x\tlist-off-range\tresidue\n"),

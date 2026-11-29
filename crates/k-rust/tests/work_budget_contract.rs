@@ -650,10 +650,12 @@ fn a_stuck_leaf_reached_with_the_console_off_absorbs_one_reached_with_it_on() {
 }
 
 /// Two paths of `g2(0)` reach `val(2)`: the `ga` path's `fe(0)` meets a contradicted `total`
-/// claim (`td(0)` is bottom), the `gc` path reads the letter case of `Base2String(10, 16)`
-/// (whose length is the same in either case), and the `gb` path meets neither. (Moved: `gc` read
-/// the order of a two-key `keys_list`, now the open point collection-member-order,
-/// kk:t451-collection-member-order, which marks nothing.) Without a budget each `path-set` leaf carries its own path's facts only.
+/// claim (`td(0)` is bottom), the `gc` path reads the tie `Float2Int(2.5)` (class
+/// `float-rounding`, 2 or 3, whose minimum with 2 is 2 in either case), and the `gb` path meets
+/// neither. (Moved: `gc` read the order of a two-key `keys_list`, now the open point
+/// collection-member-order, kk:t451-collection-member-order, which marks nothing; then the letter
+/// case of `Base2String(10, 16)`, now the decided reading base2string-letter-case, recorded and
+/// no mark.) Without a budget each `path-set` leaf carries its own path's facts only.
 /// With a budget set, whether it fires rests on every path, so every leaf carries every path fact
 /// of the run, at a budget well above `work` too; the leaves are otherwise those of the unbounded
 /// run, in both modalities, at every budget.
@@ -662,7 +664,7 @@ fn a_budget_puts_the_run_s_path_facts_on_every_leaf_and_changes_nothing_else() {
     const FACTS: &str = r#"
 module FACTS
   imports INT
-  imports STRING
+  imports FLOAT
   syntax Pgm ::= g2(Int) | ga(Int) | gb(Int) | gc(Int) | val(Int)
   syntax Int ::= td(Int) [function, total]
                | fe(Int) [function, total]
@@ -674,7 +676,7 @@ module FACTS
   rule [g2c]:  g2(X) => gc(X)
   rule [gar]:  ga(X) => val(fe(X))
   rule [gbr]:  gb(_) => val(2)
-  rule [gcr]:  gc(X) => val(lengthString(Base2String(X +Int 10, 16)) +Int 1)
+  rule [gcr]:  gc(X) => val(minInt(Float2Int(2.5), 2) +Int X)
 endmodule
 "#;
     let (kore, initial) = compile(FACTS, "FACTS", "g2(0)");

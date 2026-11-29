@@ -75,16 +75,31 @@ fn bytes_to_string(arguments: &[Term]) -> HookResult<BuiltinResult> {
     let Some(bytes) = read_bytes(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    // Each byte is the code point of its value (AM-1 of `docs/amendments.md`).
-    Ok(BuiltinResult::Value(string_term(decode_8_bit(&bytes))))
+    char_map(&arguments[0], || string_term(decode_8_bit(&bytes)))
 }
 
-/// `String2Bytes` is the inverse of `Bytes2String`: each code point `b` in `0..=255` maps to the
-/// byte `b`, as amendment AM-1 of `docs/amendments.md` reads the conversions, so every value is
-/// determined. The String domain supports the code points 0 to 255 (`domains.md`, "Strings"),
-/// and AM-1 states the encoding there only; the hook is `total`, so on a string holding a code
-/// point above 255, to which the reading gives no byte sequence, the application is left
-/// unevaluated on every route.
+/// `Bytes2String` and `String2Bytes` at an argument the reading `latin1` maps (`at`): the open
+/// point bytes-string-char-map (kk:t461-bytes-string-char-map). `latin1` gives `latin1()`, each
+/// byte the code point of its value or each code point the byte of its value; `rest` names no
+/// value, at an empty argument or at bytes and code points below 128 too: each interpretation
+/// gives its own map. So every application to a value rests on the row. A default-mode run takes
+/// `latin1` and records it; a strict run stops; work that must hold in every reading leaves the
+/// application unevaluated (`super::at_open_point`).
+fn char_map(at: &Term, latin1: impl FnOnce() -> Term) -> HookResult<BuiltinResult> {
+    let point = crate::open_point::OpenPoint::BYTES_STRING_CHAR_MAP;
+    let reading = crate::open_point::chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == crate::open_point::LATIN1)
+            .then(|| super::Stated::Answer(BuiltinResult::Value(latin1())))
+    })
+}
+
+/// `String2Bytes` of a string whose code points are each at most 255 is the open point
+/// bytes-string-char-map ([`char_map`]): under its default `latin1` each code point `b` maps to
+/// the byte `b`. On a string holding a code point above 255 no reading names a value
+/// (kk:t461-bytes-string-char-map (3)); the hook is `total`, so the application is left
+/// unevaluated on every route, taking no reading (the registry's pending row
+/// string-to-bytes-wide-char).
 fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.string2bytes", arguments, 1)?;
     let Some(value) = super::string::read_string(&arguments[0]) else {
@@ -104,7 +119,7 @@ fn string_to_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
             },
         ));
     };
-    Ok(BuiltinResult::Value(bytes_term(&bytes)))
+    char_map(&arguments[0], || bytes_term(&bytes))
 }
 
 fn decode_bytes(arguments: &[Term]) -> HookResult<BuiltinResult> {
@@ -361,8 +376,7 @@ fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<
     let point = crate::open_point::OpenPoint::REPLACEAT_END_BOUND;
     let reading = crate::open_point::chosen_reading(point, false);
     // `letter` states that the application has no value
-    // (t178-replaceat-end-bound/entry.toml:36), which krust does not compute here (`None`, a gap
-    // under Explore).
+    // (t178-replaceat-end-bound/entry.toml:36), which krust does not compute here (`None`).
     super::at_open_point(point, &[reading], at, || {
         (reading? == crate::open_point::DESCRIPTION).then(|| super::Stated::Answer(replaced()))
     })
@@ -382,9 +396,7 @@ fn end_bound(at: &Term, replaced: impl FnOnce() -> BuiltinResult) -> HookResult<
 /// `letter`, and gives the application a value no reading krust computes names: the
 /// application is left unevaluated, defined where its arguments are and naming the point, with
 /// no reading recorded, `rest` included, and no stop in default mode (`super::at_open_points`'s
-/// total rule); a strict run there still takes the row's `rest` and stops. Under an Explore
-/// assignment the assigned reading is taken and, computing nothing here, is a gap of the run
-/// (`rest`'s is not).
+/// total rule); a strict run there still takes the row's `rest` and stops.
 fn empty_off_range(at: &Term) -> HookResult<BuiltinResult> {
     use crate::open_point::{OpenPoint, chosen_or_picked, is_krust_pick};
     let point = OpenPoint::REPLACEAT_EMPTY_OFF_RANGE;
@@ -483,8 +495,7 @@ fn padded(
 /// the unsigned integers are taken and nothing is read. Elsewhere the point is read as
 /// `super::at_open_point` says, at the first top-bit argument: a default-mode run takes
 /// `unsigned` and records it, a strict run stops, and work that must hold in every reading
-/// leaves the application unevaluated with its definedness unknown; an Explore assignment of
-/// `signed` gives the signed values. Every caller reads its `Bytes` arguments as values first,
+/// leaves the application unevaluated with its definedness unknown. Every caller reads its `Bytes` arguments as values first,
 /// so a length is always seen and no site falls back to the coarser top-bit read.
 fn mint_integers(
     words: &[(Word, &Term)],
@@ -1226,19 +1237,14 @@ mod tests {
     /// pad byte 256 there is no value under either reading (the byte is outside `[0..255]`), so
     /// nothing is read. With the byte 0, `unsigned` gives a value of `2^63` bytes, which exists
     /// and the backend does not build (the refusal of the Int pad at the same integers), and
-    /// `signed` a negative length, no value: a default-mode run records `unsigned`, a strict run
-    /// stops, and an Explore assignment of `signed` gives no value.
+    /// `signed` a negative length, no value: a default-mode run records `unsigned` and a strict
+    /// run stops.
     #[test]
     fn the_pads_at_a_top_bit_length_are_the_int_pads_at_its_unsigned_value() {
         use crate::builtin::open_point_scopes::in_mode;
-        use crate::open_point::{Assignment, ParameterReading, ReadingMode};
+        use crate::open_point::{ParameterReading, ReadingMode};
         let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
         let top = BigUint::from(1_u8) << 63_u32;
-        let signed = ReadingMode::explore(
-            Assignment::empty()
-                .with(point.parameter, SIGNED)
-                .expect("a reading of bytes-mint-argument-signedness"),
-        );
         for (mint_hook, int_hook) in [
             ("BYTES.padLeftMInt", "BYTES.padLeft"),
             ("BYTES.padRightMInt", "BYTES.padRight"),
@@ -1283,12 +1289,28 @@ mod tests {
                 "{mint_hook}: {result:?}"
             );
             assert_eq!(readings, [ParameterReading::of(point, UNSIGNED)]);
-            let explored = in_mode(signed, || evaluate(mint_hook, &mint(0)));
-            assert_eq!(
-                explored.map(|(result, _)| result),
-                Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
-                "{mint_hook} signed"
+        }
+    }
+
+    /// Under the named reading `kk:t538-bytes-mint-signedness#signed` a run takes `signed`, in
+    /// either mode: `B200[150p8]` is the byte at -106, which `getMInt` states no value of, where
+    /// the registry's default `unsigned` gives the byte at 150; the run records `signed`.
+    #[test]
+    fn a_named_signed_reading_reads_a_top_bit_index_as_negative() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::{NamedReadings, ParameterReading, ReadingMode, ReadingScope};
+        let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let arguments = [zeros(200), word(8, 150_u32)];
+        let named = NamedReadings::from_ids(&["kk:t538-bytes-mint-signedness#signed"]).unwrap();
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let _run = ReadingScope::enter_named(mode, named.clone());
+            let (result, readings) = in_mode(mode, || evaluate("BYTES.getMInt", &arguments))
+                .unwrap_or_else(|point| panic!("{mode:?} stopped at {point}"));
+            assert!(
+                matches!(result, BuiltinResult::Bottom(_)),
+                "{mode:?}: {result:?}"
             );
+            assert_eq!(readings, [ParameterReading::of(point, SIGNED)], "{mode:?}");
         }
     }
 
@@ -1304,14 +1326,9 @@ mod tests {
     #[test]
     fn mint_arguments_at_width_8_are_read_by_the_point() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
-        use crate::open_point::{Assignment, ReadingMode};
+        use crate::open_point::ReadingMode;
         let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
         let m = |value: u32| word(8, value);
-        let signed = ReadingMode::explore(
-            Assignment::empty()
-                .with(point.parameter, SIGNED)
-                .expect("a reading of bytes-mint-argument-signedness"),
-        );
         let mut updated = vec![0; 200];
         updated[150] = 9;
         let mut replaced = vec![0; 200];
@@ -1360,11 +1377,6 @@ mod tests {
         ];
         for (hook, arguments, unsigned) in cases {
             assert_reads(point, UNSIGNED, &unsigned, || evaluate(hook, &arguments));
-            assert_eq!(
-                in_mode(signed, || evaluate(hook, &arguments)).map(|(result, _)| result),
-                Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
-                "{hook} signed"
-            );
         }
         for (hook, arguments) in [
             ("BYTES.getMInt", vec![zeros(200), m(255)]),
@@ -2081,8 +2093,8 @@ mod tests {
         }
     }
 
-    /// `Bytes2Int(.Bytes, E, S)` left unevaluated, under an Explore assignment of `rest` (the
-    /// reading recorded, no gap) and in work outside a run's scope (withheld): at a symbol
+    /// `Bytes2Int(.Bytes, E, S)` left unevaluated in work outside a run's scope (withheld): at a
+    /// symbol
     /// declared `total`, as domains.md declares `Bytes2Int`, the application is defined, since
     /// the declaration states a value in every model ("Bytes2Int is total, so in each
     /// interpretation Bytes2Int(.Bytes, E, S) is some integer",
@@ -2091,10 +2103,6 @@ mod tests {
     #[test]
     fn bytes_to_int_of_no_byte_left_unevaluated_is_defined_where_declared_total() {
         use crate::builtin::Application;
-        use crate::open_point::{
-            Assignment, OpenPoint, ParameterReading, REST, ReadingMode, ReadingScope,
-        };
-        let point = OpenPoint::BYTES_TO_INT_EMPTY;
         let arguments = [
             bytes_term(&[]),
             constructor("LbllittleEndianBytes", "SortEndianness"),
@@ -2111,37 +2119,82 @@ mod tests {
         };
         for total in [true, false] {
             let _application = Application::enter(total, &arguments);
-            {
-                let scope = ReadingScope::enter(ReadingMode::explore(
-                    Assignment::empty()
-                        .with(point.parameter, REST)
-                        .expect("a reading of bytes-to-int-empty"),
-                ));
-                assert!(left_unevaluated(total), "rest, total {total}");
-                assert_eq!(
-                    (scope.readings(), scope.gaps()),
-                    (vec![ParameterReading::of(point, REST)], vec![]),
-                    "rest, total {total}"
-                );
-            }
             assert!(left_unevaluated(total), "withheld, total {total}");
         }
     }
 
-    /// One byte per code point (AM-1; see `string_to_bytes`): every code point up to 255 is the
-    /// byte of the same number, and a string with a code point above 255 has no byte sequence
-    /// `Bytes2String` maps to it.
+    /// kk:t461-bytes-string-char-map: `Bytes2String` of every `Bytes`, and `String2Bytes` of every
+    /// string of code points at most 255, the empty ones and those below 128 included, is the
+    /// open point bytes-string-char-map (`rest` names no value at any of them): a strict run stops
+    /// there, a default-mode run takes `latin1`, records it, and gives each byte the code point of
+    /// its value and each code point the byte of its value; outside a run's scope the
+    /// application is left unevaluated.
+    #[test]
+    fn the_byte_string_conversions_read_latin1() {
+        use crate::builtin::open_point_scopes::assert_reads;
+        use crate::open_point::{LATIN1, OpenPoint};
+        let point = OpenPoint::BYTES_STRING_CHAR_MAP;
+        for (bytes, text) in [
+            (&b""[..], ""),
+            (b"a", "a"),
+            (&[0xc3, 0xa9], "\u{c3}\u{a9}"),
+            (&[0xff], "\u{ff}"),
+            (&[b'a', 0xe9, 0xff], "aé\u{ff}"),
+        ] {
+            let (bytes, text) = ([bytes_term(bytes)], [string_term(text)]);
+            assert_reads(
+                point,
+                LATIN1,
+                &BuiltinResult::Value(text[0].clone()),
+                || bytes_to_string(&bytes),
+            );
+            assert_reads(
+                point,
+                LATIN1,
+                &BuiltinResult::Value(bytes[0].clone()),
+                || string_to_bytes(&text),
+            );
+            for result in [bytes_to_string(&bytes), string_to_bytes(&text)] {
+                assert!(
+                    matches!(
+                        result,
+                        Ok(BuiltinResult::Unsupported(
+                            UnsupportedHookReason::Unspecified {
+                                point: Some(stopped),
+                                ..
+                            }
+                        )) if stopped == point
+                    ),
+                    "{text:?}: {result:?}"
+                );
+            }
+        }
+    }
+
+    /// A string with a code point above 255 has no byte sequence `latin1` names (the pending row
+    /// string-to-bytes-wide-char): `String2Bytes` of it is left unevaluated in every mode, taking
+    /// no reading.
     #[test]
     fn string_to_bytes_above_255_is_unspecified() {
-        assert_eq!(
-            string_to_bytes(&[string_term("a\u{ff}")]),
-            Ok(BuiltinResult::Value(bytes_term(&[b'a', 0xff])))
-        );
-        // Each code point up to 255 is the byte of its value, `é` (U+00E9) included.
-        assert_eq!(
-            string_to_bytes(&[string_term("aé\u{ff}")]),
-            Ok(BuiltinResult::Value(bytes_term(&[b'a', 0xe9, 0xff])))
-        );
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        for text in ["\u{100}", "a🦀"] {
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                assert!(
+                    matches!(
+                        in_mode(mode, || string_to_bytes(&[string_term(text)])),
+                        Ok((
+                            BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+                                point: None,
+                                ..
+                            }),
+                            readings
+                        )) if readings.is_empty()
+                    ),
+                    "String2Bytes({text:?}) {mode:?}"
+                );
+            }
+        }
         // A payload that is not UTF-8 is no `String` value.
         assert_eq!(
             string_to_bytes(&[Term::raw_domain_value(

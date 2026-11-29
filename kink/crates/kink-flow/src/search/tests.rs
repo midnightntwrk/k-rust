@@ -515,8 +515,9 @@ mod jobs {
     use super::*;
     use crate::compare::jobs::{Memory, TEST_MEMORY};
     use crate::results::{
-        ADOPTED_LEADS, ADOPTED_LOADS, ADOPTED_MUTANT_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS,
-        STACK_STOPPED_LOADS,
+        ADOPTED_LEADS, ADOPTED_LOADS, ADOPTED_MUTANT_RUNS, FULL_SLICE, FULL_SLICE_WRITES,
+        HELD_MUTANT_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS, STACK_STOPPED_LOADS, STOP_AFTER_SLICES,
+        STOPPED,
     };
     use std::fs;
 
@@ -828,4 +829,222 @@ mod jobs {
         assert_eq!(parallel, serial);
         let _ = fs::remove_dir_all(manifest.parent().unwrap());
     }
+
+    /// The outcome records the cache holds, by mutation identity and record key.
+    fn outcome_records(files: &BTreeMap<PathBuf, Value>) -> BTreeMap<(PathBuf, String), Value> {
+        files
+            .iter()
+            .filter(|(_, file)| file["schema"] == crate::outcomes::OUTCOMES_SCHEMA)
+            .flat_map(|(path, file)| {
+                file["records"]
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(key, record)| ((path.clone(), key.clone()), record.clone()))
+            })
+            .collect()
+    }
+
+    /// RUNMEM: a `--full` row runs its live programs in slices and writes each slice's tier-1
+    /// records once that slice's call is done, before the row's verdict. Where the programs are
+    /// cut changes no output: one slice per program (`--jobs 1`), two programs per slice (`--jobs
+    /// 4`) and the whole of L in one call give the same document, records and lock. With two
+    /// programs per slice the command's session never holds more than two workers' mutant runs
+    /// for a call, whatever the corpus's size.
+    #[test]
+    fn a_full_row_writes_its_records_slice_by_slice_with_the_same_outputs() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("slices");
+        let lock = manifest.parent().unwrap().join("kink.lock");
+        let _ = fs::remove_file(&lock);
+        FULL_SLICE.with(|slice| slice.set(Some(usize::MAX)));
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        let whole = cold_with(&manifest, 1, ScheduleMode::Full);
+        let unsliced = FULL_SLICE_WRITES.with(|writes| writes.borrow().len());
+        let _ = fs::remove_file(&lock);
+        FULL_SLICE.with(|slice| slice.set(Some(1)));
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        let sliced = cold_with(&manifest, 1, ScheduleMode::Full);
+        let writes = FULL_SLICE_WRITES.with(|writes| writes.borrow().clone());
+        assert!(
+            writes.len() > unsliced && writes.iter().all(|&count| count <= 1),
+            "one write per program, each of its one record: {writes:?} against {unsliced} calls"
+        );
+        assert_eq!(sliced.0, whole.0);
+        assert_eq!(sliced.1, whole.1);
+        assert_eq!(sliced.2, whole.2);
+        let _ = fs::remove_file(&lock);
+        FULL_SLICE.with(|slice| slice.set(Some(2)));
+        HELD_MUTANT_RUNS.with(|held| held.borrow_mut().clear());
+        ADOPTED_LEADS.with(|leads| leads.set(0));
+        let parallel = cold_with(&manifest, 4, ScheduleMode::Full);
+        let held = HELD_MUTANT_RUNS.with(|held| held.borrow().clone());
+        FULL_SLICE.with(|slice| slice.set(None));
+        assert!(
+            ADOPTED_LEADS.with(std::cell::Cell::get) > 0,
+            "a lead made ahead is of its row's first slice, which takes it"
+        );
+        assert!(
+            !held.is_empty() && held.iter().all(|&runs| runs <= 2),
+            "{held:?}"
+        );
+        assert_eq!(parallel.0, whole.0);
+        assert_eq!(parallel.1, whole.1);
+        assert_eq!(parallel.2, whole.2);
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// RUNMEM: a `--full` run stopped mid-mutation (after its second slice wrote its records)
+    /// leaves a tier-1 record for every cell its slices completed, and nothing for the rest; a
+    /// restart runs only the cells with no record, and its statuses, killers, `killed_by`,
+    /// records and lock are the uninterrupted run's.
+    #[test]
+    fn a_full_run_stopped_mid_mutation_keeps_every_completed_cell() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("stopped");
+        let directory = manifest.parent().unwrap().to_path_buf();
+        let cache = directory.join(crate::results::CACHE_DIRECTORY);
+        let lock = directory.join("kink.lock");
+        FULL_SLICE.with(|slice| slice.set(Some(1)));
+        let _ = fs::remove_file(&lock);
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        let whole = cold_with(&manifest, 1, ScheduleMode::Full);
+        let first_writes = FULL_SLICE_WRITES.with(|writes| writes.borrow().clone());
+        // Stop after the second slice of the first mutation that wrote any: within one row.
+        let first_row = whole.0["mutations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|row| {
+                row["calls"]
+                    .as_array()
+                    .is_some_and(|calls| !calls.is_empty())
+            })
+            .unwrap();
+        let live_programs = whole.0["mutations"][first_row]["calls"][0]["programs"]
+            .as_array()
+            .unwrap()
+            .len();
+        assert!(live_programs > 2, "{live_programs}");
+        let stop_at = 2;
+        assert!(first_writes.len() > stop_at, "{first_writes:?}");
+        let _ = fs::remove_file(&lock);
+        let _ = fs::remove_dir_all(&cache);
+        let flow = FlowManifest::read(&manifest).unwrap();
+        let list = MutationList::read(&directory.join("MUTATIONS.toml")).unwrap();
+        let options = RunOptions {
+            jobs: None,
+            lock: Some(lock.clone()),
+            schedule: ScheduleMode::Full,
+            ..RunOptions::default()
+        };
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        STOP_AFTER_SLICES.with(|stop| stop.set(Some(stop_at)));
+        let stopped =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&flow, &list, &options)));
+        STOP_AFTER_SLICES.with(|stop| stop.set(None));
+        let message = stopped.expect_err("the run stopped");
+        assert_eq!(
+            message.downcast_ref::<String>().map(String::as_str),
+            Some(STOPPED)
+        );
+        assert!(!lock.exists(), "a stopped run settles no lock");
+        // Every record the stopped run wrote is the uninterrupted run's, and they are the
+        // records of exactly the slices that completed.
+        let kept = outcome_records(&cache_files(&cache));
+        let all = outcome_records(&whole.1);
+        let completed = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
+        assert_eq!(kept.len(), completed);
+        assert!(completed > 0);
+        for (key, record) in &kept {
+            assert_eq!(all.get(key), Some(record), "{key:?}");
+        }
+        // The restart reads them and runs only the rest.
+        FULL_SLICE_WRITES.with(|writes| writes.borrow_mut().clear());
+        let (mut restarted, ok) = run(&flow, &list, &options);
+        assert!(ok, "{restarted:#}");
+        untimed(&mut restarted);
+        let rerun = FULL_SLICE_WRITES.with(|writes| writes.borrow().iter().sum::<usize>());
+        assert_eq!(rerun + completed, first_writes.iter().sum::<usize>());
+        assert_eq!(
+            restarted["outcome_cache"]["programs_from_cache"],
+            json!(completed)
+        );
+        let verdicts = |document: &Value| {
+            document["mutations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| {
+                    let mut executed = row["executed"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|entry| (entry["program"].clone(), entry["outcome"].clone()))
+                        .collect::<Vec<_>>();
+                    executed.sort_by_key(|(program, _)| program.to_string());
+                    json!([
+                        row["id"],
+                        row["status"],
+                        row["killer"],
+                        row["killed_by"],
+                        executed
+                    ])
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(verdicts(&restarted), verdicts(&whole.0));
+        assert_eq!(restarted["matrix"], whole.0["matrix"]);
+        assert_eq!(outcome_records(&cache_files(&cache)), all);
+        assert_eq!(fs::read_to_string(&lock).unwrap(), whole.2);
+        FULL_SLICE.with(|slice| slice.set(None));
+        let _ = fs::remove_dir_all(&directory);
+    }
+}
+
+/// Under a selection of programs, a `timeout` or `unknown` that rests on the mutant's runs of the
+/// selected programs is `undecided-on-selection`, with the status those runs gave as
+/// `selected_status` and its reason kept, in its own status and under each projection; one
+/// decided before any program ran (empty `executed`) is the mutation's and stays; `killed` stays.
+#[test]
+fn an_undecided_cell_of_a_selection_is_no_status_of_the_corpus() {
+    let restated = |row: Value| {
+        let mut row = row;
+        session::on_selection(&mut row, true);
+        row
+    };
+    let ran = json!([{"program": "p", "outcome": "unknown", "cause": "stack-stop"}]);
+    for status in ["unknown", "timeout"] {
+        let row = restated(json!({
+            "status": status,
+            "reason": "work-budget",
+            "executed": ran,
+            "projections": [
+                {"name": "a", "status": status},
+                {"name": "b", "status": "survived"},
+                {"name": "c", "status": "killed"},
+            ],
+        }));
+        assert_eq!(row["status"], UNDECIDED_ON_SELECTION, "{row:#}");
+        assert_eq!(row["selected_status"], status);
+        assert_eq!(row["reason"], "work-budget");
+        assert_eq!(row["projections"][0]["status"], UNDECIDED_ON_SELECTION);
+        assert_eq!(row["projections"][0]["selected_status"], status);
+        assert_eq!(row["projections"][1]["status"], NOT_KILLED_ON_SELECTION);
+        assert_eq!(row["projections"][2]["status"], "killed");
+        assert!(row["projections"][2].get("selected_status").is_none());
+    }
+    // A mutant-scope failure runs no program: its unknown is of the mutation, under a selection
+    // or not.
+    let row = restated(json!({
+        "status": "unknown",
+        "reason": "baseline-findings",
+        "executed": [],
+        "projections": [{"name": "a", "status": "unknown"}],
+    }));
+    assert_eq!(row["status"], "unknown");
+    assert!(row.get("selected_status").is_none());
+    assert_eq!(row["projections"][0]["status"], "unknown");
+    let row = restated(json!({"status": "killed", "executed": ran}));
+    assert_eq!(row["status"], "killed");
 }

@@ -4,7 +4,7 @@
 //! A decided reading ([`super::proving::decided_reading`]: the registry's default, or a pick of
 //! its policy) is the semantics' answer at its point, not a doubt, so `krun`, `kore-exec`,
 //! `kore-simplify` and `kprove` print nothing for it (a8 ruling 2026-11-28). A reading no
-//! registry choice takes (an Explore assignment's, or a load reading that only withholds) is
+//! registry choice takes (a load reading that only withholds) is
 //! warned of, once per run or proof, as before.
 //!
 //! Every reading a command takes, decided or not, is recorded here ([`take`]), and the command
@@ -17,13 +17,21 @@
 //!
 //! ```json
 //! [
+//! {"parameter":"chrchar-surrogate-number","reading":"no-value","entry":"kk:t712-chrchar-surrogate","pick":true},
 //! {"parameter":"mint-literal-out-of-range","reading":"residue","entry":"kk:t427-mint-literal-width"}
 //! ]
 //! ```
 //!
 //! `parameter` is the registry name ([`Parameter::name`]), `reading` the reading's name and
 //! `entry` the full `kk:<dir>` id of the catalogue entry that rules on the parameter
-//! ([`Parameter::entry`]). A run that took no reading writes `[]`. When the named path is an
+//! ([`Parameter::entry`]). `"pick":true`, present on a row only, marks a value krust picks for
+//! itself at a row whose choice gives `rest` ([`is_recorded_krust_pick`]): the row is
+//! `parameter`, the pick `reading`. A run's `readings` elsewhere list a pick as any other
+//! reading, beside a `picks` list of `{row, pick}`; this report is an array, so the mark is on
+//! the row, and a reader of `parameter` and `reading` alone reads the report as before. The
+//! command line names no Explore mode, and a strict run takes no pick, so every row the report
+//! holds was taken in default mode, or names no pick. A run that took no reading writes `[]`.
+//! When the named path is an
 //! existing directory, the command writes a file of its own in it,
 //! `<command>-<process id>[-<n>].json`, so that the krust processes of one gate, which share its
 //! environment, do not overwrite each other's report.
@@ -35,7 +43,9 @@ use std::{
     sync::{Mutex, PoisonError},
 };
 
-use k_rust_backend::open_point::{Parameter, ParameterReading};
+use k_rust_backend::open_point::{
+    Parameter, ParameterReading, ReadingMode, is_recorded_krust_pick,
+};
 
 /// The environment variable naming the readings report's file when `--report-readings` is not
 /// given; the flag takes precedence. Unset or empty asks for no report.
@@ -80,9 +90,20 @@ pub fn report_json(readings: &[ParameterReading]) -> String {
         .into_iter()
         .map(|reading| {
             let entry = Parameter::named(reading.parameter).map(|parameter| parameter.entry);
+            // The command line names no Explore mode and a strict run takes no pick (module
+            // documentation), so a pick's name at its row is the pick a default run took.
+            let pick = if is_recorded_krust_pick(
+                ReadingMode::Default,
+                reading.parameter,
+                reading.reading,
+            ) {
+                ",\"pick\":true"
+            } else {
+                ""
+            };
             // Written by hand so the keys keep this order, which `serde_json` maps do not.
             format!(
-                "{{\"parameter\":{},\"reading\":{},\"entry\":{}}}",
+                "{{\"parameter\":{},\"reading\":{},\"entry\":{}{pick}}}",
                 serde_json::Value::from(reading.parameter),
                 serde_json::Value::from(reading.reading),
                 serde_json::Value::from(entry),
@@ -177,6 +198,49 @@ mod tests {
             ])
         );
         assert_eq!(report.lines().count(), 4, "{report}");
+    }
+
+    /// A pick's row carries `"pick":true` and keeps its other keys; a decided reading of the
+    /// same name at another row (`no-value` at int-pow-negative) carries no mark, and a report of
+    /// decided readings only is written as before.
+    #[test]
+    fn the_report_marks_krusts_picks_on_their_rows() {
+        let row = |parameter, reading| ParameterReading { parameter, reading };
+        let surrogate = row("chrchar-surrogate-number", "no-value");
+        let total_surrogate = row("chrchar-surrogate-number", "unspecified");
+        let float_to_int = row("float-to-int-non-finite", "unspecified");
+        let from_start = row("find-negative-index", "from-start");
+        let power = row("int-pow-negative", "no-value");
+        let residue =
+            decided_reading("mint-literal-out-of-range", "residue").expect("residue is decided");
+        let report = report_json(&[
+            power,
+            surrogate,
+            residue,
+            total_surrogate,
+            float_to_int,
+            from_start,
+        ]);
+        let rows: serde_json::Value = serde_json::from_str(&report).expect("the report is JSON");
+        let entry = |parameter| Parameter::named(parameter).unwrap().entry;
+        assert_eq!(
+            rows,
+            serde_json::json!([
+                {"parameter": "chrchar-surrogate-number", "reading": "no-value",
+                 "entry": entry("chrchar-surrogate-number"), "pick": true},
+                {"parameter": "chrchar-surrogate-number", "reading": "unspecified",
+                 "entry": entry("chrchar-surrogate-number"), "pick": true},
+                {"parameter": "find-negative-index", "reading": "from-start",
+                 "entry": entry("find-negative-index"), "pick": true},
+                {"parameter": "float-to-int-non-finite", "reading": "unspecified",
+                 "entry": entry("float-to-int-non-finite"), "pick": true},
+                {"parameter": "int-pow-negative", "reading": "no-value",
+                 "entry": entry("int-pow-negative")},
+                {"parameter": "mint-literal-out-of-range", "reading": "residue",
+                 "entry": entry("mint-literal-out-of-range")},
+            ])
+        );
+        assert!(!report_json(&[power, residue]).contains("pick"));
     }
 
     #[test]

@@ -1019,7 +1019,7 @@ mod tests {
     /// in a default-mode run, which records it; a stop at the point in a strict one; the
     /// application left unevaluated, its definedness unknown, outside every run.
     fn assert_answers_off_range(index: usize, evaluation: &dyn Fn() -> HookResult<BuiltinResult>) {
-        use crate::open_point::{ParameterReading, ReadingMode, ReadingScope};
+        use crate::open_point::{ReadingMode, ReadingScope};
         {
             let scope = ReadingScope::enter(ReadingMode::Default);
             assert_eq!(
@@ -1029,10 +1029,10 @@ mod tests {
             );
             assert_eq!(
                 scope.readings(),
-                [ParameterReading {
-                    parameter: "list-off-range",
-                    reading: "no-value"
-                }],
+                [crate::open_point::parameter_reading!(
+                    crate::open_point::OpenPoint::LIST_OFF_RANGE,
+                    "no-value"
+                )],
                 "{index}"
             );
         }
@@ -1186,81 +1186,6 @@ mod tests {
         ))));
     }
 
-    /// Under an Explore assignment of `from-back-update`, a point it states nothing of ("Of the
-    /// other points the text states nothing", t356-list-off-range/entry.toml:176) is answered as
-    /// under `rest`: left unevaluated, the reading recorded, no gap (moved: each was a gap,
-    /// `NotComputed`). That covers `L[I]`, `range` and `makeList` off range, an update at or past
-    /// the end, and a closed list's band (3). The contrast: on an open list whose known tails do
-    /// not hold the from-end position, which may be in band (4), where the reading states the
-    /// update, or off the list, krust computes nothing of what the reading states, a gap.
-    #[test]
-    fn from_back_update_off_its_band_is_answered_as_rest_under_explore() {
-        use crate::open_point::{
-            Assignment, ExploreGap, GapCause, ParameterReading, ReadingMode, ReadingScope,
-        };
-        let point = OpenPoint::LIST_OFF_RANGE;
-        let from_back = open_point::FROM_BACK_UPDATE;
-        let definition = definition();
-        let pair = Term::list(definition.clone(), vec![item("1"), item("2")], None);
-        let middle = Term::variable(Variable::new("REST", Sort::simple("SortItems")));
-        let open = Term::list(
-            definition,
-            vec![item("a")],
-            Some((middle, vec![item("1"), item("2")])),
-        );
-        let gap = vec![ExploreGap {
-            point,
-            reading: from_back,
-            cause: GapCause::NotComputed,
-        }];
-        // An evaluation and the gaps an Explore run notes at it.
-        type Case<'a> = (Box<dyn Fn() -> HookResult<BuiltinResult> + 'a>, Vec<ExploreGap>);
-        let cases: [Case<'_>; 6] = [
-            (Box::new(|| get(&[pair.clone(), integer(-3)])), vec![]),
-            (
-                Box::new(|| range(&[pair.clone(), integer(1), integer(2)], into(&items()))),
-                vec![],
-            ),
-            (
-                Box::new(|| make(&[integer(-1), item("0")], into(&items()))),
-                vec![],
-            ),
-            (
-                Box::new(|| update(&[pair.clone(), integer(2), item("9")], into(&items()))),
-                vec![],
-            ),
-            (
-                Box::new(|| update(&[pair.clone(), integer(-3), item("9")], into(&items()))),
-                vec![],
-            ),
-            (
-                Box::new(|| update(&[open.clone(), integer(-3), item("9")], into(&items()))),
-                gap,
-            ),
-        ];
-        for (index, (evaluation, gaps)) in cases.iter().enumerate() {
-            let scope = ReadingScope::enter(ReadingMode::explore(
-                Assignment::empty()
-                    .with(point.parameter, from_back)
-                    .expect("a reading of list-off-range"),
-            ));
-            assert!(
-                matches!(
-                    evaluation(),
-                    Ok(BuiltinResult::Unsupported(
-                        UnsupportedHookReason::Unspecified { defined: false, .. }
-                    ))
-                ),
-                "{index}"
-            );
-            assert_eq!(
-                (scope.readings(), scope.gaps()),
-                (vec![ParameterReading::of(point, from_back)], gaps.clone()),
-                "{index}"
-            );
-        }
-    }
-
     /// `LIST.get` at index 5 of a one-item list, at a symbol declared `total`, evaluated through
     /// the dispatch (which enters the application's scope with its arguments): over a ground
     /// item the application left unevaluated is defined at every site that leaves it so; over a
@@ -1269,18 +1194,15 @@ mod tests {
     /// denote nothing wherever the item does, and the declaration, which gives a value at
     /// arguments that have values (kk:t465's `function` and `total`), does not decide whether
     /// it has one. The sites: a default-mode run, whose choice the declaration excludes (no
-    /// reading); `rest` and `from-back-update` ("of the other points the text states nothing",
-    /// `Stated::Nothing`) under Explore, each recorded with no gap; work that withholds, at the
-    /// exclusion and, answering `from-back-update` in place of the choice, at the withholding
-    /// arm; and an evaluation that reads only the definedness (`path_facts::suspend`). Each case
+    /// reading); work that withholds, at the exclusion and, answering `from-back-update` ("of
+    /// the other points the text states nothing", `Stated::Nothing`) in place of the choice, at
+    /// the withholding arm; and an evaluation that reads only the definedness (`path_facts::suspend`). Each case
     /// asserts the arm that answered (its detail). Only the item differs
     /// between the case and its contrast. Moved: over the residual item each was `defined:
     /// true`.
     #[test]
     fn a_total_list_get_over_a_residual_item_leaves_its_definedness_unknown() {
-        use crate::open_point::{
-            Assignment, FROM_BACK_UPDATE, ParameterReading, REST, ReadingMode, ReadingScope,
-        };
+        use crate::open_point::{FROM_BACK_UPDATE, ReadingMode, ReadingScope};
         let point = OpenPoint::LIST_OFF_RANGE;
         let source = Sort::simple("SortS");
         let mut partial =
@@ -1349,23 +1271,6 @@ mod tests {
                     "default: {item:?}"
                 );
                 assert_eq!(scope.readings(), vec![], "default: {item:?}");
-            }
-            for reading in [REST, FROM_BACK_UPDATE] {
-                let scope = ReadingScope::enter(ReadingMode::explore(
-                    Assignment::empty()
-                        .with(point.parameter, reading)
-                        .expect("a reading of list-off-range"),
-                ));
-                assert_eq!(
-                    left(at_total(&item)),
-                    Some((Arm::Answered, defined)),
-                    "{reading}: {item:?}"
-                );
-                assert_eq!(
-                    (scope.readings(), scope.gaps()),
-                    (vec![ParameterReading::of(point, reading)], vec![]),
-                    "{reading}: {item:?}"
-                );
             }
             {
                 // The registry's choice gives no value, which the declaration excludes even in

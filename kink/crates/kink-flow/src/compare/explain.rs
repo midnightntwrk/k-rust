@@ -322,6 +322,7 @@ impl<'a> Explainer<'a> {
             Some(&AcceptanceSide {
                 definition: &side.acceptance,
                 refused_everywhere: side.refused_everywhere,
+                refusal_undecided: refused_everywhere_undecided(&side.summaries),
                 refusal: refusal.as_ref(),
                 silence: None,
             }),

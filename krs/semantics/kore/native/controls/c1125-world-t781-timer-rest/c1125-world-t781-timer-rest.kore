@@ -1,0 +1,19 @@
+[]
+module C1125-WORLD-T781-TIMER-REST
+  sort SortS{} []
+  // K by that name, the sort at which K's text states both hooks
+  sort SortK{} []
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}, SortK{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // ts is TIMER.timerStart and tp TIMER.timerStop, at K's signatures (timer.md:7, 9), each declared a function and not total, as K's text declares them
+  hooked-symbol Lblts{}() : SortK{} [function{}(), hook{}("TIMER.timerStart")]
+  hooked-symbol Lbltp{}() : SortK{} [function{}(), hook{}("TIMER.timerStop")]
+  // go steps to c(ts(), tp())
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblts{}(), Lbltp{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortK{}, Y1:SortK{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortK{}, K1:SortK{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortK{}, X1:SortK{}), Lblc{}(Y0:SortK{}, Y1:SortK{})), Lblc{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortK{}, \exists{SortS{}}(X1:SortK{}, Lblc{}(X0:SortK{}, X1:SortK{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

@@ -1,0 +1,99 @@
+id = "t751-string-literal-pattern"
+kind = "text"
+family = "tokens"
+subject = "A string literal standing as a pattern of its own in a KORE text, here the whole pattern of an axiom, axiom{} \"abc\" []: whether the text is valid, and what it states. The grammar makes a <string-literal> a <pattern> (kore-syntax.md:166); no sentence gives such a pattern a sort or a denotation."
+rests_on = ["kk:t412-ill-sorted-application", "kk:t462-requested-module-absent", "kk:t418-variable-binding", "kk:t02-step-successors", "kk:t492-raw-non-ascii-literal"]
+
+[text]
+files = ["t751-string-literal-pattern.kore"]
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "means"
+refuses = true
+statement = '''(1) The grammar. A string literal is a pattern: <pattern> has the case <string-literal>, beside the variable, the matching logic and the application patterns. Its form is a quote, any number of characters, each an escape sequence or a printable ASCII character other than '"' and '\', and a quote (kk:t492-raw-non-ascii-literal rules a character outside that class). So "abc" (t751-string-literal-pattern.kore:5) is a <string-literal>, and axiom{} "abc" [] is an axiom sentence whose pattern is that literal alone.
+(2) The text is a valid KORE definition. It conforms to the grammar of <definition>, and it meets every validity condition: the axiom's sort variable list is empty and it uses no sort variable (definition condition 1); SortA is declared once, in the one module (3, 5); the axiom's pattern is no application (pattern condition 1), holds no occurrence of a sort and no name (2, 3), is no matching logic pattern, the grammar classing a string literal apart from those (4), and is no binder (5).
+(3) The text has no meaning: it is no theory. The axioms of a matching logic theory are patterns, and the patterns of matching logic are exactly those its grammar generates, each of a sort of the signature: a variable, a symbol's application, a conjunction, a negation, an existential, and the constructs defined from them. A string literal is none of these, and KORE's text gives it no counterpart: kore-implicits.md, which gives the sort signatures of the implicits, gives none to a string literal, which it names only as the argument of \dv, #String, a name that no KORE sort can have (a sort identifier begins with a letter); kore-syntax.md gives it a place in the grammar and nothing more. So "abc" is no pattern of matching logic at any sort, and the theory of T751-STRING-LITERAL-PATTERN, made of the axioms in scope in that module (kk:t462-requested-module-absent (2)), would hold as an axiom something that is not a pattern. A theory is a signature and a set of patterns, so no theory is this module's, as kk:t412-ill-sorted-application (1) rules of a pattern of no sort; and the axiom is not left out with the other sentences read, as (2) there rules. That is not a theory with no model (form no-model): there is no set of patterns to have models.
+(4) Valid, and no meaning. Validity is what kore-syntax.md states a definition must meet, and no sentence states that a valid definition has a theory; so the two stand together here. The form is means, not invalid: no entry of the validity family is named. An implementation answers that the text has no theory, naming this entry (kk:t751-string-literal-pattern); it does not refuse the text as invalid KORE, it does not read the module's theory without the axiom, and it does not give the literal a sort it chooses (a String sort of the text's or of its own, or #String) to make the axiom a pattern.
+(5) The class: a text a pattern of whose theory, an axiom's or a claim's or an alias's right side, is a string literal standing alone, whatever its characters, has no theory, by (3). Where a literal is an operand of a connective or an argument of an application inside such a pattern, pattern conditions 4 and 1b ask the operand's sort to agree with a sort parameter; whether a literal, which has no sort, fails them, and so whether such a text is invalid or valid with no theory, is unstated: no sentence speaks to it, so it has no reading (one implementation's behaviour at it is the krust note's, and gives one value only).
+(6) Not this construct. A literal as the argument of \dv is \dv's own production, ruled with the hooks of the sort it is at (kk:t405-hook-attribute [ruling.kore] (3); kk:t440-hookless-token-dv at a sort with no hook). A literal as the argument of an attribute, hook{}("INT.Int"), is this production, an attribute being an application pattern whose arguments are patterns; but attributes are no patterns of the theory (kk:t418-variable-binding (3)), and an attribute's meaning is its key's (kk:t02-step-successors [ruling.kore], "What priority{}(\"60\") means"), so a literal there makes no axiom hold a non-pattern, and (3) does not reach it.
+(7) A run asked of the module therefore has no answer: there is no theory for it to be run under, so no finals, open set or model question is its answer, and its end is refused, by this entry (as kk:t462-requested-module-absent (6) argues of a request with no theory to run under).'''
+reason = '''(1) The grammar. kore-syntax.md:162-166 lists <string-literal> among the cases of <pattern>, and :17-29 gives its form. An axiom sentence is "axiom", a sort variable list, a pattern and attributes (kore-syntax.md:273-274), so axiom{} "abc" [] is one.
+(2) Validity. A valid definition conforms to the grammar of <definition> and the conditions that follow (kore-syntax.md:301); a valid pattern to the grammar of <pattern> and its conditions (kore-syntax.md:323). Each condition is checked in (2) of the statement: those of a definition speak of sort variables, declarations, names, modules and imports (kore-syntax.md:303-318), and those of a pattern of applications, occurrences of sorts, declarations, the operands of matching logic patterns and binders (kore-syntax.md:325-331). The literal stands alone as the axiom's pattern, so it is no operand of anything, and the grammar puts it outside <matching-logic-pattern> (kore-syntax.md:162-166, 184-213).
+(3) No theory. A theory is a triple of sorts, symbols and a set of patterns called axioms (introduction-to-matching-logic.tex:697-698). The set of patterns of a sort s is generated by the grammar of :615-634, a variable, an application of a symbol, a conjunction, a negation and an existential, each of a sort s of the signature; the other constructs are defined from these (:677-689 for the connectives and \forall, :821-913 for definedness, totality, equality and membership). The grammar is the definition of the set, so a construct it does not generate is no pattern unless a sentence makes it stand for one. None does for a string literal: kore-implicits.md gives the signatures of the implicits (:1-3) and names a literal only as \dv's argument, written #String (:62); a sort identifier is an identifier, whose first character is a letter (kore-syntax.md:101-102, 116-117), so #String is no sort a KORE text can declare or write; and kore-syntax.md, read whole, gives the literal no sort and no denotation. A module's theory is made of its declarations and of the axioms in scope in it (kk:t462-requested-module-absent (2)), so it would hold the literal as an axiom. From there the step is kk:t412-ill-sorted-application's (1)-(2): a set that holds a non-pattern is no set of patterns, no theory has it as its axioms, and no sentence says that the sentence which is no pattern is left out.
+(4) The step most open to reversal is (3)'s "no counterpart": it rests on matching logic's grammar being the whole of what a pattern is, and on no sentence of KORE's text giving a literal a sort and a denotation, both read here (kore-syntax.md, kore-implicits.md and introduction-to-matching-logic.tex:600-913). A sentence that gave a literal such a counterpart would make the axiom a pattern of a theory. Before that step the text column is plain: the literal is a pattern of the grammar and the text is valid. kore-implicits.md:62 gives no second reading of (3): it is the signature of \dv, whose argument it names #String, and states nothing of a literal standing elsewhere; and read as giving every literal the sort #String, it would put "abc" at a sort that is no sort of the signature, which (3) reaches the same.
+(5) The operand positions of (5) of the statement are recorded as unstated: pattern conditions 4 and 1b (kore-syntax.md:327, 330) are stated of "the sort of pattern arguments", and whether an argument with no sort fails such a condition or falls outside it is not a question this text puts.
+(6) Attributes. An attribute is an application pattern (kore-syntax.md:232-233) whose arguments are <patterns> (kore-syntax.md:181-182), so a literal argument of an attribute is this production. kk:t418-variable-binding (3) states that attributes are not patterns of the theory, and kore-syntax.md:223-228 that they are hints whose meaning is implementation-defined; kk:t02-step-successors [ruling.kore] rules that an attribute's meaning is what K's text gives its key.'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:162-166 (K 7.1.337)"
+quote = '''<pattern> ::= <variable-pattern> | <matching-logic-pattern> | <application-pattern> | <string-literal>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:17-29 (K 7.1.337)"
+quote = '''### String literals ... <string-literal> ::= ['"'] <char>* ['"'] <char> ::= <escape-sequence> | <printable-ascii-char> except ['"', '\'] <printable-ascii-char> ::= U+0020 through U+007E'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:273-274 (K 7.1.337)"
+quote = '''<sentence-axiom> ::= "axiom" "{" <sort-variables> "}" <pattern> "[" <attributes> "]"'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:301 (K 7.1.337)"
+quote = "A valid Kore definition conforms to the grammar of `<definition>` described above and the following conditions:"
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:323-331 (K 7.1.337)"
+quote = "A valid Kore pattern conforms to the grammar of `<pattern>` described above and the following conditions: 1. In any application pattern, ... 4. In any matching logic pattern, the sort of pattern arguments agrees with the specified argument sort parameter. 5. In any binder (quantifier or fixpoint), the sort of the variable argument agrees with its free occurrences in the pattern argument."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:101-102, 116-117 (K 7.1.337)"
+quote = '''<identifier-first-char> ::= ['A'..'Z', 'a'..'z'] ... <sort-identifier> ::= <identifier>'''
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:1-3 (K 7.1.337)"
+quote = "This document describes the sort signatures of the Kore implicits."
+
+[[ruling.basis]]
+source = "kore-implicits"
+locator = "haskell-backend/docs/kore-implicits.md:59-62 (K 7.1.337)"
+quote = '''## Domain values ``` \dv{S}(#String) : S'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:615-634 (K 7.1.337)"
+quote = '''The set $\Pattern_s$ of patterns of sort $s \in S$ is generated by the following grammar: ... & \textrm{// variable} ... & \textrm{// structure} ... & \textrm{// intersection} ... & \textrm{// complement} ... & \textrm{// binder}'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:697-698 (K 7.1.337)"
+quote = '''A matching logic \emph{theory} is a triple $(S, \Sigma, A)$ where $(S,\Sigma)$ is a signature and $A$ is a set of patterns called \emph{axioms}.'''
+
+[[ruling.basis]]
+source = "matching-logic"
+locator = "haskell-backend/docs/introduction-to-matching-logic.tex:677 (K 7.1.337)"
+quote = '''We adopt the following derived constructs (``syntactic sugar''):'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:232-233 (K 7.1.337)"
+quote = '''<attribute> ::= <application-pattern>'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:223-228 (K 7.1.337)"
+quote = "Attributes are hints to the backend, often collected by the frontend. ... The meaning of particular attributes is implementation-defined."
+
+[[note]]
+implementation = "krust"
+text = "Observed on the binding (crates/k-rust-napi, parseKoreDefinitionNative and validity(), 2026-11-28, not a reason of the ruling): this text's validity() is null, as (2) rules. The binding gives a bare string literal the sort SortString{}: a text with \\equals{SortA{}, R}(Lbla{}(), \"abc\") is refused citing kk:t412-ill-sorted-application with the message that operand 2 has sort SortString{}, and a text that declares SortString{} and writes \\equals{SortString{}, R}(Lbla{}(), \"abc\") passes validity. No sentence gives a literal that sort ((3)); whether the operand position is invalid is (5)'s unruled point, and where the reader goes on to read such an axiom as a pattern of SortString{} it gives the literal a meaning (4) says it does not have. What krust's loader and kore.k answer on this entry's text was not run."
+
+[rules]
+grammar = ['<string-literal>']

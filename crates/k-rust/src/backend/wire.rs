@@ -509,6 +509,15 @@ pub struct SearchRequest {
     /// How the search reads the parameters of KCore's registry ([`ReadingModeArg`]).
     #[serde(default)]
     pub reading_mode: ReadingModeArg,
+    /// The named readings the search runs under, each a reading id
+    /// `kk:<entry>[/<point>]#<reading>` (`k_rust_backend::open_point::NamedReadings`): at a
+    /// point they name the search takes their reading, in either mode, and every state records
+    /// them; elsewhere it reads as `reading_mode` says. Absent or empty, none. An id that names
+    /// no reading, two readings of one point, or a reading krust has no path for is refused
+    /// before the search runs (`BackendErrorKind::InvalidReadings`,
+    /// `BackendErrorKind::ReadingNotApplied`).
+    #[serde(default)]
+    pub readings: Vec<String>,
     #[serde(default = "super::default_backend_schema_version")]
     pub schema_version: u32,
 }
@@ -525,6 +534,7 @@ impl SearchRequest {
             max_results: None,
             max_simplification_iterations: DEFAULT_MAX_SIMPLIFICATION_ITERATIONS,
             reading_mode: ReadingModeArg::Default,
+            readings: Vec::new(),
             schema_version: BACKEND_SCHEMA_VERSION,
         }
     }
@@ -1272,6 +1282,11 @@ pub struct SearchResponse<K = Value> {
     /// search's end holds under them. Absent when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`PickOutput`]), each `{row, pick}`; `readings` lists them too. Absent when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<PickOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1306,6 +1321,11 @@ pub struct PathSearchResponse<K = Value> {
     /// search's end holds under them. Absent when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`PickOutput`]), each `{row, pick}`; `readings` lists them too. Absent when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<PickOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1361,6 +1381,11 @@ pub struct PatternSearchResponse<K = Value> {
     /// search's end holds under them. Absent when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`PickOutput`]), each `{row, pick}`; `readings` lists them too. Absent when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<PickOutput>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -1415,6 +1440,11 @@ pub struct PathPatternSearchResponse<K = Value> {
     /// search's end holds under them. Absent when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub readings: Vec<ReadingOutput>,
+    /// The distinct values among `readings` that krust picks for itself at a row whose choice
+    /// gives `rest` ([`PickOutput`]), each `{row, pick}`; `readings` lists them too. Absent when
+    /// none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub picks: Vec<PickOutput>,
 }
 
 pub(super) trait WireKore: Sized {
@@ -1722,7 +1752,7 @@ fn builtin_search_failure_output<K: WireKore>(
     let error = match error {
         BuiltinError::OpenPoint { point, term } => {
             return Ok(SearchFailureOutput::OpenPoint {
-                parameter: point.parameter.to_owned(),
+                parameter: point.parameter_name().to_owned(),
                 rule: None,
                 term: Some(encode_term(&term)?),
             });
@@ -1977,6 +2007,62 @@ impl From<k_rust_backend::open_point::ParameterReading> for ReadingOutput {
     }
 }
 
+/// A value krust picks for itself at a registry row whose choice gives `rest`
+/// (`k_rust_backend::open_point::Parameter::krust_pick`, `unspecified` included): `row` the
+/// row's registry name, `pick` the pick's name. Beside a list of `readings`, which names a pick
+/// as it names any reading, a list of `picks` names those of them krust chose itself, so that a
+/// consumer tells a pick from a decided reading of the same name at another row (`no-value` at
+/// chrchar-surrogate-number, a pick, and at int-pow-negative, a decided reading).
+#[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PickOutput {
+    pub row: String,
+    pub pick: String,
+}
+
+/// The distinct picks among `readings`, sorted ([`PickOutput`]), each read as a reading a
+/// default-mode run took ([`k_rust_backend::open_point::is_recorded_krust_pick`]). Every surface
+/// of this crate runs in default or strict mode alone ([`ReadingModeArg`], the command line),
+/// and a strict run takes no pick, so a pick's name at its row is the pick a default run took;
+/// none of an Explore scope reaches them.
+pub fn picks_output(
+    readings: impl IntoIterator<Item = k_rust_backend::open_point::ParameterReading>,
+) -> Vec<PickOutput> {
+    picks_named(
+        readings
+            .into_iter()
+            .map(|reading| (reading.parameter, reading.reading)),
+    )
+}
+
+/// The distinct picks among the wire's `readings` ([`picks_output`]).
+pub fn picks_of_readings(readings: &[ReadingOutput]) -> Vec<PickOutput> {
+    picks_named(
+        readings
+            .iter()
+            .map(|reading| (reading.parameter.as_str(), reading.reading.as_str())),
+    )
+}
+
+fn picks_named<'a>(readings: impl IntoIterator<Item = (&'a str, &'a str)>) -> Vec<PickOutput> {
+    readings
+        .into_iter()
+        .filter(|(row, pick)| {
+            k_rust_backend::open_point::is_recorded_krust_pick(
+                k_rust_backend::open_point::ReadingMode::Default,
+                row,
+                pick,
+            )
+        })
+        .map(|(row, pick)| PickOutput {
+            row: row.to_owned(),
+            pick: pick.to_owned(),
+        })
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect()
+}
+
 /// The readings `readings` on the wire, in their order.
 pub(crate) fn readings_output(
     readings: Vec<k_rust_backend::open_point::ParameterReading>,
@@ -2176,7 +2262,7 @@ fn simplification_failure_output<K: WireKore>(
             }
         }
         SimplificationError::OpenPoint { point, term } => SearchFailureOutput::OpenPoint {
-            parameter: point.parameter.to_owned(),
+            parameter: point.parameter_name().to_owned(),
             rule: None,
             term: Some(encode_term(&term)?),
         },
@@ -2236,7 +2322,7 @@ fn indeterminate_failure_output<K: WireKore>(
             satisfiability: satisfiability_output(satisfiability, result_sort)?,
         },
         IndeterminateReason::OpenPoint { rule_id, point } => SearchFailureOutput::OpenPoint {
-            parameter: point.parameter.to_owned(),
+            parameter: point.parameter_name().to_owned(),
             rule: Some(rule_id),
             term: None,
         },
@@ -2626,6 +2712,7 @@ fn execution_leaf<K: WireKore, S: WireState<K>>(
     Ok(ExecutionLeaf {
         state: S::of_leaf(leaf.pattern)?,
         diagnostics,
+        picks: picks_of_readings(&readings),
         readings,
         candidates,
         remainder,
@@ -3070,6 +3157,7 @@ pub(super) fn search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        picks: picks_output(result.readings.iter().copied()),
         readings: readings_output(result.readings),
     })
 }
@@ -3106,6 +3194,7 @@ pub(super) fn path_search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        picks: picks_output(result.readings.iter().copied()),
         readings: readings_output(result.readings),
     })
 }
@@ -3152,6 +3241,7 @@ pub(super) fn pattern_search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        picks: picks_output(result.readings.iter().copied()),
         readings: readings_output(result.readings),
     })
 }
@@ -3198,6 +3288,7 @@ pub(super) fn path_pattern_search_response<K: WireKore>(
             .iter()
             .map(short_circuit_reading_output)
             .collect::<Result<_, _>>()?,
+        picks: picks_output(result.readings.iter().copied()),
         readings: readings_output(result.readings),
     })
 }
@@ -3208,6 +3299,26 @@ mod tests {
     use k_rust_backend::stop::Stoppable;
 
     use super::*;
+
+    /// A search request's `readings` are read into named readings before the search: absent,
+    /// none; an id naming no reading, a malformed request; a reading krust has no path for, a
+    /// could-not-apply, each its own kind.
+    #[test]
+    fn a_search_requests_named_readings_are_refused_by_kind() {
+        use crate::backend::{BackendErrorKind, named_readings};
+        assert!(named_readings(&[]).unwrap().is_empty());
+        let kind = |id: &str| named_readings(&[id.to_owned()]).unwrap_err().kind();
+        assert_eq!(
+            kind("kk:t03-applied-rule-blocks#no-such-reading"),
+            Some(BackendErrorKind::InvalidReadings)
+        );
+        assert_eq!(
+            kind("kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"),
+            Some(BackendErrorKind::ReadingNotApplied)
+        );
+        let named = named_readings(&["kk:t538-bytes-mint-signedness#signed".to_owned()]).unwrap();
+        assert_eq!(named.readings().len(), 1);
+    }
 
     thread_local! {
         /// Leaves `execution_response` converted on this thread.

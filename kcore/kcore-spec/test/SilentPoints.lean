@@ -79,9 +79,9 @@ def sem : Semantics where
 /-- The interpretation that gives `v` everywhere. -/
 def constH (v : GroundTerm) : HookParams := ⟨fun _ _ => some v⟩
 
-def abc : List GroundTerm := [strV "abc".toList, strV "b".toList, int 7]
+def abc : List GroundTerm := [strV "abc".toList, strV "b".toList, int (-1)]
 
-/-- `findString("abc", "b", 7)`: `hook` gives no value; at `T1`, no value under `HookParams.none`
+/-- `findString("abc", "b", -1)`: `hook` gives no value; at `T1`, no value under `HookParams.none`
 and `5` under `constH 5`, while a value of `hook` is kept whatever the interpretation. -/
 example : hook stringFind abc = some none ∧
     hookResWith T1 (sem.withHooks HookParams.none) stringFind abc = some none ∧
@@ -241,14 +241,13 @@ def pts : List Pt :=
    ⟨stringOrd, [s "ab"], int 0⟩,
    ⟨stringChr, [int (-1)], s ""⟩,
    ⟨stringChr, [int 55296], s ""⟩,
-   ⟨stringSubstr, [s "abc", int 2, int 1], s ""⟩,
-   ⟨stringSubstr, [s "abc", int 1, int 1], s ""⟩,
-   ⟨stringFind, [s "abc", s "b", int 7], int 0⟩,
+   ⟨stringFind, [s "abc", s "b", int (-1)], int 0⟩,
    ⟨stringRfind, [s "abc", s "b", int (-1)], int 0⟩,
-   ⟨stringRfind, [s "abc", s "b", int 3], int 0⟩,
-   ⟨stringFindChar, [s "abc", s "b", int 7], int 0⟩,
-   ⟨stringRfindChar, [s "abc", s "b", int 7], int 0⟩,
+   ⟨stringRfind, [s "abc", s "", int 4], int 0⟩,
+   ⟨stringFindChar, [s "abc", s "b", int (-1)], int 0⟩,
+   ⟨stringRfindChar, [s "abc", s "b", int (-1)], int 0⟩,
    ⟨stringReplace, [s "a", s "a", s "b", int (-1)], s ""⟩,
+   ⟨stringReplace, [s "a", s "", s "b", int 2], s ""⟩,
    ⟨string2Bool, [s "x"], bool true⟩,
    ⟨stringCountAll, [s "a", s ""], int 0⟩,
    ⟨stringReplaceAll, [s "a", s "", s "b"], s ""⟩,
@@ -574,10 +573,10 @@ theorem ord_not_surrogate (w : GroundTerm) (n : Int) (h : hook stringOrd [w] = s
 
 /-! ## `FallbackTotal` -/
 
-/-- A value of each result sort of `totalSilent`: `""` (`substrString`), `0` (`Bytes2Int`), `.Bytes`
+/-- A value of each result sort of `totalSilent`: `0` (`Bytes2Int`), `.Bytes`
 (`Int2Bytes`). -/
 def totalVal (f : Sym) : Option GroundTerm :=
-  if f = stringSubstr then some (s "") else if f = bytes2Int then some (int 0)
+  if f = bytes2Int then some (int 0)
   else if f = int2Bytes then some (b "") else none
 
 /-- The interpretation that gives each symbol of `totalSilent` the value `totalVal`. -/
@@ -601,18 +600,18 @@ theorem fbH_total : FallbackTotal c fbH := by
     unfold Semantics.fallback; rw [hk, Semantics.sortOf_withHooks _ _ noRaw]
     simp [Semantics.withHooks, fbH, hv, Option.filter, h]
 
-/-- **`HookParams.none` does not**: `substrString("abc", 2, 1)` has no value under it. -/
+/-- **`HookParams.none` does not**: `Int2Bytes(-1, 0, BE)` has no value under it. -/
 theorem none_not_total : ¬ FallbackTotal c HookParams.none := by
   intro h
-  obtain ⟨v, hv⟩ := h stringSubstr (by decide) (sig stringSubstr) [s "abc", int 2, int 1]
+  obtain ⟨v, hv⟩ := h int2Bytes (by decide) (sig int2Bytes) [int (-1), int 0, be]
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-  have : (c.withHooks HookParams.none).fallback stringSubstr [s "abc", int 2, int 1] = none := by
+  have : (c.withHooks HookParams.none).fallback int2Bytes [int (-1), int 0, be] = none := by
     unfold Semantics.fallback; split <;> rfl
   rw [this] at hv; cases hv
 
-/-- Under `fbH`, `substrString` has a value at every argument list of its sorts. -/
-example (vs : List GroundTerm) (hvs : c.sortsOf vs = some (sig stringSubstr).args) :
-    ∃ v, (c.withHooks fbH).hookRes stringSubstr vs = some (some v) :=
+/-- Under `fbH`, `Int2Bytes` has a value at every argument list of its sorts. -/
+example (vs : List GroundTerm) (hvs : c.sortsOf vs = some (sig int2Bytes).args) :
+    ∃ v, (c.withHooks fbH).hookRes int2Bytes vs = some (some v) :=
   hookRes_of_fallbackTotal fbH_total (by decide) (by decide +kernel) hvs
 
 /-! ## `<=Set`: inclusion, true at two equal sets -/

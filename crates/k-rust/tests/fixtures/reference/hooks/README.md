@@ -1007,6 +1007,80 @@ kore-exec llvm/definition.kore --module "$main" --pattern "$pattern" --disable-l
 [p13-rslice]: ../../../../../k-rust-backend/src/builtin/string.rs#L181-L197
 [p13-rfind]: ../../../../../k-rust-backend/src/builtin/string.rs#L525-L561
 
+## PROBE16 · e5 round 1: count overlap, float exponent, array identity
+
+Each case runs in a fresh interpreter. A second rewrite passes the operands to the count, exponent, equality or range observer, so the observation takes place during execution.
+The reference install is K 7.1.337 (`4a46d12314`), with LLVM `f02284f098` and Haskell `38afc81fc9`. [K fixture](evidence-probe16-cases.k)
+
+| Case | Observation | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| 001 | `countAllOccurrences("aaa", "aa")` | 2 | 1 | 1 |
+| 002 | `countAllOccurrences("aaaa", "aa")` | 3 | 2 | 2 |
+| 003 | `countAllOccurrences("abab", "ab")` | 2 | 2 | 2 |
+| 004 | `exponentFloat(1.0)` | 0 | skipped | missing hook |
+| 005 | `exponentFloat(2.0)` | 1 | skipped | missing hook |
+| 006 | `exponentFloat(0.5)` | −1 | skipped | missing hook |
+| 007 | `exponentFloat(1.0f)` | 0 | skipped | missing hook |
+| 008 | `exponentFloat(2.2250738585072014e-308)` (smallest normal binary64) | −1022 | skipped | missing hook |
+| 009 | `exponentFloat(4.9406564584124654e-324)` (smallest positive subnormal binary64) | −1023 | skipped | missing hook |
+| 010 | `A ==K B` | false | false | false |
+| 011 | `B ==K B` | true | true | true |
+| 012 | `keys` and `size` after a single range update | {[0, 2)}, 1 | skipped | missing hook |
+| 013 | `keys` and `size` after a multiple range update | {[0, 2)}, 1 | skipped | missing hook |
+
+In 001 the two matches start at 0 and 1. LLVM counts both. Haskell and krust resume after the first match. In 003 the matches are disjoint.
+In 004–008 LLVM gives the unbiased exponent of each normal input. In 009 it gives one below the minimum normal exponent. The subnormal is outside the catalogue entry's ruling. [Count prose and equations](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L1848-L1899) · [Float exponent](../../../../../../krs/semantics/kore/texts/t728-float-exponent/entry.toml)
+
+In 010–011, `A = makeArray(2, 0)` and `B = makeArray(2, 0) [ 0 <- 0 ]`. Both return 0 at indices 0 and 1. The update changes the stored list from empty to a singleton. Case 011 repeats the same written update on both sides. [Array equations](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L166-L177)
+
+In 012, `([0, 1) r|-> 1) [ [1, 2) <- 1 ]` inserts an adjacent range. In 013, `updateRangeMap([0, 1) r|-> 1, [1, 2) r|-> 1)` adds the same pair from a singleton map. Both build the input to the observers without range map concatenation. LLVM reports one range spanning both keys. [RangeMap updates](https://github.com/runtimeverification/k/blob/4a46d1231473b599c699160132fd6e76a5c46406/k-distribution/include/kframework/builtin/domains.md#L562-L605)
+
+LLVM ran all 13 cases. Haskell ran the five count and array cases. Its Float and RangeMap evaluators are unavailable. Every reference run exited 0 with empty stderr. [LLVM stdout](evidence-probe16-cases.llvm.out) · [LLVM stderr](evidence-probe16-cases.llvm.err) · [Haskell stdout](evidence-probe16-cases.haskell.out) · [Haskell stderr](evidence-probe16-cases.haskell.err)
+
+The available krust 0.8.0 binary (SHA-256 `c9e48035d636dd7afc83fb765fbf056bb79a9cd5e9a1c32db3f7e0afc23ab043`) ran in default mode. It exited 1 on `FLOAT.exponent` in 004–009 and on `RANGEMAP.elementRng` in 012–013, before observing either update. All 13 reading reports were empty. [krust stdout and readings](evidence-probe16-cases.krust.out) · [krust stderr](evidence-probe16-cases.krust.err)
+
+**Reproduction.** From the worktree root, set `R` to the checkout with the pinned `k/result` install and `KRUST` to the binary for the optional krust leg. The measured available memory before compilation was 35 GiB for LLVM, 36 GiB for Haskell and 34 GiB for krust.
+The transcripts prefix each line with the case and exit status. Reference stdout uses the single-line KAST rendering.
+
+```bash
+export R
+export K_KOMPILE="$R/k/result/bin/kompile" PATH="$R/k/result/bin:$PATH"
+scratch=$(mktemp -d)
+cp crates/k-rust/tests/fixtures/reference/hooks/evidence-probe16-cases.k "$scratch/"
+cd "$scratch"
+cat > guard <<'SH'
+set -eu -o pipefail
+source "$R/scripts/reference-memory-guard.sh"
+reference_enter_whole_job "$@"
+export K_OPTS="${REFERENCE_DIFFERENTIAL_K_OPTS:-$reference_default_k_opts} -XX:ActiveProcessorCount=2"
+export GHCRTS=-N1 KORE_EXEC_OPTS='--disable-log-timestamps --no-bug-report'
+ulimit -c 0
+if [[ $1 == "$K_KOMPILE" || ${2:-} == kcompile ]]; then
+  free -g | awk '{print} /^Mem:/ {ok = $7 >= 12} END {exit !ok}' || exit 125
+fi
+exec "$@"
+SH
+modules=(--main-module EVIDENCE-PROBE16-CASES --syntax-module EVIDENCE-PROBE16-CASES-SYNTAX)
+for backend in llvm haskell; do
+  bash guard "$K_KOMPILE" evidence-probe16-cases.k --backend "$backend" "${modules[@]}" -o "$backend" || exit $?
+  for n in {1..13}; do
+    if [[ $backend == haskell ]] && (( n >= 4 && n <= 9 || n >= 12 )); then continue; fi
+    printf 'probe(%d)\n' "$n" > INPUT
+    printf '%03d ' "$n"
+    bash guard krun --temp-dir . --no-exc-wrap --color off -d "$backend" --output kast INPUT || exit $?
+  done
+done
+if [[ -n ${KRUST:-} ]]; then
+  export KRUST_READING_MODE=default
+  bash guard "$KRUST" kcompile evidence-probe16-cases.k "${modules[@]}" -o krust || exit $?
+  for n in {1..13}; do
+    KRUST_REPORT_READINGS="$scratch/krust.$n.json" bash guard "$KRUST" krun \
+      --definition krust --sort Pgm --expression "probe($n)" >"krust.$n.out" 2>"krust.$n.err"
+    printf '%03d exit %d\n' "$n" "$?"
+  done
+fi
+```
+
 ## PROBE15 · `lengthBytes` at result sort `MInt{W}`
 
 `BYTES.lengthMInt` is declared `function, total`.
@@ -1281,3 +1355,147 @@ for backend in llvm haskell krust; do
   done
 done
 ```
+
+## PROBE17 · token-sort elements, replace at overlap, replace at a large count
+
+Each `probe(N)` ran in a fresh interpreter from one compilation per backend. LLVM had 23 GiB available before its successful compilation and Haskell had 15 GiB. The pins are K `4a46d12314`, LLVM `f02284f098` and Haskell `38afc81fc9`. [K fixture](evidence-probe17-cases.k)
+
+| Case | Observation | LLVM | Haskell |
+|---|---|---|---|
+| 001 | `f ==K key0` | stopped at `f` | residual equality |
+| 002 | Set size with `f` and `key0` | stopped at `f` | residual size |
+| 003 | Map size with keys `f` and `key0` | stopped at `f` | residual size |
+| 004 | `key0 ==K key0` | true | true |
+| 005 | `replaceAll("aaa","aa","b")` | `"b"` | `"ba"` |
+| 006 | `replace("aaa","aa","b",2)` | `"b"` | `"ba"` |
+| 007 | `replaceAll("abab","ab","b")` | `"bb"` | `"bb"` |
+| 008 | `replace("a","a","b",18446744073709551616)` | abort in `gs` | `"b"` |
+| 009 | `replace("a","a","b",1)` | `"b"` | `"b"` |
+
+Here `f` is the application `unknownKey(0)` of a total function without an equation, and `key0` is a token of its hookless result sort. In 001–003 LLVM printed the uncovered call and exited 113. Haskell warned that the function lacked an evaluator and returned the enclosing expressions with exit 0. Neither interpreter produced a Boolean or a cardinality for these cases. Even a definite inequality against this one token would leave open whether the result was a different token. [Token-sort entry](../../../../../../krs/semantics/kore/texts/t766-token-sort-only-tokens/entry.toml)
+
+In 005–006 the two matches share one character. The equations consume the first match and retain the final `a`. LLVM counts both match offsets when allocating its one-byte result. In 008 the same LLVM hook rejects the count before examining the haystack. Haskell gave the text's String in all five replacement cases. [LLVM implementation](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L284-L337) · [Count conversion](https://github.com/runtimeverification/llvm-backend/blob/f02284f09858cd2b9f310ad0142b3e04054295ec/runtime/strings/strings.cpp#L72-L77)
+
+Each transcript line begins with the case number and the `krun` exit status. Case 008 produced only stderr on LLVM. Paths to the install and temporary files have been scrubbed. [LLVM stdout](evidence-probe17-cases.llvm.out) · [LLVM stderr](evidence-probe17-cases.llvm.err) · [Haskell stdout](evidence-probe17-cases.haskell.out) · [Haskell stderr](evidence-probe17-cases.haskell.err)
+
+To reproduce, use the guarded `kompile` and `krun` invocations in PROBE16 above with `evidence-probe17-cases.k`, modules `EVIDENCE-PROBE17-CASES` and `EVIDENCE-PROBE17-CASES-SYNTAX`, and cases 1 through 9 on each backend. Continue after a nonzero `krun` exit to collect the later cases.
+
+## PROBE18 · BYTES constants: which mark a backend recognises
+
+On K 7.1.337 (`4a46d12314`), Haskell's `kore-exec` recognises the four BYTES constants by the string in their `symbol'Kywd'` attribute. The LLVM interpreter recognises them by their KORE symbol id.
+The `go` rule returns three `Bytes2Int` results and one `Int2Bytes` result, so a swap of byte order and a swap of signedness have distinct effects. [K fixture](evidence-probe18-cases.k)
+
+In declaration order (BE, LE, Signed, Unsigned), the original keyword strings are `bigEndianBytes`, `littleEndianBytes`, `signedBytes`, and `unsignedBytes`. Each original id is `Lbl` followed by its keyword.
+The renames use `zzEndA`, `zzEndB`, `zzSgnA`, and `zzSgnB`, with the same `Lbl` prefix for ids.
+The full variant definitions were omitted because their `Source` attributes carry machine paths. The binding output records their only differences from the corresponding backend original, listing each constant's sort, id and keyword in declaration order. [Binding inspector](evidence-probe18-cases.inspect.ts) · [Binding output](evidence-probe18-cases.binding.out)
+
+The three observed `res` tuples are **original** `(513, -257, 65534, "\x02\x01")`, **endian** `(513, -257, 65534, "\x01\x02")`, and **signedness** `(513, 65279, -2, "\x02\x01")`.
+For the first three rows, the two Haskell transcripts are runs on Haskell-compiled and LLVM-compiled definitions, respectively. Both interpreters used the LLVM-compiled definitions for the four swaps.
+
+| Variant | Change | Haskell (`kore-exec`) | LLVM interpreter |
+|---|---|---|---|
+| `orig`, `ll-orig` | Original declarations | [original](evidence-probe18-hs-orig.out) · [original on ll-orig](evidence-probe18-hsll-orig.out) | [original](evidence-probe18-ll-orig.out) |
+| `ids`, `ll-ids` | Rename all four ids | [original](evidence-probe18-hs-ids.out) · [original on ll-ids](evidence-probe18-hsll-ids.out) | [abort, no tag for `LblbigEndianBytes{}`](evidence-probe18-r-ids.err) |
+| `kywd`, `ll-kywd` | Rename all four keywords | [abort, concrete `BYTES.int2bytes` failed to reduce](evidence-probe18-hs-kywd.err) · [same abort on ll-kywd](evidence-probe18-hsll-kywd.err) | [original](evidence-probe18-ll-kywd.out) |
+| `swapid` | Exchange BE and LE ids | [original](evidence-probe18-hs-swapid.out) | [endian](evidence-probe18-ll-swapid.out) |
+| `swapkw` | Exchange BE and LE keywords | [endian](evidence-probe18-hs-swapkw.out) | [original](evidence-probe18-ll-swapkw.out) |
+| `sswapid` | Exchange Signed and Unsigned ids | [original](evidence-probe18-hs-sswapid.out) | [signedness](evidence-probe18-ll-sswapid.out) |
+| `sswapkw` | Exchange Signed and Unsigned keywords | [signedness](evidence-probe18-hs-sswapkw.out) | [original](evidence-probe18-ll-sswapkw.out) |
+
+**Reproduction.** Copy the K fixture to `endian.k`. For each `backend` in `haskell llvm`, run `kompile endian.k --backend "$backend" --main-module ENDIAN --syntax-module ENDIAN-SYNTAX -o "$backend"`.
+Starting from each original `definition.kore`, apply one row's substitution to the parsed definition and print it through the binding. For id changes, substitute simultaneously in symbol declarations and applications. For keyword changes, substitute the string argument of the constant's `symbol'Kywd'` attribute.
+Verify the declarations with `PROBE18_NAPI="$binding" bun evidence-probe18-cases.inspect.ts {orig,ids,kywd,swapid,swapkw,sswapid,sswapkw,ll-orig,ll-ids,ll-kywd}.kore` in Bash, with the inspector and variants in the current directory and `binding` set to the prebuilt napi module.
+
+Use the supplied initial pattern as `init.kore` and run `kore-exec "$variant.kore" --module ENDIAN --pattern init.kore`. For LLVM, regenerate the decision tree from each LLVM variant and build its interpreter with `llvm-kompile "$variant.kore" "$dt" main -o "$interp" --`, then run `"$interp" init.kore -1 /dev/stdout`. [Initial pattern](evidence-probe18-init.kore) · [LLVM kompile log](evidence-probe18-ll-kompile.log)
+The original Haskell result is also captured from `krun -d haskell --output kore pgm`. The dry run shows the corresponding `kore-exec` invocation. [Program](evidence-probe18-pgm) · [krun output](evidence-probe18-hs-orig-krun.out) · [Dry run](evidence-probe18-hs-dry.out)
+
+The empty captures omitted were `hs-{orig,ids,swapid,swapkw,sswapid,sswapkw}.err`, `hsll-{orig,ids}.err`, `ll-ids.out`, and `r-{orig,kywd,swapid,swapkw,sswapid,sswapkw}.err`. All seven `c-*.log` and seven `m-*.log` files were also empty.
+
+## PROBE19 · JSON2String off JSON's syntax; substitution position and binder middle nonterminals
+
+Each program supplies its operands to a rewrite that calls the hook. Each run starts a fresh interpreter.
+The reference install is K 7.1.337 (K `4a46d12314`, LLVM `f02284f098`, Haskell `38afc81fc9`).
+The krust runs used the prebuilt 0.8.0 gate binary in default mode (SHA-256 `dc0a4068f4d3cba7d44adc0175424d239d0a56c0f2f74a0f0a784499a7ce7c77`).
+
+**Part A.** The LLVM column gives the exact contents of the String returned by `JSON2String`. In 05 the String has seven characters, including the two quotes around `k`. Cases 06–10 are controls. [JSON fixture](evidence-probe19-json.k) · [JSON catalogue entry](../../../../../../krs/semantics/kore/texts/t795-json2string-non-json-term/entry.toml)
+
+| Program | Argument to `JSON2String` | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe19-json-01.pgm) | `Infinity` | [`Infinity`](evidence-probe19-json-01.llvm.out) | [missing hook](evidence-probe19-json-01.haskell.err) | [unsupported hook](evidence-probe19-json-01.krust.err) |
+| [02](evidence-probe19-json-02.pgm) | `-Infinity` | [`-Infinity`](evidence-probe19-json-02.llvm.out) | [missing hook](evidence-probe19-json-02.haskell.err) | [unsupported hook](evidence-probe19-json-02.krust.err) |
+| [03](evidence-probe19-json-03.pgm) | `NaN` | [`NaN`](evidence-probe19-json-03.llvm.out) | [missing hook](evidence-probe19-json-03.haskell.err) | [unsupported hook](evidence-probe19-json-03.krust.err) |
+| [04](evidence-probe19-json-04.pgm) | `Infinityf` | [`Infinity`](evidence-probe19-json-04.llvm.out) | [missing hook](evidence-probe19-json-04.haskell.err) | [unsupported hook](evidence-probe19-json-04.krust.err) |
+| [05](evidence-probe19-json-05.pgm) | `"k" : true` | [`"k"true`](evidence-probe19-json-05.llvm.out) | [missing hook](evidence-probe19-json-05.haskell.err) | [unsupported hook](evidence-probe19-json-05.krust.err) |
+| [06](evidence-probe19-json-06.pgm) | `1.5` | [`0.15000000000000000e1`](evidence-probe19-json-06.llvm.out) | [missing hook](evidence-probe19-json-06.haskell.err) | [unsupported hook](evidence-probe19-json-06.krust.err) |
+| [07](evidence-probe19-json-07.pgm) | `null` | [`null`](evidence-probe19-json-07.llvm.out) | [missing hook](evidence-probe19-json-07.haskell.err) | [unsupported hook](evidence-probe19-json-07.krust.err) |
+| [08](evidence-probe19-json-08.pgm) | `{ "k" : true }` | [`{"k":true}`](evidence-probe19-json-08.llvm.out) | [missing hook](evidence-probe19-json-08.haskell.err) | [unsupported hook](evidence-probe19-json-08.krust.err) |
+| [09](evidence-probe19-json-09.pgm) | `[ 1, 2 ]` | [`[1,2]`](evidence-probe19-json-09.llvm.out) | [missing hook](evidence-probe19-json-09.haskell.err) | [unsupported hook](evidence-probe19-json-09.krust.err) |
+| [10](evidence-probe19-json-10.pgm) | `-0.0` | [`-0.00000000000000000e0`](evidence-probe19-json-10.llvm.out) | [missing hook](evidence-probe19-json-10.haskell.err) | [unsupported hook](evidence-probe19-json-10.krust.err) |
+
+LLVM exited 0 in all ten runs. Haskell exited 1 with `Error: missing hook` for `JSON.json2string`. krust exited 1 with `unsupported hook 'JSON.json2string'` on each concrete argument. The two missing evaluators give no String result, including for the controls.
+
+**Part B.** `one(T,A,B)` evaluates `T[A / B]` at sort `Exp`. `many(T,X,Y)` evaluates `T[X |-> Y]` at that sort with a singleton map. The table preserves each printed variable name. [Substitution fixture](evidence-probe19-subst.k) · [Variable position](../../../../../../krs/semantics/kore/texts/t476-substitution-capture-aware/entry.toml) · [Binder middle nonterminals](../../../../../../krs/semantics/kore/texts/t796-binder-middle-nonterminals/entry.toml)
+
+| Program | Call | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe19-subst-01.pgm) | `x[y / x]` | [`y`](evidence-probe19-subst-01.llvm.out) | [missing hook](evidence-probe19-subst-01.haskell.err) | [`y`](evidence-probe19-subst-01.krust.out) |
+| [02](evidence-probe19-subst-02.pgm) | `(lam x . x)[y / x]` | [`lam x . x`](evidence-probe19-subst-02.llvm.out) | [missing hook](evidence-probe19-subst-02.haskell.err) | [`lam x . x`](evidence-probe19-subst-02.krust.out) |
+| [03](evidence-probe19-subst-03.pgm) | `(lam z . x)[y / x]` | [`lam z . y`](evidence-probe19-subst-03.llvm.out) | [missing hook](evidence-probe19-subst-03.haskell.err) | [`lam z . y`](evidence-probe19-subst-03.krust.out) |
+| [04](evidence-probe19-subst-04.pgm) | `(let x = x in x)[y / x]` | [`let x = y in x`](evidence-probe19-subst-04.llvm.out) | [missing hook](evidence-probe19-subst-04.haskell.err) | [`let x = y in x`](evidence-probe19-subst-04.krust.out) |
+| [05](evidence-probe19-subst-05.pgm) | `(let y = x in y)[y / x]` | [`let y = y0 in y`](evidence-probe19-subst-05.llvm.out) | [missing hook](evidence-probe19-subst-05.haskell.err) | [`let y = y in y`](evidence-probe19-subst-05.krust.out) |
+| [06](evidence-probe19-subst-06.pgm) | `(let x = x in x)[x \|-> y]` | [link failure](evidence-probe19-subst-06.llvm.kompile.err) | [missing hook](evidence-probe19-subst-06.haskell.err) | [unsupported hook](evidence-probe19-subst-06.krust.err) |
+
+In 01 LLVM and krust returned the argument before the slash in place of the free `x` named after it. In 04 both replaced the middle `x` and retained the final `x`. In 05 LLVM printed `y0` in the middle position, while krust printed `y` there. Both exited 0 in 01–05. krust also wrote a `fresh-name` warning on the four binder runs. [02 stderr](evidence-probe19-subst-02.krust.err) · [03 stderr](evidence-probe19-subst-03.krust.err) · [04 stderr](evidence-probe19-subst-04.krust.err) · [05 stderr](evidence-probe19-subst-05.krust.err)
+
+*Later krust (2026-11-29).* These krust captures are of the 0.8.0 binary named above. Since `45ca4926a1`, krust reads the two registry rows decided from this probe, `binder-middle-variable-position` and `binder-middle-capture` (`crates/k-rust-backend/src/builtin/substitution.rs`). At 05's capture case it records `rest` and leaves the application unevaluated, where the 0.8.0 binary printed `let y = y in y`. The captures are kept as measured.
+
+In 06 the LLVM link failed with `undefined symbol: hook_SUBSTITUTION_substMany`. `llvm-kompile` returned 1 and `kompile` exited 113 before an interpreter could run. The fixture places the map rule in a separate module so 01–05 can run. Haskell exited 1 with `Error: missing hook` for `SUBSTITUTION.substOne` in 01–05 and `SUBSTITUTION.substMany` in 06. krust exited 1 on the unsupported `SUBSTITUTION.substMany` in 06. None of the three produced a map-substitution result.
+
+**Reproduction.** Set `R` to the checkout containing the pinned install and `KRUST` to the krust binary. From the worktree root, prepare a scratch directory as below and create the Bash `guard` from PROBE16 in it. The guard checks available memory before each compilation. The reference legs use the parser and initializer from the pinned install, then run the backend directly to capture its exit status.
+
+```bash
+export R KRUST K_KOMPILE="$R/k/result/bin/kompile" PATH="$R/k/result/bin:$PATH"
+export KRUST_READING_MODE=default
+scratch=$(mktemp -d)
+cp crates/k-rust/tests/fixtures/reference/hooks/evidence-probe19-*.{k,pgm} "$scratch/"
+cd "$scratch"
+# Create guard here as in PROBE16.
+measure() {
+  local part=$1 backend=$2 suffix=${3:-} dir="$1-$2${3:-}"
+  local syntax="EVIDENCE-PROBE19-${part^^}" module="EVIDENCE-PROBE19-${part^^}${suffix^^}"
+  local args=("evidence-probe19-$part.k" --main-module "$module" --syntax-module "$syntax-SYNTAX" -o "$dir")
+  local pgm stem rc cmd
+  if [[ $backend == krust ]]; then
+    cmd=("$KRUST" kcompile "${args[@]}")
+  else
+    cmd=("$K_KOMPILE" "${args[@]}" --backend "$backend")
+  fi
+  bash guard "${cmd[@]}" || return $?
+  for pgm in evidence-probe19-"$part"-*.pgm; do
+    if [[ $part-$backend == subst-llvm && $pgm == *-06.pgm && -z $suffix ]]; then continue; fi
+    if [[ $part-$backend == subst-llvm && -n $suffix && $pgm != *-06.pgm ]]; then continue; fi
+    stem="${pgm%.pgm}.$backend"
+    if [[ $backend == krust ]]; then
+      cmd=("$KRUST" krun --definition "$dir" --sort Pgm "$pgm")
+    else
+      bash guard kparse --definition "$dir" "$pgm" > "$stem.parsed" || return $?
+      bash guard llvm-krun -d "$dir" -c PGM "$stem.parsed" Pgm korefile --dry-run -o "$stem.init" || return $?
+      if [[ $backend == llvm ]]; then
+        cmd=("$dir/interpreter" "$stem.init" -1 /dev/stdout)
+      else
+        cmd=(kore-exec "$dir/haskellDefinition.bin" --module "$module" --pattern "$stem.init")
+      fi
+    fi
+    rc=0
+    bash guard "${cmd[@]}" > "$stem.out" 2> "$stem.err" || rc=$?
+    printf '%s exit %d\n' "$stem" "$rc"
+  done
+}
+for backend in llvm haskell krust; do measure json "$backend"; done
+measure subst llvm
+measure subst haskell -many
+measure subst krust -many
+measure subst llvm -many 2> evidence-probe19-subst-06.llvm.kompile.err
+```
+
+The omitted empty streams were LLVM stderr for every execution, Haskell stdout for every execution, krust stdout for JSON 01–10 and substitution 06, and krust stderr for substitution 01. All successful compilations had empty stdout and stderr. The failed LLVM compilation had empty stdout.
