@@ -79,7 +79,7 @@ text = "A literal whose rational is positive and below the smallest subnormal of
 parameter = "float-zero-literal-sign"
 reading = "written-sign"
 decided_by = "KCore"
-reason = "Rule 2, measured. In LLVM (crates/k-rust/tests/fixtures/reference/hooks/evidence-zero-sign.llvm.out, cases 01-04 and 09-10 of evidence-zero-sign.k) (-0.0) -Float 0.0 and (-0.0) +Float (-0.0) are -0.0 with signFloat true, and 0.0 -Float (-0.0) and 0.0 +Float (-0.0) are +0.0 with signFloat false, at binary64 and at binary32 (-0.0f, 0.0f) [measured]; under round-to-nearest a difference or sum of zeros is negative only where the operands make it so, so the literal -0.0 is the negative zero and 0.0 the positive one. The static literal is mpfr_set_str of the written text, sign included (llvm-backend lib/codegen/CreateStaticTerm.cpp:242-244) [source]. The Haskell backend has no FLOAT evaluator [source]. written-sign is that sense; rest is the reading of the text's silence alone. A default names a hypothesis; it discharges nothing."
+reason = '''A Float has two zeros, and a literal's sign is part of what it writes: -0.0 and -0.0f name the negative zeros of their formats and 0.0 the positive one, as C's strtod and Java's Double.parseDouble read them (kk:t290-float-literal-neg-zero). Under the other reading some zero may be named by no literal, so a Float would have no string that reads back as it, which kk:t471-float2string-spelling (5)(c) finds only written-sign avoids. LLVM agrees: (-0.0) -Float 0.0 has signFloat true and 0.0 -Float (-0.0) false (crates/k-rust/tests/fixtures/reference/hooks, evidence-zero-sign cases 01-04, 09-10); that is evidence, not the reason.'''
 
 [rules]
 hook = ["FLOAT.Float"]
