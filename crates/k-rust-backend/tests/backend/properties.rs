@@ -174,12 +174,17 @@ proptest! {
     }
 
     /// backend.unification.syntactic: a `Unified` result is a unifier (both sides agree under
-    /// it) and the substitution is idempotent, so composing it again changes nothing.
+    /// it) and the substitution is idempotent, so composing it again changes nothing. It runs in
+    /// a default-mode run's scope, which refutes a cycle `X = C1(X)` by kk:t710-ctor-terms-finite's
+    /// `generated`; outside every run such an equation is kept as a constraint.
     #[test]
     fn unifier_is_idempotent_and_identifies_both_sides(
         left in term_s(true),
         right in term_s(true),
     ) {
+        let _scope = k_rust_backend::open_point::ReadingScope::enter(
+            k_rust_backend::open_point::ReadingMode::Default,
+        );
         let definition = definition();
         let left = internal_term(&definition, &left.render());
         let right = internal_term(&definition, &right.render());

@@ -4071,8 +4071,11 @@ impl<'a> Matcher<'a> {
             // occurrence below an injection is left so too, withheld pending KRS's entry on it
             // (`rigid_occurrence`). The two sides share variables in `Implies` mode, and in the
             // other modes once a pattern variable bound to a subject variable is substituted into
-            // a map key or set element. A cycle through `kseq` refutes only where the step reads
-            // `k-sequence-freeness` (`RigidCycle::refutes`); otherwise the pair is left so.
+            // a map key or set element. Every rigid cycle refutes only where the step reads the
+            // finiteness it rests on (`RigidCycle::refutes`): `k-sequence-freeness` through
+            // `kseq` alone, `constructor-terms-finite` through any other free constructor (beside
+            // `k-sequence-freeness` where the path also passes a `kseq`); otherwise the pair is
+            // left so.
             return match rigid_occurrence(&variable, &term) {
                 Some(cycle) if cycle.refutes() => Err(FailReason::VariableRecursion(cycle)),
                 Some(_) | None => self.defer(Term::variable(variable), term),

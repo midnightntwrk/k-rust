@@ -3,12 +3,13 @@
 //! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
 //! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
 //! `substitution-variable-position`, `bytes-pad-added-length`, `start-counter`,
-//! `hook-constant-recognition`, and `requires-of-several-values-or` and
-//! `requires-predicate-at-bool` at a term equation's `requires`, a predicate simplification's,
-//! and a claim's `requires` and `ensures`, below; `binder-middle-capture` is no row since KCore's
-//! rel51 settled its point, and its test shows krust computing the text's value there with no
-//! reading of that point). `start-counter` is recorded where a run starts from a kompiled
-//! definition's admitted start (krun's route); the routes that still run the assembled
+//! `hook-constant-recognition`, `constructor-terms-finite`, and `requires-of-several-values-or`
+//! and `requires-predicate-at-bool` at a term equation's `requires`, a predicate
+//! simplification's, and a claim's `requires` and `ensures`, below; `constructor-term-value-count`
+//! at the collection hooks that decide by term identity; `binder-middle-capture` is no row since
+//! KCore's rel51 settled its point, and its test shows krust computing the text's value there
+//! with no reading of that point). `start-counter` is recorded where a run starts from a
+//! kompiled definition's admitted start (krun's route); the routes that still run the assembled
 //! initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass no start
 //! readings (docs/compatibility.md, pending).
 //!
@@ -24,35 +25,39 @@
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
-//! - `constructor-term-value-count`: read where a step uses a constructor's at most one value
-//!   (`SymbolAttributes::constructor_one_value_read`), not yet at the collection hooks that
-//!   decide by term identity (`SET.in`, `SET.union`, `MAP.inclusion`, ...; no count rests on it,
-//!   ruling a8); ticket krust-ctor-value-count-load-reading.
-//! - `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
-//!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
-//! - `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
-//!   krust-hookless-dv-reading.
-//! - `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
-//!   krust-claim-without-path-attribute.
-//! - `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
-//!   krust-claim-unmentioned-counter.
-//! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
-//!   ticket krust-constructor-attribute-sites.
-//! - `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
-//!   apartness), which separates two `Array` values written by the library's private `arr`
-//!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
-//!   map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
-//!   ticket krust-array-value-identity.
-//! - `literal-two-token-productions`, `literal-keyword-and-token-production`,
-//!   `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
-//!   `literal-own-prec-in-rule-view`: per-production, per-production-token and literal-first in
-//!   the frontend's kompile-time rule, context, claim and configuration parses, which take the
-//!   defaults and have no channel to carry a reading to their caller (a program parse records
-//!   one); ticket krust-literal-rows-rule-view.
-//! - the same rows, literal-first: in a program parse beside the lexemes a private import
-//!   brings (`ID-SYNTAX`'s or `KVAR-SYNTAX`'s, whose view is not ruled), and in the parse of a
-//!   context alias, which no lexing walk judges. Both read the literal (`kw(abc)` is a `Kw`) and
-//!   record no reading; ticket krust-literal-rows-alias-view.
+//! 1. `constructor-term-value-count`: one-value. The row stays only for the part still parked
+//!    at the load's claims, where it is built in and a run uses the claims as given
+//!    (docs/compatibility.md, parked by ruling a8 2026-11-28). The hook part is now recorded: a
+//!    run's step and each collection hook that decides by term identity read it where their
+//!    answer rests on a constructor's at most one value
+//!    (`SymbolAttributes::constructor_one_value_read`, `Term::constructor_one_value_read`), the
+//!    hooks once that answer is settled (the tests below); ticket
+//!    krust-ctor-value-count-load-reading.
+//! 2. `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
+//!    the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
+//! 3. `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
+//!    krust-hookless-dv-reading.
+//! 4. `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
+//!    krust-claim-without-path-attribute.
+//! 5. `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
+//!    krust-claim-unmentioned-counter.
+//! 6. `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
+//!    apartness), which separates two `Array` values written by the library's private `arr`
+//!    constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
+//!    map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
+//!    ticket krust-array-value-identity.
+//! 7. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec,
+//!    `krust fuzz`, the napi binding); ticket krust-start-counter-reading.
+//! 8. `literal-two-token-productions`, `literal-keyword-and-token-production`,
+//!    `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
+//!    `literal-own-prec-in-rule-view`: per-production, per-production-token and literal-first in
+//!    the frontend's kompile-time rule, context, claim and configuration parses, which take the
+//!    defaults and have no channel to carry a reading to their caller (a program parse records
+//!    one); ticket krust-literal-rows-rule-view.
+//! 9. The same rows, literal-first: in a program parse beside the lexemes a private import
+//!    brings (`ID-SYNTAX`'s or `KVAR-SYNTAX`'s, whose view is not ruled), and in the parse of a
+//!    context alias, which no lexing walk judges. Both read the literal (`kw(abc)` is a `Kw`) and
+//!    record no reading; ticket krust-literal-rows-alias-view.
 //!
 //! KCore's rel51 dropped `string-code-point-above-255`, `string-replace-large-count` and
 //! `string-replace-overlapping-occurrences` from this list: their entries are settled at the
@@ -3315,4 +3320,513 @@ fn a_claims_ensures_records_its_condition_slot_reading() {
             "ensures-plain {mode:?}: {plain:#?}"
         );
     }
+}
+
+/// A leaf of a run: its term, its readings as `(parameter, reading)`, and the registry row it
+/// halted at, before a step or in the simplification of its state.
+type ReadLeaf = (
+    k_rust_backend::term::Term,
+    Vec<(String, String)>,
+    Option<String>,
+);
+
+/// Each leaf of a run ([`ReadLeaf`]).
+fn read_leaves(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<ReadLeaf> {
+    run(definition, initial, mode)
+        .into_iter()
+        .map(|leaf| {
+            let readings = leaf
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
+                .collect();
+            let halted = match &leaf.halt_reason {
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                | HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
+                ) => Some(point.parameter_name().to_string()),
+                _ => None,
+            };
+            (leaf.pattern.term, readings, halted)
+        })
+        .collect()
+}
+
+/// A `SET.Set` sort of `KItem`s with `SET.in` (`inSet`) and `SET.union` (`unionSet`), the
+/// constructor `c`, declared without `functional{}()`, and with its one-value sentence (form F1)
+/// where `stated`, and the rules `inS(K, S) => done(inSet(K, S))` and `unS(L, R) =>
+/// doneS(unionSet(L, R))`.
+fn identity_hook_text(stated: bool) -> BackendDefinition {
+    let f1 = if stated {
+        r#"axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, c{}())) []"#
+    } else {
+        ""
+    };
+    load(&format!(
+        r#"
+  sort SortKItem{{}} []
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortP{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}}(Value:SortKItem{{}},
+      \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortP{{}}, SortKItem{{}}}}(From:SortP{{}})))
+      [subsort{{SortP{{}}, SortKItem{{}}}}()]
+  symbol c{{}}() : SortP{{}} [constructor{{}}()]
+  symbol d{{}}() : SortP{{}} [constructor{{}}()]
+  axiom{{R}} \exists{{R}}(Val:SortP{{}}, \equals{{SortP{{}}, R}}(Val:SortP{{}}, d{{}}())) []
+  {f1}
+  hooked-sort SortSet{{}}
+    [hook{{}}("SET.Set"), unit{{}}(Lbl'Stop'Set{{}}()), element{{}}(LblSetItem{{}}()),
+     concat{{}}(Lbl'Unds'Set'Unds'{{}}())]
+  hooked-symbol Lbl'Stop'Set{{}}() : SortSet{{}} [function{{}}(), total{{}}(), hook{{}}("SET.unit")]
+  hooked-symbol LblSetItem{{}}(SortKItem{{}}) : SortSet{{}}
+    [function{{}}(), total{{}}(), hook{{}}("SET.element")]
+  hooked-symbol Lbl'Unds'Set'Unds'{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
+    [function{{}}(), hook{{}}("SET.concat"), assoc{{}}(), comm{{}}(), idem{{}}()]
+  hooked-symbol inSet{{}}(SortKItem{{}}, SortSet{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("SET.in")]
+  hooked-symbol unionSet{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
+    [function{{}}(), total{{}}(), hook{{}}("SET.union")]
+  sort SortC{{}} []
+  symbol done{{}}(SortBool{{}}) : SortC{{}} [constructor{{}}()]
+  symbol doneS{{}}(SortSet{{}}) : SortC{{}} [constructor{{}}()]
+  symbol inS{{}}(SortKItem{{}}, SortSet{{}}) : SortC{{}} [constructor{{}}()]
+  symbol unS{{}}(SortSet{{}}, SortSet{{}}) : SortC{{}} [constructor{{}}()]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(inS{{}}(K:SortKItem{{}}, S:SortSet{{}}), \top{{SortC{{}}}}()),
+      done{{}}(inSet{{}}(K:SortKItem{{}}, S:SortSet{{}}))) [label{{}}("in")]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(unS{{}}(L:SortSet{{}}, R:SortSet{{}}), \top{{SortC{{}}}}()),
+      doneS{{}}(unionSet{{}}(L:SortSet{{}}, R:SortSet{{}}))) [label{{}}("union")]
+"#
+    ))
+}
+
+/// constructor-term-value-count (kk:t400-ctor-functional, decided `one-value`) at the collection
+/// hooks that decide by term identity: `c() in SetItem(c())` is `true`, and `SetItem(c()) |Set
+/// SetItem(c())` keeps `c()` once, only where `c()` denotes at most one element (under
+/// `at-least-one` the operand may be one element of `c()` and the set hold another, giving
+/// `false` and a set of two). No written sentence states `c`'s one value, so a default-mode run
+/// takes `one-value` and records it, and a strict run stops at the point. With the one-value
+/// sentence written (form F1) neither mode reads the row; `c() in SetItem(d())` is `false` by
+/// a difference of values in both texts, reading nothing. Moved: these hooks gave the identity
+/// answer with no record and a strict run went on (ticket krust-ctor-value-count-load-reading).
+#[test]
+fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value() {
+    const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
+    let c = "inj{SortP{}, SortKItem{}}(c{}())";
+    let d = "inj{SortP{}, SortKItem{}}(d{}())";
+    let item = |element: &str| format!("LblSetItem{{}}({element})");
+    let starts = [
+        (
+            format!("inS{{}}({c}, {})", item(c)),
+            r#"done{}(\dv{SortBool{}}("true"))"#.to_owned(),
+        ),
+        (
+            format!("unS{{}}({}, {})", item(c), item(c)),
+            format!("doneS{{}}({})", item(c)),
+        ),
+    ];
+    let unstated = identity_hook_text(false);
+    let stated = identity_hook_text(true);
+    let one_value = (ONE_VALUE.0.to_owned(), ONE_VALUE.1.to_owned());
+    for (start, end) in &starts {
+        let default = read_leaves(&unstated, start, ReadingMode::Default);
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == internal_term(&unstated, end) && readings.contains(&one_value)),
+            "{start}: {default:#?}"
+        );
+        let strict = read_leaves(&unstated, start, ReadingMode::Strict);
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, Some(point))]
+                if *term != internal_term(&unstated, end)
+                    && readings.is_empty()
+                    && point == "constructor-term-value-count"),
+            "{start}: {strict:#?}"
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = read_leaves(&stated, start, mode);
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == internal_term(&stated, end) && !readings.contains(&one_value)),
+                "{start} {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+    let absent = format!("inS{{}}({c}, {})", item(d));
+    let falsity = r#"done{}(\dv{SortBool{}}("false"))"#;
+    for definition in [&unstated, &stated] {
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = read_leaves(definition, &absent, mode);
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == internal_term(definition, falsity) && !readings.contains(&one_value)),
+                "{mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// constructor-terms-finite (kk:t710-ctor-terms-finite, decided `generated`): the rule
+/// `chk(X, X) => found` attempted on `chk(Y, s(Y))` asks `Y = s(Y)`, which has no solution only
+/// where `s`'s terms are finite (under `one-step` an element `e = s(e)` satisfies every written
+/// pattern). A default-mode run takes `generated`, records it, and finds the rule does not
+/// apply; a strict run stops at the attempt. Moved: the occurs check refuted the equation with
+/// no record and a strict run went on (ticket krust-constructor-attribute-sites).
+#[test]
+fn the_occurs_check_records_constructor_terms_finite() {
+    let definition = load(
+        r#"
+  sort SortT{} []
+  sort SortC{} []
+  symbol z{}() : SortT{} [constructor{}(), functional{}()]
+  symbol s{}(SortT{}) : SortT{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, z{}())) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, s{}(K0:SortT{}))) []
+  symbol chk{}(SortT{}, SortT{}) : SortC{} [constructor{}()]
+  symbol found{}() : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(chk{}(X:SortT{}, X:SortT{}), \top{SortC{}}()),
+      found{}()) [label{}("check")]
+"#,
+    );
+    let start = "chk{}(Y:SortT{}, s{}(Y:SortT{}))";
+    let generated = (
+        "constructor-terms-finite".to_owned(),
+        "generated".to_owned(),
+    );
+    let initial = internal_term(&definition, start);
+    let default = read_leaves(&definition, start, ReadingMode::Default);
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == initial && readings.contains(&generated)),
+        "{default:#?}"
+    );
+    let strict = read_leaves(&definition, start, ReadingMode::Strict);
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term == initial && readings.is_empty() && point == "constructor-terms-finite"),
+        "{strict:#?}"
+    );
+}
+
+/// constructor-terms-finite at a cycle through both `kseq` and another free constructor:
+/// `chk(X, X) => found` attempted on `chk(Y, kseq(s(Y), dotk))` asks `Y = kseq(s(Y), .K)`, which
+/// has no solution only where `s`'s terms are finite (kk:t710-ctor-terms-finite's `generated`)
+/// and every element of `K` a finite sequence (kk:t104-kseq-attributes (c), `free-sequences`).
+/// A default-mode run takes both, records both, and finds the rule does not apply; a strict run
+/// stops at constructor-terms-finite. A cycle through `kseq` alone reads `free-sequences` only.
+#[test]
+fn a_cycle_through_kseq_and_a_constructor_records_both_readings() {
+    let definition = load(
+        r#"
+  sort SortK{} []
+  sort SortKItem{} []
+  sort SortC{} []
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}()]
+  symbol s{}(SortK{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, s{}(K0:SortK{}))) []
+  symbol chk{}(SortK{}, SortK{}) : SortC{} [constructor{}()]
+  symbol found{}() : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(chk{}(X:SortK{}, X:SortK{}), \top{SortC{}}()),
+      found{}()) [label{}("check")]
+"#,
+    );
+    let start = "chk{}(Y:SortK{}, kseq{}(s{}(Y:SortK{}), dotk{}()))";
+    let generated = (
+        "constructor-terms-finite".to_owned(),
+        "generated".to_owned(),
+    );
+    let free_sequences = (
+        "k-sequence-freeness".to_owned(),
+        "free-sequences".to_owned(),
+    );
+    let initial = internal_term(&definition, start);
+    let default = read_leaves(&definition, start, ReadingMode::Default);
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == initial
+                && readings.contains(&generated)
+                && readings.contains(&free_sequences)),
+        "{default:#?}"
+    );
+    let strict = read_leaves(&definition, start, ReadingMode::Strict);
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term == initial && readings.is_empty() && point == "constructor-terms-finite"),
+        "{strict:#?}"
+    );
+}
+
+/// A `MAP.Map` sort of `KItem`s with `MAP.lookupOrDefault` (`lookupMap`), `MAP.inclusion`
+/// (`inclMap`), `MAP.difference` (`diffMap`) and `MAP.updateAll` (`updMap`), each applied by a
+/// rule from a start of its own (`lk`, `inc`, `dif`, `upd`); the constructor `c`, declared without
+/// `functional{}()` and with no sentence stating its one value, and `d`, `e`, `f`, whose one
+/// value an F1 sentence states.
+const IDENTITY_MAP_TEXT: &str = r#"
+  sort SortKItem{} []
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  sort SortP{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortP{}, SortKItem{}}(From:SortP{})))
+      [subsort{SortP{}, SortKItem{}}()]
+  symbol c{}() : SortP{} [constructor{}()]
+  symbol d{}() : SortP{} [constructor{}()]
+  symbol e{}() : SortP{} [constructor{}()]
+  symbol f{}() : SortP{} [constructor{}()]
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, d{}())) []
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, e{}())) []
+  axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, f{}())) []
+  hooked-sort SortMap{}
+    [hook{}("MAP.Map"), unit{}(Lbl'Stop'Map{}()), element{}(Lbl'UndsPipe'-'-GT-Unds'{}()),
+     concat{}(Lbl'Unds'Map'Unds'{}())]
+  hooked-symbol Lbl'Stop'Map{}() : SortMap{} [function{}(), total{}(), hook{}("MAP.unit")]
+  hooked-symbol Lbl'UndsPipe'-'-GT-Unds'{}(SortKItem{}, SortKItem{}) : SortMap{}
+    [function{}(), total{}(), hook{}("MAP.element")]
+  hooked-symbol Lbl'Unds'Map'Unds'{}(SortMap{}, SortMap{}) : SortMap{}
+    [function{}(), hook{}("MAP.concat"), assoc{}(), comm{}()]
+  hooked-symbol lookupMap{}(SortMap{}, SortKItem{}, SortKItem{}) : SortKItem{}
+    [function{}(), total{}(), hook{}("MAP.lookupOrDefault")]
+  hooked-symbol inclMap{}(SortMap{}, SortMap{}) : SortBool{}
+    [function{}(), total{}(), hook{}("MAP.inclusion")]
+  hooked-symbol diffMap{}(SortMap{}, SortMap{}) : SortMap{}
+    [function{}(), total{}(), hook{}("MAP.difference")]
+  hooked-symbol updMap{}(SortMap{}, SortMap{}) : SortMap{}
+    [function{}(), total{}(), hook{}("MAP.updateAll")]
+  sort SortC{} []
+  symbol doneK{}(SortKItem{}) : SortC{} [constructor{}()]
+  symbol doneB{}(SortBool{}) : SortC{} [constructor{}()]
+  symbol doneM{}(SortMap{}) : SortC{} [constructor{}()]
+  symbol lk{}(SortMap{}, SortKItem{}, SortKItem{}) : SortC{} [constructor{}()]
+  symbol inc{}(SortMap{}, SortMap{}) : SortC{} [constructor{}()]
+  symbol dif{}(SortMap{}, SortMap{}) : SortC{} [constructor{}()]
+  symbol upd{}(SortMap{}, SortMap{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(lk{}(M:SortMap{}, K:SortKItem{}, D:SortKItem{}), \top{SortC{}}()),
+      doneK{}(lookupMap{}(M:SortMap{}, K:SortKItem{}, D:SortKItem{}))) [label{}("lk")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(inc{}(L:SortMap{}, R:SortMap{}), \top{SortC{}}()),
+      doneB{}(inclMap{}(L:SortMap{}, R:SortMap{}))) [label{}("inc")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(dif{}(L:SortMap{}, R:SortMap{}), \top{SortC{}}()),
+      doneM{}(diffMap{}(L:SortMap{}, R:SortMap{}))) [label{}("dif")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(upd{}(L:SortMap{}, R:SortMap{}), \top{SortC{}}()),
+      doneM{}(updMap{}(L:SortMap{}, R:SortMap{}))) [label{}("upd")]
+"#;
+
+/// The KItem `inj{SortP{}, SortKItem{}}(name())`.
+fn p_item(name: &str) -> String {
+    format!("inj{{SortP{{}}, SortKItem{{}}}}({name}{{}}())")
+}
+
+/// The map of `bindings`, `key |-> value` each, concatenated with `rest` where given.
+fn map_of(bindings: &[(&str, &str)], rest: Option<&str>) -> String {
+    bindings
+        .iter()
+        .map(|(key, value)| format!("Lbl'UndsPipe'-'-GT-Unds'{{}}({key}, {value})"))
+        .chain(rest.map(str::to_owned))
+        .reduce(|left, right| format!("Lbl'Unds'Map'Unds'{{}}({left}, {right})"))
+        .unwrap_or_else(|| "Lbl'Stop'Map{}()".to_owned())
+}
+
+const ONE_VALUE_READING: (&str, &str) = ("constructor-term-value-count", "one-value");
+
+fn one_value_reading() -> (String, String) {
+    (
+        ONE_VALUE_READING.0.to_owned(),
+        ONE_VALUE_READING.1.to_owned(),
+    )
+}
+
+/// The hook `hook` on `arguments`, the rule's application of it from `start`, answers `end`
+/// only by reading `c()` as one element (kk:t400-ctor-functional's `one-value`): a default-mode
+/// run reaches `end` and records `one-value`, a strict run stops at constructor-term-value-count
+/// short of `end` taking no reading, and the hook evaluated outside every run's scope leaves the
+/// application unevaluated.
+fn assert_hook_reads_one_value(
+    definition: &BackendDefinition,
+    start: &str,
+    end: &str,
+    hook: &str,
+    arguments: &[&str],
+) {
+    let end_term = internal_term(definition, end);
+    let default = read_leaves(definition, start, ReadingMode::Default);
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == end_term && readings.contains(&one_value_reading())),
+        "{start}: {default:#?}"
+    );
+    let strict = read_leaves(definition, start, ReadingMode::Strict);
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term != end_term
+                && readings.is_empty()
+                && point == "constructor-term-value-count"),
+        "{start}: {strict:#?}"
+    );
+    let arguments: Vec<_> = arguments
+        .iter()
+        .map(|argument| internal_term(definition, argument))
+        .collect();
+    let outside = k_rust_backend::builtin::evaluate_hook(hook, &arguments);
+    assert!(
+        !matches!(
+            outside,
+            Ok(Ok(k_rust_backend::builtin::BuiltinResult::Value(_)))
+        ),
+        "{start}: no scope: {outside:?}"
+    );
+    // The control: the same evaluation in a default-mode scope gives the value, reading
+    // `one-value`, so the application left above is left for want of that reading alone.
+    let default = ReadingScope::enter(ReadingMode::Default);
+    let inside = k_rust_backend::builtin::evaluate_hook(hook, &arguments);
+    assert!(
+        matches!(
+            inside,
+            Ok(Ok(k_rust_backend::builtin::BuiltinResult::Value(_)))
+        ),
+        "{start}: default scope: {inside:?}"
+    );
+    assert!(
+        default
+            .readings()
+            .iter()
+            .any(|reading| (reading.parameter, reading.reading) == ONE_VALUE_READING),
+        "{start}: default scope"
+    );
+}
+
+/// The hook's application from `start` gives no answer, whatever `c()` denotes, for a cause
+/// other than the one-value its answer would rest on: both modes leave it as `left` (the
+/// rule's right side), record no `one-value`, and a strict run does not stop.
+fn assert_hook_gives_no_answer(definition: &BackendDefinition, start: &str, left: &str) {
+    let left_term = internal_term(definition, left);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = read_leaves(definition, start, mode);
+        assert!(
+            matches!(leaves.as_slice(), [(term, readings, None)]
+                if *term == left_term && !readings.contains(&one_value_reading())),
+            "{start} {mode:?}: {leaves:#?}"
+        );
+    }
+}
+
+/// [`assert_hook_gives_no_answer`] at the hook itself, for arguments a run without a solver does
+/// not reach (a step whose result holds an opaque map rest halts for want of one): `hook` on
+/// `arguments` gives no value in a default-mode scope, which records nothing, in a strict one,
+/// which does not stop, and outside every scope.
+fn assert_hook_asks_nothing(definition: &BackendDefinition, hook: &str, arguments: &[&str]) {
+    use k_rust_backend::builtin::{BuiltinResult, evaluate_hook};
+    let arguments: Vec<_> = arguments
+        .iter()
+        .map(|argument| internal_term(definition, argument))
+        .collect();
+    let valued = |result: &_| matches!(result, Ok(Ok(BuiltinResult::Value(_))));
+    let default = ReadingScope::enter(ReadingMode::Default);
+    let result = evaluate_hook(hook, &arguments);
+    assert!(!valued(&result), "{hook} default: {result:?}");
+    assert!(default.readings().is_empty(), "{hook} default");
+    drop(default);
+    let strict = ReadingScope::enter(ReadingMode::Strict);
+    let result = evaluate_hook(hook, &arguments);
+    assert!(!valued(&result), "{hook} strict: {result:?}");
+    assert_eq!(strict.opened(), None, "{hook} strict");
+    drop(strict);
+    let result = evaluate_hook(hook, &arguments);
+    assert!(!valued(&result), "{hook} no scope: {result:?}");
+}
+
+/// constructor-term-value-count at `MAP.lookupOrDefault` and `MAP.inclusion`: the value bound to
+/// `c()` in `c() |-> d()` is the lookup's value, and `c() |-> d()` is included in `c() |-> d() e()
+/// |-> f()`, only where `c()` denotes at most one element (under `at-least-one` the key operand
+/// may be another element of `c()` than the bound one, giving the default and `false`). A
+/// default-mode run records `one-value`, a strict run stops, no scope leaves each unevaluated.
+#[test]
+fn lookup_or_default_and_map_inclusion_read_a_constructors_one_value() {
+    let definition = load(IDENTITY_MAP_TEXT);
+    let (c, d, e, f) = (p_item("c"), p_item("d"), p_item("e"), p_item("f"));
+    let bound = map_of(&[(&c, &d)], None);
+    assert_hook_reads_one_value(
+        &definition,
+        &format!("lk{{}}({bound}, {c}, {e})"),
+        &format!("doneK{{}}({d})"),
+        "MAP.lookupOrDefault",
+        &[&bound, &c, &e],
+    );
+    let larger = map_of(&[(&c, &d), (&e, &f)], None);
+    assert_hook_reads_one_value(
+        &definition,
+        &format!("inc{{}}({bound}, {larger})"),
+        r#"doneB{}(\dv{SortBool{}}("true"))"#,
+        "MAP.inclusion",
+        &[&bound, &larger],
+    );
+}
+
+/// constructor-term-value-count at `MAP.difference` and `MAP.updateAll`: `c() |-> d() e() |->
+/// f()` without `c() |-> d()` is `e() |-> f()`, and updated by `c() |-> e()` replaces `c()`'s
+/// binding, only where `c()` denotes at most one element. A default-mode run records
+/// `one-value`, a strict run stops, no scope leaves each unevaluated.
+///
+/// Where a later binding leaves the hook undecided the answer rests on nothing, and the
+/// reading is not asked: `MAP.difference` with a binding removed at `c()` beside one whose
+/// values `V` and `W` may or may not be equal (both orders of the two keys, so that the removal
+/// is decided before and after the undecided binding). Both modes leave the application,
+/// record nothing, and a strict run does not stop. Moved: the hook asked at the removal, before
+/// the later binding, so that a strict run stopped and a default-mode one recorded `one-value`
+/// where the hook then gave no answer.
+#[test]
+fn map_difference_and_update_all_read_a_constructors_one_value_only_where_they_answer() {
+    let definition = load(IDENTITY_MAP_TEXT);
+    let (c, d, e, f) = (p_item("c"), p_item("d"), p_item("e"), p_item("f"));
+    let both = map_of(&[(&c, &d), (&e, &f)], None);
+    let removed = map_of(&[(&c, &d)], None);
+    assert_hook_reads_one_value(
+        &definition,
+        &format!("dif{{}}({both}, {removed})"),
+        &format!("doneM{{}}({})", map_of(&[(&e, &f)], None)),
+        "MAP.difference",
+        &[&both, &removed],
+    );
+    let update = map_of(&[(&c, &e)], None);
+    assert_hook_reads_one_value(
+        &definition,
+        &format!("upd{{}}({both}, {update})"),
+        &format!("doneM{{}}({})", map_of(&[(&c, &e), (&e, &f)], None)),
+        "MAP.updateAll",
+        &[&both, &update],
+    );
+
+    let (v, w) = ("V:SortKItem{}", "W:SortKItem{}");
+    for (removal, undecided) in [(&c, &e), (&e, &c)] {
+        // The removal's key or value is `c()`: removed at `c() |-> d()`, or at `e() |-> c()`.
+        let (key, value) = if removal == &c { (&c, &d) } else { (&e, &c) };
+        let left = map_of(&[(key, value), (undecided, v)], None);
+        let right = map_of(&[(key, value), (undecided, w)], None);
+        assert_hook_gives_no_answer(
+            &definition,
+            &format!("dif{{}}({left}, {right})"),
+            &format!("doneM{{}}(diffMap{{}}({left}, {right}))"),
+        );
+    }
+}
+
+/// `MAP.updateAll` replacing `c()`'s binding with updates whose opaque rest leaves the untouched
+/// binding of `e()` undecided gives no answer, so its answer rests on nothing and the reading
+/// is not asked: in a default-mode scope it records nothing, in a strict one it does not stop
+/// (at the hook: a run without a solver halts before it, at the step's definedness). Moved: the
+/// hook asked at the shared key `c()`, before it knew the update could not be applied.
+#[test]
+fn map_update_all_left_undecided_by_an_opaque_rest_asks_no_one_value() {
+    let definition = load(IDENTITY_MAP_TEXT);
+    let (c, d, e, f) = (p_item("c"), p_item("d"), p_item("e"), p_item("f"));
+    let both = map_of(&[(&c, &d), (&e, &f)], None);
+    let open_update = map_of(&[(&c, &e)], Some("Rest:SortMap{}"));
+    assert_hook_asks_nothing(&definition, "MAP.updateAll", &[&both, &open_update]);
 }

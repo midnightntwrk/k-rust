@@ -2902,9 +2902,21 @@ impl Term {
     #[must_use]
     pub(crate) fn at_most_one_element_read(&self) -> bool {
         (!self.holds_hookless_literal() || crate::hookless::decides().is_some())
-            && self
-                .constructor_resting_on_one_value()
-                .is_none_or(|symbol| symbol.attributes.constructor_one_value_read())
+            && self.constructor_one_value_read()
+    }
+
+    /// Whether work that reads two occurrences of this term as one element takes
+    /// kk:t400-ctor-functional's `one-value` where the term holds a constructor no written
+    /// sentence states one value of ([`Self::constructor_resting_on_one_value`],
+    /// [`SymbolAttributes::constructor_one_value_read`]), asking it there; true, asking nothing,
+    /// where it holds none. The collection hooks that decide by term identity ask it where their
+    /// answer rests on the identity (`SET.in`'s `true`, a shared element kept once, ...): under
+    /// `at-least-one` the two occurrences may denote different elements. False where it is not
+    /// taken, and the caller leaves its decision undecided, which holds in every reading.
+    #[must_use]
+    pub(crate) fn constructor_one_value_read(&self) -> bool {
+        self.constructor_resting_on_one_value()
+            .is_none_or(|symbol| symbol.attributes.constructor_one_value_read())
     }
 
     /// [`TermAttributes::ceil_free`] under kk:t397's reading `functional-axiom`, asking nothing:

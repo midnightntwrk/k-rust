@@ -301,7 +301,12 @@ fn contains(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option<
         .chain(tails.into_iter().flatten())
         .any(|item| *item == *element)
     {
-        return Ok(Some(bool_term(true)));
+        // `E` is one of the list's items as a term, which makes it the item only where the term
+        // denotes at most one element (`Term::at_most_one_element_read`): at a hookless literal
+        // sentence (b) of kk:t440-hookless-token-dv, the point `KEQUAL`'s `true` reads on the
+        // same literal, and at a constructor no written sentence states one value of
+        // kk:t400-ctor-functional's `one-value`. Asked here, where the answer is settled.
+        return Ok(element.at_most_one_element_read().then(|| bool_term(true)));
     }
     Ok((rest.is_none()
         && heads
@@ -656,13 +661,15 @@ mod tests {
     fn fu17_list_membership_separates_symbolic_elements() {
         let int = Sort::simple("SortInt");
         let element_sort = Sort::simple("SortItem");
+        // The constructors' one value is stated (form F1), as a kompiled text states it, so that
+        // reading two of their terms as one element rests on no reading of kk:t400.
         let application = |name, variable| {
+            let mut symbol = crate::term::Symbol::constructor(name, vec![int], element_sort);
+            symbol.attributes = symbol.attributes.with_stated_facts(
+                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+            );
             Term::application(
-                Arc::new(crate::term::Symbol::constructor(
-                    name,
-                    vec![int],
-                    element_sort,
-                )),
+                Arc::new(symbol),
                 Vec::new(),
                 vec![Term::variable(Variable::new(variable, int))],
             )
