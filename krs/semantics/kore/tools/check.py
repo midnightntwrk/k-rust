@@ -3290,7 +3290,12 @@ def reading_coverage(package, registry=None):
 # --- END_DEFAULTS (k-rust-a8's ruling 2, 2026-11-28) ---------------------------------------------
 # A control's strict [[end]] block may state `defaults = {parameter = reading}`, the decided readings
 # its end rests on, and `[[end.spurious]]` markers (`mutant`, `reason`); native/tools/expect.ts checks
-# their shape and writes the same documents. Here they are checked against the kills, both ways:
+# their shape and writes the same documents. At a policy parameter the reading is a pick, the one
+# the policy takes at every instance the end rests on, or the policy's own name (POLICY_NAME; k-rust-a8,
+# 2026-11-30): the registry decided the policy, not one pick, so where the end rests on instances
+# at which it picks differently (c508: signed-limits at sub(1.0, 1.0), nan-and-negative-zero at
+# add(-0.0f, -0.0f)), `defaults` names what was decided. A policy's name is its own row's only.
+# Here they are checked against the kills, both ways:
 #   (a) each listed parameter has an alternative mutant this control kills;
 #   (b) a control that kills a decided parameter's alternative mutant lists the parameter, unless it
 #       marks that kill spurious, with a reason.
@@ -3301,9 +3306,9 @@ def reading_coverage(package, registry=None):
 # takers, by name or by prose), waived mutants out (a waived mutant kills nothing), and at each point
 # that takes its row (row_takers: the family entries at kk:t468-rand-uuid-results's row). At a
 # settled point (settled_point) no reading is there to take: the alternatives are the mutants of the
-# departure row's column mutants (DEPART_ALTERNATIVES, departure_takers). A policy's alternatives, for (b),
-# are the mutants of every reading at its point, a pick's own among them: taking one pick at every
-# instance parts from the policy wherever it picks the other.
+# departure row's column mutants (DEPART_ALTERNATIVES, departure_takers). A policy's alternatives, for (b)
+# and against its own name in (a), are the mutants of every reading at its point, each pick's own
+# among them: taking one pick at every instance parts from the policy wherever it picks the other.
 # The kill evidence is native/kink.lock, TOML read as plumbing: kink-flow records one killer per
 # mutant, the first it finds (`run --lock`; `killed_by`, every killer, is only in `run --full`'s
 # report, which is not committed). So a kill is attested only where it is the recorded one, and the
@@ -3319,13 +3324,14 @@ def reading_coverage(package, registry=None):
 #                  reading there, and the defaults wait on the ticket the waiver already records. Once
 #                  kore.k reaches the end the waiver lapses (kink), and the row is a fault again.
 # None of the four is a fault. A fault: a listed parameter no entry decides, or a reading that is
-# not its default or a pick; a parameter with no alternative mutant (outside waiting ticket), or whose recorded alternatives
+# not its default, a pick or its policy's own name; a parameter with no alternative mutant (outside waiting ticket), or whose recorded alternatives
 # all survive; a marker of a mutant that is no decided parameter's alternative; and (b), which binds
 # only the recorded killer (a kill of a control kink.lock does not name is not seen).
 # Every document of a control counts as its kill: kore.k computes the decided defaults in every
 # run (KDEFAULTS), so a block with readings rests on them as the strict block does, and the strict
 # block states them for the control.
 END_DEFAULTS = 'defaults'
+POLICY_NAME = 'policy_name'
 SPURIOUS = 'spurious'
 HELD = 'held'
 PENDING_RECORD = 'pending record'
@@ -3372,8 +3378,9 @@ def control_end_defaults(package):
 def decided_parameters(loaded, registry=None):
     """parameter -> {'entry', 'point' (reading_ids' whole point name), 'points' (that point and the
     points of the entries that take its row, row_takers), 'readings' (the default's reading, or the
-    policy's picks), 'policy' (bool), 'departures' (DEPART_ALTERNATIVES' column mutants, at a
-    settled point only)}, from each entry's [default] tables and, at a settled entry with no
+    policy's picks), 'policy' (bool), POLICY_NAME (at a policy only: the policy's own name, which a
+    control's `defaults` may name, END_DEFAULTS), 'departures' (DEPART_ALTERNATIVES' column mutants,
+    at a settled point only)}, from each entry's [default] tables and, at a settled entry with no
     default, from the registry's decided departure row alone (settled_departure). `registry` is the
     registry's rows (None: no row is read, and no point takes another's row)."""
     rows = registry or []
@@ -3394,6 +3401,8 @@ def decided_parameters(loaded, registry=None):
             elif is_texts(d.get('picks')):
                 out[p] = {'entry': entry['id'], 'point': point, 'points': points, 'readings': list(d['picks']),
                           'policy': True, 'departures': []}
+                if is_text(d.get('policy')):
+                    out[p][POLICY_NAME] = d['policy']
     for row in rows:
         name, entry = row.get('name'), by_id.get(str(row.get('entry'))[3:])
         if entry is None or not is_text(name) or not settled_point(entry, row):
@@ -3411,6 +3420,8 @@ def decided_parameters(loaded, registry=None):
         out[name] = {'entry': entry['id'], 'point': point, 'points': [point],
                      'readings': [reading] if reading is not None else list(picks),
                      'policy': reading is None, 'departures': departures}
+        if reading is None and open_point_text(row, 'policy') is not None:
+            out[name][POLICY_NAME] = open_point_text(row, 'policy')
     return out
 
 
@@ -3524,11 +3535,17 @@ def end_defaults_check(controls, decided, takers_at, lock, known, mutants, waiti
             if p not in decided:
                 faults.append(f'{where}: {p} is no parameter an entry\'s [default] decides')
                 continue
-            if r not in decided[p]['readings']:
+            policy = decided[p].get(POLICY_NAME) if decided[p]['policy'] else None
+            if r in decided[p]['readings']:
+                alts = alternatives(p, r)
+            elif policy is not None and r == policy:
+                # the policy itself (POLICY_NAME): every reading's takers at the point, as for (b)
+                alts = alternatives(p, None)
+            else:
                 faults.append(f'{where}: {r} is not its default reading or a pick '
-                              f'({", ".join(decided[p]["readings"])})')
+                              f'({", ".join(decided[p]["readings"])})'
+                              + (f', nor its policy ({policy})' if policy is not None else ''))
                 continue
-            alts = alternatives(p, r)
             if not alts and c in waiting:
                 rows.append((c, p, r, WAITING_TICKET,
                              f'no mutant takes another reading at kk:{decided[p]["point"]}, and kore.k answers '
