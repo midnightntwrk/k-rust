@@ -105,7 +105,7 @@ ticket = "KK-WAVE0-S2-HOOK-LHS"
 family = "KK-WAVE0-S2"
 construct = "hook in a left side"
 function = "ticketHookLhs"
-prose = "A hooked symbol (the hooked-symbol keyword or a hook attribute), INT.add among them, applied in a rule's left side (the gate's walk, symGate). Since KDCOLL (kk:t38-collection-patterns) a Map pattern in a rule's left side, element patterns and frame variables at a library Map sort or a cell collection's, holding a variable, is read (collPat, collHide, collMatch; README.md \"The step\"). Still answering this ticket: a collection pattern in an equation's argument pattern or a \\in premise, a Set or List pattern, and a collection pattern with a part that is neither an element pattern nor a frame."
+prose = "A hooked symbol (the hooked-symbol keyword or a hook attribute), INT.add among them, applied in a rule's left side (the gate's walk, symGate). Since KDCOLL (kk:t38-collection-patterns) a Map pattern in a rule's left side, element patterns and frame variables at a library Map sort or a cell collection's, holding a variable, is read (collPat, collHide, collMatch; README.md \"The step\"); since KDCOLLSET (t38 reason (6)) so is a Set pattern at the library's Set sort of element patterns and at most one frame (lhsRole). Still answering this ticket: a collection pattern in an equation's argument pattern or a \\in premise; a Set pattern of two or more frames (t38 rules two frames at Map only); a Set pattern at a cell collection's sort (t38 reason (6) speaks of the library's Set only, and the concatenation at a shared instance there is kk:t207-hook-result-sort (5)'s open point); a List pattern; and a collection pattern with a part that is neither an element pattern nor a frame."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FN-LHS"

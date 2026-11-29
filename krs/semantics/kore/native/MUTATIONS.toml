@@ -3753,3 +3753,11 @@ misunderstanding = "two occurrences of a variable in a collection pattern are ap
     => oneWayEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))))'''
   replace = '''rule [t38-pairs-one-way]: oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
     => worse(oneWayAt(Fa, F, Ss), oneWayInAll(Fa, Ps))'''
+
+[[mutation]]
+id = "t38-set-unruled-taken"
+misunderstanding = "a Set pattern in a rule's left side is unruled, the statement of kk:t38-collection-patterns naming only Map and List in its clauses, so it is left to the gate's ticket KK-WAVE0-S2-HOOK-LHS (against kk:t38-collection-patterns, settled: [ruling] reason (6) reads the statement's first sentence at the library's Set sort, SetItem(P1) .. SetItem(Pn) S denoting a set exactly where the values of P1 .. Pn are pairwise distinct items of it and S the set of its other items, .Set where none are, with kk:t35-set-concat-overlap and kk:t34-collection-values). The edit is at the labelled rule t38-set-library-only (kore.k section 12, lhsRole), which gives the library Set sort's unit, element and concatenation no role, so no Set pattern is a collection pattern. native/controls/c1981-kdcollset-t38-set-elem-beside-frame kills it: a(SetItem(X) S) => b(X, S) at a(SetItem(1) SetItem(2)) ends {b(1, SetItem(2)), b(2, SetItem(1))}, taken unsupported(\"KK-WAVE0-S2-HOOK-LHS\"); native/controls/c1982-kdcollset-t38-set-empty-frame too ({b(.Set)}) (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-set-library-only]: lhsRoleBy(collSet, true, H:String) => collRole(collSet, H)'''
+  replace = '''rule [t38-set-library-only]: lhsRoleBy(collSet, true, _:String) => roleOther'''

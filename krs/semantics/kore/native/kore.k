@@ -9306,8 +9306,9 @@ module KORE-NATIVE
 
   // Matching a collection pattern (lane KDCOLL; kk:t38-collection-patterns, kk:t34-collection-values,
   // kk:t36-map-concat, kk:t39-cell-collection-map). A rule's left side may hold, at a Map sort (the
-  // library's by t405 [ruling.kore] (2), or a cell collection's by its (5): c1Sym), a pattern of the
-  // sort's unit, element and concatenation symbols (collRole) over element patterns and frame
+  // library's by t405 [ruling.kore] (2), or a cell collection's by its (5): c1Sym), or at the
+  // library's Set sort (KDCOLLSET, below), a pattern of the
+  // sort's unit, element and concatenation symbols (lhsRole) over element patterns and frame
   // variables that holds a variable (collPat); a ground one is read as before, by its ticket.
   //   - The valuations. t38 [ruling.kore] (2) and (3): a concatenation of element patterns E1 .. En
   //     and frames M1 .. Mk denotes the map m exactly at the valuations where each Ei denotes a pair
@@ -9335,8 +9336,39 @@ module KORE-NATIVE
                 | collPatSA(Map, Map, KorePattern)  [function, total, symbol(collPatSA)]
   rule collPat(Fa, P:KorePattern) => collPatSA(cxSyOf(Fa), cxAtOf(Fa), P)
   rule collPatSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
-    => collRole(collMap, hookOf(At, G)) =/=K roleOther andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set andBool c1Sym(Sy, At, G)   // each operand total
+    => lhsRole(Sy, At, G) =/=K roleOther andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set andBool c1Sym(Sy, At, G)
+       andBool framesRuled(collKindOf(hookOf(At, G)), patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))   // each operand total
   rule collPatSA(_, _, _) => false [owise]
+  // Set (lane KDCOLLSET). kk:t38-collection-patterns [ruling] reason (6) reads the statement's first
+  // sentence at the library's Set sort: SetItem(P1) .. SetItem(Pn) S denotes a set T exactly where
+  // the values of P1 .. Pn are pairwise distinct items of T and S is the set of T's other items
+  // (.Set where none are left), and with no S, T is the set of those n values; a concatenation of
+  // sets with an item in common has no value (kk:t35-set-concat-overlap) and a set is given by its
+  // items (kk:t34-collection-values [ruling.kore] (3)). That is the Map reading above with items for
+  // pairs, so the matcher below reads a Set pattern as it reads a Map one (lhsRole), at two bounds:
+  //   - the library's Set sort only, by t405 [ruling.kore] (2)'s signature (libSig): reason (6)
+  //     speaks of the library's Set and not of a cell collection, and at a cell collection's Set
+  //     sort the concatenation of two collections with an instance in common is
+  //     kk:t207-hook-result-sort (5)'s open point (t35 [ruling.kore] (4) and (6)), on which the
+  //     valuations of an element pattern beside a frame turn (rule t38-set-library-only);
+  //   - at most one frame (framesRuled): t38's statement names one frame variable and its
+  //     [ruling.kore] (3) rules two frames at Map only, so a Set pattern of two frames is no
+  //     collection pattern here and answers the gate's ticket, KK-WAVE0-S2-HOOK-LHS, as before
+  //     (rule t38-set-two-frames-unread).
+  // A List pattern is not read (its items keep their order, t38 reason (4); collKindOf's collList
+  // has no rule here).
+  syntax CollRole ::= lhsRole(Map, Map, KoreSymbolId)     [function, total, symbol(lhsRole)]
+                    | lhsRoleBy(CollSort, Bool, String)   [function, total, symbol(lhsRoleBy)]
+  syntax Bool ::= libSig(Map, Map, KoreSymbolId)          [function, total, symbol(libSig)]
+                | framesRuled(CollSort, PatParts)         [function, total, symbol(framesRuled)]
+  rule lhsRole(Sy, At, G:KoreSymbolId) => lhsRoleBy(collKindOf(hookOf(At, G)), libSig(Sy, At, G), hookOf(At, G))
+  rule lhsRoleBy(collMap, _, H:String) => collRole(collMap, H)
+  rule [t38-set-library-only]: lhsRoleBy(collSet, true, H:String) => collRole(collSet, H)
+  rule lhsRoleBy(_, _, _) => roleOther [owise]
+  rule libSig(Sy, At, G:KoreSymbolId) => c1Sig(Sy, At, {Sy:Map [ G ]}:>SymDecl, cSigOf(hookOf(At, G))) requires G in_keys(Sy)
+  rule libSig(_, _, _) => false [owise]
+  rule [t38-set-two-frames-unread]: framesRuled(collSet, pp(_, Fs:List, _)) => size(Fs) <=Int 1
+  rule framesRuled(_, _) => true [owise]
   // The parts of a collection pattern: its element patterns, its frames, and whether every part is
   // one of those (a part of another form, a function's application or a constructor at the sort,
   // is not read: collHide leaves it to the gate's ticket).
@@ -9344,7 +9376,7 @@ module KORE-NATIVE
   syntax PatParts ::= patParts(Map, Map, KorePattern)          [function, total, symbol(patParts)]
                     | ppRole(CollRole, Map, Map, KorePattern)  [function, total, symbol(ppRole)]
                     | ppJoin(PatParts, PatParts)               [function, total, symbol(ppJoin)]
-  rule patParts(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => ppRole(collRole(collMap, hookOf(At, G)), Sy, At, `kore'App`(G, .KoreSorts, Ps))
+  rule patParts(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => ppRole(lhsRole(Sy, At, G), Sy, At, `kore'App`(G, .KoreSorts, Ps))
     requires c1Sym(Sy, At, G)
   rule patParts(_, _, `kore'ElemVar`(X:KoreId, S:KoreSort)) => pp(.List, ListItem(`kore'ElemVar`(X, S)), true)
   rule patParts(_, _, _) => pp(.List, .List, false) [owise]
@@ -9398,7 +9430,7 @@ module KORE-NATIVE
   // T's pairs: the element terms of its unit, element and concatenation terms.
   syntax ItemsOf ::= termPairs(Map, Map, KorePattern)          [function, total, symbol(termPairs)]
                    | pairsBy(CollRole, Map, Map, KorePattern)  [function, total, symbol(pairsBy)]
-  rule termPairs(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => pairsBy(collRole(collMap, hookOf(At, G)), Sy, At, `kore'App`(G, .KoreSorts, Ps))
+  rule termPairs(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => pairsBy(lhsRole(Sy, At, G), Sy, At, `kore'App`(G, .KoreSorts, Ps))
     requires c1Sym(Sy, At, G)
   rule termPairs(_, _, _) => itemsNone [owise]
   rule pairsBy(roleUnit, _, _, `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns)) => itemsOk(.List)

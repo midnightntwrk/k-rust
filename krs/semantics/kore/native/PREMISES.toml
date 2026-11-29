@@ -517,3 +517,5 @@ t38-empty-frame-apart-taken = ["collections"]
 t38-written-order-taken = ["collections"]
 t38-no-frame-sub-map-taken = ["collections"]
 t38-pairs-path-symbols-taken = ["collections"]
+# KDCOLLSET: the library Set sort's pattern left on the ticket, against t38 reason (6).
+t38-set-unruled-taken = ["collections"]
