@@ -2467,6 +2467,104 @@ fn an_execute_request_takes_no_value_of_a_hook_without_an_evaluator() {
     });
 }
 
+/// What the Float admission rests on in k-rust's constant folding (`docs/compatibility.md`,
+/// "Constant folding", the `FLOAT` fold paragraph), probed through kink's own run path. It replaces
+/// that paragraph's digest in kink-native `representation.rs`
+/// (`the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned`; owner, 2026-11-28: a
+/// digest of k-rust text is a change trigger, never evidence).
+///
+/// Admission reads a folded value in a compiled definition as the element a run computes there
+/// (kink `trust.md`, P-F1 and P-F2). So kink relies on two things. A fold writes only a value that
+/// the run computes unmarked. An application whose value the definition leaves open stays as
+/// written, so the run that reaches it marks it. Otherwise a kill could rest on a value that k-rust
+/// chose and nothing marked. k-rust's Float conversions (krust-float-conversion e32059f110) widened
+/// the fold to other formats whose fields are at least 2 and to `String2Float` of a string of
+/// Float's syntax, and made `Float2String` k-rust's class `float-spelling`, never folded.
+///
+/// On `testdata/k/floatfold/floatfold.k`:
+/// - `spell()`, `Float2String(1.0)` written ground in a right-hand side, is marked by the run
+///   (`float-spelling`, nothing on `unsupportedHooks`) and excluded as
+///   `implementation-chosen-value`: the fold left it as written.
+/// - `read()` (`String2Float("1.5")`) and `wide()` (`roundFloat(1.0, 113, 15)`), which the fold
+///   may write, each end exactly as `readv("1.5")` and `widev(1.0)` do, where the run evaluates
+///   the same application. Every one ends unmarked, with no exclusion.
+#[test]
+fn a_fold_writes_only_values_a_run_computes_unmarked() {
+    on_a_big_stack(|| {
+        let (side, module) = fixture("floatfold", "floatfold");
+        let exclusions = DefinitionExclusions::of_validated(&side, &module).unwrap();
+        assert_eq!(exclusions.definition_exclusion(), None);
+        let mut failures = Vec::new();
+        let spell = run(&side, &module, support::app("Lblspell", vec![]));
+        let exclusion = exclusions.run_exclusion(&spell);
+        eprintln!(
+            "spell: {:?} {:?} {exclusion:?}",
+            chosen(&spell),
+            unsupported(&spell)
+        );
+        if chosen(&spell)
+            != [(
+                "STRING.float2string".to_owned(),
+                "float-spelling".to_owned(),
+            )]
+            || !unsupported(&spell).is_empty()
+            || exclusion != Some(Exclusion::ImplementationChosenValue)
+        {
+            failures.push(format!(
+                "spell: {:?} {:?} {exclusion:?}",
+                chosen(&spell),
+                unsupported(&spell)
+            ));
+        }
+        let ends = |execution: &AdaptedExecution| {
+            execution
+                .leaves()
+                .iter()
+                .map(|leaf| leaf.branch.state.clone())
+                .collect::<Vec<_>>()
+        };
+        for (folded, evaluated, argument) in [
+            ("Lblread", "Lblreadv", r#"\dv{SortString{}}("1.5")"#),
+            ("Lblwide", "Lblwidev", r#"\dv{SortFloat{}}("1.0")"#),
+        ] {
+            let folded_run = run(&side, &module, support::app(folded, vec![]));
+            let evaluated_run = run(
+                &side,
+                &module,
+                support::app(evaluated, vec![parse_pattern(argument).unwrap()]),
+            );
+            for (name, execution) in [(folded, &folded_run), (evaluated, &evaluated_run)] {
+                let exclusion = exclusions.run_exclusion(execution);
+                eprintln!(
+                    "{name}: {:?} {:?} {exclusion:?} {:?}",
+                    chosen(execution),
+                    unsupported(execution),
+                    ends(execution)
+                );
+                if !chosen(execution).is_empty()
+                    || !unsupported(execution).is_empty()
+                    || exclusion.is_some()
+                    || execution.leaves().is_empty()
+                {
+                    failures.push(format!(
+                        "{name}: {:?} {:?} {exclusion:?}",
+                        chosen(execution),
+                        unsupported(execution)
+                    ));
+                }
+            }
+            if ends(&folded_run) != ends(&evaluated_run) {
+                failures.push(format!(
+                    "{folded} and {evaluated} end differently: {:?} vs {:?}",
+                    ends(&folded_run),
+                    ends(&evaluated_run)
+                ));
+            }
+        }
+        assert!(failures.is_empty(), "{failures:#?}");
+    });
+}
+
 /// kink27 R3-CENSUS-RUNLEVEL: the k-rust passages that let the census leave k-rust's classes
 /// (`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`) to the run's `implementationChosenValues` list, located
 /// by anchor and opening and pinned by digest (`testdata/k/passage.rs`):
