@@ -1388,3 +1388,23 @@ fn a_range_map_with_bounds_at_a_sort_hooked_int_is_read() {
         BuiltinResult::Value(term(&definition, r#"\dv{SortN{}}("2")"#))
     );
 }
+
+/// `size` of `[0, 2) r|-> 9` and `[2, 5) r|-> 9`, two contiguous ranges of one value, rests on
+/// rangemap-contiguous-split-writing: its decided default `merged` counts the one fused range.
+/// The count is written at `SortN`, and the other reading's count (2) is not built: in this
+/// definition, which declares no `SortInt`, a `\dv{SortInt{}}` the hook built would be a value of
+/// no sort the definition gives the Int kind, and the evaluation entry would refuse the
+/// application for it.
+#[test]
+fn a_fused_range_maps_size_at_a_sort_hooked_int_is_the_merged_count() {
+    let definition = load(HOOKED_INT_DEFINITION);
+    let _default = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+    let fused = format!("Lblrcat{{}}({}, {})", n_range(0, 2, 9), n_range(2, 5, 9));
+    let result = with_evaluation(EvaluationMode::Execution, || {
+        evaluated(&definition, &format!("Lblrsize{{}}({fused})"))
+    });
+    assert_eq!(
+        result,
+        BuiltinResult::Value(term(&definition, r#"\dv{SortN{}}("1")"#))
+    );
+}

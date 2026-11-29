@@ -27,7 +27,10 @@ use crate::{
 /// A definition states them in its own sorts (`Sort`): a loaded definition in its KORE sorts,
 /// the frontend in the sorts it emits. Every implementation must give the answers the emitted
 /// definition gives once it is loaded, so that an evaluation over these facts and one over the
-/// loaded definition agree.
+/// loaded definition agree wherever the first gives a value. Facts without a loaded definition's
+/// table of sorts ([`DeclarationFacts::loaded_sorts`]) leave unevaluated an application whose
+/// arguments the readers would read only through that table (an Int at a sort hooked `INT.Int`
+/// under another name), which the loaded definition then evaluates.
 pub trait DeclarationFacts {
     type Sort;
 
