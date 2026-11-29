@@ -240,6 +240,113 @@ fn a_key_bound_syntactically_reads_the_point_at_a_hookless_literal() {
     );
 }
 
+/// A `LIST.List` sort of `KItem` items, `SET.in`, `LIST.in` and `MAP.lookupOrDefault`, and the
+/// rules `inS(E, S) => done(inSet(E, S))`, `inL(E, L) => done(inList(E, L))` and
+/// `lkD(M, K, D) => doneK(lookupOrDefault(M, K, D))`, each variable used once on the right-hand
+/// side. Used beside [`SETS`].
+const MEMBERSHIPS: &str = r#"
+  hooked-sort SortList{}
+    [hook{}("LIST.List"), unit{}(Lbl'Stop'List{}()), element{}(LblListItem{}()),
+     concat{}(Lbl'Unds'List'Unds'{}())]
+  hooked-symbol Lbl'Stop'List{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit")]
+  hooked-symbol LblListItem{}(SortKItem{}) : SortList{}
+    [function{}(), total{}(), hook{}("LIST.element")]
+  hooked-symbol Lbl'Unds'List'Unds'{}(SortList{}, SortList{}) : SortList{}
+    [function{}(), total{}(), hook{}("LIST.concat"), assoc{}()]
+  hooked-symbol inSet{}(SortKItem{}, SortSet{}) : SortBool{}
+    [function{}(), total{}(), hook{}("SET.in")]
+  hooked-symbol inList{}(SortKItem{}, SortList{}) : SortBool{}
+    [function{}(), total{}(), hook{}("LIST.in")]
+  hooked-symbol lookupOrDefault{}(SortMap{}, SortKItem{}, SortKItem{}) : SortKItem{}
+    [function{}(), total{}(), hook{}("MAP.lookupOrDefault")]
+  symbol inS{}(SortKItem{}, SortSet{}) : SortC{} [constructor{}()]
+  symbol inL{}(SortKItem{}, SortList{}) : SortC{} [constructor{}()]
+  symbol lkD{}(SortMap{}, SortKItem{}, SortKItem{}) : SortC{} [constructor{}()]
+  symbol doneK{}(SortKItem{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(inS{}(E:SortKItem{}, S:SortSet{}), \top{SortC{}}()),
+      done{}(inSet{}(E:SortKItem{}, S:SortSet{}))) [label{}("inS")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(inL{}(E:SortKItem{}, L:SortList{}), \top{SortC{}}()),
+      done{}(inList{}(E:SortKItem{}, L:SortList{}))) [label{}("inL")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(lkD{}(M:SortMap{}, K:SortKItem{}, D:SortKItem{}), \top{SortC{}}()),
+      doneK{}(lookupOrDefault{}(M:SortMap{}, K:SortKItem{}, D:SortKItem{}))) [label{}("lkD")]
+"#;
+
+fn memberships() -> BackendDefinition {
+    definition(&format!("{SETS}\n{MEMBERSHIPS}"))
+}
+
+/// An element found syntactically in a set (`SET.in`) is the element only where the operand and
+/// the set's element, the same hookless literal `k1`, are one element: sentence (b), the point
+/// `in_keys` and `KEQUAL`'s `true` read on the same literal. A strict run stops, a default-mode
+/// run records `distinct-elements`. The contrast is the same set of an `Int`, which the hook
+/// decides with no reading. Moved: the found hookless element was `true` with no reading.
+#[test]
+fn an_element_found_syntactically_in_a_set_reads_the_point_at_a_hookless_literal() {
+    let definition = memberships();
+    let set = |item: &str| format!("LblSetItem{{}}({item})");
+    assert_reads(
+        &definition,
+        &format!("inS{{}}({}, {})", key("k1"), set(&key("k1"))),
+        &format!("done{{}}(inSet{{}}({}, {}))", key("k1"), set(&key("k1"))),
+        r#"done{}(\dv{SortBool{}}("true"))"#,
+    );
+    assert_decided(
+        &definition,
+        &format!("inS{{}}({}, {})", int(1), set(&int(1))),
+        r#"done{}(\dv{SortBool{}}("true"))"#,
+    );
+}
+
+/// An item found syntactically in a list (`LIST.in`) reads sentence (b) at a hookless literal,
+/// as `SET.in` does; the `Int` contrast reads nothing. Moved: the found hookless item was
+/// `true` with no reading.
+#[test]
+fn an_item_found_syntactically_in_a_list_reads_the_point_at_a_hookless_literal() {
+    let definition = memberships();
+    let list = |item: &str| format!("LblListItem{{}}({item})");
+    assert_reads(
+        &definition,
+        &format!("inL{{}}({}, {})", key("k1"), list(&key("k1"))),
+        &format!("done{{}}(inList{{}}({}, {}))", key("k1"), list(&key("k1"))),
+        r#"done{}(\dv{SortBool{}}("true"))"#,
+    );
+    assert_decided(
+        &definition,
+        &format!("inL{{}}({}, {})", int(1), list(&int(1))),
+        r#"done{}(\dv{SortBool{}}("true"))"#,
+    );
+}
+
+/// `lookupOrDefault` of a key bound syntactically gives the bound value only where the operand
+/// and the bound key, the same hookless literal `k1`, are one element: sentence (b). Where `k1`
+/// denotes several elements the operand may be one the map does not bind, whose value is the
+/// default `9`, not the bound `0`. The `Int` contrast reads nothing. Moved: the bound value was
+/// given with no reading.
+#[test]
+fn a_lookup_or_default_at_a_bound_key_reads_the_point_at_a_hookless_literal() {
+    let definition = memberships();
+    let map = binding(&key("k1"), &int(0));
+    assert_reads(
+        &definition,
+        &format!("lkD{{}}({map}, {}, {})", key("k1"), int(9)),
+        &format!(
+            "doneK{{}}(lookupOrDefault{{}}({map}, {}, {}))",
+            key("k1"),
+            int(9)
+        ),
+        &format!("doneK{{}}({})", int(0)),
+    );
+    let map = binding(&int(1), &int(0));
+    assert_decided(
+        &definition,
+        &format!("lkD{{}}({map}, {}, {})", int(1), int(9)),
+        &format!("doneK{{}}({})", int(0)),
+    );
+}
+
 /// `KEQUAL` of two hookless literals of different texts is `false` under sentence (a), and of a
 /// literal with itself `true` under sentence (b): both read the point. Two `Int` literals decide
 /// both with no reading.

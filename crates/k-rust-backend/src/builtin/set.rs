@@ -296,10 +296,11 @@ fn contains(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option<
     };
     if place_of(elements, &element).is_ok() {
         // `E` is one of the set's elements as a term, which makes it the element only where the
-        // term denotes at most one element (`Term::constructor_one_value_read`).
-        Ok(element
-            .constructor_one_value_read()
-            .then(|| bool_term(true)))
+        // term denotes at most one element (`Term::at_most_one_element_read`): at a hookless
+        // literal sentence (b) of kk:t440-hookless-token-dv, the point `KEQUAL`'s `true` reads
+        // on the same literal, and at a constructor no written sentence states one value of
+        // kk:t400-ctor-functional's `one-value`. Asked here, where the answer is settled.
+        Ok(element.at_most_one_element_read().then(|| bool_term(true)))
     } else if absent(sorts, &element, elements, rest) {
         Ok(Some(bool_term(false)))
     } else {

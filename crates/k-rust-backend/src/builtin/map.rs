@@ -696,10 +696,13 @@ fn lookup_or_default(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResul
     };
     Ok(match binding(sorts, key, definition, entries, rest) {
         // The bound value is the value at the key only where the key operand and the bound key,
-        // the same term, denote one element (`Term::constructor_one_value_read`); otherwise the
-        // default is a value too. (`MAP.lookup` asks nothing: there a key the map does not bind
-        // has no value, so the bound value is the lookup's only one either way.)
-        Binding::Bound(value) => key.constructor_one_value_read().then(|| value.clone()),
+        // the same term, denote one element (`Term::at_most_one_element_read`: at a hookless
+        // literal sentence (b) of kk:t440-hookless-token-dv, as for `in_keys` below, and at a
+        // constructor no written sentence states one value of kk:t400-ctor-functional's
+        // `one-value`); otherwise the default is a value too. (`MAP.lookup` asks nothing: there
+        // a key the map does not bind has no value, so the bound value is the lookup's only one
+        // either way.)
+        Binding::Bound(value) => key.at_most_one_element_read().then(|| value.clone()),
         Binding::Unbound => Some(default.clone()),
         Binding::Undecided => None,
     })
