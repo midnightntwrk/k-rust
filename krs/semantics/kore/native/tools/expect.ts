@@ -728,8 +728,8 @@ const CONTROL_DEFAULT_END =
   "a control's [default_end] (one end key and defaults) is its strict document's end, beside a strict block that states no defaults and whose end is open, or settled under CONTROL_DEPART_END";
 
 // CONTROL_DEPART_END (k-rust-a8, 2026-11-29): a decided registry row of kind depart at a settled
-// point (its entry settled, or a point of an entry of several that no [[reading]] names, as
-// kk:t796-binder-middle-nonterminals/middle-scope) is where the text's answer and the decision
+// point (its entry settled, as kk:t140-float-ieee-references at row float-inexact-arithmetic-rounding,
+// or a point of an entry of several that no [[reading]] names) is where the text's answer and the decision
 // differ: the text settles the point, and the decision departs from it. There a control's strict
 // [[end]] is the text's settled answer and its [default_end] the decision's, so a default_end
 // stands beside a settled strict end where its defaults name such a row, at the row's decided
