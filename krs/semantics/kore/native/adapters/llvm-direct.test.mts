@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, Failure, formMetrics, formRewrites,
-  HYPOTHESIS, ReplayBackend, runCrashed, runLeg, runSignalled, scrubLog, SKIP_ATTRIBUTE, START_READING,
+  HYPOTHESIS, ReplayBackend, runCrashed, runLeg, runSignalled, RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type Transcript,
 } from "./llvm-direct.mts";
 
@@ -182,10 +182,12 @@ describe("codegen's refusal and no answer", () => {
     expect(runCrashed({ ...reply, exit: 0 })).toBe(false);
   });
 
-  test("a built interpreter's death by SIGABRT or SIGSEGV under the scope's guard with no stack limit is backend-internal-error; under other limits no answer", async () => {
-    // c35's and c266's runs (2026-11-29, four runs each, also under `ulimit -c 0`): exit 139 and
-    // 134, the log only timeout's line about the core.
-    const reply = { exit: 139, output: null, log: "timeout: the monitored command dumped core\n", guard: "systemd-scope" as const, stack: "unlimited" };
+  test("a built interpreter's death by SIGABRT or SIGSEGV under the scope's guard with the 1 GiB stack limit is backend-internal-error; under other limits no answer", async () => {
+    // c35's and c266's runs (2026-11-29: under the 8 MiB default, with the stack limit lifted, and
+    // twice each under 1 GiB, all with `ulimit -c 0`): exit 139 and 134, the log only timeout's line
+    // about the core.
+    expect(RUN_STACK_KIB).toBe(String(1024 * 1024)); // 1 GiB in `ulimit -s`'s KiB
+    const reply = { exit: 139, output: null, log: "timeout: the monitored command dumped core\n", guard: "systemd-scope" as const, stack: RUN_STACK_KIB };
     expect(runSignalled(reply)).toBe(true);
     expect(runSignalled({ ...reply, exit: 134 })).toBe(true);
     const answer = await replay(c320, [transcript("c320")[0], { call: "run", reply }]);
@@ -196,7 +198,9 @@ describe("codegen's refusal and no answer", () => {
       expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} the search interpreter, built by codegen, died on the start by SIGSEGV (exit 139)`)).toBe(true);
       expect(answer.reason).not.toContain("core"); // timeout's line depends on the host's core settings
     }
-    expect(runSignalled({ ...reply, stack: "8192" })).toBe(false); // a stack overflow could give it
+    expect(answer.end === "could-not-apply" && answer.reason).toContain("with a stack limit of 1 GiB");
+    expect(runSignalled({ ...reply, stack: "8192" })).toBe(false); // the host's limit, not the adapter's
+    expect(runSignalled({ ...reply, stack: "unlimited" })).toBe(false); // not the fixed 1 GiB
     expect(runSignalled({ ...reply, guard: "rlimit-as" })).toBe(false); // an address-space limit could give it
     expect(runSignalled({ ...reply, stack: undefined })).toBe(false);
     expect(runSignalled({ ...reply, exit: 137 })).toBe(false);

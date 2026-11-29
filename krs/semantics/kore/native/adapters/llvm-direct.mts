@@ -78,19 +78,24 @@
 //      uncaught exception that is no std::bad_alloc (runCrashed) is could-not-apply,
 //      `backend-internal-error: <its exit and log>`. An interpreter that codegen built and that
 //      dies on the start by SIGABRT or SIGSEGV (exit 134 or 139) is could-not-apply,
-//      `backend-internal-error: <the signal and exit>` (runSignalled), only where the host's limits
-//      cannot have caused the signal: the run had the systemd scope's guard (no RLIMIT_AS, so no
-//      allocation refused by an address-space limit; a kill at MemoryMax is SIGKILL and memory.events
-//      fails the run before this is read) and its stack limit lifted (`ulimit -s unlimited` before
-//      the interpreter starts, the limit it then had recorded as `stack`), so a recursion that
-//      outgrows any stack grows into MemoryMax instead of faulting. The interpreter also runs with
-//      the core-size limit 0: no core is ever read, and with no stack limit the host's core handler
-//      took about three minutes per death (c35, c266) against two seconds without a core. Under those limits the signal is
-//      the interpreter's own on its input, a fact of the text and the build (c266 aborts and c35
-//      faults on the same start at every run, also with the core-size limit 0). Elsewhere (the
-//      RLIMIT_AS fallback, or a stack limit that could not be lifted) such a death gives no answer
-//      (exit 1). The reason omits the log: around a signal it holds only `timeout`'s line about a
-//      core dump, which depends on the host's core settings.
+//      `backend-internal-error: <the signal and exit>` (runSignalled), only where the run's limits
+//      are the adapter's own, fixed and recorded, and no host's: the run had the systemd scope's
+//      guard (no RLIMIT_AS, so no allocation refused by an address-space limit that varies with the
+//      host; a kill at MemoryMax is SIGKILL and memory.events fails the run before this is read)
+//      and the stack limit RUN_STACK_KIB, 1 GiB (`ulimit -s` before the interpreter starts, the
+//      limit it then had recorded as `stack`). A finite stack can itself give SIGSEGV, to a
+//      recursion deeper than 1 GiB holds; so the claim is not that no limit could cause the
+//      signal, but that under one fixed limit, the same on every host, the death is determined by
+//      the text, the build and that limit, and is the interpreter's on its input: a backend that
+//      needs more than 1 GiB of stack for one start has failed on it. The interpreter also runs
+//      with the core-size limit 0: no core is ever read, and with the stack limit lifted the host's
+//      core handler took about three minutes per death (c35, c266) against two seconds without a
+//      core. c266 aborts and c35 faults on the same start at every run: under the host's 8 MiB
+//      default, with the limit lifted, and under 1 GiB (2026-11-29, at least twice each), so neither
+//      death is a stack overflow that 1 GiB brings on. Elsewhere (the RLIMIT_AS fallback, or a
+//      stack limit the hard limit does not allow) such a death gives no answer (exit 1). The reason
+//      omits the log: around a signal it holds only `timeout`'s line about a core dump, which
+//      depends on the host's core settings.
 //   4. The end, read by the binding (normalizeLlvmEndKoreSpellingNative over the text run; a8's
 //      ruling (d)): the finals it denotes, each once, each Float domain value at a FLOAT.Float-
 //      hooked sort written in kore.k's spelling of its value, a NaN or an infinity kept as written.
@@ -395,14 +400,17 @@ export function runCrashed(r: RunReply): boolean {
 }
 
 // The built interpreter's death on the start by a signal, read as the backend's internal error on
-// the text (step 3): SIGABRT or SIGSEGV (`timeout` exits 128 + the signal), under limits that
-// cannot give it: the systemd scope's guard (no RLIMIT_AS; a kill at MemoryMax is SIGKILL, and
-// memory.events has already failed the run) and no stack limit (`stack` "unlimited", recorded
+// the text (step 3): SIGABRT or SIGSEGV (`timeout` exits 128 + the signal), under the adapter's
+// fixed limits: the systemd scope's guard (no RLIMIT_AS; a kill at MemoryMax is SIGKILL, and
+// memory.events has already failed the run) and the stack limit RUN_STACK_KIB (`stack`, recorded
 // inside the guard just before the interpreter starts), and the log names no allocation failure.
-// A status alone under any other limits is no fact of the text: that run gives no answer (exit 1).
+// A status alone under any other limits (the host's) is no fact of the text: that run gives no
+// answer (exit 1).
 export const RUN_SIGNALS: Record<number, string> = { 134: "SIGABRT", 139: "SIGSEGV" };
+// The interpreter's stack limit (step 3): 1 GiB, as `ulimit -s` sets and prints it, in KiB.
+export const RUN_STACK_KIB = "1048576";
 export function runSignalled(r: RunReply): boolean {
-  return r.exit in RUN_SIGNALS && r.guard === "systemd-scope" && r.stack === "unlimited" && !r.log.includes("bad_alloc");
+  return r.exit in RUN_SIGNALS && r.guard === "systemd-scope" && r.stack === RUN_STACK_KIB && !r.log.includes("bad_alloc");
 }
 
 export interface Run {
@@ -459,7 +467,7 @@ async function runOnForm(r: Run): Promise<Answer> {
   if (runCrashed(ran)) return couldNotApply(`${BACKEND_INTERNAL_ERROR} the search interpreter exited ${ran.exit}: ${ran.log.slice(-4000)}`, [...HYPOTHESIS, START_READING]);
   if (runSignalled(ran)) {
     return couldNotApply(
-      `${BACKEND_INTERNAL_ERROR} the search interpreter, built by codegen, died on the start by ${RUN_SIGNALS[ran.exit]} (exit ${ran.exit}), with no stack limit and no memory bound reached`,
+      `${BACKEND_INTERNAL_ERROR} the search interpreter, built by codegen, died on the start by ${RUN_SIGNALS[ran.exit]} (exit ${ran.exit}), with a stack limit of 1 GiB and no memory bound reached`,
       [...HYPOTHESIS, START_READING],
     );
   }
@@ -589,10 +597,10 @@ export class LiveBackend implements Backend {
 
   async run(startKore: string): Promise<RunReply> {
     fs.writeFileSync(path.join(this.dir, "start.kore"), startKore);
-    // The stack limit lifted (where the hard limit allows) and the limit then in force recorded,
-    // inside the guard, just before the interpreter replaces the shell (runSignalled).
+    // The stack limit set to RUN_STACK_KIB (where the hard limit allows) and the limit then in force
+    // recorded, inside the guard, just before the interpreter replaces the shell (runSignalled).
     const step = await guarded(this.dir, "run", [
-      "bash", "-c", 'ulimit -s unlimited 2>/dev/null; ulimit -c 0; ulimit -s > run.stack; exec "$@"', "_",
+      "bash", "-c", `ulimit -s ${RUN_STACK_KIB} 2>/dev/null; ulimit -c 0; ulimit -s > run.stack; exec "$@"`, "_",
       path.join(this.dir, "search"), "start.kore", SEARCH_DEPTH, "end.kore",
     ]);
     return { exit: step.exit, output: readIn(this.dir, "end.kore"), log: step.log, guard: guard(), stack: readIn(this.dir, "run.stack")?.trim() };
