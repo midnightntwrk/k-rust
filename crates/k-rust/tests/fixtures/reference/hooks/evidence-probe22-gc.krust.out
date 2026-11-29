@@ -1,0 +1,18 @@
+\or{SortGeneratedTopCell{}}(
+  \and{SortGeneratedTopCell{}}(
+    Lbl'-LT-'generatedTop'-GT-'{}(
+      Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortA{}, SortKItem{}}(Lblg{}(Lblf{}(Lblc{}()))), dotk{}())),
+      Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+    ),
+    \not{SortGeneratedTopCell{}}(
+      \equals{SortA{}, SortGeneratedTopCell{}}(Lblf{}(Lblc{}()), Lbla{}())
+    )
+  ),
+  \and{SortGeneratedTopCell{}}(
+    Lbl'-LT-'generatedTop'-GT-'{}(
+      Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortA{}, SortKItem{}}(Lblok{}()), dotk{}())),
+      Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+    ),
+    \equals{SortA{}, SortGeneratedTopCell{}}(Lblf{}(Lblc{}()), Lbla{}())
+  )
+)
