@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c126-kdefaults-t397-functional-value.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: one sort S; constants a and b, each denoting exactly one element (their one-value
@@ -17,15 +18,27 @@
 #   k is also a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3): a symbol
 #   sentence, result sort S, none of the excluded attributes), and t400's decided default one-value
 #   (parameter constructor-term-value-count) states k's one value as well.
-#   The strict run. kore.k computes the decided defaults in every run (KDEFAULTS): a steps to k(b). k(b)
-#   has no successor: the one rule's left side a and k(b) are apart by the written axiom, so no rule
-#   applies (kk:t06-final-configuration). The end is {k(b)}.
+#   The run under the defaults. kore.k computes the decided defaults in every run (KDEFAULTS): a steps
+#   to k(b). k(b) has no successor: the one rule's left side a and k(b) are apart by the written axiom,
+#   so no rule applies (kk:t06-final-configuration). The end is {k(b)}.
 #   Under stated-laws-only (no hypothesis kore.k reads; the mutation t397-stated-laws-only-taken) the
 #   attribute states nothing, but t400's default still states k's one value, so the end stays {k(b)}:
 #   this text no longer tells t397's readings apart, and
 #   native/controls/c131-kd400-t397-functional-unselected, this text with k also carrying anywhere{}(),
 #   which t400's test leaves out, is the mutation's killer. Before KD-T400 kore.k answered the missing
 #   fact's ticket here under stated-laws-only.
+#   The strict end. A point is open where two assignments of readings that differ only at that point
+#   give different ends, at any one assignment of the other points' readings, not only where a move
+#   away from the defaults does (k-rust-a8's ruling, 2026-11-30). With t400 at its other reading, at-least-one, which
+#   states that k(b) is not empty but not that it is one element, moving t397 alone moves the end: under
+#   functional-axiom k(b) is one element and the end is {k(b)}; under stated-laws-only no sentence states
+#   that k(b) is one element, and the step from a to k(b) as the result restriction reads it is not
+#   stated, so the end is not {k(b)}. With t397 at stated-laws-only, moving t400 alone moves it in the
+#   same way: one-value states k(b)'s one value and the end is {k(b)}; at-least-one does not. So the
+#   strict end is open on kk:t397-functional-attribute-alone and kk:t400-ctor-functional, and the end
+#   under the defaults, {k(b)} (the run above), follows from the registry's decided readings (rows
+#   functional-attribute-meaning, functional-axiom, and constructor-term-value-count, one-value,
+#   kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c126-kdefaults-t397-functional-value.kore" }

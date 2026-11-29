@@ -1384,8 +1384,9 @@ with the premise `⌈rhs ∧ ens⌉` (`ReadingNote.ruleRightDefined`).
   a format's data, recalled without the standard's text, to confirm); the prose's general reference
   to IEEE 754, and an `smt-hook` attribute, are taken to state no value
   (kk:t140-float-ieee-references), so the text names no operation a rounding. The reader takes the prose's literals to the encodings written by
-  hand and refuses those whose datum the prose does not state (a tie, above the largest finite
-  datum, nonzero rounding to zero). `hook` gives each value, the result and Γ's statement under
+  hand. Decimal overflow gives signed infinity, the band between MAX and the overflow midpoint gives MAX,
+  and tiny magnitudes round to signed zero. An interior literal tie remains open.
+  `hook` gives each value, the result and Γ's statement under
   every interpretation (`strbytes`); `roundFloat`, `Int2Float`, `maxValueFloat`, `minValueFloat`
   give a value of the precision and exponent bits asked for. `precisionFloat` and
   `exponentBitsFloat` are no key of `silentTable` and have their value at every Float; the twenty

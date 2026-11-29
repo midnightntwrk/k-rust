@@ -371,6 +371,28 @@ impl Unifier<'_> {
                     }
                 }
             }
+            // Two range map writings (`.RangeMap`, `R r|-> V`, their concatenation) are equal
+            // exactly where they denote one map, which another order or split may
+            // (`builtin::same_range_map`): solved where they do, refuted where they denote
+            // different maps. Neither shown, the pair is left to the caller as one the unifier
+            // does not solve: kept as an equation, a solver reading the writing's symbols
+            // uninterpreted would find models where two writings of one map differ.
+            _ if crate::builtin::range_map_writing(&left)
+                && crate::builtin::range_map_writing(&right) =>
+            {
+                match crate::builtin::same_range_map(
+                    &left,
+                    &right,
+                    Some(self.definition.sort_graph()),
+                ) {
+                    Some(true) => Ok(()),
+                    Some(false) => Err(UnificationFailure::DifferentValues(left, right)),
+                    None => {
+                        self.unsupported.push((left, right));
+                        Ok(())
+                    }
+                }
+            }
             _ => {
                 let same_symbol = one_symbol(&left, &right).is_some();
                 let (left_head, right_head) = self.classify(&left, &right, same_symbol);

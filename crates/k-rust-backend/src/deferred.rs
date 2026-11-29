@@ -812,6 +812,8 @@ fn fold(
                     None => Folded::Term(node),
                 }
             }
+            // The application is the normal form that denotes its value.
+            Ok(BuiltinResult::Stands) => Folded::Term(node),
             Ok(
                 BuiltinResult::NotApplicable
                 | BuiltinResult::Effect(_)
@@ -847,10 +849,11 @@ fn pure_hook_on_values(definition: &BackendDefinition, application: &Term) -> bo
 /// Whether `term`, which [`fold_with_values`] left as it is, is a pure builtin hook application
 /// on ground constructor-like arguments that its evaluator shows defined although this
 /// evaluation does not take its value: a value only an execution chooses
-/// (`implementation_chosen`, which the fold withholds on a proof route) or one of several values
-/// the definition admits (`Unspecified` with `defined`). The application has a value in every
-/// model, whichever it is, so its atom holds and no value is chosen. A result above a size bound
-/// decides nothing here.
+/// (`implementation_chosen`, which the fold withholds on a proof route), one of several values
+/// the definition admits (`Unspecified` with `defined`), or the application itself as the normal
+/// form that denotes its value (`Stands`, a range map's writing). The application has a value in
+/// every model, whichever it is, so its atom holds and no value is chosen. A result above a size
+/// bound decides nothing here.
 fn defined_without_value(definition: &BackendDefinition, term: &Term) -> Stoppable<bool> {
     if !pure_hook_on_values(definition, term) {
         return Ok(false);
@@ -860,6 +863,7 @@ fn defined_without_value(definition: &BackendDefinition, term: &Term) -> Stoppab
     Ok(matches!(
         crate::path_facts::suspend(|| evaluate_pure_hook(definition, term))?,
         Ok(BuiltinResult::Value(_)
+            | BuiltinResult::Stands
             | BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { defined: true, .. }))
     ))
 }
@@ -1640,10 +1644,11 @@ fn select_single_step(
     else {
         return Ok(None);
     };
-    // A function with an equation marked owise beside another number: which of its equations
-    // states the value may rest on equation-owise-beside-priority (`rule_order`), which this
-    // selection, taking no reading, does not answer, so it decides nothing.
-    if !symbol.attributes.is_computed() || definition.has_owise_beside_equation(&symbol.name) {
+    // A function with an equation marked owise beside another number, or with one whose number
+    // priority-not-a-numeral's as-integer read: which of its equations states the value may rest
+    // on that parameter (`rule_order`), which this selection, taking no reading, does not answer,
+    // so it decides nothing.
+    if !symbol.attributes.is_computed() || definition.has_equation_order_point(&symbol.name) {
         return Ok(None);
     }
     let groups = applicable_groups(definition.function_theory(), &term_index(term));
@@ -2195,10 +2200,12 @@ mod tests {
         let owise = RuleNumbers {
             stated: BTreeSet::new(),
             owise: true,
+            as_integer: false,
         };
         let stated = RuleNumbers {
             stated: BTreeSet::from([200]),
             owise: false,
+            as_integer: false,
         };
         assert_eq!(folded(owise), Some(false));
         assert_eq!(folded(stated), Some(false));

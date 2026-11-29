@@ -75,7 +75,7 @@ value = "some-or-none"
 
 [[note]]
 implementation = "haskell"
-text = "PROBE10 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE10\", landed 5de92b578d), cases 062 and 063: chrChar(55296) and chrChar(56320) each give a String of length 1 whose one code point is 65533, U+FFFD (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129, the code point at :124 and :128). This is an implementation's behaviour, not a reading: no sentence of K's text names U+FFFD at chrChar (reason (3)), so fffd-substitution is no [[reading]] here; the alternative belongs to the registry, as a column of the point's row with outcome fffd-substitution, and to a kore.k mutant (SCHEMA.md 2.4, \"An implementation's alternative\")."
+text = "PROBE10 (crates/k-rust/tests/fixtures/reference/hooks/README.md, \"PROBE10\", landed 5de92b578d), cases 062 and 063: chrChar(55296) and chrChar(56320) each give a String of length 1 whose one code point is 65533, U+FFFD (crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129, the code point at :124 and :128). This is an implementation's behaviour, not a reading: no sentence of K's text names U+FFFD at chrChar (reason (3)), so fffd-substitution is no [[reading]] here, and an outcome only an implementation shows makes no name stand at the point's registry row either, as its reading or a pick (SCHEMA.md 2.4, \"No implementation's alternative\"); it stays a kore.k probe mutant, t712-fffd-substitution."
 
 [[note]]
 implementation = "llvm"

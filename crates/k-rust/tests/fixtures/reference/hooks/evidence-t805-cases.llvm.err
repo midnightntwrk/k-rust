@@ -1,0 +1,48 @@
+# 4 sample(4) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2435416 Aborted                 (core dumped) "$@"
+[Error] krun: t805.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t805.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 5 sample(5) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2435767 Aborted                 (core dumped) "$@"
+[Error] krun: t805.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t805.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 6 sample(6) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2436143 Aborted                 (core dumped) "$@"
+[Error] krun: t805.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t805.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 7 sample(7) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2436505 Aborted                 (core dumped) "$@"
+[Error] krun: t805.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t805.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 8 sample(8) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2436845 Aborted                 (core dumped) "$@"
+[Error] krun: t805.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t805.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off
+# 20 sample(20) (exit 255)
+<k-install>/bin-unwrapped/../lib/kframework/k-util.sh: line 114: 2441028 Aborted                 (core dumped) "$@"
+[Error] krun: t805.llvm-kompiled/interpreter 
+<scratch>/input.kore -1 
+<scratch>/result.kore
+Syntax error at <scratch>/result.kore:1.1: Expected: [<id>, <string>] Actual: <EOF>
+[Error] krun: kore-print --definition t805.llvm-kompiled --output pretty 
+<scratch>/result.kore --color off

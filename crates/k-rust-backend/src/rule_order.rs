@@ -47,8 +47,21 @@
 //! does not name has a number below the equation's, so the equation and a sibling never both
 //! apply and only another `owise` equation can meet it.
 //!
+//! An axiom whose `priority` attribute is a sign and digits naming a non-negative integer
+//! (`"+5"`, `"-0"`) has that integer as its number by priority-not-a-numeral's pick `as-integer`
+//! ([`crate::rule::RuleNumbers::as_integer`]; kk:t409-priority-not-numeral). Under the row's
+//! other pick, `unstated`, its number is any natural, below, equal to or above any other, so its
+//! order against every other axiom of its group rests on the pick: at a sort where such a rewrite
+//! axiom is beside another, a step from the sort answers that point as above (strict mode stops
+//! naming priority-not-a-numeral, default mode records `as-integer`), and where an equation that
+//! applied and another equation of its function that may apply are of two axioms, either of them
+//! so read, the application's value rests on it ([`equation_pair_readings`]). Where several
+//! numbers leave the order open too, the step names their point first, and records every
+//! reading.
+//!
 //! The rewrite axioms of a sort with sort parameters stand for their instances, which this check
-//! does not form; they are left out of it.
+//! does not form; they are left out of it, and one whose number `as-integer` read is refused at
+//! load (`rule::AsIntegerUnasked`), since no step here would record the pick.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -56,30 +69,98 @@ use k_rust_kore::kore::ast as kore;
 
 use crate::definition::{SortInfo, internalize_sort};
 use crate::open_point::{
-    OpenPoint, PRIORITY_ATTRIBUTE, PRIORITY_OWISE, ParameterReading, SMALLER_PRIORITY,
-    parameter_reading,
+    OpenPoint, PRIORITY_AS_INTEGER, PRIORITY_ATTRIBUTE, PRIORITY_OWISE, ParameterReading,
+    SMALLER_PRIORITY, parameter_reading,
 };
 use crate::rule::{ClassifiedAxiom, OWISE_NUMBER, RewriteRule, RuleNumbers, SeveralNumbers};
 use crate::term::{Name, Sort};
 
-/// The function symbols with an executable function equation marked owise beside one other
-/// number: the heads at whose applications [`equation_pair_readings`] may give readings.
-pub(crate) fn owise_beside_heads(axioms: &[ClassifiedAxiom]) -> BTreeSet<Name> {
-    axioms
-        .iter()
-        .filter_map(|axiom| match axiom {
-            ClassifiedAxiom::Function {
-                lhs: kore::Pattern::Application { symbol, .. },
-                attributes,
-                ..
-            } if attributes.executable
-                && attributes.numbers.several() == Some(SeveralNumbers::OwiseBeside) =>
-            {
-                Some(Name::from(symbol.name.as_str()))
-            }
+/// The function symbols at whose applications [`equation_pair_readings`] may give readings: those
+/// with an executable function equation marked owise beside one other number, and those with an
+/// executable function equation whose number priority-not-a-numeral's `as-integer` read beside
+/// another executable function equation of theirs.
+pub(crate) fn order_point_heads(axioms: &[ClassifiedAxiom]) -> BTreeSet<Name> {
+    let mut equations = BTreeMap::<&str, usize>::new();
+    let mut heads = BTreeSet::new();
+    let mut as_integer = BTreeSet::new();
+    for axiom in axioms {
+        let ClassifiedAxiom::Function {
+            lhs: kore::Pattern::Application { symbol, .. },
+            attributes,
+            ..
+        } = axiom
+        else {
+            continue;
+        };
+        if !attributes.executable {
+            continue;
+        }
+        *equations.entry(symbol.name.as_str()).or_default() += 1;
+        if attributes.numbers.several() == Some(SeveralNumbers::OwiseBeside) {
+            heads.insert(Name::from(symbol.name.as_str()));
+        }
+        if attributes.numbers.as_integer {
+            as_integer.insert(symbol.name.as_str());
+        }
+    }
+    heads.extend(
+        as_integer
+            .into_iter()
+            .filter(|head| equations[head] > 1)
+            .map(Name::from),
+    );
+    heads
+}
+
+/// Whether some axiom of `axioms` whose number priority-not-a-numeral's `as-integer` read has
+/// another axiom of its group, whose order against it that number decides (module
+/// documentation): another rewrite axiom of its sort, or another function equation of its
+/// function. Executable or not, so that the load's own verdicts over the order (a `next` axiom's
+/// competitors, `definition::check_next_axioms`) are covered; a rewrite axiom with sort
+/// parameters, whose instances may be of any sort, counts as of every sort. The load refuses an
+/// axiom so read where no step records the pick (`rule::AsIntegerUnasked`: a rewrite axiom with
+/// sort parameters, a ceil axiom), so neither reaches here so read; an axiom so read of any
+/// other kind still counts as resting on the pick.
+pub(crate) fn order_rests_on_as_integer(axioms: &[ClassifiedAxiom]) -> bool {
+    let rewrite_sort = |axiom: &ClassifiedAxiom| match axiom {
+        ClassifiedAxiom::Rewrite {
+            sort_parameters,
+            lhs,
+            ..
+        } => Some(match lhs {
+            kore::Pattern::And { sort, .. } if sort_parameters.is_empty() => Some(sort.clone()),
             _ => None,
-        })
-        .collect()
+        }),
+        _ => None,
+    };
+    let function = |axiom: &ClassifiedAxiom| match axiom {
+        ClassifiedAxiom::Function {
+            lhs: kore::Pattern::Application { symbol, .. },
+            ..
+        } => Some(symbol.name.clone()),
+        _ => None,
+    };
+    let competes = |one: &ClassifiedAxiom, other: &ClassifiedAxiom| {
+        match (rewrite_sort(one), rewrite_sort(other)) {
+            (Some(one), Some(other)) => {
+                return one.is_none() || other.is_none() || one == other;
+            }
+            (Some(_), None) | (None, Some(_)) => return false,
+            (None, None) => {}
+        }
+        match (function(one), function(other)) {
+            (Some(one), Some(other)) => one == other,
+            _ => false,
+        }
+    };
+    axioms.iter().enumerate().any(|(index, axiom)| {
+        axiom.attributes().numbers.as_integer
+            && (rewrite_sort(axiom).is_none() && function(axiom).is_none()
+                || axioms
+                    .iter()
+                    .enumerate()
+                    .any(|(other, against)| other != index && competes(axiom, against)))
+    })
 }
 
 /// The readings of equation-owise-beside-priority that the order of two function equations of
@@ -89,6 +170,10 @@ pub(crate) fn owise_beside_heads(axioms: &[ClassifiedAxiom]) -> BTreeSet<Name> {
 /// one axiom, which share its number. An equation whose premise the load discharged by trying it
 /// after every sibling group never applies together with a sibling (an equation not marked
 /// `owise`), so against one it reads nothing.
+///
+/// Beside those, priority-not-a-numeral's `as-integer` where either of the two, of two axioms,
+/// has a number that pick read: under `unstated` that number is any natural, so the order of the
+/// two rests on the pick whatever the other's number.
 pub(crate) fn equation_pair_readings(
     first: &RewriteRule,
     second: &RewriteRule,
@@ -105,6 +190,9 @@ pub(crate) fn equation_pair_readings(
         )
     };
     let mut readings = Vec::new();
+    if one.numbers.as_integer || other.numbers.as_integer {
+        readings.push(PRIORITY_AS_INTEGER);
+    }
     for (own, against) in [(first, second), (second, first)] {
         let numbers = &own.attributes.numbers;
         if numbers.several() != Some(SeveralNumbers::OwiseBeside)
@@ -178,7 +266,10 @@ pub(crate) fn open_rule_orders(
     }
     let mut open = BTreeMap::new();
     for (sort, rules) in by_sort {
-        if rules.iter().all(|(numbers, _)| numbers.several().is_none()) {
+        if rules
+            .iter()
+            .all(|(numbers, _)| numbers.several().is_none() && !numbers.as_integer)
+        {
             continue;
         }
         let rules = rules
@@ -234,7 +325,31 @@ fn axiom_readings(numbers: &RuleNumbers, form: SeveralNumbers) -> Vec<ParameterR
 /// presupposes the priority attributes state one number); where only two axioms of a form meet,
 /// rule-with-two-priorities' if either of them states two numbers, rule-owise-beside-priority's
 /// otherwise.
+///
+/// Where an axiom whose number priority-not-a-numeral's `as-integer` read is beside another
+/// axiom of the sort, the order rests on that pick too (module documentation): the readings list
+/// `as-integer`, and where no axiom of several numbers leaves the order open, the point strict
+/// mode answers is priority-not-a-numeral's, naming the first such axiom.
 fn verdict(rules: &[(&RuleNumbers, &str)]) -> Option<OpenRuleOrder> {
+    let as_integer = (rules.len() > 1)
+        .then(|| rules.iter().find(|(numbers, _)| numbers.as_integer))
+        .flatten();
+    let Some(&(_, rule)) = as_integer else {
+        return several_numbers_verdict(rules);
+    };
+    let mut order = several_numbers_verdict(rules).unwrap_or_else(|| OpenRuleOrder {
+        point: OpenPoint::PRIORITY_NOT_A_NUMERAL,
+        rule: rule.to_owned(),
+        readings: Vec::new(),
+    });
+    order.readings.push(PRIORITY_AS_INTEGER);
+    order.readings.sort();
+    order.readings.dedup();
+    Some(order)
+}
+
+/// [`verdict`] from the several numbers some axioms' marks state alone.
+fn several_numbers_verdict(rules: &[(&RuleNumbers, &str)]) -> Option<OpenRuleOrder> {
     let candidates = rules
         .iter()
         .map(|(numbers, _)| numbers.candidates())
@@ -320,6 +435,7 @@ mod tests {
         RuleNumbers {
             stated: stated.iter().copied().collect(),
             owise,
+            as_integer: false,
         }
     }
 
@@ -499,5 +615,44 @@ mod tests {
             );
         }
         assert_eq!(at(&[(numbers(&[200], true), "o")]), Verdict::Agreed);
+    }
+
+    const AS_INTEGER: (&str, &str) = ("priority-not-a-numeral", "as-integer");
+
+    fn signed(stated: &[u64], owise: bool) -> RuleNumbers {
+        RuleNumbers {
+            as_integer: true,
+            ..numbers(stated, owise)
+        }
+    }
+
+    /// A number `as-integer` read ("+5") orders its axiom against every other axiom of the sort
+    /// only under that pick, whatever the other's number: beside any other axiom the order is
+    /// open at priority-not-a-numeral, and alone at its sort it is not. Beside an axiom of
+    /// several numbers whose order is open too, that point is named first and both readings are
+    /// recorded.
+    #[test]
+    fn a_number_as_integer_read_is_open_beside_any_other_axiom() {
+        let r = signed(&[5], false);
+        for other in [
+            numbers(&[], false),
+            numbers(&[5], false),
+            numbers(&[1], false),
+            numbers(&[], true),
+        ] {
+            let sort = [(r.clone(), "r"), (other, "s")];
+            assert_eq!(at(&sort), open(OpenPoint::PRIORITY_NOT_A_NUMERAL, "r"));
+            assert_eq!(readings(&sort), [AS_INTEGER]);
+        }
+        let sort = [(numbers(&[], false), "s"), (r.clone(), "r")];
+        assert_eq!(at(&sort), open(OpenPoint::PRIORITY_NOT_A_NUMERAL, "r"));
+        assert_eq!(at(&[(r.clone(), "r")]), Verdict::Agreed);
+        let sort = [
+            (numbers(&[40, 60], false), "t"),
+            (r.clone(), "r"),
+            (numbers(&[50], false), "s"),
+        ];
+        assert_eq!(at(&sort), open(OpenPoint::RULE_WITH_TWO_PRIORITIES, "t"));
+        assert_eq!(readings(&sort), [AS_INTEGER, TWO]);
     }
 }

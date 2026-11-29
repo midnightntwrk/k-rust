@@ -1,0 +1,70 @@
+# 1 sample(1) (exit 0)
+<k>
+  { "a" : 1 , "a" : 2 , .JSONs } ~> .K
+</k>
+# 2 sample(2) (exit 0)
+<k>
+  "{\"a\":1,\"a\":2}" ~> .K
+</k>
+# 3 sample(3) (exit 0)
+<k>
+  "{\"a\":1,\"a\":2}" ~> .K
+</k>
+# 4 sample(4) (exit 255)
+# 5 sample(5) (exit 255)
+# 6 sample(6) (exit 255)
+# 7 sample(7) (exit 255)
+# 8 sample(8) (exit 255)
+# 9 sample(9) (exit 0)
+<k>
+  0.72900000000000000e3 ~> .K
+</k>
+# 10 sample(10) (exit 0)
+<k>
+  0.80666443043299347e294 ~> .K
+</k>
+# 11 sample(11) (exit 0)
+<k>
+  "A" ~> .K
+</k>
+# 12 sample(12) (exit 0)
+<k>
+  "\xf0\x90\x80\x80" ~> .K
+</k>
+# 13 sample(13) (exit 0)
+<k>
+  false ~> .K
+</k>
+# 14 sample(14) (exit 0)
+<k>
+  "0.72900000000000000e3" ~> .K
+</k>
+# 15 sample(15) (exit 0)
+<k>
+  0.72900000000000000e3 ~> .K
+</k>
+# 16 sample(16) (exit 0)
+<k>
+  0.14580000000000000e4 ~> .K
+</k>
+# 17 sample(17) (exit 0)
+<k>
+  0.15555555555555556e1 ~> .K
+</k>
+# 18 sample(18) (exit 0)
+<k>
+  1000 ~> .K
+</k>
+# 19 sample(19) (exit 0)
+<k>
+  0.00000000000000000e0 ~> .K
+</k>
+# 20 sample(20) (exit 255)
+# 21 sample(21) (exit 0)
+<k>
+  "\xed\xb0\x80" ~> .K
+</k>
+# 22 sample(22) (exit 0)
+<k>
+  3 ~> .K
+</k>

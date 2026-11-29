@@ -406,9 +406,10 @@ for name in "${selected[@]}"; do
     fi
 
     # A program the case's decided-readings table lists (N53): the readings the default-mode run
-    # took must be exactly the table's rows for it, and a strict run of it must halt naming one of
-    # those parameters, taking no reading (that checks the strict utility; it is no comparison).
-    # The answer is then compared with the reference's below as at every other program; where the
+    # took must be exactly the table's rows for it, and a strict run of it, granted only
+    # start-counter's reading, must halt naming one of the other parameters; where start-counter
+    # is a row, a strict run granted nothing must halt at the start, naming it (both check the
+    # strict utility; neither is a comparison). The answer is then compared with the reference's below as at every other program; where the
     # reference's answer is another reading's (reference-reading), the program's oracle-exception
     # holds the two answers and the registry row explains the difference.
     decided_readings=$(jq -r --arg program "$program" \
@@ -427,16 +428,29 @@ for name in "${selected[@]}"; do
         "${krust_gate_strict_reading_args[@]}"
       strict_named=
       while read -r parameter _; do
-        if grep -qF "open($parameter)" "$work/$name-$program_name.rust.strict.stderr"; then
+        if [[ $parameter != "$krust_gate_strict_granted_parameter" ]] &&
+          grep -qF "open($parameter)" "$work/$name-$program_name.rust.strict.stderr"; then
           strict_named=$parameter
         fi
       done <<<"$decided_readings"
       if ((krust_status != 1)) || [[ -z "$strict_named" ]]; then
         cat "$work/$name-$program_name.rust.strict.stderr" >&2
-        echo "error: krust krun --strict-readings exited $krust_status without naming open(<parameter>) of a decided-readings row of $name:$program_name" >&2
+        echo "error: krust krun --strict-readings granted $krust_gate_strict_granted_parameter exited $krust_status without naming open(<parameter>) of another decided-readings row of $name:$program_name" >&2
         exit 1
       fi
-      echo "[$name:$program_name] strict run halts at open($strict_named)"
+      echo "[$name:$program_name] strict run granted $krust_gate_strict_granted_parameter halts at open($strict_named)"
+      if grep -qx "$krust_gate_strict_granted_parameter .*" <<<"$decided_readings"; then
+        run_krust_program "$program" "$name-$program_name.rust.ungranted" \
+          "${krust_gate_ungranted_strict_reading_args[@]}"
+        if ((krust_status != 1)) ||
+          ! grep -qF "open($krust_gate_strict_granted_parameter)" \
+            "$work/$name-$program_name.rust.ungranted.stderr"; then
+          cat "$work/$name-$program_name.rust.ungranted.stderr" >&2
+          echo "error: krust krun --strict-readings granted nothing exited $krust_status without naming open($krust_gate_strict_granted_parameter) of $name:$program_name" >&2
+          exit 1
+        fi
+        echo "[$name:$program_name] strict run granted nothing halts at open($krust_gate_strict_granted_parameter)"
+      fi
     fi
 
     if ((rust_status != expected_exit_code)); then

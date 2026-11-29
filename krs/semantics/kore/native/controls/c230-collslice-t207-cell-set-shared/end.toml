@@ -37,7 +37,14 @@ an argument with no value has none (kk:t10-fn-innermost (2)): the start denotes 
 The end: done of the empty set (kk:t07-undefined-initial-term). Under dedup the start would be
 xs(xitem(x(1))), one final; under rest kore.k could run no end. Both are the decided default's
 alternatives, taken by the mutations t207-dedup-taken and t207-rest-taken, which this control kills.
+The strict end. Since dedup and rest move the end, the strict end is open on
+kk:t207-hook-result-sort, and the default end {} follows from the registry's decided reading (row
+hook-at-declared-sort, hook-carries, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t207-hook-result-sort"
+
+[default_end]
 finals = []
+defaults = { hook-at-declared-sort = "hook-carries" }

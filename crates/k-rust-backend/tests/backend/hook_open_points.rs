@@ -568,6 +568,11 @@ fn range_map_element_at_an_empty_range_has_no_value() {
     for (wrap, application) in [
         ("goR", range_element(3, 3, 1)),
         ("goR", range_element(5, 3, 1)),
+        // Beside a proper element that stands, the improper one still answers its own point.
+        (
+            "goR",
+            range_concat(&range_element(0, 2, 1), &range_element(3, 3, 1)),
+        ),
         (
             "doneI",
             format!("rangeSize{{}}({})", range_element(3, 3, 1)),
@@ -756,8 +761,8 @@ fn range_map_keys_list_and_values_at_one_pair_are_determined() {
 /// `values(M)` is not stated, and it is no registry point. A default-mode execution takes krust's
 /// order, ascending by lower bound whatever the writing, records no reading, and marks the class
 /// `rangemap-order`, which names no registry row and cites t566. A strict execution takes no
-/// order: the application is left unevaluated, with no reading and no mark, as outside an
-/// execution, and its final state, which still holds the range map, is refused at it.
+/// order: the application is left unevaluated, defined, with no reading and no mark, as outside
+/// an execution, and its final state holds it over the standing range map, with no refusal.
 #[test]
 fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
     use k_rust_backend::builtin::ChosenClass;
@@ -829,16 +834,102 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
             "{application}: strict"
         );
         // The withheld application's detail names t566 (`builtin`'s
-        // `the_range_map_order_cites_its_ruling`); the leaf, a final state still holding the
-        // range map argument, is refused there as the range map's own unsupported hook.
-        let halt = match &leaf.halt_reason {
-            HaltReason::Simplification(error) => error.to_string(),
-            other => format!("{other:?}").chars().take(200).collect(),
-        };
+        // `the_range_map_order_cites_its_ruling`); the leaf, a final state holding it over the
+        // range map argument, which stands as the map's writing, is no refusal (before, it was
+        // refused at the element).
         assert!(
-            halt.starts_with("unsupported hook 'RANGEMAP.elementRng'"),
-            "{application}: strict halt: {halt}"
+            matches!(leaf.halt_reason, HaltReason::Stuck),
+            "{application}: strict halt: {:?}",
+            leaf.halt_reason
         );
+        assert!(
+            !reports_an_unevaluated_hook(leaf),
+            "{application}: strict: {leaf:#?}"
+        );
+    }
+}
+
+/// kk:t471-float2string-spelling: `Float2String(F)` is one string of Float's syntax that reads
+/// back as `F`, and the text names none, no registry point. A default-mode execution takes
+/// krust's canonical text, records no reading, and marks the class `float-spelling`, which names
+/// no registry row and cites t471. A strict execution takes no spelling: the application is left
+/// unevaluated, with no reading and no mark. At a zero token the string rests on
+/// float-zero-literal-sign too: a default-mode execution records `written-sign` beside the mark,
+/// and a strict one stops at that point, before the spelling is asked.
+#[test]
+fn float_to_string_takes_krusts_spelling_only_in_a_default_mode_execution() {
+    use k_rust_backend::builtin::ChosenClass;
+    const FLOAT_SPELLING: &str = r#"
+  hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+  hooked-symbol float2String{}(SortFloat{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.float2string")]
+"#;
+    let float = |text: &str| format!(r#"\dv{{SortFloat{{}}}}("{text}")"#);
+    let string = |text: &str| format!(r#"\dv{{SortString{{}}}}("{text}")"#);
+    for (token, text, readings) in [
+        ("1.5", "1.5000000000000000e+00p53x11", vec![]),
+        ("1.5p20x8", "15e-1p20x8", vec![]),
+        (
+            "-0.0",
+            "-0e+00p53x11",
+            vec![("float-zero-literal-sign", "written-sign")],
+        ),
+    ] {
+        let application = format!("float2String{{}}({})", float(token));
+        let definition = definition(&format!(
+            "{FLOAT_SPELLING}{}",
+            go("go{}()", "doneS", &application)
+        ));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let default = execution(&definition, "go{}()", ReadingMode::Default);
+        assert_eq!(
+            leaves(&default),
+            [(
+                printed(&format!("doneS{{}}({})", string(text))),
+                readings,
+                None
+            )],
+            "{token}: default"
+        );
+        let [chosen] = default.implementation_chosen_values.as_slice() else {
+            panic!(
+                "{token}: default: {:?}",
+                default.implementation_chosen_values
+            );
+        };
+        assert_eq!(
+            (&*chosen.hook, chosen.class),
+            ("STRING.float2string", ChosenClass::FloatSpelling)
+        );
+        assert_eq!(chosen.class.name(), "float-spelling");
+        assert_eq!(chosen.class.ruling(), Some("kk:t471-float2string-spelling"));
+        assert_eq!(
+            k_rust_backend::registry_rows::chosen_row("STRING.float2string", chosen.class),
+            None
+        );
+        let strict = execution(&definition, "go{}()", ReadingMode::Strict);
+        assert!(
+            strict.implementation_chosen_values.is_empty(),
+            "{token}: strict"
+        );
+        let [(term, readings, point)] = strict_leaves(&strict)
+            .try_into()
+            .unwrap_or_else(|leaves: Vec<Leaf>| panic!("{token}: strict: {leaves:?}"));
+        assert!(readings.is_empty(), "{token}: strict");
+        if token == "-0.0" {
+            assert_eq!(
+                point,
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+                "{token}: strict"
+            );
+        } else {
+            assert_eq!(
+                term,
+                printed(&format!("doneS{{}}({application})")),
+                "{token}: strict"
+            );
+            assert_eq!(point, None, "{token}: strict");
+        }
     }
 }
 
@@ -1125,21 +1216,12 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
         assert!(message.contains("unsupported hook"), "{message}");
         assert!(message.contains(rows), "{application}: {message}");
     }
-    // A range map in a final state: the step is taken, and the successor, whose element is left
-    // as the defined application that denotes the range map, is refused there, naming no row.
-    let (depth, message) = halt_message("goR", &range_element(0, 2, 1));
-    let message = message.expect("the refusal of the final state");
-    assert_eq!(depth, 1, "{message}");
-    assert!(
-        message.contains("unsupported hook 'RANGEMAP.elementRng'") && !message.contains("row"),
-        "{message}"
-    );
-    // `.RangeMap`, still without an evaluator, names no row either.
-    let (_, message) = halt_message("goR", &range_remove(RANGE_UNIT, 0, 2));
-    let message = message.expect("the refusal at the unit");
-    assert!(
-        message.contains("unsupported hook 'RANGEMAP.unit'") && !message.contains("row"),
-        "{message}"
+    // A range map in a final state is no refusal: its writing, `.RangeMap` included, is the
+    // map's normal form (`range_map_writings_stand_in_a_final_state`).
+    assert_eq!(halt_message("goR", &range_element(0, 2, 1)), (1, None));
+    assert_eq!(
+        halt_message("goR", &range_remove(RANGE_UNIT, 0, 2)),
+        (1, None)
     );
     // In range, with an evaluator: the step is taken, no refusal, no row.
     assert_eq!(
@@ -1149,6 +1231,431 @@ fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
         ),
         (1, None)
     );
+}
+
+/// Whether `leaf` carries an `unsupported-hook-unevaluated` diagnostic.
+fn reports_an_unevaluated_hook(leaf: &k_rust_backend::rewrite::ExecutionLeaf) -> bool {
+    leaf.diagnostics.iter().any(|diagnostic| {
+        matches!(
+            diagnostic,
+            k_rust_backend::diagnostic::BackendDiagnostic::UnsupportedHookUnevaluated { .. }
+        )
+    })
+}
+
+/// A range map written with `.RangeMap`, `r|->` at proper Int ranges and constructor-like values,
+/// and the concatenation of disjoint ones is the map's normal form (k-rust-a8's ruling of
+/// 2026-11-29): an application of a function denotes the function's value at its arguments'
+/// values, so the writing denotes the map wherever its parts do, and nothing is left to compute.
+/// A run whose final state holds one ends there, the writing kept as it is (no order imposed:
+/// `[5, 7) r|-> 2` before `[0, 2) r|-> 1`), with no refusal and no unsupported-hook report, in
+/// both reading modes and taking no reading. Before, the final state was refused at the element
+/// or the unit.
+#[test]
+fn range_map_writings_stand_in_a_final_state() {
+    for map in [
+        RANGE_UNIT.to_owned(),
+        range_element(0, 2, 1),
+        range_concat(&range_element(5, 7, 2), &range_element(0, 2, 1)),
+        range_concat(RANGE_UNIT, &range_element(0, 2, 1)),
+    ] {
+        let definition = definition(&go("go{}()", "goR", &map));
+        let printed = format!(
+            "{:?}",
+            internal_term(&definition, &format!("goR{{}}({map})"))
+        );
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("{map} {mode:?}: {:#?}", result.leaves);
+            };
+            assert_eq!(
+                format!("{:?}", leaf.pattern.term),
+                printed,
+                "{map} {mode:?}"
+            );
+            assert!(
+                matches!(leaf.halt_reason, HaltReason::Stuck),
+                "{map} {mode:?}: {:?}",
+                leaf.halt_reason
+            );
+            assert!(leaf.readings().is_empty(), "{map} {mode:?}");
+            assert!(
+                !reports_an_unevaluated_hook(leaf),
+                "{map} {mode:?}: {leaf:#?}"
+            );
+        }
+    }
+}
+
+/// An observer reads a range map that stands in the configuration: `go() => goR(M)` with `M`
+/// written by `elementRng` and `concat`, then `goR(M) => wrap(observe(M))`. The run ends on the
+/// observer's value in both modes, with no unsupported-hook report on the way.
+#[test]
+fn an_observer_reads_a_range_map_standing_in_the_configuration() {
+    let map = range_concat(&range_element(5, 7, 2), &range_element(0, 2, 1));
+    for (wrap, observe, value) in [
+        ("doneI", "rangeSize{}(M:SortRangeMap{})".to_owned(), int(2)),
+        (
+            "doneK",
+            format!("rangeLookup{{}}(M:SortRangeMap{{}}, {})", item(6)),
+            item(2),
+        ),
+        (
+            "doneK",
+            format!(
+                "rangeLookupOrDefault{{}}(M:SortRangeMap{{}}, {}, {})",
+                item(3),
+                item(9)
+            ),
+            item(9),
+        ),
+    ] {
+        let axioms = format!(
+            r#"{}
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(goR{{}}(M:SortRangeMap{{}}), \top{{SortC{{}}}}()),
+                {wrap}{{}}({observe})
+            ) [label{{}}("observe")]"#,
+            go("go{}()", "goR", &map)
+        );
+        let definition = definition(&axioms);
+        let printed = format!(
+            "{:?}",
+            internal_term(&definition, &format!("{wrap}{{}}({value})"))
+        );
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            let [leaf] = result.leaves.as_slice() else {
+                panic!("{observe} {mode:?}: {:#?}", result.leaves);
+            };
+            assert_eq!(
+                format!("{:?}", leaf.pattern.term),
+                printed,
+                "{observe} {mode:?}"
+            );
+            assert_eq!(leaf.depth, 2, "{observe} {mode:?}");
+            assert!(leaf.readings().is_empty(), "{observe} {mode:?}");
+            assert!(
+                !reports_an_unevaluated_hook(leaf),
+                "{observe} {mode:?}: {leaf:#?}"
+            );
+        }
+    }
+}
+
+/// Two writings of one range map are never told apart by comparing them: `A B` and `B A`, and a
+/// split writing `[0, 1) r|-> 1 [1, 2) r|-> 1` and `[0, 2) r|-> 1`, denote one map each. A
+/// `KEQUAL.eq` over them never ends on `false`.
+#[test]
+fn equality_of_two_writings_of_one_range_map_is_never_false() {
+    let eq = r#"hooked-symbol eqR{}(SortRangeMap{}, SortRangeMap{}) : SortBool{}
+        [function{}(), total{}(), hook{}("KEQUAL.eq")]"#;
+    let (a, b) = (range_element(0, 2, 1), range_element(5, 7, 2));
+    for (left, right) in [
+        (range_concat(&a, &b), range_concat(&b, &a)),
+        (
+            range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1)),
+            range_element(0, 2, 1),
+        ),
+    ] {
+        let application = format!("eqR{{}}({left}, {right})");
+        let definition = definition(&format!("{eq}\n{}", go("go{}()", "doneZ", &application)));
+        let falsity = format!(
+            "{:?}",
+            internal_term(&definition, r#"doneZ{}(\dv{SortBool{}}("false"))"#)
+        );
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            for leaf in &result.leaves {
+                assert_ne!(
+                    format!("{:?}", leaf.pattern.term),
+                    falsity,
+                    "{application} {mode:?}"
+                );
+            }
+        }
+    }
+}
+
+/// What a rule over a range map's writing does at a state holding another writing
+/// ([`a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes`]).
+#[derive(Clone, Copy, Debug)]
+enum WritingMatch {
+    /// The two writings denote one map in every reading: the rule applies, taking no reading.
+    Applies,
+    /// They bind every key alike and split their ranges differently: one map under
+    /// rangemap-contiguous-split-writing's `merged`, two under `as-written`. A default-mode run
+    /// takes `merged` and the rule applies; a strict run stops at the point.
+    AppliesUnderMerged,
+    /// They bind some key differently, different maps in every reading: the rule does not apply
+    /// and the state is final.
+    Refuted,
+    /// The pattern's writing has variables: the match is left undecided, never refuted.
+    Undecided,
+}
+
+/// A rule whose left-hand side holds a range map's writing applies to every state holding a
+/// writing of the same map, whatever its order or split: the writing denotes the map, so
+/// `goR(P) => doneZ(true)` matches `goR(S)` exactly where `P` and `S` denote one map. A run from
+/// `go() => goR(S)` so never ends `Stuck` at `goR(S)` where the rule rewrites it.
+///
+/// Before, with the writings standing as their maps' normal forms, the matcher left `P` against
+/// `S` as a pair of function applications for a path condition: with no solver the step was
+/// indeterminate, and with Z3, which reads the writing's symbols uninterpreted, the step split
+/// into the rule's successor under `P = S` and a `Stuck` leaf `goR(S)` under `P =/= S`, a final
+/// state the rule rewrites (`P` `A B` and `S` `B A`). Now the two writings are compared by their maps
+/// (`builtin::same_range_map`): matched where they denote one map, refuted where they denote
+/// different maps, and left undecided otherwise, so the step is indeterminate there. Each case
+/// is run with no solver and, with the `z3` feature, with Z3.
+#[test]
+fn a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes() {
+    let (a, b) = (range_element(0, 2, 1), range_element(5, 7, 2));
+    let split = range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1));
+    let free = "Lbl'Unds'RangeMap'Unds'{}(\
+        Lbl'Unds'r'PipeDash-GT-Unds'{}(R:SortRange{}, V:SortKItem{}), M:SortRangeMap{})";
+    for (pattern, subject, expected) in [
+        (
+            range_concat(&a, &b),
+            range_concat(&b, &a),
+            WritingMatch::Applies,
+        ),
+        (
+            a.clone(),
+            range_concat(RANGE_UNIT, &a),
+            WritingMatch::Applies,
+        ),
+        (
+            RANGE_UNIT.to_owned(),
+            range_concat(RANGE_UNIT, RANGE_UNIT),
+            WritingMatch::Applies,
+        ),
+        (
+            range_element(0, 2, 1),
+            split.clone(),
+            WritingMatch::AppliesUnderMerged,
+        ),
+        (
+            split.clone(),
+            range_element(0, 2, 1),
+            WritingMatch::AppliesUnderMerged,
+        ),
+        (
+            range_element(0, 2, 1),
+            range_element(0, 2, 2),
+            WritingMatch::Refuted,
+        ),
+        (range_element(0, 3, 1), split.clone(), WritingMatch::Refuted),
+        (
+            free.to_owned(),
+            range_concat(&a, &b),
+            WritingMatch::Undecided,
+        ),
+    ] {
+        let axioms = format!(
+            r#"{}
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(goR{{}}({pattern}), \top{{SortC{{}}}}()),
+                doneZ{{}}(\dv{{SortBool{{}}}}("true"))
+            ) [label{{}}("match")]"#,
+            go("go{}()", "goR", &subject)
+        );
+        let definition = definition(&axioms);
+        let held = format!(
+            "{:?}",
+            internal_term(&definition, &format!("goR{{}}({subject})"))
+        );
+        let applied = format!(
+            "{:?}",
+            internal_term(&definition, r#"doneZ{}(\dv{SortBool{}}("true"))"#)
+        );
+        for mode in MODES {
+            for result in runs_with_and_without_z3(&definition, mode) {
+                let at = format!("{pattern} against {subject} {mode:?}");
+                let [leaf] = result.leaves.as_slice() else {
+                    panic!("{at}: {:#?}", result.leaves);
+                };
+                let readings: Vec<_> = leaf
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect();
+                let term = format!("{:?}", leaf.pattern.term);
+                match (expected, mode) {
+                    (WritingMatch::AppliesUnderMerged, ReadingMode::Strict) => {
+                        assert!(
+                            matches!(
+                                &leaf.halt_reason,
+                                HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                                    point,
+                                    ..
+                                }) if *point == OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING
+                            ),
+                            "{at}: {leaf:#?}"
+                        );
+                        assert_eq!(term, held, "{at}");
+                    }
+                    (WritingMatch::Applies | WritingMatch::AppliesUnderMerged, _) => {
+                        assert_eq!(term, applied, "{at}: {leaf:#?}");
+                        assert_eq!(leaf.depth, 2, "{at}");
+                        let taken = match expected {
+                            WritingMatch::AppliesUnderMerged => {
+                                vec![("rangemap-contiguous-split-writing", "merged")]
+                            }
+                            _ => vec![],
+                        };
+                        assert_eq!(readings, taken, "{at}");
+                    }
+                    (WritingMatch::Refuted, _) => {
+                        assert_eq!(term, held, "{at}");
+                        assert!(
+                            matches!(leaf.halt_reason, HaltReason::Stuck),
+                            "{at}: {leaf:#?}"
+                        );
+                        assert!(readings.is_empty(), "{at}");
+                    }
+                    (WritingMatch::Undecided, _) => {
+                        assert_eq!(term, held, "{at}");
+                        assert!(
+                            matches!(
+                                &leaf.halt_reason,
+                                HaltReason::Indeterminate(IndeterminateReason::Match {
+                                    rule_id,
+                                    ..
+                                }) if rule_id == "match"
+                            ),
+                            "{at}: {leaf:#?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The same holds where the pattern meets a writing other than directly: a variable written twice
+/// binds the map, so `goRR(M, M)` matches `goRR(A B, B A)`; a list item holding `A B` matches one
+/// holding `B A`. Each run applies the rule, in both modes and with or without Z3, taking no
+/// reading. And a pair of writings that split one binding differently, whose match rests on
+/// rangemap-contiguous-split-writing, beside a pair of different maps: the match is refuted in
+/// every reading, so the state is final in both modes, taking no reading and stopping at no
+/// point.
+#[test]
+fn a_range_map_writing_matches_by_its_map_wherever_the_pattern_meets_it() {
+    let (a, b) = (range_element(0, 2, 1), range_element(5, 7, 2));
+    let (ab, ba) = (range_concat(&a, &b), range_concat(&b, &a));
+    let split = range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1));
+    let decls = r#"
+        symbol goRR{}(SortRangeMap{}, SortRangeMap{}) : SortC{} [constructor{}()]
+        axiom{R} \exists{R}(Value:SortKItem{},
+            \equals{SortKItem{}, R}(Value:SortKItem{},
+                inj{SortRangeMap{}, SortKItem{}}(From:SortRangeMap{})))
+            [subsort{SortRangeMap{}, SortKItem{}}()]
+    "#;
+    let item_list =
+        |map: &str| format!("LblListItem{{}}(inj{{SortRangeMap{{}}, SortKItem{{}}}}({map}))");
+    for (pattern, subject, applies) in [
+        (
+            "goRR{}(M:SortRangeMap{}, M:SortRangeMap{})".to_owned(),
+            format!("goRR{{}}({ab}, {ba})"),
+            true,
+        ),
+        (
+            format!("goL{{}}({})", item_list(&ab)),
+            format!("goL{{}}({})", item_list(&ba)),
+            true,
+        ),
+        (
+            format!("goRR{{}}({}, {a})", range_element(0, 2, 1)),
+            format!("goRR{{}}({split}, {b})"),
+            false,
+        ),
+    ] {
+        let axioms = format!(
+            r#"{decls}
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(go{{}}(), \top{{SortC{{}}}}()),
+                {subject}
+            ) [label{{}}("go")]
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}({pattern}, \top{{SortC{{}}}}()),
+                doneZ{{}}(\dv{{SortBool{{}}}}("true"))
+            ) [label{{}}("match")]"#
+        );
+        let definition = definition(&axioms);
+        let (end, depth) = if applies {
+            (r#"doneZ{}(\dv{SortBool{}}("true"))"#, 2)
+        } else {
+            (subject.as_str(), 1)
+        };
+        let end = format!("{:?}", internal_term(&definition, end));
+        for mode in MODES {
+            for result in runs_with_and_without_z3(&definition, mode) {
+                let at = format!("{pattern} against {subject} {mode:?}");
+                let [leaf] = result.leaves.as_slice() else {
+                    panic!("{at}: {:#?}", result.leaves);
+                };
+                assert_eq!(format!("{:?}", leaf.pattern.term), end, "{at}");
+                assert_eq!(leaf.depth, depth, "{at}");
+                assert!(
+                    matches!(leaf.halt_reason, HaltReason::Stuck),
+                    "{at}: {leaf:#?}"
+                );
+                assert!(leaf.pattern.constraints.is_empty(), "{at}: {leaf:#?}");
+                assert!(leaf.readings().is_empty(), "{at}: {leaf:#?}");
+            }
+        }
+    }
+}
+
+/// The runs from `go()` of `definition` in `mode` with no solver and, with the `z3` feature, with
+/// Z3.
+fn runs_with_and_without_z3(
+    definition: &BackendDefinition,
+    mode: ReadingMode,
+) -> Vec<k_rust_backend::rewrite::ExecutionResult> {
+    #[allow(unused_mut)]
+    let mut results = vec![run(definition, "go{}()", mode)];
+    #[cfg(feature = "z3")]
+    results.push(k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, "go{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::Z3Solver::new(definition).expect("the solver starts"),
+    ));
+    results
+}
+
+/// A standing range map is read as a value (`simplify::read_as_value`), so an observer that meets
+/// one and gives no value is still uncomputed and refused, as on constructor-like arguments: here
+/// a key that is no Int (a range injected into `KItem`), which the evaluators do not read. The
+/// partial `lookup` is refused at the step; the total `lookupOrDefault`, left unevaluated, is
+/// refused where the final state holds it.
+#[test]
+fn an_observer_that_gives_no_value_at_a_standing_range_map_is_still_refused() {
+    let map = range_concat(&range_element(5, 7, 2), &range_element(0, 2, 1));
+    let key = format!("inj{{SortRange{{}}, SortKItem{{}}}}({})", range(0, 1));
+    for (application, hook) in [
+        (format!("rangeLookup{{}}({map}, {key})"), "RANGEMAP.lookup"),
+        (
+            format!("rangeLookupOrDefault{{}}({map}, {key}, {})", item(9)),
+            "RANGEMAP.lookupOrDefault",
+        ),
+    ] {
+        let (depth, message) = halt_message("doneK", &application);
+        let message =
+            message.unwrap_or_else(|| panic!("{application}: expected the refusal ({depth})"));
+        assert!(
+            message.contains(&format!("unsupported hook '{hook}'")),
+            "{application} ({depth}): {message}"
+        );
+    }
 }
 
 /// On a symbolic operand each of these hooks is a partial function with no equation: the step
@@ -2227,8 +2734,8 @@ fn strict_leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf>
 /// kk:t733-string-count-overlap: `countAllOccurrences(S, N)` where occurrences of `N` overlap
 /// (`"aa"` in `"aaa"` at 0 and 1, in `"aaaa"` at 0, 1 and 2) has the prose's count of every
 /// index beside the equations' count from the left, string-count-overlapping-occurrences,
-/// decided `rest`: a default-mode run takes krust's pick `left-to-right` and records it, a
-/// strict run stops there (the symbol is total: when it simplifies the step's result). Where
+/// decided `left-to-right`: a default-mode run takes the default and records it, a strict run
+/// stops there (the symbol is total: when it simplifies the step's result). Where
 /// the counts agree (`"ab"` in `"abab"`) no reading is taken.
 #[test]
 fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
@@ -3406,7 +3913,7 @@ fn float_bounds_off_the_point_name_no_row() {
         })
     };
     for symbol in ["minValueFloat", "maxValueFloat"] {
-        for [precision, exponent_bits] in [[24, 8], [53, 11]] {
+        for [precision, exponent_bits] in [[24, 8], [53, 11], [11, 5]] {
             for outcome in refusal(symbol, precision, exponent_bits) {
                 assert_eq!(outcome, (1, None), "{symbol}({precision}, {exponent_bits})");
             }
@@ -3416,7 +3923,8 @@ fn float_bounds_off_the_point_name_no_row() {
     for outcome in refusal("maxValueFloat", 1, 1) {
         assert_eq!(outcome, (1, None), "maxValueFloat(1, 1)");
     }
-    for (symbol, precision, exponent_bits, format) in [("minValueFloat", 113, 15, "p113x15")] {
+    // A format with a field of 1 other than p1x1 is refused, naming no row.
+    for (symbol, precision, exponent_bits, format) in [("minValueFloat", 24, 1, "p24x1")] {
         for (depth, detail) in refusal(symbol, precision, exponent_bits) {
             let detail = detail.expect("refused");
             assert_eq!(depth, 0, "{detail}");
@@ -3446,37 +3954,28 @@ fn float(text: &str) -> String {
 /// records the pick by its own name, never as `rest`, and every leaf of either mode (default,
 /// strict) that records `rest` at one of these rows still holds the hooked application, in its
 /// term or in its constraints (the definedness split of a partial one). The rows decided `rest`
-/// where krust picks its own value are string-count-overlapping-occurrences (`left-to-right`),
-/// float-to-int-non-finite (`unspecified`), float-nan-sign-after-negation (`sign-kept`) and
-/// rangemap-choice-which-key (`least-first`).
+/// where krust picks its own value are float-to-int-non-finite (`unspecified`),
+/// float-nan-sign-after-negation (`sign-kept`) and rangemap-choice-which-key (`least-first`).
 ///
 /// Moved: the sites were also those of find-negative-index, rfind-below-zero,
 /// search-at-length, count-empty-needle, replace-empty-needle, chrchar-surrogate-number and
 /// replaceat-empty-off-range, rows decided `rest` with krust's pick; none gives `rest` now, so
 /// none is a site of this test (cause: KCore's rel51, which drops find-negative-index and makes
 /// krust's value each other row's default, and KCore's rel44a, which decides
-/// replaceat-empty-off-range `description`).
+/// replaceat-empty-off-range `description`). Moved: string-count-overlapping-occurrences left
+/// the sites, its pick `left-to-right` now the row's default (cause: KCore's rel64).
 #[test]
 fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluated() {
     const LOCAL: &str = r#"
-  hooked-symbol countAllOccurrences{}(SortString{}, SortString{}) : SortInt{}
-    [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
   hooked-symbol totalFloat2Int{}(SortFloat{}) : SortInt{}
     [function{}(), total{}(), hook{}("FLOAT.float2int")]
 "#;
-    const ROWS: [&str; 4] = [
-        "string-count-overlapping-occurrences",
+    const ROWS: [&str; 3] = [
         "float-to-int-non-finite",
         "float-nan-sign-after-negation",
         "rangemap-choice-which-key",
     ];
     let sites = [
-        (
-            "doneI",
-            "countAllOccurrences",
-            format!("countAllOccurrences{{}}({}, {})", text("aaa"), text("aa")),
-            LOCAL,
-        ),
         (
             "doneI",
             "totalFloat2Int",

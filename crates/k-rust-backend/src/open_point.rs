@@ -142,6 +142,13 @@ open_points! {
     /// `L[i]`'s domain).
     pub const LIST_OFF_RANGE: Self = Self::at("list-off-range");
 
+    /// kk:t456-list-mint-variants-off-range: `L[m]` and `L[m <- v]` at an `MInt` index whose
+    /// unsigned value is off the list, `L[m <- v]` at an index whose top bit is 1, and `size(L)`
+    /// at `MInt{W}` beyond `2^W - 1` (`builtin::list`). Its policy `unsigned-index-else-none`
+    /// takes `unsigned-index` at an update whose top-bit-1 index lies in the list, and `no-value`
+    /// at every other instance.
+    pub const LIST_MINT_VARIANTS_OFF_RANGE: Self = Self::at("list-mint-variants-off-range");
+
     /// kk:t441-mint-division-by-zero: `/sMInt`, `%sMInt`, `/uMInt` and `%uMInt` at a zero
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
@@ -202,7 +209,7 @@ open_points! {
 
     /// kk:t733-string-count-overlap: `countAllOccurrences(S, N)` where the occurrences of `N` at
     /// every index of `S` outnumber those found left to right, each search resuming after the
-    /// previous match (`builtin::string`), decided `rest`.
+    /// previous match (`builtin::string`), decided `left-to-right`.
     pub const STRING_COUNT_OVERLAPPING_OCCURRENCES: Self =
         Self::at("string-count-overlapping-occurrences");
 
@@ -242,6 +249,21 @@ open_points! {
     /// rests on the row (`builtin::float`, `term::float_class`). A default-mode run takes
     /// krust's own pick there, [`OVERFLOW_TO_INFINITY`], at each such step and records it.
     pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self::at("float-literal-above-range");
+
+    /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
+    /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
+    /// `E` with no precision written depend (`Float2String(F, format)`, `STRING.floatFormat`).
+    pub const FLOATFORMAT_INPUT_PRECISION: Self = Self::at("floatformat-input-precision");
+
+    /// kk:t472-floatformat-mpfr-precision (5)(d), point `exponent-digits`: how many digits write
+    /// the exponent of a conversion `e` or `E`, or `g` or `G` in `e` style, at an exponent of one
+    /// digit (`two-digit`, printf's sentence, against `minimal`, MPFR's instance).
+    pub const FLOATFORMAT_EXPONENT_DIGITS: Self = Self::at("floatformat-exponent-digits");
+
+    /// kk:t472-floatformat-mpfr-precision (5)(e), point `zero-sign`: whether a conversion of a
+    /// negative zero with no `+` flag begins with a minus sign (`negative-sign`, C23's sentence,
+    /// against `negative-value`, C11's read alone).
+    pub const FLOATFORMAT_NEGATIVE_ZERO_SIGN: Self = Self::at("floatformat-negative-zero-sign");
 
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self::at("bytes-to-int-empty");
@@ -345,6 +367,16 @@ open_points! {
     /// run-time use of the discharge, or a step by a rule whose definedness the load discharged
     /// through it ([`rests_on_load_reading`]). `is-value` is the registry's decided default.
     pub const ANYWHERE_PRODUCTION_VALUE: Self = Self::at("anywhere-production-value");
+
+    /// kk:t409-priority-not-numeral: the number of an axiom whose `priority` attribute states no
+    /// decimal numeral of digits only. The policy `nonnegative-numeral-else-unstated` picks
+    /// `as-integer` at a sign and digits naming a non-negative integer, which the load reads
+    /// ([`priority_numeral_digits`], [`PRIORITY_AS_INTEGER`]); under `unstated` the number is
+    /// any natural, so the order of such an axiom against every other axiom of its group (a
+    /// rewrite axiom of its sort, an equation of its function) rests on the pick. A step that
+    /// uses such an order asks it (`rule_order`): a default-mode run records it, a strict run
+    /// stops there (the `open(priority-not-a-numeral)` halt).
+    pub const PRIORITY_NOT_A_NUMERAL: Self = Self::at("priority-not-a-numeral");
 
     /// kk:t143-float-special-operands, point abs-zero: `absFloat` of `0.0` or `-0.0`, of either
     /// format krust computes (`builtin::float`).
@@ -683,20 +715,87 @@ const fn names_reading(row: &Parameter, reading: &str) -> bool {
 }
 
 /// The policies this build's steps know how to apply: [`chosen_reading`]'s and
-/// [`per_case_reading`]'s, and `least-candidate`, whose pick `rule_order` takes per instance from
-/// the priorities it compares. A point constant (each is defined through [`OpenPoint::at`]) whose
-/// row's policy is none of these fails the build, `cargo check` included.
+/// [`per_case_reading`]'s, `least-candidate`, whose pick `rule_order` takes per instance from
+/// the priorities it compares, and `nonnegative-numeral-else-unstated`, whose pick the load
+/// takes per priority attribute ([`priority_numeral_digits`]). A point constant (each is defined
+/// through [`OpenPoint::at`]) whose row's policy is none of these fails the build, `cargo check`
+/// included.
 pub(crate) const KNOWN_POLICIES: &[&str] = &[
     PER_CASE,
     STATED_VALUE_ELSE_NONE,
+    UNSIGNED_INDEX_ELSE_NONE,
     MEET_CLOSED_FAMILY,
     DESCRIPTION_WITHIN_LENGTH_ELSE_REST,
     LEAST_CANDIDATE,
+    NONNEGATIVE_NUMERAL_ELSE_UNSTATED,
 ];
 
 /// The policy `least-candidate` (kk:t424-rewrite-owise-beside-another-priority,
 /// kk:t425-eq-owise-beside-another-priority): per instance, the pick whose number is the least.
 const LEAST_CANDIDATE: &str = "least-candidate";
+
+/// The policy `nonnegative-numeral-else-unstated` (kk:t409-priority-not-numeral, the registry
+/// row priority-not-a-numeral): at a `priority` attribute whose one string argument is a sign
+/// followed by one or more of the digits 0 to 9 naming a non-negative integer (`"+5"`, `"+05"`,
+/// `"+0"`, `"-0"`), [`AS_INTEGER`], the axiom's number being that integer; at every other form
+/// the row covers (`"-1"`, `""`, `"x1"`, a lone sign), `unstated`.
+const NONNEGATIVE_NUMERAL_ELSE_UNSTATED: &str = "nonnegative-numeral-else-unstated";
+
+/// kk:t409-priority-not-numeral's reading `as-integer`: a priority attribute whose argument is an
+/// optional sign followed by digits states the integer they name.
+pub(crate) const AS_INTEGER: &str = "as-integer";
+
+/// `as-integer` of `priority-not-a-numeral` ([`AS_INTEGER`]), the pick of the row's policy that
+/// the load takes at a priority written as a sign and digits naming a non-negative integer
+/// (`rule::RuleNumbers::as_integer`). A definition whose load reads a priority so, beside
+/// another axiom whose order against it the number decides, records it at load
+/// (`definition::load_readings`), and each step whose order rests on such a number asks it
+/// (`rule_order`).
+pub(crate) const PRIORITY_AS_INTEGER: ParameterReading =
+    ParameterReading::at(OpenPoint::PRIORITY_NOT_A_NUMERAL, AS_INTEGER);
+
+/// The digits of the number a `priority` attribute's one string argument `text` states, read in
+/// decimal: `text` itself where it is one or more of the digits 0 to 9 and nothing else (no
+/// point of the registry; kk:t420-priority-numerals), and, where it is a `+` or `-` followed by
+/// one or more such digits, the digits after the sign where the registry row
+/// priority-not-a-numeral's choice takes [`AS_INTEGER`] there. Its policy
+/// `nonnegative-numeral-else-unstated` takes it exactly where the integer is non-negative: a
+/// priority is a place in an order that starts at 0 (user_manual.md 1726-1730), and `"+5"` names
+/// the place `"5"` names, `"-0"` the place `"0"` names. `None` at every other text, where the
+/// policy takes `unstated` (`"-1"` names an integer before the order's start; `""`, `"x1"`, a
+/// lone sign, `"+-5"` name none), and at every signed text under a choice that is not this
+/// policy with that pick.
+///
+/// The load reads an axiom's number through it (`rule::priority_number`) and refuses the axiom
+/// at `None`, naming the row (ticket krust-priority-unstated-follows: krust does not compute what
+/// `unstated` leaves fixed); the frontend's check of a sentence's priority reads it too. The
+/// pick is taken exactly where the digits given back are not `text` itself (a signed text), and
+/// the load marks such an axiom (`rule::RuleNumbers::as_integer`): it records the reading where
+/// an order rests on it (`definition::load_readings`), and each step whose order rests on it asks
+/// it ([`PRIORITY_AS_INTEGER`], `rule_order`), so a strict run stops there.
+pub fn priority_numeral_digits(text: &str) -> Option<&str> {
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    if digits(text) {
+        return Some(text);
+    }
+    let (negative, unsigned) = match text.as_bytes().first() {
+        Some(b'+') => (false, &text[1..]),
+        Some(b'-') => (true, &text[1..]),
+        _ => return None,
+    };
+    if !digits(unsigned) {
+        return None;
+    }
+    let nonnegative = !negative || unsigned.bytes().all(|byte| byte == b'0');
+    let row = Parameter::named(crate::registry_rows::PRIORITY_NOT_A_NUMERAL)?;
+    let takes = match &row.choice {
+        Choice::Policy { name, picks } if *name == NONNEGATIVE_NUMERAL_ELSE_UNSTATED => {
+            nonnegative && picks.contains(&AS_INTEGER)
+        }
+        Choice::Default(_) | Choice::Policy { .. } | Choice::Undecided => false,
+    };
+    takes.then_some(unsigned)
+}
 
 /// One of KCore's open-point parameters, as `kcore/open-points.toml` states it.
 #[derive(Debug, Eq, PartialEq)]
@@ -769,10 +868,84 @@ impl Choice {
     }
 }
 
+/// The slots of [`PARAMETERS_BY_NAME`]: a power of two at least twice the rows, so that a probe
+/// meets an empty slot after few steps.
+const NAME_SLOTS: usize = (2 * PARAMETERS.len()).next_power_of_two();
+
+/// An empty slot of [`PARAMETERS_BY_NAME`].
+const NO_ROW: usize = usize::MAX;
+
+/// The rows of [`PARAMETERS`] by name, an open-addressing table with linear probing from
+/// [`name_hash`], built at compile time, so that it takes no allocation or initialization at run
+/// time. A name holds the slot of its first row in row order; a later row of the same name is
+/// left out, as a scan in row order never reaches it.
+static PARAMETERS_BY_NAME: [usize; NAME_SLOTS] = parameters_by_name();
+
+/// FNV-1a of `name`'s bytes, a function of the text alone that compile-time code can compute.
+const fn name_hash(name: &str) -> usize {
+    let bytes = name.as_bytes();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut index = 0;
+    while index < bytes.len() {
+        hash ^= bytes[index] as u64;
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+        index += 1;
+    }
+    hash as usize
+}
+
+/// Whether two names are one text, at compile time.
+const fn same_name(left: &str, right: &str) -> bool {
+    let (left, right) = (left.as_bytes(), right.as_bytes());
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+const fn parameters_by_name() -> [usize; NAME_SLOTS] {
+    let mut slots = [NO_ROW; NAME_SLOTS];
+    let mut row = 0;
+    while row < PARAMETERS.len() {
+        let name = PARAMETERS[row].name;
+        let mut slot = name_hash(name) & (NAME_SLOTS - 1);
+        loop {
+            if slots[slot] == NO_ROW {
+                slots[slot] = row;
+                break;
+            }
+            if same_name(PARAMETERS[slots[slot]].name, name) {
+                break;
+            }
+            slot = (slot + 1) & (NAME_SLOTS - 1);
+        }
+        row += 1;
+    }
+    slots
+}
+
 impl Parameter {
-    /// The parameter of the registry named `name`.
+    /// The parameter of the registry named `name`: the first row of [`PARAMETERS`] of that name,
+    /// the row a scan in row order finds, looked up in [`PARAMETERS_BY_NAME`].
     pub fn named(name: &str) -> Option<&'static Self> {
-        PARAMETERS.iter().find(|parameter| parameter.name == name)
+        let mut slot = name_hash(name) & (NAME_SLOTS - 1);
+        loop {
+            let row = PARAMETERS_BY_NAME[slot];
+            if row == NO_ROW {
+                return None;
+            }
+            if PARAMETERS[row].name == name {
+                return Some(&PARAMETERS[row]);
+            }
+            slot = (slot + 1) & (NAME_SLOTS - 1);
+        }
     }
 
     /// The full id of `reading`, a reading of this parameter, the spelling
@@ -893,7 +1066,8 @@ pub(crate) const CAN_EVALUATE_TO_TRUE: &str = "can-evaluate-to-true";
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
-/// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range,
+/// kk:t356-list-off-range, kk:t456-list-mint-variants-off-range, kk:t441-mint-division-by-zero,
+/// kk:t174-chr-off-range,
 /// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
 /// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
@@ -1010,6 +1184,10 @@ pub(crate) const LATIN1: &str = "latin1";
 /// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
 /// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
 pub(crate) const UNSIGNED: &str = "unsigned";
+/// kk:t456-list-mint-variants-off-range's reading `unsigned-index`: `L[m <- v]` reads its `MInt`
+/// index unsigned, as `L[m]` does, so at an index whose top bit is 1 and whose unsigned value lies
+/// in the list the update sets that offset; its other points are as `rest` leaves them.
+pub(crate) const UNSIGNED_INDEX: &str = "unsigned-index";
 /// kk:t538-bytes-mint-signedness's reading `signed`: each such argument stands for its signed
 /// value (`MInt2Signed`).
 pub(crate) const SIGNED: &str = "signed";
@@ -1121,6 +1299,11 @@ const PER_CASE: &str = "per-case";
 /// the reading that states a value where one of its picks states one at the instance, and
 /// `no-value` elsewhere.
 const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
+/// The policy `unsigned-index-else-none` (kk:t456-list-mint-variants-off-range): `unsigned-index`
+/// where it states a value at the instance, an update `L[m <- v]` whose index has its top bit set
+/// and whose unsigned value lies in the list, and `no-value` elsewhere (an index off the list, a
+/// size beyond the width's bound), where `unsigned-index` is as `rest` leaves them.
+const UNSIGNED_INDEX_ELSE_NONE: &str = "unsigned-index-else-none";
 /// kk:t407-overload-uncovered's reading `overload-equal`: the overload equations hold at covered
 /// arguments, and each production of a family is distinct, from the other productions, the
 /// constructors of its sort outside every family and the injections into it, at the arguments no
@@ -1142,14 +1325,14 @@ const MEET_CLOSED_FAMILY: &str = "meet-closed-family";
 const DESCRIPTION_WITHIN_LENGTH_ELSE_REST: &str = "description-within-length-else-rest";
 
 /// The reading a step at `point` reads where `stated` is the fact of the instance its
-/// parameter's policy reads (read only by a policy that asks): for `stated-value-else-none` and
-/// `description-within-length-else-rest`, whether a reading among its picks states a value at
-/// the instance; for `meet-closed-family`, whether the instance's overload family is closed under
-/// meets.
+/// parameter's policy reads (read only by a policy that asks): for `stated-value-else-none`,
+/// `unsigned-index-else-none` and `description-within-length-else-rest`, whether a reading among
+/// its picks states a value at the instance; for `meet-closed-family`, whether the instance's
+/// overload family is closed under meets.
 ///
 /// The reading the parameter's choice takes, in every mode: its default;
-/// `stated-value-else-none`'s pick (the pick other than `no-value` where `stated`, `no-value`
-/// elsewhere); `description-within-length-else-rest`'s (`description` where `stated`, `rest`
+/// `stated-value-else-none`'s and `unsigned-index-else-none`'s pick (the pick other than
+/// `no-value` where `stated`, `no-value` elsewhere); `description-within-length-else-rest`'s (`description` where `stated`, `rest`
 /// elsewhere); `None` for an undecided parameter or a policy this build does not know, which no
 /// step reads.
 ///
@@ -1165,10 +1348,15 @@ pub(crate) fn chosen_reading(point: OpenPoint, stated: bool) -> Option<&'static 
     }
     match &point.parameter().choice {
         Choice::Default(reading) => Some(reading),
-        Choice::Policy { name, picks } if *name == STATED_VALUE_ELSE_NONE => picks
-            .iter()
-            .copied()
-            .find(|pick| (*pick == NO_VALUE) != stated),
+        // Both take the pick other than `no-value` where it states a value at the instance.
+        Choice::Policy { name, picks }
+            if *name == STATED_VALUE_ELSE_NONE || *name == UNSIGNED_INDEX_ELSE_NONE =>
+        {
+            picks
+                .iter()
+                .copied()
+                .find(|pick| (*pick == NO_VALUE) != stated)
+        }
         Choice::Policy { name, picks } if *name == DESCRIPTION_WITHIN_LENGTH_ELSE_REST => {
             picks.iter().copied().find(|pick| (*pick == REST) != stated)
         }
@@ -1822,7 +2010,8 @@ impl<T> RequestAnswer<T> {
 /// holding such literals are taken with the residue too. In strict mode a request holding one
 /// stops without running `action`, taking no reading of its literals, and so does one whose
 /// work stopped at a step depending on a parameter. The readings `definition`'s load rests on
-/// are the request's too ([`take_load_readings`]).
+/// are the request's too ([`take_load_readings`]); a strict request stops before `action` at one
+/// the load's verdicts rest on unasked ([`unread_load_verdict_reading`]).
 pub fn read_request<T>(
     mode: ReadingMode,
     definition: &crate::definition::BackendDefinition,
@@ -1831,6 +2020,9 @@ pub fn read_request<T>(
 ) -> RequestAnswer<T> {
     let scope = ReadingScope::enter(mode);
     take_load_readings(definition.load_readings());
+    if let Some(point) = unread_load_verdict_reading(definition.load_readings()) {
+        return RequestAnswer::Open(point);
+    }
     if !crate::literal::note_request_literals(request_literals) {
         return RequestAnswer::Open(OpenPoint::MINT_LITERAL_OUT_OF_RANGE);
     }
@@ -2152,6 +2344,45 @@ pub(crate) fn unread_start_reading(readings: &[ParameterReading]) -> Option<Open
         let point = OpenPoint::at(reading.parameter);
         (!takes_readings(point, &[*reading])).then_some(point)
     })
+}
+
+/// Whether the verdicts of a definition's load that record `reading`
+/// ([`crate::definition::BackendDefinition::load_readings`]) are asked of no step of a run, so
+/// that a run's first work already rests on them: `as-integer` of priority-not-a-numeral
+/// ([`PRIORITY_AS_INTEGER`]), on which the load's own order-dependent verdicts (a `next`
+/// axiom's competitors, an `owise` premise's discharge) rest coarsely; no step of a run asks
+/// the reading for them (`rule_order` asks it only of the steps whose own order rests on it).
+fn load_verdicts_rest_on(reading: ParameterReading) -> bool {
+    reading == PRIORITY_AS_INTEGER
+}
+
+/// Answer, in a strict run's scope, the readings among `readings`, a definition's load readings
+/// ([`crate::definition::BackendDefinition::load_readings`]), that the load's verdicts rest on
+/// unasked by any step ([`load_verdicts_rest_on`]): the run's first work stands on those
+/// verdicts, so a strict run takes no such reading and stops before its first step, as at a
+/// reading its start rests on ([`unread_start_reading`]), unless its named readings grant it,
+/// which it takes and steps on. The point of the first not taken is given back. A default-mode
+/// run took them before its first step ([`take_load_readings`]), so nothing is asked there; nor
+/// in a withholding scope or none, where no run starts.
+///
+/// It is coarse, as the load's record is (ticket krust-priority-as-integer-load-precision): a
+/// strict run stops though none of the load's verdicts its work meets rested on the reading.
+pub(crate) fn unread_load_verdict_reading(readings: &[ParameterReading]) -> Option<OpenPoint> {
+    let strict = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .is_some_and(|record| record.answers_open && record.mode == ReadingMode::Strict)
+    });
+    if !strict {
+        return None;
+    }
+    readings
+        .iter()
+        .filter(|reading| load_verdicts_rest_on(**reading))
+        .find_map(|reading| {
+            let point = OpenPoint::at(reading.parameter);
+            (!takes_readings(point, &[*reading])).then_some(point)
+        })
 }
 
 thread_local! {
@@ -3096,11 +3327,28 @@ mod tests {
         }
     }
 
+    /// `Parameter::named` finds, for every row's name and for names no row has, what a scan of
+    /// [`PARAMETERS`] in row order finds.
+    #[test]
+    fn named_finds_the_row_a_scan_finds() {
+        let scan = |name: &str| PARAMETERS.iter().find(|parameter| parameter.name == name);
+        for parameter in PARAMETERS {
+            let found = Parameter::named(parameter.name).expect("a row's name names a row");
+            assert_eq!(Some(found), scan(parameter.name), "{}", parameter.name);
+        }
+        for absent in ["", "no-such-parameter", "hookless-token-literal-"] {
+            assert!(Parameter::named(absent).is_none(), "{absent}");
+            assert!(scan(absent).is_none(), "{absent}");
+        }
+    }
+
     /// The rows whose policy this build does not know ([`KNOWN_POLICIES`]): today none of them
     /// is a row an [`OpenPoint`] constant names, so no step reads them. A registry release that
     /// gives a row a policy krust has no rule for is reported here, and the list moves only by a
     /// deliberate edit. Moved: memset-empty-off-range left the list, its choice now the default
-    /// `description` (cause: KCore's rel51; `memsetBytes` has no evaluator, so no site reads it).
+    /// `description` (cause: KCore's rel51; `memsetBytes` has no evaluator, so no site reads it);
+    /// list-mint-variants-off-range left it too, this build knowing its policy
+    /// `unsigned-index-else-none` (`builtin::list`'s `MInt` index variants).
     #[test]
     fn rows_with_a_policy_this_build_does_not_know_are_reported() {
         let unknown: Vec<(&str, &str)> = PARAMETERS
@@ -3112,13 +3360,43 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(
-            unknown,
-            [
-                ("list-mint-variants-off-range", "unsigned-index-else-none"),
-                ("float-literal-forms", "either-form-value"),
-            ]
-        );
+        assert_eq!(unknown, [("float-literal-forms", "either-form-value")]);
+    }
+
+    /// priority-not-a-numeral is decided by the policy `nonnegative-numeral-else-unstated`,
+    /// picking `as-integer` and `unstated` (KCore's rel64), which this build knows
+    /// ([`KNOWN_POLICIES`]), and the load's reading of a priority's string takes its picks
+    /// ([`priority_numeral_digits`]): a sign and digits naming a non-negative integer state it
+    /// (`"+5"` is 5, `"+05"` 5, `"+0"` and `"-0"` and `"-00"` 0), a numeral of digits only states
+    /// itself, and every other text states nothing (`unstated`: `"-5"`, `"-05"`, a lone sign,
+    /// `"+-5"`, `" 5"`, `"5.0"`, `"abc"`, `""`).
+    #[test]
+    fn priority_not_a_numeral_takes_as_integer_at_a_nonnegative_signed_numeral() {
+        let row =
+            Parameter::named(crate::registry_rows::PRIORITY_NOT_A_NUMERAL).expect("a registry row");
+        let Choice::Policy { name, picks } = &row.choice else {
+            panic!("{row:?}")
+        };
+        assert_eq!(*name, NONNEGATIVE_NUMERAL_ELSE_UNSTATED);
+        assert!(KNOWN_POLICIES.contains(name));
+        assert!(picks.contains(&AS_INTEGER), "{picks:?}");
+        assert!(picks.contains(&"unstated"), "{picks:?}");
+        for (text, digits) in [
+            ("+5", "5"),
+            ("+05", "05"),
+            ("+0", "0"),
+            ("-0", "0"),
+            ("-00", "00"),
+            ("7", "7"),
+            ("060", "060"),
+        ] {
+            assert_eq!(priority_numeral_digits(text), Some(digits), "{text:?}");
+        }
+        for text in [
+            "-5", "-05", "-1", "+", "-", "+-5", "-+5", "++5", " 5", "5.0", "abc", "x1", "",
+        ] {
+            assert_eq!(priority_numeral_digits(text), None, "{text:?}");
+        }
     }
 
     /// Every reading name krust's code spells as a bare constant is one some registry row names
@@ -3159,6 +3437,7 @@ mod tests {
             UPPERCASE,
             LATIN1,
             UNSIGNED,
+            UNSIGNED_INDEX,
             SIGNED,
             DESCRIPTION,
             IS_VALUE,
@@ -3555,10 +3834,9 @@ mod tests {
     #[test]
     fn a_request_answer_is_decided_only_on_decided_readings() {
         let functional = FUNCTIONAL_AXIOM;
-        let pick = parameter_reading!(
-            OpenPoint::STRING_COUNT_OVERLAPPING_OCCURRENCES,
-            "left-to-right"
-        );
+        // Moved: the pick here was string-count-overlapping-occurrences' `left-to-right`, now
+        // that row's default (cause: KCore's rel64).
+        let pick = parameter_reading!(OpenPoint::RANGEMAP_CHOICE_WHICH_KEY, "least-first");
         // A literal on purpose: no registry row has this name.
         let unknown = ParameterReading {
             parameter: "no-such-parameter",
@@ -3598,15 +3876,13 @@ mod tests {
     /// pick; each value krust computed there is now the row's default, admitted and no pick, and
     /// find-negative-index is no row (cause: KCore's rel51). Moved: replaceat-empty-off-range,
     /// decided `rest` with krust's picks `letter` and `unspecified`, is decided `description`
-    /// and has no pick (cause: KCore's rel44a). The recorded picks at `rest` rows that remain
-    /// are string-count-overlapping-occurrences' `left-to-right`, the mutant id of the row's
-    /// krust column, and rangemap-choice-which-key's `least-first`.
+    /// and has no pick (cause: KCore's rel44a). Moved: string-count-overlapping-occurrences,
+    /// decided `rest` with krust's pick `left-to-right`, is decided `left-to-right`, admitted
+    /// and no pick (cause: KCore's rel64). The recorded pick at a `rest` row that remains is
+    /// rangemap-choice-which-key's `least-first`.
     #[test]
     fn krust_picks_at_rest_rows_are_recorded_and_not_admitted() {
-        for (parameter, pick) in [
-            ("string-count-overlapping-occurrences", "left-to-right"),
-            ("rangemap-choice-which-key", "least-first"),
-        ] {
+        for (parameter, pick) in [("rangemap-choice-which-key", "least-first")] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.krust_pick(pick), "{parameter} {pick}");
             assert!(row.records(pick), "{parameter} {pick}");
@@ -3620,6 +3896,7 @@ mod tests {
             ("chrchar-surrogate-number", NO_VALUE),
             ("replace-empty-needle", DESCRIPTION),
             ("float-literal-above-range", OVERFLOW_TO_INFINITY),
+            ("string-count-overlapping-occurrences", "left-to-right"),
         ] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.choice.admits(default), "{parameter} {default}");
@@ -3663,7 +3940,7 @@ mod tests {
         let reading = |parameter, reading| ParameterReading { parameter, reading };
         let default = ReadingMode::Default;
         for pick in [
-            reading("string-count-overlapping-occurrences", "left-to-right"),
+            reading("rangemap-choice-which-key", "least-first"),
             reading("float-to-int-non-finite", UNSPECIFIED),
         ] {
             let ParameterReading { parameter, reading } = pick;
@@ -3684,6 +3961,8 @@ mod tests {
             reading("chrchar-surrogate-number", REST),
             // Moved: krust's pick here before KCore's rel51 made it the row's default.
             reading("chrchar-surrogate-number", NO_VALUE),
+            // Moved: krust's pick here before KCore's rel64 made it the row's default.
+            reading("string-count-overlapping-occurrences", "left-to-right"),
             reading("mint-literal-out-of-range", "residue"),
             TOTAL_ALONE_STATES_NOTHING,
             INJECTIVITY_UNLESS_EQUATED,

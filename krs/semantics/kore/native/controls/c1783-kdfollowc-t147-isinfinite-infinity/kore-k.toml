@@ -1,0 +1,50 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1783-kdfollowc-t147-isinfinite-infinity.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts F, N and B declared with hook{}("FLOAT.Float"), hook{}("INT.Int") and
+#   hook{}("BOOL.Bool"); gt, lt, neg, maxv, prec, expb and or declared with the hooks FLOAT.gt, FLOAT.lt,
+#   FLOAT.neg, FLOAT.maxValue, FLOAT.precision, FLOAT.exponentBits and BOOL.or at the sorts K's text
+#   declares >Float, <Float, --Float, maxValueFloat, precisionFloat, exponentBitsFloat and orBool, those
+#   K declares total with the functional axiom kompile writes; isInf(F) : B, function and total with no
+#   hook, as K's text declares isInfinite (domains.md:1545), with its functional axiom and one equation,
+#   isInf(F) = gt(F, maxv(prec(F), expb(F))) or lt(F, neg(maxv(prec(F), expb(F)))), the equation
+#   domains.md:1673 writes for isInfinite; constructors go and c(B, B) with their one-value axioms and the
+#   apart axiom; and the one rewrite axiom go => c(isInf(Infinity), isInf(-Infinity)), each token a \dv
+#   of F with no suffix. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The tokens. Infinity and -Infinity carry no suffix, so each is a token of binary64 (domains.md:1496,
+#   the suffix naming the format, 1484-1490): precisionFloat of each is 53 and exponentBitsFloat 11, and
+#   maxValueFloat(53, 11) is the largest finite binary64 value M (1601-1602), a datum, whose negation
+#   --Float M is -M (1552). Under both of kk:t144-float-comparisons's readings each token names one value
+#   of its format in each interpretation, so isInf's argument has one value and its equation applies
+#   (its argument pattern is a variable, its premise \top).
+#   The strict end. kk:t147-float-defined-ops's open point float-isinfinite-at-infinity-tokens: the
+#   equation's right side at a token asks Infinity >Float M, Infinity <Float -M and the same of -Infinity,
+#   the comparisons kk:t144-float-comparisons leaves open at the tokens (t144 (6), t147 (4)). Under ends
+#   both are true; under rest each is the Bool the equation gives at the value an interpretation gives the
+#   token, which the text does not name. c is a constructor, go's rule has no requires, and c-terms are no
+#   left side, so the one successor is final (kk:t06-final-configuration), and the c-term differs between
+#   the readings: open on kk:t147-float-defined-ops.
+#   The end under the registry's decided defaults ends (parameters float-isinfinite-at-infinity-tokens
+#   and float-infinity-token-order, kcore/open-points.toml). Infinity names the value above every other
+#   Float value, so Infinity >Float M is true and the disjunction is true; -Infinity the value below every
+#   other, so -Infinity >Float M is false and -Infinity <Float -M true, and the disjunction is true. orBool
+#   at two Bools is their disjunction (BOOL.or). So isInf(Infinity) and isInf(-Infinity) are both true,
+#   go's one successor is c(true, true), and the end is {c(true, true)}, the [default_end] below.
+#   What this control tells. Under t147's reading rest, which is t144's rest at the equation's comparisons
+#   (mutation t144-rest-taken: a comparison with a token and no NaN operand is stated by no sentence),
+#   the comparisons answer KK-WAVE0-S2-FLOAT-INFINITY, and the run with them. A reader that took a
+#   token's precision or exponent from another format, or compared it against the finite values of a
+#   format other than its own, would meet M of that format; the extended order still puts the tokens
+#   beyond it, so the end tells only the token order, not the format.
+
+[inputs]
+DEF = { "$file" = "c1783-kdfollowc-t147-isinfinite-infinity.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1783-KDFOLLOWC-T147-ISINFINITE-INFINITY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

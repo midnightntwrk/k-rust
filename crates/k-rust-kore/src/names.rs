@@ -371,8 +371,11 @@ pub const MAX_RULE_PRIORITY: u64 = (1 << 53) - 1;
 /// A priority ranks the rules of a group: a rule applies only where no rule of a smaller rank
 /// does. The empty string reads as the default for a `simplification` attribute only: a
 /// `priority` that states no decimal numeral of digits only, the empty string included, is the
-/// registry row priority-not-a-numeral, which the frontend refuses at the sentence before this
-/// function reads it and the backend refuses at load, reading the axiom's attributes itself.
+/// registry row priority-not-a-numeral, whose policy the frontend and the backend apply before
+/// this function reads a priority (`k_rust_backend::open_point::priority_numeral_digits`): a
+/// sign and digits naming a non-negative integer (`"+5"`, `"-0"`) reach it as their digits, and
+/// every other such string is refused at the sentence and at load. This function itself reads
+/// no sign, since a `simplification` string is no point of that row.
 /// The frontend refuses at the sentence every other value this function does not read.
 pub fn rule_priority(value: &str) -> Option<u64> {
     if value.is_empty() {

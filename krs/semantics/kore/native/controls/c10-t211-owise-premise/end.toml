@@ -26,6 +26,13 @@ from that premise, which is t211's recorded frontend difference and no text with
 (kk:t426-eq-owise-beside-numbered-sibling (6)).
 The end. d steps to the element f(a) denotes (kk:t02-step-successors [ruling.kore]), b, which
 has no successor: the end is {Lblb{}()}.
+The departing reference, weighed (owner, 2026-11-30). The measured LLVM leg gives c, the [owise]
+equation's value by its attribute's number 200; the L2 leg gives b. LLVM's decision-tree compiler
+numbers an owise axiom 200 (Parser.scala:157-162) and matches the premise's \not conjunct with a
+wildcard and drops it (Parser.scala:273-281; kk:t211-eq-owise-prio250's notes). At the KORE level
+the written premise is a sentence of the theory and owise{}() an attribute whose meaning KORE leaves
+to the implementation (kore-syntax.md:222-228); an answer that drops the axiom for the attribute is
+the attribute's, not the theory's (t211 (4), its KORE-level half). {b} stands.
 '''
 
 [[end]]

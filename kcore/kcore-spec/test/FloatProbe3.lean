@@ -196,10 +196,12 @@ private def finiteEdges (p : Nat) := [506,516,517].map fun id => bits (sample id
 example : finiteEdges 24 = [some 0x7f7fffff, some 0x5f000000, some 0x5f800000] := by decide +kernel
 example : finiteEdges 53 = [some 0x7fefffffffffffff, some 0x43e0000000000000, some 0x43f0000000000000] := by decide +kernel
 
+-- Case 503 (2^128 at p24, 2^1024 at p53) is past the overflow midpoint above MAX: the literal
+-- reads as +infinity (float-literal-above-range, overflow-to-infinity).
 private def readerEdges (p : Nat) := stringCases.map fun id => bits (lit (decimal id p))
-example : readerEdges 24 = [some 0x7f7fffff, some 0x7f7fffff, none, some 1, some 0, some 0x5f000000,
+example : readerEdges 24 = [some 0x7f7fffff, some 0x7f7fffff, some 0x7f800000, some 1, some 0, some 0x5f000000,
     some 0x5f800000] := by decide +kernel
-example : readerEdges 53 = [some 0x7fefffffffffffff, some 0x7fefffffffffffff, none, some 1, some 0, some 0x43e0000000000000,
+example : readerEdges 53 = [some 0x7fefffffffffffff, some 0x7fefffffffffffff, some 0x7ff0000000000000, some 1, some 0, some 0x43e0000000000000,
     some 0x43f0000000000000] := by decide +kernel
 
 example : bits (operand 412 24) = some 0x80000000 ∧ bits (operand 412 53) = some 0x8000000000000000 := by decide +kernel

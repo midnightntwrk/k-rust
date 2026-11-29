@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c752-kdbytes5-t542-decode-partial.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -15,6 +16,11 @@
 #   the right side. So go has no successor and the end is {} (kk:t06-final-configuration).
 #   What this control tells. Under rest the application stays, lengthString's argument (t542-rest-taken
 #   answers KK-WAVE0-S2-HOOK-ARG).
+#   The strict end. go having no successor is kk:t03-applied-rule-blocks's point at its decided default
+#   applied-blocks; under undefined-rhs-does-not-block go is final, {go}. Both points move the end, so
+#   the strict end is open on kk:t03-applied-rule-blocks and kk:t542-decodebytes-partial-code-unit, and
+#   the default end {} follows from the registry's decided readings (rows decodebytes-partial-code-unit,
+#   no-value, and rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c752-kdbytes5-t542-decode-partial.kore" }

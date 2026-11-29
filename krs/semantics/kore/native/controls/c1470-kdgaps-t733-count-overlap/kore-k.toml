@@ -29,19 +29,18 @@
 #   one successor is c(cnt("aaa", "aa"), 2), a c-term no rule rewrites, final (kk:t06-final-configuration).
 #   The strict end. every-index names the value 2, the end {c(2, 2)}, and left-to-right the value 1, the
 #   end {c(1, 2)}: the readings name different values at the point (no written sentence makes c one to
-#   one, so the two finals are not shown apart, and none is needed), and the registry's row is a
-#   departure, where strict mode answers open (kcore/open-points.toml, the header's default field): the
+#   one, so the two finals are not shown apart, and none is needed), and the entry is unsettled: the
 #   end is open on kk:t733-string-count-overlap.
-#   The end under the registry's decision (row string-count-overlapping-occurrences, rest, kind depart,
-#   kcore/open-points.toml; t733's [default]): the two sentences state incompatible values and the
-#   decision names neither, so each interpretation gives the application its own one integer. The text
-#   then states of the final only what holds in every model: the pattern c(cnt("aaa", "aa"), 2) denotes
-#   exactly the finals, the application one integer whose value is unnamed and which occurs under an
-#   application only (../SCHEMA.md 2.3, CONDNF), with no definedness condition since it is total. The end
-#   is that one final, unconditioned.
-#   What this control tells. t733-every-index-taken gives {c(2, 2)} and t733-left-to-right-taken
-#   {c(1, 2)}; neither is the end under rest. A test of overlap read off the needle alone (a proper suffix
-#   that is a prefix) would leave cnt("aabaa", "aa") unnamed too, against t732.
+#   The end under the registry's decision (row string-count-overlapping-occurrences, default
+#   left-to-right, kcore/open-points.toml; t733's [default]): countAllOccurrences stands beside replace
+#   and replaceAll, and its one use is replaceAll's count (1917), whose occurrences the settled
+#   kk:t785-replace-overlap reads left to right, so the count counts those occurrences: the equations'
+#   count. In "aaa" the search finds "aa" at 0, resumes past it at index 2, and finds none in "a", so
+#   cnt("aaa", "aa") is 1. go's one successor is c(1, 2), a c-term no rule rewrites, final: the end is
+#   {c(1, 2)}.
+#   What this control tells. t733-every-index-taken gives {c(2, 2)}, and t733-rest-taken, the decision
+#   rel64 replaces, leaves the residual {c(cnt("aaa", "aa"), 2)}; neither is the end under left-to-right.
+#   (Before rel64 the row was a departure decided rest, and the end was that residual.)
 
 [inputs]
 DEF = { "$file" = "c1470-kdgaps-t733-count-overlap.kore" }
@@ -50,4 +49,4 @@ MODULE = "C1470-KDGAPS-T733-COUNT-OVERLAP"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblcnt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"aaa\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"aa\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]
