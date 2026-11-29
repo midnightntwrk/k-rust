@@ -2446,7 +2446,7 @@ module KORE-NATIVE
   // wherever the family is not read as meet-closed; at a meet-closed family ovlMeetOpen is false
   // and that verdict stands.
   // Alternative, an edit of this rule: overload-equal taken here (its distinctness at uncovered
-  // arguments, apart; t407-overload-equal-taken-not-meet-closed).
+  // arguments, apart; t407-overload-equal-taken-unclosed).
   syntax Match ::= ovlCoveredOnly(Match, Bool) [function, total, symbol(ovlCoveredOnly)]
   rule [t407-overload-equal-covered-only-uncovered]: ovlCoveredOnly(undecided(_), true) => undecided(unsupported(ticketUnstated()))
   rule ovlCoveredOnly(M:Match, _) => M [owise]

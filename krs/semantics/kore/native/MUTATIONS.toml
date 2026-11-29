@@ -2740,7 +2740,7 @@ find = "ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool"
 replace = "ovlUncoveredMatch(true andBool"
 
 [[mutation]]
-id = "t407-overload-equal-taken-not-meet-closed"
+id = "t407-overload-equal-taken-unclosed"
 misunderstanding = "kk:t407-overload-uncovered's reading overload-equal is taken at a family that is not meet-closed: a general production's term at arguments a more specific overload does not cover shares no element with that overload's terms, whether or not the family has a member at every meet (against the registry's decided policy meet-closed-family, parameter overload-uncovered-arguments, which there picks overload-equal-covered-only: nothing is stated of such a term, since overload-equal's distinctness of two members whose argument sorts share a lower bound no member stands at contradicts the restriction through the general one, and under it such a theory has no model, which kore.k does not test). The edit is rule [t407-overload-equal-covered-only-uncovered]'s right side, apart. native/controls/c640-ovl-not-meet-closed kills it: Q at (SortE, SortE), L at (SortV, SortE), R at (SortE, SortV), no member at (SortV, SortV), r = L(X, Y) => c, the start Q(a, a); under the default whether Q(a, a) is some L-term is not stated and kore.k answers unsupported(\"KK-WAVE0-L3-UNSTATED\"); taken, the start is apart from every L-term and the end is {Q(a, a)}"
 [[mutation.edit]]
 file = "kore.k"

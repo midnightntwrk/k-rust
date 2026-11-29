@@ -1062,7 +1062,7 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # kore.k answers that end's interim, KK-WAVE0-L3-UNSTATED; where the meet test cannot decide, the
 # ticket KK-OVL-UNCOVERED stays. Alternatives: overload-equal-covered-only at every family,
 # t407-overload-equal-covered-only-taken (c381-ovl-uncovered-ticket); overload-equal at a family
-# not meet-closed, t407-overload-equal-taken-not-meet-closed (c640-ovl-not-meet-closed);
+# not meet-closed, t407-overload-equal-taken-unclosed (c640-ovl-not-meet-closed);
 # as-written, t407-as-written-taken (c381); distinct, t407-distinct-taken (c380-ovl-covered-lower,
 # c641-ovl-covered-down); the test dropped, t407-meet-test-dropped (c640).
 # Controls, by each family's meets (read in each control's end argument):

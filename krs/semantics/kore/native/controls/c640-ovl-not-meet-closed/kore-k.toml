@@ -46,7 +46,7 @@
 #   the end is {Q(a, a)}, under overload-equal-covered-only the conditioned end: the readings part it, so
 #   the strict end is open on kk:t407-overload-uncovered, and the default end is the ticket above under
 #   the policy's pick here.
-#   The control kills t407-overload-equal-taken-not-meet-closed (overload-equal at this family, apart)
+#   The control kills t407-overload-equal-taken-unclosed (overload-equal at this family, apart)
 #   and t407-meet-test-dropped, which reads every family as meet-closed; each finds the start apart
 #   from every L-term and ends {Q(a, a)}.
 
