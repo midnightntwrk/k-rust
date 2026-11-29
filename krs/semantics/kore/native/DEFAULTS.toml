@@ -1086,3 +1086,14 @@ entry = "kk:t795-json2string-non-json-term"
 parameter = "json2string-non-json-term"
 reading = "kk:t795-json2string-non-json-term#converted"
 labels = ["KORE-NATIVE.t795-json2string-converted"]
+
+# JSONK (kore.k section 11, jsonSubRead): a text whose only addition to the JSON sort is a subsort
+# production from a sort with a constructor of its own (syntax JSON ::= Foo, syntax Foo ::= foo()) is
+# unextended, and JSON2String holds there as at every unextended text. Alternative
+# inherited-constructors: t803-inherited-constructors-taken (c1800-kdt803-json-subsort-null,
+# KK-EQ-SILENT taken). Control: native/controls/c1800-kdt803-json-subsort-null.
+[[default]]
+entry = "kk:t803-json-sort-subsort-only"
+parameter = "json-subsort-extension"
+reading = "kk:t803-json-sort-subsort-only#own-sort-productions"
+labels = ["KORE-NATIVE.t803-json-subsort-own-sort-productions"]

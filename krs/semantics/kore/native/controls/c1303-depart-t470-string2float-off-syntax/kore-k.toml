@@ -1,0 +1,52 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1303-depart-t470-string2float-off-syntax.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: the added axioms are go's, d's and c's (apart, one-to-one, no junk); s2f, not total, gains
+#   no one-value axiom, so they state nothing of s2f(" 1.0"): the strict end's absence of a value stands.
+#   The text: a sort T declared with hook{}("STRING.String") and a sort F with hook{}("FLOAT.Float"); s2f
+#   declared with hook{}("STRING.string2float") at (T) : F, function{}() and no total{}(), as K's text
+#   declares String2Float (domains.md:1815); constants go and d, and c of one argument at F; the
+#   one-value axioms of go, d and every c-term; the apart axioms; and two rewrite axioms, neither with a
+#   priority attribute, so of one priority: (1) go => c(s2f(" 1.0")) and (2) go => d. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and F Float's by their sort
+#   hooks, and s2f passes t405 (2)'s test at the sorts K's text states STRING.string2float at,
+#   (String) : Float.
+#   The value of s2f(" 1.0"). " 1.0" is one of kk:t470-string2float-off-syntax's strings: a space stands
+#   before the mantissa, so it is a string of Float's syntax under neither reading of
+#   kk:t90-float-literal-forms (t470 (4)). t470 is settled: "The String will be represented in the syntax
+#   of the `Float` sort" (1799-1801) states the strings String2Float converts, a domain " 1.0" falls
+#   outside, and there String2Float is "not defined" (14-15), no value (t470 (4), (5), its second point).
+#   So the text's answer is no value.
+#   The strict end. Under the text s2f(" 1.0") denotes nothing, so c of it denotes nothing
+#   (kk:t10-fn-innermost (2)) and (1) gives go no successor. (2) has no requires and its right side d has
+#   a value, so go steps to d. kk:t03-applied-rule-blocks's question is whether a rule that applies with
+#   no result blocks a rule of a larger priority number; (1) and (2) are of one priority, so no rule is
+#   of a larger number and the question does not arise: under each of t03's readings (2) applies at go.
+#   kk:t02-step-successors (settled) makes go's successors the results of the rules that apply at the
+#   least priority number at which some rule applies, both where two of that number apply; (1)'s result
+#   has no value, so it gives no successor, a point every reading of t03 shares (its (2)), and the
+#   successors are (2)'s d alone. go has the successor d, so it is no final; d is a constructor no left side
+#   matches (both left sides are go), final (kk:t06-final-configuration). The strict end is {d}, the
+#   text's settled answer.
+#   Why two rules and not c268's one. c268-strslice-findchar-neg's strict end is settled because the text
+#   gives its right side a value, so t03 never arises. Here the text gives none: with (1) alone, go would
+#   have no successor, and whether it is then final is t03's question (t06 leaves that case to t03), an
+#   unsettled entry leaned on only through its decided default. (2) gives go a successor in every model,
+#   so the strict end rests on settled entries only, and no \ceil guard is written.
+#   What this control tells. A kore.k that takes the measured backend's sense (it gives a Float at " 1.0",
+#   its column mpfr-read) gives s2f(" 1.0") the value 1 in binary64, {c(1), d}; one that leaves the
+#   application a residual of unknown definedness, as the dropped row's rest did, gives {c(s2f(" 1.0")), d}.
+#   Neither is {d}. A reader that lets (1), applied with no result, block (2) at its own priority gives {}.
+
+[inputs]
+DEF = { "$file" = "c1303-depart-t470-string2float-off-syntax.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1303-DEPART-T470-STRING2FLOAT-OFF-SYNTAX"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

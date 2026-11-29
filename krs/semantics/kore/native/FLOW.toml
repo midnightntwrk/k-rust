@@ -85,10 +85,15 @@ incomplete = true
 # is visible as an unknown whose cause names it. Polls are deterministic and their rate is not, so
 # under load a hang can still reach the clock first, which is no worse than without the bound.
 # memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
-# reserves before admitting a job beside those in flight (kink, 2026-11-28: 2560 MiB). Without it
-# admission keeps only the reserve. It bounds no run and enters no result key.
+# reserves before admitting a job beside those in flight. Its earlier 2560 was a declared guess with
+# no measurement behind it (kink, 2026-11-29). Measured: one baseline run of kore.k peaks at 0.6 to
+# 1.1 GiB on the 8 largest texts, the legacy cases (LEGACYTO, 2026-11-29, bun and the binding
+# included), and a mutation-phase job also loads the mutant's definition, about 0.3 GB more per load
+# of kore.k (kink's RESOLVE measurement). So 2048 is about 1.4 GiB plus headroom. It bounds no run
+# and enters no result key, and admission counts an in-flight job by its actual use plus its
+# declared peak.
 [budget]
-memory_mb = 2560
+memory_mb = 2048
 time_ms = 600000
 max_depth = 100000
 baseline_max_work = 1000
@@ -142,13 +147,11 @@ cases = "native/controls/*/kore-k.toml"
 [[program]]
 cases = "native/controls/*/kore-k.*.toml"
 
-# The legacy cases (RETIRE-CASES.toml; tools/expect.ts, CASE_TEXTS): DEF a case's kompiled haskell
-# text as krs-gate kore-canonicalize writes it (../SCHEMA.md 1), PGM its start.kore, kk:t439's ground
-# start of that text built by k-rust's start builder through the binding (tools/start.ts, a8's Q1),
-# MODULE its ../kompiled.toml row's --main-module, READINGS readings{}(). A case's llvm document,
-# kore-k-llvm.toml, gets its own [[program]] once a case has an llvm text.
-[[program]]
-cases = "cases/*/kore-k.toml"
+# The legacy cases (cases/*/kore-k.toml; RETIRE-CASES.toml) are no program of this flow: they run in
+# a flow of their own, LEGACY-FLOW.toml beside this file, with its own [budget] and its own corpus
+# record kink-legacy.lock (a8's ruling, on kink's advice, 2026-11-29). A legacy case's baseline run
+# takes up to 6.3M polls and 27 minutes, past this flow's bounds, which stay those of the programs
+# above.
 
 # Waived expectations (kink-flow's README, "Waived expectations"): a program whose expectation
 # states the ruled end, which kore.k does not reach yet. `reaches` is what it reaches today, written
@@ -178,7 +181,7 @@ reason = "the ruling refuses a start that is no valid pattern in the module's sc
 # so the waivers of c13 and c24 (KK-EQ-SILENT) and of t423 (KK-WAVE0-L3-UNSTATED) are gone, each
 # measured by krust krun of the branch's kore.k and answer.ts --expect. The waivers below are of
 # conditions 5b does not write: a residual's definedness where a step drops it.
-# cases/c42-total-no-equation is written too and has no waiver: its DEF, a kompiled text, exceeds
+# cases/c42-total-no-equation (LEGACY-FLOW.toml) is written too and has no waiver: its DEF, a kompiled text, exceeds
 # the argument limit of krust krun's -c, so kore.k's answer there was not run when written.
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
@@ -641,6 +644,20 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-S
 cites = "kk:t782-unification-world"
 ticket = "KK-WAVE0-S2-SIDE"
 reason = "t772, t778 and t782: Stream's and FFIType's constructors are apart and MetaVariable has an element in every model, so go's conjunct \\exists X:MetaVariable. \\top holds and the end is c(#istream(0), #sint); kore.k does not read a left side's \\exists and answers the side ticket"
+
+# A settled control kore.k does not reach yet (KDVALUE2D, 2026-11-29; e5's c1304, whose departure row
+# KCore's rel51 drops). `reaches` is kore.k's answer by krust krun of this branch's kompiled kore.k
+# (2026-11-29). c1304: kore.k reads no JSON.string2json, so the symbol keeps the gate's hook ticket,
+# and the measured column nul-terminated-parse has no evidence mutant until it does. (c1309's waiver
+# is gone since KDSUBSTWALK: kore.k's walk reads a binder of any number of arguments from two by
+# kk:t796-binder-middle-nonterminals' scope and reaches its strict end, measured by krust krun.)
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1304-depart-t475-string2json-invalid/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t475-json-string-conversions"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t475 settles no value at String2JSON(\"NaN\"), so go's rule (1) gives no successor and the end is {d} (end.toml's argument); kore.k reads no JSON.string2json and answers the gate's hook ticket"
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
