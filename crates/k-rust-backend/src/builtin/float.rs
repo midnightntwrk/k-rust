@@ -837,14 +837,22 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
     if let Some(at) = above_range_operand(arguments) {
         use crate::open_point::{Answer, OVERFLOW_TO_INFINITY, answer_readings, chosen_or_picked};
         let point = OpenPoint::FLOAT_LITERAL_ABOVE_RANGE;
-        let reading = chosen_or_picked(point, false, OVERFLOW_TO_INFINITY);
-        if reading == Some(OVERFLOW_TO_INFINITY)
-            && let Some(overflowed) = overflowed_arguments(arguments)
-            && answer_readings(point, &[reading]) == Answer::Read
-        {
-            return evaluate(hook, &overflowed);
-        }
-        return super::at_open_point(point, &[reading], at, || None);
+        let overflowed = overflowed_arguments(arguments);
+        // The pick and what the hook gives at the infinities are asked only where the hook
+        // answers there (`super::asked_once_settled`). Where it gives no answer (another operand
+        // symbolic, say), krust computes no answer under its pick, and `rest` states nothing at
+        // the literal: what krust gives, the application left so, rests on no reading of the
+        // row, and no mode records or stops.
+        return super::asked_once_settled(super::gives_an_answer, || {
+            let reading = chosen_or_picked(point, false, OVERFLOW_TO_INFINITY);
+            if reading == Some(OVERFLOW_TO_INFINITY)
+                && let Some(overflowed) = &overflowed
+                && answer_readings(point, &[reading]) == Answer::Read
+            {
+                return evaluate(hook, overflowed);
+            }
+            super::at_open_point(point, &[reading], at, || None)
+        });
     }
     match hook {
         "FLOAT.precision" => from_token(
@@ -2901,6 +2909,28 @@ mod tests {
                 )]
             ))
         );
+    }
+
+    /// float-literal-above-range beside a symbolic operand: at the infinity the sum is not
+    /// evaluated, so krust computes no answer under the pick, and `rest` states nothing; what
+    /// krust gives rests on no reading, and no mode records or stops (ruling a8). Moved: a
+    /// default-mode run recorded `overflow-to-infinity` and a strict run stopped there.
+    #[test]
+    fn an_above_range_literal_beside_a_symbolic_operand_reads_nothing() {
+        use crate::builtin::open_point_scopes::in_mode;
+        use crate::open_point::ReadingMode;
+        let x = Term::variable(crate::term::Variable::new(
+            "X",
+            crate::term::Sort::simple("SortFloat"),
+        ));
+        let arguments = [float("1.0e400"), x];
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            assert_eq!(
+                in_mode(mode, || evaluate("FLOAT.add", &arguments)),
+                Ok((BuiltinResult::NotApplicable, Vec::new())),
+                "{mode:?}"
+            );
+        }
     }
 
     /// float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): a literal above

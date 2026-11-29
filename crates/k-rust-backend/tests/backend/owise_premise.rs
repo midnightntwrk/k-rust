@@ -9,7 +9,7 @@
 //! the owise equation states nothing; where the sibling cannot match it runs on in both modes.
 
 use k_rust_backend::definition::BackendDefinition;
-use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
+use k_rust_backend::open_point::{NamedReadings, OpenPoint, ReadingMode, ReadingScope};
 use k_rust_backend::rewrite::{ExecutionOptions, HaltReason, IndeterminateReason, Pattern};
 use k_rust_backend::rule::{ClassifiedAxiom, Predicate, PremiseReading};
 use k_rust_backend::simplify::{SimplificationError, SimplificationOptions};
@@ -789,6 +789,16 @@ fn run_with_readings(
     definition: &BackendDefinition,
     mode: ReadingMode,
 ) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+    run_with_readings_under(definition, mode, NamedReadings::default())
+}
+
+/// [`run_with_readings`] under the named readings `named` (`ExecutionOptions::named_readings`).
+#[allow(clippy::type_complexity)]
+fn run_with_readings_under(
+    definition: &BackendDefinition,
+    mode: ReadingMode,
+    named: NamedReadings,
+) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
     let subject = Pattern {
         term: internal_term(definition, "Lbld{}()"),
         constraints: Vec::new(),
@@ -799,6 +809,7 @@ fn run_with_readings(
         ExecutionOptions {
             max_depth: 2,
             reading_mode: mode,
+            named_readings: named,
             ..ExecutionOptions::default()
         },
         &k_rust_backend::smt::NoSolver,
@@ -1003,6 +1014,25 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
         run_with_readings(&apart, ReadingMode::Default),
         [(b, vec![AS_INTEGER], None)]
     );
+}
+
+/// The texts above under the named reading `kk:t409-priority-not-numeral#as-integer`: a strict
+/// run takes the load's record of the pick as named and steps as the default-mode run does,
+/// listing the reading, both where the equations' order at f(a) rests on it
+/// (`rule_order::equation_pair_readings`) and where only the load's verdicts do (e2 at b,
+/// `open_point::unread_load_verdict_reading`).
+#[test]
+fn a_strict_run_naming_as_integer_steps_on_the_equation_order_and_the_load_verdicts() {
+    let named = NamedReadings::from_ids(&["kk:t409-priority-not-numeral#as-integer"])
+        .expect("as-integer is a reading krust takes");
+    for second_at in ["Lbla{}()", "Lblb{}()"] {
+        let definition = two_equations(r#"priority{}("+5")"#, second_at, FIFTY);
+        assert_eq!(
+            run_with_readings_under(&definition, ReadingMode::Strict, named.clone()),
+            [(printed(&definition, "Lblb{}()"), vec![AS_INTEGER], None)],
+            "e2 at {second_at}"
+        );
+    }
 }
 
 /// An `owise` equation whose kompile premise negates its one sibling, of `"+5"`: the load

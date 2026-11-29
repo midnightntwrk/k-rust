@@ -346,10 +346,10 @@ labels = ["KORE-NATIVE.t13-rest"]
 # KDRULESITE, at a rewrite axiom beside another at the start's sort (prepareAt, badBears), the
 # classes of the rule's number, each run from the start (ruleOrders's rule [t409-unstated-rule]),
 # their ends combined by orderEnds (refused naming t409 where two differ). Alternatives:
-# t409-nonnegative-numeral-unread-taken (every signed form unstated; c1731, c1732),
-# t409-minus-zero-unstated-taken ("-0" unstated; c1732), as-integer at a negative integer,
+# t409-unstated-taken-signed (every signed form unstated; c1731, c1732),
+# t409-unstated-taken-minuszero ("-0" unstated; c1732), as-integer at a negative integer,
 # t409-as-integer-taken (c21); unread-is-50, which the policy never picks, t409-unread-is-50-taken
-# (c21) and t409-rule-unread-is-50-taken (c185).
+# (c21) and t409-unread-is-50-taken-rule (c185).
 [[default]]
 entry = "kk:t409-priority-not-numeral"
 parameter = "priority-not-a-numeral"
@@ -1056,12 +1056,15 @@ labels = ["KORE-NATIVE.t197-overload-equal", "KORE-NATIVE.t197-overload-equal-do
 # OVLSLICE increment 2 (kore.k section 3b, rule [t407-overload-equal-uncovered], with the meet test
 # ovlMeetClosed): overload-equal at uncovered arguments of a meet-closed family, a pattern of the
 # specific production against a term of the general one at arguments it does not cover being
-# apart. overload-equal-covered-only, the pick for a family that is not meet-closed, states nothing
-# there, and kore.k answers the ticket KK-OVL-UNCOVERED (no labelled rule: no end is computed), as
-# it does where the meet test cannot decide. Alternatives: overload-equal-covered-only at every
-# family, t407-overload-equal-covered-only-taken (c381-ovl-uncovered-ticket); as-written,
-# t407-as-written-taken (c381); distinct, t407-distinct-taken (c380-ovl-covered-lower,
-# c641-ovl-covered-down); the test dropped, t407-meet-test-dropped (c640-ovl-not-meet-closed).
+# apart. OVLCOV (rule [t407-overload-equal-covered-only-uncovered], with ovlMeetOpen):
+# overload-equal-covered-only, the pick for a family decided not meet-closed, states nothing there,
+# so whether the pattern holds is a fact the decided theory does not state (kk:t423's kind), and
+# kore.k answers that end's interim, KK-WAVE0-L3-UNSTATED; where the meet test cannot decide, the
+# ticket KK-OVL-UNCOVERED stays. Alternatives: overload-equal-covered-only at every family,
+# t407-overload-equal-covered-only-taken (c381-ovl-uncovered-ticket); overload-equal at a family
+# not meet-closed, t407-overload-equal-taken-unclosed (c640-ovl-not-meet-closed);
+# as-written, t407-as-written-taken (c381); distinct, t407-distinct-taken (c380-ovl-covered-lower,
+# c641-ovl-covered-down); the test dropped, t407-meet-test-dropped (c640).
 # Controls, by each family's meets (read in each control's end argument):
 #   c381: {sumEE, sumEI}, two members, the meet sumEI's own, meet-closed;
 #   c640, c113: Q, L and R with no member at the meet of L's and R's argument sorts.
@@ -1070,7 +1073,7 @@ entry = "kk:t407-overload-uncovered"
 parameter = "overload-uncovered-arguments"
 policy = "meet-closed-family"
 picks = ["overload-equal", "overload-equal-covered-only"]
-labels = ["KORE-NATIVE.t407-overload-equal-uncovered"]
+labels = ["KORE-NATIVE.t407-overload-equal-uncovered", "KORE-NATIVE.t407-overload-equal-covered-only-uncovered"]
 [default.controls]
 overload-equal = ["c381-ovl-uncovered-ticket"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]

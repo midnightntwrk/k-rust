@@ -94,6 +94,22 @@
 // `unchecked` and fails nothing here (tools/check.py faults the first); a
 // disagreement is named as `mismatch` with the entry, the default and both ends, and fails `--check`
 // (and makes a write write nothing). Ends are compared by meaning through the binding (ENDS_AGREE).
+// DEFAULT_END_POLICY (k-rust-a8, 2026-11-30): at an entry whose own default is a policy, default_end's
+// `readings` may name the policy itself, not a pick: the registry decided the policy, so the end
+// under it is the decided default's, whichever pick each instance takes. No one pick's end is then
+// its comparand, and it is named `unchecked` (it fails nothing); the policy's name is admitted at
+// its own parameter only, and any other name that is no pick is still refused. A case, having no
+// default of its own, is not compared here at all; tools/check.py checks its `readings` against
+// the defaults and registry rows it names, the policy's name among them.
+// DEFAULT_END_POLICY_COUNTED (k-rust-a8's condition on DEFAULT_END_POLICY, 2026-11-30): so that
+// the gap stays visible, every text entry and case whose default_end's `readings` names, at some
+// parameter, that parameter's own policy is named on stdout as `policy:`, and the summary line
+// counts them, text entries and cases apart. A parameter's policy is read from the text entries'
+// defaults: a [default] (or a table of [[default]]) with a `policy` and no `reading`. A case is
+// counted although DEFAULT_END_RESTATES never compares it, and an entry under several readings
+// although it is counted `unchecked` for that: in each, the no-hypothesis document's end is
+// default_end (DEFAULT_MODE_DOCUMENT, CASE_DEFAULT_END), and that is what kore.k's run is compared
+// against, with no reading's end restating it.
 // ENDS_AGREE: two ends agree where they have one key and, for `open`, one set of ids; for `nomodel`,
 // `refused` and `unsupported`, one id or ticket; for `finals`, lists of one length matched one to one,
 // each pattern taken, after WRITTEN_END's checks, to its own normal form (`normalizeEnd`, whose
@@ -271,6 +287,10 @@ const DEFAULT_MODE_DOCUMENT =
   "an entry with a [default] has its no-hypothesis document from [ruling.kore.default_end], else from [ruling.kore].end";
 const DEFAULT_END_RESTATES =
   "default_end restates the end of the reading its default names (a policy's: the pick its readings name), a checked restatement";
+const DEFAULT_END_POLICY =
+  "default_end under a policy's own name is the end under the decided default, whichever pick each instance takes: no one reading's end restates it (k-rust-a8, 2026-11-30)";
+const DEFAULT_END_POLICY_COUNTED =
+  "each text entry and case whose default_end names a policy's own name is named and counted: its document's end is default_end, which no reading's end restates";
 const ENDS_AGREE =
   "two ends agree by key, by id set, or by finals matched one to one as canonical terms through the binding";
 // The comparand of DEFAULT_END_RESTATES: a [[reading]]'s structured end, [reading.kore.end]
@@ -481,7 +501,14 @@ function restatement(entry: Record<string, unknown>, where: string, agree: (a: E
   const reading = stated.readings[parameter];
   const d = mine.get(parameter) as Record<string, unknown>;
   const allowed = typeof d.reading === "string" ? [d.reading] : Array.isArray(d.picks) ? d.picks : [];
-  if (!allowed.includes(reading)) throw new Refusal(`${where} ruling.kore.default_end.readings: ${parameter} = ${reading}, which is not the default's reading or a pick`);
+  // DEFAULT_END_POLICY: the policy's own name (k-rust-a8, 2026-11-30). The end is the decided
+  // default's, whichever pick each instance takes, so no one pick's [reading.kore.end] is its
+  // comparand: named unchecked, before any [[reading]] is looked up.
+  const policy = typeof d.reading !== "string" && typeof d.policy === "string" ? d.policy : undefined;
+  if (policy !== undefined && reading === policy) {
+    return { kind: "unchecked", why: `default_end is stated under the policy ${policy} itself, not one of its picks (${DEFAULT_END_POLICY})` };
+  }
+  if (!allowed.includes(reading)) throw new Refusal(`${where} ruling.kore.default_end.readings: ${parameter} = ${reading}, which is not the default's reading or a pick${policy !== undefined ? `, nor its policy ${policy}` : ""}`);
   const readings = Array.isArray(entry.reading) ? entry.reading as Record<string, unknown>[] : [];
   const r = readings.find((x) => x?.name === reading);
   if (r === undefined) throw new Refusal(`${where}: no [[reading]] named ${reading}`);
@@ -493,6 +520,34 @@ function restatement(entry: Record<string, unknown>, where: string, agree: (a: E
   return agree(stated.end, readingEnd, `${where} default_end against ${reading}`)
     ? { kind: "agrees", reading }
     : { kind: "mismatch", parameter, reading, defaultEnd: stated.end, readingEnd };
+}
+
+// DEFAULT_END_POLICY_COUNTED: each parameter whose default is a policy (a default table with a
+// `policy` and no `reading`), mapped to that policy's name, over the given entries' defaults.
+function policiesOf(entries: Record<string, unknown>[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const e of entries) {
+    for (const d of defaultsOf(e)) {
+      if (typeof d.parameter === "string" && typeof d.reading !== "string" && typeof d.policy === "string") out.set(d.parameter, d.policy);
+    }
+  }
+  return out;
+}
+
+// DEFAULT_END_POLICY_COUNTED: the parameters, sorted, at which an entry's or case's default_end
+// names the parameter's own policy; none where it states no default_end.
+function policyNamed(entry: Record<string, unknown>, policies: Map<string, string>): string[] {
+  const object = (v: unknown): Record<string, unknown> | undefined =>
+    typeof v === "object" && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : undefined;
+  const readings = object(object(object(object(entry.ruling)?.kore)?.default_end)?.readings);
+  if (readings === undefined) return [];
+  return Object.keys(readings).filter((p) => policies.has(p) && readings[p] === policies.get(p)).sort();
+}
+
+// The summary line of DEFAULT_END_RESTATES, with DEFAULT_END_POLICY_COUNTED's counts.
+function restatementSummary(c: { agreed: number; mismatches: number; unchecked: number; policyTexts: number; policyCases: number }): string {
+  return `default_end restatements: ${c.agreed} agree, ${c.mismatches} mismatch, ${c.unchecked} unchecked (${DEFAULT_END_RESTATES}); `
+    + `under a policy's own name: ${c.policyTexts} text entries, ${c.policyCases} cases (${DEFAULT_END_POLICY_COUNTED})`;
 }
 
 // The text an entry's finals are read against for canonical forms: its one .kore file, a
@@ -1147,17 +1202,28 @@ function canonicalReader(binding: Binding, kore: ReturnType<Binding["RunnableDef
 }
 
 // DEFAULT_END_RESTATES over every text and case entry: each mismatch and each unchecked entry named
-// on stdout; the count of mismatches.
+// on stdout, and each entry under a policy's own name (DEFAULT_END_POLICY_COUNTED); the count of
+// mismatches.
 function restatementCheck(binding: Binding, kore: ReturnType<Binding["RunnableDefinition"]["open"]>): number {
   let mismatches = 0;
   let agreed = 0;
   let unchecked = 0;
+  let policyTexts = 0;
+  let policyCases = 0;
+  const entryFile = (id: string): string => path.join(corpusRoot, id, "entry.toml");
+  const policies = policiesOf(sortedDirs("texts").map((name) => entryFile(`texts/${name}`)).filter((f) => fs.existsSync(f)).map(readToml));
   for (const dir of ["texts", "cases"]) {
     for (const name of sortedDirs(dir)) {
       const id = `${dir}/${name}`;
-      const file = path.join(corpusRoot, id, "entry.toml");
+      const file = entryFile(id);
       if (!fs.existsSync(file)) continue;
       const entry = readToml(file);
+      const named = policyNamed(entry, policies);
+      if (named.length > 0) {
+        if (dir === "texts") policyTexts++;
+        else policyCases++;
+        process.stdout.write(`policy: ${id} (${named.map((p) => `${p} = ${policies.get(p)}`).join(", ")}; ${DEFAULT_END_POLICY})\n`);
+      }
       const reader = canonicalReader(binding, kore, entryText(entry, id));
       const r = restatement(entry, `${id}/entry.toml`, (a, b, w) => endsAgree(a, b, reader, binding.kastFirstDifference, w));
       if (r.kind === "unchecked") {
@@ -1171,7 +1237,7 @@ function restatementCheck(binding: Binding, kore: ReturnType<Binding["RunnableDe
       }
     }
   }
-  process.stdout.write(`default_end restatements: ${agreed} agree, ${mismatches} mismatch, ${unchecked} unchecked (${DEFAULT_END_RESTATES})\n`);
+  process.stdout.write(`${restatementSummary({ agreed, mismatches, unchecked, policyTexts, policyCases })}\n`);
   return mismatches;
 }
 
@@ -1295,6 +1361,12 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     ["under two readings", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "first", "other-point": "x" } }, single, [reading("first", nomodelEnd)]), "unchecked"],
     ["under another entry's default only", entryOf(openOwn, { ...nomodelEnd, readings: { "other-point": "x" } }, single, [reading("first", nomodelEnd)]), "unchecked"],
     ["a reading that is not the default's", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, single, [reading("second", nomodelEnd)]), "refused"],
+    // DEFAULT_END_POLICY: the policy's own name is unchecked, whatever its picks' ends; another
+    // name is refused, and so is a policy's name at a default of one reading.
+    ["a policy: its own name", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, policy, [reading("first", { refused: "kk:t93-fixture" }), reading("second", nomodelEnd)]), "unchecked"],
+    ["a policy: its own name, no reading stating an end", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, policy, [reading("first"), reading("second")]), "unchecked"],
+    ["a policy: a name that is neither a pick nor the policy", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "rest" } }, policy, [reading("first", nomodelEnd)]), "refused"],
+    ["a policy's name at a default of one reading", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, { ...single, policy: "least-candidate" }, [reading("first", nomodelEnd)]), "refused"],
   ];
   for (const [name, entry, want] of restates) {
     let got: string;
@@ -1306,6 +1378,33 @@ function defaultEndSelfTest(run?: { binding: Binding; kore: ReturnType<Binding["
     }
     report(got === want, `restates: ${name}`, got, want);
   }
+  // DEFAULT_END_POLICY_COUNTED: which parameters are policies' (a default with a policy and no
+  // reading), which parameters an entry or a case names by its policy's own name, and the line.
+  const policies = policiesOf([
+    entryOf(openOwn, undefined, policy),
+    entryOf(openOwn, undefined, { ...single, parameter: "fixture-single", policy: "least-candidate" }),
+    entryOf(openOwn, undefined, [{ parameter: "fixture-other", point: "two", policy: "per-case", picks: ["third", "fourth"], decided_by: "KCore", reason: "r" }]),
+    entryOf(openOwn, undefined, undefined),
+  ]);
+  const policyMap = JSON.stringify([...policies].sort());
+  const wantMap = JSON.stringify([["fixture-other", "per-case"], ["fixture-point", "least-candidate"]]);
+  report(policyMap === wantMap, "policy count: the policies' parameters", policyMap, wantMap);
+  const named: [string, Record<string, unknown>, string][] = [
+    ["an entry under its own policy's name", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, policy), "fixture-point"],
+    ["an entry under a pick", entryOf(openOwn, { ...nomodelEnd, readings: { "fixture-point": "second" } }, policy), ""],
+    ["a case under another entry's policy's name", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "fixture-point": "least-candidate" } }, undefined), "fixture-point"],
+    ["a case under two policies' names and a pick", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "fixture-point": "least-candidate", "fixture-other": "per-case", "fixture-single": "first" } }, undefined), "fixture-other,fixture-point"],
+    ["a policy's name at a default of one reading", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "fixture-single": "least-candidate" } }, undefined), ""],
+    ["another policy's name", entryOf({ open: [own, other] }, { ...nomodelEnd, readings: { "fixture-point": "per-case" } }, undefined), ""],
+    ["no default_end", entryOf(openOwn, undefined, policy), ""],
+  ];
+  for (const [name, entry, want] of named) {
+    const got = policyNamed(entry, policies).join(",");
+    report(got === want, `policy count: ${name}`, got, want);
+  }
+  const line = restatementSummary({ agreed: 2, mismatches: 0, unchecked: 1, policyTexts: 1, policyCases: 3 });
+  const wantLine = `default_end restatements: 2 agree, 0 mismatch, 1 unchecked (${DEFAULT_END_RESTATES}); under a policy's own name: 1 text entries, 3 cases (${DEFAULT_END_POLICY_COUNTED})`;
+  report(line === wantLine, "policy count: the summary line", line, wantLine);
   // ENDS_AGREE over finals, through the binding: patterns built as typed KORE JSON of t410's
   // constants and printed by the binding.
   if (run === undefined) {
