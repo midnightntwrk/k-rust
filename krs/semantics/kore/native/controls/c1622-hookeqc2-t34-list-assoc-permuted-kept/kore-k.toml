@@ -1,0 +1,44 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1622-hookeqc2-t34-list-assoc-permuted-kept.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1904-kdlistpat-t38-list-head-beside-frame's, with one sentence added:
+#   \equals(concat(concat(K1, K2), K3), concat(K2, concat(K1, K3))) [assoc{}()], K1, K2 and K3 element
+#   variables of T. KItem declared with hook{}("INT.Int"); T with hook{}("LIST.List"), its element symbol
+#   elem declared at (KItem); unit, elem and concat by their LIST hooks, at () : T, (KItem) : T and
+#   (T, T) : T, which pass kk:t405-hook-attribute [ruling.kore] (2)'s test; a at T and b at (KItem, T);
+#   their one-value, no-confusion, apart and no-junk axioms; the rewrite axiom a(concat(elem(X), F)) =>
+#   b(X, F). The start is a(concat(elem(1), elem(2))). No name is read, and the sentence's attribute
+#   assoc{}() is not read either.
+#   The values. By the hook attributes, T's elements are the finite sequences of KItem's elements, unit the
+#   empty one, elem the one of one item and concat their concatenation, total, with the empty sequence its
+#   unit (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], reason (3), [ruling.kore]
+#   (2)-(3)).
+#   The sentence. It holds at every valuation of K1, K2 and K3 (introduction-to-matching-logic.tex:767-768),
+#   so at K1 = elem(1), K2 = elem(2) and K3 = unit() it states concat(concat(elem(1), elem(2)), unit()) =
+#   concat(elem(2), concat(elem(1), unit())). The hook gives the left side the list 1, 2 and the right side
+#   the list 2, 1: two lists, their first items being 1 and 2, which are apart (kk:t34-collection-values
+#   [ruling.kore] (2)(c); kk:t405-hook-attribute [ruling.kore] (3)). A function application has at most one
+#   value, so the text states two values of one application there and has no model
+#   (kk:t340-hook-eq-values, settled, form no-model; kk:t193-hook-eq-user (3)).
+#   The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
+#   kore.k decides only the sentences of kk:t34-collection-values [ruling.kore] (2)(b)'s forms against the
+#   hook (ccKeep, section 9, HOOKEQC); each of this sentence's two operands applies concat, so concat's list
+#   holds it once per direction (bareEquality), and neither is of the associativity form (rules
+#   t34-hook-eq-assoc-left and t34-hook-eq-assoc-right: K2 stands where the law puts K1, and K1 where it puts
+#   K2). Both stay on concat's list, and the run answers the interim ticket KK-WAVE0-S2-HOOK-EQ (plainHook,
+#   section 12) under an expectation waiver in native/FLOW.toml citing kk:t340-hook-eq-values.
+#   What this control kills. hook-eq-coll-assoc-places-unchecked (MUTATIONS.toml) takes a sentence of the
+#   associativity sentence's shape as true of the hook without testing that each variable stands at the
+#   place the law names (both rules), so it drops both directions of this false sentence, and the run goes
+#   on to b(1, elem(2)) where the text has no model.
+
+[inputs]
+DEF = { "$file" = "c1622-hookeqc2-t34-list-assoc-permuted-kept.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1622-HOOKEQC2-T34-LIST-ASSOC-PERMUTED-KEPT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))" } }]

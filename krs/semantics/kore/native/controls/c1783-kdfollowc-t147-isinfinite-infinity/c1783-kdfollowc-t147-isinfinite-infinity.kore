@@ -1,0 +1,34 @@
+[]
+module C1783-KDFOLLOWC-T147-ISINFINITE-INFINITY
+  sort SortS{} []
+  // F is Float's domain, N Int's and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the hooks isInfinite's equation applies, by their hook attributes, at the sorts K's text declares them
+  hooked-symbol Lblgt{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.gt")]
+  hooked-symbol Lbllt{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.lt")]
+  hooked-symbol Lblneg{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.neg"), functional{}()]
+  hooked-symbol Lblmaxv{}(SortN{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.maxValue")]
+  hooked-symbol Lblprec{}(SortF{}) : SortN{} [function{}(), total{}(), hook{}("FLOAT.precision"), functional{}()]
+  hooked-symbol Lblexpb{}(SortF{}) : SortN{} [function{}(), total{}(), hook{}("FLOAT.exponentBits"), functional{}()]
+  hooked-symbol Lblor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.or"), functional{}()]
+  // isInf is isInfinite as K's text declares it, function and total with no hook (domains.md:1545)
+  symbol LblisInf{}(SortF{}) : SortB{} [function{}(), total{}(), functional{}()]
+  // go and every c-term denote exactly one element; no element is both go and a c-term
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}, X1:SortB{}))) [constructor{}()]
+  // the functional axioms kompile writes for the symbols declared total
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblneg{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblprec{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblexpb{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblor{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, LblisInf{}(K0:SortF{}))) [functional{}()]
+  // isInfinite's equation (domains.md:1673): isInf(F) = F >Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F)) orBool F <Float --Float maxValueFloat(..)
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortF{}, R} (X0:SortF{}, F:SortF{}), \top{R} ())), \equals{SortB{}, R} (LblisInf{}(X0:SortF{}), \and{SortB{}} (Lblor{}(Lblgt{}(F:SortF{}, Lblmaxv{}(Lblprec{}(F:SortF{}), Lblexpb{}(F:SortF{}))), Lbllt{}(F:SortF{}, Lblneg{}(Lblmaxv{}(Lblprec{}(F:SortF{}), Lblexpb{}(F:SortF{}))))), \top{SortB{}} ()))) []
+  // go steps to c of isInf at the tokens Infinity and -Infinity, both binary64
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(LblisInf{}(\dv{SortF{}}("Infinity")), LblisInf{}(\dv{SortF{}}("-Infinity")))) []
+endmodule []

@@ -2143,7 +2143,7 @@ misunderstanding = "A Float literal whose rational is exactly its format's round
 
 [[mutation]]
 id = "t144-rest-taken"
-misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text's own column: which value the token Infinity, or -Infinity, names is open per interpretation, so a comparison with a token and no NaN operand (but < and > of a token with itself) and isNaN at a token are stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity above every other Float value, of every format, -Infinity below, each an infinite value of its format). The edits are at the rules t144-infinity-token-order-ends (fCmpBy) and t144-infinity-isnan-ends (fIsNaN) (kore.k, FLOATSLICE). native/controls/c762-kdfloat6-t144-infinity-ends kills it: c(true, true, true, true, true, false, false) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text's own column: which value the token Infinity, or -Infinity, names is open per interpretation, so a comparison with a token and no NaN operand (but < and > of a token with itself) and isNaN at a token are stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity above every other Float value, of every format, -Infinity below, each an infinite value of its format). The edits are at the rules t144-infinity-token-order-ends (fCmpBy) and t144-infinity-isnan-ends (fIsNaN) (kore.k, FLOATSLICE). native/controls/c762-kdfloat6-t144-infinity-ends kills it: c(true, true, true, true, true, false, false) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY. So does native/controls/c1783-kdfollowc-t147-isinfinite-infinity, at isInfinite's equation: c(true, true) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))'''
@@ -2152,6 +2152,18 @@ misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text'
   file = "kore.k"
   find = '''rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)'''
   replace = '''rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hTicket(ticketFloatInfinity())'''
+
+# FOLLOWC: kk:t147-float-defined-ops's point float-isinfinite-at-infinity-tokens (row of that name,
+# default ends). isInfinite has no hook and its value at a token is its equation's, whose comparisons
+# at the token are t144's, so the reading rest is t144-rest-taken's first edit under t147's name, one
+# kore.k behaviour reached from two readings (as t796-kvar-position-variable-first-taken is t476's).
+[[mutation]]
+id = "t147-rest-taken"
+misunderstanding = "kk:t147-float-defined-ops's reading rest is taken: isInfinite at the tokens Infinity and -Infinity is the Bool its equation (domains.md:1673) gives at the value an interpretation gives the token, which the text does not say, so the comparisons the equation asks at a token, F >Float maxValueFloat(..) and F <Float --Float maxValueFloat(..), are stated by no sentence (against the registry's decided default ends, parameter float-isinfinite-at-infinity-tokens: the tokens name their format's infinities, beyond every finite value, as row float-infinity-token-order reads them, so isInfinite is true at both). The edit is t144-rest-taken's at the labelled rule t144-infinity-token-order-ends (kore.k, FLOATSLICE, fCmpBy), the rule the equation's comparisons meet; isNaN, which the equation does not ask, is left at its default. native/controls/c1783-kdfollowc-t147-isinfinite-infinity kills it: go => c(isInf(Infinity), isInf(-Infinity)), isInf with isInfinite's equation, ends {c(true, true)} under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))'''
+  replace = '''rule [t144-infinity-token-order-ends]: fCmpBy(_, A, B, T, false) => hTicket(ticketFloatInfinity())'''
 
 [[mutation]]
 id = "t142-rest-taken"
@@ -3309,7 +3321,7 @@ misunderstanding = "An evidence mutant of kk:t796-binder-middle-nonterminals, no
 # kore.k behaviour reached from two readings (as t802-rest-taken is t712-rest-taken's).
 [[mutation]]
 id = "t796-kvar-position-variable-first-taken"
-misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading variable-first: at a binder of three nonterminals, in T[A / B] the argument before the slash, A, is the KVar replaced, so (let x = x in x)[y / x] is let x = x in x (against the registry's decided default, parameter binder-middle-variable-position, default variable-last: B is the KVar replaced, as row substitution-variable-position reads it, the operation's argument order not turning on the binder it meets). The edit is t476-kvar-position-variable-first-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
+misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading variable-first: at a binder of three nonterminals, in T[A / B] the argument before the slash, A, is the KVar replaced, so (let x = x in x)[y / x] is let x = x in x (against the registry's decided default, parameter binder-middle-variable-position, default variable-last: B is the KVar replaced, as row substitution-variable-position reads it, the operation's argument order not turning on the binder it meets). The edit is t476-kvar-position-variable-first-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1782-kdfollowc-t796-let-substone kills it at a binder of three nonterminals: go => c((let x = x in x)[y / x]) ends {c(let x = y in x)} under variable-last; taken, {c(let x = x in x)} (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC). native/controls/c1490-kdsubst-t476-substone kills it at a binder of two: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
@@ -3317,11 +3329,29 @@ misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is 
 
 [[mutation]]
 id = "t796-kvar-position-position-rest-taken"
-misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading position-rest: at a binder of three nonterminals each interpretation takes one of the two arguments of T[A / B] as the KVar, and the value is what each gives, one term no sentence names where they differ (against the registry's decided default, parameter binder-middle-variable-position, default variable-last). The edit is t476-kvar-position-position-rest-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x) (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
+misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading position-rest: at a binder of three nonterminals each interpretation takes one of the two arguments of T[A / B] as the KVar, and the value is what each gives, one term no sentence names where they differ (against the registry's decided default, parameter binder-middle-variable-position, default variable-last). The edit is t476-kvar-position-position-rest-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1782-kdfollowc-t796-let-substone kills it at a binder of three nonterminals: go => c((let x = x in x)[y / x]) ends {c(let x = y in x)} under variable-last; taken, the choices give let x = y in x and let x = x in x, and the value is the unnamed application, {c((let x = x in x)[y / x])} (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC). native/controls/c1490-kdsubst-t476-substone kills it at a binder of two: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x) (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
+
+# FOLLOWC: kk:t469-rangemap-element-choice-writings's point injective-attribute (row
+# rangemap-element-injective, default injectivity-unless-equated). The one-way fact of r|-> is asked
+# where a non-linear left side binds one variable at two range maps of one head; under the default
+# kore.k does not read it (the ticket), under injective-word it reads it from the attribute.
+[[mutation]]
+id = "t469-injective-attribute-injective-word-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading injective-word is taken at injective-attribute: injective{}() on r|-> (hook{}(\"RANGEMAP.elementRng\")) states that two applications of r|-> at different arguments never share a value, whatever sentences stand, so kore.k reads r|->'s one-way fact from the attribute (against the registry's decided default injectivity-unless-equated, parameter rangemap-element-injective: the attribute states nothing beyond r|->'s equations, which the hook convention adds at every proper range, kk:t405-hook-attribute [ruling.kore] (2), so kore.k reads no one-way fact from it at r|->). The edit is at the labelled rule t801-unless-equated-one-way (kore.k section 3, injFunctionOneWay): at the hook RANGEMAP.elementRng the hook operand and the criterion's operand are dropped. native/controls/c1784-kdfollowc-t469-rangemap-nonlinear tells it apart from kore.k: the start g([0, 1) r|-> 1, [0, 1) r|-> 2) beside g(X, X) => b; under the default the two range maps' apartness asks r|->'s one-way fact, which kore.k does not read, and the run answers unsupported(KK-WAVE0-L3-UNSTATED); taken, the two are apart and the run ends {g([0, 1) r|-> 1, [0, 1) r|-> 2)}, which is c1784's end, the text's under every reading (t469 (1) makes r|-> injective at proper ranges): a ticket against finals, not two readings parting (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC). c1784's expectation is waived (FLOW.toml), so it counts toward no kill, and the mutant rests on a mutation waiver while_waived c1784"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool equatedSym(F) in Fu'''
+  replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
+       andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool (hookOf(At, F) ==String "" andBool notBool equatedSym(F) in Fu))'''
 
 [[mutation]]
 id = "t469-empty-range-element-empty-range-unit-taken"
@@ -3898,6 +3928,52 @@ misunderstanding = "a sentence of a collection concatenation's right unit form, 
     => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q'''
   replace = '''rule [t34-hook-eq-unit-right]: ccUnitR(At, Sy, F:KoreSymbolId, V:KorePattern, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), _:KorePattern)
     => ccUnit(Sy, At, F, U) andBool ccVar(V)'''
+
+[[mutation]]
+id = "hook-eq-coll-unit-left-unchecked"
+misunderstanding = "a sentence of a collection concatenation's left unit form, concat(unit(), K) = R, is taken as the unit sentence of kk:t34-collection-values [ruling.kore] (2)(b) whatever its right side R, so it is dropped as adding no value even where R is not K and the sentence is false of the hook, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; its point (3): the list of one element is not the list of none). The edit is at the labelled rule t34-hook-eq-unit-left (kore.k, section 9, HOOKEQC), hook-eq-coll-unit-unchecked's mirror. native/controls/c1621-hookeqc2-t34-list-unit-left-false-kept kills it: concat(unit(), K) = unit() kept on concat's list, the interim ticket (waived to nomodel(kk:t340-hook-eq-values) in FLOW.toml), against the final b(1, elem(2)) (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, Q:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q'''
+  replace = '''rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, _:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V)'''
+
+[[mutation]]
+id = "hook-eq-coll-assoc-places-unchecked"
+misunderstanding = "a sentence of a collection concatenation's associativity shape, concat(concat(X, Y), Z) = concat(X2, concat(Y2, Z2)) with variables at the six places, is taken as the associativity sentence of kk:t34-collection-values [ruling.kore] (2)(b) whichever variable stands at each place, so it is dropped as adding no value even where the right side's variables are not the left side's in their order and the sentence is false of the hook, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model) and t34 [ruling.kore] (2)(c) (two lists are one exactly where they have the same items in the same order). An equality applying concat on both sides is two entries of concat's list, one per direction (bareEquality), so the edit is at both labelled rules, t34-hook-eq-assoc-left and t34-hook-eq-assoc-right (kore.k, section 9, HOOKEQC), each dropping its place tests. native/controls/c1622-hookeqc2-t34-list-assoc-permuted-kept kills it: concat(concat(K1, K2), K3) = concat(K2, concat(K1, K3)) kept, the interim ticket (waived to nomodel(kk:t340-hook-eq-values) in FLOW.toml), against the final b(1, elem(2)) (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2'''
+  replace = '''rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2'''
+  replace = '''rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool ccVar(X2) andBool ccVar(Y2) andBool ccVar(Z2)'''
+
+[[mutation]]
+id = "hook-eq-coll-map-unread-taken"
+misunderstanding = "MAP.concat's own associativity and unit sentences (as kompile writes them for _Map_ in every text's prelude) are not decided against the hook, as if kk:t34-collection-values [ruling.kore] (2)(b) wrote its order sentences for LIST.List and SET.Set only: every application of a Map concatenation answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though (2)(b) names MAP.Map among the sorts whose unit and concatenation hooks the sentences are written at, true of the hook also where one side has no value (the other then having none, kk:t36-map-concat), so they add no value (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)). The edit is at the labelled rule t34-hook-eq-concat-hooks (kore.k, section 9, HOOKEQC), which leaves MAP.concat out. native/controls/c1620-hookeqc2-t34-map-order-eqs kills it: the finals b(1, elem(3, 4)) and b(3, elem(1, 2)) against the ticket (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"'''
+  replace = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat"'''
+
+[[mutation]]
+id = "t34-collection-values-unread-taken"
+misunderstanding = "two ground collection values of one library sort (as a variable met twice binds, or two values of one application are) are compared as two applications, argument by argument, so their apartness rests on a one-way fact of the element and concatenation symbols, which the text does not write (and the concatenation is no one-way symbol: (A B) C and A (B C) are one list), kore.k before HOOKEQC2: the match answers KK-WAVE0-L3-UNSTATED (oneWayWhy), against kk:t34-collection-values [ruling.kore] (2)(c) (settled: two collection terms are one collection exactly where they have the same items, for LIST.List in the same order, and otherwise have no element in common, whatever facts the element symbol's attributes state). The edit is at the labelled rule t34-collection-values-compared (kore.k, section 4, HOOKEQC2), which it never applies. native/controls/c1623-hookeqc2-t34-list-values-apart kills it: p(L, L) => same(L) at p(concat(elem(1), elem(2)), concat(elem(2), elem(1))), the start final, against the unstated fact [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]'''
+  replace = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) andBool false [priority(35)]'''
 
 [[mutation]]
 id = "t38-one-substitution-taken"
