@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c1840-hookeqb-t340-bool-eq-false (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C1840-HOOKEQB-T340-BOOL-EQ-FALSE"
+argument = '''
+The text: B declared with hook{}("BOOL.Bool"); or at (B, B) : B declared with hook{}("BOOL.or"),
+function, total and functional, as K's text declares _orBool_; constructors go and c of one
+argument at B, with their one-value and apart axioms written by hand; the rewrite axiom
+go => c(or(false, false)), each literal a \dv of B; and one sentence of the text's own that applies
+or, in the form kompile writes for B orBool true => B: \implies(\in(X0, B) and \in(X1, true),
+or(X0, X1) = B). No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The values. The hook gives or the disjunction of two Bools at every pair (kk:t405-hook-attribute A;
+domains.md's _orBool_ carries hook(BOOL.or)), and B's elements are true and false, distinct, and no
+other (kk:t405-hook-attribute (D)).
+The sentence. Its premise holds exactly where X0 is B's value and X1 is true, so it states
+or(b, true) = b at every b of B (kk:t11-eq-applies). At b = false the hook gives or(false, true) =
+true and the sentence false, and true and false are distinct: the text states two values of one
+application there. A sentence of the text's own false of a hook's values at some argument leaves the
+text no model (kk:t340-hook-eq-values, settled, form no-model; kk:t237-hook-eq-owed (4);
+kk:t193-hook-eq-user (3)), whatever the run does.
+The step. go is go's left side, and its right side applies or, so the run reaches an application of
+or: the end is nomodel("kk:t340-hook-eq-values"). No unsettled entry bears.
+What this control kills. hook-eq-bool-unchecked (MUTATIONS.toml) takes every BOOL hook's own
+sentence as true of the hook (rule t340-hook-eq-false), so or keeps the hook's value and the end is
+the finals c(false). hook-eq-bool-ticket-kept, kore.k before HOOKEQB, decides no such sentence (rule
+t193-hook-eq-sifted), and the run answers or's KK-WAVE0-S2-HOOK-EQ.
+'''
+
+[[end]]
+nomodel = "kk:t340-hook-eq-values"

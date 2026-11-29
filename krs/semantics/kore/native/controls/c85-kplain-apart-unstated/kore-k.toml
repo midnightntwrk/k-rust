@@ -15,10 +15,14 @@
 #   is not met; no reading of an entry states it. In a model where a and b are apart, a is final and the
 #   end is the finals a; in one where they are one element, a steps to a, endlessly, and the end is no
 #   final at all (kk:t06-final-configuration). kk:t423-unstated-fact-conditional-end rules the end: one
-#   finals list whose patterns carry the missing apart fact as a condition, the same in every model; its
-#   normal form is not ruled (../SCHEMA.md 2.3, "The patterns").
-#   The end: unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer to t423's conditioned end (README.md,
-#   "The step", Matching, "apart"). Writing \not(\and(a, b)) would make the end the finals a.
+#   finals list whose patterns carry the missing apart fact as a condition, the same in every model.
+#   The end. Not taken (a and b apart), a is final: the state cut by b's left side, W1 of ../SCHEMA.md
+#   2.3's conditioned normal form (CONDNF, k-rust-a8's ruling of 2026-11-28), \and(a, \not(b)).
+#   Taken (a and b one element), the state steps to a under \ceil(\and(a, b)) (W2), where the rule
+#   applies again, endlessly, and no final is added. So the end is the one conditioned pattern
+#   \and{SortS{}}(Lbla{}(), \not{SortS{}}(Lblb{}())). kore.k computes it (section 5b, rules t423-condnf-split and
+#   t423-condnf-final); before it answered unsupported("KK-WAVE0-L3-UNSTATED"), the interim answer to
+#   t423's conditioned end. Writing \not(\and(a, b)) would make the end the finals a.
 
 [inputs]
 DEF = { "$file" = "c85-kplain-apart-unstated.kore" }
@@ -27,4 +31,4 @@ MODULE = "C85-KPLAIN-APART-UNSTATED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

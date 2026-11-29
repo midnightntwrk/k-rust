@@ -1,0 +1,45 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1306-depart-t785-replace-overlapping.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); rep, not total, gains no
+#   one-value axiom, so they state nothing of rep("aaa", "aa", "b", 2).
+#   The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); rep
+#   declared with hook{}("STRING.replace") at (T, T, T, N) : T, function{}() and no total{}(), as K's text
+#   declares replace (domains.md:1853); constants go and c of one argument at T; the one-value axioms of
+#   go and of every c-term; the apart axiom; and the one rewrite axiom go => c(rep("aaa", "aa", "b", 2)).
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's
+#   by their sort hooks, and rep passes t405 (2)'s test at the sorts K's text states STRING.replace at,
+#   (String, String, String, Int) : String. replace is used and not replaceAll, which K's text declares
+#   total (1852).
+#   The value of rep("aaa", "aa", "b", 2). "aa" occurs in "aaa" at 0 and at 1, which share a character:
+#   the subject of kk:t785-replace-overlap, settled, which names this application (its points: "ba").
+#   Its (2): the left-to-right occurrences are those at the least index and then at the least index at
+#   or past the end of the one before, here 0 alone, m' = 1. Its (3), from the equations
+#   (domains.md:1911-1916): k = 2 > 0 and findString("aaa", "aa", 0) = 0, so the value is the empty head,
+#   "b", then replace("a", "aa", "b", 1), which the owise equation states is "a", "aa" occurring in "a"
+#   at no index: "ba", S with its first min(2, 1) left-to-right occurrences replaced. Its (5) and (6): the
+#   prose names no other string (two overlapping occurrences are no two disjoint parts of "aaa"), and no
+#   sentence states another value or none. So the text's answer is "ba", the registry row's text column
+#   consume-disjoint-matches.
+#   The strict end. kk:t785-replace-overlap is settled and its answer here is "ba": the right side
+#   c("ba") has a value, so t03's question does not arise; go's one successor is c("ba"), final, and the
+#   strict end is {c("ba")}, the text's settled answer. It is c268's route: the strict right side has a value.
+#   No registry row. KCore's rel51 drops the departure row string-replace-overlapping-occurrences, so the settled point takes no row
+#   and no default: kore.k gives the text's answer in every run, the strict one included, and the control
+#   has no [default_end].
+#   What this control tells. A kore.k that takes the measured backend's sense (its column
+#   size-from-overlapping-matches) gives {c("b")}; one that leaves the application a residual, as the
+#   dropped row's rest did, gives {c(rep("aaa", "aa", "b", 2))}. Neither is {c("ba")}.
+
+[inputs]
+DEF = { "$file" = "c1306-depart-t785-replace-overlapping.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1306-DEPART-T785-REPLACE-OVERLAPPING"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ba\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
