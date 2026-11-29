@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c381-ovl-uncovered-ticket.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c380-ovl-covered-lower's family and sentences (kk:t197-overload-ctor's sumEE and sumEI,
@@ -26,6 +27,10 @@
 #   under #as-written the theory has no model (the overload axiom and kore.txt:78 contradict at every
 #   e and i); under #distinct the end is {sumEE(a, a)} as under the default. Before OVLSLICE's
 #   increment 2 kore.k answered unsupported("KK-OVL-UNCOVERED") here.
+#   The strict end. Since overload-equal-covered-only and as-written move the end, the strict end is open
+#   on kk:t407-overload-uncovered, and the default end {sumEE(a, a)} follows from the registry's decided
+#   policy and its pick here (row overload-uncovered-arguments, meet-closed-family, overload-equal,
+#   kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c381-ovl-uncovered-ticket.kore" }

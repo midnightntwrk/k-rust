@@ -30,6 +30,11 @@
 #   each block (KK-EQ-SILENT): strict, at the step c(X, Y) => d, which drops the residual; under
 #   undefined-rhs-does-not-block, at go's step. c506-floatslice-t145-two-formats, where the
 #   application stands in the end, does not tell t145's rest from some-value.
+#   The strict end. t145's rest moves the end (above), and so does its no-value (go's right side then
+#   has no value and go no successor under applied-blocks, {}); neg-infinity's other reading does not, neg
+#   being total and its value at the token one element under every reading. So the strict end is open on
+#   kk:t145-float-arith-two-formats, and the default end {d} follows from the registry's decided reading
+#   (row float-arith-mixed-formats, some-value, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c811-kdfloat7-unnamed-defined.kore" }

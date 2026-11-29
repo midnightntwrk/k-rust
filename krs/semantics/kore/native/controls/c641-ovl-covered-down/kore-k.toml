@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c641-ovl-covered-down.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c381-ovl-uncovered-ticket's (kk:t197-overload-ctor's sumEE and sumEI at SortE{} and
@@ -16,10 +17,14 @@
 #   element sumEI(a, v), and the written kore.txt:78 is false there.
 #   The end. r's left side sumEI(E, I) matches sumEI(a, v) at E = a, I = v: r applies, and the successor
 #   is c, one element. c and sumEI both carry constructor{}() and c is named by no overload attribute,
-#   so they are apart (kk:t396-ctor-attribute-alone, default constructors-for-sort), r does not apply to
-#   c, and the end is the finals {c}. Under kk:t407-overload-uncovered#distinct (t197's distinct, the
-#   restriction dropped) the start is apart from every sumEI term and the end is {sumEE(a, inj(v))};
-#   under #as-written the theory has no model at that pair.
+#   so they are apart (kk:t396-ctor-attribute-alone, default constructors-unless-equated), r does not
+#   apply to c, and the end is the finals {c}. Under kk:t407-overload-uncovered#distinct (t197's
+#   distinct, the restriction dropped) the start is apart from every sumEI term and the end is
+#   {sumEE(a, inj(v))}; under #as-written the theory has no model at that pair.
+#   The strict end. Since distinct and as-written move the end, at both points, the strict end is open on
+#   kk:t197-overload-ctor and kk:t407-overload-uncovered, and the default end {c} follows from the
+#   registry's decided default and policy pick (rows overload-covered-arguments, overload-equal, and
+#   overload-uncovered-arguments, meet-closed-family, overload-equal, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c641-ovl-covered-down.kore" }
