@@ -51,5 +51,4 @@ reg-rule	kk:t140-float-ieee-references	open-points.toml:float-inexact-arithmetic
 reg-rule	kk:t435-literal-rule-view	open-points.toml:literal-own-prec-in-rule-view.reason
 reg-rule	kk:t443-hookless-token-beyond-regex	open-points.toml:hookless-token-beyond-regex.reason
 reg-rule	kk:t469-rangemap-element-choice-writings	open-points.toml:rangemap-choice-empty.reason
-reg-rule	kk:t469-rangemap-element-choice-writings	open-points.toml:rangemap-element-injective.reason
 reg-rule	kk:t90-float-literal-forms	open-points.toml:float-literal-forms.reason
