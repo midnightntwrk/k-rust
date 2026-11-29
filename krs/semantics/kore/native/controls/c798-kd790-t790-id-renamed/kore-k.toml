@@ -21,15 +21,15 @@
 #   kk:t495-bytes-foreign-enum-value's point) and rest (the application has no stated value).
 #   The strict end. The text does not choose, and the readings give different ends: the end is open on
 #   kk:t790-hook-constant-recognition.
-#   The end under the registry's decided defaults. Under t790's by-id (parameter
-#   hook-constant-recognition) the symbol is the constant its id names, and Lblle names none, so le is a
-#   constructor of E outside BYTES' constants: t495's point, whose decided default described (parameter
-#   bytes-conversion-added-enum-constructor) treats it as one of BYTES' two orders, the text not saying
-#   which. So the application is <02 01> in some interpretations and <01 02> in others, no one value of
-#   the text, and go's one final c(..) holds that Bytes value. The end is not written: kore.k carries no
-#   value that is one of two (KK-WAVE0-S2-BYTES-ENUM, TICKETS.toml), and an end holding a Bytes value has
-#   no written form besides (gap G10, as at c301-bytesslice-g10-bytes-end). It names the first:
-#   KK-WAVE0-S2-BYTES-ENUM.
+#   The end under the registry's decided default by-id (kk:t790-hook-constant-recognition [default];
+#   parameter hook-constant-recognition). The symbol is the constant its id names, and Lblle names none,
+#   so le is a constructor of E outside BYTES' constants: kk:t495-bytes-foreign-enum-value's point. Its
+#   decided default described (parameter bytes-conversion-added-enum-constructor) treats le as one of
+#   BYTES' two orders, the text not saying which, so the application is <02 01> in some interpretations
+#   and <01 02> in others, and go's one final c(..) holds that Bytes value; kore.k carries no value that
+#   is one of two, and an end holding a Bytes value has no written form besides (gap G10, as at
+#   c301-bytesslice-g10-bytes-end). The end is not written: an unsupported end states no end, and its
+#   ticket is t495's point itself, KK-WAVE0-S2-BYTES-ENUM (TICKETS.toml).
 #   What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), one Bytes value,
 #   KK-WAVE0-S2-BYTES-END (G10). t790-rest-taken leaves the application a residual of unknown
 #   definedness, {c(i2b(2, 258, le))}, which holds no Bytes value. Neither is KK-WAVE0-S2-BYTES-ENUM.
