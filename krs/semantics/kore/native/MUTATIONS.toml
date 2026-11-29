@@ -3912,3 +3912,31 @@ misunderstanding = "at the library's Set sort a concatenation of sets with an it
   replace = '''rule pick(Fa, rb(G:KoreSymbolId, U:ElemOf), OW, E:KorePattern, Es, ListItem(X) After, Before, Fs, A, M)
     => pick(Fa, rb(G, U), OW, E, Es, After, Before ListItem(X), Fs, A, assign(Fa, rb(G, U), OW, Es, Before After, Fs, pairAcc(Fa, A, E, X),
          #if collKindOf(hookOf(cxAtOf(Fa), G)) ==K collSet #then assign(Fa, rb(G, U), OW, Es, Before ListItem(X) After, Fs, pairAcc(Fa, A, E, X), M) #else M #fi))'''
+
+[[mutation]]
+id = "t38-list-order-ignored-taken"
+misunderstanding = "a List pattern in a rule's left side is matched as a Set pattern is, each element pattern at any item not taken yet and the frame taking the rest, whatever their written positions, as if a list were given by its items alone (against kk:t38-collection-patterns, settled: [ruling] \"for a List the element patterns take the items at their positions and the frame the items between\", reason (4): ListItem(X) L denotes ListItem(1) ListItem(2) exactly at X = 1, L = ListItem(2), so b(ListItem(1) ListItem(2)) has the successor v(1) and not v(2); kk:t34-collection-values [ruling] and [ruling.kore] (2)(c): a list is a sequence in which the order counts). The edit is at the labelled rule t38-list-positions (kore.k section 12, collMatchAt), which sends a List pattern to the Map and Set matcher (patParts, assign) in place of the positional walk (listParts, listWalk). native/controls/c1904-kdlistpat-t38-list-head-beside-frame kills it: a(ListItem(X) L) => b(X, L) at a(ListItem(1) ListItem(2)) ends {b(1, ListItem(2))}, taken also b(2, ListItem(1)); native/controls/c1905-kdlistpat-t38-list-tail-beside-frame ({b(2, ListItem(1))}, b(1, ListItem(2)) added), c1907-kdlistpat-t38-list-no-frame-same-length ({b(1, 2)}, b(2, 1) added) and c1910-kdlistpat-t38-list-frame-between ({b(1, ListItem(2), 3)}, taken six finals) too (krust krun of the mutant's own kcompile, answer.ts, KDLISTPAT) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-list-positions]: collMatchAt(collList, Fa, RB, OW, P:KorePattern, Ts:ItemsOf)
+    => listMatchBy(Fa, RB, OW, listParts(cxSyOf(Fa), cxAtOf(Fa), P), Ts)'''
+  replace = '''rule [t38-list-positions]: collMatchAt(collList, Fa, RB, OW, P:KorePattern, Ts:ItemsOf)
+    => collMatchBy(Fa, RB, OW, patParts(cxSyOf(Fa), cxAtOf(Fa), P), Ts)'''
+
+[[mutation]]
+id = "t38-list-frame-wrong-end-taken"
+misunderstanding = "a List pattern's frame is read at the end of the list whatever its written position: the element patterns written after the frame take the items right after those before it, and the frame takes the last items, as if L ListItem(X) were ListItem(X) L (against kk:t38-collection-patterns, settled: [ruling] \"the element patterns take the items at their positions and the frame the items between\", with reason (4)'s order; kk:t34-collection-values [ruling.kore] (2)(c): two lists are one exactly where they have the same items in the same order). The edit is at the labelled rule t38-list-frame-between (kore.k section 12, listFrame), which gives the element patterns after the frame the first items left and the frame the rest. native/controls/c1905-kdlistpat-t38-list-tail-beside-frame kills it: a(L ListItem(X)) => b(X, L) at a(ListItem(1) ListItem(2)) ends {b(2, ListItem(1))}, taken {b(1, ListItem(2))}; native/controls/c1910-kdlistpat-t38-list-frame-between too ({b(1, ListItem(2), 3)}, taken {b(1, ListItem(3), 2)}). c1904 does not move (no element pattern after its frame) (krust krun of the mutant's own kcompile, answer.ts, KDLISTPAT) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-list-frame-between]: listFrame(Fa, RB, OW, F:KorePattern, Ps, Ts, A, M)
+    => listSuffix(Fa, RB, OW, F, takeL(size(Ts) -Int size(Ps), Ts), Ps, dropL(size(Ts) -Int size(Ps), Ts), A, M)'''
+  replace = '''rule [t38-list-frame-between]: listFrame(Fa, RB, OW, F:KorePattern, Ps, Ts, A, M)
+    => listSuffix(Fa, RB, OW, F, dropL(size(Ps), Ts), Ps, takeL(size(Ps), Ts), A, M)'''
+
+[[mutation]]
+id = "t38-list-no-frame-prefix-taken"
+misunderstanding = "a List pattern of element patterns and no frame matches every list that starts with their items, the items after them dropped, as a prefix test would (against kk:t38-collection-patterns [ruling] reason (2), settled, said of any left side: CONCAT(ELEM(E1), .., ELEM(En)) denotes a list of exactly n items, and kk:t34-collection-values [ruling.kore] (2)(c): lists of a different number of items are different lists). The edit is at the labelled rule t38-list-no-frame-same-order (kore.k section 12, listWalk), which gives the walk's one alternative its valuation with the items left over dropped. native/controls/c1908-kdlistpat-t38-list-no-frame-longer kills it: a(ListItem(X) ListItem(Y)) => b(X, Y) at a(ListItem(1) ListItem(2) ListItem(3)) ends {a(ListItem(1) ListItem(2) ListItem(3))}, the start final, taken {b(1, 2)}. c1907 does not move (the same length) (krust krun of the mutant's own kcompile, answer.ts, KDLISTPAT) [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t38-list-no-frame-same-order]: listWalk(Fa, RB, OW, .List, Ts, A, M) => frames(Fa, RB, OW, .List, Ts, A, M)'''
+  replace = '''rule [t38-list-no-frame-same-order]: listWalk(Fa, RB, OW, .List, _:List, A, M) => frames(Fa, RB, OW, .List, .List, A, M)'''

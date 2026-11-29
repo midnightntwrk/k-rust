@@ -542,3 +542,8 @@ t38-set-unruled-taken = ["collections"]
 # common, against t35's nilpotence); a Set cell collection's pattern matched without t207 (5)'s row.
 t38-set-two-frames-taken = ["collections"]
 t38-set-item-twice-taken = ["collections"]
+# KDLISTPAT: a List pattern matched as a Set one (order ignored); the frame read at the end whatever its
+# position; a pattern of no frame matched as a prefix.
+t38-list-order-ignored-taken = ["collections"]
+t38-list-frame-wrong-end-taken = ["collections"]
+t38-list-no-frame-prefix-taken = ["collections"]
