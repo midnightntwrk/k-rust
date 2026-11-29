@@ -8,6 +8,7 @@
 #   An end under a decided default of an open point (KSHAPE2): the shaped text adds no no-confusion,
 #   injectivity or one-value axiom here (each constructor's facts are written by hand); beside the marks
 #   only the no-junk axiom of the constructors' sort is new.
+#   KSHAPE3: it states no number of r or r', so each reading's end, and the open point, stand.
 #   The text: at the one sort SortS{}, r = a => b with owise{}() and priority{}("300"), beside
 #   r' = a => c with priority{}("250"), the number 250 (kk:t02-step-successors [ruling.kore] (1)).
 #   The text states that a, b and c each denote one element and that no two share one. It is

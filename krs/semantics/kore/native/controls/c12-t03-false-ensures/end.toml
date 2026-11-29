@@ -9,6 +9,8 @@ derivation below uses only the hand-written sentences, which the shaped text kee
 An end under a decided default of an open point (KSHAPE2): the shaped text adds no no-confusion,
 injectivity or one-value axiom here (each constructor's facts are written by hand); beside the marks
 only the no-junk axiom of the constructors' sort is new.
+KSHAPE3: f gains no one-value axiom, and the no-junk axiom names no value, so f(a) still denotes
+nothing and both of t03's readings stand.
 The text: at the one sort SortS{}, f a function symbol; e, f(X0) = \and(b, a = b) where X0 is a,
 with no priority mark; e', f(X0) = c for every X0, with owise{}(); the rewrite axiom d => f(a).
 Each constant denotes one element, and no two share one (so a = b is false).
