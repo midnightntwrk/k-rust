@@ -185,7 +185,8 @@ fn hook_of(term: &Term) -> Option<(&str, &[Term])> {
 }
 
 /// An Int key or bound written as a `KItem`: the injection of an `Int` domain value, or the
-/// domain value itself. A literal of an `Int`-named sort that carries no hook (a hookless
+/// domain value itself, at `SortInt` or at any sort the definition hooks `INT.Int`
+/// ([`read_int`]). A literal of an `Int`-named sort that carries no hook (a hookless
 /// literal, kk:t440-hookless-token-dv) is no `Int` value, and is not read.
 fn int_key(term: &Term) -> Option<BigInt> {
     if term.attributes().holds_hookless_literal() {
@@ -410,17 +411,28 @@ fn find_range(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Built
     if !fused {
         return Ok(BuiltinResult::Value(range.range_term()));
     }
-    split_writing(&arguments[0], range.range_term(), written.range_term())
+    split_writing(
+        &arguments[0],
+        || range.range_term(),
+        || written.range_term(),
+    )
 }
 
 /// An answer that rests on rangemap-contiguous-split-writing: `merged` and `as-written` give
-/// their own; any other reading computes nothing here.
-fn split_writing(at: &Term, merged: Term, as_written: Term) -> HookResult<BuiltinResult> {
+/// their own; any other reading computes nothing here. Only the answer of the reading taken is
+/// built: a value the hook builds is a construction of the evaluation, whose sort's kind the
+/// evaluation entry checks against the definition, so the other reading's answer (an Int count
+/// at `SortInt` in a definition whose Int sort has another name) is never built.
+fn split_writing(
+    at: &Term,
+    merged: impl FnOnce() -> Term,
+    as_written: impl FnOnce() -> Term,
+) -> HookResult<BuiltinResult> {
     let point = OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING;
     let reading = chosen_reading(point, false);
     at_open_point(point, &[reading], at, || match reading? {
-        MERGED => Some(Stated::Answer(BuiltinResult::Value(merged))),
-        AS_WRITTEN => Some(Stated::Answer(BuiltinResult::Value(as_written))),
+        MERGED => Some(Stated::Answer(BuiltinResult::Value(merged()))),
+        AS_WRITTEN => Some(Stated::Answer(BuiltinResult::Value(as_written()))),
         _ => None,
     })
 }
@@ -435,11 +447,15 @@ fn size(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResu
     let Some(ranges) = merged(&pieces, sorts) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let count = int_term(BigInt::from(ranges.len()));
+    let count = |count: usize| int_term(BigInt::from(count));
     if ranges.iter().all(|(_, fused)| !fused) {
-        return Ok(BuiltinResult::Value(count));
+        return Ok(BuiltinResult::Value(count(ranges.len())));
     }
-    split_writing(&arguments[0], count, int_term(BigInt::from(pieces.len())))
+    split_writing(
+        &arguments[0],
+        || count(ranges.len()),
+        || count(pieces.len()),
+    )
 }
 
 /// A range map's written pieces, sorted by their lower bounds, and its ranges, each with whether

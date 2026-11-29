@@ -27,7 +27,10 @@ use crate::{
 /// A definition states them in its own sorts (`Sort`): a loaded definition in its KORE sorts,
 /// the frontend in the sorts it emits. Every implementation must give the answers the emitted
 /// definition gives once it is loaded, so that an evaluation over these facts and one over the
-/// loaded definition agree.
+/// loaded definition agree wherever the first gives a value. Facts without a loaded definition's
+/// table of sorts ([`DeclarationFacts::loaded_sorts`]) leave unevaluated an application whose
+/// arguments the readers would read only through that table (an Int at a sort hooked `INT.Int`
+/// under another name), which the loaded definition then evaluates.
 pub trait DeclarationFacts {
     type Sort;
 
@@ -42,10 +45,27 @@ pub trait DeclarationFacts {
     /// Whether `sub` is `sup` or a subsort of it in the order the definition's subsort axioms
     /// state. An open question (a sort variable, an undeclared sort) is not a subsort.
     fn check_subsort(&self, sub: &Self::Sort, sup: &Self::Sort) -> bool;
+
+    /// The loaded definition's table of sorts, for the domain readers inside a hook evaluation,
+    /// which see a term and no facts (`super::HookSorts`): with it they read a domain value at a
+    /// sort hooked with a builtin domain under another name as that builtin's value. `None`
+    /// where the facts are not a loaded definition's (the frontend's constant fold), whose
+    /// readers then read the builtin's name only and leave such an application as written.
+    fn loaded_sorts(&self) -> Option<&LoadedSorts> {
+        None
+    }
 }
+
+/// A loaded definition's table of sorts ([`DeclarationFacts::loaded_sorts`]).
+pub type LoadedSorts =
+    std::sync::Arc<std::collections::BTreeMap<crate::term::Name, crate::definition::SortInfo>>;
 
 impl DeclarationFacts for BackendDefinition {
     type Sort = Sort;
+
+    fn loaded_sorts(&self) -> Option<&LoadedSorts> {
+        Some(self.sort_table())
+    }
 
     fn domain_kind(&self, sort: &Sort) -> Option<DomainKind> {
         Self::domain_kind(self, sort)
