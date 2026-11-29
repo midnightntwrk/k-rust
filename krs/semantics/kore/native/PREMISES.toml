@@ -235,7 +235,6 @@ t427-no-value-taken = ["defaults"]
 t427-rest-taken = ["defaults"]
 t441-rest-taken = ["defaults"]
 t441-some-value-taken = ["defaults"]
-t441-no-value-taken = ["defaults"]
 t441-modulus-dividend-taken = ["defaults"]
 # BYTESSLICE's decided points (kcore/open-points.toml rows replaceat-end-bound, memset-bounds,
 # bytes-negative-start, memset-value-range, bytes-to-int-empty): each -taken mutant edits a labelled
@@ -286,7 +285,7 @@ t142-rest-taken = ["defaults"]
 t90-literal-forms-prose-form-taken = ["defaults"]
 t90-literal-forms-productions-taken = ["defaults"]
 float-literal-underflow-range-taken = ["hooks"]
-t140-rest-taken = ["defaults"]
+t804-rest-taken = ["defaults"]
 t145-no-value-taken = ["defaults"]
 t145-rest-taken = ["defaults"]
 t143-zero-divisor-signed-limits-taken = ["defaults"]
@@ -546,6 +545,10 @@ t538-signed-taken-length = ["defaults"]
 # variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-bool-unchecked = ["hooks"]
 hook-eq-bool-ticket-kept = ["hooks"]
+# HOOKEQC: a collection concatenation's own order sentences, decided against the hook by their form
+# (kk:t34-collection-values [ruling.kore] (2)(b), kk:t193-hook-eq-user, kk:t340-hook-eq-values).
+hook-eq-coll-order-ticket-kept = ["hooks"]
+hook-eq-coll-unit-unchecked = ["hooks"]
 # KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
 # section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
 t38-one-substitution-taken = ["collections"]
@@ -570,3 +573,5 @@ t470-mpfr-read-evidence = ["hooks"]
 t38-list-order-ignored-taken = ["collections"]
 t38-list-frame-wrong-end-taken = ["collections"]
 t38-list-no-frame-prefix-taken = ["collections"]
+# KDDEFGAPS: t307's evaluates-to-true at a predicate requires at Bool (the requires never holds).
+t307-evaluates-to-true-taken = ["defaults"]

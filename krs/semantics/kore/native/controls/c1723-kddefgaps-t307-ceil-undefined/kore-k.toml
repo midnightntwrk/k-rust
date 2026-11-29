@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1723-kddefgaps-t307-ceil-undefined.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; as c1722-kddefgaps-t307-ceil-defined, whose text this is).
+#   The text: c1722-kddefgaps-t307-ceil-defined's. At sort S go of one Int argument and the constants b
+#   and c, each term stated to denote exactly one element and any two of them apart; Int and Bool the
+#   hooked sorts INT.Int and BOOL.Bool, and tdiv the hook INT.tdiv at (Int, Int) : Int, declared
+#   function and not total. r1 = \and(go(X), \equals(\ceil{Int, Bool}(tdiv(1, X)), true)) => b (50),
+#   the rule go(X) => b requires #Ceil(1 /Int X), and r2 = go(X) => c [priority(60)]. The start is
+#   go(0).
+#   r1's left side matches go(0) at X = 0. 1 /Int 0 has no value (kk:t31-int-division), so its \ceil
+#   denotes nothing (introduction-to-matching-logic.tex:840-845): the requires denotes no value, true
+#   not among them, so it does not evaluate to true under either reading of
+#   kk:t307-req-predicate-at-bool (t307 (4): gc(0) steps to other under both). r1 does not apply
+#   (kk:t01-rule-applies [ruling]); r2, tried where no rule of a smaller number applies
+#   (kk:t08-priority-order), steps go(0) to c, final (kk:t06-final-configuration).
+#   The end: {c}, under both readings of t307, so no decision bears.
+
+[inputs]
+DEF = { "$file" = "c1723-kddefgaps-t307-ceil-undefined.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1723-KDDEFGAPS-T307-CEIL-UNDEFINED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]
