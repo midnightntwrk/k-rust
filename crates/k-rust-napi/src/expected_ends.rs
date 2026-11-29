@@ -254,7 +254,8 @@ pub fn read_control_dir(control_dir: &Path, readings: &[String]) -> Result<Strin
 /// gives for an entry: the strict block's record, then the `[default_end]` record where the
 /// control states one ([`ControlEnds::expected_ends`]).
 pub fn read_control_dir_ends(control_dir: &Path) -> Result<String, String> {
-    to_json(Some(read_control_ends(control_dir)?.expected_ends().as_slice()))
+    let ends = read_control_ends(control_dir)?.expected_ends();
+    to_json(Some(ends.as_slice()))
 }
 
 fn read_control_ends(control_dir: &Path) -> Result<ControlEnds, String> {

@@ -684,7 +684,9 @@ fn control_default_end_is_refused_where_malformed() {
     );
     // `readings` is an entry's key; a control's default_end names its readings in `defaults`.
     control_error(
-        &format!("{strict}[default_end]\nfinals = []\ndefaults = {{ p = \"r\" }}\nreadings = {{ p = \"r\" }}\n"),
+        &format!(
+            "{strict}[default_end]\nfinals = []\ndefaults = {{ p = \"r\" }}\nreadings = {{ p = \"r\" }}\n"
+        ),
         &[],
         &["[default_end] has the unknown key \"readings\""],
     );
@@ -694,7 +696,9 @@ fn control_default_end_is_refused_where_malformed() {
         &["[default_end] has 0 end keys"],
     );
     control_error(
-        &format!("{strict}[default_end]\nfinals = []\nopen = \"kk:t1-a\"\ndefaults = {{ p = \"r\" }}\n"),
+        &format!(
+            "{strict}[default_end]\nfinals = []\nopen = \"kk:t1-a\"\ndefaults = {{ p = \"r\" }}\n"
+        ),
         &[],
         &["[default_end] has 2 end keys"],
     );
@@ -877,8 +881,8 @@ fn native_controls_give_their_ends() {
             assert_eq!(json, expected_ends::control_end_json(end));
             println!("{short}: {json}");
         }
-        let entry_shape = expected_ends::read_control_dir_ends(&dir)
-            .unwrap_or_else(|error| panic!("{error}"));
+        let entry_shape =
+            expected_ends::read_control_dir_ends(&dir).unwrap_or_else(|error| panic!("{error}"));
         let expected = ends.expected_ends();
         assert_eq!(
             entry_shape,
