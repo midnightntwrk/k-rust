@@ -3870,7 +3870,8 @@ std::thread_local! {
 enum ApartStep<'t> {
     Apart(head::Apart),
     Undecided,
-    /// Two applications of one free symbol: their argument pairs decide.
+    /// Two applications of one free symbol, or of one symbol a written sentence states one way:
+    /// their argument pairs decide.
     Arguments(head::SameApplication<'t>),
     /// Two injections with one source and one target sort: their operands decide.
     Operands(&'t Term, &'t Term),
@@ -3889,15 +3890,19 @@ fn apart_root(term: &Term) -> Option<head::Fixed<'_>> {
     }
 }
 
-/// The argument pairs of two applications that [`apart_step`] found to be of one free symbol.
+/// The argument pairs of two applications that [`apart_step`] found to be of one free symbol,
+/// or of one symbol a written sentence states one way (`stated_apart_step`).
 fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplication<'t> {
-    let (Some(left), Some(right)) = (apart_root(left), apart_root(right)) else {
-        unreachable!("an application pair has fixed roots");
-    };
-    let head::RootComparison::SameApplication(same) = head::compare_roots(left, right) else {
-        unreachable!("an application pair has one free symbol");
-    };
-    same
+    if let (Some(left_root), Some(right_root)) = (apart_root(left), apart_root(right)) {
+        let head::RootComparison::SameApplication(same) =
+            head::compare_roots(left_root, right_root)
+        else {
+            unreachable!("an application pair of fixed roots has one free symbol");
+        };
+        return same;
+    }
+    head::SameApplication::of_stated_one_way(left, right)
+        .expect("an application pair without fixed roots has one symbol stated one way")
 }
 
 /// A pair whose roots [`apart_step`] does not separate by their shape, apart where a written
@@ -3914,8 +3919,16 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
 /// no one value stay undecided. A side whose only obligations are one values resting on
 /// `functional{}()` alone is defined under kk:t397's reading `functional-axiom`, asked in the
 /// reader's scope ([`with_one_side_defined`]).
+///
+/// Two applications of one symbol a written sentence states one way
+/// ([`head::SameApplication::of_stated_one_way`]) are decided by their argument pairs, each
+/// pair under its own gate here: the sentence makes the two disjoint wherever a pair of
+/// arguments is, which asks nothing of the applications' own definedness.
 #[inline]
 fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
+    if let Some(same) = head::SameApplication::of_stated_one_way(left, right) {
+        return ApartStep::Arguments(same);
+    }
     with_one_side_defined(left, right, || head::Apart::of_stated_symbols(left, right))
         .map_or(ApartStep::Undecided, ApartStep::Apart)
 }

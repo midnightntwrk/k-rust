@@ -34,8 +34,12 @@ t475 are settled, and t790's readings agree at a symbol whose two marks name one
 In default mode the registry's json2string-non-json-term is decided converted, and the end is {d}, the
 [default_end] below.
 What this control tells. The text-reading mutant syntax (JSON2String with no value at a term JSON's
-syntax has no string for) leaves go final, {go}; so does a reader that does not recognise SortJSON{}
-by its name.
+syntax has no string for) leaves go final, {go}. A reader that does not recognise SortJSON{} by its
+name (t798 not read) puts j2s at a signature at which K's text does not state its hook,
+kk:t207-hook-result-sort (7)'s point: under t207's decided default hook-carries j2s is the library
+operation at its declared signature, the application is t795's point as above, and the reader gives
+this control's ends, so it is not told apart here; only under t207's rest, where the application is
+an element the interpretation gives or none, does a reader that gives it none leave go final, {go}.
 '''
 
 [[end]]
