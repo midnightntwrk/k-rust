@@ -821,6 +821,16 @@ pub fn control_expected_end_native(
         .map_err(napi_error)
 }
 
+/// The ends of the native control in `control_dir` in the shape of an entry's
+/// (`entry_expected_ends_native`), read from its `end.toml`: the strict `[[end]]` block's end,
+/// `assignment` `null`, then, where the control states a `[default_end]` (`README.md`, "A
+/// control's default-mode end"), its end in default mode, `assignment` its `defaults`. The JSON
+/// list of records is `entry_expected_ends_native`'s.
+#[napi]
+pub fn control_expected_ends_native(control_dir: String) -> Result<String> {
+    expected_ends::read_control_dir_ends(Path::new(&control_dir)).map_err(napi_error)
+}
+
 /// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,
 /// holds, where it is written with one UTF-8 string argument (`kore::query::attribute_string`):
 /// a `Source` attribute's path, a `label`'s name.
@@ -1524,7 +1534,10 @@ pub fn replace_kore_attributes_native(
 /// `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, which denotes what `φ` denotes in every model,
 /// and every other byte unchanged; as JSON `{ text, applied }`, one `applied` entry per rewrite
 /// reached (`form_rewrites::wrap_rewrite_sides`). A side already of that form is left as is. A
-/// text that does not parse, and an axiom with a `\rewrites` off its spine, are errors.
+/// left side `\and{S}(L, Q)` holding a requires clause `Q` (`\equals{T,S}(c, \dv{T}("true"))`) is
+/// written `\and{S}(Q, L)` instead (`requires-moved-first`; already so: `requires-first`), of the
+/// same denotation since `\and` is commutative. A text that does not parse, and an axiom with a
+/// `\rewrites` off its spine, are errors.
 #[napi]
 pub fn wrap_rewrite_sides_native(definition_text: String) -> Result<String> {
     form_rewrites::wrap_rewrite_sides(&definition_text).map_err(napi_error)

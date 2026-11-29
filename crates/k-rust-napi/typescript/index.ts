@@ -5,6 +5,7 @@ import {
   compileBackendNative,
   compileDefinitionNative,
   controlExpectedEndNative,
+  controlExpectedEndsNative,
   createBackendNative,
   decodeKoreLabelNative,
   endShapeViolationNative,
@@ -1549,6 +1550,14 @@ export interface SearchOptions {
   maxSimplificationIterations?: number
   /** How the search reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
+  /**
+   * Named readings the search runs under, each a reading id `kk:<entry>#<reading>` or
+   * `kk:<entry>/<point>#<reading>`: at a point they name the search takes their reading, in
+   * either mode, and every state's `readings` lists them; elsewhere it reads as `readingMode`
+   * says. A malformed list, or a reading krust has no path for (or one the definition's load
+   * contradicts), is refused before the search runs. Only `search` and `searchPaths` read it.
+   */
+  readings?: string[]
   schemaVersion?: number
 }
 
@@ -3520,12 +3529,26 @@ export interface ControlEnd {
  * are that set, compared as sets, read by the reader of `entryExpectedEnds`. Throws, naming the
  * control, where the file is missing; where `end` is a plain `[end]` table or no block; where no
  * block or two are strict, or two blocks name one set; where a key other than `module`,
- * `argument`, `end` and `module_absent` stands; where an end or readings are malformed; where
- * `readings` names an id twice; and where no block names the set
- * (`… has no [[end]] block under the readings [...]`).
+ * `argument`, `end`, `default_end` and `module_absent` stands; where an end, readings or a
+ * `[default_end]` are malformed; where `readings` names an id twice; and where no block names the
+ * set (`… has no [[end]] block under the readings [...]`). The strict run is the strict block,
+ * the text's end, whether or not the control states a `[default_end]`.
  */
 export function controlExpectedEnd(controlDir: string, readings: readonly string[] = []): ControlEnd {
   return JSON.parse(controlExpectedEndNative(controlDir, [...readings])) as ControlEnd
+}
+
+/**
+ * The ends of the native control directory `controlDir` in the shape of an entry's
+ * (`entryExpectedEnds`): the strict `[[end]]` block's end, `assignment` `null`, then, where its
+ * `end.toml` states a top-level `[default_end]` (`krs/semantics/kore/native/README.md`, "A
+ * control's default-mode end"), the end of its strict document in default mode, `assignment` the
+ * registry readings its `defaults` names. Throws where `controlExpectedEnd` throws, and where
+ * `[default_end]` has no `defaults`, stands beside `module_absent` or beside the strict block's
+ * own `defaults`.
+ */
+export function controlExpectedEnds(controlDir: string): ExpectedEnd[] {
+  return JSON.parse(controlExpectedEndsNative(controlDir)) as ExpectedEnd[]
 }
 
 /**
@@ -3880,8 +3903,12 @@ export interface KoreFormRewrite<Applied> {
   applied: Applied[]
 }
 
-/** What `wrapRewriteSides` did to one side of a rewrite. */
-export type KoreRewriteSideOutcome = 'wrapped' | 'already-wrapped'
+/**
+ * What `wrapRewriteSides` did to one side of a rewrite. `requires-moved-first` and
+ * `requires-first` are given to a left side only: one holding a requires clause, whose clause was
+ * written first, or was first already.
+ */
+export type KoreRewriteSideOutcome = 'wrapped' | 'already-wrapped' | 'requires-moved-first' | 'requires-first'
 
 /** One rewrite of an axiom that `wrapRewriteSides` reached. */
 export interface KoreRewriteWrap {
@@ -3910,10 +3937,14 @@ export interface KoreDomainValuesAdded {
  * `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort. `\top{S}()` denotes all of `S`, so the new side
  * denotes what `φ` does in every model, and the axiom states what it stated. The rewrites of an
  * axiom are its pattern, the right operand of an `\implies` and each operand of an `\and` on that
- * spine; a requires clause written in the left side (`\and{S}(L, \equals{…}(…))`) is part of that
- * side and is wrapped with it. A side already `\and{S}(\top{S}(), φ)` (two operands, `\top` at the
- * rewrite's sort first) is left as is and reported `already-wrapped`, so a second run changes
- * nothing. Claims and axioms with no rewrite are untouched. Only the inserted bytes are new.
+ * spine. A left side holding a requires clause, `\and{S}(L, Q)` with `Q` an
+ * `\equals{T,S}(c, \dv{T}("true"))`, is not wrapped: it is written `\and{S}(Q, L)`, the two
+ * operands' own bytes exchanged (`requires-moved-first`). `\and` denotes intersection, which is
+ * commutative, so the side denotes what it did. A left side already `\and{S}(Q, L)` is left as is
+ * (`requires-first`). Any other conjunction in a left side is wrapped as a whole. A side already
+ * `\and{S}(\top{S}(), φ)` (two operands, `\top` at the rewrite's sort first) is left as is and
+ * reported `already-wrapped`, so a second run changes nothing. Claims and axioms with no rewrite
+ * are untouched. Only the inserted or exchanged bytes differ from the input.
  * Throws where the text does not parse, and where an axiom holds a `\rewrites` off its spine
  * (which patterns are rule sides is then not determined), naming the module and sentence.
  */

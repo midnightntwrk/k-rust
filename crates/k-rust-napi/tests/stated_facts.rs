@@ -42,7 +42,17 @@ fn a_text_that_does_not_parse_is_refused() {
     assert!(error.starts_with("not a KORE definition"), "{error}");
 }
 
-/// c320, the control the LLVM wrap was found on: its two one-value axioms and its apart axiom.
+/// c320, the control the LLVM wrap was found on, K-shaped (KK-KSHAPE): each non-rule axiom in
+/// written order and the fact it states by its form.
+///
+/// - The hand-written ones: `∃Val. Val = go` and `∃Val. Val = c(K0, …, K9)`, one value each of
+///   go and c; `¬(go ∧ c(X0, …))`, go and c apart.
+/// - kompile's, which the shaping added: its no-confusion axiom `¬(go ∧ c(Y0, …))`, the same apart
+///   fact stated again; its injectivity axiom `c(X…) ∧ c(Y…) → c(X0 ∧ Y0, …)`, c one way; the
+///   functional axioms of the three total hooks isNaN, precision and exponentBits, one value
+///   each (lt, eq, ge and le are not total and get none); and its no-junk axiom
+///   `go ∨ ∃X0…X9. c(X0, …) ∨ ⊥`, which states what SortS holds, a fact of the sort and of no
+///   symbol's value, apartness or injectivity, so no fact.
 #[test]
 fn c320s_fact_axioms_are_recognised() {
     let text = include_str!(
@@ -60,6 +70,12 @@ fn c320s_fact_axioms_are_recognised() {
             json!({ "form": "one-value", "symbols": ["Lblgo"] }),
             json!({ "form": "one-value", "symbols": ["Lblc"] }),
             json!({ "form": "apart", "symbols": ["Lblgo", "Lblc"] }),
+            json!({ "form": "apart", "symbols": ["Lblgo", "Lblc"] }),
+            json!({ "form": "one-way", "symbols": ["Lblc"] }),
+            json!({ "form": "one-value", "symbols": ["LblisNaN"] }),
+            json!({ "form": "one-value", "symbols": ["Lblprec"] }),
+            json!({ "form": "one-value", "symbols": ["Lblexpb"] }),
+            Value::Null,
         ]
     );
 }

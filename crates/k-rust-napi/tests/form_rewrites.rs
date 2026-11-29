@@ -17,6 +17,15 @@ const CONTROL: &str = include_str!(
     "../../../krs/semantics/kore/native/controls/c707-req-true-applies/c707-req-true-applies.kore"
 );
 
+/// A native control kept unmarked on purpose (KK-KSHAPE's `KEPT_BY_HAND` in
+/// `krs/semantics/kore/native/tools/kshape.ts`): hooked sorts, a rule, a hooked `function{}()`
+/// symbol, and two symbols that are neither function nor constructor and carry no mark, so
+/// marking has declarations to mark and others it must leave alone. A K-shaped control such as
+/// `CONTROL` has every constructor marked, and marking finds nothing there.
+const UNMARKED_CONTROL: &str = include_str!(
+    "../../../krs/semantics/kore/native/controls/c205-strslice-t171-substr-empty/c205-strslice-t171-substr-empty.kore"
+);
+
 fn call(rewrite: fn(&str) -> Result<String, String>, text: &str) -> Value {
     serde_json::from_str(&rewrite(text).unwrap_or_else(|error| panic!("{error}"))).unwrap()
 }
@@ -100,14 +109,20 @@ fn over_a_native_control_only_the_listed_sentences_change() {
     let wrapped_places = places(&wrapped);
     let added_places = places(&added);
     assert!(!wrapped_places.is_empty() && !added_places.is_empty());
-    assert!(
-        wrapped["applied"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|entry| entry["left"] == "wrapped" && entry["right"] == "wrapped"),
-        "a hand-written control's rule sides are not yet wrapped"
-    );
+    let lefts: Vec<&str> = wrapped["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            assert_eq!(
+                entry["right"], "wrapped",
+                "a control's right side is not yet wrapped"
+            );
+            entry["left"].as_str().unwrap()
+        })
+        .collect();
+    // c707's r1 holds its requires clause after its pattern; r2 holds none.
+    assert_eq!(lefts, ["requires-moved-first", "wrapped"]);
 
     let has_domain_values = Pattern::Application {
         symbol: Symbol {
@@ -146,9 +161,22 @@ fn over_a_native_control_only_the_listed_sentences_change() {
                 let Pattern::Rewrites { sort, left, right } = &**before_pattern else {
                     panic!("the control's rule is not one rewrite");
                 };
+                let rewrite = wrapped_places.iter().position(|p| *p == place).unwrap();
+                let expected_left = match lefts[rewrite] {
+                    "wrapped" => and_top(sort, left),
+                    _ => {
+                        let Pattern::And { sort, arguments } = &**left else {
+                            panic!("a requires side is no conjunction");
+                        };
+                        Pattern::And {
+                            sort: sort.clone(),
+                            arguments: vec![arguments[1].clone(), arguments[0].clone()],
+                        }
+                    }
+                };
                 let expected = Pattern::Rewrites {
                     sort: sort.clone(),
-                    left: Box::new(and_top(sort, left)),
+                    left: Box::new(expected_left),
                     right: Box::new(and_top(sort, right)),
                 };
                 assert_eq!(**after_pattern, expected);
@@ -218,19 +246,29 @@ fn the_free_constructor_json_names_its_hypothesis_on_each_mark_and_only_where_on
     assert_eq!(text_of(&again), text_of(&marked));
 }
 
-/// All three rewrites over a real control: only the symbol declarations reported marked differ
-/// from the meaning-preserving rewrites' text, each by those of `constructor{}()`,
+/// All three rewrites over a real, unmarked control: only the symbol declarations reported marked
+/// differ from the meaning-preserving rewrites' text, each by those of `constructor{}()`,
 /// `functional{}()` and `injective{}()` it lacked, in that order, at the end of its list, as its
-/// entry's `marks` reports.
+/// entry's `marks` reports; a symbol declaration left unmarked (the hooked function) is unchanged.
 #[test]
 fn over_a_native_control_marking_changes_only_the_listed_declarations() {
-    let wrapped = call(form_rewrites::wrap_rewrite_sides, CONTROL);
+    let wrapped = call(form_rewrites::wrap_rewrite_sides, UNMARKED_CONTROL);
     let added = call(form_rewrites::add_has_domain_values, text_of(&wrapped));
     let marked = call(form_rewrites::mark_free_constructors, text_of(&added));
     let before = read(text_of(&added));
     let after = read(text_of(&marked));
     let marked_places = places(&marked);
     assert!(!marked_places.is_empty());
+    let symbol_declarations = before
+        .modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .filter(|sentence| matches!(sentence, Sentence::SymbolDeclaration { .. }))
+        .count();
+    assert!(
+        marked_places.len() < symbol_declarations,
+        "some symbol declaration is left unmarked"
+    );
     let reported_marks: Vec<Vec<&str>> = marked["applied"]
         .as_array()
         .unwrap()

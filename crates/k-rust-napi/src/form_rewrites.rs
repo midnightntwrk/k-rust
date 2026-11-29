@@ -2,7 +2,9 @@
 //! binding returns: `{ text, applied }`.
 //!
 //! - `wrapRewriteSides`: each side `φ` of each rewrite axiom becomes `\and{S}(\top{S}(), φ)`, `S`
-//!   the rewrite's sort, which denotes what `φ` denotes in every model.
+//!   the rewrite's sort, which denotes what `φ` denotes in every model; except a left side
+//!   `\and{S}(L, Q)` holding a requires clause `Q` (`\equals{T,S}(c, \dv{T}("true"))`), which
+//!   becomes `\and{S}(Q, L)`, of the same denotation since `\and` is commutative.
 //! - `addHasDomainValues`: `hasDomainValues{}()` is added to each sort declaration that carries a
 //!   `hook` attribute and lacks it; a hookless sort is never touched.
 //! - `addKPrelude`: the emitted prelude's `SortK`, `SortKItem` and `inj` declarations and `inj`'s
@@ -33,7 +35,8 @@ use serde_json::{Value, json};
 /// reached, in module and sentence order: `module`, `sentence` (its index among the module's
 /// sentences, every kind counted), `rewrite` (its index among the axiom's rewrites, 0 for an axiom
 /// that is one rewrite), `sort` (the rewrite's sort as KORE writes it), and `left` and `right`,
-/// each `"wrapped"` or `"already-wrapped"`.
+/// each `"wrapped"` or `"already-wrapped"`; `left` may also be `"requires-moved-first"` (its
+/// requires clause written first) or `"requires-first"` (already so, left as is).
 ///
 /// # Errors
 ///
