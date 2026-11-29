@@ -175,6 +175,44 @@ fn the_unifier_decomposes_and_refutes_at_a_one_way_injective_symbol() {
     }
 }
 
+/// A request that is no run (`read_request`, the scope kink's relation decider unifies in,
+/// `BackendRelations::relate`) at a `functional` injective symbol no equation heads, a head that
+/// is neither plain nor a constructor: in default mode the refutation of `k(z) = k(s(z))` takes
+/// `injectivity-unless-equated` and the answer hands it back with the value, a decided reading,
+/// so a caller that answers under decided readings answers there and owes the reading to what it
+/// reports. Outside every scope (work that must hold in every reading) the unifier takes no
+/// reading and keeps the equation, the pair left unresolved.
+#[test]
+fn a_request_refuting_through_injectivity_hands_back_the_reading_and_no_scope_keeps_the_pair() {
+    use crate::open_point::{RequestAnswer, read_request};
+    let definition = definition("functional{}(), injective{}()", "");
+    assert!(one_way(&definition, "k"));
+    assert!(!definition.symbols()["k"].attributes.is_plain());
+    let answer = read_request(ReadingMode::Default, &definition, &[], || {
+        unify(&definition, K_Z, K_SZ)
+    });
+    let RequestAnswer::Answered { value, readings } = &answer else {
+        panic!("a default-mode request answers");
+    };
+    assert!(
+        matches!(value, UnificationResult::Bottom(_)),
+        "k(z) = k(s(z)) is refuted"
+    );
+    assert!(
+        readings.contains(&INJECTIVITY_UNLESS_EQUATED),
+        "{readings:?}"
+    );
+    assert!(INJECTIVITY_UNLESS_EQUATED.is_decided());
+    let Some((_, decided)) = answer.decided() else {
+        panic!("every reading the request took is decided");
+    };
+    assert!(decided.contains(&INJECTIVITY_UNLESS_EQUATED), "{decided:?}");
+    let UnificationResult::Unified(kept) = unify(&definition, K_Z, K_SZ) else {
+        panic!("outside a scope k(z) = k(s(z)) is kept");
+    };
+    assert_eq!(kept.constraints.len(), 1, "{kept:#?}");
+}
+
 /// Where an equation heads the symbol, collapsing or not, the unifier keeps `k(z) = k(s(z))`
 /// as it did before the ruling, and takes no reading of the row.
 #[test]
