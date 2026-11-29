@@ -15637,12 +15637,13 @@ endmodule
 "#;
     let (verdicts, output, readings) =
         claim_verdicts_and_readings(unmarked, "PATH", "PATH-SPEC", &GRANT);
-    assert_eq!(claim_verdict(&verdicts, "PATH-SPEC.go", &output), "proven");
+    // The verdicts are keyed by label, the spec module's prefix stripped.
+    assert_eq!(claim_verdict(&verdicts, "go", &output), "proven");
     assert_eq!(readings, all_path, "{output}");
     assert!(!output.contains("took the reading"), "{output}");
     let (verdicts, output, readings) =
         claim_verdicts_and_readings(unmarked, "PATH", "PATH-SPEC", &["--strict-readings"]);
-    assert_undecided(&verdicts, "PATH-SPEC.go", &output);
+    assert_undecided(&verdicts, "go", &output);
     assert!(readings.is_empty(), "{readings:?}");
 
     let looping = r#"
@@ -15663,7 +15664,7 @@ endmodule
         let (verdicts, output, readings) =
             claim_verdicts_and_readings(looping, "LOOP", "LOOP-SPEC", mode);
         assert_eq!(
-            claim_verdict(&verdicts, "LOOP-SPEC.down", &output),
+            claim_verdict(&verdicts, "down", &output),
             "proven",
             "{mode:?}"
         );
