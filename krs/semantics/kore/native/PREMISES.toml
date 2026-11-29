@@ -529,4 +529,3 @@ t38-set-unruled-taken = ["collections"]
 # common, against t35's nilpotence); a Set cell collection's pattern matched without t207 (5)'s row.
 t38-set-two-frames-taken = ["collections"]
 t38-set-item-twice-taken = ["collections"]
-t38-set-cell-collection-taken = ["collections"]

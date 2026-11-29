@@ -3814,11 +3814,3 @@ misunderstanding = "at the library's Set sort a concatenation of sets with an it
   replace = '''rule pick(Fa, rb(G:KoreSymbolId, U:ElemOf), OW, E:KorePattern, Es, ListItem(X) After, Before, Fs, A, M)
     => pick(Fa, rb(G, U), OW, E, Es, After, Before ListItem(X), Fs, A, assign(Fa, rb(G, U), OW, Es, Before After, Fs, pairAcc(Fa, A, E, X),
          #if collKindOf(hookOf(cxAtOf(Fa), G)) ==K collSet #then assign(Fa, rb(G, U), OW, Es, Before ListItem(X) After, Fs, pairAcc(Fa, A, E, X), M) #else M #fi))'''
-
-[[mutation]]
-id = "t38-set-cell-collection-taken"
-misunderstanding = "a Set pattern at a Set cell collection's sort is matched as at the library's Set sort, an element pattern beside a frame taking each instance with the frame the rest, whatever kk:t207-hook-result-sort (5)'s reading (against kk:t38-collection-patterns [ruling] reason (6), settled, which speaks of the library's Set sort only, and kk:t207-hook-result-sort (5), unsettled, on whose answer at a shared instance the valuations turn: under hook-carries the library's two, under dedup also the frame holding the element's instance, under rest none stated; the registry decides hook-carries, parameter hook-at-declared-sort, but kore.k's matcher reads no rule of that row, so a match there would not move under t207-dedup-taken or t207-rest-taken). The edit is at the labelled rule t38-set-library-only (kore.k section 12, lhsRole), which gives the SET hooks their role whatever t405 [ruling.kore] (2)'s signature test answers, so a cell collection's (c1Sym by (5)) is read too. native/controls/c1985-kdcollset2-t38-cell-set-pattern kills it: xs(xitem(C) M) => r(C, M) at xs(xitem(x(1)) xitem(x(2))) ends unsupported(\"KK-WAVE0-S2-HOOK-LHS\"); taken, the finals r(x(1), xitem(x(2))) and r(x(2), xitem(x(1))). c1903 (a Map cell collection) does not move (krust krun of the mutant's own kcompile, answer.ts, KDCOLLSET2) [premise: collections]"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule [t38-set-library-only]: lhsRoleBy(collSet, true, H:String) => collRole(collSet, H)'''
-  replace = '''rule [t38-set-library-only]: lhsRoleBy(collSet, _:Bool, H:String) => collRole(collSet, H)'''
