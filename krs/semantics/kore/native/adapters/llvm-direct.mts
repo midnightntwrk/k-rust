@@ -229,7 +229,6 @@ const REQUIRED = [
   "parseKoreNative", "printKoreNative", "parseKoreDefinitionNative", "openRunnableDefinitionNative",
   "addHasDomainValuesNative", "wrapRewriteSidesNative", "addKPreludeNative", "statedFactAxiomsNative",
   "replaceKoreAttributesNative", "normalizeLlvmEndNative", "normalizeLlvmEndKoreSpellingNative",
-  "koreSentenceAttributeStringNative",
 ] as const;
 
 // ---------------------------------------------------------------------------------------------
@@ -453,6 +452,7 @@ export function runSignalled(r: RunReply): boolean {
 export interface ShapeQueries {
   koreSentenceAttributeStringNative(sentence: string, key: string): string | null;
 }
+const SHAPE_REQUIRED = ["koreSentenceAttributeStringNative"] as const;
 
 type Pattern = { tag: string; [k: string]: unknown };
 type Sentence = { tag: string; pattern?: Pattern; attributes: Pattern[]; [k: string]: unknown };
@@ -882,7 +882,7 @@ async function respond(stdin: string): Promise<Answer> {
     if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("LLVM_DIRECT_BINDING does not name the binding's .node file");
     if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
     binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding & ShapeQueries;
-    for (const f of REQUIRED) {
+    for (const f of [...REQUIRED, ...SHAPE_REQUIRED]) {
       if (typeof (binding as unknown as Record<string, unknown>)[f] !== "function") throw new Unavailable(`the binding ${bindingPath} has no ${f}`);
     }
     try {

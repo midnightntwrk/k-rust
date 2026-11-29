@@ -350,6 +350,8 @@ describe("the matching step's refusals, by signature (site and shape)", () => {
       expect(matchingAbortSite(abortOf(def).build.matching.log)).toEqual(matchingAbortSite(abortOf(log).build.matching.log));
       expect(refusedArm(defOf(abortOf(def).case), abortOf(log).build)).toBeNull();
     }
+    // Matrix:773 (c18's log) over the wrap-fixable \in-bound cases, whose own site is Matrix:754.
+    for (const def of ["c24", "c840"]) expect(refusedArm(defOf(abortOf(def).case), abortOf("c18").build)).toBeNull();
   });
 
   test("the shape alone is no refusal: an arm's DEF with another site's log, or with no matching abort", () => {
