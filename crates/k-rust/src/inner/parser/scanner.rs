@@ -239,9 +239,13 @@ enum LiteralToken {
 struct Writing {
     /// Whether some production of the token writes `prec` there.
     declared: bool,
-    /// The first production of the token that writes the literal there, as a halt at two tokens
-    /// that share the highest precedence reports it ([`HaltReason::TiedTokens`]).
-    first: TokenPrecedenceDeclaration,
+    /// The first production of the token that writes the literal there, which a halt at two
+    /// tokens that share the highest precedence reports ([`HaltReason::TiedTokens`]); its text
+    /// is rendered only when that halt is built ([`DeclarationSite`]).
+    first: DeclarationSite,
+    /// The precedence the first production declares for the literal there (`None` when it
+    /// writes no `prec`).
+    first_declared: Option<i32>,
 }
 
 /// The precedence a production that writes a literal gives it in the order among literals of
@@ -385,7 +389,7 @@ impl Lexeme {
         (tokens.len() > 1).then(|| {
             let mut declarations = tokens
                 .values()
-                .map(|writing| writing.first.clone())
+                .map(|writing| writing.first.declaration(writing.first_declared))
                 .collect::<Vec<_>>();
             declarations.sort();
             HaltReason::TiedTokens {
@@ -412,7 +416,8 @@ impl Lexeme {
             .entry(token)
             .or_insert_with(|| Writing {
                 declared: false,
-                first: declaration.declaration(declared.then_some(order)),
+                first: declaration.clone(),
+                first_declared: declared.then_some(order),
             })
             .declared |= declared;
         self.taken_at = self
@@ -595,7 +600,8 @@ impl Scanner {
                 .map(|(token, order, declared)| {
                     let writing = Writing {
                         declared,
-                        first: declaration.declaration(declared.then_some(order)),
+                        first: declaration.clone(),
+                        first_declared: declared.then_some(order),
                     };
                     BTreeMap::from([(order, BTreeMap::from([(token, writing)]))])
                 })
