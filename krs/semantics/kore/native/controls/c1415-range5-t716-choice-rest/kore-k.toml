@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1415-range5-t716-choice-rest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane RANGE5: RANGEMAP.choice at a range map binding two keys, declared as K's library declares it
@@ -8,13 +9,29 @@
 #   The text: Int (N) by its sort hook, RangeMap (R) by its, Range by its KORE name with the constructor
 #   both of whose marks name RangeMap:Range, the subsorts N < KItem and Range < KItem, and the
 #   constructor t.
-#   choice(([10, 11) r|-> 2) ([0, 1) r|-> 1)) binds the keys 10 and 0. Under kk:t469's decided default
-#   choice-key it is a key the map binds; which one is kk:t716-rangemap-choice-which-key's point, at the
-#   registry's decided default rest (parameter rangemap-choice-which-key): each interpretation gives one of
-#   0 and 10, the same at every writing of the map. That is a defined residual over the keys the map binds,
-#   which section 12 (d) does not build (a key inside a range has no written term), so the answer is the
-#   ticket KK-WAVE0-S2-RANGE-REST (native/TICKETS.toml).
-#   Under t716-least-first-taken the one final is t(0).
+#   The map. ([10, 11) r|-> 2) ([0, 1) r|-> 1) concatenates two pairs whose ranges are apart (no overlap,
+#   kk:t355-rangemap-off-domain's point not met), each proper, of different values: it binds 10 to 2 and 0
+#   to 1 (kk:t469-rangemap-element-choice-writings (1)), two keys.
+#   The strict end. Whether choice gives a key or a range is kk:t469 (4)'s point choice-key-or-range
+#   (choice-key: a key; choice-range: [0, 1) or [10, 11)); under choice-key, which of 0 and 10 is
+#   kk:t716-rangemap-choice-which-key's point (least-first: t(0); value-order: whichever key its unnamed
+#   order puts first; rest: per interpretation). The readings give different ends: open on
+#   kk:t469-rangemap-element-choice-writings and kk:t716-rangemap-choice-which-key.
+#   The end under the registry's decided defaults choice-key (parameter rangemap-choice-key-or-range) and
+#   rest (parameter rangemap-choice-which-key, kcore/open-points.toml, its text column "one bound key fixed
+#   across all writings of a map, with no specified ordering"). t716 (7): in each interpretation choice(M)
+#   is one of the keys M binds, the same at every occurrence and writing of M, and the text holds of it only
+#   what holds under every choice. So ch(M) has one value in every interpretation, 0 in some and 10 in
+#   others, and no sentence names it: a value the text names none of (../SCHEMA.md 2.3), as at a decided
+#   rest elsewhere (the world controls c995 and c1125, whose ends hold the application). The end holds the
+#   application itself: t(ch(M)) denotes t(0) or t(10) as each interpretation gives, so the one final, the
+#   start, denotes the end in every model. No rewrite axiom is written, so nothing inspects the value and
+#   the start is final (kk:t06-final-configuration). (The other form considered is refused naming t716, the
+#   form ../SCHEMA.md 2.3's refused row gives where a default's interpretations give different ends and no
+#   pattern is the same in every model, as native/controls/c424-nd-t451-map-choice has under t451's
+#   value-order; here the application is such a pattern, as at t716's rest every interpretation gives a
+#   value.)
+#   The end: the one final t(ch(([10, 11) r|-> 2) ([0, 1) r|-> 1))). Under t716-least-first-taken it is t(0).
 
 [inputs]
 DEF = { "$file" = "c1415-range5-t716-choice-rest.kore" }
@@ -23,4 +40,4 @@ MODULE = "C1415-RANGE5-T716-CHOICE-REST"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-RANGE-REST\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblch\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
