@@ -1101,9 +1101,12 @@ labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 # states nothing beyond r|->'s equations, which the hook convention adds at every proper range
 # (kk:t405-hook-attribute [ruling.kore] (2)): the rule's hook operand (hookOf(At, F) ==String "") reads
 # no one-way fact from the attribute at a hooked symbol, r|-> among them, and t493's scope leaves
-# function symbols out. Alternatives: injective-word has no mutation yet, since no run shows that
-# any answer asks r|->'s one-way fact (a function symbol in a left side answers KK-WAVE0-S2-FN-LHS
-# first); injective-gloss adds nothing, as the default does at r|->, so no edit expresses it.
+# function symbols out. Alternatives: injective-word, t469-injective-attribute-injective-word-taken
+# (FOLLOWC), killed by native/controls/c1784-kdfollowc-t469-rangemap-nonlinear, where a non-linear left
+# side binds one variable at two range maps of one head and asks r|->'s one-way fact: the default
+# answers KK-WAVE0-L3-UNSTATED there (kore.k does not read the fact t469 (1) gives at proper ranges),
+# the mutant the text's finals, so the kill is a ticket against finals, not two readings parting;
+# injective-gloss adds nothing, as the default does at r|->, so no edit expresses it.
 [[default]]
 entry = "kk:t469-rangemap-element-choice-writings"
 parameter = "rangemap-element-injective"
