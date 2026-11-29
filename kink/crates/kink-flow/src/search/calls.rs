@@ -1,8 +1,8 @@
 //! The search's calls: the outcome cache, a candidate's call, its records and witnesses.
 
 use super::ahead::{CallRead, Late, Made, worker_call};
-use kink_native::execution::CancelHandle;
 use super::*;
+use kink_native::execution::CancelHandle;
 
 /// Whether a worker's mutant run is inside k-rust's promise that an execute result is the same on
 /// any thread and on a fresh or a used backend (`docs/compatibility.md`, "Determinism and
@@ -1481,28 +1481,29 @@ impl<'a> Search<'a, '_> {
             .map(|(place, _, cancel, _)| (*place, cancel.clone()))
             .chain(late.iter().map(|late| (late.place, late.cancel.clone())))
             .collect::<Vec<_>>();
-        let answers = crate::jobs::run_admitted(admission, queued, &|(place, p, cancel, session)| {
-            if earliest.load(std::sync::atomic::Ordering::SeqCst) < place {
-                return None;
-            }
-            let answer = call(&[p], session, None, Some(&cancel));
-            // Stopped in flight past a kill: it gives nothing, and its slot is free.
-            if cancel.is_cancelled() {
-                admission.note_cancelled();
-                return None;
-            }
-            if schedule == ScheduleMode::FirstKill
-                && let Some((Some(CallRead { killed: true, .. }), _)) = &answer
-            {
-                let kill = earliest
-                    .fetch_min(place, std::sync::atomic::Ordering::SeqCst)
-                    .min(place);
-                for (_, past) in cancels.iter().filter(|(at, _)| *at > kill) {
-                    past.cancel();
+        let answers =
+            crate::jobs::run_admitted(admission, queued, &|(place, p, cancel, session)| {
+                if earliest.load(std::sync::atomic::Ordering::SeqCst) < place {
+                    return None;
                 }
-            }
-            answer
-        });
+                let answer = call(&[p], session, None, Some(&cancel));
+                // Stopped in flight past a kill: it gives nothing, and its slot is free.
+                if cancel.is_cancelled() {
+                    admission.note_cancelled();
+                    return None;
+                }
+                if schedule == ScheduleMode::FirstKill
+                    && let Some((Some(CallRead { killed: true, .. }), _)) = &answer
+                {
+                    let kill = earliest
+                        .fetch_min(place, std::sync::atomic::Ordering::SeqCst)
+                        .min(place);
+                    for (_, past) in cancels.iter().filter(|(at, _)| *at > kill) {
+                        past.cancel();
+                    }
+                }
+                answer
+            });
         for (_, session) in answers.into_iter().flatten() {
             self.runner
                 .adopt_mutant_runs(session, &mutant_run_inside_promise);
