@@ -143,10 +143,8 @@ fn outcomes(
                     {
                         assert!(
                             message.contains(&format!("{} ({halt_entry}, default ", row.name))
-                                && message.contains(&format!(
-                                    "ticket krust-rel51-pending-{}",
-                                    row.name
-                                ))
+                                && message
+                                    .contains(&format!("ticket krust-rel51-pending-{}", row.name))
                                 && message.contains(
                                     "krust does not compute the default yet, and refuses \
                                      rather than lex the token another way"

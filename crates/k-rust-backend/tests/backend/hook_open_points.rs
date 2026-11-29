@@ -2077,8 +2077,14 @@ fn the_empty_strings_one_empty_range_is_empty_by_empty_range() {
 #[test]
 fn a_search_from_a_negative_index_is_the_search_from_0() {
     let application = find("abc", "c", -1);
-    let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
-    let end = format!("{:?}", internal_term(&definition, &format!("doneI{{}}({})", int(2))));
+    let definition = definition(&format!(
+        "{STRINGS}\n{}",
+        go("go{}()", "doneI", &application)
+    ));
+    let end = format!(
+        "{:?}",
+        internal_term(&definition, &format!("doneI{{}}({})", int(2)))
+    );
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         assert_eq!(
             leaves(&run(&definition, "go{}()", mode)),
