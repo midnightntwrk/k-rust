@@ -872,3 +872,15 @@ parameter = "float-nan-sign-after-negation"
 point = "nan-sign-after-negation"
 reading = "kk:t143-float-special-operands/nan-sign-after-negation#rest"
 labels = ["KORE-NATIVE.t143-nan-sign-after-negation-rest"]
+
+# T770 (kore.k section 18, the either-or sentence of IOInt and IOString; t770NoModel, read by
+# ioResultBy after the unit law's check): a symbol t401's scope test selects at a sort named
+# SortIOInt{} or SortIOString{} with no hook attribute (kk:t798-hookless-library-sort-recognition
+# [ruling.kore] (5)), the sort with a sort below it and the symbol's term with a value, is an element
+# no sentence excludes, and the run goes on. Alternative exhaustive: t770-exhaustive-taken
+# (c1065-sort-io-result-sorts, nomodel(kk:t401-inj-ctor-distinct) taken).
+[[default]]
+entry = "kk:t770-io-result-error-sorts"
+parameter = "io-result-sort-membership"
+reading = "kk:t770-io-result-error-sorts#inclusive"
+labels = ["KORE-NATIVE.t770-io-result-inclusive"]
