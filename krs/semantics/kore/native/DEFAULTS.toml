@@ -784,6 +784,20 @@ parameter = "float-infinity-token-order"
 reading = "kk:t144-float-comparisons#ends"
 labels = ["KORE-NATIVE.t144-infinity-token-order-ends", "KORE-NATIVE.t144-infinity-isnan-ends", "KORE-NATIVE.t144-floatformat-infinity-ends"]
 
+# FOLLOWC (kore.k, FLOATSLICE, fCmpBy): isInfinite has no hook; its value at a token is its equation's
+# (domains.md:1673), whose comparisons at the token are those of row float-infinity-token-order, so the
+# rule that computes it is t144-infinity-token-order-ends: Infinity >Float maxValueFloat(..) and
+# -Infinity <Float --Float maxValueFloat(..) are true. Alternative: rest, t144's rest at the
+# equation's comparisons, t147-rest-taken (t144-rest-taken's fCmpBy edit under t147's name), killed by
+# native/controls/c1783-kdfollowc-t147-isinfinite-infinity (c(true, true) under the default; taken,
+# KK-WAVE0-S2-FLOAT-INFINITY; krust krun of the mutant's own kcompile and answer.ts), which kills
+# t144-rest-taken too.
+[[default]]
+entry = "kk:t147-float-defined-ops"
+parameter = "float-isinfinite-at-infinity-tokens"
+reading = "kk:t147-float-defined-ops#ends"
+labels = ["KORE-NATIVE.t144-infinity-token-order-ends"]
+
 # FLOAT4 (kore.k, FLOATSLICE, fNoPoint and fPointFrac): t90's point literal-forms by its policy
 # either-form-value: productions at a mantissa with no decimal point (1e3 is 1000), prose-form at a
 # sign before a mantissa with no integer part (-.5 is -1/2). prose-form's third pick, no value at a
@@ -1142,7 +1156,9 @@ labels = ["KORE-NATIVE.t476-variable-last"]
 # chosen once per application, before the walk meets any binder, so the one rule
 # t476-variable-last answers both rows. Alternatives: variable-first,
 # t796-kvar-position-variable-first-taken; position-rest, t796-kvar-position-position-rest-taken;
-# each t476's edit under t796's name (native/controls/c1490-kdsubst-t476-substone).
+# each t476's edit under t796's name, killed at a binder of three nonterminals by
+# native/controls/c1782-kdfollowc-t796-let-substone ((let x = x in x)[y / x]; FOLLOWC) and at a binder
+# of two by native/controls/c1490-kdsubst-t476-substone.
 [[default]]
 entry = "kk:t796-binder-middle-nonterminals"
 parameter = "binder-middle-variable-position"

@@ -476,6 +476,13 @@ t796-middle-bound = ["hooks"]
 # t476's kvar-position meet (t476-variable-last).
 t796-kvar-position-variable-first-taken = ["defaults"]
 t796-kvar-position-position-rest-taken = ["defaults"]
+# FOLLOWC: kk:t469-rangemap-element-choice-writings's point injective-attribute (row
+# rangemap-element-injective), off its default injectivity-unless-equated, at the rule that reads a
+# function symbol's one-way fact (t801-unless-equated-one-way).
+t469-injective-attribute-injective-word-taken = ["defaults"]
+# FOLLOWC: kk:t147-float-defined-ops's point float-isinfinite-at-infinity-tokens, off its default ends,
+# at t144's comparison rule (t144-infinity-token-order-ends), which isInfinite's equation meets.
+t147-rest-taken = ["defaults"]
 t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
