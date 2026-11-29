@@ -730,7 +730,7 @@ theorem tflTo_sorted {vs : List GroundTerm} {v : GroundTerm} (h : tflTo vs = som
     · split at h
       · rename_i ht
         obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp h
-        exact tnFloatV_sorted ht (KFloat.convertBy_datum (KFloat.tnHeld?_datum' _ _) hr)
+        exact tnFloatV_sorted ht (KFloat.convertBy_datum (KFloat.tnRoundNonzero_datum _ _) hr)
       · cases h
   · cases h
 
@@ -744,7 +744,7 @@ theorem tflOfInt_sorted {vs : List GroundTerm} {v : GroundTerm} (h : tflOfInt vs
     split at h
     · rename_i ht
       obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp h
-      exact tnFloatV_sorted ht (KFloat.ofIntBy_datum (KFloat.tnHeld?_datum' _ _) hr)
+      exact tnFloatV_sorted ht (KFloat.ofIntBy_datum (KFloat.tnRoundNonzero_datum _ _) hr)
     · cases h
   · cases h
 
@@ -768,15 +768,15 @@ theorem thinHooks_sorted_ftw {f : Sym} {g : List GroundTerm → Option GroundTer
   rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
     ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
     ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnHeld?_datum' p e) h) hev
-  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnHeld?_datum' p e) h) hev
-  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnHeld?_datum' p e) h) hev
-  · exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.divWithZero_datum (fun _ _ _ => KFloat.tnQuot?_datum) h) hev
+  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnRoundNonzero_datum p e) h) hev
+  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnRoundNonzero_datum p e) h) hev
+  · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnRoundNonzero_datum p e) h) hev
+  · exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.divWithZero_datum (fun _ _ _ => KFloat.tnRoundedQuot_datum) h) hev
   · exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.remainderBy_datum (KFloat.tnHeld?_datum' p e) h) hev
   · exact tfl1_sorted (fun _ _ u _ _ hu h => by
       cases h; exact KFloat.tnIsDatum_neg hu) hev
   · exact tfl1_sorted (fun _ _ u _ _ hu h => by
-      unfold KFloat.abs? at h; split at h <;> cases h <;> exact KFloat.tnIsDatum_abs hu) hev
+      cases h; exact KFloat.tnIsDatum_abs hu) hev
   · exact tfl1_sorted (fun p e _ _ _ hu h => KFloat.roundToIntegralBy_datum (KFloat.tnHeld?_datum' p e) hu h) hev
   · exact tfl1_sorted (fun p e _ _ _ hu h => KFloat.roundToIntegralBy_datum (KFloat.tnHeld?_datum' p e) hu h) hev
   · exact tfl1_sorted (fun p e _ _ _ hu h => KFloat.roundToIntegralBy_datum (KFloat.tnHeld?_datum' p e) hu h) hev
@@ -824,15 +824,15 @@ theorem floatHook_sorted {f : Sym} {g : List GroundTerm → Option GroundTerm} {
                 exact floatV_sorted (asFloat_spec ha) _
               · cases h)
        · first
-           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnHeld?_datum' p e) h) h
-           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnHeld?_datum' p e) h) h
-           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnHeld?_datum' p e) h) h
-           | exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.divWithZero_datum (fun _ _ _ => KFloat.tnQuot?_datum) h) h
+           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.sumBy_datum (KFloat.tnRoundNonzero_datum p e) h) h
+           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.diffBy_datum (KFloat.tnRoundNonzero_datum p e) h) h
+           | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.prodBy_datum (KFloat.tnRoundNonzero_datum p e) h) h
+           | exact tfl2_sorted (fun _ _ _ _ _ _ _ _ h => KFloat.divWithZero_datum (fun _ _ _ => KFloat.tnRoundedQuot_datum) h) h
            | exact tfl2_sorted (fun p e _ _ _ _ _ _ h => KFloat.remainderBy_datum (KFloat.tnHeld?_datum' p e) h) h
            | exact tfl1_sorted (fun _ _ u _ _ hu h => by
                cases h; exact KFloat.tnIsDatum_neg hu) h
            | exact tfl1_sorted (fun _ _ u _ _ hu h => by
-               unfold KFloat.abs? at h; split at h <;> cases h <;> exact KFloat.tnIsDatum_abs hu) h
+               cases h; exact KFloat.tnIsDatum_abs hu) h
            | exact tfl1_sorted (fun p e _ _ _ hu h => KFloat.roundToIntegralBy_datum (KFloat.tnHeld?_datum' p e) hu h) h
            | exact tfl1_sorted (fun _ _ _ _ _ _ h => KFloat.tnSqrt?_datum h) h
            | exact tflTo_sorted h

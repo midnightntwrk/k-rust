@@ -50,10 +50,9 @@
   negative index or length and the second also at length 0, `A ^%Int B C` undefined at C = 0
   and otherwise the truncating remainder of `A ^Int B` wherever the integer power exists
   (1228-1234), including at negative exponents of 1 and −1;
-  a Float is a datum of its format (represented as IEEE 754 represents it, domains.md 1481-1490), an
-  arithmetic result the exact result where the format holds it (FloatDomain.lean; no value where an
-  operation would have to round). The measured special cases of kk:t143-float-special-operands
-  also give values; a String is a sequence of code points and a Bytes value one of bytes, positions
+  a Float is a datum of its format (represented as IEEE 754 represents it, domains.md 1481-1490), finite sums,
+  differences, products and quotients round to nearest even (float-inexact-arithmetic-rounding).
+  The measured special cases of kk:t143-float-special-operands also give values; a String is a sequence of code points and a Bytes value one of bytes, positions
   counted from 0; Bool is the two-element Boolean
   algebra; `==K` is equality of values; a Map is a finite function
   from KItem to KItem, `_Map_` the union of two maps with disjoint keys.
@@ -492,7 +491,7 @@ def tflTo (vs : List GroundTerm) : Option GroundTerm :=
       | some sp => (KFloat.convertFormat sp u).map (floatV p.toNat e.toNat sp)
       | none =>
         if thinAt p.toNat e.toNat = true then
-          (KFloat.convertBy (KFloat.tnHeld? p.toNat e.toNat) u).map (tnFloatV p.toNat e.toNat)
+          (KFloat.convertBy (KFloat.tnRoundNonzero p.toNat e.toNat) u).map (tnFloatV p.toNat e.toNat)
         else none
   | _ => none
 
@@ -501,15 +500,15 @@ def tflOfInt (vs : List GroundTerm) : Option GroundTerm :=
   match vs with
   | [i, x, y] => (asInt i).bind fun n => (asInt x).bind fun p => (asInt y).bind fun e =>
       if thinAt p.toNat e.toNat = true then
-        (KFloat.ofIntBy (KFloat.tnHeld? p.toNat e.toNat) n).map (tnFloatV p.toNat e.toNat)
+        (KFloat.ofIntBy (KFloat.tnRoundNonzero p.toNat e.toNat) n).map (tnFloatV p.toNat e.toNat)
       else none
   | _ => none
 
 open KFloat in
 /-- FLOAT's interpreted symbols at the formats `thinAt` names, where they have a value. -/
 def thinHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
-  [(floatAdd, tfl2 fun p e => sumBy (tnHeld? p e)), (floatSub, tfl2 fun p e => diffBy (tnHeld? p e)),
-   (floatMul, tfl2 fun p e => prodBy (tnHeld? p e)), (floatDiv, tfl2 fun p e => divWithZero (tnQuot? p e)),
+  [(floatAdd, tfl2 fun p e => sumBy (tnRoundNonzero p e)), (floatSub, tfl2 fun p e => diffBy (tnRoundNonzero p e)),
+   (floatMul, tfl2 fun p e => prodBy (tnRoundNonzero p e)), (floatDiv, tfl2 fun p e => divWithZero (tnRoundedQuot p e)),
    (floatRem, tfl2 fun p e => remainderBy (tnHeld? p e)),
    (floatNeg, tfl1 fun _ _ => neg?), (floatAbs, tfl1 fun _ _ => abs?),
    (floatFloor, tfl1 fun p e => roundToIntegralBy (tnHeld? p e) .down),
@@ -550,18 +549,17 @@ theorem flOr_of_none {f g : List GroundTerm → Option GroundTerm} {vs : List Gr
     (h : f vs = none) : flOr f g vs = g vs := by
   simp only [flOr, h]
 
-/-- FLOAT's interpreted symbols, each with a value where K's text states one (FloatDomain.lean:
-the exact result where the format holds it and the special operand readings of kk:t143-float-special-operands). A binary operation on two formats has
-no value here: a silent point (`silentTable`; K's text does not give the result's format), where the value is the interpretation's; a comparison of two
+/-- FLOAT's interpreted symbols, with nearest-even rounding on finite arithmetic and measured special operands.
+For mixed formats the interpretation supplies a Float (float-arith-mixed-formats). A comparison of two
 formats compares the exact values. Each operation that computes a Float, and `isInfinite`, is
 paired by `flOr` with its entry of `thinHooks`: at a format with a model Lean core's, at a format
 `thinAt` names the same formulas over the data of that format. -/
 def floatHooks : List (Sym × (List GroundTerm → Option GroundTerm)) :=
-  [(floatAdd, flOr (fl2 KFloat.sum?) (tfl2 fun p e => KFloat.sumBy (KFloat.tnHeld? p e))),
-   (floatSub, flOr (fl2 KFloat.diff?) (tfl2 fun p e => KFloat.diffBy (KFloat.tnHeld? p e))),
-   (floatMul, flOr (fl2 KFloat.prod?) (tfl2 fun p e => KFloat.prodBy (KFloat.tnHeld? p e))),
-   (floatDiv, flOr (fl2 fun s => KFloat.divWithZero (KFloat.quot? s))
-     (tfl2 fun p e => KFloat.divWithZero (KFloat.tnQuot? p e))),
+  [(floatAdd, flOr (fl2 KFloat.sum?) (tfl2 fun p e => KFloat.sumBy (KFloat.tnRoundNonzero p e))),
+   (floatSub, flOr (fl2 KFloat.diff?) (tfl2 fun p e => KFloat.diffBy (KFloat.tnRoundNonzero p e))),
+   (floatMul, flOr (fl2 KFloat.prod?) (tfl2 fun p e => KFloat.prodBy (KFloat.tnRoundNonzero p e))),
+   (floatDiv, flOr (fl2 fun s => KFloat.divWithZero (KFloat.roundedQuot s))
+     (tfl2 fun p e => KFloat.divWithZero (KFloat.tnRoundedQuot p e))),
    (floatRem, flOr (fl2 KFloat.remainder) (tfl2 fun p e => KFloat.remainderBy (KFloat.tnHeld? p e))),
    (floatNeg, flOr (fl1 fun _ => KFloat.neg?) (tfl1 fun _ _ => KFloat.neg?)),
    (floatAbs, flOr (fl1 fun _ => KFloat.abs?) (tfl1 fun _ _ => KFloat.abs?)),
@@ -879,6 +877,11 @@ theorem hook_eq (f : Sym) (vs : List GroundTerm) :
 
 /-! ## Silent points -/
 
+/-- An element with two Int bounds is decided, including empty and reversed ranges. -/
+def rmElemSilent : List GroundTerm → Bool
+  | [.ctor f [x, y], _] => !(f == rangeCtor && (asKInt x).isSome && (asKInt y).isSome)
+  | _ => true
+
 /-- Where `hook f vs` gives no value, whether K's text says nothing of the value there (a silent
 point) rather than that there is none: per interpreted symbol, a test of the argument values,
 consulted only where `hook` gives `some none` (`Semantics.hookRes`). A key with `fun _ => true` makes
@@ -897,19 +900,13 @@ Line numbers are domains.md's (K 7.1.337).
 - `L[I]`, `range`: the text describes an index of the list (960-963) and removing that many elements
   from the front and the back (1012-1013); an index off the list, or more elements than there are, is
   not described.
-- `+Float`, `-Float`, `*Float`, `/Float`, `%Float`: the exact result (1556-1559), which names no
-  rounding: an exact result the format does not hold is not described (the `smt-hook`s of 1565-1570
-  are how a solver query encodes the productions and state no value; kk:t140-float-ieee-references);
-  on two formats the format of the result is not given. Nor does the text give (it writes no
-  `#False` in FLOAT, and names IEEE 754 for no operation, 1464-1466) a value at an infinite or NaN
-  operand or a zero divisor, or the sign of a zero result. The measured float-zero-divisor and
-  float-zero-result-sign rows fix division at a zero divisor and every exact zero sum or difference.
-  The text leaves open the integer nearest a quotient halfway between two (`%Float`, 1557-1558).
-- `roundFloat`, `Int2Float` at a value the format asked for does not hold: no direction to round in
-  (1579, 1653); `roundFloat` at an infinity, NaN or a zero (the format holds both zeros and the
-  sentence picks neither), `Int2Float` at 0 (the Int 0 has no sign; 1653 names no zero).
-- `absFloat` at a zero ("absolute value", 1578, parts at `-0.0`: `-0.0`
-  is not below 0 (1638), and has a sign to drop); `floorFloat`, `ceilFloat`, `truncFloat` at an
+- Mixed-format arithmetic takes a Float from the interpretation. At a common format finite
+  sums, differences, nonzero products and nonzero quotients round to nearest even. The
+  float-zero-divisor and float-zero-result-sign rows cover division at a zero divisor and
+  exact zero sums and differences. Remainder uses the even quotient at a tie.
+- `roundFloat` and `Int2Float` round nonzero finite inputs to nearest even in the target format.
+  The fixed hook leaves the result open at zero, and for `roundFloat` at infinity and NaN.
+- `floorFloat`, `ceilFloat`, `truncFloat` at an
   infinity (ceil and trunc only, by float-floor-infinity) or NaN, at a zero (both zeros have the value 0, and the sentence gives no sign), at a
   zero result of a nonzero operand (no sign, 1583-1588) and at an integer the format does not hold
   (the "double-rounding" of 1655-1658 is described nowhere). `--Float` has its value at both zeros:
@@ -918,9 +915,9 @@ Line numbers are domains.md's (K 7.1.337).
 - `roundFloat`, `Int2Float`, `maxValueFloat`, `minValueFloat` at a format without a model (`p < 2` or
   `e < 2`) that `thinAt` does not name, a precision or exponent bits of 0: `pNxM` names a format for
   positive N and M only (1469-1476). At a format `thinAt` names (precision 1 or one exponent bit)
-  they compute (`thinHooks`), with the silent points of the bullet above; `maxValueFloat(1, 1)` and
-  `minValueFloat(1, 1)`, of a format whose finite data are the two zeros (no largest finite value of
-  a sign, no positive one).
+  they compute (`thinHooks`), with the silent points of the bullet above. At p1x1 the finite data
+  are the two zeros. `Semantics.max11Zero` requires the interpretation to select one for
+  `maxValueFloat(1, 1)` (t525). There is no positive datum for `minValueFloat(1, 1)`.
 - `ordChar`, `chrChar`: a string of one code point (1738-1739), a code point 0 … 0x10ffff (1702-1703);
   another string or Int is not described; at a surrogate the string is not a value here.
 - `substrString` (1751-1758): rows `substr-start-after-end` and `substr-empty-range-inside` give
@@ -949,11 +946,9 @@ Line numbers are domains.md's (K 7.1.337).
   non-empty needle the two equations give the count, and `hook` has it. `replaceAll` is `replace` at
   that count (1917), also at the empty needle.
 - `memsetBytes`: "This will throw an exception" (2158-2164), of a run, where the text writes `#False`
-  for no value (227-228). Its sibling `replaceAtBytes` is no key: "`dest` except the `N` elements
-  starting at `index` are replaced" (2143-2144) names N elements of `dest` exactly when 0 ≤ `index`
-  and `index + N` ≤ the length, and the `#False` of 2146-2147 is read of every other range (one that
-  leaves `dest`); its bound "`index + N` is not a valid index" would deny by one position the value
-  the defining sentence describes at `index + N` = the length, and the defining sentence decides.
+  for no value (227-228). The decided bounds give no value at a negative count, a nonempty run
+  starting below zero, or an empty run off range with an acceptable byte.
+- `replaceAtBytes` at an empty replacement outside the closed bounds (replaceat-empty-off-range).
 - `Bytes2Int`, `Int2Bytes`: declared `total` (2082, 2083); a negative length, or an Endianness or
   Signedness that is no constructor of BYTES, is not described.
 - `sqrtFloat` (1600, not `total`) where the format does not hold the operand's square root (the
@@ -967,7 +962,7 @@ Line numbers are domains.md's (K 7.1.337).
   `maxValueFloat`, which its equation (1673) reads, is.
 - RANGEMAP's `lookup` and `find_range` off the keys: "yield an exception during concrete execution"
   (534-535, 555-556), of a run, and no `#False`, the reading taken for `memsetBytes`.
-- RANGEMAP's element symbol `r|->`, update, `[_ <- undef]` and `removeAll` at a range that is no proper Int range (for
+- RANGEMAP's element symbol `r|->` at bounds other than two Ints; update, `[_ <- undef]` and `removeAll` at a range that is no proper Int range (for
   `removeAll`, a member of the set that is none): the text describes ranges of Int keys bounded
   inclusively below and exclusively above (471-477, 498-499) and says nothing of another.
 - RANGEMAP's concatenation `_RangeMap_` at two maps with a key in common: "an exception will be
@@ -1007,12 +1002,19 @@ def silentTable : List (Sym × (List GroundTerm → Bool)) :=
    (stringReplace, fun _ => true),
    (string2Bool, fun _ => true),
    (stringCountAll, fun _ => true), (stringReplaceAll, fun _ => true),
-   (bytesMemset, fun _ => true), (bytes2Int, fun _ => true), (int2Bytes, fun _ => true),
+   (bytesReplaceAt, fun vs => match vs with | [_, _, s] => (asBytes s).any List.isEmpty | _ => false),
+   (bytesMemset, fun vs => match vs with
+     | [d, i, n, v] => match asBytes d, asInt i, asInt n, asInt v with
+       | some bs, some i, some n, some v =>
+         decide (0 ≤ n ∧ (0 < n → 0 ≤ i) ∧
+           (n = 0 → -128 ≤ v → v ≤ 127 → 0 ≤ i ∧ i ≤ bs.length))
+       | _, _, _, _ => false
+     | _ => false), (bytes2Int, fun _ => true), (int2Bytes, fun _ => true),
    (floatSqrt, fun _ => true),
-   (floatAbs, fun _ => true), (floatFloor, fun _ => true),
+   (floatFloor, fun _ => true),
    (floatCeil, fun _ => true), (floatTrunc, fun _ => true),
    (floatIsInfinite, fun _ => true),
-   (rmElem, fun _ => true), (rmConcat, fun _ => true), (rmLookup, fun _ => true),
+   (rmElem, fun vs => rmElemSilent vs), (rmConcat, fun _ => true), (rmLookup, fun _ => true),
    (rmFindRange, fun _ => true), (rmUpdate, fun _ => true), (rmRemove, fun _ => true),
    (rmRemoveAll, fun _ => true),
    (intPowMod, fun vs => match vs with | [_, _, m] => (asInt m).any (· != 0) | _ => false),

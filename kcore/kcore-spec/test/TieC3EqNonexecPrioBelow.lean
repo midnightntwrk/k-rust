@@ -1,4 +1,5 @@
 /-
+  This tie compares the literal written sentences with the outside-order mutant of t214.
   The tie (C14) on `f2-examples/c3-eq-nonexec-prio-below.kompile.kore`, the kompiled text of construct fixture c3-eq-nonexec-prio-below
   (`test/constructs/fixtures/c3-eq-nonexec-prio-below`), sentence by sentence, against the translation of the text as
   written (`trS ad := trAxiom k.symbolDecls k.aliasNames ad`), on the literals `kore` and `defn`, for
@@ -14,10 +15,10 @@
   - `absent_proj_below`: the 13 no-direction sentences that are equations of a projection
     `project:X` are of sorts X that are K, KItem or below KItem in Γ (`GenEqs.projBelowB`).
   - `attrs_agree`: the attributes the translation does not read agree with `defn`.
-  - `sig_origin_but_next`: each of the 204 items of `sigItems c` but one is a declaration's item
-    of the text or a surplus one; the one is next's arity at the configuration sort, which Γ states
-    and the text, having no `\rewrites` (`text_nextless`), does not. `decls_entailed`: Γ entails
-    the item of each declaration without sort parameters of a symbol Γ has (by ranges of the lists).
+  - `sig_origin_but_next` accounts for 204 of the 205 signature items, including the arity of
+    `Lblite{K}` from its parametric declaration. Γ also states next's arity at the configuration
+    sort. The text has no `\rewrites` (`text_nextless`). `decls_entailed` covers each declaration
+    without sort parameters of a symbol Γ has.
   - The definition reads no confined sort (`readsConfined_c`) and has no open generator (`noRaw`).
     It owes one fact, the agreement of `f` (`agree_named`): the `non-executable` equation of
     priority 40 is an `aside` clause, which no priority premise reads, so it competes with
@@ -45,6 +46,7 @@
   The sentences with no counterpart in f2-examples/ens.kompile.kore are `unmapped` (4);
   the sentences of a class with a theorem that no theorem here holds of are `uncovered` (0).
 -/
+import KcoreTests.TieSignatureNames
 import KcoreSpec
 
 set_option autoImplicit false
@@ -55,7 +57,12 @@ namespace KCore.TieC3EqNonexecPrioBelow
 open KCore ML Faithful KoreAML
 
 kore_term kore from "f2-examples/c3-eq-nonexec-prio-below.kompile.kore"
-definition_of defn from "f2-examples/c3-eq-nonexec-prio-below.kompile.kore"
+definition_of inOrder from "f2-examples/c3-eq-nonexec-prio-below.kompile.kore"
+
+/-- The outside-order mutant puts this fixture's non-executable clause aside. -/
+noncomputable abbrev defn : Definition :=
+  { inOrder with sem.fns := inOrder.sem.fns.modify 0 fun f =>
+      { f with clauses := f.clauses.modify 0 fun cl => { cl with aside := true } } }
 user_axioms U from "f2-examples/c3-eq-nonexec-prio-below.kompile.kore" module "C3-EQ-NONEXEC-PRIO-BELOW"
 
 noncomputable abbrev c : Semantics := defn.sem
@@ -109,7 +116,7 @@ def classes : List (String × List Nat) :=
       141, 142, 143, 144, 145, 146, 147, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159,
       160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177,
       178, 179, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196,
-      197, 198, 199, 202, 236, 237, 238, 239, 253, 254]),
+      197, 198, 199, 202, 234, 235, 236, 237, 238, 239, 253, 254]),
    ("set idempotence", [60]),
    ("set-variable lemma", [118, 119, 120, 121, 122, 255]),
    ("function law", []),
@@ -119,7 +126,7 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [35, 39, 41, 72, 74, 78, 94, 106, 107, 148, 180, 203, 204, 205, 206, 234, 235, 240, 241, 242,
+   ("no direction", [35, 39, 41, 72, 74, 78, 94, 106, 107, 148, 180, 203, 204, 205, 206, 240, 241, 242,
       243, 244, 245, 246, 247, 248, 249, 250, 251, 252])]
 
 /-- The indices of a class. -/
@@ -134,7 +141,7 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 
 /-- The class sizes. -/
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
-    [("function equation", 29), ("rewrite rule", 0), ("priority equation", 0), ("constructor functional", 6), ("subsort", 14), ("injectivity", 4), ("distinctness", 0), ("no junk", 10), ("function functional", 14), ("hooked functional", 47), ("collection law", 9), ("library", 82), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 30)] := by
+    [("function equation", 29), ("rewrite rule", 0), ("priority equation", 0), ("constructor functional", 6), ("subsort", 14), ("injectivity", 4), ("distinctness", 0), ("no junk", 10), ("function functional", 14), ("hooked functional", 47), ("collection law", 9), ("library", 84), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 28)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -213,9 +220,15 @@ theorem tieAllE_range {α : Type} {l : List α} {p : α → Bool} {a n : Nat}
 theorem tieAllE_whole {α : Type} {l : List α} {p : α → Bool} (h : (l.drop 0).all p = true) :
     l.all p = true := h
 
-/-- The item of Γ's signature is a declaration's item of the text, or a surplus one. -/
+/-- The item is a text declaration, a sort instance of one, or a surplus registry item. -/
 noncomputable def sigFrom (it : Item) : Bool :=
-  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it
+  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) ||
+    KoreAML.instItem kore it || surplusItem kore it
+
+/-- The concrete conditional arity follows from the sort-parametric declaration. -/
+theorem sig_inst_entailed (it : Item) (h : KoreAML.instItem kore it = true) :
+    itemsPremises (Theory.ofDefinition kore).signature ⊧ it.pat :=
+  KoreAML.instItem_sound h
 
 /-- Next's arity at the configuration sort, which Γ states whatever the text. -/
 noncomputable def nextItem : Item := KoreAML.nextArityItem [] (srtOf c topCellSort)
@@ -228,31 +241,39 @@ theorem text_nextless : kore.axiomDecls.all (fun ad => (nextSortsOf ad.ax.patter
 /-- The item has an origin in the text, or is next's arity at the configuration sort. -/
 noncomputable def sigFromN (it : Item) : Bool := sigFrom it || it.pat == nextItem.pat
 
-theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFromN = true := by decide +kernel
-theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFromN = true := by decide +kernel
-theorem sigE_203 : ((sigItems c).drop 203).all sigFromN = true := by decide +kernel
+tie_signature_names names for kore from "f2-examples/c3-eq-nonexec-prio-below.kompile.kore"
 
-theorem sig_sizes : (sigItems c).length = 204 := by decide +kernel
+local macro "decide_sig" : tactic =>
+  `(tactic| (
+    delta sigFromN
+    delta sigFrom
+    simp only [surplusItem, Parse.Names.sortNameOf, names.sorts_eq, names.syms_eq]
+    decide +kernel))
 
-/-- **Every item of Γ's signature but next's arity has its origin**: the item of a declaration of
-the text, or the sort constant of a registry sort or the arity of an interpreted hooked symbol that
-the text does not declare at that shape. Next's arity at the configuration sort has none: the
+theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFromN = true := by decide_sig
+theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFromN = true := by decide_sig
+theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFromN = true := by decide_sig
+theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFromN = true := by decide_sig
+theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFromN = true := by decide_sig
+theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFromN = true := by decide_sig
+theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFromN = true := by decide_sig
+theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFromN = true := by decide_sig
+theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFromN = true := by decide_sig
+theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFromN = true := by decide_sig
+theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFromN = true := by decide_sig
+theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFromN = true := by decide_sig
+theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFromN = true := by decide_sig
+theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFromN = true := by decide_sig
+theorem sigE_203 : ((sigItems c).drop 203).all sigFromN = true := by decide_sig
+
+theorem sig_sizes : (sigItems c).length = 205 := by decide +kernel
+
+/-- **Every item of Γ's signature but next's arity has its origin** in a declaration, an instance
+of a declaration, or a registry sort or hooked symbol the text does not declare at that shape. Next's arity at the configuration sort has none: the
 text has no rule (`text_nextless`). -/
 theorem sig_origin_but_next : (sigItems c).all (fun it =>
-    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it ||
-      it.pat == nextItem.pat) = true :=
+    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || KoreAML.instItem kore it ||
+      surplusItem kore it || it.pat == nextItem.pat) = true :=
   tieAllE_whole (p := sigFromN) <|
     tieAllE_range (a := 0) (n := 34) sigE_0 <|
     tieAllE_range (a := 34) (n := 13) sigE_34 <|
@@ -924,6 +945,7 @@ end KCore.TieC3EqNonexecPrioBelow
 #check @KCore.TieC3EqNonexecPrioBelow.lists_in_account
 #check @KCore.TieC3EqNonexecPrioBelow.attrs_agree
 #check @KCore.TieC3EqNonexecPrioBelow.sig_origin_but_next
+#check @KCore.TieC3EqNonexecPrioBelow.sig_inst_entailed
 #check @KCore.TieC3EqNonexecPrioBelow.decls_entailed
 #check @KCore.TieC3EqNonexecPrioBelow.consistent
 #check @KCore.TieC3EqNonexecPrioBelow.agree_named
@@ -965,6 +987,7 @@ end KCore.TieC3EqNonexecPrioBelow
 #print axioms KCore.TieC3EqNonexecPrioBelow.lists_in_account
 #print axioms KCore.TieC3EqNonexecPrioBelow.attrs_agree
 #print axioms KCore.TieC3EqNonexecPrioBelow.sig_origin_but_next
+#print axioms KCore.TieC3EqNonexecPrioBelow.sig_inst_entailed
 #print axioms KCore.TieC3EqNonexecPrioBelow.decls_entailed
 #print axioms KCore.TieC3EqNonexecPrioBelow.consistent
 #print axioms KCore.TieC3EqNonexecPrioBelow.agree_named

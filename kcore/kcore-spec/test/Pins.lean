@@ -666,7 +666,7 @@ taken under them say less with every file green, which these restatements exclud
 section LibAdmittedPins
 
 example : totalSilentKeys =
-    [bytes2Int, int2Bytes, floatIsInfinite, floatAbs,
+    [bytes2Int, int2Bytes, floatIsInfinite,
      floatFloor, floatCeil, floatTrunc, stringCountAll, stringReplaceAll] := rfl
 
 example (c : Semantics) : c.silentTotal =
@@ -724,7 +724,7 @@ example (c : Semantics) : c.rangeMapAssocEq =
 
 example (c : Semantics) : c.libAdmitted =
     (c.silentTotal ∧ c.isInfiniteEq ∧ c.rfindCharEq ∧ c.findCharEq ∧ c.sqrtFloatEq ∧
-      c.replaceAllEq ∧ c.rangeMapAssocEq) := rfl
+      c.replaceAllEq ∧ c.rangeMapAssocEq ∧ c.max11Zero ∧ c.mixedFloatValue) := rfl
 
 end LibAdmittedPins
 

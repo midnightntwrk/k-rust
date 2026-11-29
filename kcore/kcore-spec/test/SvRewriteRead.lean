@@ -4,11 +4,9 @@
   (test/constructs/fixtures/NAME; the kompiled texts in f2-examples with their paths restored). Run
   from the package root: `lake env lean test/SvRewriteRead.lean`.
 
-  - `e3-setvar-rewrite`: `rule <k> c(@S, @S) => d(@S) ... </k>`: read with the left side
-    `c(S#L0, S#L1)`, the right side `d(S#R0)`, `S#R0` existential (`exs`) and
-    `post := S#R0 ∈ S#L0 ∨ S#R0 ∈ S#L1`.
-  - `e3-setvar-rewrite-fn`: `rule <k> c(@S, @S) => d(g(@S)) ... </k>`, g a function: read so, the
-    existential variable under g, under no constructor: refused `openRight`.
+  - `e3-setvar-rewrite` and `e3-setvar-rewrite-fn` have a free set variable on the right.
+    The configured reader refuses both. The emission test below uses the positive-instance
+    translation explicitly. Its membership condition selects a permitted relation.
   - `e3-setvar-rewrite-req`: `rule <k> c(@S) => d() ... </k> requires p(@S)`: refused
     `setVariable`, the detail naming the requires.
   - hand-written variants of `e3-setvar-rewrite`'s axiom: the set variable only on the left
@@ -21,7 +19,8 @@
     variables' binders: `∃Z. \and(rhs, \and(ens, Z ∈ A₀ ∨ Z ∈ A₁))`, for any rule of that form
     (kernel-checked), and on the rule read from `e3-setvar-rewrite` (printed).
 -/
-import KcoreSpec
+import KcoreSpec.Account
+import KcoreSpec.ReadRuleConn
 
 set_option autoImplicit false
 
@@ -105,8 +104,8 @@ partial def svrTwo : Kore.Pattern → Kore.Pattern
   | p => p
 
 /--
-info: read; [[[S'Hash'L0, S'Hash'L1, 'Unds'DotVar1, 'Unds'DotVar0, S'Hash'R0]] Lbl'-LT-'generatedTop'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj[Exp,KItem](Lblc(S'Hash'L0, S'Hash'L1)), 'Unds'DotVar1)), 'Unds'DotVar0) => Lbl'-LT-'generatedTop'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj[Exp,KItem](Lbld(S'Hash'R0)), 'Unds'DotVar1)), 'Unds'DotVar0) exs [S'Hash'R0] post or(in[Exp](S'Hash'R0, S'Hash'L0), in[Exp](S'Hash'R0, S'Hash'L1))]
-openRight (VarS'Hash'R0:Exp: bound by \exists on the right side, held there or in the ensures under no constructor, of a sort the text leaves unconfined: the successor is a value through an element that is no value's)
+info: setVariable (kk:t411-rewrite-free-set-variable: a right-side set variable needs a closure over set valuations)
+setVariable (kk:t411-rewrite-free-set-variable: a right-side set variable needs a closure over set valuations)
 setVariable (VarS: in the requires: its truth at a larger set is not entailed by its truth at a smaller one, so the sentence reads every subset of the sort)
 read; [[[S'Hash'L0, S'Hash'L1, 'Unds'DotVar1, 'Unds'DotVar0]] Lbl'-LT-'generatedTop'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj[Exp,KItem](Lblc(S'Hash'L0, S'Hash'L1)), 'Unds'DotVar1)), 'Unds'DotVar0) => Lbl'-LT-'generatedTop'-GT-'(Lbl'-LT-'k'-GT-'(kseq(inj[Exp,KItem](Lbld(Lbla())), 'Unds'DotVar1)), 'Unds'DotVar0) exs [] post top]
 setVariable (VarS: in the right side and not in the left: the right side at the empty set is empty, so the axiom states that its left side matches nothing)
@@ -161,7 +160,7 @@ example (c : Semantics) (z a0 a1 : KoreAML.Var) (r : Rule) (s : Srt) (hex : r.ex
 /-- Each rule of the text at `path`, emitted (`rulePattern`, under the presentation's names). -/
 def svrEmitted (path : String) : IO String := do
   let .ok k := Kore.parseDefinition (← IO.FS.readFile path) | return "KORE read error"
-  return match Parse.parse k with
+  return match Parse.parseWith Parse.ruleOfUncut k with
     | .error r => s!"{r.reason.name} ({r.detail})"
     | .ok d => "\n".intercalate ((d.sem.rules.zip d.pres.rules).map fun (r, p) =>
         Kore.Printer.pattern (rulePattern d.sem (KoreAML.varList (r.vars.map d.sem.sortName) p.names) r))

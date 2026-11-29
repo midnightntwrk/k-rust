@@ -4,7 +4,7 @@
   | d(Exp)`; `f2-examples/e3-setvar-rewrite.kompile.kore`, its paths restored). Run from the package
   root: `lake env lean -j1 test/SvRewriteStep.lean`.
 
-  The reader reads the axiom through its instances at one element per occurrence
+  The positive-instance fixture reads the axiom through its instances at one element per occurrence
   (`Parse.svRewrite?`; test/SvRewriteRead.lean): the rule `r0`, `c(L0, L1) => d(?R0)`, the left
   occurrences the variables 0 and 1, the right one the existential variable 4, with
   `post := R0 ∈ L0 ∨ R0 ∈ L1` (`r0_shape`). The text has `coreOK` and declares no function, so
@@ -24,8 +24,9 @@
 
   The shapes the reader refuses are test/SvRewriteRead.lean's: the set variable in the requires
   (fixture e3-setvar-rewrite-req) `setVariable`, and `=> d(g(@S))` (e3-setvar-rewrite-fn)
-  `openRight`, the existential variable under the function g.
+  `setVariable`, the free set variable on the right.
 -/
+import KcoreTests.SetVariableInstances
 import KcoreSpec
 
 set_option autoImplicit false
@@ -36,7 +37,7 @@ open ML Faithful
 
 namespace SvRewriteStep
 
-definition_of defn from "f2-examples/e3-setvar-rewrite.kompile.kore"
+positive_instance_definition defn from "f2-examples/e3-setvar-rewrite.kompile.kore"
 
 noncomputable abbrev c : Semantics := defn.sem
 

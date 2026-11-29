@@ -282,7 +282,7 @@ theorem frRead_inv {N : Parse.Names} {eq : Parse.RawEqn} {z : List Clause × Lis
       Parse.sideConds N vs0 (frConds eq.rhs) = .ok (ts, vs1) ∧
       Parse.altsOf N vs1 (Parse.orAlts (frSide eq.rhs)) = .ok (alts, z.2) ∧
       Parse.varSorts N z.2 = .ok vars ∧
-      z.1 = Parse.frClauses s vars pats req (Parse.eqnPrio eq).2 (Parse.nonExec eq)
+      z.1 = Parse.frClauses s vars pats req (Parse.eqnPrio eq).2 (Parse.asideEquation eq)
         (alts.map fun a => (a.1, (ens.toList ++ ts).map Parse.isTrueC ++ a.2)) := by
   unfold Parse.frRead at h
   obtain ⟨_, -, h⟩ := bind_ok_FR h
@@ -333,7 +333,7 @@ conditions and their own. -/
 theorem altsTrOK_of_frRead {eq : Parse.RawEqn} {z : List Clause × List Var}
     (hrd : Parse.frRead N eq = .ok (some z)) (hvars : Parse.varSorts N z.2 = .ok vars)
     (hA : alignOK c tbl tblT vars z.2 = true) (hrt : frRT N eq = true) :
-    ∃ xs s pats req, z.1 = Parse.frClauses s vars pats req (Parse.eqnPrio eq).2 (Parse.nonExec eq) (frAltsOf xs) ∧
+    ∃ xs s pats req, z.1 = Parse.frClauses s vars pats req (Parse.eqnPrio eq).2 (Parse.asideEquation eq) (frAltsOf xs) ∧
       altsTrOK c tbl (Faithful.canonVars c vars) tblT (frConds eq.rhs) eq.ens.toList
         (keptAlts (frSide eq.rhs)) xs = true := by
   obtain ⟨pats, req, ens, vs0, np, ts, vs1, alts, s, vars', hhead, hsc, hal, hvars', hz⟩ := frRead_inv hrd

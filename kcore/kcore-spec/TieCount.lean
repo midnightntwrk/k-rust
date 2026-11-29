@@ -139,8 +139,8 @@ inductive Key where
   | hook (H : Spec.HookReadingId)
 
 def allKeys : List Key :=
-  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .ctorsForSort, .spec .cellSetDedup, .spec .tokenDistinctElements,
-   .conv .appliedRuleBlocks, .conv .undefinedRhsDoesNotBlock,
+  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .totalAttr, .spec .injectiveAttr, .spec .freeSequences, .spec .ctorsForSort, .spec .cellSetDedup, .spec .tokenDistinctElements,
+   .conv .appliedRuleBlocks, .conv .prioritySmaller, .conv .rulePriorityAttribute, .conv .rulePriorityOwise, .conv .unstatedPriority, .conv .predicateRequires, .conv .undefinedRhsDoesNotBlock,
    .conv .ctorOneValue, .conv .ctorDefined, .conv .overloadEqual,
    .conv .overloadEqualCoveredOnly, .conv .overloadDistinct, .conv .overloadAsWritten,
    .conv .eqNonExecInOrder, .conv .eqNonExecOutsideOrder, .conv .oneCellCollection, .conv .cellCollectionApart,
@@ -154,7 +154,7 @@ def Key.key : Key → String
 def keyOf? (s : String) : Option Key := allKeys.find? (·.key == s)
 
 def defaultKeys : List Key :=
-  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .ctorsForSort, .conv .appliedRuleBlocks, .spec .tokenDistinctElements]
+  [.spec .ctorNoConfusion, .spec .functionalAttr, .spec .totalAttr, .spec .injectiveAttr, .spec .freeSequences, .spec .ctorsForSort, .conv .appliedRuleBlocks, .conv .eqNonExecInOrder, .conv .prioritySmaller, .conv .rulePriorityAttribute, .conv .rulePriorityOwise, .conv .unstatedPriority, .conv .predicateRequires, .spec .tokenDistinctElements]
 
 def specOf : Key → Option Spec.ReadingId
   | .spec R => some R
@@ -173,6 +173,7 @@ def whyName : Spec.OpenWhy → String
   | .unread => "unread"
   | .form => "form"
   | .setVar => "set-variable"
+  | .predicateRequires => "predicate-valued requires"
   | .dependsOn i => s!"depends-on {i}"
 
 def stepOpenJson : Spec.StepOpen → Json
