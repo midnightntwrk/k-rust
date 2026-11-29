@@ -4,7 +4,7 @@
 # it from this file.
 module = "C1960-BOOLPREC-FLOAT-VALUE-FORMAT-APART"
 argument = '''
-Text K-shaped by hand as c1822 is (no-confusion and no-junk axioms of SortS{}); the derivation below
+Text K-shaped by hand (no-confusion and no-junk axioms of SortS{}); the derivation below
 uses only the hand-written sentences, which the shaped text keeps. None of the added facts relates
 two elements of F.
 The text: a sort F declared with hook{}("FLOAT.Float"); constants go, e, f and g, and d of one
@@ -20,9 +20,11 @@ The run. go => d(1.0) is the only axiom at go and its right side has a value, so
 and is no final. From d(1.0) an axiom applies where its d-term and d(1.0) are one element; d is a
 constructor, so where the two arguments are one datum. 2.0 names 2 of binary64 and 1.0 names 1 of
 binary64, two numbers, so two data (==Float, a function, is true at the one pair and false at the
-other, 1631-1638; literals of different values are apart, t405 [ruling.kore] (3)): the axiom to e does
-not apply. 1.0f names a datum of binary32, which precisionFloat and exponentBitsFloat, functions, tell
-from any datum of binary64 (1511, 1519): the axiom to f does not apply. The axiom to g writes the
+other, 1631-1638; at a sort hooked FLOAT.Float literals of different values are apart, t405
+[ruling.kore] (3)): the axiom to e does not apply. 1.0f names a datum of binary32, which
+precisionFloat and exponentBitsFloat, functions, tell from any datum of binary64 (1511, 1519), so its
+value is another datum than 1.0's (t405 [ruling] D: the data of the formats): the axiom to f does not
+apply. The axiom to g writes the
 same literal, so its d-term is d(1.0) itself and it applies. g is a constructor and no left side; the
 end is {g}. No open point is met: kk:t03-applied-rule-blocks's question does not arise, every right
 side having a value.
