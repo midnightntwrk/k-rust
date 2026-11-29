@@ -691,9 +691,10 @@ impl Search<'_, '_> {
     /// off (a program's outcome may then depend on the programs before it in the call, and no
     /// record is written anyway) and for a grammar mutant, whose starts keep its calls whole.
     ///
-    /// The cut bounds what a mutation holds in flight (the workers' sessions until the pool
-    /// drains, the mutant runs the command's session took for the call, the call's evidence)
-    /// and what a stopped run loses, to one slice. Where L is cut changes no output: each
+    /// The cut bounds what a stopped run loses, and the workers' sessions held until the pool
+    /// drains and the mutant runs the command's session takes for a call, to one slice. The
+    /// row's merged call still keeps every live cell's evidence until its verdict (its executed
+    /// entries and projections read it). Where L is cut changes no output: each
     /// record is a function of its key, and the slices fold into the row's one call.
     pub(super) fn full_slices(&self, live: &[usize]) -> Vec<Vec<usize>> {
         if self.tier1.is_none() || !self.starts.is_empty() || live.is_empty() {

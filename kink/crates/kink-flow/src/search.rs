@@ -112,8 +112,9 @@
 //!   tests, with the same `outcome-conflict` and `Infrastructure` rules.
 //! - The call over L runs in consecutive slices of L ([`Search::full_slices`]), each a campaign
 //!   call with its own drift check, and each slice's records (step 7) are written once its call
-//!   is done, so a row holds at most one slice of cells in flight and a stopped run loses at
-//!   most one slice. A record is a function of its key and, with tier 1 on, a program's
+//!   is done, so a stopped run loses at most one slice and the workers' mutant runs a row holds
+//!   at once are one slice's (the row still keeps each live cell's evidence until its verdict,
+//!   which its executed entries and projections read). A record is a function of its key and, with tier 1 on, a program's
 //!   outcome does not depend on the programs before it in the call (step 2), so each slice
 //!   writes the record the whole call writes; the slices fold into the row's one call, so the
 //!   row, the document and the lock do not depend on the cut.

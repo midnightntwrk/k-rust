@@ -876,9 +876,14 @@ mod jobs {
         let _ = fs::remove_file(&lock);
         FULL_SLICE.with(|slice| slice.set(Some(2)));
         HELD_MUTANT_RUNS.with(|held| held.borrow_mut().clear());
+        ADOPTED_LEADS.with(|leads| leads.set(0));
         let parallel = cold_with(&manifest, 4, ScheduleMode::Full);
         let held = HELD_MUTANT_RUNS.with(|held| held.borrow().clone());
         FULL_SLICE.with(|slice| slice.set(None));
+        assert!(
+            ADOPTED_LEADS.with(std::cell::Cell::get) > 0,
+            "a lead made ahead is of its row's first slice, which takes it"
+        );
         assert!(
             !held.is_empty() && held.iter().all(|&runs| runs <= 2),
             "{held:?}"
