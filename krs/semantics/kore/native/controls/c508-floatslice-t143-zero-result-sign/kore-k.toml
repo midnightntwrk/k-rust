@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c508-floatslice-t143-zero-result-sign.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -29,6 +30,15 @@
 #   nan-and-negative-zero at every case (mutation t143-zero-result-sign-nan-and-negative-zero-taken)
 #   c(-0.0p53x11, -0.0p24x8); under the reading rest (mutation t143-zero-result-sign-rest-taken) the
 #   unnamed applications c(sub(1.0p53x11, 1.0p53x11), add(-0.0p24x8, -0.0p24x8)).
+#   The strict end. The readings of t143's point give different ends (above), and so does the literal
+#   -0.0f: which zero it names is kk:t290-float-literal-neg-zero's point, and under t290's rest (mutation
+#   t290-rest-taken) it names a zero the text does not name, which kore.k does not carry (c511's
+#   argument), while a positive zero there would give add(-0.0f, -0.0f) the positive zero. So the strict
+#   end is open on kk:t143-float-special-operands and kk:t290-float-literal-neg-zero, and the end above
+#   is the default end, under the registry's decided readings: t290's written-sign (row
+#   float-zero-literal-sign) and t143's per-case policy (row float-zero-result-sign). The policy picks
+#   signed-limits at sub(1.0, 1.0) and nan-and-negative-zero at add(-0.0f, -0.0f), so no one pick is the
+#   reading this end rests on, and `defaults` names the policy itself (k-rust-a8, 2026-11-30).
 
 [inputs]
 DEF = { "$file" = "c508-floatslice-t143-zero-result-sign.kore" }

@@ -18,7 +18,7 @@
 #   widening (reason (6); [ruling.kore], "The exact form of the point"). e' has 50
 #   (kk:t12-eq-priority-owise [ruling.kore]: neither mark, 50), and its premise holds with e's at a:
 #   "Where it bears on an equation axiom r of f" is met.
-#   The registry decides t409's point (parameter priority-not-a-numeral, default unstated; KDROWS3,
+#   The registry decides t409's point (parameter priority-not-a-numeral, policy nonnegative-numeral-else-unstated, which picks unstated at "-1"; KDROWS3,
 #   k-rust-a8's ruling (A): the no-hypothesis run is the decision). Under unstated e has a natural
 #   number no sentence names, and each interpretation fixes one (a rank is a natural number,
 #   kk:t02-step-successors [ruling.kore] (1)). Only its order against e''s 50 bears:

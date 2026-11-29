@@ -2734,8 +2734,8 @@ fn strict_leaves(result: &k_rust_backend::rewrite::ExecutionResult) -> Vec<Leaf>
 /// kk:t733-string-count-overlap: `countAllOccurrences(S, N)` where occurrences of `N` overlap
 /// (`"aa"` in `"aaa"` at 0 and 1, in `"aaaa"` at 0, 1 and 2) has the prose's count of every
 /// index beside the equations' count from the left, string-count-overlapping-occurrences,
-/// decided `rest`: a default-mode run takes krust's pick `left-to-right` and records it, a
-/// strict run stops there (the symbol is total: when it simplifies the step's result). Where
+/// decided `left-to-right`: a default-mode run takes the default and records it, a strict run
+/// stops there (the symbol is total: when it simplifies the step's result). Where
 /// the counts agree (`"ab"` in `"abab"`) no reading is taken.
 #[test]
 fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
@@ -2791,9 +2791,12 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
 /// `Set` and of a `Map` of two or more items, `Set2List`, `keys_list` and `values` are the open
 /// point collection-member-order. In an execution (`EvaluationMode::Execution`):
 ///
-/// - a strict run stops, taking no reading, at every collection: before the step at the partial
-///   hooks, and, at the `total` `Set2List`, when it simplifies the step's result, which keeps
-///   the application as written;
+/// - a strict run stops, taking no reading, at a closed collection of constructor-like `KItem`
+///   members, where the default-mode answer rests on `value-order`: before the step at the
+///   partial hooks, and, at the `total` `Set2List`, when it simplifies the step's result, which
+///   keeps the application as written. Elsewhere the answer, the application unevaluated,
+///   rests on no reading, and a strict run does not stop at the point (moved by ruling a8: it
+///   stopped at every collection);
 /// - a default-mode run at a closed collection of constructor-like `KItem` members takes
 ///   `value-order` and records it: krust's order is `Term`'s structural order, a domain value
 ///   by its text's bytes, so `10` comes before `9` (the least member, the increasing listing,
@@ -2917,16 +2920,7 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
         let initial = *initial;
         let definition = definition(&format!("{declarations}\n{}", go(left, wrap, application)));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-        let stopped = if application.starts_with("setToList") {
-            printed(&format!("{wrap}{{}}({application})"))
-        } else {
-            printed(initial)
-        };
-        assert_eq!(
-            strict_leaves(&execution(&definition, initial, ReadingMode::Strict)),
-            [(stopped, vec![], Some(point))],
-            "{application}: strict"
-        );
+        let strict = strict_leaves(&execution(&definition, initial, ReadingMode::Strict));
         // The application is left as written, recording nothing of collection-member-order.
         // Beside an opaque rest the step also keeps its start where the set may be undefined
         // (the rest holding 9 or 10): a configuration at which the rule applies with a
@@ -2948,9 +2942,29 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
                     && stopped.is_none()),
                 "{application}: default"
             );
+            // A strict run stops at the start, not at collection-member-order but at
+            // rule-blocks-with-undefined-result, whose reading `applied-blocks` the default-mode
+            // run took there (moved: it stopped at collection-member-order, ruling a8).
+            assert_eq!(
+                strict,
+                [(
+                    printed(initial),
+                    vec![],
+                    Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+                )],
+                "{application}: strict"
+            );
         } else {
             let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
-            assert_eq!(default, [unevaluated], "{application}: default");
+            assert_eq!(
+                default,
+                std::slice::from_ref(&unevaluated),
+                "{application}: default"
+            );
+            // That answer rests on no reading of the point, so a strict run does not stop
+            // there: it ends where the default-mode run does (moved: it stopped at the point
+            // whatever the collection, ruling a8).
+            assert_eq!(strict, [unevaluated], "{application}: strict");
         }
     }
 }
@@ -3954,37 +3968,28 @@ fn float(text: &str) -> String {
 /// records the pick by its own name, never as `rest`, and every leaf of either mode (default,
 /// strict) that records `rest` at one of these rows still holds the hooked application, in its
 /// term or in its constraints (the definedness split of a partial one). The rows decided `rest`
-/// where krust picks its own value are string-count-overlapping-occurrences (`left-to-right`),
-/// float-to-int-non-finite (`unspecified`), float-nan-sign-after-negation (`sign-kept`) and
-/// rangemap-choice-which-key (`least-first`).
+/// where krust picks its own value are float-to-int-non-finite (`unspecified`),
+/// float-nan-sign-after-negation (`sign-kept`) and rangemap-choice-which-key (`least-first`).
 ///
 /// Moved: the sites were also those of find-negative-index, rfind-below-zero,
 /// search-at-length, count-empty-needle, replace-empty-needle, chrchar-surrogate-number and
 /// replaceat-empty-off-range, rows decided `rest` with krust's pick; none gives `rest` now, so
 /// none is a site of this test (cause: KCore's rel51, which drops find-negative-index and makes
 /// krust's value each other row's default, and KCore's rel44a, which decides
-/// replaceat-empty-off-range `description`).
+/// replaceat-empty-off-range `description`). Moved: string-count-overlapping-occurrences left
+/// the sites, its pick `left-to-right` now the row's default (cause: KCore's rel64).
 #[test]
 fn a_leaf_that_records_rest_at_a_krust_pick_row_keeps_the_application_unevaluated() {
     const LOCAL: &str = r#"
-  hooked-symbol countAllOccurrences{}(SortString{}, SortString{}) : SortInt{}
-    [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
   hooked-symbol totalFloat2Int{}(SortFloat{}) : SortInt{}
     [function{}(), total{}(), hook{}("FLOAT.float2int")]
 "#;
-    const ROWS: [&str; 4] = [
-        "string-count-overlapping-occurrences",
+    const ROWS: [&str; 3] = [
         "float-to-int-non-finite",
         "float-nan-sign-after-negation",
         "rangemap-choice-which-key",
     ];
     let sites = [
-        (
-            "doneI",
-            "countAllOccurrences",
-            format!("countAllOccurrences{{}}({}, {})", text("aaa"), text("aa")),
-            LOCAL,
-        ),
         (
             "doneI",
             "totalFloat2Int",

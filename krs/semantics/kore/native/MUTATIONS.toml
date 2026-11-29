@@ -397,7 +397,7 @@ misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading prio
 
 [[mutation]]
 id = "t424-priority-owise-taken"
-misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading priority-owise is taken where the registry's policy picks priority-attribute: owise{}() beside a priority attribute of a number n below 200 gives the axiom 200 (against the policy least-candidate, parameter rule-owise-beside-priority: the least of n and 200, here n). Above 200 the two agree. Renamed from owise-pair-has-200 (KD-PRIO), whose edit at numOfMarks took priority-owise at every n and reached equations too; this one is ruleNum's n < 200 rule. native/controls/c38-t424-ends-differ kills it (r of owise and 40 beside 100: the policy gives r 40 and the end {b}; taken, r has 200 and the end is {c}). texts/t424-rewrite-owise-beside-another-priority changes too (owise and 40 beside 50: {b}, taken {c}), but its document states the entry's open [ruling.kore.end], which the strict run no longer reaches, so it is no killer until that expectation is settled"
+misunderstanding = "kk:t424-rewrite-owise-beside-another-priority's reading priority-owise is taken where the registry's policy picks priority-attribute: owise{}() beside a priority attribute of a number n below 200 gives the axiom 200 (against the policy least-candidate, parameter rule-owise-beside-priority: the least of n and 200, here n). Above 200 the two agree. Renamed from owise-pair-has-200 (KD-PRIO), whose edit at numOfMarks took priority-owise at every n and reached equations too; this one is ruleNum's n < 200 rule. native/controls/c38-t424-ends-differ kills it (r of owise and 40 beside 100: the policy gives r 40 and the end {b}; taken, r has 200 and the end is {c}). texts/t424-rewrite-owise-beside-another-priority changes too (owise and 40 beside 50: {b}, taken {c}), and its document now states the entry's [ruling.kore.default_end] finals {b} (expect.ts's rule DEFAULT_MODE_DOCUMENT; LIGHT1, POLCOND), no longer the open [ruling.kore.end], so it is a candidate killer, unmeasured"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t424-priority-default-attribute]: ruleNum(withOwise(_, Sp)) => leastOf(Sp) requires numLess(leastOf(Sp), 200)"
@@ -426,8 +426,8 @@ misunderstanding = "an axiom of kk:t409-priority-not-numeral's form leaves the c
   replace = "rule prepareAt(Sy, At, Rs) => stopWith(open(SetItem(priorityNotNumeral())))"
 
 [[mutation]]
-id = "t409-rule-unread-is-50-taken"
-misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at a rewrite axiom beside another at the start's sort: a priority attribute that states no natural number indicates no priority, and the rule has 50 (against the registry's policy for parameter priority-not-a-numeral, which picks unstated at \"-1\": the rule has a natural number no sentence names, fixed by each interpretation, whose classes against the other rules' numbers are each run; KDRULESITE, k-rust-a8's ruling). The edit is rule [t409-unstated-rule], whose classes become unread-is-50's one number. native/controls/c185-t409-rule-orders-differ kills it (r = a => b with priority{}(\"-1\") beside q = a => c at 50: unstated's classes end {b}, {b, c} and {c}, refused naming kk:t409; taken, r and q tie at 50 and the end is {b, c})"
+id = "t409-unread-is-50-taken-rule"
+misunderstanding = "kk:t409-priority-not-numeral's reading unread-is-50 is taken at a rewrite axiom beside another at the start's sort: a priority attribute that states no natural number indicates no priority, and the rule has 50 (against the registry's policy for parameter priority-not-a-numeral, which picks unstated at \"-1\": the rule has a natural number no sentence names, fixed by each interpretation, whose classes against the other rules' numbers are each run; KDRULESITE, k-rust-a8's ruling). The edit is rule [t409-unstated-rule], whose classes become unread-is-50's one number. native/controls/c185-t409-rule-orders-differ kills it (r = a => b with priority{}(\"-1\") beside q = a => c at 50: unstated's classes end {b}, {b, c} and {c}, refused naming kk:t409; taken, r and q tie at 50 and the end is {b, c}). Renamed from t409-rule-unread-is-50-taken (PAIRFIX): the name rule's form for unread-is-50 with the site word rule, so that check.py reads it as a taker of that reading"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule [t409-unstated-rule]: orderNums(Rs) => allInts(classes(sortInts(fixedNums(Rs), .List)) ListItem(0), .List)"
@@ -491,7 +491,7 @@ rule [t409-unstated]: numReadings(eqn(_, _, _, _, _, As), _, _)
 
 [[mutation]]
 id = "t409-as-integer-taken"
-misunderstanding = "kk:t409-priority-not-numeral's reading as-integer is taken at an equation axiom: a priority attribute whose argument is a sign and digits gives the equation that integer, below 0 for a minus sign (against the registry's decided default unstated, parameter priority-not-a-numeral: a rank is a natural number, and the equation has one no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated]: as-integer's integer alone where the argument states one (asIntOf), unstated's classes elsewhere, a form that is no integer being open under as-integer too. native/controls/c21-t409-equation kills it (the default: the residual end {f(a)}, KDROWS3c; taken, e has -1, below e''s 50, f(a) = b and d steps to b, the end {b}). It is ROWS3KK's eq-t409-as-integer-taken (kdinteg), written here against the labelled rule"
+misunderstanding = "kk:t409-priority-not-numeral's reading as-integer is taken at an equation axiom: a priority attribute whose argument is a minus sign and digits gives the equation that integer, below 0 (against the registry's policy nonnegative-numeral-else-unstated, parameter priority-not-a-numeral, which picks unstated where the integer is negative: a rank is a natural number, and the equation has one no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A); a sign and digits naming a non-negative integer are that integer under the policy too, rel64). The edit is numReadings's rule [t409-unstated]: as-integer's integer alone where the argument states one (asIntOf), unstated's classes elsewhere, a form that is no integer being open under as-integer too. native/controls/c21-t409-equation kills it (the default: the residual end {f(a)}, KDROWS3c; taken, e has -1, below e''s 50, f(a) = b and d steps to b, the end {b}). It is ROWS3KK's eq-t409-as-integer-taken (kdinteg), written here against the labelled rule"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
@@ -500,6 +500,22 @@ rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:Kore
   replace = '''
 rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
     => #if asIntOf(As) =/=K .List #then asIntOf(As) #else allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List) #fi'''
+
+[[mutation]]
+id = "t409-unstated-taken-signed"
+misunderstanding = "kk:t409-priority-not-numeral's reading unstated is taken at every signed form: a priority attribute whose argument is a sign followed by digits states no number, whatever integer they name, so priority{}(\"+5\") and priority{}(\"-0\") give their axiom a natural number no sentence names, as \"-1\" does (the decided default before rel64; against the registry's policy nonnegative-numeral-else-unstated, row priority-not-a-numeral, which picks as-integer where the sign and digits name a non-negative integer: priorities start at 0 and go up, a priority being any non-negative integer, so \"+5\" names the place \"5\" names and \"-0\" the place \"0\" names). The edit is section 1's rule [t409-nonnegative-numeral-as-integer], whose right side becomes badNum. native/controls/c1731-kdv4-t409-plus-numeral kills it (r = a => b with priority{}(\"+5\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409), as does native/controls/c1732-kdv4-t409-minus-zero (priority{}(\"-0\"): the end {b}; taken, refused). Renamed from t409-nonnegative-numeral-unread-taken (PAIRFIX): the name rule's form for unstated with the site word signed, so that check.py reads it as a taker of that reading and pairs it with the as-integer controls"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => priorityEsc(false, substrString(S, 1, lengthString(S)))'''
+  replace = '''rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => badNum'''
+
+[[mutation]]
+id = "t409-unstated-taken-minuszero"
+misunderstanding = "kk:t409-priority-not-numeral's policy picks as-integer at a plus sign and digits alone, and unstated at a minus sign and digits whatever integer they name: priority{}(\"-0\") states no number (the policy KCore first wrote, plus-numeral-else-unstated, RELEASE.md's open question 2; against a8's answer of 2026-11-30 and the registry's policy nonnegative-numeral-else-unstated: the test is the integer the string names and that it is non-negative, not the sign, and \"-0\" names 0, a place in the order). The edit is signedRest's rule, which [t409-nonnegative-numeral-as-integer] reads, its minus case dropped. native/controls/c1732-kdv4-t409-minus-zero kills it (r = a => b with priority{}(\"-0\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409); native/controls/c1731-kdv4-t409-plus-numeral does not (\"+5\" is 5 under both). Renamed from t409-minus-zero-unstated-taken (PAIRFIX): the name rule's form for unstated (taken at \"-0\") with the site word minuszero, so that check.py reads it as a taker of that reading"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule signedRest(G, D) => (G ==String "+" andBool digitsOnly(D)) orBool (G ==String "-" andBool zerosOnly(D))'''
+  replace = '''rule signedRest(G, D) => G ==String "+" andBool digitsOnly(D)'''
 
 # --- equations (KORE-K-EQUATIONS) ----------------------------------------------------------------
 
@@ -1522,24 +1538,26 @@ misunderstanding = "kk:t176-count-empty-needle's reading 1898-holds is taken, th
   replace = '''rule [t176-count-empty-description]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2None requires T ==String ""'''
 
 # --- overlapping occurrences (KDGAPS): kk:t733-string-count-overlap's row
-# string-count-overlapping-occurrences (decided rest, kind depart). Each reading is a -taken mutant of
-# the labelled rule; rest, the default, is no mutant.
+# string-count-overlapping-occurrences (decided left-to-right, rel64; before it rest, kind depart).
+# every-index, the reading the default does not take, is a -taken mutant of the labelled rule; rest,
+# the decision rel64 replaces, is a guard of it (no reading of t733). t733-left-to-right-taken is
+# retired: left-to-right is the default.
 
 [[mutation]]
 id = "t733-every-index-taken"
-misunderstanding = "kk:t733-string-count-overlap's reading every-index is taken: the prose with the total declaration holds where two occurrences of a non-empty needle overlap, and countAllOccurrences(S, T) is the number of indices at which T occurs in S (domains.md:1848-1849, kk:t185-find-empty-needle (2)), the equations 1896-1899 yielding there (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: go => c(cnt(\"aaa\", \"aa\"), cnt(\"aabaa\", \"aa\")) ends at {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(2, 2)}"
+misunderstanding = "kk:t733-string-count-overlap's reading every-index is taken: the prose with the total declaration holds where two occurrences of a non-empty needle overlap, and countAllOccurrences(S, T) is the number of indices at which T occurs in S (domains.md:1848-1849, kk:t185-find-empty-needle (2)), the equations 1896-1899 yielding there (against the registry's decided default, row string-count-overlapping-occurrences, left-to-right: the equations' count, countN). native/controls/c1470-kdgaps-t733-count-overlap kills it: go => c(cnt(\"aaa\", \"aa\"), cnt(\"aabaa\", \"aa\")) ends at {c(1, 2)}; taken, {c(2, 2)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
-  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countEach(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  find = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countEach(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
 
 [[mutation]]
-id = "t733-left-to-right-taken"
-misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is taken: the equations 1896-1899 hold where two occurrences of a non-empty needle overlap, countAllOccurrences(S, T) counting the occurrences a search from index 0 finds, each next search resuming past the whole of the last, none overlapping one counted before it, and the prose 1848-1849 read in its second sense (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: the end is {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(1, 2)}"
+id = "t733-rest-taken"
+misunderstanding = "the decision rel64 replaces is kept at kk:t733-string-count-overlap's point: where two occurrences of a non-empty needle overlap, the prose's every index and the equations' left to right name different counts, so the row departs from both and each interpretation gives the application its own one integer, which stays a residual (against the registry's decided default, row string-count-overlapping-occurrences, left-to-right: countAllOccurrences stands beside replaceAll, whose count it is (1917), and the settled kk:t785-replace-overlap reads replaceAll's occurrences left to right, so the count is the equations', countN). native/controls/c1470-kdgaps-t733-count-overlap kills it: the end is {c(1, 2)}; taken, the residual {c(cnt(\"aaa\", \"aa\"), 2)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
-  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  find = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
 
 # --- evidence mutants at settled STRING points (KDVALUE2D, a8's ruling of 2026-11-29): a measured
 # backend's behaviour where the text settles the value, no reading of the text. KCore's rel51 drops
@@ -2239,19 +2257,59 @@ misunderstanding = "kk:t145-float-arith-two-formats's reading rest is taken: at 
 
 [[mutation]]
 id = "t143-zero-divisor-signed-limits-taken"
-misunderstanding = "kk:t143-float-special-operands's reading signed-limits is taken at its point zero-divisor: /Float at a zero divisor is the infinity of the quotient's sign, against the registry's decided default rest (parameter float-zero-divisor: some value or none per interpretation). The edit is at the rule t143-zero-divisor-rest (kore.k, FLOATSLICE, fArithBy); kore.k writes no infinity, so the taken reading answers its ticket. native/controls/c507-floatslice-t143-zero-divisor kills it: 1.0 /Float 0.0 is the residual c(div(1.0, 0.0)) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY"
+misunderstanding = "kk:t143-float-special-operands's pick signed-limits is taken also at a zero dividend of its point zero-divisor: 0.0 /Float -0.0 is the infinity of the quotient's sign, as at a nonzero dividend, against the registry's decided per-case policy (parameter float-zero-divisor, measured: at a zero or NaN dividend a NaN, nan-and-negative-zero's pick there, the quotient of two zeros having no sign). The edit is at the rule t143-zero-divisor-nan-and-negative-zero (kore.k, FLOATSLICE, fDivZero). native/controls/c1767-kdfollowb-t143-zero-divisor-picks kills it: c(-Infinityp53x11, false, false) under the default; taken, div(0.0, -0.0) is -Infinity, equal to itself (t144's decided ends), c(-Infinityp53x11, true, false)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hRest'''
-  replace = '''rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hTicket(ticketFloatInfinity())'''
+  find = '''rule [t143-zero-divisor-nan-and-negative-zero]: fDivZero(true, X, _)
+    => hNaNAny(precisionFloat(X), exponentBitsFloat(X))'''
+  replace = '''rule [t143-zero-divisor-nan-and-negative-zero]: fDivZero(true, X, Y)
+    => hInf(signFloat(X) =/=Bool signFloat(Y), precisionFloat(X), exponentBitsFloat(X))'''
 
 [[mutation]]
 id = "t143-zero-divisor-nan-and-negative-zero-taken"
-misunderstanding = "kk:t143-float-special-operands's reading nan-and-negative-zero is taken at its point zero-divisor: /Float at a zero divisor is NaN, against the registry's decided default rest (parameter float-zero-divisor). The edit is at the rule t143-zero-divisor-rest (kore.k, FLOATSLICE, fArithBy); kore.k writes no NaN, so the taken reading answers its ticket. native/controls/c507-floatslice-t143-zero-divisor kills it: the residual c(div(1.0, 0.0)) under the default; taken, KK-WAVE0-S2-FLOAT-NAN"
+misunderstanding = "kk:t143-float-special-operands's pick nan-and-negative-zero is taken also at a nonzero dividend of its point zero-divisor: 1.0 /Float 0.0 is a NaN, as at a zero dividend, against the registry's decided per-case policy (parameter float-zero-divisor, measured: at a nonzero dividend the infinity of the quotient's sign, signed-limits' pick there). The edit is at the rule t143-zero-divisor-signed-limits (kore.k, FLOATSLICE, fDivZero). native/controls/c507-floatslice-t143-zero-divisor kills it: {c(Infinityp53x11)} under the default; taken, the unnamed application c(div(1.0p53x11, 0.0p53x11)). c1767-kdfollowb-t143-zero-divisor-picks kills it too: c(-Infinityp53x11, false, false) under the default; taken, div(-1.0, 0.0) stands unnamed in the c-term"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hRest'''
-  replace = '''rule [t143-zero-divisor-rest]: fArithBy(true, _, _, _) => hTicket(ticketFloatNaN())'''
+  find = '''rule [t143-zero-divisor-signed-limits]: fDivZero(false, X, Y)
+    => hInf(signFloat(X) =/=Bool signFloat(Y), precisionFloat(X), exponentBitsFloat(X))'''
+  replace = '''rule [t143-zero-divisor-signed-limits]: fDivZero(false, X, _)
+    => hNaNAny(precisionFloat(X), exponentBitsFloat(X))'''
+
+[[mutation]]
+id = "t143-zero-divisor-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point zero-divisor is taken at its reading rest: /Float at a zero divisor has some value or none per interpretation (/Float is not total; the reading's value some-or-none), the residual of unknown definedness, as FLOAT5 took it, against the registry's decided per-case policy (parameter float-zero-divisor, measured; picks signed-limits and nan-and-negative-zero). The edits are at the rules t143-zero-divisor-signed-limits, t143-zero-divisor-nan-and-negative-zero and t143-zero-divisor-nan-dividend (kore.k, FLOATSLICE), one edit per rule. native/controls/c507-floatslice-t143-zero-divisor kills it: {c(Infinityp53x11)} under the default; taken, the residual c(div(1.0p53x11, 0.0p53x11)). c1767-kdfollowb-t143-zero-divisor-picks kills it too: c(-Infinityp53x11, false, false) under the default; taken, each quotient a residual, which no comparison reads"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-divisor-signed-limits]: fDivZero(false, X, Y)
+    => hInf(signFloat(X) =/=Bool signFloat(Y), precisionFloat(X), exponentBitsFloat(X))'''
+  replace = '''rule [t143-zero-divisor-signed-limits]: fDivZero(false, _, _)
+    => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-divisor-nan-and-negative-zero]: fDivZero(true, X, _)
+    => hNaNAny(precisionFloat(X), exponentBitsFloat(X))'''
+  replace = '''rule [t143-zero-divisor-nan-and-negative-zero]: fDivZero(true, _, _)
+    => hRest'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-zero-divisor-nan-dividend]: fArith(fDiv, fNaN(N, M), fVal(Y)) => hNaNAny(N, M)'''
+  replace = '''rule [t143-zero-divisor-nan-dividend]: fArith(fDiv, fNaN(N, M), fVal(Y)) => hRest'''
+
+[[mutation]]
+id = "t143-abs-nan-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point abs-nan is taken at its reading rest: absFloat at a NaN is the value an interpretation gives, one Float (absFloat is total, domains.md:1608) that no sentence names and none states to be a NaN, the unnamed application of which nothing is read back (hUnnamed), against the registry's decided default abs-nan (parameter float-abs-nan, measured: a NaN of the operand's format, its datum unnamed). The edit is at the rule t143-abs-nan-of-format (kore.k, FLOATSLICE, fAbs). native/controls/c1766-kdfollowb-t143-abs-nan kills it: {c(false)} under the default, ==Float being false at every NaN (kk:t144-float-comparisons (2)); taken, eq at the unnamed argument keeps the ticket KK-WAVE0-S2-HOOK-ARG"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-abs-nan-of-format]: fAbs(fNaN(N, M)) => hNaNAny(N, M)'''
+  replace = '''rule [t143-abs-nan-of-format]: fAbs(fNaN(_, _)) => hUnnamed'''
+
+[[mutation]]
+id = "t143-neg-nan-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point neg-nan is taken at its reading rest: --Float at a NaN is the value an interpretation gives, one Float (--Float is total, domains.md:1562) that no sentence names and none states to be a NaN, the unnamed application of which nothing is read back (hUnnamed), against the registry's decided default neg-nan (parameter float-neg-nan, measured: a NaN of the operand's format, its datum left unnamed by nan-sign-after-negation's rest). The edit is at the rule t143-neg-nan-of-format (kore.k, FLOATSLICE, fNeg). native/controls/c1786-kdfollowd-t143-neg-nan-compare kills it: {c(false)} under the default, ==Float being false at every NaN (kk:t144-float-comparisons (2)); taken, eq at the unnamed argument keeps the ticket KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile and answer.ts, KDFOLLOWD). native/controls/c980-kdweaker-keq-neg-nan-number rests on the same default but does not kill it: ==K over the unnamed value is the unnamed application under both, its expectation waived (KK-UNNAMED-DATA)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-neg-nan-of-format]: fNeg(fNaN(N, M)) => fNegNaN(N, M)'''
+  replace = '''rule [t143-neg-nan-of-format]: fNeg(fNaN(_, _)) => hUnnamed'''
 
 [[mutation]]
 id = "t143-zero-result-sign-signed-limits-taken"
@@ -2283,7 +2341,7 @@ misunderstanding = "kk:t143-float-special-operands's point zero-result-sign is t
 
 [[mutation]]
 id = "step-dropped-residual-unchecked"
-misunderstanding = "A step's successor is read as the states it denotes in every model even where it drops a residual of unknown definedness its configuration holds (kk:t13-fn-no-equation's rest, rule t13-rest; a hook's rest): where the residual denotes nothing the configuration denotes nothing and no state is reached, so the successor that does not hold the residual is reached only where the residual has a value, and the end is conditioned on it (the silent point). The edit is at steppedWhy (kore.k, section 8, stepped): the check that every successor keeps each such residual (residsKeptWhy) is dropped. native/controls/c741-resid-dropped-by-step kills it: go => c(1.0 /Float 0.0), c(X) => d ends KK-EQ-SILENT strict; unchecked, {d}"
+misunderstanding = "A step's successor is read as the states it denotes in every model even where it drops a residual of unknown definedness its configuration holds (kk:t13-fn-no-equation's rest, rule t13-rest; a hook's rest): where the residual denotes nothing the configuration denotes nothing and no state is reached, so the successor that does not hold the residual is reached only where the residual has a value, and the end is conditioned on it (the silent point). The edit is at steppedWhy (kore.k, section 8, stepped): the check that every successor keeps each such residual (residsKeptWhy) is dropped. native/controls/c741-resid-dropped-by-step kills it: go => c(rootFloat(2.0, 2)), c(X) => d ends KK-EQ-SILENT strict; unchecked, {d} (c741's residual was 1.0 /Float 0.0 until KDFOLLOWB, which gives that quotient a value)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule steppedWhy(Fa, Sg, T:KorePattern, Us) => worse(stepValuesWhy(Fa, Sg, ListItem(T) Us), residsKeptWhy(unknownResids(Sg, T), Us))'''
@@ -2291,7 +2349,7 @@ misunderstanding = "A step's successor is read as the states it denotes in every
 
 [[mutation]]
 id = "step-kept-residual-unread"
-misunderstanding = "A successor that keeps a residual of unknown definedness its configuration holds is read as one that drops it: every step from a configuration holding such a residual is conditioned (the silent point), though the successor holding the residual denotes nothing exactly where the configuration does, and so denotes the states reached in every model. The edit is at heldIn (kore.k, section 8, residsKeptWhy): a residual is never found in a successor. native/controls/c742-resid-kept-by-step kills it: go => c(1.0 /Float 0.0), c(X) => e(X) ends {e(div(1.0p53x11, 0.0p53x11))} strict; unread, KK-EQ-SILENT. c791-resid-kept-by-list-get kills it too, at keptOf, which reads heldIn: go => q(get(cat(el(f(c)), el(a)), 0)) ends {q(f(c))} strict; unread, KK-EQ-SILENT (krust krun of its own kcompile, lane RESID3)"
+misunderstanding = "A successor that keeps a residual of unknown definedness its configuration holds is read as one that drops it: every step from a configuration holding such a residual is conditioned (the silent point), though the successor holding the residual denotes nothing exactly where the configuration does, and so denotes the states reached in every model. The edit is at heldIn (kore.k, section 8, residsKeptWhy): a residual is never found in a successor. native/controls/c742-resid-kept-by-step kills it: go => c(rootFloat(2.0, 2)), c(X) => e(X) ends {e(root(2.0p53x11, 2))} strict; unread, KK-EQ-SILENT (c742's residual was 1.0 /Float 0.0 until KDFOLLOWB). c791-resid-kept-by-list-get kills it too, at keptOf, which reads heldIn: go => q(get(cat(el(f(c)), el(a)), 0)) ends {q(f(c))} strict; unread, KK-EQ-SILENT (krust krun of its own kcompile, lane RESID3)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule heldIn(R:KorePattern, U:KorePattern) => true requires R ==K U'''
@@ -3044,7 +3102,7 @@ misunderstanding = "A probe, no reading: decodeBytes' domain at UTF-16 (kk:t539-
 
 [[mutation]]
 id = "t90-nan-literal-identity-occurrence-distinct-taken"
-misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): two occurrences of one NaN literal may denote different elements, so the literal is not one element and a term that holds it has no one-value fact (the ticket, as before KDNANK), against t90's point nan-literal-identity, decided one-positive-nan (parameter float-nan-literal-identity): every NaN literal of a format denotes one element of the format, whatever its spelling. The edit is at the rule t90-nan-literal-one-element (kore.k, FLOATSLICE, litWhy). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 001, hooks/README.md:1163): c(true, true, false, true, false) under kore.k; taken, KK-WAVE0-S2-FLOAT-NAN (also at c931 and c932; krust krun of the mutant's own kcompile, KDNANK)"
+misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): two occurrences of one NaN literal may denote different elements, so the literal is not one element and a term that holds it has no one-value fact (the ticket, as before KDNANK), against t90 (3), which states it since KCore's rel65 (a literal is a constant; domains.md:1484-1490, 1497): every NaN literal of a format denotes one element of the format, whatever its spelling. The id keeps the point's former name, nan-literal-identity (now nan-literal-sign, the literal's sign alone). The edit is at the rule t90-nan-literal-one-element (kore.k, FLOATSLICE, litWhy). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 001, hooks/README.md:1163): c(true, true, false, true, false) under kore.k; taken, KK-WAVE0-S2-FLOAT-NAN (also at c931 and c932; krust krun of the mutant's own kcompile, KDNANK)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-nan-literal-one-element]: litWhy(dvLitFloat(fNaN(_, _))) => noWhy'''
@@ -3052,7 +3110,7 @@ misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k not
 
 [[mutation]]
 id = "t90-nan-literal-identity-spelling-distinct-taken"
-misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): each spelling of a NaN literal of one format its own element, so NaN and NaNd are two elements of binary64, against t90's point nan-literal-identity, decided one-positive-nan (parameter float-nan-literal-identity): every NaN literal of a format denotes one element, whatever its spelling, the suffix naming the format (domains.md:1484-1490). The edit is at the rule t90-nan-literal-spellings-one (kore.k, FLOATSLICE, dvMatchBy). Killed in the manner of PROBE14b's cases 001-003 (hooks/README.md:1250), by krust krun of the mutant's own kcompile (KDNANK): native/controls/c930-kdnank-nan-spelling-keq, c(true, true, false, true, false) under kore.k, taken c(false, false, false, true, false); c931-kdnank-nan-spelling-set, {} under kore.k (SET.concat of NaN and NaNd shares an item, t35), taken the set of both; c932-kdnank-nan-spelling-map, {c(2.0p53x11)} under kore.k, taken {} (NaNd no key)"
+misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): each spelling of a NaN literal of one format its own element, so NaN and NaNd are two elements of binary64, against t90 (3), which states it since KCore's rel65: every NaN literal of a format denotes one element, whatever its spelling, the suffix naming the format (domains.md:1484-1490) and the third production writing one token before it (1497). The edit is at the rule t90-nan-literal-spellings-one (kore.k, FLOATSLICE, dvMatchBy). Killed in the manner of PROBE14b's cases 001-003 (hooks/README.md:1250), by krust krun of the mutant's own kcompile (KDNANK): native/controls/c930-kdnank-nan-spelling-keq, c(true, true, false, true, false) under kore.k, taken c(false, false, false, true, false); c931-kdnank-nan-spelling-set, {} under kore.k (SET.concat of NaN and NaNd shares an item, t35), taken the set of both; c932-kdnank-nan-spelling-map, {c(2.0p53x11)} under kore.k, taken {} (NaNd no key)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-nan-literal-spellings-one]: dvMatchBy(false, dvLitFloat(fNaN(N1, M1)), dvLitFloat(fNaN(N2, M2)))
@@ -3062,19 +3120,27 @@ misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k not
 
 [[mutation]]
 id = "t90-nan-literal-identity-negative-nan-taken"
-misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): a NaN literal denotes the negative NaN of its format, so signFloat at it is true, against t90's point nan-literal-identity, decided one-positive-nan (parameter float-nan-literal-identity): the NaN whose sign is positive. The edit is at the rule t90-nan-literal-sign-positive (kore.k, FLOATSLICE, fSign). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 011, hooks/README.md:1163): c(true, true, false, true, false) under kore.k; taken, c(true, true, false, true, true) (krust krun of the mutant's own kcompile, KDNANK)"
+misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): a NaN literal denotes the negative NaN of its format, so signFloat at it is true, against t90's point nan-literal-sign (nan-literal-identity before rel65), decided one-positive-nan (parameter float-nan-literal-identity): the NaN whose sign is positive. The edit is at the rule t90-nan-literal-sign-positive (kore.k, FLOATSLICE, fSign). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 011, hooks/README.md:1163): c(true, true, false, true, false) under kore.k (c930's default end); taken, c(true, true, false, true, true) (krust krun of the mutant's own kcompile, KDNANK)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(false)'''
   replace = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(true)'''
 
 [[mutation]]
-id = "t143-nan-sign-after-negation-sign-kept-taken"
-misunderstanding = "A probe, no reading (kk:t143-float-special-operands's kore.k note): --Float of a NaN literal is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true, against t143's point nan-sign-after-negation, decided rest (parameter float-nan-sign-after-negation, a departure): one NaN datum of the operand's format that no sentence names. The edit is at the rule t143-nan-sign-after-negation-rest (kore.k, FLOATSLICE, fNeg): the literal's element written in kore.k's spelling. native/controls/c933-kdnank-t143-nan-neg-rest kills it: {c(neg(NaN))} under kore.k; taken, {c(NaNp53x11)} (krust krun of the mutant's own kcompile, KDNANK). sign-flips, the other probe, is t143-nan-sign-after-negation-sign-flips-taken (KDUNNAMED)"
+id = "t90-nan-literal-sign-rest-taken"
+misunderstanding = "kk:t90-float-literal-forms's reading rest is taken at nan-literal-sign: the NaN literal of a format names one element (t90 (3)) whose sign no sentence names, so signFloat, declared total (domains.md:1536), has at it one value per interpretation that no sentence names, the unnamed application of the hook (hUnnamed, as at t143-nan-sign-after-negation-rest), against the registry's decided one-positive-nan (parameter float-nan-literal-identity: the NaN whose sign is positive, signFloat false; KCore's rel65). The edit is at the rule t90-nan-literal-sign-positive (kore.k, FLOATSLICE, fSign). native/controls/c930-kdnank-nan-spelling-keq kills it: c(true, true, false, true, false) under the default (c930's default end); taken, c(true, true, false, true, sign(NaND)), the fifth argument the unnamed application (krust krun of the mutant's own kcompile, answer.ts --expect, T90NAN)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(_, _)) => hUnnamed'''
-  replace = '''rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(N, M)) => hStr("NaN" +String fSuf(N, M))'''
+  find = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(false)'''
+  replace = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hUnnamed'''
+
+[[mutation]]
+id = "t143-nan-sign-after-negation-sign-kept-taken"
+misunderstanding = "A probe, no reading (kk:t143-float-special-operands's kore.k note): --Float of a NaN literal is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true, against t143's point nan-sign-after-negation, decided rest (parameter float-nan-sign-after-negation, a departure): one NaN datum of the operand's format that no sentence names. The edit is at the rule t143-nan-sign-after-negation-rest (kore.k, FLOATSLICE, fNegNaN, the NaN neg-nan gives; KDFOLLOWD split it from rule t143-neg-nan-of-format): the literal's element written in kore.k's spelling. native/controls/c933-kdnank-t143-nan-neg-rest kills it: {c(neg(NaN))} under kore.k; taken, {c(NaNp53x11)} (krust krun of the mutant's own kcompile, KDNANK). sign-flips, the other probe, is t143-nan-sign-after-negation-sign-flips-taken (KDUNNAMED)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-nan-sign-after-negation-rest]: fNegNaN(N, M) => hNaNAny(N, M)'''
+  replace = '''rule [t143-nan-sign-after-negation-rest]: fNegNaN(N, M) => hStr("NaN" +String fSuf(N, M))'''
 
 [[mutation]]
 id = "t143-nan-sign-after-negation-sign-flips-taken"

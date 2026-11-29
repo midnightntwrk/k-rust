@@ -2016,3 +2016,47 @@ diff <(grep -v 'Aborted' err) <(grep -v 'Aborted' "$F/evidence-t805-cases.llvm.e
 ```
 
 The `Aborted` lines carry a process id, so the last check leaves them out. The compilation wrote nothing to stdout or stderr.
+
+## PROBE24 · Two priority attributes in either order (kk:t410-two-priority-attributes)
+
+LLVM was measured on 2026-11-30 with K 7.1.337 and llvm-backend 0.1.140, through the native flow's LLVM leg, `krs/semantics/kore/native/adapters/llvm-direct.mts`. That adapter compiles a hand-written KORE text with `llvm-kompile-matching` and `llvm-kompile`, then runs its search interpreter from the start. kompile cannot be used: the K frontend refuses a duplicate attribute, so the text exists only as hand-written KORE. Haskell refuses both texts. Its kore-rpc verifier reports "duplicate attribute: priority" (record32's compare at main abee0a85a2: t410-two-priority-attributes, reference-k-direct, could-not-apply). [Swapped text](evidence-probe24-swapped.kore) · [LLVM answers](evidence-probe24.llvm.out) · [Catalogue entry](../../../../../../krs/semantics/kore/texts/t410-two-priority-attributes/entry.toml)
+
+The two texts are identical except for one axiom's attribute list. At SortS{}, r = a => b carries two priority attributes, and r' = a => c carries none, so its number is 50. The start is a. With r at 40 the end is {b}; with r at 60, r' is tried first and the end is {c}.
+
+| Text | r's attributes | LLVM's end |
+|---|---|---|
+| `krs/semantics/kore/texts/t410-two-priority-attributes/t410-two-priority-attributes.kore` | `[priority{}("40"), priority{}("60")]` | {b}: r at 40 |
+| `evidence-probe24-swapped.kore` | `[priority{}("60"), priority{}("40")]` | {c}: r at 60 |
+
+So LLVM gives the axiom its first-listed priority, not its smaller or larger one. Swapping two attributes changes its answer, although KORE says that "The order of attributes is _never_ significant" (`haskell-backend/docs/kore-syntax.md:229`). The source has a likely cause: llvm-backend's `attribute_set` stores attributes in a `std::map<std::string, ...>` (`include/kllvm/ast/attribute_set.h:32-33`), and `attribute_set::add` inserts with `emplace` (`lib/ast/attribute_set.cpp:79-82`), which keeps the first value for a repeated key. Whether the decision-tree generator reads the same set was not checked.
+
+**Reproduction.** Run from `krs/semantics/kore/native` at a checkout holding the pinned install. `BIND` is a built k-rust napi binding (`k-rust.linux-x64-gnu.node`), and `DEF` is krust's kcompile of `kore.k`, the native flow's definition.
+
+```bash
+F=../../../../crates/k-rust/tests/fixtures/reference/hooks
+T=../texts/t410-two-priority-attributes
+export LLVM_DIRECT_BINDING="$BIND" KORE_K_KRUST_DEFINITION="$DEF" K_KOMPILE="$R/k/result/bin/kompile"
+for v in "$T/t410-two-priority-attributes.kore" "$F/evidence-probe24-swapped.kore"; do
+  python3 -c 'import json,sys; print(json.dumps({"protocol":"kink-implementation/6","inputs":{"DEF":{"$text":open(sys.argv[1]).read()},"PGM":{"$text":open(sys.argv[2]).read()},"MODULE":{"$text":"T410-TWO-PRIORITY-ATTRIBUTES"}}}))' "$v" "$T/start.kore" \
+    | ( ulimit -c 0; bun adapters/llvm-direct.mts )
+done
+```
+
+Each answer is one JSON line. Its `cells.answer` holds the finals, which are the [LLVM answers](evidence-probe24.llvm.out) without their `#` labels. The adapter wrote nothing to stderr.
+
+## PROBE25 · RangeMap at bounds and keys that are not Int (kk:t467-rangemap-inclusion (6))
+
+LLVM was measured on 2026-11-30 with K 7.1.337 and llvm-backend 0.1.140. Each sample ran in a fresh interpreter. Every bound and key is written through a total identity function, `idk`, so the frontend cannot fold the call. A range is built through the symbol's label, `RangeMap:Range`, by the helper `r`, because the outer parser reads a bracket in a rule body as the start of an attribute list. Haskell has no RANGEMAP builtin (domains.md:474), so it was not run. [Fixture](evidence-t467-nonint.k) · [LLVM stdout](evidence-t467-nonint.llvm.out) · [LLVM stderr](evidence-t467-nonint.llvm.err) · [Catalogue entry](../../../../../../krs/semantics/kore/texts/t467-rangemap-inclusion/entry.toml)
+
+| Samples | Call | LLVM |
+|---|---|---|
+| 1–2 | `size` of `["a", "z") r\|-> 1`, and `orDefault` at key `"m"` | abort, exit 255 |
+| 3 | `size` of `[false, true) r\|-> 1` | abort, exit 255 |
+| 4–5 | `size` of `[0, "z") r\|-> 1`, and `5 in_keys` of it | "Insert empty range in range map", then abort, exit 255 |
+| 10–12 | `size` of `["a", 5) r\|-> 1`, `3 in_keys` and `-7 in_keys` of it | `1`, `true`, `true` |
+| 6–8 | `[0, 10) r\|-> 1` at the key `"m"`: `orDefault 0`, `in_keys`, lookup | `0`, `false`, abort, exit 255 |
+| 9 | Control: `[0, 10) r\|-> 1` at the key `5` | `1` |
+
+**Ordering.** The range map orders keys with `hook_KEQUAL_lt` (`include/runtime/header.h:74-76`, `runtime/collections/kelemle.cpp:217-272`), whose comment begins "We arbitrarily impose the following ordering" (line 210). It orders leaves by pointer, strings lexicographically, and symbols by tag and then child by child. It compares only Int children, and every other child kind calls `abort(); // Implement when needed.`. So String and Bool bounds abort (1–3). A String bound and an Int bound compare by the tags of their two injections, which makes `[0, "z")` empty (4–5, `include/runtime/collections/rangemap.h:384`) and `["a", 5)` hold every Int below 5 (10–12). Each abort is a SIGABRT of the interpreter, which writes no result.
+
+**Reproduction.** As for PROBE23, with `evidence-t467-nonint.k`, main module `EVIDENCE-T467-NONINT`, syntax module `EVIDENCE-T467-NONINT-SYNTAX`, output directory `t467.llvm-kompiled`, and samples 1 to 12. The `Aborted` lines' process ids are replaced by `PID`.

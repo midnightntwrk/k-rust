@@ -1,0 +1,30 @@
+# 1 sample(1) (exit 255)
+# 2 sample(2) (exit 255)
+# 3 sample(3) (exit 255)
+# 4 sample(4) (exit 255)
+# 5 sample(5) (exit 255)
+# 6 sample(6) (exit 0)
+<k>
+  0 ~> .K
+</k>
+# 7 sample(7) (exit 0)
+<k>
+  false ~> .K
+</k>
+# 8 sample(8) (exit 255)
+# 9 sample(9) (exit 0)
+<k>
+  1 ~> .K
+</k>
+# 10 sample(10) (exit 0)
+<k>
+  1 ~> .K
+</k>
+# 11 sample(11) (exit 0)
+<k>
+  true ~> .K
+</k>
+# 12 sample(12) (exit 0)
+<k>
+  true ~> .K
+</k>

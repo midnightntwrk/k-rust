@@ -1649,10 +1649,12 @@ fn evaluate_composed(
         // A class no registry row reads ([`ChosenClass::withheld_in_strict`]) is taken only by a
         // default-mode execution, as `open_point::chosen_or_picked` takes krust's pick only in a
         // default-mode scope: a strict execution, and an execution's work in no reading scope,
-        // leave it unevaluated as `Proof` does, the detail naming the ruling.
+        // leave it unevaluated as `Proof` does, the detail naming the ruling. The value rests on
+        // the scope's mode itself, so the mode is asked (`open_point::reads_in_default_mode`):
+        // work done provisionally takes it only where the enclosing scope reads in default mode.
         let withheld_in_execution = mode == Some(EvaluationMode::Execution)
             && chosen.class.withheld_in_strict()
-            && crate::open_point::current() != Some(crate::open_point::ReadingMode::Default);
+            && !crate::open_point::reads_in_default_mode();
         if (mode == Some(EvaluationMode::Proof) && chosen.withheld_in_proof)
             || withheld_in_execution
         {
@@ -3208,6 +3210,61 @@ pub(crate) mod open_point_scopes {
         }
     }
 
+    /// What `evaluation` gives in a scope of reading mode `mode`, for a step that reports no
+    /// stop as an error (a decider answering no where it is not read): its result, the readings
+    /// the scope recorded, and the point the scope was opened at, if any. The readings the
+    /// evaluation noted as facts of the path, which a run's leaves list, are the scope's
+    /// (asserted): no reading reaches the path that the scope did not record, nor the reverse.
+    pub(crate) fn in_scope<T>(
+        mode: ReadingMode,
+        evaluation: impl FnOnce() -> T,
+    ) -> (T, Vec<ParameterReading>, Option<OpenPoint>) {
+        use crate::path_facts::PathFact;
+        let scope = ReadingScope::enter(mode);
+        let (result, facts) = crate::path_facts::collect(evaluation);
+        let noted: Vec<_> = facts
+            .all()
+            .into_iter()
+            .filter_map(|fact| match fact {
+                PathFact::ParameterReading(reading) => Some(reading),
+                _ => None,
+            })
+            .collect();
+        let readings = scope.readings();
+        assert_eq!(noted, readings, "the path's readings are the scope's");
+        (result, readings, scope.opened())
+    }
+
+    /// `evaluation`, whose answer rests on `reading` of `point`, asks the point only where it
+    /// answers ([`in_scope`]). Where it gives `answer` (`Some`), a default-mode run takes
+    /// `reading`, records it and gives the answer, and a strict run stops at the point and gives
+    /// `none`; where it answers nothing (`answer` is `None`), both give `none`, a default-mode
+    /// run records nothing, and a strict run does not stop.
+    pub(crate) fn assert_reads_only_where_answering<T: Clone + std::fmt::Debug + PartialEq>(
+        point: OpenPoint,
+        reading: &'static str,
+        answer: Option<T>,
+        none: T,
+        evaluation: impl Fn() -> T,
+    ) {
+        let default = in_scope(ReadingMode::Default, &evaluation);
+        let strict = in_scope(ReadingMode::Strict, &evaluation);
+        match answer {
+            Some(answer) => {
+                assert_eq!(
+                    default,
+                    (answer, vec![ParameterReading::of(point, reading)], None),
+                    "default"
+                );
+                assert_eq!(strict, (none, Vec::new(), Some(point)), "strict");
+            }
+            None => {
+                assert_eq!(default, (none.clone(), Vec::new(), None), "default");
+                assert_eq!(strict, (none, Vec::new(), None), "strict");
+            }
+        }
+    }
+
     /// `evaluation` at the open point `point`: a strict run stops there, and a default-mode run
     /// takes `reading` of it, records it, and gives `expected`.
     pub(crate) fn assert_reads(
@@ -3251,6 +3308,68 @@ fn absent_at_open_point(
     })
 }
 
+/// A collection hook's `answer`, computed by term identity, where it rests on reading each of
+/// `rests_on` as at most one element (a key replaced or removed in place, an element removed
+/// with every element of it): the answer where it has one and each term is read so
+/// ([`Term::at_most_one_element_read`]: a hookless literal's sentence (b) of
+/// kk:t440-hookless-token-dv, a constructor's `one-value` of kk:t400), `None` otherwise. The
+/// hook computes its answer first and collects the terms it rests on, and they are asked here,
+/// only once the answer is settled: an application the hook leaves unevaluated for another
+/// cause (a result that does not fit the declared collection) rests on no reading, so a strict
+/// run does not stop there and a default-mode run records nothing. The sibling of
+/// `answer_reading_one_values`, which asks `one-value` alone.
+fn answer_reading_one_elements<'a>(
+    answer: Option<Term>,
+    rests_on: impl IntoIterator<Item = &'a Term>,
+) -> Option<Term> {
+    answer.filter(|_| rests_on.into_iter().all(Term::at_most_one_element_read))
+}
+
+/// A collection hook's `answer` where it rests on kk:t440-hookless-token-dv's sentences
+/// wherever `holds_hookless` (the operands hold hookless literals that the answer compares):
+/// the answer where it has one and the point is read there (`crate::hookless::decides`),
+/// `None` otherwise. Asked only once the answer is settled, as at
+/// [`answer_reading_one_elements`].
+fn answer_reading_hookless(answer: Option<Term>, holds_hookless: bool) -> Option<Term> {
+    answer.filter(|_| !holds_hookless || crate::hookless::decides().is_some())
+}
+
+/// What `compute` gives, asking the readings it rests on only where it answers (`answers`).
+/// It is computed provisionally (`open_point::provisionally`), taking what a default-mode run
+/// takes and asking nothing of the enclosing scope; the points it met come back unasked. Where
+/// it gives no answer (a later pair of a decider's loop undecided, a result refused), they are
+/// never asked, in any mode: nothing is recorded and a strict run does not stop where the hook
+/// answers nothing. Where it answers, they are asked (`PendingReads::record`): a default-mode
+/// run takes each, records it and notes it on the path, as had `compute` asked it there, and the
+/// result is given, the work done once. Where the enclosing scope would not take them all (a
+/// strict run's, a withholding one), `compute` runs again in it, asking each as it meets it, as
+/// it always did: a strict run stops at the first, and work that holds in every reading
+/// withholds.
+pub(crate) fn asked_once_settled<T>(
+    answers: impl FnOnce(&T) -> bool,
+    mut compute: impl FnMut() -> T,
+) -> T {
+    let (value, pending) = crate::open_point::provisionally(&mut compute);
+    if pending.is_empty() || !answers(&value) || pending.record() {
+        return value;
+    }
+    compute()
+}
+
+/// Whether a hook's evaluation gives an answer: a value, `\bottom`, an effect, a failure, or the
+/// application left unevaluated as a reading's answer ([`UnsupportedHookReason::Unspecified`]).
+/// An application not evaluated (`NotApplicable`) or refused for another cause (a result above
+/// the cap, an argument out of krust's range) gives none.
+pub(crate) fn gives_an_answer(result: &HookResult<BuiltinResult>) -> bool {
+    match result {
+        Ok(BuiltinResult::NotApplicable) => false,
+        Ok(BuiltinResult::Unsupported(reason)) => {
+            matches!(reason, UnsupportedHookReason::Unspecified { .. })
+        }
+        _ => true,
+    }
+}
+
 /// What krust's evaluator gives of `SET.choice`, `MAP.choice`, `SET.set2list`, `MAP.keys_list`
 /// or `MAP.values` of a collection that stores two or more items, as the reading `value-order`
 /// of collection-member-order (kk:t451-collection-member-order) reads it ([`member_order`]).
@@ -3288,14 +3407,17 @@ fn member_order_site(hook: &str, arguments: &[Term]) -> Option<MemberOrder> {
 /// collection `at`, which stores two or more items, where the evaluator gave `result` (krust's
 /// least member or increasing listing, or no result at a collection it does not order).
 ///
-/// - A strict run stops there, taking no reading, whatever the collection.
-/// - A default-mode run takes `value-order` where krust's order is one ([`MemberOrder::ValueOrder`]),
-///   records it, and gives the evaluator's result. Elsewhere the application has a value in
-///   every reading where the collection has one (a collection of two or more members has a
-///   member and a listing), but no registered reading gives the one krust would compute, so it
-///   is left unevaluated, recording nothing.
+/// - Where krust's order is one ([`MemberOrder::ValueOrder`]) a default-mode run takes
+///   `value-order`, records it, and gives the evaluator's result, which rests on it: a strict
+///   run stops there, taking no reading.
+/// - Elsewhere ([`MemberOrder::Elsewhere`]) the application has a value in every reading where
+///   the collection has one (a collection of two or more members has a member and a listing),
+///   but no registered reading gives the one krust would compute, so it is left unevaluated.
+///   That answer rests on no reading: it holds in every one, so in every mode and scope nothing
+///   is recorded and nothing stops (ruling a8: a hook records or stops only where its answer
+///   rests on the reading).
 /// - Work that must hold in every reading (a withholding scope) and work in no scope, which is
-///   no default mode, leave it unevaluated too.
+///   no default mode, leave it unevaluated at a [`MemberOrder::ValueOrder`] collection too.
 ///
 /// An application left unevaluated is `defined` only where the collection is defined by its own
 /// construction (`arguments_defined`). Application is pointwise: a collection one of whose items
@@ -3341,6 +3463,9 @@ fn member_order(
             point: Some(point),
         })
     };
+    if site == MemberOrder::Elsewhere {
+        return Ok(unspecified());
+    }
     match answer(point, reading.as_slice()) {
         Answer::Open => Err(BuiltinError::OpenPoint {
             point,
@@ -3348,10 +3473,7 @@ fn member_order(
         }
         .into()),
         Answer::Withhold => Ok(unspecified()),
-        Answer::Read if reading.is_some() || (sampled && site == MemberOrder::ValueOrder) => {
-            Ok(result)
-        }
-        Answer::Read => Ok(unspecified()),
+        Answer::Read => Ok(result),
     }
 }
 
