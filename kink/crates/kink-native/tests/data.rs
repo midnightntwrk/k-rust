@@ -762,8 +762,13 @@ fn a_plain_anywhere_head_is_a_data_head_and_admits_only_irreducible_applications
 /// walk's answer there is not `\top`. At `SortInt` the literals are the `Term::int` ones and the
 /// comparison's sort is `SortBool`, so the region is the one it was; at a sort hooked `INT.Int`
 /// under another name the literals now stand at that sort (before, `\dv{SortInt{}}("0")` beside
-/// a `SortN` exponent was a term of another sort), and every new `None` (a text the sort refuses)
-/// falls back to the walk's other routes, which owe at least as much. Both are probed by
+/// a `SortN` exponent was a term of another sort). The new `None`s are reached at no sort
+/// `power_point` admits: it requires every operand's sort to be the integers by its hook
+/// (`has_domain`), and such a sort takes `0`, `1` and `-1` whether or not it carries
+/// `hasDomainValues` (`validate_domain_value` keys on the hook), while `true` is asked only at a
+/// sort `has_domain` gives the Booleans. Only `stated` is probed here: `open`, `picked` and the
+/// unit-base literals are read on the symbolic routes (the predicate simplifier's `\ceil` and
+/// `open_region`), which this judgement does not take. Both cases are probed by
 /// [`a_power_off_its_domain_is_never_shown_to_exist`] through `ceil_term`, `ground_defined` and
 /// `ground_defined_in_scope` under the decided readings, and the entry is dropped.
 /// `power_domain_in_every_reading` and `length_bound` stay pinned; every other entry is
@@ -1470,8 +1475,9 @@ endmodule{tail}"#
     }
 }
 
-/// What kink's data judgement and `configuration_exists` read of `power_region` (k-rust-backend
-/// `definedness`): a ground `^Int` or `^%Int` at a negative literal exponent reaches it from
+/// What kink reads of `power_region` (k-rust-backend `definedness`) through k-rust's definedness
+/// walk (`step_events`' `configuration_exists`, `ground_defined_in_scope` under the decided
+/// readings, and the one-sided `ground_defined`): a ground `^Int` or `^%Int` at a negative literal exponent reaches it from
 /// `ground_defined`'s walk (`ceil_term`, `apply_ceil_equation`, `power_domain_in_every_reading`),
 /// where the head's ceil equations are k-rust's own AM-12 ones, and owes `stated OR
 /// Defined(term)`, `stated` being what every reading of int-pow-negative (int-powmod-negative)
@@ -1486,9 +1492,10 @@ endmodule{tail}"#
 /// On `guardeddiv.k` (kink-compiled, `imports INT`, so the ceil equations are the embedded
 /// `domains.md` ones): `2 ^Int -1`, `2 ^%Int -1 5` and `2 ^%Int -1 0` are on that route. The
 /// controls are off it, since a nonnegative literal exponent is at no open point
-/// (`builtin::power_point`): `2 ^%Int 3 0` is refuted by its ceil equation, and `2 ^Int 3` and
-/// `2 ^%Int 3 5` are shown to exist by theirs, so the definition does give the walk a `\top` at
-/// these heads and the negative answers are not vacuous.
+/// (`builtin::power_point`): `2 ^%Int 3 0` is not shown to exist, and `2 ^Int 3` and
+/// `2 ^%Int 3 5` are, so the definition does give the walk a `\top` at these heads and the
+/// negative answers are not vacuous. A negative answer is compared as kink reads it, a scope
+/// that answers nothing being `false` (`configuration_exists`'s `unwrap_or(false)`).
 ///
 /// The same probe at `SortN`, a sort hooked `INT.Int` under another name (kk:t405-hook-attribute
 /// D), beside a Boolean sort under its own name (`SortBool`) and under another (`SortB`): the
@@ -1515,7 +1522,7 @@ fn a_power_off_its_domain_is_never_shown_to_exist() {
             .clone()
     }
     // The walk's obligations, as `ground_defined` takes them (proof mode, no scope open), and
-    // the two answers kink reads.
+    // the two answers kink reads (a scope that answers nothing is `false`, as kink reads it).
     let obligations = |definition: &BackendDefinition, term: &Term| {
         with_evaluation(EvaluationMode::Proof, || ceil_term(definition, term))
             .unwrap_or_else(|_| panic!("{term:?}: no deferred outcome"))
@@ -1523,7 +1530,8 @@ fn a_power_off_its_domain_is_never_shown_to_exist() {
     let answers = |definition: &BackendDefinition, term: &Term| {
         (
             definition.ground_defined(term),
-            under_decided_readings(definition, || definition.ground_defined_in_scope(term)),
+            under_decided_readings(definition, || definition.ground_defined_in_scope(term))
+                .unwrap_or(false),
         )
     };
 
@@ -1573,18 +1581,11 @@ fn a_power_off_its_domain_is_never_shown_to_exist() {
             )],
             "{term:?}: power_region's stated, or the deferred atom"
         );
-        assert_eq!(
-            answers(&definition, &term),
-            (false, Some(false)),
-            "{term:?}"
-        );
+        assert_eq!(answers(&definition, &term), (false, false), "{term:?}");
     }
-    assert_eq!(
-        answers(&definition, &power_mod(2, 3, 0)),
-        (false, Some(false))
-    );
+    assert_eq!(answers(&definition, &power_mod(2, 3, 0)), (false, false));
     for term in [power(2, 3), power_mod(2, 3, 5)] {
-        assert_eq!(answers(&definition, &term), (true, Some(true)), "{term:?}");
+        assert_eq!(answers(&definition, &term), (true, true), "{term:?}");
     }
 
     for boolean in ["SortBool", "SortB"] {
@@ -1641,11 +1642,7 @@ endmodule []
             )],
             "{boolean}: power_region's stated at SortN, or the deferred atom"
         );
-        assert_eq!(
-            answers(&definition, &term),
-            (false, Some(false)),
-            "{boolean}"
-        );
+        assert_eq!(answers(&definition, &term), (false, false), "{boolean}");
     }
 }
 
