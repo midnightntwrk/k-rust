@@ -5,10 +5,10 @@ value" and "A reading alias"): python3 -I tools/test_check_nomodel.py.
 (a) A reading's `value` may be nomodel: under the reading the text has no model, so the reading
 gives no finals and its end is no model (kk:t764-array-sort's maps). A value outside the closed set
 stays a fault.
-(b) A case alias may state, in place of its finals, [reading.kore.end] nomodel naming the case
-itself, unsettled as it is: the end of the case under its target's reading, which can be no model
-while the case stays open. It names no other entry, its target's included, and a strict end still
-names a settled entry only.
+(b) A case alias may state, in place of its finals, [reading.kore.end] nomodel naming its target's
+entry, unsettled as it is: a nomodel end names the entry whose ruling yields the no model, and
+under the target's reading the case's text has none. It names no other entry, the case's own
+included, and a strict end still names a settled entry only.
 
 The entries are built as dicts, the tables an entry.toml parses to, in the shape of
 cases/c1343-array-value-identity: a case resting on two unsettled texts, its strict end open on both
@@ -128,7 +128,7 @@ class Value(unittest.TestCase):
 
 
 class AliasEnd(unittest.TestCase):
-    """(b): a case alias's [reading.kore.end] nomodel names the case itself, and no other."""
+    """(b): a case alias's [reading.kore.end] nomodel names its target's entry, and no other."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -150,20 +150,21 @@ class AliasEnd(unittest.TestCase):
         self.assertIn('FAIL schema: ', line)
         self.assertIn(text, line)
 
-    def test_an_alias_naming_its_own_unsettled_case_passes(self):
-        self.passes(case_entry(nomodel(CASE)))
+    def test_an_alias_naming_its_unsettled_target_entry_passes(self):
+        self.passes(case_entry(nomodel(TARGET)))
 
-    def test_an_alias_naming_its_target_entry_is_refused(self):
-        # the target is unsettled, in rests_on and in the strict open set: still another entry
-        self.fails(case_entry(nomodel(TARGET)),
-                   f'reading[0].kore.end.nomodel: kk:{TARGET} is not this entry')
+    def test_an_alias_naming_its_own_case_is_refused(self):
+        # the case is the entry the end is of, not the one whose ruling yields the no model
+        self.fails(case_entry(nomodel(CASE)),
+                   f"reading[0].kore.end.nomodel: kk:{CASE} is not the alias's target entry, kk:{TARGET}")
 
     def test_an_alias_naming_another_entry_is_refused(self):
+        # unsettled, in rests_on and in the strict open set, but not the target's entry
         self.fails(case_entry(nomodel(OTHER)),
-                   f'reading[0].kore.end.nomodel: kk:{OTHER} is not this entry')
+                   f"reading[0].kore.end.nomodel: kk:{OTHER} is not the alias's target entry, kk:{TARGET}")
 
     def test_an_alias_whose_end_is_no_model_holds_no_finals(self):
-        self.fails(case_entry(dict(nomodel(CASE), finals=[FINAL])),
+        self.fails(case_entry(dict(nomodel(TARGET), finals=[FINAL])),
                    'reading[0]: a case alias whose end is no model holds no finals (finals)')
 
     def test_an_alias_states_no_other_end(self):
@@ -171,14 +172,14 @@ class AliasEnd(unittest.TestCase):
                    "reading[0].kore: a case alias's kore holds end alone, whose one key is nomodel")
 
     def test_its_target_entry_is_in_the_strict_open_set(self):
-        self.fails(case_entry(nomodel(CASE), end={'open': f'kk:{OTHER}'}),
+        self.fails(case_entry(nomodel(TARGET), end={'open': f'kk:{OTHER}'}),
                    f'reading[0].kore.end stands beside an open ruling.kore.end that names the '
                    f"alias's target entry, kk:{TARGET}")
 
     def test_an_alias_at_a_text_entry_holds_no_end(self):
         e = dict(head('t92-text-alias', 'text'),
                  ruling={'status': 'unsettled', 'reason': 'r', 'basis': copy.deepcopy(BASIS)},
-                 reading=[dict({'name': 'one', 'same_as': f'kk:{TARGET}#first'}, **nomodel('t92-text-alias')),
+                 reading=[dict({'name': 'one', 'same_as': f'kk:{TARGET}#first'}, **nomodel(TARGET)),
                           {'name': 'two', 'same_as': f'kk:{TARGET}#second'}])
         self.fails(e, 'reading[0]: an alias holds name and same_as only, not kore')
 
