@@ -386,6 +386,12 @@ strict = false
 "kk:t802-string-surrogate-characters#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t802-string-surrogate-characters#scalar-values-only" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t802-string-surrogate-characters#surrogates-are-characters" = { status = "uncovered", waits_on = "MUTCOV" }
+# e5-t799 (E5REV6, 2026-11-29): unsettled, no [default] and no registry row (rel33, held for the
+# screen), no mutant. kore.k makes no choice at the point: fillList at a negative length t356 does not
+# name gives the gate's KK-WAVE0-S2-HOOK (kore.k's LIST.fill comment, "A negative N is no point t356
+# names"). A decision must be written before any mutant can exist, so the node is KDEFAULTS.
+"kk:t799-list-fill-negative-length#no-value" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t799-list-fill-negative-length#rest" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t766-token-sort-only-tokens#inhabited-includes-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t766-token-sort-only-tokens#only-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t770-io-result-error-sorts#exhaustive" = { status = "uncovered", waits_on = "KDEFAULTS" }
