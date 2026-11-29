@@ -510,7 +510,7 @@ Classes and entries, by family:
 - **UNIFICATION (7), W.** These are meta-level over the interpreter's variables, all `impure`.
 - **IO (20), last.**
   - W: open, tell, seek, seekEnd, getc, read, putc, write, close, lock, unlock, accept, shutdownWrite, time, system, mkstemp and remove.
-  - Stated values with an effect outside the theory: IO.log and IO.traceTerm return `.K` ("Semantically, this operator returns `.K`", domains.md:2663-2665; 2682-2684; kk:t740-io-logtofile-trace-unit). IO.logString (`#log`) is total and its value is one K no sentence names; `.K` is stated of `#logToFile` and `#trace`, not of it (kk:t524-io-log-string). They are P in their value.
+  - Stated values with an effect outside the theory: IO.log and IO.traceTerm return `.K` ("Semantically, this operator returns `.K`", domains.md:2663-2665; 2682-2684; kk:t740-io-logtofile-trace-unit). IO.logString (`#log`) is total and its value is one K no sentence names; `.K` is stated of `#logToFile` and `#trace`, not of it (kk:t524-io-log-string). They are P in their value. *Read* (HOOKS5, kore.k section 11, IOUNIT): IO.log at (String, String) : K and IO.traceTerm at (KItem) : K and (K) : K, where the text declares dotk{}() : SortK{}, are dotk{}() at every argument of one element each (rule t740-log-trace-unit; control c1302; probe t740-traceterm-unnamed-unread). IO.logString keeps the gate's ticket (c1121's waiver).
   - The IOError constructors, `#stdin`, `#stdout` and `#stderr` (rules 2621-2623) and `#open(path)` (rule 2526) are no hooks.
 - **KREFLECTION (8), last.**
   - W: configuration, fresh and getenv (each `impure`); kompiledDir, which depends on the build's location; argv, "meaningful only for ... a binary" (2389-2390).

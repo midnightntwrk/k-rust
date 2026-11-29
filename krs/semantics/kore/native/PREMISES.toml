@@ -380,6 +380,14 @@ t789-any-member-taken = ["defaults"]
 t771-remove-none-unread = ["hooks"]
 t296-world-none-unread = ["hooks"]
 t778-free-rest-unread = ["hooks"]
+# IOUNIT (HOOKS5): IO.log and IO.traceTerm, .K at every argument by the settled
+# kk:t740-io-logtofile-trace-unit; IO.traceTerm unnamed is a probe, no reading claimed.
+t740-traceterm-unnamed-unread = ["hooks"]
+# JSONK (kore.k section 11): kk:t795-json2string-non-json-term's reading syntax, off the registry's
+# decided default converted (json2string-non-json-term). Its reading rest is no mutant: at
+# c1531-jsonk-t795-converted it ends as converted does (krust krun, answer.ts), the residual written
+# as the application where nothing inspects it, so no control tells the two apart yet.
+t795-syntax-taken = ["defaults"]
 # RANGEBUF2 (kore.k section 12 (d)): the registry's decided defaults of kk:t469 (empty-range-element,
 # contiguous-split-writing) and kk:t355, each alternative reading a -taken mutant.
 t469-empty-range-element-empty-range-unit-taken = ["defaults"]

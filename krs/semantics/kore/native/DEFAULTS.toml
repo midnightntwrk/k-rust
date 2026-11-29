@@ -1005,3 +1005,13 @@ entry = "kk:t770-io-result-error-sorts"
 parameter = "io-result-sort-membership"
 reading = "kk:t770-io-result-error-sorts#inclusive"
 labels = ["KORE-NATIVE.t770-io-result-inclusive"]
+
+# JSONK (kore.k section 11, jsonValue): JSON2String at a term of the unextended JSON sort JSON's syntax
+# has no string for (an infinite or NaN Float, alone or as a part, an entry standing alone) is one
+# string no sentence names, the unnamed application. Alternative syntax: t795-syntax-taken
+# (c1531-jsonk-t795-converted, {} taken). Control: native/controls/c1531-jsonk-t795-converted.
+[[default]]
+entry = "kk:t795-json2string-non-json-term"
+parameter = "json2string-non-json-term"
+reading = "kk:t795-json2string-non-json-term#converted"
+labels = ["KORE-NATIVE.t795-json2string-converted"]

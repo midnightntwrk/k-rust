@@ -4869,7 +4869,7 @@ module KORE-NATIVE
   rule domainSort(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts)), D) => hookIs(At, N, D)   // MINTSLICE: MInt{W}, one parameter
     requires D ==String "MINT.MInt"
   rule domainSort(_, _, _) => false [owise]
-  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD)
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F) orBool unitSym(Sy, At, F) orBool jsonSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD); IO.log and IO.traceTerm at K's signatures (section 11, IOUNIT); JSON.json2string at K's (section 11, JSONK)
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
@@ -5952,10 +5952,12 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)
-  rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, unnReads(facts(Fu, Di, In, At, Sy), H, Vs, argsOf(At, Vs))) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H) andBool notBool jsonHook(H)
+  rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
   rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
+  rule hookArgs(Fa, H, Vs:KorePatterns) => unitArgs(valuesInAll(Fa, Vs)) requires unitHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)   // IOUNIT, below
+  rule hookArgs(Fa, H, Vs:KorePatterns) => jsonArgs(Fa, Vs) requires jsonHook(H) andBool notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H) andBool notBool unitHook(H)   // JSONK, below
   rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
   rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
@@ -6320,6 +6322,273 @@ module KORE-NATIVE
   // t468's registry row; a rule of its own so that each of t789's readings has its own edit.
   rule [t789-unification-rest]: worldRest(wUnif) => hRest
   rule worldRest(wNone) => hNone   // no hook of the set: hookArgs gives hargsWorld at none
+
+  // ---------------------------------------------------------------- IOUNIT: IO.log and IO.traceTerm, .K at every argument
+  //
+  // kk:t740-io-logtofile-trace-unit (settled): #logToFile(N, V) (IO.log) is .K at every two strings,
+  // the empty string included ((1)); #trace(I) and #traceK(K) (both IO.traceTerm) are .K at every
+  // KItem and at every K ((3), (4)). The writing to a file and the printing are effects beside the
+  // value, which the value does not depend on ((2)), so the value is stated at the argument with no
+  // case left to the world: HOOK-PLAN section 7's first case, as FFI.free's (KKWORLD's wFree), but
+  // these hooks are not world-dependent in their value (N1 classes them P, not W), so they are not of
+  // worldClass's set and have a route of their own (unitHook, read by h1Sym and hookArgs). .K is the
+  // empty sequence dotk{}() (kk:t104-kseq-attributes), written only where the text declares
+  // dotk{}() : SortK{} (dotkDecl) and the symbol at a signature at which K's text states the hook
+  // (kk:t405-hook-attribute [ruling.kore] (2)): IO.log at (String, String) : K (domains.md:2669),
+  // String by its sort hook, and IO.traceTerm at (KItem) : K and at (K) : K (domains.md:2689-2690),
+  // SortK{} and SortKItem{} by name (kk:t453-k-kitem-sort-hooks [ruling.kore] (2)), with no sort
+  // parameter and function{}() (unitDecl). At another declaration kore.k does not read the symbol,
+  // and it keeps the gate's ticket. The value is the same at every argument, so the arguments are not
+  // read as literals: each must be one element (valuesIn, as KKWORLD reads them), else valuesIn's answer
+  // stops the run; an argument with no value leaves none (hookApp at argNone, kk:t30-hooks-strict's
+  // point taken as at every H1 hook), and a sentence of the text that applies the symbol is
+  // eqTicket's (hookBy). The value is stated whether or not a one-value fact is written (t740 (1):
+  // the prose, beside total). Rule [t740-log-trace-unit]. Control: c1302-io-t740-log-trace-unit.
+  syntax Bool ::= unitHook(String)                [function, total, symbol(unitHook)]
+                | unitSym(Map, Map, KoreSymbolId) [function, total, symbol(unitSym)]
+                | unitDecl(Map, String, SymDecl)  [function, total, symbol(unitDecl)]
+  rule unitHook(H) => H ==String "IO.log" orBool H ==String "IO.traceTerm"
+  rule unitSym(Sy, At, F:KoreSymbolId)
+    => unitHook(hookOf(At, F)) andBool unitDecl(At, hookOf(At, F), {Sy:Map [ F ]}:>SymDecl) andBool dotkDecl(Sy) andBool symHas(At, F, #token("function", "KoreId"))
+    requires F in_keys(Sy)
+  rule unitSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule unitDecl(At, H, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), R:KoreSort, _))
+    => sigSort(At, A, "STRING.String") andBool sigSort(At, B, "STRING.String") andBool R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+    requires H ==String "IO.log"
+  rule unitDecl(_, H, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), R:KoreSort, _))
+    => (A ==K `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts) orBool A ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts))
+       andBool R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+    requires H ==String "IO.traceTerm"
+  rule unitDecl(_, _, _) => false [owise]
+  syntax HArgs ::= "hargsUnit"   [symbol(hargsUnit)]       // IO.log's or IO.traceTerm's arguments, each one element
+                 | unitArgs(Why) [function, total, symbol(unitArgs)]
+  rule unitArgs(noWhy) => hargsUnit
+  rule unitArgs(why(A:Answer)) => hargsStop(A)
+  rule hookBy(true, H, R:KoreSort, hargsUnit) => encodeH(R, unitValue(H))
+  rule hookUnnamedBy(H, hargsUnit) => unitValue(H) ==K hUnnamed   // its head's one value (section 12)
+  syntax HVal ::= unitValue(String) [function, total, symbol(unitValue)]
+  rule [t740-log-trace-unit]: unitValue(H) => hDotK requires unitHook(H)
+  rule unitValue(H) => hNone requires notBool unitHook(H)   // no hook of the set: hookArgs gives hargsUnit at none
+
+  // ---------------------------------------------------------------- JSONK: JSON.json2string at the terms of K's JSON sort
+  //
+  // JSON2String(JSON) (hook JSON.json2string, json.md:43) is a function, not total: at most one value
+  // at each argument. kk:t475-json-string-conversions (settled) states one value, a string no sentence
+  // names, at each term of the JSON sort as JSON-SYNTAX declares it for which JSON's syntax has a string
+  // (its (2)-(4): null, a String, an Int, a finite Float, a Bool, a list of such values, an object of
+  // entries of a string key and such a value; JSON2String(null), JSON2String([ 1 , "a" ]) and
+  // JSON2String({ "k" : true }) among them). kk:t795-json2string-non-json-term asks whether there is a
+  // value at a term JSON's syntax has no string for: an infinite or NaN Float (JSON excludes both as
+  // numbers, t475 (4)), an entry standing alone (no kind of JSON value), and a term holding such a
+  // Float as a part (t795 (6); t475's statement names "one holding an infinite or NaN Float" among the
+  // terms it leaves to t795). The registry decides converted (parameter json2string-non-json-term):
+  // one string no sentence names there too. At a Float part the decided answer is that string whether
+  // or not the conversion of a whole is read from its parts' (t795 (6)): read so, it is t795's point,
+  // decided converted; read otherwise, nothing contests json.md:35-37 there ((4)), which states the
+  // same value. So both classes give the unnamed application itself, one element (unnamedValue, as
+  // kk:t14-total-no-equation's shape gives an uncovered function: hUnnamed, rules
+  // [t475-json2string-unnamed] and [t795-json2string-converted]). syntax, t795's text-reading mutant
+  // t795-syntax-taken, gives no value at t795's class (hNoValue). rest (a residual, hRest) is no
+  // mutant: where nothing inspects the application its end is converted's (measured at c1531).
+  // Not ruled, so the ticket KK-WAVE0-S2-JSON-ARG (jOut): a text whose JSON sort has constructors of its
+  // own (t475 (7), json.md:35-36's assumption set aside: jsonExtended); { 1 }, an object holding a value
+  // that is no entry, and [ "k" : true ], an entry where a value stands (t795 (6), neither entry reads
+  // them), an entry as an entry's value among them; a Float literal kore.k does not compute (fSome,
+  // fMaybe); and any value that is no term of JSON-SYNTAX's constructors over literals (an unnamed
+  // value, a residual).
+  //   The symbol: hooked JSON.json2string, function{}(), at (SortJSON{}) : S with no sort parameter,
+  // SortJSON{} declared with no hook attribute and read by its whole name
+  // (kk:t798-hookless-library-sort-recognition [ruling.kore] (2), (4)), S declared with STRING.String's
+  // sort hook (jsonSym, read by h1Sym and hookArgs). At another declaration kore.k does not read it, and
+  // it keeps the gate's ticket.
+  //   The constructors: JSON-SYNTAX's null, entry, object and list at SortJSON{}, and the cons and nil of
+  // JSONs (List{JSON, ","}, json.md:21-27) at SortJSONs{}, the sorts JSONs and JSONKey read by their KORE
+  // names, Sort followed by the K name (t798 reason (4)). A symbol is one of them where both its marks
+  // name it, symbol'Kywd' decoded (kwOf) and the id kompile writes from it (Lbl followed by the mangled
+  // klabel), and it is declared at the library's signature with no attribute ctorExcluded reads
+  // (jsonCtor). Which symbol is the library's constructor is kk:t790-hook-constant-recognition's point
+  // (t790 (9), kk:t798 (7)): where the marks agree every reading gives that constructor; where they
+  // part, or neither names one, the symbol is none of JSON-SYNTAX's, and the term no term of the
+  // unextended sort kore.k reads (jcNone, the ticket). A String, Int, Float or Bool is an injection of a
+  // \dv of a sort declared with that domain's sort hook, below SortJSON{} in the closed subsort relation
+  // (subBelow); a key one of a String \dv below SortJSONKey{}.
+  //   The unextended sort (jsonExtended): no symbol of result SortJSON{}, SortJSONs{} or SortJSONKey{}
+  // that ctorExcluded does not exclude (a constructor) other than JSON-SYNTAX's six, and no sort below
+  // SortJSON{} other than the four domains' sorts, none below SortJSONKey{} but a String sort, none
+  // below SortJSONs{} (the closed relation's subBelow items).
+  //   The argument must be one element (valuesIn), else valuesIn's answer stops the run; an argument
+  // with no value leaves none (hookApp at argNone); a sentence of the text that applies the symbol is
+  // eqTicket's (hookBy). The value is stated whether or not a one-value fact is written (t475 (2), the
+  // prose). Controls: c1530-jsonk-t475-json2string-unnamed, c1531-jsonk-t795-converted,
+  // c1532-jsonk-object-value-ticket.
+  syntax Bool ::= jsonHook(String)                [function, total, symbol(jsonHook)]
+                | jsonSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonSym)]
+                | jsonDecl(Map, SymDecl)          [function, total, symbol(jsonDecl)]
+                | jsonSortDecl(Map, KoreId)       [function, total, symbol(jsonSortDecl)]
+  rule jsonHook(H) => H ==String "JSON.json2string"
+  rule jsonSym(Sy, At, F:KoreSymbolId)
+    => jsonHook(hookOf(At, F)) andBool jsonDecl(At, {Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
+    requires F in_keys(Sy)
+  rule jsonSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule jsonDecl(At, sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), R:KoreSort, _))
+    => A ==K jsonSort(jsJ) andBool jsonSortDecl(At, #token("SortJSON", "KoreId")) andBool sigSort(At, R, "STRING.String")
+  rule jsonDecl(_, _) => false [owise]
+  rule jsonSortDecl(At, N:KoreId) => N in_keys(At) andBool notBool symHasNamed(At, N, #token("hook", "KoreId"))
+  // JSON-SYNTAX's three sorts, by their whole KORE names.
+  syntax JSort ::= "jsJ"  [symbol(jsJ)]    // JSON
+                 | "jsJs" [symbol(jsJs)]   // JSONs
+                 | "jsJk" [symbol(jsJk)]   // JSONKey
+  syntax KoreSort ::= jsonSort(JSort) [function, total, symbol(jsonSort)]
+  rule jsonSort(jsJ)  => `kore'Sort'App`(#token("SortJSON", "KoreId"), .KoreSorts)
+  rule jsonSort(jsJs) => `kore'Sort'App`(#token("SortJSONs", "KoreId"), .KoreSorts)
+  rule jsonSort(jsJk) => `kore'Sort'App`(#token("SortJSONKey", "KoreId"), .KoreSorts)
+  // JSON-SYNTAX's constructors, by both marks and the library's signature; jcNone for any other symbol.
+  syntax JCtor ::= "jcNull" [symbol(jcNull)] | "jcEntry" [symbol(jcEntry)] | "jcObject" [symbol(jcObject)]
+                 | "jcList" [symbol(jcList)] | "jcCons" [symbol(jcCons)] | "jcNil" [symbol(jcNil)]
+                 | "jcNone" [symbol(jcNone)]
+  syntax JCtor ::= jsonCtor(Map, Map, KoreSymbolId)  [function, total, symbol(jsonCtor)]
+                 | jsonCtorBy(JCtor, JCtor, Bool)    [function, total, symbol(jsonCtorBy)]   // symbol'Kywd''s, the id's, the declaration's test
+                 | jsonKwCtor(DecLit)                [function, total, symbol(jsonKwCtor)]
+                 | jsonIdCtor(String)                [function, total, symbol(jsonIdCtor)]
+  syntax Bool ::= jsonCtorSig(SymDecl, JCtor) [function, total, symbol(jsonCtorSig)]
+  syntax KoreSorts ::= jsonCtorArgs(JCtor) [function, total, symbol(jsonCtorArgs)]
+  syntax KoreSort ::= jsonCtorRes(JCtor)   [function, total, symbol(jsonCtorRes)]
+  rule jsonCtor(Sy, At, G:KoreSymbolId)
+    => jsonCtorBy(jsonKwCtor(decodeLit(kwOf(At, G))), jsonIdCtor(symString(G)),
+                  jsonCtorSig({Sy:Map [ G ]}:>SymDecl, jsonIdCtor(symString(G))) andBool notBool ctorExcluded(At, G))
+    requires G in_keys(Sy)
+  rule jsonCtor(Sy, _, G:KoreSymbolId) => jcNone requires notBool G in_keys(Sy)
+  rule jsonCtorBy(K, N, true) => N requires K ==K N
+  rule jsonCtorBy(_, _, _) => jcNone [owise]
+  rule jsonKwCtor(decOk(S)) => jcNull   requires S ==String "JSONnull"
+  rule jsonKwCtor(decOk(S)) => jcEntry  requires S ==String "JSONEntry"
+  rule jsonKwCtor(decOk(S)) => jcObject requires S ==String "JSONObject"
+  rule jsonKwCtor(decOk(S)) => jcList   requires S ==String "JSONList"
+  rule jsonKwCtor(decOk(S)) => jcCons   requires S ==String "JSONs"
+  rule jsonKwCtor(decOk(S)) => jcNil    requires S ==String ".List{\"JSONs\"}"
+  rule jsonKwCtor(_) => jcNone [owise]
+  rule jsonIdCtor(S) => jcNull   requires S ==String "LblJSONnull"
+  rule jsonIdCtor(S) => jcEntry  requires S ==String "LblJSONEntry"
+  rule jsonIdCtor(S) => jcObject requires S ==String "LblJSONObject"
+  rule jsonIdCtor(S) => jcList   requires S ==String "LblJSONList"
+  rule jsonIdCtor(S) => jcCons   requires S ==String "LblJSONs"
+  rule jsonIdCtor(S) => jcNil    requires S ==String "Lbl'Stop'List'LBraQuot'JSONs'QuotRBra'"
+  rule jsonIdCtor(_) => jcNone [owise]
+  rule jsonCtorSig(sym(.KoreSortVars, As:KoreSorts, R:KoreSort, false), C) => As ==K jsonCtorArgs(C) andBool R ==K jsonCtorRes(C)
+    requires C =/=K jcNone
+  rule jsonCtorSig(_, _) => false [owise]
+  rule jsonCtorArgs(jcEntry)  => `kore'Sorts`(jsonSort(jsJk), `kore'Sorts`(jsonSort(jsJ), .KoreSorts))
+  rule jsonCtorArgs(jcObject) => `kore'Sorts`(jsonSort(jsJs), .KoreSorts)
+  rule jsonCtorArgs(jcList)   => `kore'Sorts`(jsonSort(jsJs), .KoreSorts)
+  rule jsonCtorArgs(jcCons)   => `kore'Sorts`(jsonSort(jsJ), `kore'Sorts`(jsonSort(jsJs), .KoreSorts))
+  rule jsonCtorArgs(_) => .KoreSorts [owise]   // null, nil (and none)
+  rule jsonCtorRes(C) => jsonSort(jsJs) requires C ==K jcCons orBool C ==K jcNil
+  rule jsonCtorRes(C) => jsonSort(jsJ) requires notBool (C ==K jcCons orBool C ==K jcNil)
+  // Whether the text's JSON sort has constructors or subsorts of its own (t475 (7)).
+  syntax Bool ::= jsonExtended(Facts)                [function, total, symbol(jsonExtended)]
+                | jsonExtSyms(Map, Map, List)        [function, total, symbol(jsonExtSyms)]
+                | jsonExtSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonExtSym)]
+                | jsonAtSort(SymDecl)                [function, total, symbol(jsonAtSort)]
+                | jsonExtSubs(Map, Set, List)        [function, total, symbol(jsonExtSubs)]   // the attributes, the facts, the declared names
+                | jsonSubBad(Map, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
+                | jsonSubAt(Map, Set, KoreSort)      [function, total, symbol(jsonSubAt)]
+  rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(At, Fu, keys_list(At))
+  rule jsonExtSyms(_, _, .List) => false
+  rule jsonExtSyms(Sy, At, ListItem(F:KoreSymbolId) L) => jsonExtSym(Sy, At, F) orBool jsonExtSyms(Sy, At, L)
+  rule jsonExtSyms(Sy, At, ListItem(_) L) => jsonExtSyms(Sy, At, L) [owise]
+  rule jsonExtSym(Sy, At, F:KoreSymbolId)
+    => jsonAtSort({Sy:Map [ F ]}:>SymDecl) andBool notBool ctorExcluded(At, F) andBool jsonCtor(Sy, At, F) ==K jcNone
+    requires F in_keys(Sy)
+  rule jsonExtSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule jsonAtSort(sym(.KoreSortVars, _, R:KoreSort, _)) => R ==K jsonSort(jsJ) orBool R ==K jsonSort(jsJs) orBool R ==K jsonSort(jsJk)
+  rule jsonAtSort(_) => false [owise]
+  // Each declared name N (a sort's, among the attribute map's keys) as the sort N{}: below one of the
+  // three sorts in the closed relation (subBelow) where it is no sort that sort admits below it.
+  rule jsonExtSubs(_, _, .List) => false
+  rule jsonExtSubs(At, Fu, ListItem(N:KoreId) L) => jsonSubAt(At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(At, Fu, L)
+  rule jsonExtSubs(At, Fu, ListItem(_) L) => jsonExtSubs(At, Fu, L) [owise]
+  rule jsonSubAt(At, Fu, A:KoreSort)
+    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(At, A, jsonSort(jsJ)))
+       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(At, A, jsonSort(jsJk)))
+       orBool subBelow(A, jsonSort(jsJs)) in Fu
+  rule jsonSubBad(At, A:KoreSort, B:KoreSort)
+    => #if B ==K jsonSort(jsJ)
+       #then notBool (domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool"))
+       #else #if B ==K jsonSort(jsJk) #then notBool domainSort(At, A, "STRING.String") #else B ==K jsonSort(jsJs) #fi #fi
+  // The argument's class: jIn, a term JSON's syntax has a string for (t475); jNon, t795's class; jOut,
+  // not ruled. jsonJoin is commutative: jOut over jNon over jIn.
+  syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)]
+  syntax JCls ::= jsonJoin(JCls, JCls)                         [function, total, symbol(jsonJoin)]
+                | jsonTop(Facts, KorePattern)                  [function, total, symbol(jsonTop)]      // the argument: a value, or an entry alone
+                | jsonVal(Facts, KorePattern)                  [function, total, symbol(jsonVal)]      // a place a value stands
+                | jsonValAt(Facts, JCtor, KorePatterns)        [function, total, symbol(jsonValAt)]
+                | jsonItems(Facts, KorePattern, Bool)          [function, total, symbol(jsonItems)]    // a JSONs: an object's members (true), a list's elements (false)
+                | jsonItemsAt(Facts, JCtor, KorePatterns, Bool) [function, total, symbol(jsonItemsAt)]
+                | jsonMember(Facts, KorePattern)               [function, total, symbol(jsonMember)]   // an object's member: an entry
+                | jsonKey(Facts, KorePattern)                  [function, total, symbol(jsonKey)]
+                | jsonKeyLit(DvLit)                            [function, total, symbol(jsonKeyLit)]
+                | jsonLit(Map, KoreSort, DvLit)                [function, total, symbol(jsonLit)]
+  rule jsonJoin(jOut, _) => jOut
+  rule jsonJoin(jIn, C) => C
+  rule jsonJoin(jNon, C) => #if C ==K jOut #then jOut #else jNon #fi
+  rule jsonTop(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
+    => jsonJoin(jNon, jsonJoin(jsonKey(facts(Fu, Di, In, At, Sy), K), jsonVal(facts(Fu, Di, In, At, Sy), V)))   // an entry standing alone: t795's
+    requires jsonCtor(Sy, At, G) ==K jcEntry
+  rule jsonTop(Fa, P:KorePattern) => jsonVal(Fa, P) [owise]
+  rule jsonVal(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => jsonValAt(facts(Fu, Di, In, At, Sy), jsonCtor(Sy, At, G), Ps)
+  rule jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { D:KoreSort } ( L:KoreString ), .KorePatterns)))
+    => jsonLit(At, A, litOf(At, A, L))
+    requires injSym(Sy, At, G) andBool B ==K jsonSort(jsJ) andBool D ==K A andBool subBelow(A, B) in Fu
+  rule jsonVal(_, _) => jOut [owise]
+  rule jsonValAt(_, jcNull, .KorePatterns) => jIn
+  rule jsonValAt(Fa, jcObject, `kore'Patterns`(M:KorePattern, .KorePatterns)) => jsonItems(Fa, M, true)
+  rule jsonValAt(Fa, jcList, `kore'Patterns`(M:KorePattern, .KorePatterns)) => jsonItems(Fa, M, false)
+  rule jsonValAt(_, _, _) => jOut [owise]   // an entry where a value stands ([ "k" : true ], an entry's value), or no constructor of JSON-SYNTAX's
+  rule jsonItems(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), B)
+    => jsonItemsAt(facts(Fu, Di, In, At, Sy), jsonCtor(Sy, At, G), Ps, B)
+  rule jsonItems(_, _, _) => jOut [owise]
+  rule jsonItemsAt(_, jcNil, .KorePatterns, _) => jIn
+  rule jsonItemsAt(Fa, jcCons, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Xs:KorePattern, .KorePatterns)), true)
+    => jsonJoin(jsonMember(Fa, X), jsonItems(Fa, Xs, true))
+  rule jsonItemsAt(Fa, jcCons, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Xs:KorePattern, .KorePatterns)), false)
+    => jsonJoin(jsonVal(Fa, X), jsonItems(Fa, Xs, false))
+  rule jsonItemsAt(_, _, _, _) => jOut [owise]
+  rule jsonMember(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
+    => jsonJoin(jsonKey(facts(Fu, Di, In, At, Sy), K), jsonVal(facts(Fu, Di, In, At, Sy), V))
+    requires jsonCtor(Sy, At, G) ==K jcEntry
+  rule jsonMember(_, _) => jOut [owise]   // { 1 }: an object holding a value that is no entry
+  rule jsonKey(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { D:KoreSort } ( L:KoreString ), .KorePatterns)))
+    => jsonKeyLit(litOf(At, A, L))
+    requires injSym(Sy, At, G) andBool B ==K jsonSort(jsJk) andBool D ==K A andBool subBelow(A, B) in Fu andBool domainSort(At, A, "STRING.String")
+  rule jsonKey(_, _) => jOut [owise]
+  rule jsonKeyLit(dvLitStr(_)) => jIn
+  rule jsonKeyLit(_) => jOut [owise]
+  rule jsonLit(At, A:KoreSort, dvLitStr(_)) => jIn requires domainSort(At, A, "STRING.String")
+  rule jsonLit(At, A:KoreSort, dvLitInt(_)) => jIn requires domainSort(At, A, "INT.Int")
+  rule jsonLit(At, A:KoreSort, dvLitBool(_)) => jIn requires domainSort(At, A, "BOOL.Bool")
+  rule jsonLit(At, A:KoreSort, dvLitFloat(fVal(_))) => jIn requires domainSort(At, A, "FLOAT.Float")
+  rule jsonLit(At, A:KoreSort, dvLitFloat(fInf(_, _, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
+  rule jsonLit(At, A:KoreSort, dvLitFloat(fNaN(_, _))) => jNon requires domainSort(At, A, "FLOAT.Float")
+  rule jsonLit(_, _, _) => jOut [owise]   // fSome, fMaybe, or no literal of the sort's domain
+  // The argument read, and the value.
+  syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
+                 | jsonArgs(Facts, KorePatterns)   [function, total, symbol(jsonArgs)]
+                 | jsonArgsBy(Why, Bool, JCls)     [function, total, symbol(jsonArgsBy)]   // its one value, the text extended, its class
+  rule jsonArgs(Fa, `kore'Patterns`(V:KorePattern, .KorePatterns)) => jsonArgsBy(valuesIn(Fa, V), jsonExtended(Fa), jsonTop(Fa, V))
+  rule jsonArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
+  rule jsonArgsBy(why(A:Answer), _, _) => hargsStop(A)
+  rule jsonArgsBy(noWhy, true, _) => hargsStop(unsupported(ticketJsonArg()))
+  rule jsonArgsBy(noWhy, false, jOut) => hargsStop(unsupported(ticketJsonArg()))
+  rule jsonArgsBy(noWhy, false, C:JCls) => hargsJson(C) requires C =/=K jOut
+  rule hookBy(true, _, R:KoreSort, hargsJson(C:JCls)) => encodeH(R, jsonValue(C))
+  rule hookUnnamedBy(_, hargsJson(C:JCls)) => jsonValue(C) ==K hUnnamed   // its head's one value (section 12)
+  syntax HVal ::= jsonValue(JCls) [function, total, symbol(jsonValue)]
+  rule [t475-json2string-unnamed]: jsonValue(jIn) => hUnnamed
+  rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed
+  rule jsonValue(jOut) => hNone   // jsonArgsBy gives hargsJson at no jOut
+  syntax String ::= ticketJsonArg() [function, total, symbol(ticketJsonArg)]   // JSON.json2string at an argument no entry rules
+  rule ticketJsonArg() => "KK-WAVE0-S2-JSON-ARG"
 
   // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
   syntax Gate ::= dvLhsGate(Bool) [function, total, symbol(dvLhsGate)]

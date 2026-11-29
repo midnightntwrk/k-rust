@@ -1154,7 +1154,17 @@ const DESCRIPTION_WITHIN_LENGTH_ELSE_REST: &str = "description-within-length-els
 /// elsewhere); `description-within-length-else-rest`'s (`description` where `stated`, `rest`
 /// elsewhere); `None` for an undecided parameter or a policy this build does not know, which no
 /// step reads.
+///
+/// Under named readings that name the parameter, at a parameter whose sites compute by the
+/// reading given ([`ALTERNATIVE_READINGS`]), it is the named reading, at every instance. At
+/// every other parameter a named reading is one the code takes without them ([`code_takes`]),
+/// and the registry's choice is given, which [`answer`] checks against them.
 pub(crate) fn chosen_reading(point: OpenPoint, stated: bool) -> Option<&'static str> {
+    if ALTERNATIVE_READINGS.contains(&point.parameter)
+        && let Some(named) = named_reading(point)
+    {
+        return Some(named);
+    }
     match &point.parameter().choice {
         Choice::Default(reading) => Some(reading),
         Choice::Policy { name, picks } if *name == STATED_VALUE_ELSE_NONE => picks
@@ -1305,8 +1315,10 @@ impl ParameterReading {
     /// record it.
     pub(crate) fn of(point: OpenPoint, reading: &'static str) -> Self {
         debug_assert!(
-            point.parameter().choice.admits(reading) || point.parameter().krust_pick(reading),
-            "{reading} is no reading {point}'s choice takes or krust picks"
+            point.parameter().choice.admits(reading)
+                || point.parameter().krust_pick(reading)
+                || named_reading(point) == Some(reading),
+            "{reading} is no reading {point}'s choice takes, krust picks or the run names"
         );
         Self {
             parameter: point.parameter,
@@ -1326,6 +1338,292 @@ impl ParameterReading {
     }
 }
 
+/// Named readings: a set of hypotheses `H`, each one reading of one parameter, under which a run
+/// is asked for its end ([`ReadingScope::enter_named`]). A run under `H` takes `H`'s reading at
+/// every point `H` names, in either mode, even where it is not the registry's choice, and
+/// records it; at a point `H` does not name it reads as its mode says. Every reading of `H` is
+/// recorded on every path before the run's first step ([`take_load_readings`]), so the record of
+/// any answer under `H` lists `H` whole: the answer holds under `H` whether or not a path meets
+/// the point.
+///
+/// A set is built from reading ids ([`Self::from_ids`]), each `kk:<dir>#<reading>` at an entry
+/// of one point and `kk:<dir>/<point>#<reading>` at an entry of several, the spelling
+/// [`Parameter::reading_id`] writes. An id that names no parameter or no reading of it, two
+/// readings of one parameter, and a reading krust's code has no path for are refused there,
+/// before any run ([`NamedReadingError`]).
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
+pub struct NamedReadings(std::sync::Arc<[ParameterReading]>);
+
+/// Why a list of reading ids is no set of named readings krust can run under
+/// ([`NamedReadings::from_ids`]).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum NamedReadingError {
+    /// The id is not `kk:<dir>[/<point>]#<reading>`.
+    Malformed { id: String },
+    /// No parameter of the registry is the id's entry (and point): an unknown entry, a frontend
+    /// row (which no run reads), or a point the entry's rows do not carry.
+    UnknownPoint { id: String },
+    /// The id names an entry of several points without its point: each of `ids` is one of its
+    /// points' spelling of the reading.
+    AmbiguousPoint { id: String, points: Vec<String> },
+    /// The id writes a point at an entry of one point, whose id has none: `expected` is the id.
+    UnexpectedPoint { id: String, expected: String },
+    /// The parameter has no reading of that name: `readings` are its readings' ids.
+    UnknownReading { id: String, readings: Vec<String> },
+    /// Two readings of one parameter, at most one of which a run can take.
+    TwoReadings { first: String, second: String },
+    /// krust's code has no path that takes this reading of `parameter`: where the run meets the
+    /// point it would compute by another reading, so it cannot apply the hypothesis
+    /// ([`NamedReadings::from_ids`]). A could-not-apply, not a malformed request.
+    NoCodePath { id: String, parameter: &'static str },
+}
+
+impl NamedReadingError {
+    /// Whether the refusal is a could-not-apply of a well-formed hypothesis
+    /// ([`Self::NoCodePath`]) rather than a malformed request.
+    #[must_use]
+    pub fn could_not_apply(&self) -> bool {
+        matches!(self, Self::NoCodePath { .. })
+    }
+}
+
+impl std::fmt::Display for NamedReadingError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Malformed { id } => write!(
+                formatter,
+                "the reading id {id:?} is not kk:<entry>#<reading> or kk:<entry>/<point>#<reading>"
+            ),
+            Self::UnknownPoint { id } => write!(
+                formatter,
+                "the reading id {id} names no open point of krust's registry \
+                 (kcore/open-points.toml; frontend rows are read by no run)"
+            ),
+            Self::AmbiguousPoint { id, points } => write!(
+                formatter,
+                "the reading id {id} names an entry of several points without its point: write \
+                 one of {}",
+                points.join(", ")
+            ),
+            Self::UnexpectedPoint { id, expected } => write!(
+                formatter,
+                "the reading id {id} writes a point at an entry of one point: write {expected}"
+            ),
+            Self::UnknownReading { id, readings } => write!(
+                formatter,
+                "the reading id {id} names no reading of its point: its readings are {}",
+                readings.join(", ")
+            ),
+            Self::TwoReadings { first, second } => write!(
+                formatter,
+                "the readings {first} and {second} are two readings of one point, at most one of \
+                 which a run takes"
+            ),
+            Self::NoCodePath { id, parameter } => write!(
+                formatter,
+                "krust cannot apply the hypothesis {id}: its code has no path that takes this \
+                 reading of {parameter} (open_point::NamedReadings::from_ids)"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for NamedReadingError {}
+
+/// The parameters at which every site that reads the parameter computes by the reading it is
+/// given ([`chosen_reading`]), for each of the readings krust can take there: a run under named
+/// readings takes any of them. At every other parameter a run takes only the reading its code
+/// takes without `H` ([`code_takes`]), and refuses another.
+///
+/// - bytes-mint-argument-signedness (kk:t538-bytes-mint-signedness): `builtin::bytes`'
+///   `mint_integers` computes the integers of both readings, `unsigned` and `signed`, and takes
+///   those of the reading it is given; the Int operation then answers at them, reading its own
+///   points in their own right.
+const ALTERNATIVE_READINGS: &[&str] = &["bytes-mint-argument-signedness"];
+
+/// The parameters whose default krust's code does not take, reading the point silently by
+/// another reading: a run under named readings refuses even the default there.
+///
+/// - hook-constant-recognition (kk:t790-hook-constant-recognition), decided `rest`: `builtin::bytes`
+///   recognises `BYTES`' constants by name alone (`by-id`), recording nothing.
+const SILENT_OTHER_READING: &[&str] = &["hook-constant-recognition"];
+
+/// Whether krust's code takes `reading` of `parameter` wherever a run meets the parameter, so
+/// that a run under named readings naming it computes by it: a reading of a parameter of
+/// [`ALTERNATIVE_READINGS`]; the default of a parameter whose sites take it (not one of
+/// [`SILENT_OTHER_READING`]); or a reading a definition's load records that only withholds
+/// ([`load_reading_withholds_only`]), which a run takes where the load records it and the load's
+/// verdicts rest on (a load that records another reading of the parameter is refused at the run,
+/// [`NamedReadings::load_conflict`]).
+fn code_takes(parameter: &Parameter, reading: &'static str) -> bool {
+    if ALTERNATIVE_READINGS.contains(&parameter.name) {
+        return true;
+    }
+    if SILENT_OTHER_READING.contains(&parameter.name) {
+        return false;
+    }
+    let taken = ParameterReading {
+        parameter: parameter.name,
+        reading,
+    };
+    matches!(parameter.choice, Choice::Default(default) if default == reading)
+        || load_reading_withholds_only(taken)
+}
+
+impl NamedReadings {
+    /// The named readings of `ids`, each a reading id ([`NamedReadings`]); an empty list is the
+    /// empty set, under which a run reads as its mode says everywhere.
+    ///
+    /// # Errors
+    /// [`NamedReadingError`] for the first id that names no parameter or reading, the second of
+    /// two readings of one parameter, or a reading krust's code has no path for
+    /// ([`NamedReadingError::NoCodePath`]).
+    pub fn from_ids<S: AsRef<str>>(ids: &[S]) -> Result<Self, NamedReadingError> {
+        let mut readings: Vec<ParameterReading> = Vec::new();
+        for id in ids {
+            let id = id.as_ref();
+            let (parameter, reading) = resolve_reading_id(id)?;
+            if let Some(first) = readings
+                .iter()
+                .find(|taken| taken.parameter == parameter.name)
+            {
+                return Err(NamedReadingError::TwoReadings {
+                    first: parameter.reading_id(first.reading),
+                    second: id.to_owned(),
+                });
+            }
+            if !code_takes(parameter, reading) {
+                return Err(NamedReadingError::NoCodePath {
+                    id: id.to_owned(),
+                    parameter: parameter.name,
+                });
+            }
+            readings.push(ParameterReading {
+                parameter: parameter.name,
+                reading,
+            });
+        }
+        readings.sort();
+        Ok(Self(readings.into()))
+    }
+
+    /// The readings, sorted, one per parameter.
+    #[must_use]
+    pub fn readings(&self) -> &[ParameterReading] {
+        &self.0
+    }
+
+    /// Whether the set names no reading.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The reading the set names of the parameter named `parameter`, if any.
+    #[must_use]
+    pub fn reading_of(&self, parameter: &str) -> Option<&'static str> {
+        self.0
+            .iter()
+            .find(|named| named.parameter == parameter)
+            .map(|named| named.reading)
+    }
+
+    /// The first reading of the set that a definition's load, which recorded `load_readings`
+    /// ([`crate::definition::BackendDefinition::load_readings`]), contradicts, with the load's
+    /// reading of that parameter: the load computed its verdicts under the load's reading, so a
+    /// run over the definition cannot take the set's. A run under the set is refused there,
+    /// before its first step, naming the parameter (`total-attribute-meaning`'s `at-least-one`
+    /// where the load read a `total{}()` alone as `states-nothing`).
+    #[must_use]
+    pub fn load_conflict(
+        &self,
+        load_readings: &[ParameterReading],
+    ) -> Option<(ParameterReading, ParameterReading)> {
+        load_readings.iter().find_map(|load| {
+            let named = self.reading_of(load.parameter)?;
+            (named != load.reading).then_some((
+                ParameterReading {
+                    parameter: load.parameter,
+                    reading: named,
+                },
+                *load,
+            ))
+        })
+    }
+}
+
+/// The parameter and reading the reading id `id` names ([`NamedReadings`]): its entry and point
+/// pick one registry row, and its reading one of that row's readings, or on a departure row
+/// `rest` or its default or a policy pick ([`RowKind::Departure`]). krust's own picks are no
+/// reading of the text, and no hypothesis names one.
+fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), NamedReadingError> {
+    let malformed = || NamedReadingError::Malformed { id: id.to_owned() };
+    let (place, reading) = id.split_once('#').ok_or_else(malformed)?;
+    let (entry, point) = match place.split_once('/') {
+        Some((entry, point)) => (entry, Some(point)),
+        None => (place, None),
+    };
+    if !entry.starts_with("kk:")
+        || entry.len() == 3
+        || reading.is_empty()
+        || reading.contains('#')
+        || point.is_some_and(|point| point.is_empty() || point.contains('/'))
+    {
+        return Err(malformed());
+    }
+    let rows: Vec<&'static Parameter> = PARAMETERS
+        .iter()
+        .filter(|parameter| parameter.entry == entry)
+        .collect();
+    let parameter = match (point, rows.as_slice()) {
+        (_, []) => return Err(NamedReadingError::UnknownPoint { id: id.to_owned() }),
+        (Some(_), [row]) if row.point.is_none() => {
+            return Err(NamedReadingError::UnexpectedPoint {
+                id: id.to_owned(),
+                expected: row.reading_id(reading),
+            });
+        }
+        (Some(point), rows) => rows
+            .iter()
+            .copied()
+            .find(|row| row.point == Some(point))
+            .ok_or_else(|| NamedReadingError::UnknownPoint { id: id.to_owned() })?,
+        (None, [row]) if row.point.is_none() => *row,
+        (None, rows) => {
+            return Err(NamedReadingError::AmbiguousPoint {
+                id: id.to_owned(),
+                points: rows.iter().map(|row| row.reading_id(reading)).collect(),
+            });
+        }
+    };
+    let departure = matches!(parameter.kind, RowKind::Departure { .. });
+    let chosen: &[&'static str] = match &parameter.choice {
+        Choice::Default(default) => std::slice::from_ref(default),
+        Choice::Policy { picks, .. } => picks,
+        Choice::Undecided => &[],
+    };
+    let known = parameter
+        .readings
+        .iter()
+        .copied()
+        .chain(departure.then_some(REST))
+        .chain(chosen.iter().copied().filter(|_| departure))
+        .find(|known| *known == reading);
+    let Some(reading) = known else {
+        let mut readings: Vec<String> = parameter
+            .readings
+            .iter()
+            .map(|known| parameter.reading_id(known))
+            .collect();
+        readings.sort();
+        return Err(NamedReadingError::UnknownReading {
+            id: id.to_owned(),
+            readings,
+        });
+    };
+    Ok((parameter, reading))
+}
+
 /// The readings of the innermost open [`ReadingScope`]: its mode, whether a step depending on a
 /// parameter it takes no reading of stops the work there (a run's scope) or is withheld undecided (work that must hold in every
 /// reading, inside or outside a run), and what its steps took.
@@ -1342,10 +1640,39 @@ struct Record {
     /// Whether the scope is a request's ([`read_request`]) whose own out-of-range literals it
     /// has read (default mode): its admissions take them as written.
     request_literals_read: bool,
+    /// The named readings this scope's work takes ([`NamedReadings`]): a run's own, inherited by
+    /// a scope that reads in the run's mode ([`read_apart`], a run's scope opened inside it);
+    /// empty in a withholding scope, which takes no reading.
+    named: NamedReadings,
+    /// The named readings of the innermost run's scope this scope is, or is opened inside: what
+    /// a withholding scope inside a strict run answers by where it answers as the run does
+    /// ([`rests_on_load_reading`], [`answers_by_load_reading_apart`]).
+    run_named: NamedReadings,
 }
 
 thread_local! {
     static SCOPE: RefCell<Option<Record>> = const { RefCell::new(None) };
+}
+
+/// The named readings of the innermost run's scope enclosing this point of the thread, empty
+/// where none is open.
+fn enclosing_run_named() -> NamedReadings {
+    SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| record.run_named.clone())
+            .unwrap_or_default()
+    })
+}
+
+/// The reading the innermost scope's named readings take of `point`'s parameter, if they name
+/// it: what every site at the point reads in place of the registry's choice ([`chosen_reading`]).
+fn named_reading(point: OpenPoint) -> Option<&'static str> {
+    SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .and_then(|record| record.named.reading_of(point.parameter))
+    })
 }
 
 /// An open reading mode: steps on this thread read their parameters in its mode until it is
@@ -1364,7 +1691,16 @@ pub struct ReadingScope {
 impl ReadingScope {
     /// The scope of a run (an execution, a search, a proof) in `mode`: in strict mode its work
     /// stops at a step depending on a parameter, taking no reading of it ([`Answer::Open`]).
+    /// A run's scope opened inside another run's takes that run's named readings.
     pub fn enter(mode: ReadingMode) -> Self {
+        Self::enter_named(mode, enclosing_run_named())
+    }
+
+    /// The scope of a run in `mode` under the named readings `named` ([`NamedReadings`]): at a
+    /// point `named` names its work takes `named`'s reading there, in either mode, and records
+    /// it; elsewhere it reads as [`Self::enter`]'s does. The run's paths take `named` whole
+    /// before their first step ([`take_load_readings`]).
+    pub fn enter_named(mode: ReadingMode, named: NamedReadings) -> Self {
         Self::open(Record {
             mode,
             answers_open: true,
@@ -1372,6 +1708,8 @@ impl ReadingScope {
             used: BTreeSet::new(),
             opened: None,
             request_literals_read: false,
+            named: named.clone(),
+            run_named: named,
         })
     }
 
@@ -1389,6 +1727,8 @@ impl ReadingScope {
             used: BTreeSet::new(),
             opened: None,
             request_literals_read: false,
+            named: NamedReadings::default(),
+            run_named: enclosing_run_named(),
         })
     }
 
@@ -1401,6 +1741,7 @@ impl ReadingScope {
         SCOPE.with_borrow_mut(|scope| {
             if let Some(record) = scope {
                 record.run = None;
+                record.run_named = NamedReadings::default();
             }
         });
         scope
@@ -1559,10 +1900,13 @@ pub(crate) fn read_apart<T>(
             STOPPED.set(self.stopped);
         }
     }
+    let named = enclosing_run_named();
     let apart = Apart {
         stopped: STOPPED.get(),
         previous: Some(SCOPE.with_borrow_mut(|scope| {
             scope.replace(Record {
+                named: named.clone(),
+                run_named: named,
                 mode,
                 answers_open: false,
                 // The work answers in the run's mode, inside the run: a point a reading of the
@@ -1602,17 +1946,32 @@ pub(crate) fn read_apart<T>(
 ///
 /// Neither a stop nor an answered point is counted here ([`answered`]): the readings are taken
 /// before any work of the run, so no cache of its work compares across them.
+///
+/// A run's scope under named readings ([`ReadingScope::enter_named`]) takes each of its named
+/// readings here too, in either mode, and records it, so every path lists them. A load reading
+/// of a parameter the named readings name is taken where they name that reading; where they
+/// name another ([`NamedReadings::load_conflict`], which a caller refuses before the run), it is
+/// not taken and the run stops at its point, taking no reading of it.
 pub(crate) fn take_load_readings(readings: &[ParameterReading]) -> Vec<ParameterReading> {
-    if readings.is_empty() {
-        return Vec::new();
-    }
     SCOPE.with_borrow_mut(|scope| {
         let Some(record) = scope else {
             return Vec::new();
         };
         let mut taken = Vec::new();
+        if record.answers_open {
+            for named in record.named.readings() {
+                record.used.insert(*named);
+                taken.push(*named);
+            }
+        }
         for reading in readings {
             let point = OpenPoint::at(reading.parameter);
+            if let Some(named) = record.named.reading_of(reading.parameter) {
+                if named != reading.reading && record.answers_open {
+                    stop(record, point);
+                }
+                continue;
+            }
             let takes = match record.mode {
                 ReadingMode::Default => {
                     record.answers_open
@@ -1702,6 +2061,9 @@ pub(crate) fn rests_on_load_reading(reading: ParameterReading) -> bool {
         "{reading:?} withholds only: no work rests on it"
     );
     let point = OpenPoint::at(reading.parameter);
+    if contradicted_by_run(reading) {
+        return answer(point, &[reading]) == Answer::Read;
+    }
     let scope = SCOPE.with_borrow(|scope| {
         scope
             .as_ref()
@@ -1716,7 +2078,8 @@ pub(crate) fn rests_on_load_reading(reading: ParameterReading) -> bool {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
             let answer = SCOPE.with_borrow_mut(|scope| {
                 let record = scope.as_mut().expect("the scope just read");
-                answer_in(record, run, true, point, true, &[reading])
+                let named = record.run_named.clone();
+                answer_in(record, run, true, point, true, &[reading], &named)
             });
             answer == Answer::Read
         }
@@ -1793,7 +2156,8 @@ pub(crate) fn rests_on_functional_axiom() -> bool {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
             let answer = SCOPE.with_borrow_mut(|scope| {
                 let record = scope.as_mut().expect("the scope just read");
-                answer_in(record, run, true, point, true, &[reading])
+                let named = record.run_named.clone();
+                answer_in(record, run, true, point, true, &[reading], &named)
             });
             answer == Answer::Read
         }
@@ -1908,12 +2272,38 @@ pub fn current() -> Option<ReadingMode> {
 /// What a cache of evaluations keys on to serve an entry only to work that answers the
 /// parameters alike: the innermost scope's mode and whether it stops at them (a run's) or
 /// withholds, `None` with no scope open.
-pub(crate) fn scope_key() -> Option<(ReadingMode, bool)> {
+///
+/// The third member is a fingerprint of the scope's named readings ([`NamedReadings`]), `0` for
+/// none: an evaluation at a point they name reads their reading, not the registry's.
+pub(crate) fn scope_key() -> Option<(ReadingMode, bool, u64)> {
     SCOPE.with_borrow(|scope| {
         scope
             .as_ref()
-            .map(|record| (record.mode, record.answers_open))
+            .map(|record| (record.mode, record.answers_open, record.named.fingerprint()))
     })
+}
+
+/// Whether the named readings of the innermost run's scope take a reading of `reading`'s
+/// parameter other than `reading`: work that would rest on `reading` there does not, and is
+/// answered as at any point the run's named readings contradict ([`answer`]).
+fn contradicted_by_run(reading: ParameterReading) -> bool {
+    enclosing_run_named()
+        .reading_of(reading.parameter)
+        .is_some_and(|named| named != reading.reading)
+}
+
+impl NamedReadings {
+    /// A fingerprint of the set for a cache's key ([`scope_key`]): `0` for the empty set, and
+    /// a hash of its sorted readings otherwise.
+    fn fingerprint(&self) -> u64 {
+        use std::hash::{Hash as _, Hasher as _};
+        if self.is_empty() {
+            return 0;
+        }
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        self.0.hash(&mut hasher);
+        hasher.finish() | 1
+    }
 }
 
 /// The registry this build mirrors, as one line per parameter (`name=default`,
@@ -1972,14 +2362,64 @@ pub(crate) enum Answer {
 /// the parameters of `readings`, what their choices give there ([`Answer`]). An undecided
 /// parameter is never read. In default mode a reading is taken where its choice admits it or
 /// it names krust's own pick at a row whose choice gives `rest` ([`Parameter::krust_pick`]).
+///
+/// Under named readings ([`NamedReadings`]) a reading of a parameter they name is taken exactly
+/// where it is theirs (or, where theirs is `rest`, krust's own pick under it in default mode),
+/// in either mode; a site that passes another reading of such a parameter computes by a reading
+/// the run was not asked for, so the point is never read there: a run stops at it, and work that
+/// takes no reading withholds ([`answer_in`]).
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
-    let decided = point.parameter().choice != Choice::Undecided
+    let decided = (point.parameter().choice != Choice::Undecided
+        || named_reading(point).is_some())
         && readings.iter().all(|reading| {
             Parameter::named(reading.parameter).is_some_and(|parameter| {
                 parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
-            })
+            }) || named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading)
         });
     answer_decided(point, decided, readings)
+}
+
+/// How the named readings `named` stand to `readings`, the readings a site passes at a point in
+/// a scope of `mode` ([`answer_in`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum NamedStand {
+    /// They name none of the readings' parameters.
+    Unnamed,
+    /// They name some, and take each such reading as passed; `all` where they name every one.
+    Taken { all: bool },
+    /// They name a parameter whose passed reading is not theirs: the site would compute by a
+    /// reading the run was not asked for.
+    Contradicted,
+}
+
+fn named_stand(
+    named: &NamedReadings,
+    mode: ReadingMode,
+    readings: &[ParameterReading],
+) -> NamedStand {
+    let mut some = false;
+    let mut all = true;
+    for reading in readings {
+        match named.reading_of(reading.parameter) {
+            None => all = false,
+            Some(theirs) if theirs == reading.reading => some = true,
+            // krust's own value under `rest`, the reading named: taken as a default-mode run
+            // takes it under the registry's `rest` ([`chosen_or_picked`]).
+            Some(REST)
+                if mode == ReadingMode::Default
+                    && Parameter::named(reading.parameter)
+                        .is_some_and(|parameter| parameter.krust_pick(reading.reading)) =>
+            {
+                some = true;
+            }
+            Some(_) => return NamedStand::Contradicted,
+        }
+    }
+    if some {
+        NamedStand::Taken { all }
+    } else {
+        NamedStand::Unnamed
+    }
 }
 
 /// How work answers `point` where the choice of its parameter takes the readings `readings`
@@ -2080,7 +2520,11 @@ pub(crate) fn answered() -> u64 {
 /// registry's choice itself (k-rust's own ceil equations of `^Int` and `^%Int`, `builtin::ceil_equation_may_state`), asks
 /// here, as does one that computes its statement from [`chosen_reading`].
 pub(crate) fn decides_symbolically(point: OpenPoint, readings: &[Option<&'static str>]) -> bool {
-    if current() == Some(ReadingMode::Default) {
+    let named = !readings.is_empty()
+        && readings
+            .iter()
+            .all(|reading| reading.is_some() && named_reading(point) == *reading);
+    if current() == Some(ReadingMode::Default) || named {
         answer_readings(point, readings) == Answer::Read
     } else {
         ANSWERED.set(ANSWERED.get().wrapping_add(1));
@@ -2185,7 +2629,8 @@ fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]
     let answer = SCOPE.with_borrow_mut(|scope| match scope {
         Some(record) => {
             let (mode, answers_open) = (record.mode, record.answers_open);
-            answer_in(record, mode, answers_open, point, decided, readings)
+            let named = record.named.clone();
+            answer_in(record, mode, answers_open, point, decided, readings, &named)
         }
         None => Answer::Withhold,
     });
@@ -2200,6 +2645,10 @@ fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]
 /// How work recorded in `record` answers `point` as a scope of `mode` that stops at a point
 /// (`answers_open`) or withholds it would ([`answer_decided`]): `record`'s own mode, or, for a
 /// withholding scope inside a run, the run's ([`rests_on_load_reading`]).
+///
+/// `named` are the named readings the scope answers by (the scope's own, or the run's where it
+/// answers as the run does): where they take every reading passed, the point is read in either
+/// mode; where they contradict one ([`NamedStand::Contradicted`]), it is never read.
 fn answer_in(
     record: &mut Record,
     mode: ReadingMode,
@@ -2207,7 +2656,17 @@ fn answer_in(
     point: OpenPoint,
     decided: bool,
     readings: &[ParameterReading],
+    named: &NamedReadings,
 ) -> Answer {
+    match named_stand(named, mode, readings) {
+        NamedStand::Contradicted if answers_open => return stop(record, point),
+        NamedStand::Contradicted => return Answer::Withhold,
+        NamedStand::Taken { all: true } if decided => {
+            record.used.extend(readings.iter().copied());
+            return Answer::Read;
+        }
+        NamedStand::Taken { .. } | NamedStand::Unnamed => {}
+    }
     match mode {
         ReadingMode::Default if decided => {
             record.used.extend(readings.iter().copied());
@@ -2360,6 +2819,9 @@ fn answers_by_load_reading_apart(reading: ParameterReading) -> Option<bool> {
         "{reading:?} withholds only: no work rests on it"
     );
     let point = OpenPoint::at(reading.parameter);
+    if contradicted_by_run(reading) {
+        return Some(answer(point, &[reading]) == Answer::Read);
+    }
     let scope = SCOPE.with_borrow(|scope| {
         scope
             .as_ref()
@@ -2371,7 +2833,8 @@ fn answers_by_load_reading_apart(reading: ParameterReading) -> Option<bool> {
             ANSWERED.set(ANSWERED.get().wrapping_add(1));
             let answer = SCOPE.with_borrow_mut(|scope| {
                 let record = scope.as_mut().expect("the scope just read");
-                answer_in(record, run, true, point, true, &[reading])
+                let named = record.run_named.clone();
+                answer_in(record, run, true, point, true, &[reading], &named)
             });
             Some(answer == Answer::Read)
         }
@@ -3051,5 +3514,188 @@ mod tests {
                 "{decided:?}"
             );
         }
+    }
+
+    /// Every reading of every parameter is named by the id [`Parameter::reading_id`] writes, and
+    /// the id resolves to that parameter and reading: an entry and point pick one row.
+    #[test]
+    fn every_reading_id_resolves_to_its_parameter_and_reading() {
+        let mut places = BTreeSet::new();
+        for parameter in PARAMETERS {
+            assert!(
+                places.insert((parameter.entry, parameter.point)),
+                "two rows at {} {:?}",
+                parameter.entry,
+                parameter.point
+            );
+            for reading in parameter.readings {
+                let id = parameter.reading_id(reading);
+                let (resolved, resolved_reading) = resolve_reading_id(&id).expect(&id);
+                assert_eq!(
+                    (resolved.name, resolved_reading),
+                    (parameter.name, *reading),
+                    "{id}"
+                );
+            }
+        }
+    }
+
+    /// A list of ids that is no set of named readings krust can run under is refused, each
+    /// class with its own error; the readings krust's code takes are accepted.
+    #[test]
+    fn named_readings_refuse_unknown_ambiguous_doubled_and_pathless_ids() {
+        let refused = |ids: &[&str]| NamedReadings::from_ids(ids).unwrap_err();
+        assert!(matches!(refused(&["t03#applied-blocks"]), NamedReadingError::Malformed { .. }));
+        assert!(matches!(refused(&["kk:t03-applied-rule-blocks"]), NamedReadingError::Malformed { .. }));
+        assert!(matches!(
+            refused(&["kk:t0-no-such-entry#x"]),
+            NamedReadingError::UnknownPoint { .. }
+        ));
+        assert!(matches!(
+            refused(&["kk:t03-applied-rule-blocks/somewhere#applied-blocks"]),
+            NamedReadingError::UnexpectedPoint { .. }
+        ));
+        assert!(matches!(
+            refused(&["kk:t03-applied-rule-blocks#no-such-reading"]),
+            NamedReadingError::UnknownReading { .. }
+        ));
+        assert!(matches!(
+            refused(&[
+                "kk:t538-bytes-mint-signedness#signed",
+                "kk:t538-bytes-mint-signedness#unsigned",
+            ]),
+            NamedReadingError::TwoReadings { .. }
+        ));
+        // An entry of several points, named without one.
+        let several = PARAMETERS
+            .iter()
+            .find(|parameter| {
+                parameter.point.is_some()
+                    && PARAMETERS
+                        .iter()
+                        .filter(|other| other.entry == parameter.entry)
+                        .count()
+                        > 1
+            })
+            .expect("an entry of several points");
+        let bare = format!("{}#{}", several.entry, several.readings[0]);
+        assert!(matches!(
+            refused(&[bare.as_str()]),
+            NamedReadingError::AmbiguousPoint { .. }
+        ));
+        let unknown_point = format!("{}/no-such-point#{}", several.entry, several.readings[0]);
+        assert!(matches!(
+            refused(&[unknown_point.as_str()]),
+            NamedReadingError::UnknownPoint { .. }
+        ));
+        // A reading krust's code has no path for: t03's other reading (the step takes
+        // `applied-blocks` only), and hook-constant-recognition's default, which the code
+        // does not take.
+        let pathless = refused(&["kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"]);
+        assert_eq!(
+            pathless,
+            NamedReadingError::NoCodePath {
+                id: "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block".to_owned(),
+                parameter: "rule-blocks-with-undefined-result",
+            }
+        );
+        assert!(pathless.could_not_apply());
+        let silent = Parameter::named(OpenPoint::HOOK_CONSTANT_RECOGNITION.parameter).unwrap();
+        let Choice::Default(default) = silent.choice else {
+            panic!("hook-constant-recognition is decided by a default");
+        };
+        assert!(refused(&[silent.reading_id(default).as_str()]).could_not_apply());
+        // Accepted: a default krust takes, both readings of an alternative parameter, and a
+        // load's withholding reading.
+        let accepted = NamedReadings::from_ids(&[
+            "kk:t538-bytes-mint-signedness#signed",
+            "kk:t03-applied-rule-blocks#applied-blocks",
+            "kk:t464-total-attribute-alone#states-nothing",
+        ])
+        .unwrap();
+        assert_eq!(
+            accepted.readings(),
+            {
+                let mut expected = vec![
+                    parameter_reading!(OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, SIGNED),
+                    parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS),
+                    TOTAL_ALONE_STATES_NOTHING,
+                ];
+                expected.sort();
+                expected
+            }
+            .as_slice()
+        );
+        assert!(NamedReadings::from_ids::<&str>(&[]).unwrap().is_empty());
+    }
+
+    /// A run under named readings takes their reading at a point they name in either mode, even
+    /// where it is not the registry's default, and every path records them before its first
+    /// step; a site that passes another reading of a named parameter is never read there.
+    #[test]
+    fn a_run_under_named_readings_takes_them_and_refuses_another_reading() {
+        let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
+        let signed = parameter_reading!(OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, SIGNED);
+        let unsigned = parameter_reading!(OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, UNSIGNED);
+        let named = NamedReadings::from_ids(&["kk:t538-bytes-mint-signedness#signed"]).unwrap();
+        {
+            let _run = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(chosen_reading(point, false), Some(UNSIGNED));
+        }
+        for mode in [ReadingMode::Strict, ReadingMode::Default] {
+            let run = ReadingScope::enter_named(mode, named.clone());
+            assert_eq!(take_load_readings(&[]), [signed], "{mode:?}");
+            assert_eq!(chosen_reading(point, false), Some(SIGNED), "{mode:?}");
+            assert_eq!(answer(point, &[signed]), Answer::Read, "{mode:?}");
+            assert_eq!(run.opened(), None, "{mode:?}");
+            assert_eq!(answer(point, &[unsigned]), Answer::Open, "{mode:?}");
+            assert_eq!(run.opened(), Some(point), "{mode:?}");
+            assert_eq!(run.readings(), [signed], "{mode:?}");
+            {
+                // Work that must hold in every reading takes none, the named ones included.
+                let _withholding = ReadingScope::withholding();
+                assert_eq!(answer(point, &[signed]), Answer::Withhold, "{mode:?}");
+            }
+            {
+                // A run's scope opened inside the run takes its named readings.
+                let inner = ReadingScope::enter(mode);
+                assert_eq!(answer(point, &[signed]), Answer::Read, "{mode:?}");
+                assert_eq!(inner.readings(), [signed], "{mode:?}");
+            }
+            let (answered, readings) = read_apart(mode, || answer(point, &[signed]));
+            assert_eq!((answered, readings), (Answer::Read, vec![signed]), "{mode:?}");
+        }
+        // A strict run under named readings stops at a point they do not name.
+        let run = ReadingScope::enter_named(ReadingMode::Strict, named);
+        let other = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
+        let applied = parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
+        assert_eq!(answer(other, &[applied]), Answer::Open);
+        assert_eq!(run.readings(), Vec::new());
+    }
+
+    /// A load that read a parameter by another reading than the named one contradicts it: the
+    /// named reading is refused at the run ([`NamedReadings::load_conflict`]), and a run that
+    /// goes on regardless takes neither and stops at the point.
+    #[test]
+    fn a_load_reading_contradicts_another_named_reading_of_its_parameter() {
+        let named = NamedReadings::from_ids(&["kk:t464-total-attribute-alone#at-least-one"]).unwrap();
+        let at_least_one = named.readings()[0];
+        assert_eq!(
+            named.load_conflict(&[TOTAL_ALONE_STATES_NOTHING]),
+            Some((at_least_one, TOTAL_ALONE_STATES_NOTHING))
+        );
+        assert_eq!(named.load_conflict(&[]), None);
+        let run = ReadingScope::enter_named(ReadingMode::Default, named);
+        assert_eq!(take_load_readings(&[TOTAL_ALONE_STATES_NOTHING]), [at_least_one]);
+        assert_eq!(run.opened(), Some(OpenPoint::at(at_least_one.parameter)));
+        let agreeing =
+            NamedReadings::from_ids(&["kk:t464-total-attribute-alone#states-nothing"]).unwrap();
+        assert_eq!(agreeing.load_conflict(&[TOTAL_ALONE_STATES_NOTHING]), None);
+        let run = ReadingScope::enter_named(ReadingMode::Strict, agreeing);
+        assert_eq!(
+            take_load_readings(&[TOTAL_ALONE_STATES_NOTHING]),
+            [TOTAL_ALONE_STATES_NOTHING]
+        );
+        assert_eq!(run.opened(), None);
     }
 }

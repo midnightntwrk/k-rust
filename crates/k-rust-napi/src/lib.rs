@@ -821,6 +821,16 @@ pub fn control_expected_end_native(
         .map_err(napi_error)
 }
 
+/// The ends of the native control in `control_dir` in the shape of an entry's
+/// (`entry_expected_ends_native`), read from its `end.toml`: the strict `[[end]]` block's end,
+/// `assignment` `null`, then, where the control states a `[default_end]` (`README.md`, "A
+/// control's default-mode end"), its end in default mode, `assignment` its `defaults`. The JSON
+/// list of records is `entry_expected_ends_native`'s.
+#[napi]
+pub fn control_expected_ends_native(control_dir: String) -> Result<String> {
+    expected_ends::read_control_dir_ends(Path::new(&control_dir)).map_err(napi_error)
+}
+
 /// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,
 /// holds, where it is written with one UTF-8 string argument (`kore::query::attribute_string`):
 /// a `Source` attribute's path, a `label`'s name.
@@ -1524,10 +1534,50 @@ pub fn replace_kore_attributes_native(
 /// `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, which denotes what `φ` denotes in every model,
 /// and every other byte unchanged; as JSON `{ text, applied }`, one `applied` entry per rewrite
 /// reached (`form_rewrites::wrap_rewrite_sides`). A side already of that form is left as is. A
-/// text that does not parse, and an axiom with a `\rewrites` off its spine, are errors.
+/// left side `\and{S}(L, Q)` holding a requires clause `Q` (`\equals{T,S}(c, \dv{T}("true"))`) is
+/// written `\and{S}(Q, L)` instead (`requires-moved-first`; already so: `requires-first`), of the
+/// same denotation since `\and` is commutative. A text that does not parse, and an axiom with a
+/// `\rewrites` off its spine, are errors.
 #[napi]
 pub fn wrap_rewrite_sides_native(definition_text: String) -> Result<String> {
     form_rewrites::wrap_rewrite_sides(&definition_text).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` with each `\top{S}()` argument of an application on a
+/// rule's left side written as a fresh element variable, and each two-operand `\and` with a `\top`
+/// operand at such an argument written as its other operand, every other byte unchanged; as JSON
+/// `{ text, applied }`, each `applied` entry naming its identity
+/// (`form_rewrites::name_left_side_tops`).
+#[napi]
+pub fn name_left_side_tops_native(definition_text: String) -> Result<String> {
+    form_rewrites::name_left_side_tops(&definition_text).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` with each bare `\in` that ends a function equation's
+/// argument conjunction written `\and{R}(\in…, \top{R}())`, every other byte unchanged; as JSON
+/// `{ text, applied }` (`form_rewrites::terminate_equation_arguments`).
+#[napi]
+pub fn terminate_equation_arguments_native(definition_text: String) -> Result<String> {
+    form_rewrites::terminate_equation_arguments(&definition_text).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` with each `\in{S, R}(X, P)` of a function equation's
+/// argument conjunction whose element variable `X` is named on the equation's right or in its
+/// requires written `\in{S, R}(X, \and{S}(P, X))`, every other byte unchanged; as JSON
+/// `{ text, applied }` (`form_rewrites::bind_membership_variables`).
+#[napi]
+pub fn bind_membership_variables_native(definition_text: String) -> Result<String> {
+    form_rewrites::bind_membership_variables(&definition_text).map_err(napi_error)
+}
+
+/// The KORE definition `definition_text` without each alias declaration that holds a `\mu`,
+/// `\nu` or `\next` and that no pattern of the text or of `also` (pattern texts read with it,
+/// such as a start) applies, every other byte unchanged; as JSON `{ text, applied }`
+/// (`form_rewrites::drop_unapplied_aliases`).
+#[napi]
+pub fn drop_unapplied_aliases_native(definition_text: String, also: Vec<String>) -> Result<String> {
+    let also: Vec<&str> = also.iter().map(String::as_str).collect();
+    form_rewrites::drop_unapplied_aliases(&definition_text, &also).map_err(napi_error)
 }
 
 /// The KORE definition `definition_text` with `hasDomainValues{}()` added to each sort
