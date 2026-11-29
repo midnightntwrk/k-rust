@@ -720,8 +720,11 @@ fn in_keys(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option<T
     };
     Ok(match binding(sorts, key, definition, entries, rest) {
         // `true` reads the key operand as the bound key, the same term, which it is only where
-        // the term denotes at most one element (`Term::constructor_one_value_read`).
-        Binding::Bound(_) => key.constructor_one_value_read().then(|| bool_term(true)),
+        // the term denotes at most one element (`Term::at_most_one_element_read`): at a hookless
+        // literal sentence (b) of kk:t440-hookless-token-dv, the point `KEQUAL`'s `true` reads
+        // on the same literal, and at a constructor no written sentence states one value of
+        // kk:t400-ctor-functional's `one-value`.
+        Binding::Bound(_) => key.at_most_one_element_read().then(|| bool_term(true)),
         Binding::Unbound => Some(bool_term(false)),
         Binding::Undecided => None,
     })

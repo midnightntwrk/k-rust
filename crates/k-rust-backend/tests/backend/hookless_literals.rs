@@ -216,14 +216,26 @@ fn a_key_absent_among_hookless_keys_reads_the_point() {
     );
 }
 
-/// A key bound syntactically is found with no reading: `in_keys` of a bound key reads neither
-/// sentence. Contrast to the absent key above, which differs only in the key's text.
+/// A key bound syntactically is found only where the literal is one element: `in_keys` of the
+/// key `k1` in `k1 |-> 0` is `true` only where the operand `k1` and the bound `k1` are one
+/// element, sentence (b), which `KEQUAL`'s `true` on `k1` and itself reads too (where `k1`
+/// denotes several elements the operand may be one the map does not bind). A strict run stops,
+/// a default-mode run records `distinct-elements`. The contrast is the same binding at an `Int`
+/// key, which the hook decides with no reading. Moved: the bound hookless key was found with no
+/// reading.
 #[test]
-fn a_key_bound_syntactically_is_found_with_no_reading() {
+fn a_key_bound_syntactically_reads_the_point_at_a_hookless_literal() {
     let definition = definition("");
+    let map = binding(&key("k1"), &int(0));
+    assert_reads(
+        &definition,
+        &format!("inK{{}}({}, {map})", key("k1")),
+        &format!("done{{}}(inKeys{{}}({}, {map}))", key("k1")),
+        r#"done{}(\dv{SortBool{}}("true"))"#,
+    );
     assert_decided(
         &definition,
-        &format!("inK{{}}({}, {})", key("k1"), binding(&key("k1"), &int(0))),
+        &format!("inK{{}}({}, {})", int(1), binding(&int(1), &int(0))),
         r#"done{}(\dv{SortBool{}}("true"))"#,
     );
 }
