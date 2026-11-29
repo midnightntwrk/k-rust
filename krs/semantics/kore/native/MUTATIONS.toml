@@ -3319,3 +3319,21 @@ misunderstanding = "Two buffer terms are one element only where they are spelled
   file = "kore.k"
   find = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''
   replace = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => #if P ==K T #then matched(.Map) #else apart #fi requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''
+
+# --- FLOATHOST: floorFloat at a token Infinity (kore.k, fRnd), t143's point floor-infinity
+
+[[mutation]]
+id = "t143-floor-infinity-nan-and-negative-zero-taken"
+misunderstanding = "kk:t143-float-special-operands's point floor-infinity is taken at its reading nan-and-negative-zero: an infinite operand of floorFloat gives NaN, which kore.k's writer does not carry (KK-WAVE0-S2-FLOAT-NAN, as at a host NaN), against the registry's decided default signed-limits (parameter float-floor-infinity, measured: the operand itself). The edit is at the rule t143-floor-infinity-signed-limits (kore.k, FLOATHOST, fRnd). native/controls/c1560-float-floor-infinity kills it: c(Infinityp53x11, -Infinityp24x8) under the default; taken, unsupported(KK-WAVE0-S2-FLOAT-NAN)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)'''
+  replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, _, _)) => hTicket(ticketFloatNaN())'''
+
+[[mutation]]
+id = "t143-floor-infinity-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point floor-infinity is taken at its reading rest: floorFloat at a token Infinity is one datum no sentence names (the reading's value some: floorFloat is total, domains.md:1610, and a function), the unnamed application, against the registry's decided default signed-limits (parameter float-floor-infinity, measured: the operand itself). The edit is at the rule t143-floor-infinity-signed-limits (kore.k, FLOATHOST, fRnd). native/controls/c1560-float-floor-infinity kills it: c(Infinityp53x11, -Infinityp24x8) under the default; taken, the unnamed applications floor(Infinity) and floor(-Infinityf) stand in the c-term"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)'''
+  replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, _, _)) => hUnnamed'''

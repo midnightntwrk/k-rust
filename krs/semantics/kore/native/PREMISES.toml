@@ -431,3 +431,6 @@ t792-any-member-taken = ["defaults"]
 buffer-concat-prepends = ["hooks"]
 buffer-to-string-empty-none = ["hooks"]
 buffer-equal-as-written = ["hooks"]
+# FLOATHOST (kore.k, fRnd): t143's point floor-infinity, decided signed-limits; its two other readings.
+t143-floor-infinity-nan-and-negative-zero-taken = ["defaults"]
+t143-floor-infinity-rest-taken = ["defaults"]

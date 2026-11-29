@@ -11364,6 +11364,147 @@ module KORE-NATIVE
   rule [t470-string2float-off-syntax-none]: fS2fStr(true) => hNoValue
   rule fS2fStr(false) => hTicket(ticketFloatPointUnread())
 
+  // FLOATHOST (2026-11-29): floorFloat, ceilFloat, truncFloat, maxFloat, minFloat and rootFloat, which
+  // krust, kore.k's host, evaluates, are called inside the domain their entries rule, each guard
+  // decided before the host is asked; ^Float, %Float and #Rat2Float, which it does not evaluate
+  // (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), answer a kore.k ticket at their
+  // hook, KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-<HOOK> (native/TICKETS.toml), as MINT's host gaps do: a
+  // limit of the host, never a reason to compute the hook in K, closing when krust evaluates it.
+  rule hookSig("FLOAT.floor") => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.ceil")  => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.trunc") => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.max")   => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.min")   => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.root")  => hsig(ListItem("FLOAT.Float") ListItem("INT.Int"), "FLOAT.Float")
+  rule hookSig("FLOAT.pow")   => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.rem")   => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.rat2float") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
+  rule hookValue("FLOAT.floor", ListItem(hFl(D))) => fRnd(fFloor, D)
+  rule hookValue("FLOAT.ceil", ListItem(hFl(D)))  => fRnd(fCeil, D)
+  rule hookValue("FLOAT.trunc", ListItem(hFl(D))) => fRnd(fTrunc, D)
+  rule hookValue("FLOAT.max", ListItem(hFl(A)) ListItem(hFl(B))) => fMaxMin(true, A, B)
+  rule hookValue("FLOAT.min", ListItem(hFl(A)) ListItem(hFl(B))) => fMaxMin(false, A, B)
+  rule hookValue("FLOAT.root", ListItem(hFl(D)) ListItem(hInt(N))) => fRoot(D, N)
+  rule hookValue("FLOAT.pow", ListItem(hFl(A)) ListItem(hFl(B))) => fGap(fgPow, A, B)
+  rule hookValue("FLOAT.rem", ListItem(hFl(A)) ListItem(hFl(B))) => fGap(fgRem, A, B)
+  rule hookValue("FLOAT.rat2float", ListItem(hInt(_)) ListItem(hInt(D)) ListItem(hInt(P)) ListItem(hInt(E))) => fR2f(fField(P, E), D)
+  syntax Bool ::= fOneFmt(Float, Float) [function, total, symbol(fOneFmt)]   // two data of one format
+  rule fOneFmt(X, Y) => precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y)
+  // floorFloat, ceilFloat and truncFloat, total (1610-1612), by kk:t247-float-round-integral
+  // (settled): at a number the integer the sentence names (below it, above it, towards zero; the
+  // operand itself at an integral value), a datum of the operand's format, the host's value. Where
+  // that value is 0 (floorFloat(0.5), ceilFloat(-0.5), truncFloat(-0.0)), t247 (4): both zeros have
+  // the value 0 and the sentence names neither, so the result is a zero of the operand's format whose
+  // sign is unnamed (hZeroAny, FLOATZERO), never the host's zero (rule t247-integral-zero-unnamed);
+  // otherwise the host's datum (t247-integral-host). The zero is tested on the host's result, not the
+  // operand: every operand in (-1, 1) gives 0 at one of the three.
+  //   floorFloat at a token Infinity: kk:t143-float-special-operands's point floor-infinity, decided
+  // signed-limits (registry parameter float-floor-infinity, measured): the operand itself, the token
+  // as written, of its sign and format (hInf), with no host call (rule t143-floor-infinity-signed-limits).
+  // Alternatives: nan-and-negative-zero, a NaN, which the writer does not carry (its ticket, as at a
+  // host NaN; t143-floor-infinity-nan-and-negative-zero-taken), and rest, one value no sentence names,
+  // the unnamed application (t143-floor-infinity-rest-taken). The point speaks of floorFloat alone:
+  // ceilFloat and truncFloat at a token keep the token's ticket. A NaN literal and a literal kore.k does
+  // not compute keep theirs.
+  syntax FRnd ::= "fFloor" [symbol(fFloor)] | "fCeil" [symbol(fCeil)] | "fTrunc" [symbol(fTrunc)]
+  syntax HVal ::= fRnd(FRnd, FDat)                [function, total, symbol(fRnd)]
+                | fRndAt(Float, Float)            [function, total, symbol(fRndAt)]   // the host's value, the operand
+                | fRndBy(Bool, Float, Int, Int)   [function, total, symbol(fRndBy)]   // the value is 0, the value, the operand's format
+  syntax Float ::= fRndHost(FRnd, Float) [function, total, symbol(fRndHost)]
+  rule fRndHost(fFloor, F) => floorFloat(F)
+  rule fRndHost(fCeil, F)  => ceilFloat(F)
+  rule fRndHost(fTrunc, F) => truncFloat(F)
+  rule fRnd(Op, fVal(F)) => fRndAt(fRndHost(Op, F), F)
+  rule fRndAt(R, F) => fRndBy(R ==Float 0.0, R, precisionFloat(F), exponentBitsFloat(F))
+  rule [t247-integral-zero-unnamed]: fRndBy(true, _, N, M) => hZeroAny(N, M)
+  rule [t247-integral-host]: fRndBy(false, R, _, _) => hFloat(R)
+  rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)
+  rule fRnd(fCeil, fInf(_, _, _))  => hTicket(ticketFloatInfinity())
+  rule fRnd(fTrunc, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fRnd(_, fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fRnd(_, fSome(T))   => hTicket(T)
+  rule fRnd(_, fMaybe(T))  => hTicket(T)
+  // maxFloat and minFloat, not total (1622-1623), by kk:t523-float-max-min (settled): at two finite
+  // data of one format, neither a zero, the one of larger (smaller) value, or that datum where both are
+  // one, which is an operand and the host's value (rules t523-max-host, t523-min-host). Two zeros
+  // (0.0 and -0.0, one value, two data), a zero beside another number, two formats, a NaN and a token
+  // are not ruled (t523 (5)): ticketFloatPointUnread, or the operand's ticket.
+  syntax HVal ::= fMaxMin(Bool, FDat, FDat)         [function, total, symbol(fMaxMin)]     // max, the operands
+                | fMaxMinBy(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinBy)] // one format and no zero, max
+  rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)
+  rule fMaxMin(_, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  rule [t523-max-host]: fMaxMinBy(true, true, X, Y)  => hFloat(maxFloat(X, Y))
+  rule [t523-min-host]: fMaxMinBy(true, false, X, Y) => hFloat(minFloat(X, Y))
+  rule fMaxMinBy(false, _, _, _) => hTicket(ticketFloatPointUnread())
+  // rootFloat, not total (1607), by kk:t522-float-root (settled): at a finite F of positive value and
+  // N >= 1 the Nth root, where the one real r > 0 with r^N = F is the value of a datum of F's format,
+  // is that datum; where it is none the text states neither a value nor that there is none (t522 (4)),
+  // the reading's some-or-none, a residual (rule t522-root-inexact-rest). kore.k asks the host for its
+  // root R and tests in K, exactly, whether R is that datum: R a positive finite datum of F's format
+  // with R^N = F (rule t522-root-exact), r being unique. The test is in integers: R = I * 2^U and
+  // F = J * 2^V with I and J odd (fOddQ of each significand at its least bit, fUlpOf and fSigAt), and
+  // R^N = F exactly where I^N = J and N * U = V. I^N is built only where it can equal J: at I = 1 the
+  // test is J = 1, and at an odd I >= 3 with N above F's precision P, I^N > 2^P > J, so false with no
+  // power built (a text's N is any Int). A zero, a negative operand, N <= 0, a NaN and a token are not
+  // ruled (t522 (6)): ticketFloatPointUnread, or the operand's ticket.
+  syntax HVal ::= fRoot(FDat, Int)              [function, total, symbol(fRoot)]
+                | fRootBy(Bool, Float, Int)     [function, total, symbol(fRootBy)]    // F > 0 and N >= 1
+                | fRootChk(Float, Float, Int)   [function, total, symbol(fRootChk)]   // the host's R, F, N
+                | fRootCmp(Bool, Float, Float, Int) [function, total, symbol(fRootCmp)]   // R a positive finite datum of F's format
+                | fRootAt(Bool, Float)          [function, total, symbol(fRootAt)]    // R^N = F, R
+  syntax FQ ::= fOddQ(Int, Int) [function, total, symbol(fOddQ)]   // I * 2^U with I odd (at I > 0)
+  syntax Bool ::= fPowEq(FQ, FQ, Int, Int)                    [function, total, symbol(fPowEq)]    // R's, F's, N, P
+                | fPowSel(Bool, Bool, Int, Int, Int, Int, Int) [function, total, symbol(fPowSel)]   // I = 1, N <= P, I, U, J, V, N
+  rule fRoot(fVal(F), N) => fRootBy(F >Float 0.0 andBool N >=Int 1, F, N)
+  rule fRoot(D, _) => hTicket(fTk(D)) [owise]
+  rule fRootBy(false, _, _) => hTicket(ticketFloatPointUnread())
+  rule fRootBy(true, F, N) => fRootChk(rootFloat(F, N), F, N)
+  rule fRootChk(R, F, N) => fRootCmp(fOneFmt(R, F) andBool R >Float 0.0 andBool notBool fBeyond(R), R, F, N)
+  rule fRootCmp(true, R, F, N)
+    => fRootAt(fPowEq(fOddQ(fSigAt(R, fUlpOf(R)), fUlpOf(R)), fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), N, precisionFloat(F)), R)
+  rule fRootCmp(false, _, _, _) => hRest
+  rule [t522-root-exact]: fRootAt(true, R) => hFloat(R)
+  rule [t522-root-inexact-rest]: fRootAt(false, _) => hRest
+  rule fOddQ(I, U) => fOddQ(I /Int 2, U +Int 1) requires I >Int 0 andBool I %Int 2 ==Int 0
+  rule fOddQ(I, U) => fq(I, 1, U) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
+  rule fPowEq(fq(I, _, U), fq(J, _, V), N, P) => fPowSel(I ==Int 1, N <=Int P, I, U, J, V, N)
+  rule fPowSel(true, _, _, U, J, V, N) => J ==Int 1 andBool N *Int U ==Int V
+  rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V
+  rule fPowSel(false, false, _, _, _, _, _) => false
+  // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226), which krust does not
+  // evaluate. Inside the domain their entries rule the value is the host's: ^Float at two data of one
+  // format of positive values (kk:t535-float-pow-exact), %Float at two finite data of one format, the
+  // divisor nonzero (kk:t536-float-rem-non-tie; a tie, kk:t146-float-rem-tie, is not told apart here,
+  // its answer a ticket either way), #Rat2Float at a positive denominator and a format the host computes
+  // (kk:t537-rat2float-nearest): the hook's host ticket there. Elsewhere ticketFloatPointUnread (two
+  // formats, a value outside the domain, a nonpositive field, which t442 rules at maxValueFloat and
+  // Int2Float only), a format the host does not compute its ticket, a literal kore.k does not compute
+  // its own.
+  syntax FGap ::= "fgPow" [symbol(fgPow)] | "fgRem" [symbol(fgRem)]
+  syntax HVal ::= fGap(FGap, FDat, FDat)     [function, total, symbol(fGap)]
+                | fGapBy(Bool, FGap)         [function, total, symbol(fGapBy)]   // inside the ruled domain
+                | fR2f(FField, Int)          [function, total, symbol(fR2f)]     // the format, the denominator
+  syntax Bool ::= fGapDom(FGap, Float, Float) [function, total, symbol(fGapDom)]
+  syntax String ::= fGapTk(FGap) [function, total, symbol(fGapTk)]
+  rule fGap(G, fVal(X), fVal(Y)) => fGapBy(fOneFmt(X, Y) andBool fGapDom(G, X, Y), G)
+  rule fGap(_, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  rule fGapDom(fgPow, X, Y) => X >Float 0.0 andBool Y >Float 0.0
+  rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0
+  rule fGapBy(true, G) => hTicket(fGapTk(G))
+  rule fGapBy(false, _) => hTicket(ticketFloatPointUnread())
+  rule fGapTk(fgPow) => ticketFloatUnevaluatedPow()
+  rule fGapTk(fgRem) => ticketFloatUnevaluatedRem()
+  rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0
+  rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0
+  rule fR2f(fldTk(T), _) => hTicket(T)
+  rule fR2f(fldNone, _) => hTicket(ticketFloatPointUnread())
+  syntax String ::= ticketFloatUnevaluatedPow()       [function, total, symbol(ticketFloatUnevaluatedPow)]        // ^Float
+                  | ticketFloatUnevaluatedRem()       [function, total, symbol(ticketFloatUnevaluatedRem)]        // %Float
+                  | ticketFloatUnevaluatedRat2float() [function, total, symbol(ticketFloatUnevaluatedRat2float)]  // #Rat2Float
+  rule ticketFloatUnevaluatedPow()       => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW"
+  rule ticketFloatUnevaluatedRem()       => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
+  rule ticketFloatUnevaluatedRat2float() => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+
   // ================================================================ 16. injections (PARAM)
   //
   // An injection is a symbol declared with two different sort parameters, one argument of the

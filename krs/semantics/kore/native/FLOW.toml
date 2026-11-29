@@ -421,21 +421,17 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # answer.ts --expect), and their waivers are gone.
 # BUFFER (2026-11-29) read the three BUFFER hooks over the text's own buffer terms (kore.k section
 # 12 (e)): c1061 equals its end (krust krun of kore.k at kdbuffer, answer.ts), and its waiver is gone.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1001-float-integral-max-min-root/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t247-float-round-integral"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t247, t523 and t522 (settled) state floor, ceil, trunc, max, min and root at the listed instances, each a datum of the operand's format: the end is c(2.0, -2.0, 5.0, 2.0f, 2.0, -3.0, 1.5f, 1.5, 0.5f); kore.k reads none of these FLOAT hooks and answers the hook ticket"
-
+# FLOATHOST (2026-11-29) read floor, ceil, trunc, max, min and root inside their ruled domains, the
+# host called past kore.k's guards: c1001 equals its end (krust krun of kore.k at kdfloathost,
+# answer.ts --expect), and its waiver is gone. pow, rem and rat2float, which krust does not evaluate,
+# answer their host tickets: c1002's waiver now names the first one its run reaches.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1002-float-pow-rem-rat2float/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW\\\"\",\"String\"))" } }] }
 cites = "kk:t535-float-pow-exact"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); kore.k reads none of FLOAT.pow, FLOAT.rem or FLOAT.rat2float and answers the hook ticket"
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW"
+reason = "t535, t536 and t537 (settled) give ^Float its base on the left, %Float the nearest-integer remainder and Rat2Float the nearest datum: the end is c(8.0, 9.0, -1.0, 1.0, 0.33333334f's datum, 0.5); krust, kore.k's host, evaluates none of FLOAT.pow, FLOAT.rem and FLOAT.rat2float, so each application inside its ruled domain answers its host ticket (KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW, -REM, -RAT2FLOAT), and the run answers the first, pow's. The waiver goes when krust evaluates all three"
 
 [[waiver]]
 check = "expectation"
