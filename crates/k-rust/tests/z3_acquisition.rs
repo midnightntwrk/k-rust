@@ -64,12 +64,9 @@ fn z3_acquisition_is_feature_selectable() {
     );
 
     let backend_features = backend["features"].as_table().unwrap();
-    // serde_json writes the SMT trace (`K_RUST_SMT_TRACE`, 8805183ee); it acquires nothing.
-    assert_feature(
-        backend_features,
-        "z3",
-        &["dep:z3", "dep:z3-sys", "dep:serde_json"],
-    );
+    // serde_json, which also writes the SMT trace (`K_RUST_SMT_TRACE`), is an unconditional
+    // dependency since the JSON hooks read and write JSON text in every build.
+    assert_feature(backend_features, "z3", &["dep:z3", "dep:z3-sys"]);
     assert_feature(backend_features, "z3-gh-release", &["z3", "z3/gh-release"]);
 
     for (name, features) in [

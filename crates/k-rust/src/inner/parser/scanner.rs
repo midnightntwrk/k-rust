@@ -680,6 +680,7 @@ impl Scanner {
     /// Where they share the one precedence the literal's productions give it, both take the
     /// token, and a parse that reads it stops with that halt if it succeeds
     /// ([`TokenLexing::TiedAtOnePrecedence`], [`Lexeme::tied_at_one`]).
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn halt_at(
         &self,
         layout: &Layout,

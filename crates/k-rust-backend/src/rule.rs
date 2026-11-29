@@ -4687,6 +4687,7 @@ impl RequiresReads {
     /// else, where the statement is left out, which only weakens what is known and holds in
     /// every reading. The fact rests on every row the `requires` reads, whatever their
     /// positions, since the slot's reading and the written equality part on the antecedent.
+    #[cfg(any(feature = "z3", test))]
     pub(crate) fn stated_symbolically(self) -> bool {
         self.readings().into_iter().all(|(point, reading)| {
             crate::open_point::decides_symbolically(point, &[Some(reading.reading)])

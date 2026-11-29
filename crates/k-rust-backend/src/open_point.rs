@@ -4355,13 +4355,11 @@ mod tests {
     /// rangemap-choice-which-key's `least-first`.
     #[test]
     fn krust_picks_at_rest_rows_are_recorded_and_not_admitted() {
-        for (parameter, pick) in [("rangemap-choice-which-key", "least-first")] {
-            let row = Parameter::named(parameter).expect("a registry row");
-            assert!(row.krust_pick(pick), "{parameter} {pick}");
-            assert!(row.records(pick), "{parameter} {pick}");
-            assert!(!row.choice.admits(pick), "{parameter} {pick}");
-            assert!(!row.krust_pick(REST), "{parameter}");
-        }
+        let row = Parameter::named("rangemap-choice-which-key").expect("a registry row");
+        assert!(row.krust_pick("least-first"));
+        assert!(row.records("least-first"));
+        assert!(!row.choice.admits("least-first"));
+        assert!(!row.krust_pick(REST));
         for (parameter, default) in [
             ("rfind-below-zero", "bound-at-or-before"),
             ("search-at-length", "occurs-at-length"),

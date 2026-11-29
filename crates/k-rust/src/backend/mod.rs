@@ -6042,6 +6042,9 @@ mod tests {
             ChosenClass::OutsideDomain,
             ChosenClass::RangeMapOrder,
             ChosenClass::FloatSpelling,
+            ChosenClass::JsonTerm,
+            ChosenClass::JsonEdgeTerm,
+            ChosenClass::JsonText,
         ]
         .map(|class| class.name().to_owned())
         .into_iter()
