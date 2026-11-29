@@ -128,7 +128,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use k_rust_backend::registry_rows::{
-    LITERAL_KEYWORD_AND_TOKEN_PRODUCTION, LITERAL_OWN_PREC_BELOW_REGEX,
+    LITERAL_EQUAL_PREC_REGEX, LITERAL_KEYWORD_AND_TOKEN_PRODUCTION, LITERAL_OWN_PREC_BELOW_REGEX,
     LITERAL_OWN_PREC_IN_RULE_VIEW, LITERAL_TWO_TOKEN_PRODUCTIONS,
 };
 use k_rust_kore::measure::{self, Algorithm, Counter};
@@ -1226,14 +1226,15 @@ pub enum HaltReason {
 /// `kk:t434-literal-equal-prec-regex`; in a rule, a context, a claim or a configuration the view
 /// that holds K's lexemes is `kk:t437-lexemes-in-rule-view`'s (settled), and
 /// `kk:t435-literal-rule-view` carries the point there; in the program parser of a module whose
-/// imports reach `ID-SYNTAX` the view is `kk:t438-id-syntax-program-view`'s. A regex at a higher
-/// precedence is the point of the registry row `literal-own-prec-below-regex` in a program view
-/// and `literal-own-prec-in-rule-view` in a rule's, each of default `literal-first` (KCore's
-/// rel51). The in-process scanner computes it against a regex of the grammar; it halts with this
-/// headline only where a layout regex spells a literal at `prec(0)` or below
-/// (`Scanner::halt_at_layout`), since it gives the layout that text, and the generated Bison
-/// scanner computes it nowhere. There the frontend refuses, and the headline names the row, its
-/// default and its ticket. The equal-precedence halt cites its entry as krust's strict stop.
+/// imports reach `ID-SYNTAX` the view is `kk:t438-id-syntax-program-view`'s. In a program view a
+/// regex at a higher precedence is the point of the registry row `literal-own-prec-below-regex`
+/// and one at the same precedence that of `literal-equal-prec-regex`; in a rule's view either is
+/// `literal-own-prec-in-rule-view`'s; each is of default `literal-first` (KCore's rel51). The
+/// in-process scanner computes it against a regex of the grammar and against the layout at
+/// `prec(0)` or above; it halts with this headline only where a layout regex spells a literal
+/// below `prec(0)` (`Scanner::halt_at_layout`), since it gives the layout that text, and the
+/// generated Bison scanner computes it nowhere. There the frontend refuses, and the headline
+/// names the row, its default and its ticket.
 pub(crate) fn beside_regex_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1256,41 +1257,35 @@ pub(crate) fn beside_regex_halt_message(
             ", with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view"
         }
     };
-    let (relation, entry, close) = if effective <= literal_precedence {
-        (
-            "the same precedence",
-            format!(
-                "kk:t434-literal-equal-prec-regex (unsettled, which rests on \
-                 kk:t433-literal-own-prec-before-regex{basis})"
-            ),
-            "krust takes no reading of it",
+    let relation = if effective <= literal_precedence {
+        "the same precedence"
+    } else {
+        "a higher precedence"
+    };
+    let entry = if view == LexingView::RuleOrConfiguration {
+        format!(
+            "{LITERAL_OWN_PREC_IN_RULE_VIEW} (kk:t435-literal-rule-view, default \
+             literal-first{basis}; ticket {})",
+            rel51_pending_ticket(LITERAL_OWN_PREC_IN_RULE_VIEW)
         )
-    } else if view == LexingView::RuleOrConfiguration {
-        (
-            "a higher precedence",
-            format!(
-                "{LITERAL_OWN_PREC_IN_RULE_VIEW} (kk:t435-literal-rule-view, default \
-                 literal-first{basis}; ticket {})",
-                rel51_pending_ticket(LITERAL_OWN_PREC_IN_RULE_VIEW)
-            ),
-            REFUSE_PENDING,
+    } else if effective <= literal_precedence {
+        format!(
+            "{LITERAL_EQUAL_PREC_REGEX} (kk:t434-literal-equal-prec-regex, default \
+             literal-first{basis}; ticket {})",
+            rel51_pending_ticket(LITERAL_EQUAL_PREC_REGEX)
         )
     } else {
-        (
-            "a higher precedence",
-            format!(
-                "{LITERAL_OWN_PREC_BELOW_REGEX} (kk:t433-literal-own-prec-before-regex, default \
-                 literal-first{basis}; ticket {})",
-                rel51_pending_ticket(LITERAL_OWN_PREC_BELOW_REGEX)
-            ),
-            REFUSE_PENDING,
+        format!(
+            "{LITERAL_OWN_PREC_BELOW_REGEX} (kk:t433-literal-own-prec-before-regex, default \
+             literal-first{basis}; ticket {})",
+            rel51_pending_ticket(LITERAL_OWN_PREC_BELOW_REGEX)
         )
     };
     let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));
     format!(
         "stopped at the token {token:?}{at}, whose lexing may depend on {entry}: a literal token \
          production writes it at prec({literal_precedence}), and the regex {regex} at \
-         {regex_at}, {relation}, matches it at its whole length; {close}"
+         {regex_at}, {relation}, matches it at its whole length; {REFUSE_PENDING}"
     )
 }
 
@@ -2753,6 +2748,7 @@ impl Grammar {
                     Some(ScanWinner::Token { lexeme, end }) if end > position => (
                         end,
                         self.scanner.halt_at(
+                            &self.layout,
                             input,
                             position,
                             end,

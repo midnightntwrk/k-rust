@@ -1652,12 +1652,12 @@ fn a_program_parse_takes_a_literal_level_with_or_below_a_regex_by_literal_first_
     }
 }
 
-/// A literal token production at `prec(0)` or below meets the layout, a token production of
+/// A literal token production below `prec(0)` meets the layout, a token production of
 /// `#Layout` at the default zero: a program whose layout regex spells the literal at the same
-/// length stops there (`kk:t433-literal-own-prec-before-regex` below zero), where the scanner
-/// would have given the text to the layout.
+/// length stops there (`kk:t433-literal-own-prec-before-regex`), where the scanner would have
+/// given the text to the layout.
 #[test]
-fn stops_a_program_parse_at_a_literal_token_at_or_below_zero_spelled_by_the_layout() {
+fn stops_a_program_parse_at_a_literal_token_below_zero_spelled_by_the_layout() {
     let source = "module MAIN\n  syntax #Layout ::= r\"[ ]+\"\n  syntax Kw ::= \"  \" [token, \
                   prec(-1)]\n  syntax Pgm ::= kw(Kw) | \"x\"\nendmodule\n";
     let parser = main_program_parser(source).unwrap_or_else(|error| panic!("{error}"));
@@ -1714,6 +1714,50 @@ fn stops_a_program_parse_at_a_literal_token_at_or_below_zero_spelled_by_the_layo
     // The program parse error names the halt, not a failure to parse.
     let shown = error.to_string();
     assert!(shown.starts_with("program as Pgm"), "{shown}");
+}
+
+/// A literal token production at `prec(0)` level with the layout, a token production of
+/// `#Layout` at the default zero whose regex spells the literal at the same length: the
+/// registry row `literal-equal-prec-regex` (`kk:t434-literal-equal-prec-regex`, whose view
+/// counts the layout's regexes) decides literal-first, so `  ` is the literal's token, not
+/// layout. `kw(  )` parses and `x  ` is an ordinary failure to parse, both recording the
+/// reading; `x` alone records none. At `prec(1)` every reading gives the literal: the same
+/// answers, recording nothing. Moved: at `prec(0)` the parse of `x  ` stopped at `  `, citing
+/// `kk:t434-literal-equal-prec-regex` as unsettled, and at `prec(1)` the layout took `  ` and
+/// `x  ` parsed (cause: a8's ruling that the layout stop at `prec(0)` is the decided row).
+#[test]
+fn a_literal_token_at_or_above_zero_spelled_by_the_layout_lexes_as_the_literal() {
+    let source = |prec: &str| {
+        format!(
+            "module MAIN\n  syntax #Layout ::= r\"[ ]+\"\n  syntax Kw ::= \"  \" [token, \
+             prec({prec})]\n  syntax Pgm ::= kw(Kw) | \"x\"\nendmodule\n"
+        )
+    };
+    let pgm = Sort::new("Pgm");
+    for (prec, readings) in [
+        (
+            "0",
+            vec![ParameterReading {
+                parameter: LITERAL_EQUAL_PREC_REGEX,
+                reading: LITERAL_FIRST,
+            }],
+        ),
+        ("1", vec![]),
+    ] {
+        let source = source(prec);
+        let parser = main_program_parser(&source).unwrap_or_else(|error| panic!("{error}"));
+        let parsed = parser
+            .parse(&pgm, "kw(  )")
+            .unwrap_or_else(|error| panic!("{source}: {error}"));
+        assert_eq!(parsed.readings(), readings, "{source}");
+        assert_eq!(parser.parse(&pgm, "x").unwrap().readings(), [], "{source}");
+        let error = parser.parse(&pgm, "x  ").unwrap_err();
+        assert!(
+            matches!(*error.error, ParseError::NoParse { .. }),
+            "{source}: {error:?}"
+        );
+        assert_eq!(error.readings, readings, "{source}");
+    }
 }
 
 /// Where both readings of `kk:t433-literal-own-prec-before-regex` agree, or the point does not

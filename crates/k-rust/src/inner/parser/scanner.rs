@@ -107,6 +107,13 @@ impl Layout {
             .filter_map(|regex| match_k_regex(regex, input, position))
             .max()
     }
+
+    /// Whether a layout regex matches `input[position..end]` at its whole length.
+    fn matches_whole(&self, input: &str, position: usize, end: usize) -> bool {
+        self.patterns
+            .iter()
+            .any(|regex| match_k_regex(regex, input, position) == Some(end))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -286,6 +293,29 @@ pub const PER_PRODUCTION: &str = "per-production";
 pub const PER_PRODUCTION_TOKEN: &str = "per-production-token";
 
 impl Lexeme {
+    /// Whether this lexeme wins over a layout regex that matches its text at the same length
+    /// ([`Scanner::winner`]): it is a literal token production's literal at the one precedence
+    /// `p` its productions give it, written, with `p` zero or more.
+    ///
+    /// A layout regex is a token production of `#Layout` at the default zero, a regular
+    /// expression beside the literal as any other (`kk:t434-literal-equal-prec-regex` (1) counts
+    /// `DEFAULT-LAYOUT`'s among what is in view). Above zero every reading of
+    /// `kk:t433-literal-own-prec-before-regex` takes the literal: prec-order tries the higher
+    /// precedence first, and literal-first places no regex against a literal. At zero the
+    /// registry row `literal-equal-prec-regex` decides literal-first, and a program parse
+    /// records it ([`Scanner::halt_at`]). Below zero the row `literal-own-prec-below-regex`
+    /// decides literal-first as well, but the layout still takes the text, and lexing stops
+    /// there ([`Scanner::halt_at_layout`], ticket
+    /// `krust-rel51-pending-literal-own-prec-below-regex`), as it does at a literal two
+    /// productions give two precedences. A literal whose productions write no `prec` keeps
+    /// losing to the layout at equal length, as it did before.
+    fn wins_over_layout(&self) -> bool {
+        matches!(self.item, Item::Terminal(_))
+            && self.token_precedence_site.is_some()
+            && self.precedence_conflict.is_none()
+            && self.precedence >= 0
+    }
+
     /// Whether lexing may halt at a token this literal spells ([`Scanner::halt_at`]): a token
     /// production writes its own precedence for it, two productions give it two, or two tokens
     /// share the one they give it ([`Self::tied_at_one`]).
@@ -646,6 +676,7 @@ impl Scanner {
     /// ([`TokenLexing::TiedAtOnePrecedence`], [`Lexeme::tied_at_one`]).
     pub(super) fn halt_at(
         &self,
+        layout: &Layout,
         input: &str,
         position: usize,
         end: usize,
@@ -694,7 +725,7 @@ impl Scanner {
                 .map(|_| literal.precedence)
         };
         if let Some(written) = written {
-            let competing = self
+            let mut competing = self
                 .unindexed
                 .iter()
                 .map(|index| &self.lexemes[*index])
@@ -706,6 +737,12 @@ impl Scanner {
                 })
                 .map(|lexeme| lexeme.precedence)
                 .collect::<BTreeSet<_>>();
+            // A layout regex, a token production of `#Layout` at the default zero, that matches
+            // the token's text at its whole length competes as any regex does
+            // ([`Lexeme::wins_over_layout`]).
+            if written <= 0 && layout.matches_whole(input, position, end) {
+                competing.insert(0);
+            }
             if competing.last() > Some(&written) {
                 readings.push(ParameterReading {
                     parameter: LITERAL_OWN_PREC_BELOW_REGEX,
@@ -758,18 +795,17 @@ impl Scanner {
     }
 
     /// Why lexing stops where the layout `layout` wins at `position`, ending at `end`: a literal
-    /// token production that writes its own precedence `p` of zero or less spells the same text,
-    /// and a layout regex, a token production of `#Layout` at the default zero, matches it at its
-    /// whole length (`kk:t433-literal-own-prec-before-regex` where `p` is below zero,
-    /// `kk:t434-literal-equal-prec-regex` where it is zero). The scanner gives layout every text a
-    /// token does not outmatch; for such a literal that is a reading of the open point, so it
-    /// takes none and stops. At `p` zero the registry row `literal-equal-prec-regex` decides
-    /// literal-first, which would give the literal; the scanner gives layout the text, so
-    /// lexing stops there rather than read it against the default (`weaker`). A literal two
-    /// productions give two precedences stops there too: at two tokens that share the highest
-    /// precedence as it does everywhere ([`HaltReason::TiedTokens`]), and otherwise because the
-    /// scanner gives the layout a text the decided defaults give the top token
-    /// ([`HaltReason::TwoPrecedences`]).
+    /// token production that writes its own precedence `p` below zero spells the same text, and
+    /// a layout regex, a token production of `#Layout` at the default zero, matches it at its
+    /// whole length (`kk:t433-literal-own-prec-before-regex`). The registry row
+    /// `literal-own-prec-below-regex` decides literal-first, which would give the literal; the
+    /// scanner gives the layout the text, so lexing stops there rather than read it against the
+    /// default (ticket `krust-rel51-pending-literal-own-prec-below-regex`). At `p` zero or more
+    /// the literal wins over the layout ([`Lexeme::wins_over_layout`]), so the layout never wins
+    /// there. A literal two productions give two precedences stops there too: at two tokens that
+    /// share the highest precedence as it does everywhere ([`HaltReason::TiedTokens`]), and
+    /// otherwise because the scanner gives the layout a text the decided defaults give the top
+    /// token ([`HaltReason::TwoPrecedences`]).
     pub(super) fn halt_at_layout(
         &self,
         layout: &Layout,
@@ -789,7 +825,7 @@ impl Scanner {
             });
         }
         let literal_site = literal.token_precedence_site.as_ref()?;
-        if literal.precedence > 0 {
+        if literal.wins_over_layout() {
             return None;
         }
         let regex = layout
@@ -916,6 +952,9 @@ impl Scanner {
             .copied()
     }
 
+    /// The token or layout that wins at `position`: the longer match, and at equal length the
+    /// layout, unless the token is a literal token production's literal at its own precedence of
+    /// zero or more ([`Lexeme::wins_over_layout`]).
     pub(super) fn winner(
         &self,
         layout: &Layout,
@@ -948,7 +987,11 @@ impl Scanner {
                     })
                     .map(|(index, _, end)| (index, end));
                 let winner = match (layout.longest_match(input, position), token) {
-                    (Some(layout_end), Some((lexeme, token_end))) if token_end > layout_end => {
+                    (Some(layout_end), Some((lexeme, token_end)))
+                        if token_end > layout_end
+                            || (token_end == layout_end
+                                && self.lexemes[lexeme].wins_over_layout()) =>
+                    {
                         Some(ScanWinner::Token {
                             lexeme,
                             end: token_end,
