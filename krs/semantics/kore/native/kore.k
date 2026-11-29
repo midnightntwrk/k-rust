@@ -2421,14 +2421,36 @@ module KORE-NATIVE
   // that of P(y) too, and M below P covers only what P covers, so P would cover x. That is t407's
   // reading overload-equal (its statement: P(x) and Q(y) share no element unless P is Q, each at
   // arguments no more specific overload covers). Under overload-equal-covered-only, the pick for a
-  // family that is not meet-closed, nothing is stated of Q(x) there, and the answer stays the
-  // ticket; so does a family whose meet closure kore.k cannot decide (ovlMeetClosed false).
+  // family that is not meet-closed, nothing is stated of Q(x) there (rule
+  // [t407-overload-equal-covered-only-uncovered], below). A family whose meet closure kore.k cannot
+  // decide (ovlMeetClosed and ovlMeetOpen both false) keeps the ticket: which pick the policy takes
+  // there is not known.
   // Alternatives, each an edit of rule [t407-overload-equal-uncovered]: overload-equal-covered-only
-  // taken at every family (the ticket, t407-overload-equal-covered-only-taken), as-written (no
-  // model, t407-as-written-taken); the test dropped, t407-meet-test-dropped.
+  // taken at every family (t407-overload-equal-covered-only-taken), as-written (no model,
+  // t407-as-written-taken); the test dropped, t407-meet-test-dropped.
   syntax Match ::= ovlUncoveredMatch(Bool) [function, total, symbol(ovlUncoveredMatch)]
   rule [t407-overload-equal-uncovered]: ovlUncoveredMatch(true) => apart
   rule ovlUncoveredMatch(false) => undecided(unsupported(ticketOvlUncovered()))
+  // overload-equal-covered-only at a family that is not meet-closed (ovlMeetOpen: every member
+  // read, every two members' meet decided, and some meet with no member), the policy
+  // meet-closed-family's pick there (registry row overload-uncovered-arguments; kk:t407-overload-
+  // uncovered#overload-equal-covered-only): the restriction holds at covered arguments and nothing
+  // more is stated of the family's terms. Q(x), at arguments P does not cover (ovlUncovered, as
+  // above), is P(y) only if some sentence other than the restriction makes it so, and the theory
+  // under that pick has none and none against it: models of the written sentences have Q(x) one of
+  // P's terms, and others have it none (c640-ovl-not-meet-closed's argument). So whether P's pattern
+  // holds of Q(x) is a fact the decided theory does not state, of kk:t423-unstated-fact-conditional-
+  // end's kind (its reason (6) (ii)): the end is conditioned on it, written by the text's own
+  // symbols. The verdict is the missing fact's ticket, as apartWhy's at an unstated pair (section
+  // 3), and section 5b splits on it and writes the conditioned end (c640: rule
+  // [t423-condnf-var-split]; the ticket stands where 5b does not split). The first argument is the
+  // meet-closed reading's verdict, undecided wherever the family is not read as meet-closed; at a
+  // meet-closed family ovlMeetOpen is false and that verdict stands.
+  // Alternative, an edit of this rule: overload-equal taken here (its distinctness at uncovered
+  // arguments, apart; t407-overload-equal-taken-unclosed).
+  syntax Match ::= ovlCoveredOnly(Match, Bool) [function, total, symbol(ovlCoveredOnly)]
+  rule [t407-overload-equal-covered-only-uncovered]: ovlCoveredOnly(undecided(_), true) => undecided(unsupported(ticketUnstated()))
+  rule ovlCoveredOnly(M:Match, _) => M [owise]
   // Some covered position (P's and Q's argument sorts differ) whose argument is apart from every
   // injected element of P's argument sort there.
   syntax Bool ::= ovlUncovered(Facts, MaybeSym, KoreSorts, KoreSorts, KorePatterns) [function, total, symbol(ovlUncovered)]
@@ -2467,6 +2489,26 @@ module KORE-NATIVE
        andBool ovlAllRead(Fa, keys_list(cxSyOf(Fa)))
     requires Q =/=K P
   rule ovlMeetClosed(_, _, _) => false [owise]
+  // The family decided not meet-closed: every member read, every two members' meet decided (no
+  // position whose sorts are neither one sort nor one below the other), and not every meet a
+  // member's sorts. False wherever ovlMeetClosed holds, and where the closure is not decided.
+  syntax Bool ::= ovlMeetOpen(Facts, KoreSymbolId, KoreSymbolId) [function, total, symbol(ovlMeetOpen)]
+                | ovlAllDecided(Facts, List)                       [function, total, symbol(ovlAllDecided)]
+                | ovlDecidedWith(Facts, KoreSymbolId, List)        [function, total, symbol(ovlDecidedWith)]
+  rule ovlMeetOpen(Fa, Q:KoreSymbolId, P:KoreSymbolId)
+    => ovlAllRead(Fa, keys_list(cxSyOf(Fa)))
+       andBool ovlAllDecided(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
+       andBool notBool ovlAllMeet(Fa, ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)),
+                                      ovlFamily(Fa, ListItem(Q) ListItem(P), SetItem(Q) SetItem(P), ListItem(Q) ListItem(P)))
+    requires Q =/=K P
+  rule ovlMeetOpen(_, _, _) => false [owise]
+  rule ovlAllDecided(_, .List) => true
+  rule ovlAllDecided(Fa, ListItem(A:KoreSymbolId) L) => ovlDecidedWith(Fa, A, L) andBool ovlAllDecided(Fa, L)
+  rule ovlAllDecided(_, _) => false [owise]
+  rule ovlDecidedWith(_, _, .List) => true
+  rule ovlDecidedWith(Fa, A:KoreSymbolId, ListItem(B:KoreSymbolId) L)
+    => ovlMeet(cxFuOf(Fa), ovlSorts(cxSyOf(Fa), A), ovlSorts(cxSyOf(Fa), B)) =/=K noSorts andBool ovlDecidedWith(Fa, A, L)
+  rule ovlDecidedWith(_, _, _) => false [owise]
   // A family's members are every argument of a symbol-overload{}() attribute (t407 [ruling.kore]
   // (2)), whatever its axiom's form; ovlFamily sees only those section 3b's axioms link. So the
   // test holds only where every symbol an overload attribute names is such a member: a member whose
@@ -3081,7 +3123,8 @@ module KORE-NATIVE
   rule ovlUpMatch(_, _, _, noSym, _, _, _) => undecided(unsupported(ticketOvlUncovered()))
   rule ovlDownMatch(Fa, L:KorePattern, P:KoreSymbolId, _:KoreSymbolId, _:KorePatterns, ovlArgsOf(Us:KorePatterns)) => match(Fa, L, `kore'App`(P, .KoreSorts, Us))
   rule ovlDownMatch(Fa, _, P:KoreSymbolId, Q:KoreSymbolId, Ts:KorePatterns, noOvlArgs)
-    => ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts))
+    => ovlCoveredOnly(ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts)),
+                      ovlMeetOpen(Fa, Q, P) andBool ovlUncovered(Fa, injSymIn(cxAtOf(Fa), keys_list(cxAtOf(Fa))), ovlSorts(cxSyOf(Fa), P), ovlSorts(cxSyOf(Fa), Q), Ts))
   rule match(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(F, Ss, Ts:KorePatterns))   // one symbol at the same sorts
     => sameHead(unnamedSym(Fa, F), argsDone(Fa, `kore'App`(F, Ss, Ps), matchArgs(Fa, Ps, Ts, acc(.Map, false, false, noWhy))))
     requires notBool unitOpen(Fa, `kore'App`(F, Ss, Ps))
@@ -3921,11 +3964,16 @@ module KORE-NATIVE
   // are still undecided and split in turn (c26: m against g(f(c)), then g(b) against it). A left
   // side with T's head is split on as one with another head: T is at most one element and L is
   // ground, so the argument above does not read the heads.
+  // A left side with variables whose right side holds none of them is split on where its verdict is
+  // the one open one ([t423-condnf-var-split], [t423-condnf-var-alone]), its variables bound by
+  // \exists in the conditions ([t423-condnf-bound]; c640: Q(a, a) against L(X, Y) => c).
   // Kept as the verdict's ticket: another undecided verdict where the number bears beside one that
-  // is not split on (openVerdicts, splitCount), or beside W3's, a left side with variables or a
-  // requires (but W3's), and a verdict that rests on another fact (a one-way or a one-value fact,
-  // an overload family). The current state's conditions ride in the readings as pCond, which only
-  // this section reads; a run where no split was made never holds it.
+  // is not split on (openVerdicts, splitCount), or beside W3's, or beside a left side with
+  // variables; a left side with variables whose right side names one of them; a requires (but
+  // W3's); a cut by a left side with variables carried past a step ([t423-condnf-var-cut-steps]);
+  // and a verdict that rests on another fact (a one-way or a one-value fact, an overload family's
+  // ticket KK-OVL-UNCOVERED). The current state's conditions ride in the readings as pCond, which
+  // only this section reads; a run where no split was made never holds it.
   syntax Param ::= "pCond" [symbol(pCond)]
   syntax CondSet ::= conds(KoreSort, List, List, Answer) [symbol(conds)]   // the end's sort, the predicates (sorted), the left sides T is cut by, the ticket a cut T that steps answers
                    | "noConds"                          [symbol(noConds)]
@@ -3959,7 +4007,7 @@ module KORE-NATIVE
   rule condResults(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern) => condRes(condsOf(Sg), Cx, Sg, I, L, R, T) condResults(Cx, Sg, Rs, T)
   rule condResults(Cx, Sg, ListItem(_) Rs, T:KorePattern) => condResults(Cx, Sg, Rs, T) [owise]
   rule [t14-condnf-decided]: condRes(conds(S:KoreSort, Ps, _, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, matched(.Map), R))
-    requires condTaken(L) andBool listHas(Ps, condMeet(S, lhsTerm(L), T))
+    requires condTaken(L) andBool condRhsOk(L, R) andBool listHas(Ps, condMeet(S, lhsTerm(L), T))
   rule [t13-condnf-cut-apart]: condRes(conds(S:KoreSort, Ps, Ns, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, apart, R))
     requires condTaken(L) andBool notBool listHas(Ps, condMeet(S, lhsTerm(L), T))
      andBool (listHas(Ns, lhsTerm(L)) orBool listHas(Ps, \not { S } ( condMeet(S, lhsTerm(L), T) )))
@@ -3996,17 +4044,25 @@ module KORE-NATIVE
   rule reqInst(_, _) => noReqEq [owise]
   rule reqEqBy(S1:KoreSort, S2:KoreSort, opsOk(ListItem(X:KorePattern) ListItem(Y:KorePattern)), _, _) => reqEq(S2, \equals { S1 , S2 } ( X , Y ))
   rule reqEqBy(S1:KoreSort, S2:KoreSort, _, A:KorePattern, B:KorePattern) => reqEq(S2, \equals { S1 , S2 } ( A , B )) [owise]
-  // A left side split on: no requires, no variable.
+  // A left side split on: no requires, and a term (applications over element variables, \dv and
+  // constants) each of whose variables is an element variable termVars finds, so that W1's cut and
+  // W2's predicate bind them by \exists (condBound, [t423-condnf-bound]). At a left side with
+  // variables the match is taken at a valuation nobody names, so the rule is decided matched only
+  // where its right side holds no variable (condRhsOk: then subst(.Map, R) is R, the one successor
+  // at every valuation the match may take); at a ground left side the valuation is empty, as before.
   syntax Bool ::= condTaken(KorePattern) [function, total, symbol(condTaken)]
+                | condRhsOk(KorePattern, KorePattern) [function, total, symbol(condRhsOk)]
                 | listHas(List, KItem)   [function, total, symbol(listHas)]
-  rule condTaken(L:KorePattern) => lhsReq(L) ==K noReq andBool freeVars(L, .Set) ==K .Set
+  rule condTaken(L:KorePattern) => lhsReq(L) ==K noReq andBool listSet(termVars(L, .List)) ==K freeVars(L, .Set)
+  rule condRhsOk(L:KorePattern, R:KorePattern) => freeVars(lhsTerm(L), .Set) ==K .Set orBool freeVars(R, .Set) ==K .Set
   rule listHas(.List, _) => false
   rule listHas(ListItem(X) L, Y) => X ==K Y orBool listHas(L, Y)
   rule listHas(_, _) => false [owise]
 
   // The undecided verdicts where the number bears, and the left side split on: the one verdict's
-  // (a ground left side or W3's requires), or, of several, the first rule's where every one is a
-  // ground left side split on (splitCount, the number of those, equals openVerdicts).
+  // (a left side split on, ground or with variables, or W3's requires), or, of several, the first
+  // rule's where every one is a ground left side split on (splitCount, the number of those, equals
+  // openVerdicts).
   syntax Int ::= openVerdicts(List, Least) [function, total, symbol(openVerdicts)]
   rule openVerdicts(.List, _) => 0
   rule openVerdicts(ListItem(res(I, undecided(_), _)) Rs, Lo) => 1 +Int openVerdicts(Rs, Lo) requires relevantAt(I, Lo)
@@ -4014,7 +4070,7 @@ module KORE-NATIVE
   syntax Split ::= splitOnly(Int, Int, Split, Split)                  [function, total, symbol(splitOnly)]
                  | splitAt(Ctx, Map, List, KorePattern, Least)        [function, total, symbol(splitAt)]
                  | splitOne(Split, Split)                             [function, total, symbol(splitOne)]
-                 | splitWhere(Ctx, Map, KorePattern, KorePattern)     [function, total, symbol(splitWhere)]
+                 | splitWhere(Ctx, Map, KorePattern, KorePattern, KorePattern) [function, total, symbol(splitWhere)]
                  | splitTest(Facts, Map, KorePattern, KorePattern, CondSort) [function, total, symbol(splitTest)]
                  | splitVerdict(KorePattern, KoreSort, Match)         [function, total, symbol(splitVerdict)]
   rule splitOnly(1, _, P, Q) => splitOne(P, Q)
@@ -4023,28 +4079,46 @@ module KORE-NATIVE
   syntax Int ::= splitCount(Ctx, Map, List, KorePattern, Least) [function, total, symbol(splitCount)]
                | splitHas(Split)                                [function, total, symbol(splitHas)]
   rule splitCount(_, _, .List, _, _) => 0
-  rule splitCount(Cx, Sg, ListItem(rl(I, L:KorePattern, _)) Rs, T:KorePattern, Lo) => splitHas(splitWhere(Cx, Sg, L, T)) +Int splitCount(Cx, Sg, Rs, T, Lo)
+  rule splitCount(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern, Lo) => splitHas(splitWhere(Cx, Sg, L, R, T)) +Int splitCount(Cx, Sg, Rs, T, Lo)
     requires relevantAt(I, Lo)
   rule splitCount(Cx, Sg, ListItem(_) Rs, T:KorePattern, Lo) => splitCount(Cx, Sg, Rs, T, Lo) [owise]
-  rule splitHas(split(_, _, _)) => 1
+  // Of several open verdicts only ground left sides count ([t423-condnf-var-alone]): split among
+  // several, a left side with variables would leave its cut state to step by another verdict's rule
+  // in some branch, and W1's cut carried past a step has no ruled spelling where L has variables
+  // (../SCHEMA.md 2.3, "W1's cut, carried past a step"), so such a state is split on only where its
+  // verdict is the one open one (splitOnly's first rule), and otherwise the tickets stand
+  // (native/controls/c1935-two-tickets-unsplit).
+  rule [t423-condnf-var-alone]: splitHas(split(L:KorePattern, _, _)) => 1 requires freeVars(L, .Set) ==K .Set
   rule splitHas(_) => 0 [owise]
   rule splitAt(_, _, .List, _, _) => noSplit
-  rule splitAt(Cx, Sg, ListItem(rl(I, L:KorePattern, _)) Rs, T:KorePattern, Lo) => splitOne(splitWhere(Cx, Sg, L, T), splitAt(Cx, Sg, Rs, T, Lo))
+  rule splitAt(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern, Lo) => splitOne(splitWhere(Cx, Sg, L, R, T), splitAt(Cx, Sg, Rs, T, Lo))
     requires relevantAt(I, Lo)
   rule splitAt(Cx, Sg, ListItem(_) Rs, T:KorePattern, Lo) => splitAt(Cx, Sg, Rs, T, Lo) [owise]
   rule splitOne(split(L:KorePattern, S:KoreSort, A:Answer), _) => split(L, S, A)
   rule splitOne(noSplit, P) => P
-  rule splitWhere(Cx, Sg, L:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
-    requires condTaken(L)
-  rule splitWhere(_, _, _, _) => noSplit [owise]
-  // No overload axiom between the two heads (section 3b), not decided by the state's conditions,
-  // and T no residual the readings mark defined (residMatch reads that one): the match rests on the
-  // apart fact of two heads alone, or on an unnamed value, at T or below a head T shares with L
-  // (c26: g(b) against g(f(c)) asks which element f(c) is); splitVerdict keeps those two answers.
+  // A left side with variables (kk:t423-unstated-fact-conditional-end (6)(ii), (7); k-rust-a8's
+  // ruling of 2026-11-30, CONDEND2): where the fact the step needs is that the state T is some
+  // instance of L, \exists X1 .. Xn. L, a pattern of the text's own symbols, the argument above
+  // holds unchanged: T is at most one element, so in each model T is within the instances' union
+  // or shares no element with it, and the theory decides neither. The run splits on it as on a
+  // ground L, W1's cut and W2's predicate binding L's variables (condBound). (7)'s limit is the
+  // step's own: T one element and the successor R one value (stepValuesWhy), R holding none of L's
+  // variables (condRhsOk), so the successor is R whichever instance T is; a right side that names
+  // the match's valuation is no pattern of the text's symbols alone, and keeps the ticket.
+  rule [t423-condnf-var-split]: splitWhere(Cx, Sg, L:KorePattern, R:KorePattern, T:KorePattern) => splitTest(cxFa(Cx), Sg, lhsTerm(L), T, stateSort(cxSy(Cx), T))
+    requires condTaken(L) andBool condRhsOk(L, R)
+  rule splitWhere(_, _, _, _, _) => noSplit [owise]
+  // Not decided by the state's conditions, and T no residual the readings mark defined (residMatch
+  // reads that one): the match rests on the apart fact of two heads alone, or on an unnamed value,
+  // at T or below a head T shares with L (c26: g(b) against g(f(c)) asks which element f(c) is),
+  // or, at two heads an overload axiom relates (section 3b), on what the family's decided policy
+  // leaves unstated (rule [t407-overload-equal-covered-only-uncovered], c640); splitVerdict keeps
+  // those answers. The argument above reads neither head, so an overload axiom between them does
+  // not bar the split: a verdict that rests on the family's other facts answers another ticket
+  // (KK-OVL-UNCOVERED), which splitVerdict does not split on.
   rule splitTest(Fa, Sg, `kore'App`(G:KoreSymbolId, .KoreSorts, Gp:KorePatterns), `kore'App`(F:KoreSymbolId, Fs:KoreSorts, Ts:KorePatterns), condSortOf(S:KoreSort))
     => splitVerdict(`kore'App`(G, .KoreSorts, Gp), S, match(Fa, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts)))
-    requires notBool ovlLinked(Fa, G, F) andBool notBool ovlLinked(Fa, F, G)
-     andBool notBool condKnown(condsOf(Sg), S, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts))
+    requires notBool condKnown(condsOf(Sg), S, `kore'App`(G, .KoreSorts, Gp), `kore'App`(F, Fs, Ts))
      andBool (Sg [ pResid(`kore'App`(F, Fs, Ts)) ] orDefault resUnknown) ==K resUnknown
   rule splitTest(_, _, _, _, _) => noSplit [owise]
   rule [t423-condnf-verdict]: splitVerdict(L:KorePattern, S:KoreSort, undecided(A:Answer)) => split(L, S, A)
@@ -4127,7 +4201,33 @@ module KORE-NATIVE
                 | condAddBy(Ops, KorePattern, List) [function, total, symbol(condAddBy)]
                 | condNots(KoreSort, List)          [function, total, symbol(condNots)]
                 | condSuccs(CondSet, List)          [function, total, symbol(condSuccs)]
-  rule condMeet(S:KoreSort, L:KorePattern, T:KorePattern) => \ceil { S , S } ( condAnd(S, ListItem(L) ListItem(T)) )
+  rule condMeet(S:KoreSort, L:KorePattern, T:KorePattern) => \ceil { S , S } ( condAnd(S, ListItem(condBound(S, L)) ListItem(T)) )
+  // A left side as the conditions write it ([t423-condnf-bound], ../SCHEMA.md 2.3, W1: "L with its
+  // variables bound by \exists inside the \not where it has any"): L itself where it is ground,
+  // else \exists{S}(X1, .. \exists{S}(Xn, L)), X1 .. Xn its variables in order of first occurrence
+  // (termVars), the first outermost, S the state's sort. Bound, L denotes the union of its
+  // instances, so W1's \not{S} of it cuts every instance out of the state, and W2's \ceil of its
+  // meet with the state holds exactly where the state is some instance; free, the condition would
+  // depend on a valuation of L's variables, where an end states one set in each model
+  // (kk:t423-unstated-fact-conditional-end (5): the condition is the fact the step needs, written
+  // as a pattern of the text's symbols). SCHEMA 2.3 names the binder, not the order of several; the
+  // order of first occurrence is this writer's spelling (CONDEND2).
+  syntax KorePattern ::= condBound(KoreSort, KorePattern)       [function, total, symbol(condBound)]
+                       | condBind(KoreSort, List, KorePattern)  [function, total, symbol(condBind)]
+  syntax List ::= termVars(KorePattern, List)                   [function, total, symbol(termVars)]
+                | termVarsAll(KorePatterns, List)               [function, total, symbol(termVarsAll)]
+  rule [t423-condnf-bound]: condBound(S:KoreSort, L:KorePattern) => condBind(S, termVars(L, .List), L)
+  rule condBind(_, .List, L:KorePattern) => L
+  rule condBind(S:KoreSort, ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Xs, L:KorePattern) => \exists { S } ( `kore'ElemVar`(X, V) , condBind(S, Xs, L) )
+  rule condBind(S:KoreSort, ListItem(_) Xs, L:KorePattern) => condBind(S, Xs, L) [owise]
+  // The element variables of a term, each once, in order of first occurrence, through applications
+  // only (a variable under another construct is not collected, and condTaken then refuses L).
+  rule termVars(`kore'ElemVar`(X:KoreId, V:KoreSort), Vs) => Vs requires listHas(Vs, `kore'ElemVar`(X, V))
+  rule termVars(`kore'ElemVar`(X:KoreId, V:KoreSort), Vs) => Vs ListItem(`kore'ElemVar`(X, V)) requires notBool listHas(Vs, `kore'ElemVar`(X, V))
+  rule termVars(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), Vs) => termVarsAll(Ps, Vs)
+  rule termVars(_, Vs) => Vs [owise]
+  rule termVarsAll(.KorePatterns, Vs) => Vs
+  rule termVarsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs) => termVarsAll(Ps, termVars(P, Vs))
   // A4, A5 and A6: the operands sorted by SCHEMA 2.3's order (a stable insertion sort, section 13),
   // none repeated by construction, one alone written as itself. An order the sort does not tell (an
   // operand patOrder does not rank) keeps the written order.
@@ -4144,13 +4244,55 @@ module KORE-NATIVE
   rule condAddBy(opsOk(Os), _, _) => Os
   rule condAddBy(_, P:KorePattern, Ps) => Ps ListItem(P) [owise]
   rule condNots(_, .List) => .List
-  rule condNots(S:KoreSort, ListItem(L:KorePattern) Ns) => ListItem(\not { S } ( L )) condNots(S, Ns)
+  rule condNots(S:KoreSort, ListItem(L:KorePattern) Ns) => ListItem(\not { S } ( condBound(S, L) )) condNots(S, Ns)
   rule condNots(S:KoreSort, ListItem(_) Ns) => condNots(S, Ns) [owise]
 
   // The final of a state under conditions ([t423-condnf-final]): the state in the canonical form
   // (section 13), cut by each left side it is cut by (W1), under its predicates (W2).
-  rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) Ps)
+  rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAlpha(condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) Ps))
   rule condFinal(_, _, _, T:KorePattern) => T [owise]
+  // The variables of a conditioned final, named in the end normal form's way (k-rust-kore's
+  // normalizeEnd, crates/k-rust-napi/README.md: each final's variables renamed on its own; SCHEMA
+  // 2.3 rules the laws, not the names): VarAlpha0, VarAlpha1, .. in order of first occurrence, the
+  // pattern walked in preorder and a binder before its body, one new name per name and sort. A final's variables are those condBound binds (it has no free one), so the renaming
+  // changes no denotation; a ground final is left as it is.
+  syntax KorePattern ::= condAlpha(KorePattern)            [function, total, symbol(condAlpha)]
+                       | alphaApply(Map, KorePattern)      [function, total, symbol(alphaApply)]
+  syntax KorePatterns ::= alphaApplyAll(Map, KorePatterns) [function, total, symbol(alphaApplyAll)]
+  syntax List ::= alphaVars(KorePattern, List)             [function, total, symbol(alphaVars)]
+                | alphaVarsAll(KorePatterns, List)         [function, total, symbol(alphaVarsAll)]
+  syntax Map ::= alphaNames(List, Int, Map)                [function, total, symbol(alphaNames)]
+  rule condAlpha(P:KorePattern) => alphaApply(alphaNames(alphaVars(P, .List), 0, .Map), P)
+  rule alphaNames(.List, _, M) => M
+  rule alphaNames(ListItem(`kore'ElemVar`(X:KoreId, V:KoreSort)) Vs, N:Int, M)
+    => alphaNames(Vs, N +Int 1, M [ `kore'ElemVar`(X, V) <- `kore'ElemVar`(koreIdOf("VarAlpha" +String Int2String(N)), V) ])
+  rule alphaNames(ListItem(_) Vs, N:Int, M) => alphaNames(Vs, N, M) [owise]
+  rule alphaVars(`kore'ElemVar`(X:KoreId, V:KoreSort), Vs) => Vs requires listHas(Vs, `kore'ElemVar`(X, V))
+  rule alphaVars(`kore'ElemVar`(X:KoreId, V:KoreSort), Vs) => Vs ListItem(`kore'ElemVar`(X, V)) requires notBool listHas(Vs, `kore'ElemVar`(X, V))
+  rule alphaVars(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns), Vs) => alphaVarsAll(Ps, Vs)
+  rule alphaVars(\and { _:KoreSort } ( Ps:KorePatterns ), Vs) => alphaVarsAll(Ps, Vs)
+  rule alphaVars(\not { _:KoreSort } ( P:KorePattern ), Vs) => alphaVars(P, Vs)
+  rule alphaVars(\ceil { _:KoreSort , _:KoreSort } ( P:KorePattern ), Vs) => alphaVars(P, Vs)
+  rule alphaVars(\equals { _:KoreSort , _:KoreSort } ( P:KorePattern , Q:KorePattern ), Vs) => alphaVars(Q, alphaVars(P, Vs))
+  rule alphaVars(\exists { _:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ), Vs) => alphaVars(P, alphaVars(`kore'ElemVar`(X, V), Vs))
+  rule alphaVars(_, Vs) => Vs [owise]
+  rule alphaVarsAll(.KorePatterns, Vs) => Vs
+  rule alphaVarsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs) => alphaVarsAll(Ps, alphaVars(P, Vs))
+  rule alphaApply(M, `kore'ElemVar`(X:KoreId, V:KoreSort)) => `kore'ElemVar`(alphaId(M [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V)
+  rule alphaApply(M, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, alphaApplyAll(M, Ps))
+  rule alphaApply(M, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( alphaApplyAll(M, Ps) )
+  rule alphaApply(M, \not { S:KoreSort } ( P:KorePattern )) => \not { S } ( alphaApply(M, P) )
+  rule alphaApply(M, \ceil { S1:KoreSort , S2:KoreSort } ( P:KorePattern )) => \ceil { S1 , S2 } ( alphaApply(M, P) )
+  rule alphaApply(M, \equals { S1:KoreSort , S2:KoreSort } ( P:KorePattern , Q:KorePattern )) => \equals { S1 , S2 } ( alphaApply(M, P) , alphaApply(M, Q) )
+  rule alphaApply(M, \exists { S:KoreSort } ( `kore'ElemVar`(X:KoreId, V:KoreSort) , P:KorePattern ))
+    => \exists { S } ( `kore'ElemVar`(alphaId(M [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V) , alphaApply(M, P) )
+  rule alphaApply(_, P:KorePattern) => P [owise]
+  rule alphaApplyAll(_, .KorePatterns) => .KorePatterns
+  rule alphaApplyAll(M, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(alphaApply(M, P), alphaApplyAll(M, Ps))
+  // The new name of a binder's variable, the map's value (alphaVars named every one), else its own.
+  syntax KoreId ::= alphaId(KItem, KoreId) [function, total, symbol(alphaId)]
+  rule alphaId(`kore'ElemVar`(Y:KoreId, _:KoreSort), _) => Y
+  rule alphaId(_, X:KoreId) => X [owise]
   rule canonState(canonOk(P:KorePattern), _) => P
   rule canonState(_, T:KorePattern) => T [owise]
   rule [t423-condnf-final]: <k> judged(Cx, Rs, Sg, St:KorePattern, Res, noLeast, Q, Seen, Fs, FL)
@@ -4162,8 +4304,8 @@ module KORE-NATIVE
   // cut state's carry each of its cuts as the predicate \not{S}(\ceil{S, S}(\and{S}(L, T))) beside
   // them ([t13-condnf-cut-steps], condCarry): a successor is no element of T, so W1's \not{S}(L)
   // would not say it, while "T shares no element with L" is a fact of the model, true wherever the
-  // successor is reached from the cut T. The conds' ticket is the cut verdict's, which no live rule
-  // answers any more.
+  // successor is reached from the cut T. The conds' ticket is the cut verdict's, which only a cut by
+  // a left side with variables answers ([t423-condnf-var-cut-steps]).
   rule condSuccs(_, .List) => .List
   rule condSuccs(conds(S:KoreSort, Ps, _, A:Answer), ListItem(U:KorePattern) Us) => ListItem(cst(U, conds(S, Ps, .List, A))) condSuccs(conds(S, Ps, .List, A), Us)
   rule condSuccs(C, ListItem(X) Us) => ListItem(X) condSuccs(C, Us) [owise]
@@ -4179,6 +4321,18 @@ module KORE-NATIVE
   rule [t13-condnf-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>
     requires steppedWhy(cxFa(Cx), Sg, St, Us) ==K noWhy andBool pCond in_keys(Sg) andBool condCuts(condsOf(Sg)) =/=K .List
+     andBool cutsGround(condCuts(condsOf(Sg)))
+  // A state cut by a left side with variables that steps by another rule (a rule of a larger number,
+  // the cut verdict being the one open one, [t423-condnf-var-alone]): the cut carried past the step
+  // has no ruled spelling (../SCHEMA.md 2.3, "W1's cut, carried past a step", names it for a ground
+  // L only), so the run answers the cut verdict's ticket, which the conds hold.
+  rule [t423-condnf-var-cut-steps]: <k> stepped(Cx, _, Sg, St:KorePattern, Us, _, _, _, _) => ended(stopEnd(condTicket(condsOf(Sg)))) ... </k>
+    requires steppedWhy(cxFa(Cx), Sg, St, Us) ==K noWhy andBool pCond in_keys(Sg) andBool condCuts(condsOf(Sg)) =/=K .List
+     andBool notBool cutsGround(condCuts(condsOf(Sg)))
+  syntax Bool ::= cutsGround(List) [function, total, symbol(cutsGround)]
+  rule cutsGround(.List) => true
+  rule cutsGround(ListItem(L:KorePattern) Ns) => freeVars(L, .Set) ==K .Set andBool cutsGround(Ns)
+  rule cutsGround(_) => false [owise]
   syntax CondSet ::= condCarry(CondSet, KorePattern) [function, total, symbol(condCarry)]
   syntax List ::= condCutPreds(KoreSort, List, KorePattern, List) [function, total, symbol(condCutPreds)]
   rule condCarry(conds(S:KoreSort, Ps, Ns, A:Answer), T:KorePattern) => conds(S, condCutPreds(S, Ns, T, Ps), .List, A)
@@ -7717,7 +7871,7 @@ module KORE-NATIVE
                 | jsonExtSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonExtSym)]
                 | jsonAtSort(SymDecl)                [function, total, symbol(jsonAtSort)]
                 | jsonExtSubs(Map, Map, Set, List)   [function, total, symbol(jsonExtSubs)]   // the symbols, the attributes, the facts, the declared names
-                | jsonSubBad(Map, Map, Set, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
+                | jsonSubBad(Map, Map, Set, KoreSort, JSort) [function, total, symbol(jsonSubBad)]
                 | jsonSubAt(Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAt)]
                 | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
   rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(Sy, At, Fu, keys_list(At))
@@ -7732,17 +7886,20 @@ module KORE-NATIVE
   rule jsonAtSort(_) => false [owise]
   // Each declared name N (a sort's, among the attribute map's keys) as the sort N{}: below one of the
   // three sorts in the closed relation (subBelow) where it is no sort that sort admits below it.
+  // What each sort admits below it is stated by one rule per sort (jsonSubBad by the JSort), so the
+  // test at one sort is never an operand a conditional discards at another: JSON's test reads the
+  // facts (jsonOwnSort), and a discarded operand holding them leaves their definedness an open
+  // condition of the run, which a backend that skips that operand never reads.
   rule jsonExtSubs(_, _, _, .List) => false
   rule jsonExtSubs(Sy, At, Fu, ListItem(N:KoreId) L) => jsonSubAt(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(Sy, At, Fu, L)
   rule jsonExtSubs(Sy, At, Fu, ListItem(_) L) => jsonExtSubs(Sy, At, Fu, L) [owise]
   rule jsonSubAt(Sy, At, Fu, A:KoreSort)
-    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJ)))
-       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJk)))
+    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsJ))
+       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsJk))
        orBool subBelow(A, jsonSort(jsJs)) in Fu
-  rule jsonSubBad(Sy, At, Fu, A:KoreSort, B:KoreSort)
-    => #if B ==K jsonSort(jsJ)
-       #then notBool (jsonDomain(At, A) orBool jsonOwnSort(Sy, At, Fu, A))
-       #else #if B ==K jsonSort(jsJk) #then notBool domainSort(At, A, "STRING.String") #else B ==K jsonSort(jsJs) #fi #fi
+  rule jsonSubBad(Sy, At, Fu, A:KoreSort, jsJ) => notBool (jsonDomain(At, A) orBool jsonOwnSort(Sy, At, Fu, A))
+  rule jsonSubBad(_, At, _, A:KoreSort, jsJk) => notBool domainSort(At, A, "STRING.String")
+  rule jsonSubBad(_, _, _, _, jsJs) => true
   rule jsonDomain(At, A:KoreSort)
     => domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool")
   // t803's sorts (kk:t803-json-sort-subsort-only (1), (2)): a sort A below SortJSON{} with a
@@ -10160,7 +10317,10 @@ module KORE-NATIVE
     requires W =/=K noWhy
   rule headGuard(W, false, facts(Fu, Di, In, At, Sy), F:KoreSymbolId, Ps:KorePatterns)
     => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))
-    requires W =/=K noWhy
+    requires W =/=K noWhy andBool notBool rmGuarded(facts(Fu, Di, In, At, Sy), F)
+  rule [t469-rangemap-guarded-fact]: headGuard(W, false, Fa, F:KoreSymbolId, Ps:KorePatterns)
+    => rmGuardBy(W, rmShown(W, Fa, `kore'App`(F, .KoreSorts, Ps)))
+    requires W =/=K noWhy andBool rmGuarded(Fa, F)   // the range map's guarded fact, below
   rule headGuard(W, _, _, _, _) => W [owise]
   rule unnamedBy(_, true) => noWhy
   rule unnamedBy(W, false) => W
@@ -10173,6 +10333,52 @@ module KORE-NATIVE
   rule guardBy(_, kApart) => noWhy
   rule guardBy(_, kUndec(W:Why)) => W
   rule guardBy(W, _) => W [owise]   // the guard not shown, kNoItems among them; no shared item reaches here (dec refuses it)
+  // The range map's guarded fact (lane RMGUARD, k-rust-a8's ruling of 2026-11-30). A term F(R, V), F
+  // hooked RANGEMAP.elementRng, or F(A, B), F hooked RANGEMAP.concat, at t405 [ruling.kore] (2)'s
+  // signature (c1Sym; rmGuarded), has one value exactly where section 12 (d) computes one range map
+  // from it (rmBounds and rmCross give decItems). R r|-> V at a proper Int range [I, J), I < J, is the
+  // range map binding each key of [I, J) to V (kk:t469-rangemap-element-choice-writings (1); the hook
+  // gives r|-> that operation, one element, kk:t405-hook-attribute [ruling.kore] (2)), and A B at range
+  // maps no range of which meets one of the other is the one range map of their pairs
+  // (kk:t355-rangemap-off-domain (1)). As at the concatenation's guard above, it is no written
+  // sentence: at an empty or reversed range r|-> has no value ([t469-empty-range-no-value]) and at
+  // meeting ranges the concatenation none ([t355-concat-overlap-no-value]), so the fact holds only
+  // under its guard, and headGuard asks it only where oneValueWhy states no one value. The guard is
+  // read by the rules the evaluation reads the term by, so every reading taken there (t790's range
+  // constructor, rangeMark; t469's empty range; t355's overlap) moves the guard with it: the term is
+  // read through its unit, element and concatenation heads at c1Sym (rmShown), an element by rmRange,
+  // a concatenation by rmCat. rmRange reads only the attributes and symbols of the facts (rangeMark,
+  // rmKey), so the context it is given holds the facts and no sentence (rmFactsCx); a sentence that
+  // applies F is not tested here, as at the concatenation's guard (rmDecHead answers its ticket before
+  // any such term stands). Any other outcome (an operand no range map term the hooks read, such as a
+  // variable or a value of another head; a bound no Int literal; an empty range; meeting ranges) leaves
+  // the head's Why oneValueWhy's (KK-WAVE0-L3-UNSTATED where F has no functional attribute, as r|->
+  // and the concatenation are declared); dec refuses the last two before such a term stands, so none
+  // of them reaches here in a run. The operands' own one value is valuesInAll's, beside. Without this
+  // case a step whose source or successor holds such a term answered KK-WAVE0-L3-UNSTATED (lane
+  // FOLLOWD's diagnosis). A RANGEMAP hook answers no hUnnamed (hookValue has no RANGEMAP row; unnValue
+  // gives its ticket), so headGuard's rule for an H1 hook gave such an F its W, and the two rules are
+  // apart by rmGuarded.
+  syntax Bool ::= rmGuarded(Facts, KoreSymbolId)               [function, total, symbol(rmGuarded)]
+  syntax Why  ::= rmGuardBy(Why, Dec)                          [function, total, symbol(rmGuardBy)]
+  syntax Dec  ::= rmShown(Why, Facts, KorePattern)             [function, total, symbol(rmShown)]
+                | rmShownBy(Why, Facts, CollRole, KorePatterns) [function, total, symbol(rmShownBy)]
+  syntax Ctx  ::= rmFactsCx(Facts)                             [function, total, symbol(rmFactsCx)]
+  rule rmGuarded(facts(_, _, _, At, Sy), F:KoreSymbolId)
+    => c1Sym(Sy, At, F) andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool hookOf(At, F) ==String "RANGEMAP.concat")
+  rule rmGuardBy(_, decItems(_)) => noWhy
+  rule rmGuardBy(W, _) => W [owise]   // no value, or the guard not shown (a decStop)
+  rule rmShown(W, facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => rmShownBy(W, facts(Fu, Di, In, At, Sy), collRole(collRMap, hookOf(At, G)), Ps)
+    requires c1Sym(Sy, At, G)
+  rule rmShown(W, _, _) => decStop(evStop(whyAnswer(W))) [owise]   // no range map term the hooks read: the guard not shown, the head's own answer
+  rule rmShownBy(_, _, roleUnit, .KorePatterns) => decItems(.List)
+  rule [t469-element-proper-range-one-value]: rmShownBy(_, Fa, roleElem, `kore'Patterns`(R:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
+    => rmRange(rmFactsCx(Fa), R, V)
+  rule [t355-concat-disjoint-one-value]: rmShownBy(W, Fa, roleConcat, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => rmCat(rmShown(W, Fa, A), rmShown(W, Fa, B))
+  rule rmShownBy(W, _, _, _) => decStop(evStop(whyAnswer(W))) [owise]
+  rule rmFactsCx(Fa) => ectx(Fa, .Map, .Map, .Set)
   // The items of a collection term (the keys of a map's pairs), read by the hooks of its unit,
   // element and concatenation symbols at c1Sym's signature; itemsNone at any other pattern (a
   // variable, an unnamed value, a symbol of another hook), where no item is known.
@@ -11832,6 +12038,11 @@ module KORE-NATIVE
   rule patRank(\not { _:KoreSort } ( _:KorePattern )) => ranked(8)
   rule patRank(\ceil { _:KoreSort , _:KoreSort } ( _:KorePattern )) => ranked(17)
   rule patRank(\equals { _:KoreSort , _:KoreSort } ( _:KorePattern , _:KorePattern )) => ranked(19)
+  // \exists, the binder a condition writes over a left side with variables (section 5b,
+  // condBound): ranked so that a state's term sorts before it inside W2's \and. Two \exists are
+  // not compared by their fields (patFields has no row: the order of several such operands is not
+  // told, and the written one is kept).
+  rule patRank(\exists { _:KoreSort } ( _:KoreElemVar , _:KorePattern )) => ranked(13)
   rule patRank(_) => unranked [owise]
   rule patOrder(P:KorePattern, Q:KorePattern) => ordThen(ordRank(patRank(P), patRank(Q)), patFields(P, Q))
   rule ordRank(ranked(I), ranked(J)) => ordInt(I, J)
