@@ -12,8 +12,7 @@ KSHAPE3: the added axioms are let's and c's one-to-one, go apart from c, the no-
 and KItem, bind's and empty's one-value axioms (MAP.element and MAP.unit, total) and the composition
 of injections. substs, not total, gains no one-value axiom, and none names a value of the
 substitution: Exp's no-junk says every Exp is a let-term or an injected KVar, which each
-interpretation's value is, so they state nothing of which one, or whether one, and rest's residual
-stands.
+interpretation's value is, so they state nothing of which one, or whether one.
 The text: c1493-kdsubst-t476-substmany's KVar and Map sorts, injections KVar < Exp and KVar, Exp below
 KItem, and merge, bind and empty hooked MAP.concat, MAP.element and MAP.unit; let(KVar, Exp, Exp) : Exp,
 kk:t796-binder-middle-nonterminals' binder production of three nonterminals, syntax Exp ::= "let" KVar
@@ -31,33 +30,18 @@ the bound term, so its x is free and replaced by y; the last nonterminal holds n
 but it lands in the middle, outside the binder's scope, so it is not captured and no renaming arises
 (t796 (6), middle-scope's value at the capture case). So the text's answer is let y = y in y, one
 element by let's one-value axiom.
-The decision. middle-scope is a point of an entry of several with no [[reading]] naming it, settled by
-t796 (1), (2) and (6). The registry row binder-middle-capture (KCore, kind depart, default rest; the
-row's evidence is a measured column, llvm, that renames the inserted variable) departs from it to rest:
-a consumer computes no value for a middle-nonterminal substitution whose inserted term holds the
-binder's bound variable free, as y is here; each interpretation gives the application its own value or
-none, rest asserting no value and so contradicting no reading.
-The end under the decision. go's rule has no requires, so it applies at go under t03's decided default
-applied-blocks (registry row rule-blocks-with-undefined-result, kk:t03-applied-rule-blocks); where the
-substitution is one element v, c(v) is go's one successor, a c-term no rule rewrites, final
-(kk:t06-final-configuration); where it is none, c of it is none (kk:t10-fn-innermost (2)) and go has no
-successor and no final. So in every model c((let y = x in y)[x |-> y]) denotes exactly the finals; its
-definedness condition is absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
-CONDNF), as at c268-strslice-findchar-neg. The end under the decision is that one final,
-unconditioned: the [default_end], under the departure row binder-middle-capture at its decided reading
-rest and t03's row at applied-blocks.
 The strict end. The text's value let y = y in y is one element, so go's rule applies and its right
 side has a value, t03's point (a right side with no value) is not met, go's one successor is
-c(let y = y in y), final, and the strict end is {c(let y = y in y)}, the text's settled answer from
-which the registry row departs (CONTROL_DEPART_END).
-What this control tells. t796-middle-scope-middle-free-taken (the text's answer) gives
-{c(let y = y in y)}; t796-middle-scope-rename-inserted-taken renames the inserted y, giving
-c(let y = y0 in y) with y0 a KVar other than y. Neither is the residual.
+c(let y = y in y), final, and the strict end is {c(let y = y in y)}, the text's settled answer.
+The point. middle-scope is a point of an entry of several with no [[reading]] naming it, settled by
+t796 (1), (2) and (6). No registry row. KCore's rel51 drops the departure row binder-middle-capture, so the settled point takes no row
+and no default: kore.k gives the text's answer in every run, the strict one included, and the control
+has no [default_end].
+What this control tells. A kore.k that takes the measured backend's sense, renaming the inserted y
+(its column rename-inserted), gives c(let y = y0 in y) with y0 a KVar other than y; one that leaves
+the substitution a residual, as the dropped row's rest did, gives c((let y = x in y)[x |-> y]).
+Neither is {c(let y = y in y)}.
 '''
 
 [[end]]
 finals = ['Lblc{}(Lbllet{}(\dv{SortKVar{}}("y"), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y")), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y"))))']
-
-[default_end]
-finals = ['Lblc{}(Lblsubsts{SortExp{}}(Lbllet{}(\dv{SortKVar{}}("y"), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y"))), Lblbind{}(inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y")))))']
-defaults = { binder-middle-capture = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

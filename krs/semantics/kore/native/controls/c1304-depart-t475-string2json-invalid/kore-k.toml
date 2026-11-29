@@ -1,14 +1,12 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1304-depart-t475-string2json-invalid.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   KSHAPE3: the added axioms are the JSON sorts' constructors' and go's, d's and c's (apart, one-to-one,
-#   no junk); s2j, not total, gains no one-value axiom, so they state nothing of s2j("NaN"): the strict
-#   end's absence of a value and rest's residual both stand.
+#   no junk); s2j, not total, gains no one-value axiom, so they state nothing of s2j("NaN"): the strict end's absence of a value stands.
 #   The text: c1530-jsonk-t475-json2string-unnamed's declarations with s2j in place of j2s (String, Int,
 #   Float and Bool by their sort hooks; SortJSON{}, SortJSONs{} and SortJSONKey{} with no attribute;
 #   every production of JSON-SYNTAX, json.md:21-27, with its KORE name and its symbol'Kywd' naming one
@@ -27,7 +25,7 @@
 #   "Given a string written in valid JSON, you can convert it" (json.md:34-35) states the strings
 #   String2JSON converts, a domain "NaN" falls outside, and there String2JSON is "not defined"
 #   (domains.md:14-15), no value (t475 (6), its third point, which names String2JSON("NaN")). So the
-#   text's answer is no value, the registry row's text column no-value.
+#   text's answer is no value.
 #   The strict end. Under the text s2j("NaN") denotes nothing, so c of it denotes nothing
 #   (kk:t10-fn-innermost (2)) and (1) gives go no successor. (2) has no requires and its right side d has
 #   a value, so go steps to d. kk:t03-applied-rule-blocks's question is whether a rule that applies with
@@ -37,30 +35,19 @@
 #   rule applies, both where two of that number apply; (1)'s result has no value, so it gives no
 #   successor, a point every reading of t03 shares (its (2)), and the successors are (2)'s d alone. go has the
 #   successor d, so it is no final; d is a constructor no left side matches, final
-#   (kk:t06-final-configuration). The strict end is {d}, the text's settled answer from which the registry
-#   row departs (CONTROL_DEPART_END).
-#   Why this program. c1320-sort-json-conversions kept s2j("NaN") out of its guards because there the
-#   text and the decision part; this control is that point, with both ends stated and no \ceil guard. It
+#   (kk:t06-final-configuration). The strict end is {d}, the text's settled answer.
+#   Why this program. c1320-sort-json-conversions kept s2j("NaN") out of its guards; this control is that
+#   point, with the text's end stated and no \ceil guard. It
 #   takes two rules and not c268-strslice-findchar-neg's one: c268's strict end is settled because the
 #   text gives its right side a value, so t03 never arises; here the text gives none, and with (1) alone
 #   whether go is then final is t03's question (t06 leaves that case to t03), an unsettled entry leaned on
 #   only through its decided default. (2) gives go a successor in every model, so the strict end rests on
 #   settled entries only.
-#   The default end. The registry departs from the text (row string2json-invalid-json, kind depart,
-#   decided, default rest; its evidence is a measured backend at "null"+NUL+"x", its column
-#   nul-terminated-parse). Under rest each interpretation gives s2j("NaN") a term or none, rest asserting
-#   no value and so contradicting neither, and the application stays a residual of unknown definedness.
-#   Where it is one element v, go's successors are c(v) and d, both final; where it is none, d alone. So
-#   in every model the finals are exactly what c(s2j("NaN")) and d denote, the residual's definedness
-#   condition absorbed, it occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
-#   c268-strslice-findchar-neg; d keeps go from being final in every model, so this end leans on no
-#   reading of t03 either. The [default_end] is {c(s2j("NaN")), d}, under the departure row
-#   string2json-invalid-json at its decided reading rest.
-#   What this control tells. t475-no-value-taken (the text's column) gives {d}. The row's other column,
-#   nul-terminated-parse, also gives no value at "NaN" (its outcome there), so t475-nul-terminated-parse-taken
-#   gives {d} as well: this control does not tell those two apart, and a string such as "null"+NUL+"x"
-#   would. Neither is the residual. A reader that does not recognise SortJSON{} by its name gives a ticket
-#   or leaves (1) unread.
+#   What this control tells. A kore.k that leaves s2j("NaN") a residual of unknown definedness, as the
+#   dropped row's rest did, gives {c(s2j("NaN")), d}, not {d}. The measured backend's sense, its column
+#   nul-terminated-parse, also gives no value at "NaN", so this control does not tell it from the text; a
+#   string such as "null"+NUL+"x" would. A reader that does not recognise SortJSON{} by its name gives a
+#   ticket or leaves (1) unread.
 
 [inputs]
 DEF = { "$file" = "c1304-depart-t475-string2json-invalid.kore" }
@@ -69,4 +56,4 @@ MODULE = "C1304-DEPART-T475-STRING2JSON-INVALID"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbls2j\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

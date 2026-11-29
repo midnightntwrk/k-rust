@@ -7,8 +7,7 @@ argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
 KSHAPE3: the added axioms are go's, d's and c's (apart, one-to-one, no junk); s2f, not total, gains
-no one-value axiom, so they state nothing of s2f(" 1.0"): the strict end's absence of a value and
-rest's residual both stand.
+no one-value axiom, so they state nothing of s2f(" 1.0"): the strict end's absence of a value stands.
 The text: a sort T declared with hook{}("STRING.String") and a sort F with hook{}("FLOAT.Float"); s2f
 declared with hook{}("STRING.string2float") at (T) : F, function{}() and no total{}(), as K's text
 declares String2Float (domains.md:1815); constants go and d, and c of one argument at F; the
@@ -22,7 +21,7 @@ before the mantissa, so it is a string of Float's syntax under neither reading o
 kk:t90-float-literal-forms (t470 (4)). t470 is settled: "The String will be represented in the syntax
 of the `Float` sort" (1799-1801) states the strings String2Float converts, a domain " 1.0" falls
 outside, and there String2Float is "not defined" (14-15), no value (t470 (4), (5), its second point).
-So the text's answer is no value, the registry row's text column no-value.
+So the text's answer is no value.
 The strict end. Under the text s2f(" 1.0") denotes nothing, so c of it denotes nothing
 (kk:t10-fn-innermost (2)) and (1) gives go no successor. (2) has no requires and its right side d has
 a value, so go steps to d. kk:t03-applied-rule-blocks's question is whether a rule that applies with
@@ -33,30 +32,17 @@ least priority number at which some rule applies, both where two of that number 
 has no value, so it gives no successor, a point every reading of t03 shares (its (2)), and the
 successors are (2)'s d alone. go has the successor d, so it is no final; d is a constructor no left side
 matches (both left sides are go), final (kk:t06-final-configuration). The strict end is {d}, the
-text's settled answer from which the registry row departs (CONTROL_DEPART_END).
+text's settled answer.
 Why two rules and not c268's one. c268-strslice-findchar-neg's strict end is settled because the text
 gives its right side a value, so t03 never arises. Here the text gives none: with (1) alone, go would
 have no successor, and whether it is then final is t03's question (t06 leaves that case to t03), an
 unsettled entry leaned on only through its decided default. (2) gives go a successor in every model,
 so the strict end rests on settled entries only, and no \ceil guard is written.
-The default end. The registry departs from the text (row string2float-off-syntax, kind depart,
-decided, default rest; its evidence is a measured backend that gives a Float at " 1.0", its column
-mpfr-read). Under rest each interpretation gives s2f(" 1.0") a Float or none, rest asserting no value
-and so contradicting neither, and the application stays a residual of unknown definedness. Where it is
-one element v, go's successors are c(v) and d, both final; where it is none, d alone. So in every
-model the finals are exactly what c(s2f(" 1.0")) and d denote, the residual's definedness condition
-absorbed, it occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
-c268-strslice-findchar-neg; d keeps go from being final in every model, so this end leans on no
-reading of t03 either. The [default_end] is {c(s2f(" 1.0")), d}, under the departure row
-string2float-off-syntax at its decided reading rest.
-What this control tells. t470-no-value-taken (the text's column) gives {d}; t470-mpfr-read-taken gives
-s2f(" 1.0") the value 1 in binary64, {c(1), d}. Neither is the residual. A reader that lets (1), applied with
-no result, block (2) at its own priority gives {}.
+What this control tells. A kore.k that takes the measured backend's sense (it gives a Float at " 1.0",
+its column mpfr-read) gives s2f(" 1.0") the value 1 in binary64, {c(1), d}; one that leaves the
+application a residual of unknown definedness, as the dropped row's rest did, gives {c(s2f(" 1.0")), d}.
+Neither is {d}. A reader that lets (1), applied with no result, block (2) at its own priority gives {}.
 '''
 
 [[end]]
 finals = ['Lbld{}()']
-
-[default_end]
-finals = ['Lblc{}(Lbls2f{}(\dv{SortT{}}(" 1.0")))', 'Lbld{}()']
-defaults = { string2float-off-syntax = "rest" }

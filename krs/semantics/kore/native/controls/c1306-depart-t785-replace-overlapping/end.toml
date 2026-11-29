@@ -7,7 +7,7 @@ argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
 KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); rep, not total, gains no
-one-value axiom, so they state nothing of rep("aaa", "aa", "b", 2), and rest's residual stands.
+one-value axiom, so they state nothing of rep("aaa", "aa", "b", 2).
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); rep
 declared with hook{}("STRING.replace") at (T, T, T, N) : T, function{}() and no total{}(), as K's text
 declares replace (domains.md:1853); constants go and c of one argument at T; the one-value axioms of
@@ -26,30 +26,16 @@ at no index: "ba", S with its first min(2, 1) left-to-right occurrences replaced
 prose names no other string (two overlapping occurrences are no two disjoint parts of "aaa"), and no
 sentence states another value or none. So the text's answer is "ba", the registry row's text column
 consume-disjoint-matches.
-The registry departs from it (row string-replace-overlapping-occurrences, kind depart, decided,
-default rest; its evidence is a measured backend that gives "b" there, its column
-size-from-overlapping-matches). Under rest each interpretation gives the application its own String
-or none, and the application stays a residual of unknown definedness. go's rule has no requires, so
-it applies at go; where rep("aaa", "aa", "b", 2) is one element v, c(v) is go's one successor, a
-c-term no rule rewrites, final (kk:t06-final-configuration); where it is none, c of it is none
-(kk:t10-fn-innermost (2)), and go has no successor and, under kk:t03-applied-rule-blocks's decided
-default applied-blocks (row rule-blocks-with-undefined-result), no final. So in every model the
-pattern c(rep("aaa", "aa", "b", 2)) denotes exactly the finals; its definedness condition is
-absorbed, the residual occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
-c268-strslice-findchar-neg. The end under the decision is that one final, unconditioned: the
-[default_end], under the departure row string-replace-overlapping-occurrences at its decided reading
-rest, with t03's decided default.
 The strict end. kk:t785-replace-overlap is settled and its answer here is "ba": the right side
 c("ba") has a value, so t03's question does not arise; go's one successor is c("ba"), final, and the
-strict end is {c("ba")}, the text's settled answer from which the registry row departs
-(CONTROL_DEPART_END). It is c268's route: the strict right side has a value.
-What this control tells. t785-consume-disjoint-matches-taken (the text's column) gives {c("ba")};
-t785-size-from-overlapping-matches-taken gives {c("b")}. Neither is the residual.
+strict end is {c("ba")}, the text's settled answer. It is c268's route: the strict right side has a value.
+No registry row. KCore's rel51 drops the departure row string-replace-overlapping-occurrences, so the settled point takes no row
+and no default: kore.k gives the text's answer in every run, the strict one included, and the control
+has no [default_end].
+What this control tells. A kore.k that takes the measured backend's sense (its column
+size-from-overlapping-matches) gives {c("b")}; one that leaves the application a residual, as the
+dropped row's rest did, gives {c(rep("aaa", "aa", "b", 2))}. Neither is {c("ba")}.
 '''
 
 [[end]]
 finals = ['Lblc{}(\dv{SortT{}}("ba"))']
-
-[default_end]
-finals = ['Lblc{}(Lblrep{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("aa"), \dv{SortT{}}("b"), \dv{SortN{}}("2")))']
-defaults = { string-replace-overlapping-occurrences = "rest" }
