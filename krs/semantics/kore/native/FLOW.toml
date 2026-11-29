@@ -181,8 +181,26 @@ reason = "the ruling refuses a start that is no valid pattern in the module's sc
 # so the waivers of c13 and c24 (KK-EQ-SILENT) and of t423 (KK-WAVE0-L3-UNSTATED) are gone, each
 # measured by krust krun of the branch's kore.k and answer.ts --expect. The waivers below are of
 # conditions 5b does not write: a residual's definedness where a step drops it.
-# cases/c42-total-no-equation (LEGACY-FLOW.toml) is written too and has no waiver: its DEF, a kompiled text, exceeds
-# the argument limit of krust krun's -c, so kore.k's answer there was not run when written.
+# cases/c42-total-no-equation (LEGACY-FLOW.toml) is written too and has no waiver: since KDCONDEND2 (W3, kore.k section
+# 5b) kore.k reaches its two conditioned finals, yes(3) under even(3) = true and no(3) under its \not,
+# measured through the binding from krust krun's depth-0 state (--config-file DEF=; 2.0M polls, 42
+# steps); kore.k's Set holds the two finals in the other order than the expectation writes them.
+
+# An overload axiom pairing a constructor with a function, its right side result-injected
+# (kdjsoninj, 2026-11-29): t332's text at an even n, run(inj(4)) against run(dblExp(V)) beside an
+# owise rule. The text settles {done(0)} under both of t332's readings: dblExp(inj(2)) = inj(dblInt(2))
+# = inj(4) (end.toml's argument). Reaching it needs the matcher to find V through dblInt's equation,
+# inverting the function, which kore.k's matcher does not do: section 3b does not read a family with a
+# function production, and the result-injected overload axiom is no fact (TICKETS.toml, the overload
+# prose). `reaches` is kore.k's answer by krust krun of this branch's kore.k plus answer.ts
+# (2026-11-29); run(inj(3)), the odd n, answers the same ticket.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1881-kdjsoninj-t332-even-inverts/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "at an even n t332's text settles done(0): the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) makes run(dblExp(inj(2))) denote run(inj(4)) (end.toml's argument); kore.k's matcher cannot invert dblInt to find V, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(4))"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own

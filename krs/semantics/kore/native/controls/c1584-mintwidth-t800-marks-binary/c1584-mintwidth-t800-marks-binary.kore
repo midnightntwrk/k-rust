@@ -1,0 +1,18 @@
+[]
+module C1584-MINTWIDTH-T800-MARKS-BINARY
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Sort64's name and its nat both write 64, as kompile writes a width sort
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort64{} [nat{}("64")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{Sort64{}}) : SortS{} []
+  // the MINT hook by its attribute, declared at the one instance M{Sort64}, without sort parameters
+  hooked-symbol Lbland{}(SortM{Sort64{}}, SortM{Sort64{}}) : SortM{Sort64{}} [function{}(), total{}(), hook{}("MINT.and")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K1:SortM{Sort64{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X1:SortM{Sort64{}}))) []
+  // go steps to c(5p8 &MInt 6p8), both literals' suffix 8 at a sort whose own marks write 64
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbland{}(\dv{SortM{Sort64{}}}("5p8"), \dv{SortM{Sort64{}}}("6p8")))) []
+endmodule []

@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c1587-mintwidth-t800-no-marks (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. One of rule t800-mint-marks-part's agreeing controls (c1585 to c1587):
+# a sort whose own marks write no width other than its literal's.
+module = "C1587-MINTWIDTH-T800-NO-MARKS"
+argument = '''
+The text: c1582-mintwidth-t800-marks-slice's, with the width sort declared sort SortW{} []: a sort
+M{W} declared with hook{}("MINT.MInt"), the width sort SortW with no attribute and a sort N declared
+with hook{}("INT.Int"); uv (MINT.uvalue) at (M{SortW}) : N, declared without sort parameters, an
+instance of MInt2Unsigned's signature (domains.md:2924; kk:t454-sort-parametric-hook-signature,
+settled); constants go and c of one argument at N; the one-value axioms of go and of every c-term;
+the apart axiom \not(\and(go, c(X1))); and the one rewrite axiom go => c(uv(\dv{M{SortW}}("5p8"))).
+No symbol's name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+The sort's own marks. SortW carries neither mark kk:t800-mint-kore-width (2) names: its name, Sort
+followed by W, is no numeral after Sort, and its declaration carries no nat. So under every reading
+of t800's point its own marks write no width. t800 (8)'s sort SortW{} [] that "no reading gives a
+width" is a sort no literal reaches; this one a literal reaches, and t800 (3a) is the sentence that
+writes its width.
+The literal. 5p8 is MInt's token with v = 5 and suffix 8 (kk:t427-mint-literal-width (2), (3)), and
+0 <= 5 < 2^7, so it is the machine integer of 8 bits whose unsigned and signed readings are both 5,
+under every reading of t427's point. A literal marks its sort's width where the sort's own marks
+write no other width (t800 (3a); t427 (4)): they write none, so M{SortW} is MInt{8}, SortW writes 8,
+and uv passes at width 8 (t454 [ruling.kore] (2)). t800's open point, a sort no literal reaches,
+does not arise.
+The value. MInt2Unsigned(5p8) is 5 (domains.md:2911-2915; kk:t521-mint-to-int), an Int at N in its
+one spelling "5".
+The step. go is go's left side, and c(5) denotes one element by c's one-value axiom, so go steps to
+it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's element by
+the apart axiom, so it is final (kk:t06-final-configuration). The end is {c(5)}, settled, resting on
+no reading. A reader that gave a sort with no mark of its own no width at a literal would answer
+otherwise here.
+'''
+
+[[end]]
+finals = ['''Lblc{}(\dv{SortN{}}("5"))''']
