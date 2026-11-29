@@ -66,9 +66,15 @@ test('both rewrites change exactly the reported sentences, and a second run chan
     for (const [side, outcome] of [['source', wrap.left], ['dest', wrap.right]] as const) {
       if (outcome === 'wrapped') {
         rewrite[side] = { tag: 'And', sort: rewrite.sort, patterns: [{ tag: 'Top', sort: rewrite.sort }, rewrite[side]] }
+      } else if (outcome === 'requires-moved-first') {
+        const conjunction = rewrite[side]
+        assert.ok(conjunction.tag === 'And' && conjunction.patterns.length === 2)
+        conjunction.patterns.reverse()
       }
     }
   }
+  // c707's r1 holds its requires clause after its pattern; r2 holds none.
+  assert.deepEqual(wrapped.applied.map(({ left, right }) => [left, right]), [['requires-moved-first', 'wrapped'], ['wrapped', 'wrapped']])
   for (const sort of added.applied) {
     const sentence = expected.definition.modules[moduleIndex(sort.module)].sentences[sort.sentence]
     assert.ok(sentence.tag === 'Sort' && sentence.name === sort.sort)
@@ -77,7 +83,7 @@ test('both rewrites change exactly the reported sentences, and a second run chan
   assert.deepEqual(KoreDefinition.parse(added.text).toJson(), expected)
 
   const again = wrapRewriteSides(added.text)
-  assert.ok(again.applied.every(({ left, right }) => left === 'already-wrapped' && right === 'already-wrapped'))
+  assert.deepEqual(again.applied.map(({ left, right }) => [left, right]), [['requires-first', 'already-wrapped'], ['already-wrapped', 'already-wrapped']])
   assert.deepEqual(addHasDomainValues(again.text).applied, [])
 })
 

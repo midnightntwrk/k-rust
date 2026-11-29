@@ -3880,8 +3880,12 @@ export interface KoreFormRewrite<Applied> {
   applied: Applied[]
 }
 
-/** What `wrapRewriteSides` did to one side of a rewrite. */
-export type KoreRewriteSideOutcome = 'wrapped' | 'already-wrapped'
+/**
+ * What `wrapRewriteSides` did to one side of a rewrite. `requires-moved-first` and
+ * `requires-first` are given to a left side only: one holding a requires clause, whose clause was
+ * written first, or was first already.
+ */
+export type KoreRewriteSideOutcome = 'wrapped' | 'already-wrapped' | 'requires-moved-first' | 'requires-first'
 
 /** One rewrite of an axiom that `wrapRewriteSides` reached. */
 export interface KoreRewriteWrap {
@@ -3910,10 +3914,14 @@ export interface KoreDomainValuesAdded {
  * `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort. `\top{S}()` denotes all of `S`, so the new side
  * denotes what `φ` does in every model, and the axiom states what it stated. The rewrites of an
  * axiom are its pattern, the right operand of an `\implies` and each operand of an `\and` on that
- * spine; a requires clause written in the left side (`\and{S}(L, \equals{…}(…))`) is part of that
- * side and is wrapped with it. A side already `\and{S}(\top{S}(), φ)` (two operands, `\top` at the
- * rewrite's sort first) is left as is and reported `already-wrapped`, so a second run changes
- * nothing. Claims and axioms with no rewrite are untouched. Only the inserted bytes are new.
+ * spine. A left side holding a requires clause, `\and{S}(L, Q)` with `Q` an
+ * `\equals{T,S}(c, \dv{T}("true"))`, is not wrapped: it is written `\and{S}(Q, L)`, the two
+ * operands' own bytes exchanged (`requires-moved-first`). `\and` denotes intersection, which is
+ * commutative, so the side denotes what it did. A left side already `\and{S}(Q, L)` is left as is
+ * (`requires-first`). Any other conjunction in a left side is wrapped as a whole. A side already
+ * `\and{S}(\top{S}(), φ)` (two operands, `\top` at the rewrite's sort first) is left as is and
+ * reported `already-wrapped`, so a second run changes nothing. Claims and axioms with no rewrite
+ * are untouched. Only the inserted or exchanged bytes differ from the input.
  * Throws where the text does not parse, and where an axiom holds a `\rewrites` off its spine
  * (which patterns are rule sides is then not determined), naming the module and sentence.
  */

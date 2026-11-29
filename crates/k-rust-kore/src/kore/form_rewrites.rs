@@ -7,7 +7,10 @@
 //!   every valuation. Replacing a subpattern by one of the same denotation under every valuation
 //!   leaves the denotation of every pattern around it unchanged (each connective's denotation is a
 //!   function of its operands' denotations), so the axiom states what it stated. No hypothesis on
-//!   the models is taken.
+//!   the models is taken. A left side that holds a requires clause, `\and{S}(L, Q)` with `Q` an
+//!   `\equals{T,S}(c, \dv{T}("true"))`, is not wrapped but written `\and{S}(Q, L)`, its two
+//!   operands exchanged: intersection is commutative, so the two denote the same set under every
+//!   valuation, and the same argument applies. A left side already `\and{S}(Q, L)` is left as is.
 //! - [`add_has_domain_values`]: the attribute `hasDomainValues{}()` is added to each sort
 //!   declaration that carries a `hook{}(…)` attribute and lacks it. A hooked sort's domain values
 //!   are keyed on its hook (kk:t405-hook-attribute D, settled), and what `hasDomainValues{}()`
@@ -74,15 +77,25 @@ pub enum SideOutcome {
     /// The side was already `\and{S}(\top{S}(), φ)`, two operands, at the rewrite's own sort `S`,
     /// so it was left as it is rather than wrapped twice.
     AlreadyWrapped,
+    /// A left side `\and{S}(L, Q)` (two operands, at the rewrite's sort `S`), `Q` a requires
+    /// clause `\equals{T,S}(c, \dv{T}("true"))` and `L` not one, was written `\and{S}(Q, L)`: the
+    /// operands' bytes exchanged, nothing added. Only a left side gets this outcome.
+    RequiresMovedFirst,
+    /// A left side was already `\and{S}(Q, L)`, `Q` a requires clause as above and `L` not one, so
+    /// it was left as it is. Only a left side gets this outcome.
+    RequiresFirst,
 }
 
 impl SideOutcome {
-    /// The outcome's name in reports: `wrapped` or `already-wrapped`.
+    /// The outcome's name in reports: `wrapped`, `already-wrapped`, `requires-moved-first` or
+    /// `requires-first`.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Wrapped => "wrapped",
             Self::AlreadyWrapped => "already-wrapped",
+            Self::RequiresMovedFirst => "requires-moved-first",
+            Self::RequiresFirst => "requires-first",
         }
     }
 }
@@ -173,11 +186,39 @@ impl std::error::Error for FormRewriteError {}
 /// `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, and every other byte unchanged.
 ///
 /// The rewrites of an axiom are those on its spine: the axiom's pattern itself, the right operand
-/// of an `\implies` on the spine, and each operand of an `\and` on the spine. A `\rewrites` with a
-/// requires clause written in its left side, `\rewrites{S}(\and{S}(L, R), ψ)`, is one rewrite whose
-/// left side is that whole conjunction, and it is wrapped as a whole. A side already
+/// of an `\implies` on the spine, and each operand of an `\and` on the spine. A side already
 /// `\and{S}(\top{S}(), φ)` (two operands, the first `\top` at the rewrite's sort) is left as is and
 /// reported [`SideOutcome::AlreadyWrapped`]. Claims, and axioms with no rewrite, are not touched.
+///
+/// A left side that holds a requires clause is not wrapped. Such a side is `\and{S}(L, Q)` or
+/// `\and{S}(Q, L)`: two operands at the rewrite's sort, exactly one of them, `Q`, an
+/// `\equals{T,S}(c, \dv{T}("true"))`. The first form is written `\and{S}(Q, L)`, the two operands'
+/// own bytes exchanged ([`SideOutcome::RequiresMovedFirst`]). The second is left as is
+/// ([`SideOutcome::RequiresFirst`]). Its right side is wrapped as any other.
+///
+/// Why this keeps the axiom's meaning: `\and{S}` denotes intersection, which is commutative and
+/// associative, and `\top{S}()` denotes the whole carrier of `S`, its unit. So reordering or
+/// regrouping conjuncts, and adding or removing a `\top{S}()` conjunct, give a pattern of the same
+/// denotation under every valuation. Replacing a subpattern by one of the same denotation leaves
+/// the axiom's denotation unchanged.
+///
+/// Why this shape: it is a choice among forms of equal meaning, and the choice is the form the
+/// backends' rule readers take. The rewrite is
+/// `\rewrites{S}(\and{S}(Q, L), \and{S}(\top{S}(), ψ))`, and its parts are read as follows.
+/// - The LLVM backend reads `Q` as the requires clause and `L` as the pattern matched. That is
+///   llvm-kompile's matching compiler, `splitTop` with a leading `\equals`, and the C++
+///   `get_left_hand_side`, `get_requires` and `get_right_hand_side`.
+/// - The Haskell backend reads `Q` as the requires clause too.
+/// - Both read `ψ` as the result.
+///
+/// The insertion-only alternative fails. That alternative keeps `\and{S}(L, Q)` and writes the
+/// right side `\and{S}(ψ, \top{S}())`. By the llvm-backend 0.1.140 source (C++ `get_builtin`; read,
+/// not run), the LLVM backend reads that right side as `ψ` only where `ψ` is an application of a
+/// declared symbol. A connective such as `\bottom` or `\dv` gives `\top`, and a variable gives no
+/// right side. Wrapping the whole
+/// conjunction, `\and{S}(\top{S}(), \and{S}(L, Q))`, makes llvm-kompile read `\and{S}(L, Q)` as the
+/// pattern, and it aborts there. Other shapes of a left-side conjunction, such as two `\equals`
+/// operands, an `\equals` to another value, or a `\not` operand, are wrapped as a whole, as before.
 ///
 /// # Errors
 ///
@@ -191,7 +232,9 @@ pub fn wrap_rewrite_sides(text: &str) -> Result<Rewritten<RewriteWrap>, FormRewr
         message: format!("the text parses but does not lex: {error}"),
     })?;
     let mut expected = definition.clone();
-    let mut insertions = Vec::new();
+    // Each edit replaces a byte range of the text: a wrap is two empty ranges (insertions), an
+    // exchange of a left side's two operands is their two ranges.
+    let mut edits: Vec<(Range<usize>, String)> = Vec::new();
     let mut applied = Vec::new();
     for (module_position, module) in definition.modules.iter().enumerate() {
         for (index, sentence) in module.sentences.iter().enumerate() {
@@ -236,13 +279,41 @@ pub fn wrap_rewrite_sides(text: &str) -> Result<Rewritten<RewriteWrap>, FormRewr
                     return Err(unfaithful("the path does not end at a rewrite"));
                 };
                 let mut outcome = [SideOutcome::AlreadyWrapped; 2];
-                for (slot, (side, range)) in [left, right].into_iter().zip(sides).enumerate() {
+                for (slot, (side, operand)) in [left, right].into_iter().zip(sides).enumerate() {
                     if is_wrapped(side, &sort) {
                         continue;
                     }
+                    if slot == 0 {
+                        match requires_operand(side, &sort) {
+                            Some(0) => {
+                                outcome[slot] = SideOutcome::RequiresFirst;
+                                continue;
+                            }
+                            Some(_) => {
+                                let conjuncts =
+                                    operand_tokens(&tokens, operand.0, TokenKind::MlAnd, 2)
+                                        .map_err(located)?;
+                                let first = byte_range(&tokens, conjuncts[0]);
+                                let second = byte_range(&tokens, conjuncts[1]);
+                                edits.push((first.clone(), text[second.clone()].to_owned()));
+                                edits.push((second, text[first].to_owned()));
+                                let Pattern::And { arguments, .. } = &mut **side else {
+                                    return Err(unfaithful("a requires side is no conjunction"));
+                                };
+                                arguments.swap(0, 1);
+                                outcome[slot] = SideOutcome::RequiresMovedFirst;
+                                continue;
+                            }
+                            None => {}
+                        }
+                    }
+                    let range = byte_range(&tokens, operand);
                     outcome[slot] = SideOutcome::Wrapped;
-                    insertions.push((range.start, format!("\\and{{{sort}}}(\\top{{{sort}}}(), ")));
-                    insertions.push((range.end, ")".to_owned()));
+                    edits.push((
+                        range.start..range.start,
+                        format!("\\and{{{sort}}}(\\top{{{sort}}}(), "),
+                    ));
+                    edits.push((range.end..range.end, ")".to_owned()));
                     let inner = std::mem::replace(&mut **side, Pattern::Top { sort: sort.clone() });
                     **side = and_top(&sort, inner);
                 }
@@ -257,7 +328,7 @@ pub fn wrap_rewrite_sides(text: &str) -> Result<Rewritten<RewriteWrap>, FormRewr
             }
         }
     }
-    let text = write_checked(text, insertions, &expected)?;
+    let text = write_edits_checked(text, edits, &expected)?;
     Ok(Rewritten { text, applied })
 }
 
@@ -2485,6 +2556,47 @@ fn is_wrapped(side: &Pattern, sort: &Sort) -> bool {
     }
 }
 
+/// Whether `pattern` is a requires clause at `sort`: `\equals{T,sort}(c, \dv{T}("true"))`.
+fn is_requires_clause(pattern: &Pattern, sort: &Sort) -> bool {
+    match pattern {
+        Pattern::Equals {
+            result_sort, right, ..
+        } => {
+            result_sort == sort
+                && matches!(&**right, Pattern::DomainValue { value, .. } if value.as_bytes() == b"true")
+        }
+        _ => false,
+    }
+}
+
+/// Where `side`'s requires clause is, if `side` is `\and{sort}(φ0, φ1)` (two operands) of which
+/// exactly one is a requires clause ([`is_requires_clause`]): its position, 0 or 1.
+fn requires_operand(side: &Pattern, sort: &Sort) -> Option<usize> {
+    let Pattern::And {
+        sort: and_sort,
+        arguments,
+    } = side
+    else {
+        return None;
+    };
+    if and_sort != sort || arguments.len() != 2 {
+        return None;
+    }
+    match (
+        is_requires_clause(&arguments[0], sort),
+        is_requires_clause(&arguments[1], sort),
+    ) {
+        (true, false) => Some(0),
+        (false, true) => Some(1),
+        _ => None,
+    }
+}
+
+/// The byte range of the text from the start of token `first` to the end of token `last`.
+fn byte_range(tokens: &[Token<'_>], (first, last): (usize, usize)) -> Range<usize> {
+    tokens[first].offset..tokens[last].offset + tokens[last].text.len()
+}
+
 /// The rewrites on the spine of an axiom's pattern, each as the path of operand positions from
 /// the pattern to it, in written order; or why the axiom is refused: a `\rewrites` off the spine.
 fn spine_rewrites(pattern: &Pattern) -> Result<Vec<Vec<usize>>, String> {
@@ -2550,15 +2662,15 @@ fn node_mut<'a>(
     Ok(node)
 }
 
-/// The sort of the rewrite at `path` in `pattern`, and the byte ranges of its two sides in the
-/// text, found by walking the tokens from `start`, the axiom pattern's first token, beside the
+/// The sort of the rewrite at `path` in `pattern`, and the first and last token of each of its two
+/// sides, found by walking the tokens from `start`, the axiom pattern's first token, beside the
 /// parsed pattern.
 fn rewrite_sides(
     pattern: &Pattern,
     path: &[usize],
     tokens: &[Token<'_>],
     start: usize,
-) -> Result<(Sort, [Range<usize>; 2]), FormRewriteError> {
+) -> Result<(Sort, [(usize, usize); 2]), FormRewriteError> {
     let mut node = pattern;
     let mut head = start;
     for &position in path {
@@ -2578,10 +2690,7 @@ fn rewrite_sides(
         return Err(unfaithful("the path does not end at a rewrite"));
     };
     let operands = operand_tokens(tokens, head, TokenKind::MlRewrites, 2)?;
-    let range = |(first, last): (usize, usize)| {
-        tokens[first].offset..tokens[last].offset + tokens[last].text.len()
-    };
-    Ok((sort.clone(), [range(operands[0]), range(operands[1])]))
+    Ok((sort.clone(), [operands[0], operands[1]]))
 }
 
 /// The index of the first token of the pattern of the axiom whose `axiom` keyword is token
@@ -2682,20 +2791,38 @@ fn after_group(tokens: &[Token<'_>], open: usize) -> Result<usize, FormRewriteEr
 /// offset in the order given), checked to parse as `expected`.
 fn write_checked(
     text: &str,
-    mut insertions: Vec<(usize, String)>,
+    insertions: Vec<(usize, String)>,
     expected: &Definition,
 ) -> Result<String, FormRewriteError> {
-    if insertions.is_empty() {
+    let edits = insertions
+        .into_iter()
+        .map(|(offset, inserted)| (offset..offset, inserted))
+        .collect();
+    write_edits_checked(text, edits, expected)
+}
+
+/// `text` with each edit's byte range replaced by its string, checked to parse as `expected`. The
+/// ranges must not overlap. Edits with one start are written in the order given, an empty range
+/// (an insertion) before a range it begins.
+fn write_edits_checked(
+    text: &str,
+    mut edits: Vec<(Range<usize>, String)>,
+    expected: &Definition,
+) -> Result<String, FormRewriteError> {
+    if edits.is_empty() {
         return Ok(text.to_owned());
     }
-    insertions.sort_by_key(|(offset, _)| *offset);
-    let extra: usize = insertions.iter().map(|(_, inserted)| inserted.len()).sum();
+    edits.sort_by_key(|(range, _)| (range.start, range.end));
+    let extra: usize = edits.iter().map(|(_, written)| written.len()).sum();
     let mut output = String::with_capacity(text.len() + extra);
     let mut cursor = 0;
-    for (offset, inserted) in &insertions {
-        output.push_str(&text[cursor..*offset]);
-        output.push_str(inserted);
-        cursor = *offset;
+    for (range, written) in &edits {
+        if range.start < cursor || range.end < range.start || range.end > text.len() {
+            return Err(unfaithful("two edits of the text overlap"));
+        }
+        output.push_str(&text[cursor..range.start]);
+        output.push_str(written);
+        cursor = range.end;
     }
     output.push_str(&text[cursor..]);
     let reread = parse_definition(&output).map_err(|error| FormRewriteError::Unfaithful {
@@ -2751,8 +2878,105 @@ mod tests {
         assert_eq!(result.applied[0].sort, "S{}");
     }
 
+    const REQUIRES_SORTS: &str = "  sort S{} []\n  sort B{} []\n  symbol a{}() : S{} []\n  symbol b{}() : S{} []\n  symbol p{}() : B{} []\n";
+
     #[test]
-    fn a_requires_clause_in_the_left_side_is_part_of_the_side() {
+    fn a_requires_clause_after_the_left_pattern_is_moved_first_and_the_right_side_wrapped() {
+        // The operands' own bytes, comments and spacing inside them included, are exchanged.
+        let text = module(&format!(
+            "{REQUIRES_SORTS}  axiom {{}} \\rewrites{{S{{}}}}(\\and{{S{{}}}}( a{{}}( /* l */ ) ,\n    \\equals{{B{{}}, S{{}}}}(p{{}}(), \\dv{{B{{}}}}(\"true\"))), b{{}}()) []\n"
+        ));
+        let result = wrapped(&text);
+        assert_eq!(
+            result.text,
+            module(&format!(
+                "{REQUIRES_SORTS}  axiom {{}} \\rewrites{{S{{}}}}(\\and{{S{{}}}}( \\equals{{B{{}}, S{{}}}}(p{{}}(), \\dv{{B{{}}}}(\"true\")) ,\n    a{{}}( /* l */ )), \\and{{S{{}}}}(\\top{{S{{}}}}(), b{{}}())) []\n"
+            ))
+        );
+        assert_eq!(
+            outcomes(&result),
+            [(5, 0, SideOutcome::RequiresMovedFirst, SideOutcome::Wrapped)]
+        );
+        assert_eq!(result.applied[0].left.as_str(), "requires-moved-first");
+        let again = wrapped(&result.text);
+        assert_eq!(again.text, result.text);
+        assert_eq!(
+            outcomes(&again),
+            [(
+                5,
+                0,
+                SideOutcome::RequiresFirst,
+                SideOutcome::AlreadyWrapped
+            )]
+        );
+        assert_eq!(again.applied[0].left.as_str(), "requires-first");
+    }
+
+    #[test]
+    fn a_requires_clause_already_first_is_left_and_only_the_right_side_wrapped() {
+        let text = module(&format!(
+            "{REQUIRES_SORTS}  axiom {{}} \\rewrites{{S{{}}}}(\\and{{S{{}}}}(\\equals{{B{{}}, S{{}}}}(p{{}}(), \\dv{{B{{}}}}(\"true\")), a{{}}()), X:S{{}}) []\n"
+        ));
+        let result = wrapped(&text);
+        assert_eq!(
+            result.text,
+            module(&format!(
+                "{REQUIRES_SORTS}  axiom {{}} \\rewrites{{S{{}}}}(\\and{{S{{}}}}(\\equals{{B{{}}, S{{}}}}(p{{}}(), \\dv{{B{{}}}}(\"true\")), a{{}}()), \\and{{S{{}}}}(\\top{{S{{}}}}(), X:S{{}})) []\n"
+            ))
+        );
+        assert_eq!(
+            outcomes(&result),
+            [(5, 0, SideOutcome::RequiresFirst, SideOutcome::Wrapped)]
+        );
+    }
+
+    #[test]
+    fn a_requires_shaped_right_side_or_a_left_conjunction_of_another_shape_is_wrapped() {
+        let requires = "\\equals{B{}, S{}}(p{}(), \\dv{B{}}(\"true\"))";
+        let other = "\\equals{B{}, S{}}(p{}(), \\dv{B{}}(\"false\"))";
+        let elsewhere = "\\equals{B{}, B{}}(p{}(), \\dv{B{}}(\"true\"))";
+        for left in [
+            format!("\\and{{S{{}}}}({requires}, {requires})"),
+            format!("\\and{{S{{}}}}(a{{}}(), {other})"),
+            format!("\\and{{S{{}}}}(a{{}}(), {requires}, b{{}}())"),
+            format!("\\and{{S{{}}}}(a{{}}(), \\not{{S{{}}}}(b{{}}()))"),
+            format!("\\and{{S{{}}}}(a{{}}(), {elsewhere})"),
+        ] {
+            let text = module(&format!(
+                "{REQUIRES_SORTS}  axiom {{}} \\rewrites{{S{{}}}}({left}, \\and{{S{{}}}}(a{{}}(), {requires})) []\n"
+            ));
+            let result = wrapped(&text);
+            assert_eq!(
+                outcomes(&result),
+                [(5, 0, SideOutcome::Wrapped, SideOutcome::Wrapped)],
+                "{left}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_requires_clause_of_a_rewrite_on_the_spine_is_moved_first_in_place() {
+        let text = module(&format!(
+            "{REQUIRES_SORTS}  axiom {{}} \\and{{S{{}}}}(\\rewrites{{S{{}}}}(\\and{{S{{}}}}(a{{}}(), \\equals{{B{{}}, S{{}}}}(p{{}}(), \\dv{{B{{}}}}(\"true\"))), b{{}}()), \\rewrites{{S{{}}}}(b{{}}(), a{{}}())) []\n"
+        ));
+        let result = wrapped(&text);
+        assert_eq!(
+            result.text,
+            module(&format!(
+                "{REQUIRES_SORTS}  axiom {{}} \\and{{S{{}}}}(\\rewrites{{S{{}}}}(\\and{{S{{}}}}(\\equals{{B{{}}, S{{}}}}(p{{}}(), \\dv{{B{{}}}}(\"true\")), a{{}}()), \\and{{S{{}}}}(\\top{{S{{}}}}(), b{{}}())), \\rewrites{{S{{}}}}(\\and{{S{{}}}}(\\top{{S{{}}}}(), b{{}}()), \\and{{S{{}}}}(\\top{{S{{}}}}(), a{{}}()))) []\n"
+            ))
+        );
+        assert_eq!(
+            outcomes(&result),
+            [
+                (5, 0, SideOutcome::RequiresMovedFirst, SideOutcome::Wrapped),
+                (5, 1, SideOutcome::Wrapped, SideOutcome::Wrapped),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_conjunction_with_an_equals_to_another_value_in_the_left_side_is_wrapped_as_a_whole() {
         let text = module(&format!(
             "{SORTS}  axiom {{}} \\rewrites{{S{{}}}}(\\and{{S{{}}}}(a{{}}(), \\equals{{S{{}}, S{{}}}}(a{{}}(), a{{}}())), b{{}}()) []\n"
         ));

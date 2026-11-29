@@ -1524,7 +1524,10 @@ pub fn replace_kore_attributes_native(
 /// `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, which denotes what `φ` denotes in every model,
 /// and every other byte unchanged; as JSON `{ text, applied }`, one `applied` entry per rewrite
 /// reached (`form_rewrites::wrap_rewrite_sides`). A side already of that form is left as is. A
-/// text that does not parse, and an axiom with a `\rewrites` off its spine, are errors.
+/// left side `\and{S}(L, Q)` holding a requires clause `Q` (`\equals{T,S}(c, \dv{T}("true"))`) is
+/// written `\and{S}(Q, L)` instead (`requires-moved-first`; already so: `requires-first`), of the
+/// same denotation since `\and` is commutative. A text that does not parse, and an axiom with a
+/// `\rewrites` off its spine, are errors.
 #[napi]
 pub fn wrap_rewrite_sides_native(definition_text: String) -> Result<String> {
     form_rewrites::wrap_rewrite_sides(&definition_text).map_err(napi_error)

@@ -14,7 +14,8 @@
 // each needed (the bisection removed each in turn and codegen then failed). The first three keep
 // what the text means; the fourth makes the leg's answers hold under a named hypothesis.
 //   0a. hasDomainValues{}() on each sort declaration that carries hook{}(..), and each side φ of
-//       each rewrite axiom written \and{S}(\top{S}(), φ) (the binding's addHasDomainValuesNative and
+//       each rewrite axiom written \and{S}(\top{S}(), φ), but a left side \and{S}(L, Q) holding a
+//       requires clause Q written \and{S}(Q, L) (the binding's addHasDomainValuesNative and
 //       wrapRewriteSidesNative, as reference-k-direct.mts step 0 argues: neither changes a model).
 //   0b. The prelude's SortK, SortKItem, inj (sortInjection{}()) and inj's simplification axiom
 //       written before the module's first sentence (addKPreludeNative): new names, and the axiom is
@@ -130,8 +131,8 @@
 // (`kk:t439-kompiled-start#initializer-value`, as reference-k-direct lists it) on every answer
 // that rests on the start (the run's).
 // `metrics` of a final: the form counts (form-has-domain-values-added, form-rewrite-sides-wrapped,
-// form-rewrite-sides-already-wrapped, llvm-prelude-sentences-added, llvm-prelude-sentences-reused,
-// llvm-stated-facts-skipped)
+// form-rewrite-sides-already-wrapped, form-rewrite-requires-moved-first, form-rewrite-requires-first,
+// llvm-prelude-sentences-added, llvm-prelude-sentences-reused, llvm-stated-facts-skipped)
 // and llvm-floats-canonicalised (Float domain values the backend wrote in another text than the
 // canonical one); no view compares them. Every other answer's reason ends with the form counts.
 //
@@ -227,7 +228,9 @@ const REQUIRED = [
 // ---------------------------------------------------------------------------------------------
 // Step 0: the text's form.
 
-export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped"; right: "wrapped" | "already-wrapped" };
+// `left` is requires-moved-first or requires-first where the left side holds a requires clause
+// (written first, or first already: reference-k-direct.mts step 0).
+export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped" | "requires-moved-first" | "requires-first"; right: "wrapped" | "already-wrapped" };
 export type DomainValuesAdded = { module: string; sentence: number; sort: string };
 export type SentenceAdded = { module: string; sentence: number; kind: string; name: string | null };
 export type Fact = { form: string; symbols: string[] };
@@ -250,6 +253,8 @@ export function formMetrics(form: Form): Record<string, number> {
     "form-has-domain-values-added": form.domainValues.length,
     "form-rewrite-sides-wrapped": sides.filter((s) => s === "wrapped").length,
     "form-rewrite-sides-already-wrapped": sides.filter((s) => s === "already-wrapped").length,
+    "form-rewrite-requires-moved-first": sides.filter((s) => s === "requires-moved-first").length,
+    "form-rewrite-requires-first": sides.filter((s) => s === "requires-first").length,
     "llvm-prelude-sentences-added": form.prelude.filter((s) => s.kind !== "reused").length,
     "llvm-prelude-sentences-reused": form.prelude.filter((s) => s.kind === "reused").length,
     "llvm-stated-facts-skipped": form.skipped.length,

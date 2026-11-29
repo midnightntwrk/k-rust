@@ -100,14 +100,20 @@ fn over_a_native_control_only_the_listed_sentences_change() {
     let wrapped_places = places(&wrapped);
     let added_places = places(&added);
     assert!(!wrapped_places.is_empty() && !added_places.is_empty());
-    assert!(
-        wrapped["applied"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|entry| entry["left"] == "wrapped" && entry["right"] == "wrapped"),
-        "a hand-written control's rule sides are not yet wrapped"
-    );
+    let lefts: Vec<&str> = wrapped["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| {
+            assert_eq!(
+                entry["right"], "wrapped",
+                "a control's right side is not yet wrapped"
+            );
+            entry["left"].as_str().unwrap()
+        })
+        .collect();
+    // c707's r1 holds its requires clause after its pattern; r2 holds none.
+    assert_eq!(lefts, ["requires-moved-first", "wrapped"]);
 
     let has_domain_values = Pattern::Application {
         symbol: Symbol {
@@ -146,9 +152,22 @@ fn over_a_native_control_only_the_listed_sentences_change() {
                 let Pattern::Rewrites { sort, left, right } = &**before_pattern else {
                     panic!("the control's rule is not one rewrite");
                 };
+                let rewrite = wrapped_places.iter().position(|p| *p == place).unwrap();
+                let expected_left = match lefts[rewrite] {
+                    "wrapped" => and_top(sort, left),
+                    _ => {
+                        let Pattern::And { sort, arguments } = &**left else {
+                            panic!("a requires side is no conjunction");
+                        };
+                        Pattern::And {
+                            sort: sort.clone(),
+                            arguments: vec![arguments[1].clone(), arguments[0].clone()],
+                        }
+                    }
+                };
                 let expected = Pattern::Rewrites {
                     sort: sort.clone(),
-                    left: Box::new(and_top(sort, left)),
+                    left: Box::new(expected_left),
                     right: Box::new(and_top(sort, right)),
                 };
                 assert_eq!(**after_pattern, expected);
