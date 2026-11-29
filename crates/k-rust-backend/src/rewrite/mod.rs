@@ -905,8 +905,9 @@ pub struct ExecutionOptions {
     /// `start-counter`'s `initializer-value` (k-rust's `AdmittedStart::content_readings`). Every
     /// path starts from that content, so in default mode each initial state, and every leaf after
     /// it, records the reading, and in strict mode each initial state stops at
-    /// `open(<parameter>)`, taking no reading of it (`open_point::unread_start_reading`; empty by
-    /// default, as for a request's own pattern, whose content is as written).
+    /// `open(<parameter>)`, taking no reading of it, unless [`Self::named_readings`] grants it
+    /// (`open_point::unread_start_reading`; empty by default, as for a request's own pattern,
+    /// whose content is as written).
     pub start_readings: Vec<crate::open_point::ParameterReading>,
     /// The rules whose steps an in-process probe observes, on their before or after side
     /// (`probe`, [`execute_with_probe`]); none by default. Without a probe nothing is asked and

@@ -19120,9 +19120,12 @@ fn unconstrained_final(item: &str) -> String {
 const ANYWHERE_VALUE_READING: &str = "anywhere-production-value=is-value";
 
 /// Whether `stderr` holds no warning and `readings`, the run's report, is
-/// [`ANYWHERE_VALUE_READING`] alone.
+/// [`ANYWHERE_VALUE_READING`] beside [`START_COUNTER_READING`], which every default krun of a
+/// kompiled definition takes at its admitted start. Moved: the report held the anywhere reading
+/// alone, before the run recorded its start's reading (ticket krust-start-counter-reading).
 fn takes_only_the_anywhere_value_reading(stderr: &str, readings: &[String]) -> bool {
-    !stderr.lines().any(|line| line.starts_with("warning:")) && readings == [ANYWHERE_VALUE_READING]
+    !stderr.lines().any(|line| line.starts_with("warning:"))
+        && readings == [ANYWHERE_VALUE_READING, START_COUNTER_READING]
 }
 
 /// `(S1 ; a) ; S3 => S1 ; S3` nests `seq` on its own left-hand side, and every pair it makes

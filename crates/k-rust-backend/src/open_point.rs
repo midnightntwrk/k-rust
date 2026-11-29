@@ -2045,7 +2045,8 @@ pub(crate) fn note_load_readings(readings: &[ParameterReading]) {
 /// collection of a run's initial state, so each reading taken is a fact of every path from it.
 /// The state itself is the start under that reading only, so it is the first work that rests on
 /// it: a default-mode run takes each reading its parameter's choice admits and records it; a
-/// strict run takes none and stops there, before any step. The point of the first reading not
+/// strict run takes none and stops there, before any step, except a reading its named readings
+/// grant ([`NamedReadings`]), which it takes and steps on. The point of the first reading not
 /// taken is given back (`None` where every one is taken); a state that holds it stops at
 /// `open(<parameter>)`.
 pub(crate) fn unread_start_reading(readings: &[ParameterReading]) -> Option<OpenPoint> {
