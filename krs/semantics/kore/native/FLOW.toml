@@ -189,6 +189,14 @@ reason = "t13 reason (6): the self-equation f(a) = f(a) fixes no value, so under
 
 [[waiver]]
 check = "expectation"
+program = "native/controls/c793-resid-dropped-by-map-choice/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
+cites = "kk:t13-fn-no-equation"
+ticket = "KK-EQ-SILENT"
+reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(a) under the definedness of the residual f(c) that MAP.choice drops (end.toml's argument, KDREVB); kore.k writes no such condition and answers KK-EQ-SILENT at choice's value"
+
+[[waiver]]
+check = "expectation"
 program = "texts/t423-unstated-fact-conditional-end/kore-k.toml"
 reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
 cites = "kk:t423-unstated-fact-conditional-end"
