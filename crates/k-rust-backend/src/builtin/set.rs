@@ -114,9 +114,10 @@ pub(super) fn evaluate(
 /// A set of two or more elements has two or more elements wherever it is defined (set
 /// concatenation is nilpotent), and which of them the hook gives is not a consequence of the
 /// definition (kk:t206-collection-order-choice (3)): it is the open point collection-member-order
-/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: a
-/// strict run stops; a default-mode run takes `value-order` on the library's `Set` and records
-/// it). The evaluator's choice is the element `Set2List` lists first, the first of the set's
+/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: on the
+/// library's `Set` of constructor-like members and no rest a strict run stops, and a
+/// default-mode run takes `value-order` and records it; elsewhere nothing rests on the point
+/// and nothing stops). The evaluator's choice is the element `Set2List` lists first, the first of the set's
 /// stored elements (`concrete_set`), so the two hooks agree: the least element in k-rust's term
 /// order. With every element constructor-like and no rest, the stored order is an order of the
 /// elements' values (domain values are canonical), so the choice is a function of the set, as
@@ -197,18 +198,14 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
     // records (`collision`): the check costs the union, `O(m log(n/m + 1))` nodes for operands
     // of `n` and `m` elements, rather than a pass over both.
     let united = left_elements.union(right_elements);
-    // Elements of the two operands that differ only at hookless literals are apart only under
-    // kk:t440-hookless-token-dv's sentence (a), and an element both hold makes the union
-    // `\bottom` only where its literal denotes at most one element (sentence (b)).
-    if left_elements.summary().extra.holds_hookless_key()
-        && right_elements.summary().extra.holds_hookless_key()
-        && crate::hookless::decides().is_none()
-    {
-        return Ok(BuiltinResult::NotApplicable);
-    }
+    let holds_hookless = left_elements.summary().extra.holds_hookless_key()
+        && right_elements.summary().extra.holds_hookless_key();
     if united.summary().collision {
         // The least element both hold, adjacent in the union, is shared only where it denotes
-        // at most one element (`Term::at_most_one_element_read`).
+        // at most one element (`Term::at_most_one_element_read`, which asks
+        // kk:t440-hookless-token-dv's sentence (b) where that element holds a hookless
+        // literal). The overlap rests on that one element alone: whether other elements are
+        // apart (sentence (a)) decides nothing here.
         if united
             .iter()
             .zip(united.iter().skip(1))
@@ -237,13 +234,16 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
         }
         return Ok(BuiltinResult::Bottom(Undefinedness::Stated));
     }
-    Ok(into
-        .build_from(
-            united,
-            &left_definition.element_sort,
-            left_rest.clone().or_else(|| right_rest.clone()),
-        )
-        .into())
+    // Elements of the two operands that differ only at hookless literals are apart only under
+    // kk:t440-hookless-token-dv's sentence (a), on which the union's definedness rests: asked
+    // once the union is built, so that a union that does not fit the declared collection rests
+    // on no reading.
+    let built = into.build_from(
+        united,
+        &left_definition.element_sort,
+        left_rest.clone().or_else(|| right_rest.clone()),
+    );
+    Ok(super::answer_reading_hookless(built, holds_hookless).into())
 }
 
 fn element(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<Term>> {
@@ -387,33 +387,18 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     if definition != right_definition {
         return Ok(None);
     }
-    // Elements that differ only at hookless literals are different values only under
-    // kk:t440-hookless-token-dv's sentence (a), and removing an equal one removes all of its
-    // elements only under (b).
-    if left_elements.summary().extra.holds_hookless_key()
-        && right_elements.summary().extra.holds_hookless_key()
-        && crate::hookless::decides().is_none()
-    {
-        return Ok(None);
-    }
     let Some(into) = result.set(Some(definition)) else {
         return Ok(None);
     };
-    // An element both hold is removed, every element of it, only where it denotes at most one
-    // element (`Term::at_most_one_element_read`); a hookless literal's sentence (b) is asked
-    // above, so this asks a constructor's `one-value` only, at the first removed element that
-    // needs it.
-    let mut unread = false;
-    let mut removed = |element: &Term| {
-        unread = unread || !element.at_most_one_element_read();
-    };
+    // The elements both hold, each removed, every element of it.
+    let mut removed = Vec::new();
     let kept = if right_elements.len() < left_elements.len() {
         right_elements
             .iter()
             .fold(left_elements.clone(), |kept, element| {
                 match kept.search(element) {
                     Ok(index) => {
-                        removed(element);
+                        removed.push(element);
                         kept.remove_at(index).0
                     }
                     Err(_) => kept,
@@ -426,7 +411,7 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
                 .filter(|element| {
                     let found = right_elements.search(element).is_ok();
                     if found {
-                        removed(element);
+                        removed.push(*element);
                     }
                     !found
                 })
@@ -434,10 +419,19 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
                 .collect(),
         )
     };
-    if unread {
-        return Ok(None);
-    }
-    Ok(into.build_from(kept, &definition.element_sort, None))
+    let built = into.build_from(kept, &definition.element_sort, None);
+    // Elements that differ only at hookless literals are different values only under
+    // kk:t440-hookless-token-dv's sentence (a), and removing an equal one removes all of its
+    // elements only where it denotes at most one element (`Term::at_most_one_element_read`: a
+    // hookless literal's sentence (b), a constructor's `one-value`, at the first removed element
+    // that needs it). Both are asked once the result is built: a result that does not fit the
+    // declared collection rests on no reading.
+    let built = super::answer_reading_hookless(
+        built,
+        left_elements.summary().extra.holds_hookless_key()
+            && right_elements.summary().extra.holds_hookless_key(),
+    );
+    Ok(super::answer_reading_one_elements(built, removed))
 }
 
 /// Whether `Set2List` of `arguments` lists two or more elements, in an order the definition
@@ -1488,5 +1482,73 @@ mod tests {
                 "{undecided:?}"
             );
         }
+    }
+
+    /// `SET.difference` and `SET.concat` of sets whose elements differ only at hookless
+    /// literals rest on kk:t440-hookless-token-dv: the kept elements are apart from the removed
+    /// ones and the concatenated ones from each other (sentence (a)), a removed element is one
+    /// element (sentence (b)). Each reads the point only where it answers. Where the result
+    /// does not fit the declared collection (an element sort the elements are not of, an opaque
+    /// rest of another set sort), the hook gives no answer, which rests on no reading: a
+    /// default-mode run records nothing and a strict run does not stop. Moved: each hook asked
+    /// the point before it built the result.
+    #[test]
+    fn hookless_elements_are_read_only_where_the_hook_answers() {
+        use crate::builtin::open_point_scopes::assert_reads_only_where_answering;
+        use crate::open_point::{DISTINCT_ELEMENTS, OpenPoint};
+        let point = OpenPoint::HOOKLESS_TOKEN_LITERAL;
+        let hookless = |text: &str| {
+            Term::domain_value_of(
+                crate::term::DomainKind::Token,
+                Sort::simple("SortKItem"),
+                text,
+            )
+        };
+        let (k1, k2) = (hookless("k1"), hookless("k2"));
+        let other_elements = CollectionMetadata::Set(Arc::new(ListDefinition {
+            element_sort: Sort::simple("SortOther"),
+            ..(*shape("SortOtherSet")).clone()
+        }));
+        let other_sort = CollectionMetadata::Set(shape("SortSetB"));
+
+        let left = Term::set(
+            set_definition(),
+            vec![k1.clone(), k2.clone(), item("a")],
+            None,
+        );
+        let right = Term::set(set_definition(), vec![k1.clone()], None);
+        let kept = Term::set(set_definition(), vec![k2.clone(), item("a")], None);
+        let library = sets();
+        let difference_in = |declared: &CollectionMetadata| {
+            difference(&[left.clone(), right.clone()], into(declared)).unwrap()
+        };
+        assert_reads_only_where_answering(point, DISTINCT_ELEMENTS, Some(Some(kept)), None, || {
+            difference_in(&library)
+        });
+        assert_reads_only_where_answering(point, DISTINCT_ELEMENTS, None, None, || {
+            difference_in(&other_elements)
+        });
+
+        let rest = Term::variable(Variable::new("R", Sort::simple("SortSet")));
+        let left = Term::set(set_definition(), vec![k1.clone()], Some(rest.clone()));
+        let right = Term::set(set_definition(), vec![k2.clone()], None);
+        let united = Term::set(set_definition(), vec![k1, k2], Some(rest));
+        let concat_in = |declared: &CollectionMetadata| {
+            concat(&[left.clone(), right.clone()], into(declared)).unwrap()
+        };
+        assert_reads_only_where_answering(
+            point,
+            DISTINCT_ELEMENTS,
+            Some(BuiltinResult::Value(united)),
+            BuiltinResult::NotApplicable,
+            || concat_in(&library),
+        );
+        assert_reads_only_where_answering(
+            point,
+            DISTINCT_ELEMENTS,
+            None,
+            BuiltinResult::NotApplicable,
+            || concat_in(&other_sort),
+        );
     }
 }

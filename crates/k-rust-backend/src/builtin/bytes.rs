@@ -718,18 +718,24 @@ fn pad_mint(arguments: &[Term], left: bool, allowance: &Allowance) -> HookResult
     // A pad value outside `[0..255]` at the unsigned values (kk:t181-pad-at-least; an unsigned
     // length is never negative): no value either way.
     let agree = |unsigned: &[BigInt], _: &[BigInt]| unsigned[1].to_u8().is_none();
-    match mint_integers(&[length, value], agree)? {
-        Ok(integers) => padded(
-            hook,
-            &arguments[0],
-            &integers[0],
-            &integers[1],
-            left,
-            allowance,
-            &arguments[1],
-        ),
-        Err(answer) => Ok(answer),
-    }
+    let words = [length, value];
+    // The signedness read is asked only where the padded result is produced
+    // (`super::asked_once_settled`): a length above the cap at the integers it reads refuses
+    // the application, which then rests on no reading.
+    super::asked_once_settled(super::gives_an_answer, || {
+        match mint_integers(&words, agree)? {
+            Ok(integers) => padded(
+                hook,
+                &arguments[0],
+                &integers[0],
+                &integers[1],
+                left,
+                allowance,
+                &arguments[1],
+            ),
+            Err(answer) => Ok(answer),
+        }
+    })
 }
 
 /// `lengthBytes(B)` at `MInt{W}`, `W` the width of the application's sort `result_sort`: the
@@ -1278,13 +1284,14 @@ mod tests {
     /// pad byte 256 there is no value under either reading (the byte is outside `[0..255]`), so
     /// nothing is read. With the byte 0, `unsigned` gives a value of `2^63` bytes, which exists
     /// and the backend does not build (the refusal of the Int pad at the same integers), and
-    /// `signed` a negative length, no value: a default-mode run records `unsigned` and a strict
-    /// run stops.
+    /// `signed` a negative length, no value. The refusal is no answer, so it rests on no
+    /// reading: a default-mode run records nothing and a strict run does not stop (ruling a8).
+    /// Moved: a default-mode run recorded `unsigned` and a strict run stopped before the pad
+    /// refused.
     #[test]
     fn the_pads_at_a_top_bit_length_are_the_int_pads_at_its_unsigned_value() {
         use crate::builtin::open_point_scopes::in_mode;
         use crate::open_point::{ParameterReading, ReadingMode};
-        let point = OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS;
         let top = BigUint::from(1_u8) << 63_u32;
         for (mint_hook, int_hook) in [
             ("BYTES.padLeftMInt", "BYTES.padLeft"),
@@ -1307,11 +1314,6 @@ mod tests {
                     "{mint_hook} {mode:?}"
                 );
             }
-            assert_eq!(
-                in_mode(ReadingMode::Strict, || evaluate(mint_hook, &mint(0))),
-                Err(point),
-                "{mint_hook} strict"
-            );
             let refused = evaluate(int_hook, &int(0)).unwrap();
             assert!(
                 matches!(
@@ -1320,16 +1322,22 @@ mod tests {
                 ),
                 "{int_hook}: {refused:?}"
             );
-            let (result, readings) =
-                in_mode(ReadingMode::Default, || evaluate(mint_hook, &mint(0))).unwrap();
-            assert!(
-                matches!(
-                    result,
-                    BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { .. })
-                ),
-                "{mint_hook}: {result:?}"
-            );
-            assert_eq!(readings, [ParameterReading::of(point, UNSIGNED)]);
+            for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                let (result, readings) = in_mode(mode, || evaluate(mint_hook, &mint(0)))
+                    .unwrap_or_else(|point| panic!("{mint_hook} {mode:?} stopped at {point:?}"));
+                assert!(
+                    matches!(
+                        result,
+                        BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge { .. })
+                    ),
+                    "{mint_hook} {mode:?}: {result:?}"
+                );
+                assert_eq!(
+                    readings,
+                    Vec::<ParameterReading>::new(),
+                    "{mint_hook} {mode:?}"
+                );
+            }
         }
     }
 
