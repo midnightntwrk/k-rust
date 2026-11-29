@@ -15523,6 +15523,88 @@ fn assert_undecided(verdicts: &BTreeMap<String, String>, claim: &str, output: &s
     );
 }
 
+/// `claim-without-path-attribute` (kk:t230-claim-reading, point claim-modality, default
+/// `claim-all-path`): a claim that neither it nor its module marks `one-path` or `all-path`
+/// states no claim type of its own; krust writes it with the all-path modality and lists that
+/// reading on the claim's KORE (`kRustClaimReadings`), so a default-mode proof records it and a
+/// strict one stops before its first step naming the row, taking no reading. Both through the
+/// source route and through a spec compiled to disk first (`kcompile --for-proving`, then
+/// `kprove --compiled-definition`), where no frontend runs in the proving process. Controls: the
+/// claim marked `[all-path]` or `[one-path]`, and the module marked `[all-path]`, take no reading
+/// and prove in both modes.
+#[test]
+fn kprove_records_the_modality_of_a_claim_with_no_path_attribute() {
+    let source = |module_attribute: &str, claim_attribute: &str| {
+        format!(
+            r#"
+module PATH
+  syntax Pgm ::= "a" | "b"
+  configuration <k> $PGM:Pgm </k>
+  rule <k> a => b </k>
+endmodule
+
+module PATH-SPEC {module_attribute}
+  imports PATH
+  claim [go]: <k> a => b </k> {claim_attribute}
+endmodule
+"#
+        )
+    };
+    let all_path = ["claim-without-path-attribute=claim-all-path"];
+    let unmarked = source("", "");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&unmarked, "PATH", "PATH-SPEC", &[]);
+    assert_eq!(claim_verdict(&verdicts, "PATH-SPEC.go", &output), "proven");
+    assert_eq!(readings, all_path, "{output}");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(&unmarked, "PATH", "PATH-SPEC", &["--strict-readings"]);
+    assert_undecided(&verdicts, "PATH-SPEC.go", &output);
+    assert!(output.contains("claim-without-path-attribute"), "{output}");
+    assert!(readings.is_empty(), "{readings:?}");
+
+    // The compiled route: the reading reaches the proof through the claim's KORE alone.
+    let (root, definition) = fixture();
+    fs::write(&definition, &unmarked).unwrap();
+    let compiled = root.join("compiled");
+    kcompile_for_proving(&definition, "PATH-SPEC", "PATH", &compiled);
+    let (output, readings) = kprove_compiled_readings(&compiled, "PATH-SPEC", &[]);
+    let lines = claim_lines(&output);
+    assert!(
+        output.status.success() && lines[0].starts_with("claim PATH-SPEC.go: proven"),
+        "{lines:?}"
+    );
+    assert_eq!(readings, all_path, "{lines:?}");
+    let (output, readings) =
+        kprove_compiled_readings(&compiled, "PATH-SPEC", &["--strict-readings"]);
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        !output.status.success() && text.contains("claim-without-path-attribute"),
+        "{text}"
+    );
+    assert!(readings.is_empty(), "{readings:?}");
+    fs::remove_dir_all(root).unwrap();
+
+    for (module_attribute, claim_attribute) in
+        [("", "[all-path]"), ("", "[one-path]"), ("[all-path]", "")]
+    {
+        let marked = source(module_attribute, claim_attribute);
+        for mode in [&[][..], &["--strict-readings"][..]] {
+            let (verdicts, output, readings) =
+                claim_verdicts_and_readings(&marked, "PATH", "PATH-SPEC", mode);
+            assert_eq!(
+                claim_verdict(&verdicts, "PATH-SPEC.go", &output),
+                "proven",
+                "{module_attribute} {claim_attribute} {mode:?}"
+            );
+            assert!(readings.is_empty(), "{readings:?}");
+        }
+    }
+}
+
 /// domains.md leaves the order of `keys_list` open, so neither order of the three keys is a
 /// consequence of the definition: no claim about it is proven, and none is disproved.
 #[test]

@@ -423,19 +423,31 @@ pub fn prove_claim(
     // the proof rests on the rows from its start: a default-mode proof takes
     // `can-evaluate-to-true` and records it, a strict one stops at the claim's left-hand side,
     // taking no reading (the `open(<parameter>)` halt), without a step.
-    let open_start = if crate::literal::answer(&claim.open_literals)
-        .is_some_and(|answer| answer != crate::open_point::Answer::Read)
-    {
-        Some(crate::literal::open_point_failure(&claim.lhs.term))
-    } else {
-        match claim.requires_reads.answer(true) {
-            None | Some((_, crate::open_point::Answer::Read)) => None,
-            Some((point, _)) => Some(crate::simplify::SimplificationError::OpenPoint {
+    //
+    // First, the readings the frontend took in writing the claim's KORE
+    // (`ReachabilityClaim::frontend_readings`): the claim is what its K text states under them
+    // only, so every answer of the proof rests on them. A default-mode proof takes each and
+    // records it; a strict one stops at the claim's left-hand side naming the first one's
+    // parameter, without a step (`open_point::unread_start_reading`).
+    let open_start =
+        if let Some(point) = crate::open_point::unread_start_reading(&claim.frontend_readings) {
+            Some(crate::simplify::SimplificationError::OpenPoint {
                 point,
                 term: claim.lhs.term.clone(),
-            }),
-        }
-    };
+            })
+        } else if crate::literal::answer(&claim.open_literals)
+            .is_some_and(|answer| answer != crate::open_point::Answer::Read)
+        {
+            Some(crate::literal::open_point_failure(&claim.lhs.term))
+        } else {
+            match claim.requires_reads.answer(true) {
+                None | Some((_, crate::open_point::Answer::Read)) => None,
+                Some((point, _)) => Some(crate::simplify::SimplificationError::OpenPoint {
+                    point,
+                    term: claim.lhs.term.clone(),
+                }),
+            }
+        };
     if let Some(failure) = open_start {
         return Ok(ProofResult {
             status: ProofStatus::Indeterminate,
@@ -459,8 +471,9 @@ pub fn prove_claim(
     }
     // A claim whose meaning cannot be stated is no assumption either, trusted or not; one
     // holding an out-of-range literal, or whose `requires` or `ensures` reads a row of the
-    // condition encoding, is one in default reading mode only, which records the reading it rests on;
-    // leaving it out elsewhere assumes nothing.
+    // condition encoding, or that rests on a reading the frontend took in writing it
+    // (`ReachabilityClaim::frontend_readings`), is one in default reading mode only, which
+    // records the reading it rests on; leaving it out elsewhere assumes nothing.
     let circularities = circularities
         .iter()
         .copied()
@@ -468,7 +481,8 @@ pub fn prove_claim(
             circularity.unstated.is_none()
                 && ((circularity.open_literals.is_empty()
                     && !circularity.requires_reads.any()
-                    && !circularity.ensures_reads.any())
+                    && !circularity.ensures_reads.any()
+                    && circularity.frontend_readings.is_empty())
                     || crate::open_point::current()
                         == Some(crate::open_point::ReadingMode::Default))
         })
@@ -2573,6 +2587,13 @@ fn apply_claim_noting_instance(
     {
         return undecided();
     }
+    // So does one that rests on readings the frontend took in writing it
+    // (`ReachabilityClaim::frontend_readings`): it states what it states under them only.
+    if !matches!(matched, MatchResult::Failed(_))
+        && crate::open_point::unread_start_reading(&claim.frontend_readings).is_some()
+    {
+        return undecided();
+    }
     let matched = match matched {
         MatchResult::Success(substitution) => MatchSolution::new(substitution),
         MatchResult::Failed(_) => return Ok(ClaimApplication::NotApplicable),
@@ -3131,6 +3152,7 @@ fn freshen_claim(
         open_literals: claim.open_literals.clone(),
         requires_reads: claim.requires_reads,
         ensures_reads: claim.ensures_reads,
+        frontend_readings: claim.frontend_readings.clone(),
     }
 }
 
@@ -3859,6 +3881,7 @@ mod tests {
             open_literals: Vec::new(),
             requires_reads: crate::rule::RequiresReads::default(),
             ensures_reads: crate::rule::RequiresReads::default(),
+            frontend_readings: Vec::new(),
         }
     }
 
@@ -4038,6 +4061,7 @@ mod tests {
             open_literals: Vec::new(),
             requires_reads: crate::rule::RequiresReads::default(),
             ensures_reads: crate::rule::RequiresReads::default(),
+            frontend_readings: Vec::new(),
         }
     }
 
@@ -8225,6 +8249,7 @@ mod tests {
             open_literals: Vec::new(),
             requires_reads: crate::rule::RequiresReads::default(),
             ensures_reads: crate::rule::RequiresReads::default(),
+            frontend_readings: Vec::new(),
         };
         let refused = super::prove_claim(
             &definition,
@@ -8280,6 +8305,7 @@ mod tests {
             open_literals: Vec::new(),
             requires_reads: crate::rule::RequiresReads::default(),
             ensures_reads: crate::rule::RequiresReads::default(),
+            frontend_readings: Vec::new(),
         };
         let prove = |cancels| {
             let token = crate::stop::CancellationToken::new();

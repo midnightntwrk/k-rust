@@ -37,8 +37,10 @@
 //!    the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
 //! 3. `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
 //!    krust-hookless-dv-reading.
-//! 4. `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
-//!    krust-claim-without-path-attribute.
+//! 4. (`claim-without-path-attribute` is recorded: the frontend lists claim-all-path on the
+//!    claim's KORE, `kRustClaimReadings`, and the claim's proof takes it before its first step,
+//!    `ReachabilityClaim::frontend_readings`; k-rust's
+//!    `kprove_records_the_modality_of_a_claim_with_no_path_attribute`.)
 //! 5. `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
 //!    krust-claim-unmentioned-counter.
 //! 6. `array-value-identity`: representations, at the term layer (`==K`, matching, unification,

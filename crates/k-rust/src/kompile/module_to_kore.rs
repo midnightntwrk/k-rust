@@ -916,10 +916,12 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
         .map_err(|error| DeclarationError::Relations(RelationError::CircularSubsort(error)))?;
     let injector = SortInjector::new(definition, module)?;
     let converter = TermConverter::new(definition, module)?;
-    let default_reachability =
-        reachability_mode(&definition.module(module_id).attributes).or(options
-            .default_claims_to_all_path
-            .then_some(ReachabilityMode::AllPath));
+    // The module's own mark and the option's default are kept apart: a claim the option gives
+    // its modality takes a reading there, which it lists (`RuleEmissionContext`).
+    let module_reachability = reachability_mode(&definition.module(module_id).attributes);
+    let default_reachability = options
+        .default_claims_to_all_path
+        .then_some(ReachabilityMode::AllPath);
     let mut module_rules = Vec::with_capacity(rules.rules().len());
     for (_, rule) in rules.rules() {
         // A generated lambda is `\bottom` off its pattern; the Rust target states it with an
@@ -978,6 +980,7 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
         injector: &injector,
         converter: &converter,
         module_rules: &module_rules,
+        module_reachability,
         default_reachability,
         roles: &roles,
         condition_form: ConditionForm::for_backend(options.backend),

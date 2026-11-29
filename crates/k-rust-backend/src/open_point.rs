@@ -106,6 +106,14 @@ open_points! {
     /// ([`unread_start_reading`]).
     pub const START_COUNTER: Self = Self::at("start-counter");
 
+    /// kk:t230-claim-reading, point claim-modality: the claim type of a claim written with
+    /// neither `one-path` nor `all-path`, on it or on its module. The frontend writes the
+    /// claim's modality into its KORE and lists the reading it took there on the claim
+    /// (`k_rust_kore::names::KoreAttribute::ClaimReadings`); the claim states what it states
+    /// under that reading only, so its proof answers the point before its first step
+    /// ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+    pub const CLAIM_WITHOUT_PATH_ATTRIBUTE: Self = Self::at("claim-without-path-attribute");
+
     /// kk:t425-eq-owise-beside-another-priority: the number of a function equation marked
     /// `owise{}()` beside a priority of another number N, where at an application it and an
     /// equation of its function whose number lies between N and 200 both may apply
@@ -1012,6 +1020,11 @@ pub const DISTINCT_ELEMENTS: &str = "distinct-elements";
 /// answers the point at its start ([`unread_start_reading`]).
 pub const START_COUNTER_INITIALIZER_VALUE: ParameterReading =
     ParameterReading::at(OpenPoint::START_COUNTER, "initializer-value");
+/// kk:t230-claim-reading's reading `claim-all-path`: a claim with no path attribute, on it or its
+/// module, is an all-path claim, which the frontend writes with the all-path modality and lists
+/// on the claim ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+pub const CLAIM_ALL_PATH: ParameterReading =
+    ParameterReading::at(OpenPoint::CLAIM_WITHOUT_PATH_ATTRIBUTE, "claim-all-path");
 /// kk:t411-rewrite-free-set-variable's reading `model-condition`: a step is an instance of a rule
 /// at some valuation, set variables included, so a rewrite axiom's left-side set variable bound
 /// to the matched element gives a successor, and the closure admits others the text does not
