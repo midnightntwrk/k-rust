@@ -6928,12 +6928,14 @@ module KORE-NATIVE
   // A surrogate's number is a code point, no point of t174's: chrChar there is kk:t712-chrchar-surrogate's
   // point, parameter chrchar-surrogate-number, decided default rest. Under string-surrogate-code-points'
   // decided scalar-values-only (kk:t802-string-surrogate-characters's point) no String holds a surrogate, so no character has the
-  // number, and the text states neither a value nor that there is none: each interpretation gives its
-  // own String or none, and the application stays a residual of unknown definedness (h2Rest, as
-  // [t176-count-empty-rest]). Alternative: no-value, t712-no-value-taken. surrogate-string stands only
+  // number: chrChar is not total, and no string of one code point of that number exists, so it has no
+  // value there (no-value; row chrchar-surrogate-number decided so by a8's ruling on KCore's rel51,
+  // 2026-11-29; h2None, no host call). Alternatives: rest, t712-rest-taken (the application a
+  // residual, the decision this replaces, as [t176-count-empty-rest] leaves one); fffd-substitution,
+  // t712-fffd-substitution (an implementation's U+FFFD). surrogate-string stands only
   // with t802's surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
-  rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2Rest requires V >=Int 55296 andBool V <=Int 57343
+  rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V >=Int 55296 andBool V <=Int 57343
   rule chrDom(_) => h2In [owise]
   rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1
   rule ordDom(_) => h2In [owise]

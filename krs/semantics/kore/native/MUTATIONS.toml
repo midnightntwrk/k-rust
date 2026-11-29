@@ -1229,20 +1229,20 @@ misunderstanding = "kk:t174-chr-off-range's reading some-value is taken: chrChar
   replace = '''ordDom(ListItem(hStr(S))) => h2Open(ticketStrUnnamed()) requires lengthString(S) =/=Int 1'''
 
 [[mutation]]
-id = "t712-no-value-taken"
-misunderstanding = "kk:t712-chrchar-surrogate's reading no-value is taken: chrChar at a surrogate's number (55296 to 57343) has no value; the registry's decided default is rest (kcore/open-points.toml chrchar-surrogate-number), the text stating neither a value nor that there is none, since under string-surrogate-code-points' scalar-values-only no character has the number. The edit is at the labelled rule t712-chrchar-surrogate-rest (kore.k STRSLICE, chrDom). native/controls/c820-kddefcite-t712-chrchar-surrogate kills it: under rest go's one final is c(chr(55296)), the residual; under no-value go's rule gives go no successor (t03's decided default applied-blocks), {}"
+id = "t712-rest-taken"
+misunderstanding = "kk:t712-chrchar-surrogate's reading rest is taken: chrChar at a surrogate's number (55296 to 57343) is each interpretation's own String or none, so the application stays a residual of unknown definedness (h2Rest), the registry row chrchar-surrogate-number's decision before a8's ruling on KCore's rel51 (against the decided default no-value: under string-surrogate-code-points' scalar-values-only no character has the number, and chrChar, not total, has no value there). The edit is at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom). native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: go => c(chr(55296)) beside go => d, under no-value {d}; taken, {c(chr(55296)), d}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2Rest'''
-  replace = '''rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2None'''
+  find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None'''
+  replace = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2Rest'''
 
 [[mutation]]
 id = "t712-fffd-substitution"
-misunderstanding = "A probe, no reading: chrChar at a surrogate's number (55296 to 57343) gives the String of the one code point U+FFFD, the replacement character. That is the Haskell backend's measured behaviour (PROBE10 cases 062 and 063, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129), an implementation alternative and no reading of kk:t712-chrchar-surrogate: no sentence of K's text names U+FFFD at chrChar (the registry row chrchar-surrogate-number names it fffd-substitution, a mutant beside the decided default rest). The edits are at the labelled rule t712-chrchar-surrogate-rest (kore.k STRSLICE, chrDom), which lets the host compute there, and at the host rule of STRING.chr, which computes chrChar(65533) at such a number. native/controls/c820-kddefcite-t712-chrchar-surrogate kills it: under rest go's one final is c(chr(55296)), the residual; under the edit it is c of the one-character String U+FFFD (krust krun of the mutant's own kcompile, KDPREMEX)"
+misunderstanding = "A probe, no reading: chrChar at a surrogate's number (55296 to 57343) gives the String of the one code point U+FFFD, the replacement character. That is the Haskell backend's measured behaviour (PROBE10 cases 062 and 063, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129), an implementation alternative and no reading of kk:t712-chrchar-surrogate: no sentence of K's text names U+FFFD at chrChar (the registry row chrchar-surrogate-number names it fffd-substitution, a mutant beside the decided default no-value). The edits are at the labelled rule t712-chrchar-surrogate-no-value (kore.k STRSLICE, chrDom), which lets the host compute there, and at the host rule of STRING.chr, which computes chrChar(65533) at such a number. native/controls/c1308-strslice-t712-chrchar-surrogate-no-value kills it: under no-value {d}; under the edit c of the one-character String U+FFFD stands beside d (c820 measured it against the former rest, KDPREMEX)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2Rest'''
-  replace = '''rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2In'''
+  find = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2None'''
+  replace = '''rule [t712-chrchar-surrogate-no-value]: chrDom(ListItem(hInt(V))) => h2In'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule h2Value(h2In, "STRING.chr", ListItem(hInt(V))) => hStr(chrChar(V))'''

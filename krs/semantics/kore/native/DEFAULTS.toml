@@ -368,15 +368,16 @@ parameter = "chr-ord-off-range"
 reading = "kk:t174-chr-off-range#no-value"
 labels = ["KORE-NATIVE.t174-chr-no-value", "KORE-NATIVE.t174-ord-no-value"]
 
-# KDDEFCITE, chrDom: chrChar at a surrogate's number (55296 to 57343), decided rest, the application
-# staying a residual (the KK-WAVE0-S2-STR-SURROGATE ticket it answered is retired). Alternative:
-# no-value, t712-no-value-taken, killed by c820-kddefcite-t712-chrchar-surrogate (chr(55296), the
-# residual; {} under no-value). surrogate-string has no mutant (native/UNMUTATED.toml).
+# KDDEFCITE, chrDom: chrChar at a surrogate's number (55296 to 57343), decided no-value since a8's
+# ruling on KCore's rel51 (2026-11-29; rest before, the KK-WAVE0-S2-STR-SURROGATE ticket before that,
+# retired). Alternatives: rest, t712-rest-taken, and the probe t712-fffd-substitution, killed by
+# c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} under rest).
+# surrogate-string has no mutant (native/UNMUTATED.toml).
 [[default]]
 entry = "kk:t712-chrchar-surrogate"
 parameter = "chrchar-surrogate-number"
-reading = "kk:t712-chrchar-surrogate#rest"
-labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
+reading = "kk:t712-chrchar-surrogate#no-value"
+labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 
 # t468's point at further hooks (rel32, 2026-11-29): each family entry has a registry row of its own,
 # decided rest as t468's random-and-uuid-results is, and a row here citing the rule that answers it.
