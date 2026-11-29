@@ -62,6 +62,10 @@ eq-self-application-is-cycle = ["equations"]
 eq-equality-not-read = ["equations"]
 unnamed-value-uninspected = ["silent"]
 t13-any-member-taken = ["defaults"]
+# KDCONDEND: the conditioned end of an undecided match (t13's residual, t14's unnamed value, t423's
+# apart fact; ../SCHEMA.md 2.3, CONDNF): the interim answered again, and the cut branch dropped.
+t423-condnf-interim-taken = ["silent"]
+t423-condnf-cut-dropped = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
