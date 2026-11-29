@@ -28,7 +28,7 @@ default, and the default-mode end is refused, naming the entry (k-rust-a8's ruli
 of the classes' successors would be unsound: no model has both b and c final except at n = 50.
 Before KDRULESITE kore.k answered open("kk:t409-priority-not-numeral"), the strict end.
 The alternatives part from it: under unread-is-50 r has 50, the tie, the end {b, c} (mutation
-t409-rule-unread-is-50-taken); left open, open("kk:t409-priority-not-numeral") (mutation
+t409-unread-is-50-taken-rule); left open, open("kk:t409-priority-not-numeral") (mutation
 opens-wherever-the-form-stands).
 '''
 

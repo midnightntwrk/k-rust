@@ -5,8 +5,8 @@ default-mode end"; a8's ruling (D)): python3 tools/test_check_default_end.py.
 check.py checks structure only. Where a decided entry (one with a [default] or [[default]]) has an
 open [ruling.kore].end and no default_end, it reports the entry as pending (default_end_absent);
 and of a default_end it checks which reading or picks it claims to restate: each parameter of its
-readings is the [default] of the entry or of one it rests on, with that default's reading or one of
-its policy's picks. That default_end equals the end of the reading it restates is compared by
+readings is the [default] of the entry or of one it rests on, with that default's reading, one of
+its policy's picks, or the policy's own name (k-rust-a8, 2026-11-30). That default_end equals the end of the reading it restates is compared by
 native/tools/expect.ts through the binding (DEFAULT_END_RESTATES), never here; that the reading
 it restates states that end, [reading.kore.end], is checked here (reading_end_faults). The entries are
 built as dicts, the tables an entry.toml parses to; no file is read, and the one end form used is
@@ -126,6 +126,53 @@ class Restates(unittest.TestCase):
         e = entry({'refused': f'kk:{SETTLED}'}, under(**{'two-numbers': 'smaller'}), SINGLE)
         faults = check.default_end_faults(e, '/nonexistent/texts/' + OWN, INDEX)
         self.assertTrue(any('beside an open ruling.kore.end only' in f for f in faults), faults)
+
+
+class PolicyName(unittest.TestCase):
+    """A policy's own name in default_end's readings (k-rust-a8, 2026-11-30): the registry decided
+    the policy, not one pick, so the end under it is the decided default's, whichever pick each
+    instance takes. Admitted at its own parameter only; no one reading's end restates it."""
+
+    def faults(self, default_end, dflt):
+        return check.default_end_faults(entry(OPEN, default_end, dflt), '/nonexistent/texts/' + OWN, INDEX)
+
+    def test_the_policy_name_at_its_parameter(self):
+        self.assertEqual(self.faults(under(**{'two-numbers': 'least-candidate'}), POLICY), [])
+
+    def test_another_name_at_the_policy(self):
+        faults = self.faults(under(**{'two-numbers': 'rest'}), POLICY)
+        self.assertTrue(any("a pick of ['smaller', 'larger'] or its policy 'least-candidate'" in f
+                            for f in faults), faults)
+
+    def test_a_policy_name_at_a_default_of_one_reading(self):
+        faults = self.faults(under(**{'two-numbers': 'least-candidate'}), SINGLE)
+        self.assertTrue(any("where the default of kk:t95-decided is 'smaller'" in f and 'policy' not in f
+                            for f in faults), faults)
+
+    def test_the_registry_admits_the_policy_name(self):
+        e = entry(OPEN, under(**{'two-numbers': 'least-candidate'}), POLICY)
+        row = {'name': 'two-numbers', 'entry': f'kk:{OWN}', 'policy': 'least-candidate',
+               'picks': ['smaller', 'larger'], 'status': 'decided'}
+        self.assertEqual(check.default_end_registry_faults(e, [row]), [])
+        faults = check.default_end_registry_faults(entry(OPEN, under(**{'two-numbers': 'rest'}), POLICY), [row])
+        self.assertTrue(any("picks are ['smaller', 'larger'] and its policy 'least-candidate'" in f
+                            for f in faults), faults)
+
+    def test_the_registry_refuses_a_policy_name_at_a_row_of_one_default(self):
+        e = entry(OPEN, under(**{'two-numbers': 'least-candidate'}), SINGLE)
+        row = {'name': 'two-numbers', 'entry': f'kk:{OWN}', 'default': 'smaller', 'policy': 'least-candidate',
+               'status': 'decided'}
+        faults = check.default_end_registry_faults(e, [row])
+        self.assertTrue(any("where the registry's default is 'smaller'" in f and 'policy' not in f
+                            for f in faults), faults)
+
+    def test_the_policy_name_restates_no_reading(self):
+        e = entry(OPEN, under(**{'two-numbers': 'least-candidate'}), POLICY)
+        self.assertEqual(check.restated_readings(e), [])
+        self.assertEqual(check.reading_end_faults(e, '/nonexistent/texts/' + OWN, INDEX), [])
+        # a pick still restates its reading
+        self.assertEqual(check.restated_readings(entry(OPEN, under(**{'two-numbers': 'larger'}), POLICY)),
+                         ['larger'])
 
 
 # The default-mode refused case (SCHEMA.md 2.3, the refused row's last case; k-rust-a8's ruling,
