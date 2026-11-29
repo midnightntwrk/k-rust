@@ -132,9 +132,10 @@ fn run(
                     .map(|reading| (reading.parameter, reading.reading))
                     .collect(),
                 match &leaf.halt_reason {
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. }) => {
-                        Some(*point)
-                    }
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                    | HaltReason::Simplification(
+                        k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
+                    ) => Some(*point),
                     _ => None,
                 },
             )
@@ -324,8 +325,10 @@ const PLUS_FIVE: &str = r#"priority{}("+5")"#;
 /// priority-not-a-numeral (kk:t409-priority-not-numeral), policy
 /// `nonnegative-numeral-else-unstated`: `"+5"` is 5 by the pick `as-integer`, and under the
 /// row's other pick, `unstated`, any natural, so its order against the unstated 50 beside it
-/// rests on the pick. A strict run stops at the step from the sort, naming the point and taking
-/// no reading; a default-mode run steps a to b (5 before 50) and its leaf records `as-integer`.
+/// rests on the pick. A strict run stops at a, naming the point and taking no reading (before
+/// its first step, since the load's record of the reading covers its own verdicts too,
+/// `open_point::unread_load_verdict_reading`; a bare step from the sort stops there as well); a
+/// default-mode run steps a to b (5 before 50) and its leaf records `as-integer`.
 #[test]
 fn a_plus_signed_priority_whose_order_bears_stops_strict_and_records_as_integer() {
     let b = printed((PLUS_FIVE, Some("")), "Lblb");

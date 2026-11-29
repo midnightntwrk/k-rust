@@ -2010,7 +2010,8 @@ impl<T> RequestAnswer<T> {
 /// holding such literals are taken with the residue too. In strict mode a request holding one
 /// stops without running `action`, taking no reading of its literals, and so does one whose
 /// work stopped at a step depending on a parameter. The readings `definition`'s load rests on
-/// are the request's too ([`take_load_readings`]).
+/// are the request's too ([`take_load_readings`]); a strict request stops before `action` at one
+/// the load's verdicts rest on unasked ([`unread_load_verdict_reading`]).
 pub fn read_request<T>(
     mode: ReadingMode,
     definition: &crate::definition::BackendDefinition,
@@ -2019,6 +2020,9 @@ pub fn read_request<T>(
 ) -> RequestAnswer<T> {
     let scope = ReadingScope::enter(mode);
     take_load_readings(definition.load_readings());
+    if let Some(point) = unread_load_verdict_reading(definition.load_readings()) {
+        return RequestAnswer::Open(point);
+    }
     if !crate::literal::note_request_literals(request_literals) {
         return RequestAnswer::Open(OpenPoint::MINT_LITERAL_OUT_OF_RANGE);
     }
@@ -2340,6 +2344,45 @@ pub(crate) fn unread_start_reading(readings: &[ParameterReading]) -> Option<Open
         let point = OpenPoint::at(reading.parameter);
         (!takes_readings(point, &[*reading])).then_some(point)
     })
+}
+
+/// Whether the verdicts of a definition's load that record `reading`
+/// ([`crate::definition::BackendDefinition::load_readings`]) are asked of no step of a run, so
+/// that a run's first work already rests on them: `as-integer` of priority-not-a-numeral
+/// ([`PRIORITY_AS_INTEGER`]), on which the load's own order-dependent verdicts (a `next`
+/// axiom's competitors, an `owise` premise's discharge) rest coarsely; no step of a run asks
+/// the reading for them (`rule_order` asks it only of the steps whose own order rests on it).
+fn load_verdicts_rest_on(reading: ParameterReading) -> bool {
+    reading == PRIORITY_AS_INTEGER
+}
+
+/// Answer, in a strict run's scope, the readings among `readings`, a definition's load readings
+/// ([`crate::definition::BackendDefinition::load_readings`]), that the load's verdicts rest on
+/// unasked by any step ([`load_verdicts_rest_on`]): the run's first work stands on those
+/// verdicts, so a strict run takes no such reading and stops before its first step, as at a
+/// reading its start rests on ([`unread_start_reading`]), unless its named readings grant it,
+/// which it takes and steps on. The point of the first not taken is given back. A default-mode
+/// run took them before its first step ([`take_load_readings`]), so nothing is asked there; nor
+/// in a withholding scope or none, where no run starts.
+///
+/// It is coarse, as the load's record is (ticket krust-priority-as-integer-load-precision): a
+/// strict run stops though none of the load's verdicts its work meets rested on the reading.
+pub(crate) fn unread_load_verdict_reading(readings: &[ParameterReading]) -> Option<OpenPoint> {
+    let strict = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .is_some_and(|record| record.answers_open && record.mode == ReadingMode::Strict)
+    });
+    if !strict {
+        return None;
+    }
+    readings
+        .iter()
+        .filter(|reading| load_verdicts_rest_on(**reading))
+        .find_map(|reading| {
+            let point = OpenPoint::at(reading.parameter);
+            (!takes_readings(point, &[*reading])).then_some(point)
+        })
 }
 
 thread_local! {

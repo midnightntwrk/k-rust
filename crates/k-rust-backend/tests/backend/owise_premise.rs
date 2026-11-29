@@ -963,9 +963,11 @@ const FIFTY: &str = r#"priority{}("50")"#;
 /// pick `as-integer`, and any natural under `unstated`, so where e1 and e2 (of 50)
 /// both apply at f(a), its value rests on the pick: a default-mode run takes e1 (5 before 50),
 /// d steps to b and the leaf records `as-integer`; a strict run stops there, naming the point.
-/// Where e2 does not apply at f(a) (e2 at b), no step's order rests on the pick and a strict run
-/// steps to b; the load's coarse record (an equation of f so read beside another,
-/// `definition::load_readings`) still lists the reading on a default-mode run's leaf.
+/// Where e2 does not apply at f(a) (e2 at b), no step's order rests on the pick, but the load's
+/// verdicts may (an equation of f so read beside another, `definition::load_readings`, a coarse
+/// record): a default-mode run's leaf lists the reading, and a strict run stops at d before its
+/// first step (`open_point::unread_load_verdict_reading`). Moved: the strict run stepped to b
+/// with no reading while the load's verdicts rested on the pick unasked (ruling a8).
 #[test]
 fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as_integer() {
     let definition = two_equations(r#"priority{}("+5")"#, "Lbla{}()", FIFTY);
@@ -991,11 +993,74 @@ fn a_plus_signed_equation_priority_whose_order_bears_stops_strict_and_records_as
     let b = printed(&apart, "Lblb{}()");
     assert_eq!(
         run_with_readings(&apart, ReadingMode::Strict),
-        [(b.clone(), vec![], None)]
+        [(
+            printed(&apart, "Lbld{}()"),
+            vec![],
+            Some(OpenPoint::PRIORITY_NOT_A_NUMERAL)
+        )]
     );
     assert_eq!(
         run_with_readings(&apart, ReadingMode::Default),
         [(b, vec![AS_INTEGER], None)]
+    );
+}
+
+/// An `owise` equation whose kompile premise negates its one sibling, of `"+5"`: the load
+/// discharges the premise by the order, the sibling (5 by priority-not-a-numeral's pick
+/// `as-integer`) before the owise 200, and under `unstated` the sibling's number is any natural,
+/// so that verdict rests on the pick, which no step asks (at f(b) the sibling does not apply, so
+/// no two equations both apply). The load records `as-integer` (coarse), so a default-mode run
+/// steps d to f(b) = b by the owise equation and its leaf lists it; a strict run stops at d
+/// before its first step, naming the point and taking no reading. Contrast: with the digits
+/// `"5"` the strict run steps to b.
+#[test]
+fn a_strict_run_stops_before_its_first_step_where_the_load_rests_on_as_integer() {
+    let with = |sibling: &str| {
+        definition(
+            1,
+            "Lblf{}(Lblb{}())",
+            &[
+                equation(
+                    None,
+                    &["Lbla{}()"],
+                    "Lblc{}()",
+                    &format!(r#"label{{}}("sibling"), priority{{}}("{sibling}")"#),
+                ),
+                equation(
+                    Some(&negated_siblings(&[("", "Lbla{}()")])),
+                    &["VarO:SortS{}"],
+                    "Lblb{}()",
+                    r#"label{}("otherwise"), owise{}()"#,
+                ),
+            ],
+        )
+    };
+    let signed = with("+5");
+    assert!(
+        matches!(
+            reading(&signed, "otherwise"),
+            Some(PremiseReading::Discharged { .. })
+        ),
+        "{:?}",
+        reading(&signed, "otherwise")
+    );
+    let b = printed(&signed, "Lblb{}()");
+    assert_eq!(
+        run_with_readings(&signed, ReadingMode::Default),
+        [(b.clone(), vec![AS_INTEGER], None)]
+    );
+    assert_eq!(
+        run_with_readings(&signed, ReadingMode::Strict),
+        [(
+            printed(&signed, "Lbld{}()"),
+            vec![],
+            Some(OpenPoint::PRIORITY_NOT_A_NUMERAL)
+        )]
+    );
+    let digits = with("5");
+    assert_eq!(
+        run_with_readings(&digits, ReadingMode::Strict),
+        [(printed(&digits, "Lblb{}()"), vec![], None)]
     );
 }
 
