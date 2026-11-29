@@ -3984,7 +3984,7 @@ module KORE-NATIVE
 
   // A state under conditions: its conditions are the readings' pCond while it is judged. A term the
   // search holds bare while a run holds conditions (a fork's term explored again, stepAt) is the
-  // current state's.
+  // current state's; it is queued, never seen, bare (the states seen are cst's, condSeen).
   rule <k> explore(Cx, Rs, Sg, ListItem(cst(T:KorePattern, C:CondSet)) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg [ pCond <- C ], T, judgeReqs(Cx, Sg [ pCond <- C ], condResults(Cx, Sg [ pCond <- C ], Rs, T)), Q, Seen, Fs, FL) ... </k>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
@@ -4135,11 +4135,12 @@ module KORE-NATIVE
   rule condDeclSort(_) => noCondSort [owise]
 
   // The split, or the verdict's ticket. Terms the search holds bare when the first split is made
-  // were reached under no condition (condQueue).
+  // were reached under no condition (condQueue); from then on the states seen are states under
+  // conditions alone (condSeen).
   rule [t423-condnf-ticket]: <k> undecidedAt(noSplit, A:Answer, _, _, _, _, _, _, _, _) => ended(stopEnd(A)) ... </k>
   rule [t423-condnf-split]: <k> undecidedAt(split(L:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),
-                   Seen SetItem(condCut(condsOf(Sg), S, L, T, A)) SetItem(condTake(condsOf(Sg), S, L, T, A)), Fs, FL) ... </k>
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) SetItem(condCut(condsOf(Sg), S, L, T, A)) SetItem(condTake(condsOf(Sg), S, L, T, A)), Fs, FL) ... </k>
   syntax CState ::= condCut(CondSet, KoreSort, KorePattern, KorePattern, Answer)  [function, total, symbol(condCut)]
                   | condTake(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condTake)]
   rule condCut(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, Ps, Ns ListItem(L), A))
@@ -4149,7 +4150,7 @@ module KORE-NATIVE
   // W3: T under \not{S}(P), where the requires does not hold, and T under P, where it does.
   rule [t14-condreq-split]: <k> undecidedAt(splitReq(P:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
         => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),
-                   Seen SetItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) SetItem(condUnder(condsOf(Sg), S, P, T, A)), Fs, FL) ... </k>
+                   condSeen(Sg, Seen, condQueue(S, A, Q)) SetItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) SetItem(condUnder(condsOf(Sg), S, P, T, A)), Fs, FL) ... </k>
   syntax CState ::= condUnder(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condUnder)]
   rule condUnder(conds(_, Ps, Ns, B:Answer), S:KoreSort, P:KorePattern, T:KorePattern, _) => cst(T, conds(S, condAdd(P, Ps), Ns, B))
   rule condUnder(_, S:KoreSort, P:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(P), .List, A)) [owise]
@@ -4157,6 +4158,20 @@ module KORE-NATIVE
   rule condQueue(_, _, .List) => .List
   rule condQueue(S:KoreSort, A:Answer, ListItem(U:KorePattern) Q) => ListItem(cst(U, conds(S, .List, .List, A))) condQueue(S, A, Q)
   rule condQueue(S:KoreSort, A:Answer, ListItem(X) Q) => ListItem(X) condQueue(S, A, Q) [owise]
+  // The states seen once a split is made: under conditions the search holds every state seen as a
+  // state under conditions (cst), never a bare term beside one (k-rust-a8, 2026-11-30). Telling a
+  // cst from a bare term would rest on two injections of different sorts being apart, which no
+  // sentence of the text states and is no meaning of the search: a state is its term with its
+  // conditions, and is seen once as such. Under conditions already (pCond held), every state seen
+  // is a cst (the split's, and condSuccs's), and so is every state queued: Seen stays. At the first
+  // split the terms seen are bare, reached under no condition; the queued ones are kept as the
+  // states condQueue makes of them, the queue's own. A term seen and already explored is not kept:
+  // listing a Set's members would need a rule matching the Set (section 5). Seen only spares a
+  // state a second visit, so such a term reached again (as a state under no condition, the only
+  // kind a queued state's successors are) is explored once more under no condition, which reaches
+  // what it reached before: the finals are the same Set (done reads the Set, endAnswer).
+  syntax Set ::= condSeen(Map, Set, List) [function, total, symbol(condSeen)]
+  rule condSeen(Sg, Seen, Q) => #if pCond in_keys(Sg) #then Seen #else listSet(Q) #fi
 
   // W2's predicate, the start meets L: \ceil{S, S}(\and{S}(L, T)), the \and's operands in order.
   syntax KorePattern ::= condMeet(KoreSort, KorePattern, KorePattern) [function, total, symbol(condMeet)]
