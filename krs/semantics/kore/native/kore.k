@@ -4375,9 +4375,10 @@ module KORE-NATIVE
   syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
   // The facts' first Set starts with t493's criterion's items (equatedOf, section 3, "the decided
   // defaults"), which only injectiveOneWay reads. A BOOL hook's own equations and equalities are
-  // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences").
+  // decided against the hook here, once (hbKeep, section 9, "a BOOL hook's own sentences"), and so
+  // are a collection concatenation's own order sentences (ccKeep, section 9, HOOKEQC).
   rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), hbKeep(eqsOf(St, 0, At, .Map), At, Sy), hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), unreadSyms(St, At))
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), ccKeep(hbKeep(eqsOf(St, 0, At, .Map), At, Sy), At, Sy), ccKeep(hbKeep(equalitiesOf(St, 0, Sy, At, .Map), At, Sy), At, Sy), unreadSyms(St, At))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -5847,6 +5848,101 @@ module KORE-NATIVE
   rule hbFalseIn(L) => L ==K ListItem(hookEqFalse)
   rule [t340-hook-eq-false-no-model]: hbFalseBy(true, _) => evNoModelAt(hookEqValues())
   rule hbFalseBy(false, E) => E
+
+  // ---------------------------------------------------------------- a collection concatenation's own order sentences (HOOKEQC)
+  //
+  // An equality (section 6) of a symbol F declared with hook{}("LIST.concat"), hook{}("SET.concat") or
+  // hook{}("MAP.concat") at the library's signature (S, S) : S, S a sort hooked LIST.List, SET.Set or
+  // MAP.Map whose element is declared at SortKItem{} (kk:t405-hook-attribute [ruling.kore] (2)'s test,
+  // c1Sig, section 12), may be one of the sentences the hook attribute adds at S already
+  // (kk:t405-hook-attribute (D); kk:t34-collection-values [ruling.kore] (2)(b), which writes them, at
+  // UNIT and CONCAT any symbols declared with S's domain's unit and concat hooks):
+  //   - the units:   CONCAT(UNIT(), A) = A and CONCAT(A, UNIT()) = A;
+  //   - associativity: CONCAT(CONCAT(A, B), C) = CONCAT(A, CONCAT(B, C)),
+  // A, B and C element variables. These hold of the hook at every element, which t34's no junk makes
+  // a finite sequence, set or map: the concatenation of sequences is total and associative with the
+  // empty sequence its unit (t34 [ruling] and reason (3)); for SET.Set and MAP.Map they hold also where
+  // one side has no value, the other then having none (t34 [ruling.kore] (2)(b); kk:t35-set-concat-overlap,
+  // kk:t36-map-concat: both sides of the associativity sentence have a value exactly where A, B and C
+  // have pairwise no item or key in common, and both sides of a unit sentence have one at every A).
+  // So such a sentence states nothing the hook does not, as a BOOL hook's true sentence above
+  // (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)), and it is dropped from F's list
+  // (rule t34-hook-eq-order-adds-nothing); where every one is, the hook gives F's value (plainHook,
+  // section 12). Each operand an equality applies F is one entry of F's list (bareEquality), so the
+  // associativity sentence is two, one per direction, and each is recognised on its own, by its form:
+  // its variables at the places the law names (the same variable where the law repeats one), and its
+  // unit and inner concatenation by their hooks and sorts, not by name or by the sentence's
+  // attributes. A premise is not read: an implication whose conclusion holds at every valuation holds.
+  // Not decided here, and kept on F's eqTicket: a sentence of another form, Set's and Map's
+  // commutativity among them (which kompile 7.1.337 does not write), and every sentence at a cell
+  // collection's sort (kk:t405-hook-attribute [ruling.kore] (5), kk:t207-hook-result-sort (5)).
+  // Set's idempotency sentence at the library's Set sort is no sentence of the theory
+  // (kk:t35-set-concat-overlap [ruling.kore] (4); erratumOf, section 3), so it never reaches here.
+  // Decided once, where the context is built (ctxOf), over the equation axioms and the equalities.
+  syntax Map ::= ccKeep(Map, Map, Map)                       [function, total, symbol(ccKeep)]   // f |-> its eqn List, attributes, symbols
+               | ccKeepKeys(Map, Map, Map, List)             [function, total, symbol(ccKeepKeys)]
+               | ccKeepAt(Bool, Map, Map, Map, KoreSymbolId) [function, total, symbol(ccKeepAt)]
+               | ccSet(Map, KoreSymbolId, List)              [function, total, symbol(ccSet)]
+  syntax List ::= ccSift(Map, Map, KoreSymbolId, List)        [function, total, symbol(ccSift)]   // attributes, symbols, F, its list
+  syntax Bool ::= ccConcat(Map, Map, KoreSymbolId)            [function, total, symbol(ccConcat)]   // symbols, attributes
+                | ccConcatHook(String)                        [function, total, symbol(ccConcatHook)]
+                | ccOrder(Map, Map, KoreSymbolId, KItem)      [function, total, symbol(ccOrder)]
+                | ccShape(Map, Map, KoreSymbolId, KorePatterns, KorePattern) [function, total, symbol(ccShape)]
+                | ccUnitL(Map, Map, KoreSymbolId, KorePattern, KorePattern, KorePattern) [function, total, symbol(ccUnitL)]
+                | ccUnitR(Map, Map, KoreSymbolId, KorePattern, KorePattern, KorePattern) [function, total, symbol(ccUnitR)]
+                | ccAssocL(KoreSymbolId, KorePattern, KorePattern, KorePattern) [function, total, symbol(ccAssocL)]
+                | ccAssocR(KoreSymbolId, KorePattern, KorePattern, KorePattern) [function, total, symbol(ccAssocR)]
+                | ccUnit(Map, Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(ccUnit)]   // symbols, attributes, F, U
+                | ccSameResult(Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(ccSameResult)]
+                | ccVar(KorePattern)                          [function, total, symbol(ccVar)]
+  syntax String ::= ccUnitHook(String) [function, total, symbol(ccUnitHook)]   // a concat hook's unit hook
+  rule ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"
+  rule ccUnitHook("LIST.concat") => "LIST.unit"
+  rule ccUnitHook("SET.concat")  => "SET.unit"
+  rule ccUnitHook("MAP.concat")  => "MAP.unit"
+  rule ccUnitHook(_) => "" [owise]
+  // F at the library's signature (c1Sig alone: a cell collection's sort is not read here).
+  rule ccConcat(Sy, At, F:KoreSymbolId) => ccConcatHook(hookOf(At, F)) andBool c1Sig(Sy, At, {Sy:Map [ F ]}:>SymDecl, cSigOf(hookOf(At, F)))
+    requires F in_keys(Sy)
+  rule ccConcat(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule ccKeep(E, At, Sy) => ccKeepKeys(E, At, Sy, keys_list(E))
+  rule ccKeepKeys(E, _, _, .List) => E
+  rule ccKeepKeys(E, At, Sy, ListItem(F:KoreSymbolId) Ks) => ccKeepKeys(ccKeepAt(ccConcat(Sy, At, F), E, At, Sy, F), At, Sy, Ks)
+  rule ccKeepKeys(E, At, Sy, ListItem(_) Ks) => ccKeepKeys(E, At, Sy, Ks) [owise]
+  rule ccKeepAt(false, E, _, _, _) => E
+  rule [t34-hook-eq-order-sifted]: ccKeepAt(true, E, At, Sy, F:KoreSymbolId) => ccSet(E, F, ccSift(At, Sy, F, eqsAt(E, F)))
+  rule ccSet(E, F:KoreSymbolId, .List) => removeAll(E, SetItem(F))
+  rule ccSet(E, F:KoreSymbolId, K) => E:Map [ F <- K ] requires K =/=K .List
+  rule ccSift(_, _, _, .List) => .List
+  rule ccSift(At, Sy, F:KoreSymbolId, ListItem(Q) L) => #if ccOrder(At, Sy, F, Q) #then ccSift(At, Sy, F, L) #else ListItem(Q) ccSift(At, Sy, F, L) #fi
+  rule [t34-hook-eq-order-adds-nothing]: ccOrder(At, Sy, F:KoreSymbolId, eqn(_, _, Ts:KorePatterns, _, Q:KorePattern, _)) => ccShape(At, Sy, F, Ts, Q)
+  rule ccOrder(_, _, _, _) => false [owise]
+  rule ccShape(At, Sy, F:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)), Q:KorePattern)
+    => ccUnitL(At, Sy, F, A, B, Q) orBool ccUnitR(At, Sy, F, A, B, Q) orBool ccAssocL(F, A, B, Q) orBool ccAssocR(F, A, B, Q)
+  rule ccShape(_, _, _, _, _) => false [owise]
+  // CONCAT(UNIT(), V) = V and CONCAT(V, UNIT()) = V.
+  rule [t34-hook-eq-unit-left]: ccUnitL(At, Sy, F:KoreSymbolId, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), V:KorePattern, Q:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q
+  rule ccUnitL(_, _, _, _, _, _) => false [owise]
+  rule [t34-hook-eq-unit-right]: ccUnitR(At, Sy, F:KoreSymbolId, V:KorePattern, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), Q:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q
+  rule ccUnitR(_, _, _, _, _, _) => false [owise]
+  // CONCAT(CONCAT(X, Y), Z) = CONCAT(X, CONCAT(Y, Z)), held for either operand.
+  rule [t34-hook-eq-assoc-left]: ccAssocL(F:KoreSymbolId, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(X:KorePattern, `kore'Patterns`(Y:KorePattern, .KorePatterns))), Z:KorePattern,
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y2:KorePattern, `kore'Patterns`(Z2:KorePattern, .KorePatterns))), .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2
+  rule ccAssocL(_, _, _, _) => false [owise]
+  rule [t34-hook-eq-assoc-right]: ccAssocR(F:KoreSymbolId, X:KorePattern, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(Y:KorePattern, `kore'Patterns`(Z:KorePattern, .KorePatterns))),
+                                   `kore'App`(G2:KoreSymbolId, .KoreSorts, `kore'Patterns`(`kore'App`(G3:KoreSymbolId, .KoreSorts, `kore'Patterns`(X2:KorePattern, `kore'Patterns`(Y2:KorePattern, .KorePatterns))), `kore'Patterns`(Z2:KorePattern, .KorePatterns))))
+    => G ==K F andBool G2 ==K F andBool G3 ==K F andBool ccVar(X) andBool ccVar(Y) andBool ccVar(Z) andBool X ==K X2 andBool Y ==K Y2 andBool Z ==K Z2
+  rule ccAssocR(_, _, _, _) => false [owise]
+  // U is declared with the unit hook of F's domain, at the library's signature () : S, S F's sort.
+  rule ccUnit(Sy, At, F:KoreSymbolId, U:KoreSymbolId) => hookOf(At, U) ==String ccUnitHook(hookOf(At, F)) andBool c1Sym(Sy, At, U) andBool ccSameResult(Sy, F, U)
+  rule ccSameResult(Sy, F:KoreSymbolId, U:KoreSymbolId) => resultOf({Sy:Map [ F ]}:>SymDecl) ==K resultOf({Sy:Map [ U ]}:>SymDecl)
+    requires F in_keys(Sy) andBool U in_keys(Sy)
+  rule ccSameResult(_, _, _) => false [owise]
+  rule ccVar(`kore'ElemVar`(_:KoreId, _:KoreSort)) => true
+  rule ccVar(_) => false [owise]
 
   // ================================================================ 10. the tickets of a construct not read (H0b)
   //
