@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c425-nd-choice-unnamed.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Node NDHOOKS, increment 1: SET.choice at a set of two members one of which is no named value, where
@@ -14,15 +15,21 @@
 #   unnamed). k(1) and j(f()) are two elements: k and j are different constructors of one sort
 #   (kk:t396-ctor-attribute-alone's decided default constructors-for-sort, the apart fact). cat of the
 #   two items is the set of both (kk:t35-set-concat-overlap).
-#   The point. Under value-order, the decided default, choice gives the least member under one total
-#   order on KItem, which the consumer names. kore.k names ../SCHEMA.md 2.3's order of patterns on named
-#   values (kore.k section 12b), which is an order of elements because two named values that are two
-#   patterns are two elements. j(f()) is no named value: f() is no constructor term, and another pattern
-#   (a constructor term of P, at another collection) may denote the same element, so ordering by f()'s
-#   pattern could order one element two ways. kore.k does not place it: its end is
-#   unsupported("KK-NDHOOKS-CHOICE-UNNAMED") (native/TICKETS.toml), the ticket of choice at two or more
-#   members one of which is no named value, until an order on such values is built. The control fails
-#   where kore.k orders a member that is no named value by its pattern.
+#   The point (re-argued in lane KKCOLLQ2b, k-rust-a8's ruling, 2026-11-29, option (a)). Under
+#   value-order, the decided default, choice gives the least member under one total order on KItem that
+#   the reading takes and names none of, so its interpretations are the total orders. In each model k(1)
+#   and j(f()) are two elements, e and d, and one order puts e first, another d: the end is {r(k(1))} in
+#   the one and {r(j(f()))} in the other, two finals that are two elements in every model. So no list of
+#   patterns denotes the finals in every model of the default. The strict end is open on
+#   kk:t451-collection-member-order; the default-mode end is refused, naming the entry (../SCHEMA.md 2.3,
+#   the refused row's last case; as at kk:t409-priority-not-numeral, c185-t409-rule-orders-differ). That
+#   j(f()) is no named value plays no part: nothing is ordered. Before the ruling kore.k ordered named
+#   values by ../SCHEMA.md 2.3's order of patterns and answered unsupported("KK-NDHOOKS-CHOICE-UNNAMED")
+#   here, where that order is no order of elements (another pattern of P may denote f()'s element); the
+#   ticket is retired (native/TICKETS.toml).
+#   It kills the mutant nd-choice-least-in-kore-order, which chooses by the order of patterns whatever the
+#   members are (taken, a final r(..) of the pattern-least member), and t451-rest-taken
+#   (unsupported(KK-WAVE0-S2-HOOK)).
 
 [inputs]
 DEF = { "$file" = "c425-nd-choice-unnamed.kore" }
@@ -31,4 +38,4 @@ MODULE = "C425-ND-CHOICE-UNNAMED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-NDHOOKS-CHOICE-UNNAMED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t451-collection-member-order\\\"\",\"String\"))" } }]

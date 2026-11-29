@@ -20,15 +20,23 @@
 #   listings the interpretation gives, so no one end follows: the end is open on
 #   kk:t451-collection-member-order.
 #   The end under the registry's decided default value-order (parameter collection-member-order,
-#   kcore/open-points.toml): Set2List lists in increasing order under one total order on KItem. The order
-#   kore.k names is ../SCHEMA.md 2.3's order of patterns on named values (kore.k section 12b), under which
-#   an injection of an Int literal is ordered by its numeral's one spelling: "10" before "11" before "9".
-#   So s2l's value is ListItem(10) ListItem(11) ListItem(9), and r of it one value, final
-#   (kk:t06-final-configuration). It is not the integers' order: least-first, an instance of value-order
-#   this order is not, lists 9, 10, 11, and greatest-first 11, 10, 9. The control kills a mutant that reads
-#   rest (t451-rest-taken-lists), least-first (t451-least-first-taken-lists: ListItem(9) ListItem(10)
-#   ListItem(11)) and greatest-first (t451-greatest-first-taken-lists: ListItem(11) ListItem(10)
-#   ListItem(9)).
+#   kcore/open-points.toml): Set2List lists in increasing order under one total order on KItem, fixed
+#   once per interpretation for every collection. The reading takes an order and names none, so its
+#   interpretations are the total orders on KItem, and each of the six listings of 9, 10 and 11 is the
+#   increasing listing under one of them: the integers' order lists 9, 10, 11 (least-first's listing, an
+#   instance of value-order), its reverse 11, 10, 9 (greatest-first's), the order of the numerals' one
+#   spellings 10, 11, 9. The six finals r(..) are six elements (r and the List constructors are one way,
+#   the integers apart), so no list of patterns denotes the finals in every model of the default: the
+#   request has no end under it, and the default-mode end is refused, naming the entry (../SCHEMA.md 2.3,
+#   the refused row's last case; k-rust-a8's ruling, 2026-11-29, option (a), as at
+#   kk:t409-priority-not-numeral, c185-t409-rule-orders-differ). Before that ruling kore.k listed by
+#   ../SCHEMA.md 2.3's order of patterns, ListItem(10) ListItem(11) ListItem(9): one interpretation's end,
+#   given as the default's.
+#   The control kills the mutants that list where the default refuses: t451-rest-taken-lists
+#   (unsupported(KK-WAVE0-S2-HOOK)), t451-lists-in-kore-order (10 before 9 in the first two places:
+#   ListItem(10) ListItem(9) ListItem(11)), t451-least-first-taken-lists (ListItem(9) ListItem(10)
+#   ListItem(11)) and t451-greatest-first-taken-lists (the first two places in the integers' reverse
+#   order: ListItem(10) ListItem(9) ListItem(11)).
 
 [inputs]
 DEF = { "$file" = "c1131-kdcollq2-t451-set2list-integers.kore" }
@@ -37,4 +45,4 @@ MODULE = "C1131-KDCOLLQ2-T451-SET2LIST-INTEGERS"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbllcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblli\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"10\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbllcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblli\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblli\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t451-collection-member-order\\\"\",\"String\"))" } }]

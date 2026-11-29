@@ -10,7 +10,7 @@ module C1130-KDCOLLQ2-T451-LISTS-VALUE-ORDER
   hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
   hooked-sort SortL{} [concat{}(Lbllcat{}()), element{}(Lblli{}()), hook{}("LIST.List"), unit{}(Lbllnil{}())]
   // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
-  symbol Lblr{}(SortL{}, SortL{}, SortL{}, SortL{}, SortL{}, SortL{}, SortL{}, SortL{}, SortL{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortL{}, SortL{}, SortL{}, SortL{}, SortL{}, SortL{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
   // merge, bind, empty, cat, el, nil, lcat, li, lnil, kl, vals and s2l are MAP.concat, MAP.element,
   // MAP.unit, SET.concat, SET.element, SET.unit, LIST.concat, LIST.element, LIST.unit, MAP.keys_list,

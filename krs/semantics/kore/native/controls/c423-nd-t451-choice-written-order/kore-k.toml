@@ -1,11 +1,13 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c423-nd-t451-choice-written-order.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Node NDHOOKS, increment 1: SET.choice at a set of two members written greatest first,
 #   kk:t451-collection-member-order (2), at the registry's decided default value-order (parameter
-#   collection-member-order; native/DEFAULTS.toml), under the order kore.k names.
+#   collection-member-order; native/DEFAULTS.toml). Re-argued in lane KKCOLLQ2b (k-rust-a8's ruling,
+#   2026-11-29, option (a)).
 #   The text: c420's, read as there (ch is SET.choice at (T) : SortKItem{}). No axiom. The start is
 #   r(ch(cat(it(k(2)), cat(nil, it(k(1)))))).
 #   The values. k(1) and k(2) are two elements (t405 [ruling] (D); kk:t396-ctor-attribute-alone's
@@ -13,13 +15,17 @@
 #   and that set is the set of both, with no item in common (kk:t35-set-concat-overlap). The same set is
 #   written cat(it(k(1)), it(k(2))) too (kk:t34-collection-values): its members have no order of their
 #   own, and choice gives the same member for the same set (domains.md:799-801).
-#   The point. Under value-order, the decided default, choice gives the least member under the order
-#   kore.k names, ../SCHEMA.md 2.3's order of patterns on named values (kore.k section 12b): k(1) and
-#   k(2) compare by their arguments' strings, "1" before "2". So ch's value is k(1), whatever the written
-#   order; r of it is one value, final (kk:t06-final-configuration).
-#   The end is one interpretation's under the default, the one whose order kore.k names. The control
-#   kills a mutant that chooses the member written first (k(2)), and one that chooses the greatest
-#   member under that order (nd-choice-greatest-in-kore-order: k(2)).
+#   The point. Under value-order, the decided default, choice gives the least member under one total
+#   order on KItem that the reading takes and names none of, so its interpretations are the total
+#   orders: one puts k(1) first and the end is {r(k(1))}, another k(2) and the end is {r(k(2))}, whatever
+#   the written order. k(1) and k(2) are apart, so no list of patterns denotes the finals in every model
+#   of the default. The strict end is open on kk:t451-collection-member-order; the default-mode end is
+#   refused, naming the entry (../SCHEMA.md 2.3, the refused row's last case; as at
+#   kk:t409-priority-not-numeral, c185-t409-rule-orders-differ). Before the ruling kore.k chose by
+#   ../SCHEMA.md 2.3's order of patterns, {r(k(1))}: one interpretation's end, given as the default's.
+#   It kills the mutants that choose where the default refuses: nd-choice-first-written ({r(k(2))}, the
+#   member written first), nd-choice-least-in-kore-order ({r(k(1))}) and t451-rest-taken
+#   (unsupported(KK-WAVE0-S2-HOOK)).
 
 [inputs]
 DEF = { "$file" = "c423-nd-t451-choice-written-order.kore" }
@@ -28,4 +34,4 @@ MODULE = "C423-ND-T451-CHOICE-WRITTEN-ORDER"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t451-collection-member-order\\\"\",\"String\"))" } }]
