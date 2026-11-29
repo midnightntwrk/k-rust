@@ -28,6 +28,14 @@
 //!   they are a step of their own that reads the definition ([`order_collections`]). No two
 //!   operands are merged: SET concatenation is nilpotent, not idempotent
 //!   (kk:t35-set-concat-overlap).
+//! - `\left-assoc{}(f(P))` and `\right-assoc{}(f(P))` are `P`: the notation stands for the chain
+//!   of binary applications of `f` folded over its operands, and the fold of one operand is that
+//!   operand, a chain with no application in it, whatever `P`'s sort (kk:t691-assoc-chain
+//!   (1)(e)). A one-operand form is replaced by its operand, from the leaves up, before any step
+//!   orders operands, so that the order reads the operand ([`collapse_one_operand_notation`]).
+//!   The entry states the law at a binary `f`, and a valid text has no other head under the
+//!   notation (validity refuses one), so the step reads no declaration. A form with no operand
+//!   is no pattern (kk:t691-assoc-chain (1)(f)) and is left as written.
 //!
 //! These laws are stated for valid KORE texts. The multiset leaves out where an import stands
 //! among its module's sentences, which validity fixes (every import comes before the module's
@@ -208,6 +216,31 @@ pub(crate) fn visit_pattern_sorts(pattern: &mut Pattern, visit: &mut impl FnMut(
     }
 }
 
+/// Replace every `\left-assoc` or `\right-assoc` application of one operand in `pattern` by that
+/// operand, from the leaves up, so that nested ones collapse whole: the notation stands for the
+/// fold of a chain of binary applications over its operands, and the fold of one operand is the
+/// operand itself, of its own sort (kk:t691-assoc-chain (1)(e), stated at a binary head, the
+/// only head a valid text has under the notation, so no declaration is read). A form with
+/// two or more operands is kept, and so is one with none, which is no pattern
+/// (kk:t691-assoc-chain (1)(f)).
+pub fn collapse_one_operand_notation(pattern: &mut Pattern) {
+    for child in children_mut(pattern) {
+        collapse_one_operand_notation(child);
+    }
+    collapse_one_operand_node(pattern);
+}
+
+/// [`collapse_one_operand_notation`]'s step at `pattern` alone, whose operand is already
+/// collapsed.
+fn collapse_one_operand_node(pattern: &mut Pattern) {
+    if let Pattern::AssociativeApplication { arguments, .. } = pattern
+        && arguments.len() == 1
+    {
+        let operand = arguments.pop().expect("one operand");
+        *pattern = operand;
+    }
+}
+
 /// Order the operands of every `\and` and `\or` in `sentence`'s pattern, an axiom's or claim's
 /// or an alias's right side, never its attributes: each connective is associative and
 /// commutative, so a nest of one connective at one sort is flattened and its operands ordered,
@@ -216,7 +249,8 @@ pub(crate) fn visit_pattern_sorts(pattern: &mut Pattern, visit: &mut impl FnMut(
 /// Operands are ordered by their form under a renaming of their own variables, so the order does
 /// not depend on variable names; operands with one such form keep their written order, so two
 /// texts that differ only there may keep different forms, but no two texts with different theories
-/// get one.
+/// get one. An associative application of one operand is its operand
+/// ([`collapse_one_operand_notation`]), collapsed first, so that the order reads the operand.
 /// This step is for comparing sentences; callers that print a sentence to store it do not take it.
 pub fn order_connective_operands(sentence: &mut Sentence) {
     match sentence {
@@ -258,11 +292,13 @@ fn children_mut(pattern: &mut Pattern) -> Vec<&mut Pattern> {
     }
 }
 
-/// [`order_connective_operands`] of one pattern, from the leaves up.
+/// [`order_connective_operands`] of one pattern, from the leaves up, a one-operand associative
+/// application collapsed at its own node ([`collapse_one_operand_node`]) before its parent orders.
 fn order_operands(pattern: &mut Pattern) {
     for child in children_mut(pattern) {
         order_operands(child);
     }
+    collapse_one_operand_node(pattern);
     let is_and = matches!(pattern, Pattern::And { .. });
     let (Pattern::And { sort, arguments } | Pattern::Or { sort, arguments }) = pattern else {
         return;
@@ -716,15 +752,24 @@ pub(crate) fn is_term(pattern: &Pattern) -> bool {
 /// two elements that differ only in the names of their variables. Two texts that differ only
 /// there may keep different forms, but no two texts with different meanings get one.
 ///
+/// An associative application of one operand is its operand ([`collapse_one_operand_notation`]),
+/// collapsed first, so that a nest and the order read the operand.
+///
 /// The step is for comparing patterns, such as the ends of two executions; a caller that prints
 /// a pattern to store it does not take it.
 pub fn order_collections(pattern: &mut Pattern, laws: &CollectionLaws) {
+    collapse_one_operand_notation(pattern);
+    order_collections_in(pattern, laws);
+}
+
+/// [`order_collections`] of a pattern with no one-operand associative application.
+fn order_collections_in(pattern: &mut Pattern, laws: &CollectionLaws) {
     if laws.concatenations.is_empty() {
         return;
     }
     let Some((symbol, concatenation)) = laws.concatenation(pattern) else {
         for child in children_mut(pattern) {
-            order_collections(child, laws);
+            order_collections_in(child, laws);
         }
         return;
     };
@@ -736,7 +781,7 @@ pub fn order_collections(pattern: &mut Pattern, laws: &CollectionLaws) {
     let nest = std::mem::replace(pattern, Pattern::String(String::new().into()));
     flatten_concatenation(&symbol, nest, &mut written);
     for operand in &mut written {
-        order_collections(operand, laws);
+        order_collections_in(operand, laws);
     }
     *pattern = order_nest(&symbol, concatenation, written);
 }
@@ -859,14 +904,18 @@ pub fn order_sentence_collections(sentence: &mut Sentence, laws: &CollectionLaws
     }
 }
 
-/// The per-sentence canonical form: a constructor no-junk axiom, an `owise` equation's
-/// competitors and a constructor no-confusion pair are ordered first (each by the law its
-/// function states), then adjacent existential binders commute, then every variable of the
-/// sentence is renamed in order of first occurrence. That last renaming is alpha-equivalence:
-/// it is injective, its free variables are quantified implicitly by the sentence, and one
-/// renaming covers all of the sentence's patterns, so a variable shared between them stays
-/// shared.
+/// The per-sentence canonical form: every associative application of one operand is first
+/// replaced by its operand ([`collapse_one_operand_notation`], kk:t691-assoc-chain (1)(e)), then
+/// a constructor no-junk axiom, an `owise` equation's competitors and a constructor
+/// no-confusion pair are ordered (each by the law its function states), then adjacent
+/// existential binders commute, then every variable of the sentence is renamed in order of
+/// first occurrence. That last renaming is alpha-equivalence: it is injective, its free
+/// variables are quantified implicitly by the sentence, and one renaming covers all of the
+/// sentence's patterns, so a variable shared between them stays shared.
 pub fn alpha_normalize_sentence(sentence: &mut Sentence) {
+    for pattern in sentence_patterns_mut(sentence) {
+        collapse_one_operand_notation(pattern);
+    }
     canonicalize_no_junk_axiom(sentence);
     canonicalize_owise_competitors(sentence);
     canonicalize_no_confusion_pair(sentence);
@@ -2020,5 +2069,75 @@ mod tests {
         let bound = exists("Z", application("h", vec![variable("Z"), variable("Z")]));
         assert_eq!(in_context(&shadowing, &claim), in_context(&bound, &claim));
         assert_ne!(in_context(&shadowing, &claim), in_context(&shared, &claim));
+    }
+
+    /// kk:t691-assoc-chain (1)(e): an associative application of one operand is that operand,
+    /// under either notation, and of the operand's own sort, so its canonical form is the
+    /// operand's, nested ones collapsing whole. The step reads no declaration, so the heads here
+    /// need none. Two operands, and none ((1)(f): no pattern), are kept as written.
+    #[test]
+    fn an_associative_application_of_one_operand_is_its_operand() {
+        let parse = |text: &str| crate::kore::parser::parse_pattern(text).unwrap();
+        let collapsed = |text: &str| {
+            let mut pattern = parse(text);
+            collapse_one_operand_notation(&mut pattern);
+            pattern
+        };
+        for (written, operand) in [
+            (r"\left-assoc{}(cat{}(a{}()))", r"a{}()"),
+            (r"\right-assoc{}(cat{}(a{}()))", r"a{}()"),
+            // The operand need not have the head's sorts: `u` is of another sort than `cat`'s.
+            (r"\left-assoc{}(cat{}(u{}()))", r"u{}()"),
+            (r"\right-assoc{}(p{}(X:SortS{}))", r"X:SortS{}"),
+            (
+                r"\left-assoc{}(cat{}(\right-assoc{}(g{}(\left-assoc{}(cat{}(a{}()))))))",
+                r"a{}()",
+            ),
+            (
+                r"f{}(\left-assoc{}(cat{}(a{}())), \right-assoc{}(cat{}(b{}())))",
+                r"f{}(a{}(), b{}())",
+            ),
+            (
+                r"\left-assoc{}(cat{}(\right-assoc{}(cat{}(a{}())), b{}()))",
+                r"\left-assoc{}(cat{}(a{}(), b{}()))",
+            ),
+        ] {
+            assert_eq!(collapsed(written), parse(operand), "{written}");
+        }
+        for kept in [
+            r"\left-assoc{}(cat{}(a{}(), b{}()))",
+            r"\right-assoc{}(cat{}(a{}(), b{}(), c{}()))",
+            r"\left-assoc{}(cat{}())",
+        ] {
+            assert_eq!(collapsed(kept), parse(kept), "{kept}");
+        }
+
+        // The comparison forms take the law: `order_collections`, with or without laws, and the
+        // sentence forms, before operands are ordered, so `\or` of the one-operand form and of
+        // its operand get one form.
+        let no_laws = CollectionLaws::of(
+            &crate::kore::parser::parse_definition("[] module M endmodule []").unwrap(),
+        );
+        let mut pattern = parse(r"\left-assoc{}(cat{}(f{}(\right-assoc{}(cat{}(a{}())))))");
+        order_collections(&mut pattern, &no_laws);
+        assert_eq!(pattern, parse(r"f{}(a{}())"));
+        let sentence = |text: &str| {
+            let mut sentence = crate::kore::parser::parse_sentence(text).unwrap();
+            order_connective_operands(&mut sentence);
+            alpha_normalize_sentence(&mut sentence);
+            sentence
+        };
+        assert_eq!(
+            sentence(r"axiom{} \or{SortS{}}(\left-assoc{}(cat{}(z{}())), a{}()) []"),
+            sentence(r"axiom{} \or{SortS{}}(a{}(), z{}()) []"),
+        );
+        let mut alone = crate::kore::parser::parse_sentence(
+            r"axiom{} \right-assoc{}(cat{}(\left-assoc{}(cat{}(X:SortS{})))) []",
+        )
+        .unwrap();
+        alpha_normalize_sentence(&mut alone);
+        let mut operand = crate::kore::parser::parse_sentence(r"axiom{} Y:SortS{} []").unwrap();
+        alpha_normalize_sentence(&mut operand);
+        assert_eq!(alone, operand);
     }
 }

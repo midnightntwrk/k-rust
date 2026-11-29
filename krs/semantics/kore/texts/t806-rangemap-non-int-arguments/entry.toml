@@ -1,0 +1,75 @@
+id = "t806-rangemap-non-int-arguments"
+kind = "text"
+family = "collections"
+subject = '''The RANGEMAP hooks at arguments that are not Int: a pair [A, B) one of whose bounds is not an Int, given to elementRng (_r|->_), updateRng or removeRng, as [ "a" , "z" ) r|-> 1, [ 0 , "z" ) r|-> 1 and [ "a" , 5 ) r|-> 1; and a key that is not an Int, given to lookup, lookupOrDefault or in_keys, as ([ 0 , 10 ) r|-> 1) [ "m" ]. kk:t467-rangemap-inclusion (6) left these unruled.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t10-fn-innermost"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:525 (K 7.1.337)", quote = 'syntax RangeMap ::= Range "r|->" KItem [function, hook(RANGEMAP.elementRng), symbol(_r|->_), injective]' }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["RANGEMAP.elementRng", "RANGEMAP.updateRng", "RANGEMAP.removeRng", "RANGEMAP.lookup", "RANGEMAP.lookupOrDefault", "RANGEMAP.in_keys"]
+statement = '''A pair [A, B) one of whose bounds is not an Int is not a range of a range map: it denotes no set of keys, empty or not. elementRng, updateRng and removeRng have no value at it: [ "a" , "z" ) r|-> 1, [ 0 , "z" ) r|-> 1 and [ "a" , 5 ) r|-> 1 denote nothing, and so does M [ [ "a" , 5 ) <- 1 ] and M [ [ 0 , "z" ) <- undef ] for every range map M. A key that is not an Int is in no range map. At it lookup has no value, lookupOrDefault gives its default, and in_keys is false: ([ 0 , 10 ) r|-> 1) [ "m" ] denotes nothing, ([ 0 , 10 ) r|-> 1) [ "m" ] orDefault 0 is 0, and "m" in_keys ([ 0 , 10 ) r|-> 1) is false. At Int bounds and Int keys nothing here applies. An empty or reversed range of Int bounds is gap G9's point, not this entry's.'''
+points = [
+  { at = '[ "a" , "z" ) r|-> 1, [ 0 , "z" ) r|-> 1, [ "a" , 5 ) r|-> 1, and updateRng and removeRng at such a pair', value = "no value" },
+  { at = '([ 0 , 10 ) r|-> 1) [ "m" ]', value = "no value" },
+  { at = '([ 0 , 10 ) r|-> 1) [ "m" ] orDefault 0', value = "0" },
+  { at = '"m" in_keys ([ 0 , 10 ) r|-> 1)', value = "false" },
+]
+reason = '''
+A bare line number is a line of domains.md.
+What is stated.
+(1) The type. RANGEMAP provides "range maps from `Int` to `KItem`" (471-472), "a map whose keys are stored as ranges, bounded inclusively below and exclusively above" (498-499). An element has "The range of keys" on its left (521-522). So a range map binds Int keys, and a range is a set of Int keys given by a lower and an upper bound.
+(2) Other key sorts. "Although the underlying range map data structure supports any key sort, the current implementation ... only supports `Int` keys due to limitations of the underlying ordering function" (475-477). The sentence speaks of a data structure and of an ordering function the implementation lacks. It gives the K type no keys of another sort, and it names no order on KItem. The Range syntax admits any KItem as a bound (491), and no sentence says what a bound that is not an Int means.
+(3) A pair with a bound that is not an Int. A range is the set of keys k with A <= k < B. Where A or B is not an Int, the comparison of an Int key with it is stated by no sentence. That comparison is not false: it is unstated. So the pair gives no set of keys, and it does not give the empty set either. Reading it as the empty set would take "k < z" as false for every Int k and a non-Int z, which no sentence says. So such a pair is not a range of a range map: it denotes no key set. elementRng (525), updateRng (569) and removeRng (579) are declared function and not total. At such a pair the text states no result, which is where domains.md 14-15 says a function is "not defined": no value, the shape of an input outside a stated domain (kk:t470-string2float-off-syntax; kk:t475-json-string-conversions (6)). An application built on such a value has none either (kk:t10-fn-innermost), so an inclusion, size or lookup over [ "a" , "z" ) r|-> 1 has no value.
+(4) A key that is not an Int. Every key of a range map is an Int ((1)), so a key that is not an Int is in no range map. lookup (538), declared function and not total, "will yield an exception during concrete execution if the key is not in the range map" (533-535), so it has no value there. lookupOrDefault (549) is total and "assigns a specific default value if the key is not present" (543-544), so it gives its default. in_keys (643) is total and asks whether the key is present, so it is false.
+The implementations, weighed with the text. Their evidence is in this entry's notes.
+(5) One reference implementation has no range maps, so it gives no evidence. The other agrees with (4) at a key that is not an Int: the default, false, and a refusal at lookup. At a pair with a bound that is not an Int it refuses in five of the measured samples, which agrees with (3)'s no value as a refusal. In the other three samples, at a String lower bound beside an Int upper bound, it computes a non-empty range holding every Int below the upper bound. Its source orders keys by a comparison its own comment calls arbitrary. That comparison compares symbols by tag, so the same reading makes [ 0 , "z" ) empty and refuses a pair of String bounds. A range "bounded inclusively below" by a string, under an order by symbol tag, is no sense the text states or a K user could give it. It is the limit the module names in (2), and it is no evidence. So one meaning stands: settled.
+(6) Not ruled. An empty or reversed range of Int bounds (gap G9). A range map holding overlapping ranges (kk:t355-rangemap-off-domain). Which of two writings of one key set is one range map (kk:t469-rangemap-element-choice-writings). The KORE level: the entry has no [ruling.kore].
+Coverage: read domains.md 462-691 (RANGEMAP whole) and 14-17.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:471-477 (K 7.1.337)"
+quote = "Provided here is the syntax of an implementation of immutable, associative, commutative range maps from `Int` to `KItem`. This type is hooked to an implementation of range maps provided by the LLVM backend. Currently, this type is not supported by other backends. Although the underlying range map data structure supports any key sort, the current implementation by the backend only supports `Int` keys due to limitations of the underlying ordering function."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:491 (K 7.1.337)"
+quote = 'syntax Range ::= "[" KItem "," KItem ")" [symbol(RangeMap:Range)]'
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:498-499 (K 7.1.337)"
+quote = "The `RangeMap` sort represents a map whose keys are stored as ranges, bounded inclusively below and exclusively above."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:521-522 (K 7.1.337)"
+quote = "An element of a `RangeMap` is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:533-535 (K 7.1.337)"
+quote = "You can look up the value associated with a key of a `RangeMap` in O(log(N)) time (where N is the size of the `RangeMap`). This will yield an exception during concrete execution if the key is not in the range map."
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:543-544 (K 7.1.337)"
+quote = "You can also look up the value associated with a key of a `RangeMap` using a total function that assigns a specific default value if the key is not present"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:14-15 (K 7.1.337)"
+quote = "Note that some functions in the K prelude functions are not total, that is, they are not defined on all possible input values."
+
+[[note]]
+implementation = "haskell"
+text = "The Haskell backend has no RANGEMAP builtin (domains.md:474, \"Currently, this type is not supported by other backends\"). It gives no evidence at any point here."
+
+[[note]]
+implementation = "llvm"
+text = "Measured 2026-11-30, K 7.1.337, llvm-backend 0.1.140 (crates/k-rust/tests/fixtures/reference/hooks/evidence-t467-nonint.k and .llvm.out, README.md \"PROBE25\"; samples are .llvm.out's \"# N\"). At bounds \"a\" and \"z\", and at false and true, the interpreter aborts (samples 1-3). At [0, \"z\") it throws \"Insert empty range in range map\" (4-5). At [\"a\", 5) size is 1, and 3 and -7 are both in_keys (10-12). At [0, 10), the key \"m\" gives the default with orDefault, false with in_keys, and an abort with lookup (6-8). The control, [0, 10) at the key 5, gives 1 (9). The source: keys are ordered by hook_KEQUAL_lt, whose comment begins \"We arbitrarily impose the following ordering\" (runtime/collections/kelemle.cpp:210-272). It orders leaves by pointer and symbols by tag, compares Int children, and aborts at every other child kind (\"Implement when needed\"). Reason (5) weighs this."

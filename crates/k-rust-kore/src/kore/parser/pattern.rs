@@ -499,20 +499,19 @@ impl Head {
                     _ => unreachable!("binary-predicate head has a binary-predicate token"),
                 }
             }
+            // The grammar wraps any `<application-pattern>`, whose `<patterns>` may be empty
+            // (kore-syntax.md:168-169, 212-213), so no operand parses. Such a form is no valid
+            // pattern (kk:t691-assoc-chain (1)(f)), which validity decides, not the reader
+            // (`validity`, `Condition::AssociativeNoOperand`).
             Self::AssociativeApplication(associativity, symbol) => {
-                let arguments: Vec<_> = arguments.collect();
-                if arguments.is_empty() {
-                    return Err(ParseError {
-                        offset,
-                        message: "associative application requires at least one argument".into(),
-                    });
-                }
                 Pattern::AssociativeApplication {
                     associativity,
                     symbol,
-                    arguments,
+                    arguments: arguments.collect(),
                 }
             }
+            // An `\or` under the associative notation is no `<application-pattern>`: the reader
+            // folds it here into the nest it stands for, which needs an operand.
             Self::AssociativeOr(associativity, sort) => {
                 let arguments: Vec<_> = arguments.collect();
                 if arguments.is_empty() {
@@ -769,6 +768,34 @@ mod tests {
             crate::kore::parser::parse_pattern(r"\left-assoc{}(\or{S{}}(a{}()))").unwrap(),
             crate::kore::parser::parse_pattern(r"a{}()").unwrap()
         );
+    }
+
+    /// The grammar wraps any application pattern, whose patterns may be none
+    /// (kore-syntax.md:168-169, 212-213), so an associative application with no operand parses,
+    /// as the unexpanded node; validity refuses it (kk:t691-assoc-chain (1)(f)). An `\or` under
+    /// the notation is the reader's own extension, folded at parse, and still needs an operand.
+    #[test]
+    fn parses_an_associative_application_with_no_operand() {
+        for (text, left) in [
+            (r"\left-assoc{}(p{}())", true),
+            (r"\right-assoc{}(p{}())", false),
+        ] {
+            let pattern = crate::kore::parser::parse_pattern(text).unwrap();
+            assert!(
+                matches!(
+                    &pattern,
+                    crate::kore::ast::Pattern::AssociativeApplication {
+                        associativity,
+                        symbol,
+                        arguments,
+                    } if symbol.name == "p"
+                        && arguments.is_empty()
+                        && (*associativity == crate::kore::ast::Associativity::Left) == left
+                ),
+                "{pattern:?}"
+            );
+        }
+        assert!(crate::kore::parser::parse_pattern(r"\left-assoc{}(\or{S{}}())").is_err());
     }
 
     #[test]
