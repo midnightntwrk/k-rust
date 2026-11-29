@@ -6943,13 +6943,15 @@ module KORE-NATIVE
   //   - Endianness and Signedness carry no sort hook (domains.md:2038-2054). K's text declares LE,
   //     BE, Signed and Unsigned with the attributes symbol(littleEndianBytes), symbol(bigEndianBytes),
   //     symbol(signedBytes), symbol(unsignedBytes), which a KORE declaration writes as the attribute
-  //     symbol'Kywd'{}("..."). kore.k reads such an argument by that attribute (kwOf), never by the
-  //     symbol's name, and accepts any sort without parameters at those two places of the signature
-  //     (domainSort's BYTES.Endianness and BYTES.Signedness rows). This reading of an unhooked
-  //     argument by its symbol attribute is not ruled by t405 (whose (2) tests hooked sorts); it is
-  //     this slice's interim reading, recorded in HOOK-PLAN 6.2 (c) for a catalogue ruling. Any
-  //     other argument at those places (a foreign constructor, kk:t357-endianness-extended and
-  //     kk:t495-bytes-foreign-enum-value, both unsettled with no default) answers KK-WAVE0-S2-BYTES-ENUM.
+  //     symbol'Kywd'{}("..."), and kompile writes the symbol's id from the same argument
+  //     (LbllittleEndianBytes). kore.k reads such an argument by both marks, the attribute (kwOf) and
+  //     the id (idKw), and accepts any sort without parameters at those two places of the signature
+  //     (domainSort's BYTES.Endianness and BYTES.Signedness rows). Which mark carries the hook
+  //     convention is kk:t790-hook-constant-recognition's point, decided rest: a symbol both of whose
+  //     marks name one constant is that constant; where they part the application has no stated
+  //     value, a residual ([t790-marks-part-rest], constMark). Any other argument at those places (a
+  //     foreign constructor, neither mark naming a constant: kk:t357-endianness-extended and
+  //     kk:t495-bytes-foreign-enum-value, t495 decided described) answers KK-WAVE0-S2-BYTES-ENUM.
   //
   // The hooks (domains.md:2030-2216), each guarded by the domain K's text and its entries state,
   // the host's hook applied inside it: empty, length, concat and reverse, total; substr (#Bottom
@@ -6974,7 +6976,7 @@ module KORE-NATIVE
   // lengthMInt, whose MInt is its result, is not read: no argument carries the result's width, and
   // which width a KORE sort writes is not ruled (t454 (6)).
   syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
-                | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its symbol attribute
+                | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its keyword, both marks naming it (constMark)
   syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
   syntax HDom ::= h2Bytes(Bytes) [symbol(h2Bytes)]   // a value a rule of kore.k's own states (t178's description)
                 | "h2Dest"       [symbol(h2Dest)]    // the value is dest, the first argument, as it is (t478 (2))
@@ -7015,14 +7017,42 @@ module KORE-NATIVE
   rule canonP(_, At, \dv { S:KoreSort } ( _:KoreString )) => canonStop(ticketBytesEnd())
     requires domainSort(At, S, "BYTES.Bytes")
 
-  // Endianness and Signedness arguments, by their symbol attribute.
+  // Endianness and Signedness arguments, by their two marks (kk:t790-hook-constant-recognition):
+  // the constant the symbol's symbol'Kywd' names (kwOf) and the one its id names (idKw), each one of
+  // the four or "" for none. A constant symbol either of whose marks names one of the four is read
+  // here (constMark); one neither of whose marks names one is t495's and t357's foreign value, left to
+  // argOf's owise (hargsNoDv, KK-WAVE0-S2-BYTES-ENUM), as t790 (10) leaves it.
   rule domainSort(_, `kore'Sort'App`(_:KoreId, .KoreSorts), D) => true
     requires D ==String "BYTES.Endianness" orBool D ==String "BYTES.Signedness" [priority(40)]
-  rule argOf(At, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(kwOf(At, F), A)
-    requires isEnumKw(kwOf(At, F)) [priority(40)]
-  syntax HArgs ::= enumArg(String, HArgs) [function, total, symbol(enumArg)]
-  rule enumArg(K, hargs(L)) => hargs(ListItem(hEnum(K)) L)
+  rule argOf(At, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(constMark(kwOf(At, F), idKw(symString(F))), A)
+    requires isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F))) [priority(40)]
+  syntax HArgs ::= enumArg(HVal, HArgs) [function, total, symbol(enumArg)]
+  rule enumArg(V:HVal, hargs(L)) => hargs(ListItem(V) L)
   rule enumArg(_, A) => A [owise]
+  // constMark(K, N): K the constant symbol'Kywd' names, N the one the id names, one of them at least
+  // one of the four. The marks agree where both name one constant, K and N the same keyword (the id
+  // being Lbl followed by the symbol(_) argument that symbol'Kywd' holds, as kompile writes both from
+  // that one argument, t790 (2)): that constant, hEnum(K), every reading's value (t790 (4)). Where
+  // they part (two constants exchanged, or one mark renamed so that it names none) the registry's
+  // decided default is rest (kcore/open-points.toml hook-constant-recognition): the text states the
+  // convention at a constant only where both marks name it, so the hook's application at such an
+  // argument has no stated value, a residual (hEnumParted, then hRest at the two hooks below).
+  // Alternatives: by-kywd, t790-by-kywd-taken (the constant symbol'Kywd' names, K); by-id,
+  // t790-by-id-taken (the one the id names, N). At a mark that names none either gives hEnum(""),
+  // which the hooks answer KK-WAVE0-S2-BYTES-ENUM, t495's point, as each reading says.
+  syntax HVal ::= constMark(String, String) [function, total, symbol(constMark)]   // symbol'Kywd''s constant, the id's
+                | "hEnumParted" [symbol(hEnumParted)]                          // a constant symbol whose two marks part
+  rule constMark(K, N) => hEnum(K) requires K ==String N
+  rule [t790-marks-part-rest]: constMark(K, N) => hEnumParted requires K =/=String N
+  // The constant a symbol's id names: the keyword whose id kompile writes, Lbl followed by the
+  // symbol(_) argument (user_manual.md:341-344), or "" where the id is none of the four.
+  syntax String ::= idKw(String) [function, total, symbol(idKw)]
+  rule idKw(S) => "littleEndianBytes" requires S ==String "LbllittleEndianBytes"
+  rule idKw(S) => "bigEndianBytes" requires S ==String "LblbigEndianBytes"
+  rule idKw(S) => "signedBytes" requires S ==String "LblsignedBytes"
+  rule idKw(S) => "unsignedBytes" requires S ==String "LblunsignedBytes"
+  rule idKw(S) => "" requires notBool (S ==String "LbllittleEndianBytes" orBool S ==String "LblbigEndianBytes"
+                                       orBool S ==String "LblsignedBytes" orBool S ==String "LblunsignedBytes")
   syntax String ::= kwOf(Map, KoreSymbolId) [function, total, symbol(kwOf)]
                   | kwCand(List)            [function, total, symbol(kwCand)]
   rule kwOf(At, F:KoreSymbolId) => kwCand({At:Map [ F ]}:>List) requires F in_keys(At)
@@ -7106,6 +7136,13 @@ module KORE-NATIVE
   rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())
     requires notBool isEndian(E)
   rule hookValue("BYTES.bytes2int", ListItem(hBytes(B)) ListItem(hEnum(E)) ListItem(hEnum(G))) => b2iVal(B, E, G)
+  // An order or signedness argument whose two marks part ([t790-marks-part-rest]): no constant is
+  // recognised there, so the application has no stated value whatever the other arguments are (a
+  // negative length, .Bytes, a constant of the other sort): hRest, the residual. An argument neither
+  // of whose marks names a constant answers KK-WAVE0-S2-BYTES-ENUM first (argsOf, hargsNoDv).
+  rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnumParted)) => hRest
+  rule hookValue("BYTES.bytes2int", ListItem(hBytes(_)) ListItem(hEnumParted) ListItem(_)) => hRest
+  rule hookValue("BYTES.bytes2int", ListItem(hBytes(_)) ListItem(hEnum(_)) ListItem(hEnumParted)) => hRest
   syntax HVal ::= b2iVal(Bytes, String, String) [function, total, symbol(b2iVal)]
   rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires notBool (isEndian(E) andBool isSign(G))
   // kk:t445-bytes2int-empty, decided default zero (kcore/open-points.toml bytes-to-int-empty;
@@ -7114,12 +7151,11 @@ module KORE-NATIVE
   rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0) requires lengthBytes(B) ==Int 0 andBool isEndian(E) andBool isSign(G)
   rule b2iVal(B, E, G) => hInt(Bytes2Int(B, endOf(E), signOf(G)))
     requires lengthBytes(B) >Int 0 andBool isEndian(E) andBool isSign(G)
-  // K's constructors of the two sorts (domains.md:2044, 2054), by the attribute kore.k read; each
-  // applied only behind isEndian or isSign.
-  // TODO(kk:t495-bytes-foreign-enum-value): the identification of LE, BE, Signed and Unsigned by
-  // their symbol attribute becomes a point of t495 (and of kk:t357-endianness-extended, its alias;
-  // a8's ruling on G16, 2026-11-28), added by a catalogue lane after e1's registry co-land. Once that
-  // point exists, cite it here and at kwOf; until then KK-WAVE0-S2-BYTES-ENUM stands as it is.
+  // K's constructors of the two sorts (domains.md:2044, 2054), by the keyword both marks name
+  // (kk:t790-hook-constant-recognition, constMark); each applied only behind isEndian or isSign. The
+  // identification of LE, BE, Signed and Unsigned (G16) is t790's point, decided rest
+  // ([t790-marks-part-rest]); a value neither of whose marks names one is t495's and t357's, still
+  // KK-WAVE0-S2-BYTES-ENUM.
   syntax Endianness ::= endOf(String) [function, symbol(endOf)]
   syntax Signedness ::= signOf(String) [function, symbol(signOf)]
   rule endOf(E) => LE requires E ==String "littleEndianBytes"
