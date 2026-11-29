@@ -74,7 +74,7 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c421-nd-t206-choice-empty": "the argument says the text has no axiom",
   "c1-t409-alone": "adapters/reference-k-direct.test.mts runs its unmarked text as the free-constructors fixture (step 0c, 'marked')",
   "c703-rhs-bottom-blocks": "adapters/reference-k-direct.test.mts runs its unmarked text as a free-constructors fixture ('marked')",
-  "c96-alias-recursive-unread": "c's added one-value axiom removes every model under t481's least-fixpoint (c => loop(d), loop(d) denoting nothing), the reading whose end {b} the argument parts from undefined's",
+  "c82-mainmod-t462-module-absent": "the argument says the text is kk:t462-requested-module-absent's .kore file byte for byte, copied; the shaped text is not",
   "c900-cases3-t34-list-order": "the added unit laws and one-value axiom of cat state no value LIST.concat's hook does not, so the four finals stand by meaning on either text; kore.k reads no equation of a hooked symbol (KK-WAVE0-S2-HOOK-EQ), and the text exists to kill two t34 mutations",
 };
 
