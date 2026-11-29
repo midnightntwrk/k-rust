@@ -21,8 +21,11 @@ so they are apart (kk:t396-ctor-attribute-alone, default constructors-unless-equ
 no-claim equation of the text, the overload axiom (:23), has sumEE on its left side and sumEI on its
 right, so neither c nor sumEI heads the left side of one, and each keeps its no confusion, as the
 reading's statement says of the more specific symbol on an overload axiom's right; the \equals of
-:13-18 stand under \exists and give no value; the other readings of t396 state the same apart, the
-equation speaking of no pair of c and sumEI), r does not apply to c, and the end is the finals {c}. Under kk:t407-overload-uncovered#distinct (t197's
+:13-18 stand under \exists and give no value. The other readings give the same apart: no-confusion
+and constructors-for-sort state it whatever sentences stand, and under stated-laws-only the overload
+axiom is no sentence that equates constructor terms, sumEE at the top of its left side carrying no
+constructor{}() (t396 reason (4), entry.toml:23, a test that is pairwise), so no sentence stands
+against c apart from sumEI), r does not apply to c, and the end is the finals {c}. Under kk:t407-overload-uncovered#distinct (t197's
 distinct, the restriction dropped) the start is apart from every sumEI term and the end is
 {sumEE(a, inj(v))}; under #as-written the theory has no model at that pair.
 The strict end. Since distinct and as-written move the end, at both points, the strict end is open on
