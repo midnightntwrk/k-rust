@@ -77,7 +77,7 @@ reading = "injectivity-unless-equated"
 point = "t493-injective-attribute-alone"
 
 [[hypothesis]]
-id = "kk:t396-ctor-attribute-alone#constructors-for-sort"
+id = "kk:t396-ctor-attribute-alone#constructors-unless-equated"
 entry = "t396-ctor-attribute-alone"
-reading = "constructors-for-sort"
+reading = "constructors-unless-equated"
 point = "t396-ctor-attribute-alone"

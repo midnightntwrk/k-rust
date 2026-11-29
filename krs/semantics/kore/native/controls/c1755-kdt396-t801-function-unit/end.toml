@@ -1,0 +1,53 @@
+# The end the native kore.k must give the control c1755-kdt396-t801-function-unit (README.md,
+# "Controls", "A control's default-mode end"; t801's default since KCore's rel53, k-rust-a8's
+# ruling of 2026-11-29): the module whose theory is read, the ends, and the argument for them from
+# the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C1755-KDT396-T801-FUNCTION-UNIT"
+argument = '''
+The text: one sort S; constants e, a and b, which carry no attribute; k of (S, S) to S, which
+carries function{}(), injective{}() and unit{}(e()), with no anywhere{}(), no total{}(), no
+functional{}(), no hook and no sentence of its injectivity, so kk:t801-injective-function-symbol's
+form (its reason (2)), not kk:t493-injective-attribute-alone's; the one-value axioms of e, a and b;
+and the apart axiom \not(\and(a, b)). No rewrite axiom. The start is a.
+The unit law. k is k : S, S -> S, declared by a symbol sentence with no sort parameter and exactly
+one unit attribute, unit{}(e()), e of no argument and result S: kk:t100-ctor-unit [ruling.kore]
+(2)'s convention, keyed on the attribute at every such declaration whatever its other attributes,
+adds k(K, e()) = K and k(e(), K) = K. function{}() adds k's bound, at most one element at every
+argument (kk:t244-eq-many-valued-no-functional [ruling.kore] (5)); the law's sides meet it.
+Under injective-word. The attribute states k's no confusion with itself whatever sentences stand
+(introduction-to-matching-logic.tex:1017-1027). Take u the element of e and x the element of a.
+k(x, u) is x and k(u, x) is x by the law, so x is in their conjunction, which the no confusion puts
+within k(x and u, u and x). Were x not u, x and u would be empty (:1025-1027) and k applied to the
+empty set empty (the steps of kk:t100-ctor-unit [ruling.kore] (3)), so x is u. b's element is u
+the same way, so a and b share it, which the written apart axiom denies. So the theory has no model
+under the reading, whatever the start: the no model of the law against the facts, ruled by
+kk:t100-ctor-unit (its (3)'s principle, a settled entry; ../SCHEMA.md 2.3, `nomodel`, which stands
+under the reading's hypothesis), and the end is nomodel("kk:t100-ctor-unit").
+Under injectivity-unless-equated (the registry's default, parameter
+injective-function-symbol-meaning, KCore's rel53) the attribute states k's no confusion "except
+where a sentence of the theory heads an equation with the symbol; there it states nothing beyond
+those sentences", the sentences "written or added by a convention" (the reading's statement). The
+unit law is such a sentence: added by t100's convention, no claim, k(K, e()) on its left. So k's
+injectivity is stated nowhere, and the reading states no value. The theory has a model: carrier
+{0, 1}, e = a = {0}, b = {1}, k(0, y) = {y}, k(x, 0) = {x} and k(1, 1) = {0}, which meets the law,
+k's bound, the one-value axioms and the apart axiom. Under injective-gloss the attribute adds
+nothing to function{}(), and under unique-output it states k's one value at every argument, which
+the model above has: each leaves the text that model. No rewrite axiom stands, so in every model a
+is final (kk:t06-final-configuration), and no step reads k: the end is the finals a. Under rest each
+interpretation takes one of these.
+So t801's point bears, and the strict end is open on it. In default mode the end is the finals a,
+the [default_end] below. What this control kills: t801-injective-word-taken (MUTATIONS.toml) makes
+k one way whatever sentences stand, and its end is nomodel("kk:t100-ctor-unit") (kore.k section 3's
+no-model check, unitClash's one-way case (c)), not the finals a. A step cannot tell the two apart
+(a function symbol in a rule's left side answers KK-WAVE0-S2-FN-LHS before any match, and an
+application of k at a step answers KK-UNIT-FN); the no-model check reads the facts before
+any step, so this text has no rewrite axiom and its start does not apply k.
+'''
+
+[[end]]
+open = "kk:t801-injective-function-symbol"
+
+[default_end]
+finals = ["Lbla{}()"]
+defaults = { injective-function-symbol-meaning = "injectivity-unless-equated" }

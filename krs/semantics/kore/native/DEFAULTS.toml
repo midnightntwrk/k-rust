@@ -188,7 +188,7 @@ labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-e
 
 # kore.k section 3, injFunctionOneWay, with t493's criterion equatedOf (KCore's rel53, k-rust-a8's
 # ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Alternatives:
-# injective-word, the default before, t801-injective-word-taken (its killer pending); injective-gloss
+# injective-word, the default before, t801-injective-word-taken (c1755-kdt396-t801-function-unit); injective-gloss
 # and unique-output have no mutation yet (READINGS-BASELINE.toml).
 [[default]]
 entry = "kk:t801-injective-function-symbol"
