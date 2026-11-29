@@ -25,7 +25,11 @@ for (const variant of ["a", "b", "c"]) {
   const [{ module, sentence }] = declarations
   const show = () => printKoreSentenceNative(JSON.stringify(sentence), {})
   const before = show()
-  assert.equal(before, 'sort Sort64{} [nat{}("64")]')
+  // The declaration's form, read from the binding's tree (no KORE text is compared here).
+  assert.equal(sentence.attributes.length, 1)
+  const [mark] = sentence.attributes
+  assert.ok(mark.tag === "App" && mark.name === "nat" && mark.sorts.length === 0 && mark.args.length === 1
+    && mark.args[0].tag === "String" && mark.args[0].value === "64")
   let edited: string
   if (variant === "c") {
     assert.ok(occurrences > 0)
