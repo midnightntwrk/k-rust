@@ -591,6 +591,8 @@ pub enum ChosenClass {
     /// surrogate, a number whose nearest binary64 is infinite. One term no sentence names, no
     /// registry row ([`Self::ruling`]); krust's is `json::parse`'s, which keeps every member in
     /// written order, writes a lone surrogate as U+FFFD and reads such a number as an infinity.
+    /// The value being unnamed, every string is a candidate under every reading of
+    /// kk:t802's surrogate point, so the U+FFFD pick rests on no reading of it.
     /// Taken and withheld as [`Self::JsonTerm`] is.
     JsonEdgeTerm,
     /// The string `JSON2String` gives at a term of the JSON sort: one string no sentence names

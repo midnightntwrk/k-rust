@@ -16,7 +16,8 @@
 //!   text is valid and `String2JSON` has one term no sentence names there too (class
 //!   `json-edge-term`, citing t805). krust's term keeps every member of an object, a repeated
 //!   name included, in written order, two equal decoded names staying two members; writes each
-//!   lone surrogate as U+FFFD, krust's `String` holding Unicode scalar values only; and reads a
+//!   lone surrogate as U+FFFD (the term being unnamed, every string is a candidate under every
+//!   reading of kk:t802's surrogate point, so the pick rests on no reading of it); and reads a
 //!   number beyond binary64 as the infinity of its sign, its nearest binary64 value under
 //!   round-to-nearest.
 //! - `String2JSON` at a string not written in valid JSON has no value (t475 (6)): the text's
