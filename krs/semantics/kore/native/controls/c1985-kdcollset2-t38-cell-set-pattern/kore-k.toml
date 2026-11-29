@@ -1,0 +1,49 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1985-kdcollset2-t38-cell-set-pattern.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+#   the tool adds nothing).
+#   The text: I declared with hook{}("INT.Int"); XS with hook{}("SET.Set"), its element symbol xitem
+#   declared at (XCell); the instance cell x : I -> XCell and the collection cell xs : XS -> S, both declared
+#   with cell{}(), as in c231-collslice-cell-set-order; xunit, xitem and xconcat by their SET hooks; r :
+#   (XCell, XS) -> S, no cell; the one-value axioms of every x-, xs-, r-, xunit- and xitem-term; the
+#   no-confusion axioms of x, xs and r; the apart axiom \not(\and(xs(X0), r(Y0, Y1))); the no-junk axioms of
+#   XCell and S; and the rewrite axiom xs(xconcat(xitem(C), M)) => r(C, M), C of XCell and M of XS element
+#   variables. The start is xs(xconcat(xitem(x(1)), xitem(x(2)))).
+#   XS is a cell collection's sort by kk:t405-hook-attribute [ruling.kore] (5)'s reader's test (xs declared
+#   with cell{}() at (XS), xitem declared at (XCell), XCell the result sort of x, declared with cell{}()),
+#   and fails its (2)'s test (xitem is not declared at (SortKItem{})): XS is no library Set sort. The start's
+#   two instances x(1) and x(2) are apart (x's no-confusion axiom, 1 and 2 apart by
+#   kk:t405-hook-attribute [ruling.kore] (3)), so xconcat gives their union ((5), at every reading of
+#   kk:t207-hook-result-sort) and the start is xs(t), one element.
+#   The point. kk:t38-collection-patterns [ruling] reason (6) reads the statement's first sentence at the
+#   library's Set sort and says it speaks of that sort only, not of a cell collection. At XS the left side's
+#   valuations turn on the concatenation of two collections with an instance in common,
+#   kk:t207-hook-result-sort (5)'s open point: where C is an instance of t and M holds it too, xconcat(xitem(C),
+#   M) has no value under hook-carries (the valuations would be c1981's two, C = x(1) with M = {x(2)} and
+#   C = x(2) with M = {x(1)}), is the union under dedup (M = t would also be a valuation, four in all), and is
+#   not stated under rest. The registry decides (5) for the strict run, hook-carries (parameter
+#   hook-at-declared-sort, native/DEFAULTS.toml, as in c230-collslice-t207-cell-set-shared), but the labels
+#   that read that row are crossed's (rule t207-hook-at-declared-sort) and encodeH's; kore.k's matcher has no
+#   rule that reads it, so it computes no valuation at XS that the row's mutations, t207-dedup-taken and
+#   t207-rest-taken, would move. The left side is therefore not read here (rule t38-set-library-only: the
+#   SET hooks have a role only at t405 [ruling.kore] (2)'s signature), and the construct, a hooked symbol in
+#   a rule's left side, answers kore.k's ticket KK-WAVE0-S2-HOOK-LHS (native/TICKETS.toml), never refused:
+#   the text is valid (kk:t38-collection-patterns [ruling.kore] (4)'s answer for an executor that does not
+#   match the pattern).
+#   The end: unsupported("KK-WAVE0-S2-HOOK-LHS"), the interim answer of a point the matcher does not read.
+#   It changes when the matcher reads t207's row at a Set cell collection (the end would then be
+#   hook-carries' two finals, r(x(1), xitem(x(2))) and r(x(2), xitem(x(1))), with dedup's and rest's
+#   valuations taken by mutations of that rule), or when an entry rules the pattern there.
+
+[inputs]
+DEF = { "$file" = "c1985-kdcollset2-t38-cell-set-pattern.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1985-KDCOLLSET2-T38-CELL-SET-PATTERN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LHS\\\"\",\"String\"))" } }]
