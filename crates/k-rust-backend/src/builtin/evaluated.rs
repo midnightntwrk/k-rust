@@ -62,20 +62,15 @@ const NOT_EVALUATED: &[&str] = &[
     "IO.traceTerm",
     "IO.unlock",
     "LIST.fill",
-    "LIST.getMInt",
     "LIST.push",
-    "LIST.sizeMInt",
-    "LIST.updateMInt",
-    "MINT.MInt2bytes",
+    // `Bytes2MInt` and `signExtendMInt` are described by no sentence of K's text
+    // (kk:t473-mint-bytes-conversion (3), kk:t563-mint-sext (3)): declared `total`, each has one
+    // value none names, which the application left unevaluated already is. An evaluator would
+    // only ever leave it so, and would make every equation at their symbols an axiom about a
+    // builtin's values with no written meaning to pair it with (`confluence/hooks.rs`).
     "MINT.bytes2MInt",
     "MINT.literal",
-    "MINT.pow",
-    "MINT.round",
     "MINT.sext",
-    "MINT.smax",
-    "MINT.smin",
-    "MINT.umax",
-    "MINT.umin",
     "STRING.category",
     "STRING.directionality",
     "STRING.findChar",

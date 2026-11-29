@@ -142,6 +142,13 @@ open_points! {
     /// `L[i]`'s domain).
     pub const LIST_OFF_RANGE: Self = Self::at("list-off-range");
 
+    /// kk:t456-list-mint-variants-off-range: `L[m]` and `L[m <- v]` at an `MInt` index whose
+    /// unsigned value is off the list, `L[m <- v]` at an index whose top bit is 1, and `size(L)`
+    /// at `MInt{W}` beyond `2^W - 1` (`builtin::list`). Its policy `unsigned-index-else-none`
+    /// takes `unsigned-index` at an update whose top-bit-1 index lies in the list, and `no-value`
+    /// at every other instance.
+    pub const LIST_MINT_VARIANTS_OFF_RANGE: Self = Self::at("list-mint-variants-off-range");
+
     /// kk:t441-mint-division-by-zero: `/sMInt`, `%sMInt`, `/uMInt` and `%uMInt` at a zero
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
@@ -730,6 +737,7 @@ const fn names_reading(row: &Parameter, reading: &str) -> bool {
 pub(crate) const KNOWN_POLICIES: &[&str] = &[
     PER_CASE,
     STATED_VALUE_ELSE_NONE,
+    UNSIGNED_INDEX_ELSE_NONE,
     MEET_CLOSED_FAMILY,
     DESCRIPTION_WITHIN_LENGTH_ELSE_REST,
     LEAST_CANDIDATE,
@@ -1013,7 +1021,8 @@ pub(crate) const CAN_EVALUATE_TO_TRUE: &str = "can-evaluate-to-true";
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
-/// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range,
+/// kk:t356-list-off-range, kk:t456-list-mint-variants-off-range, kk:t441-mint-division-by-zero,
+/// kk:t174-chr-off-range,
 /// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
 /// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
@@ -1132,6 +1141,10 @@ pub(crate) const LATIN1: &str = "latin1";
 /// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
 /// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
 pub(crate) const UNSIGNED: &str = "unsigned";
+/// kk:t456-list-mint-variants-off-range's reading `unsigned-index`: `L[m <- v]` reads its `MInt`
+/// index unsigned, as `L[m]` does, so at an index whose top bit is 1 and whose unsigned value lies
+/// in the list the update sets that offset; its other points are as `rest` leaves them.
+pub(crate) const UNSIGNED_INDEX: &str = "unsigned-index";
 /// kk:t538-bytes-mint-signedness's reading `signed`: each such argument stands for its signed
 /// value (`MInt2Signed`).
 pub(crate) const SIGNED: &str = "signed";
@@ -1247,6 +1260,11 @@ const PER_CASE: &str = "per-case";
 /// the reading that states a value where one of its picks states one at the instance, and
 /// `no-value` elsewhere.
 const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
+/// The policy `unsigned-index-else-none` (kk:t456-list-mint-variants-off-range): `unsigned-index`
+/// where it states a value at the instance, an update `L[m <- v]` whose index has its top bit set
+/// and whose unsigned value lies in the list, and `no-value` elsewhere (an index off the list, a
+/// size beyond the width's bound), where `unsigned-index` is as `rest` leaves them.
+const UNSIGNED_INDEX_ELSE_NONE: &str = "unsigned-index-else-none";
 /// kk:t407-overload-uncovered's reading `overload-equal`: the overload equations hold at covered
 /// arguments, and each production of a family is distinct, from the other productions, the
 /// constructors of its sort outside every family and the injections into it, at the arguments no
@@ -1268,14 +1286,14 @@ const MEET_CLOSED_FAMILY: &str = "meet-closed-family";
 const DESCRIPTION_WITHIN_LENGTH_ELSE_REST: &str = "description-within-length-else-rest";
 
 /// The reading a step at `point` reads where `stated` is the fact of the instance its
-/// parameter's policy reads (read only by a policy that asks): for `stated-value-else-none` and
-/// `description-within-length-else-rest`, whether a reading among its picks states a value at
-/// the instance; for `meet-closed-family`, whether the instance's overload family is closed under
-/// meets.
+/// parameter's policy reads (read only by a policy that asks): for `stated-value-else-none`,
+/// `unsigned-index-else-none` and `description-within-length-else-rest`, whether a reading among
+/// its picks states a value at the instance; for `meet-closed-family`, whether the instance's
+/// overload family is closed under meets.
 ///
 /// The reading the parameter's choice takes, in every mode: its default;
-/// `stated-value-else-none`'s pick (the pick other than `no-value` where `stated`, `no-value`
-/// elsewhere); `description-within-length-else-rest`'s (`description` where `stated`, `rest`
+/// `stated-value-else-none`'s and `unsigned-index-else-none`'s pick (the pick other than
+/// `no-value` where `stated`, `no-value` elsewhere); `description-within-length-else-rest`'s (`description` where `stated`, `rest`
 /// elsewhere); `None` for an undecided parameter or a policy this build does not know, which no
 /// step reads.
 ///
@@ -1291,10 +1309,15 @@ pub(crate) fn chosen_reading(point: OpenPoint, stated: bool) -> Option<&'static 
     }
     match &point.parameter().choice {
         Choice::Default(reading) => Some(reading),
-        Choice::Policy { name, picks } if *name == STATED_VALUE_ELSE_NONE => picks
-            .iter()
-            .copied()
-            .find(|pick| (*pick == NO_VALUE) != stated),
+        // Both take the pick other than `no-value` where it states a value at the instance.
+        Choice::Policy { name, picks }
+            if *name == STATED_VALUE_ELSE_NONE || *name == UNSIGNED_INDEX_ELSE_NONE =>
+        {
+            picks
+                .iter()
+                .copied()
+                .find(|pick| (*pick == NO_VALUE) != stated)
+        }
         Choice::Policy { name, picks } if *name == DESCRIPTION_WITHIN_LENGTH_ELSE_REST => {
             picks.iter().copied().find(|pick| (*pick == REST) != stated)
         }
@@ -3121,7 +3144,6 @@ mod tests {
         assert_eq!(
             unknown,
             [
-                ("list-mint-variants-off-range", "unsigned-index-else-none"),
                 ("memset-empty-off-range", "valid-end-else-none"),
                 ("float-literal-forms", "either-form-value"),
             ]
@@ -3167,6 +3189,7 @@ mod tests {
             UPPERCASE,
             LATIN1,
             UNSIGNED,
+            UNSIGNED_INDEX,
             SIGNED,
             DESCRIPTION,
             IS_VALUE,
