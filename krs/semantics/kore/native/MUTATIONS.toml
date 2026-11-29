@@ -1156,7 +1156,7 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only i
 
 [[mutation]]
 id = "t493-injectivity-axiom-taken"
-misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). native/controls/c132-kd400-t493-injective-unselected (c114's text with k also carrying anywhere{}(), which kk:t400-ctor-functional's reader's test does not select) kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. native/controls/c116-kdefaults-t493-one-way-unstated kills it by its one-way half: c86's text with k carrying injective{}() and k's one value written, so the step at k(b) against k(a) => a reads k's one-way fact alone; under the default it is unstated and the end is c86's, KK-WAVE0-L3-UNSTATED; taken, k(a) and k(b) are apart and the end is {k(b)}"
+misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). Both halves hold within the row's scope only, a symbol without function{}() or with anywhere{}() (rule t493-one-value's guard): at kk:t801-injective-function-symbol's symbols the row does not reach. native/controls/c132-kd400-t493-injective-unselected (c114's text with k also carrying anywhere{}(), which kk:t400-ctor-functional's reader's test does not select) kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. native/controls/c116-kdefaults-t493-one-way-unstated kills it by its one-way half: c86's text with k carrying injective{}() and k's one value written, so the step at k(b) against k(a) => a reads k's one-way fact alone; under the default it is unstated and the end is c86's, KK-WAVE0-L3-UNSTATED; taken, k(a) and k(b) are apart and the end is {k(b)}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
@@ -1164,7 +1164,7 @@ misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axio
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false'''
-  replace = '''rule [t493-one-way]: injectiveOneWay(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  replace = '''rule [t493-one-way]: injectiveOneWay(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
 
 [[mutation]]
 id = "t396-stated-laws-only-taken"

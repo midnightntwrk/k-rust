@@ -677,6 +677,25 @@ pub(crate) fn run_session(
                     mutation.id,
                     row["status"].as_str().unwrap_or("no status"),
                 ));
+                // `run --jobs`: what work ahead did so far, which depends on the schedule and no
+                // output reads ([`crate::jobs::AheadStats`]).
+                if leads.is_some()
+                    && let Some(admission) = &search.jobs
+                {
+                    let stats = admission.ahead_stats();
+                    progress(&format!(
+                        "run: ahead so far: {} admitted (at most {} at once), {} adopted; \
+                         held back {} for a call's job, {} by the runs budget, {} by the \
+                         ceiling, {} by the memory",
+                        plural(stats.admitted as usize, "job"),
+                        stats.most,
+                        plural(stats.adopted as usize, "run"),
+                        stats.call_first,
+                        stats.budget,
+                        stats.ceiling,
+                        stats.memory,
+                    ));
+                }
             }
             if corpus_error {
                 // The corpus error of a call the projections' search made leaves the row its own

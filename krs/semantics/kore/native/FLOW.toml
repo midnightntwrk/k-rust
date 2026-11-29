@@ -31,15 +31,16 @@ root = ".."
 #   (`incomplete`), never `different`, and two such ends agree (`agree-incomplete`). Its reason is
 #   the run's ticket, the TICKETS.toml row of unsupported(T) (kore.k, "the tickets of an
 #   unsupported answer"), one row per ticket, so no single row is named here.
-# - answerUnnamed: done(Fs) where every final holds an element no datum names, a residual (a
-#   registry row decided rest, t409's classes) or an unnamed value (t14, t296) nothing inspected
-#   (kore.k, "the declared ends", unnamedFinals). kore.k's end is exact there, the application
-#   itself, and an answer naming a datum is one of its interpretations, which compare's equality of
-#   ends does not read: a gap, declared incomplete, its reason the ticket KK-EQ-UNNAMED-FINAL (the
-#   residual carries no registry row today). answerFinished holds at every other done(Fs), by one
-#   test, so the two never hold together. An end is the whole configuration: a done(Fs) with a
-#   final that names a datum beside such finals finishes and is compared as before.
-# The refused ends are told apart by the end itself, not by the reason's form. Each reason is
+# No end is declared for names-no-datum: a done(Fs) whose every final holds an element no datum
+# names, a residual (a registry row decided rest, t409's classes) or an unnamed value (t14, t296)
+# nothing inspected, finishes at answerFinished like every done(Fs). The application standing as
+# the end is a complete answer (../SCHEMA.md 2.3): the term denotes that value and `finals` states
+# it in full. That such a final cannot be compared by value against an answer naming a datum is a
+# property of the comparison, not of the end: kore.k marks it in the cell <namesNoDatum>, read by
+# answerNamesNoDatum (kore.k, "the declared ends", finalsNameNoDatum), an observation that decides
+# no class and no verdict, for compare to explain a difference with. The `answer` projection leaves
+# the cell out.
+# The two refused ends are told apart by the end itself, not by the reason's form. Each reason is
 # answerReason, the entry's id or the ticket's name, a String, which a refusal compares by.
 [[end]]
 class = "finished"
@@ -53,12 +54,6 @@ reason = "answerReason"
 [[end]]
 class = "refused"
 function = "answerUnsupported"
-reason = "answerReason"
-incomplete = true
-
-[[end]]
-class = "refused"
-function = "answerUnnamed"
 reason = "answerReason"
 incomplete = true
 

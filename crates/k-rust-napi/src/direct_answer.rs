@@ -14,8 +14,9 @@ use napi_derive::napi;
 /// or `"default"`), as the JSON of
 /// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, cause?, readings,
 /// parameter?, picks}`, `answer` one of `finals`, `refused`, `unsupported`, `exhausted`,
-/// `could-not-apply` (below); each final a KORE
-/// JSON v1 document (a string); `reason` the entry's full id or the ticket as
+/// `nomodel`, `could-not-apply` (below); each final a KORE
+/// JSON v1 document (a string); `reason` (of `refused`, `unsupported` and `nomodel`) the
+/// entry's full id or the ticket as
 /// `{value, kast, text}` (the K `String` token kore.k's answer holds, as KAST JSON v4 and as K
 /// text); `readings` the full ids (`kk:<entry>#<reading>`, or `kk:<entry>/<point>#<reading>`
 /// for a parameter with a point) of the readings the run used, sorted, each once; `picks` the
