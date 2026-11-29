@@ -527,6 +527,18 @@ pub(super) fn resolve_with(
     };
     let info = definition.sorts().get(name).ok_or(SortRefusal::Unknown)?;
     if let Some(builtin) = data::builtin_value_sort(kore, definition) {
+        // A builtin hooked under another name has its base's values (kk:t405-hook-attribute D),
+        // so its KORE literal `\dv{SortAInt}("5")` is one of them whether or not the sort has
+        // literal syntax. K text has no such literal unless the sort declares a token of its own,
+        // which the compiler records as `hasDomainValues` (`SortCatalog::admits_domain_value`): a
+        // base literal prints as the base sort's, never the hole's. So where values are printed
+        // as K text, a renamed sort without its own token has no value text, and is refused.
+        if text.is_some()
+            && matches!(builtin, ValueSort::Renamed { .. })
+            && !info.has_domain_values
+        {
+            return Err(SortRefusal::NoGenerator);
+        }
         return Ok(match builtin {
             ValueSort::Renamed {
                 kore_sort, base, ..
