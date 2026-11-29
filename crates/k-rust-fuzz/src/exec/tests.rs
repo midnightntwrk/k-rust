@@ -792,7 +792,9 @@ fn run_strict(
 /// configuration before it, judged. Under strict readings (a utility check) the run stops at that
 /// open point, taking no reading, and the leaf is no undefined step and no end: a differential
 /// side is incomplete with `halt-open-point`. Without the competing rule the same step is a
-/// clean undefined step resting on no reading.
+/// clean undefined step resting on the same reading (kk:t03-applied-rule-blocks): under
+/// `undefined-rhs-does-not-block` no rule would apply to `a(0)` and it would be final, so the
+/// readings differ by finality and the run records `applied-blocks` there too.
 #[test]
 fn a_step_depending_on_whether_an_undefined_result_blocks_takes_the_decided_reading() {
     let options = CaseOptions {
@@ -840,7 +842,8 @@ fn a_step_depending_on_whether_an_undefined_result_blocks_takes_the_decided_read
     let leaf = only_leaf(&defined);
     assert_eq!(leaf.halt, HaltReasonOutput::Stuck, "{leaf:#?}");
     assert_eq!(super::reasons::incomplete(&defined), None);
-    // The same undefined step with no rule of a larger number: an undefined step, an end.
+    // The same undefined step with no rule of a larger number: an undefined step, an end. It
+    // still rests on `applied-blocks`: under the other reading `a(0)` would be final.
     let alone = support::BLOCKS_ALONE
         .compiled()
         .run_with("a(0)", &options, &needs, &[]);
@@ -850,7 +853,7 @@ fn a_step_depending_on_whether_an_undefined_result_blocks_takes_the_decided_read
         "{leaf:#?}"
     );
     assert_eq!(super::reasons::incomplete(&alone), None);
-    assert!(alone.readings.is_empty(), "{:?}", alone.readings);
+    assert_eq!(alone.readings, decided.readings, "{:?}", alone.readings);
 }
 
 #[test]

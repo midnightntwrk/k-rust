@@ -116,13 +116,20 @@ fn undefined_instances_that_run_out_of_stack_keep_their_constraints_and_are_coun
         term: term(&definition, "state{}()"),
         constraints: Vec::new(),
     };
-    let result = rewrite_step_with_solver(
-        &definition,
-        &subject,
-        &mut FreshCounter::default(),
-        &NoSolver,
-    )
-    .expect("the step does not stop");
+    // The step's undefined instances are not shown empty, so it reads
+    // rule-blocks-with-undefined-result there (by finality: no other rule applies), which a
+    // default-mode run does; with no reading scope it would stop there.
+    let result = {
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        rewrite_step_with_solver(
+            &definition,
+            &subject,
+            &mut FreshCounter::default(),
+            &NoSolver,
+        )
+        .expect("the step does not stop")
+    };
     let RewriteResult::Trivial(_, mut applications) = result else {
         panic!("the step is undefined: {result:?}");
     };

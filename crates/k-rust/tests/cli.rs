@@ -9113,10 +9113,14 @@ fn krun_executes_hook_edges_to_the_backend_results() {
 /// Whether a String holds a surrogate code point the definition does not settle (K's string
 /// syntax writes one, KORE's literals cannot): `chrChar(55296)` is the open point
 /// chrchar-surrogate-number, decided `rest`. A default-mode run takes krust's own pick
-/// `no-value` there and records it by name, so the step that writes `chrChar(55296)` has no
-/// successor and the run ends before it, at `surrogate`. Moved: the run kept the application
-/// unevaluated, with an unsupported-hook warning, recording nothing (cause: the owner's ruling,
-/// relayed by a8 2026-11-28, that krust picks its own value at a `rest` row in default mode).
+/// `no-value` there and records it by name, so the rule that writes `chrChar(55296)` applies
+/// with no value on its right-hand side. That step takes rule-blocks-with-undefined-result's
+/// default `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading the run records
+/// too: `surrogate` has no successor and is not final, so the run has no final state and
+/// prints `\bottom` (under `undefined-rhs-does-not-block` it would end at `surrogate`). Moved:
+/// the run kept the application unevaluated, with an unsupported-hook warning, recording
+/// nothing (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value
+/// at a `rest` row in default mode).
 #[test]
 fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
@@ -9141,8 +9145,16 @@ fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
         "{stdout}"
     );
     assert_eq!(
+        stdout.trim(),
+        r"\bottom{SortGeneratedTopCell{}}()",
+        "{stdout}"
+    );
+    assert_eq!(
         readings,
-        ["chrchar-surrogate-number=no-value (krust pick)"],
+        [
+            "chrchar-surrogate-number=no-value (krust pick)",
+            APPLIED_BLOCKS_READING
+        ],
         "{stdout}"
     );
 }
@@ -17015,13 +17027,19 @@ endmodule
         ),
         "{output}"
     );
-    // Each proof takes the residue: run alone, each reports it, and warns of nothing.
+    // Each proof takes the residue: run alone, each reports it, and warns of nothing. Under the
+    // residue `h(X)` has no value at `X = 0p8`, so the step `a(X) => b(h(X))` applies with an
+    // undefined result there and takes rule-blocks-with-undefined-result's default
+    // `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading each proof reports too.
+    // For `one` that sub-case (`X ==MInt 1p8` and `X ==MInt 0p8`) is empty, but the solver reads
+    // no `MINT` operation, so it is not shown empty, and the reading is taken over it: the test
+    // over-approximates (docs/compatibility.md#undefined-steps-in-proofs).
     for claim in ["one", "any"] {
         let (_, output, readings) =
             claim_verdicts_and_readings(source, "CEIL", "CEIL-SPEC", &["--claim", claim]);
         assert_eq!(
             readings,
-            ["mint-literal-out-of-range=residue"],
+            ["mint-literal-out-of-range=residue", APPLIED_BLOCKS_READING],
             "{claim}: {output}"
         );
         assert!(!output.contains("took the reading"), "{claim}: {output}");
@@ -25379,7 +25397,13 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     // sort too, whose concatenation is nilpotent (t35), so the collection has no value, the step
     // applies with an undefined result, and the run prints `\bottom`, reporting that it took the
     // reading, a decided one it does not warn of
-    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open).
+    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The duplicate is the K
+    // text's own: a `<task>` holds only its `<k>`, so two completed tasks are one cell term, and
+    // kk:t35-set-concat-overlap (settled) gives `S T` no value where `S` and `T` share an
+    // element. That the step applies there and gives no
+    // successor while the state it leaves is not final is rule-blocks-with-undefined-result's
+    // default `applied-blocks` (kk:t03-applied-rule-blocks); under `undefined-rhs-does-not-block`
+    // that state would be final and printed. The run records that decided reading too.
     let (success, stdout, stderr, readings) = set_cell_run(&[]);
     assert!(success, "Set-cell variant: {stderr}");
     assert_eq!(
@@ -25397,7 +25421,8 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         [
             CONSTRUCTOR_ONE_VALUE_READING,
             FUNCTIONAL_AXIOM_READING,
-            SET_CELL_READING
+            SET_CELL_READING,
+            APPLIED_BLOCKS_READING
         ],
         "{stderr}"
     );
@@ -25428,6 +25453,11 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
 /// The readings report's row of the default reading of hook-at-declared-sort, which a default run
 /// takes over an overlapping Set-cell collection.
 const SET_CELL_READING: &str = "hook-at-declared-sort=hook-carries";
+
+/// The readings report's row of rule-blocks-with-undefined-result's default reading, which a
+/// default run takes at a step whose rule applies with no value on its right-hand side
+/// (kk:t03-applied-rule-blocks): such a state has no successor and is not final.
+const APPLIED_BLOCKS_READING: &str = "rule-blocks-with-undefined-result=applied-blocks";
 
 /// The readings report's rows of the default readings a default run takes where it reads a term
 /// holding `dotk` or `kseq` as at most one element: no sentence of a kompiled text states their
@@ -25622,7 +25652,12 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
     // whose concatenation is nilpotent (t35), so the collection has no value; the step that
     // builds it applies with an undefined result (its `\ceil` is refuted), and the run ends with
     // no successor, reporting that it took the reading, a decided one it does not warn of
-    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The undefined step is
+    // (docs/compatibility.md#at-other-set-sorts-an-overlap-is-open). The duplicate is the K
+    // text's own (a `<task>` holds only its `<k>`), and kk:t35-set-concat-overlap (settled)
+    // gives a concatenation of sets sharing an element no value. That the step applies there
+    // and the state it leaves is not final is rule-blocks-with-undefined-result's default
+    // `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading the run records too;
+    // under `undefined-rhs-does-not-block` that state would be final. The undefined step is
     // reported at the depth it would reach. Before that, the map's keys are domain values of a
     // sort with no hook, and a step that tells two of them apart answers the open point
     // hookless-token-literal (kk:t440-hookless-token-dv): the default run takes its default
@@ -25650,7 +25685,8 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
                 CONSTRUCTOR_ONE_VALUE_READING,
                 FUNCTIONAL_AXIOM_READING,
                 "hook-at-declared-sort=hook-carries",
-                "hookless-token-literal=distinct-elements"
+                "hookless-token-literal=distinct-elements",
+                APPLIED_BLOCKS_READING
             ],
             "{program}: {stderr}"
         );

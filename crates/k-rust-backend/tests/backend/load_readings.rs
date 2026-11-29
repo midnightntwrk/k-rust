@@ -68,6 +68,17 @@ const IS_VALUE: ParameterReading = ParameterReading {
     reading: "is-value",
 };
 
+/// The reading a default-mode step takes of `rule-blocks-with-undefined-result`
+/// (kk:t03-applied-rule-blocks) where its rule's right-hand side may have no value: over the
+/// contrast, `go`'s `vp(s(z))`, whose definedness nothing states, so the step's sub-case where
+/// it has none is not shown empty, and its instances are no final configuration under
+/// `applied-blocks` though they are under `undefined-rhs-does-not-block`. It is no load
+/// reading.
+const APPLIED_BLOCKS: ParameterReading = ParameterReading {
+    parameter: "rule-blocks-with-undefined-result",
+    reading: "applied-blocks",
+};
+
 /// `vp`, declared with `attributes`, has the one anywhere equation `vp(z) = m(z)`, which the
 /// critical-pair check leaves untainted; the rule `go` rewrites `start` to the irreducible
 /// `vp(s(z))`, and the claim `go-claim` states that `start` reaches it. The rule `other`
@@ -254,7 +265,8 @@ fn a_plain_value_production_head_is_recorded_on_the_load_and_its_contrast_is_not
 /// A default-mode run over the marked definition carries the reading on its leaf, which is the
 /// irreducible `vp(s(z))` reached by `go` (whose definedness the load discharged under the
 /// reading); a search's state and record, a proof's readings and a request's readings carry it
-/// too. Over the contrast none of them carries any reading.
+/// too. Over the contrast none of them carries it: they carry no reading but the step's own
+/// [`APPLIED_BLOCKS`], where the step rests on it.
 #[test]
 fn every_run_over_the_definition_takes_its_load_readings() {
     let marked = definition(PLAIN_VALUE_PRODUCTION);
@@ -269,7 +281,10 @@ fn every_run_over_the_definition_takes_its_load_readings() {
     );
     let unmarked = leaves(&plain, ReadingMode::Default);
     assert!(
-        !unmarked.is_empty() && unmarked.iter().all(|leaf| leaf.readings().is_empty()),
+        !unmarked.is_empty()
+            && unmarked
+                .iter()
+                .all(|leaf| leaf.readings() == [APPLIED_BLOCKS]),
         "{unmarked:#?}"
     );
 
@@ -291,7 +306,7 @@ fn every_run_over_the_definition_takes_its_load_readings() {
         "{searched:#?}"
     );
     let searched = search_graph(&plain, start(&plain), SearchOptions::default());
-    assert_eq!(searched.readings, [], "{searched:#?}");
+    assert_eq!(searched.readings, [APPLIED_BLOCKS], "{searched:#?}");
 
     assert_eq!(prove(&marked, ReadingMode::Default).readings, [IS_VALUE]);
     assert_eq!(prove(&plain, ReadingMode::Default).readings, []);

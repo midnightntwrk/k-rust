@@ -1972,6 +1972,15 @@ fn readings(leaf: &Value) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The (parameter, reading) of rule-blocks-with-undefined-result's default `applied-blocks`,
+/// which a default run takes at a step whose rule applies with no value on its right-hand side.
+fn applied_blocks() -> (String, String) {
+    (
+        "rule-blocks-with-undefined-result".to_owned(),
+        "applied-blocks".to_owned(),
+    )
+}
+
 /// The reading a default-mode run takes of a machine-integer literal its width cannot hold.
 fn residue() -> Vec<(String, String)> {
     vec![("mint-literal-out-of-range".to_owned(), "residue".to_owned())]
@@ -2181,6 +2190,13 @@ fn k_rusts_own_power_ceil_equations_are_known_by_their_source() {
 /// the decided `#if` discards, whose definedness is its value's) and at `2 ^Int -1`;
 /// `integer-power` at `1 ^Int -3` (`one(-3)`). A strict run stops at each, `open(<parameter>)`,
 /// taking no reading.
+///
+/// Where the reading is `no-value` and it is the right-hand side that has no value (all but
+/// `st(5, 0, ..)`, whose left-hand side then does not match, and `one(-3)`, whose power is 1), the
+/// rule applies with an undefined result, so the step also takes rule-blocks-with-undefined-
+/// result's default `applied-blocks` (kk:t03-applied-rule-blocks): the start has no successor
+/// and is not final, where under `undefined-rhs-does-not-block` it would be final. Each such
+/// leaf records it beside the point's reading.
 #[test]
 fn the_list_and_power_points_are_readings_not_marks() {
     let source = OUTSIDE_BOTTOM
@@ -2191,28 +2207,28 @@ fn the_list_and_power_points_are_readings_not_marks() {
         );
     let list = ("list-off-range", "no-value");
     let power = ("int-pow-negative", "no-value");
-    for (program, (parameter, reading)) in [
-        ("upd(5)", list),
-        ("upd(-1)", list),
-        ("rng(2)", list),
-        ("rng(-1)", list),
-        ("ul(1)", list),
-        ("ul(-1)", list),
-        ("get(5)", list),
-        ("make(-1)", list),
-        ("skip(5)", list),
-        ("st(5, 0, ListItem(1))", list),
-        ("pow(-1)", power),
-        ("one(-3)", ("int-pow-negative", "integer-power")),
+    for (program, (parameter, reading), blocks) in [
+        ("upd(5)", list, true),
+        ("upd(-1)", list, true),
+        ("rng(2)", list, true),
+        ("rng(-1)", list, true),
+        ("ul(1)", list, true),
+        ("ul(-1)", list, true),
+        ("get(5)", list, true),
+        ("make(-1)", list, true),
+        ("skip(5)", list, true),
+        ("st(5, 0, ListItem(1))", list, false),
+        ("pow(-1)", power, true),
+        ("one(-3)", ("int-pow-negative", "integer-power"), false),
     ] {
         let (kore, initial) = compile(&source, program);
         let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
+        let mut expected = vec![(parameter.to_owned(), reading.to_owned())];
+        if blocks {
+            expected.push(applied_blocks());
+        }
         for leaf in leaves(&default) {
-            assert_eq!(
-                readings(leaf),
-                [(parameter.to_owned(), reading.to_owned())],
-                "{program}: {default:#}"
-            );
+            assert_eq!(readings(leaf), expected, "{program}: {default:#}");
             assert!(marks(leaf).is_empty(), "{program}: {default:#}");
         }
         let strict = execute_edited(
@@ -2260,30 +2276,37 @@ fn the_list_and_power_points_are_readings_not_marks() {
 /// taking no reading: before the step at a partial hook, and, at the `total` `Bytes2Int`, when it
 /// simplifies the step's result. (Moved: each was a silent `\bottom`, an `outside-domain` mark,
 /// AM-7's value, or a silent 0.)
+///
+/// Where the reading gives no value (`ord`, `chr`, `cho`), the rule applies with an undefined
+/// result, so the step also takes rule-blocks-with-undefined-result's default `applied-blocks`
+/// (kk:t03-applied-rule-blocks): the start has no successor and is not final, where under
+/// `undefined-rhs-does-not-block` it would be final. Each such leaf records it beside the
+/// point's reading; `rpl(1)` and `b2i` step to a value and take no such reading.
 #[test]
 fn the_registered_hook_points_are_readings_not_marks() {
     let source = OUTSIDE_BOTTOM;
-    for (program, parameter, reading, total) in [
-        (r#"ord("ab")"#, "chr-ord-off-range", "no-value", false),
-        ("chr(-1)", "chr-ord-off-range", "no-value", false),
+    for (program, parameter, reading, total, blocks) in [
+        (r#"ord("ab")"#, "chr-ord-off-range", "no-value", false, true),
+        ("chr(-1)", "chr-ord-off-range", "no-value", false, true),
         (
             "cho",
             "collection-order-and-choice",
             "empty-no-value",
             false,
+            true,
         ),
-        ("rpl(1)", "replaceat-end-bound", "description", false),
-        ("b2i", "bytes-to-int-empty", "zero", true),
+        ("rpl(1)", "replaceat-end-bound", "description", false, false),
+        ("b2i", "bytes-to-int-empty", "zero", true, false),
     ] {
         let (kore, initial) = compile(source, program);
         let default = execute(&kore, &initial, ResultModalityOutput::PathSet);
         assert!(!leaves(&default).is_empty(), "{program}: {default:#}");
+        let mut expected = vec![(parameter.to_owned(), reading.to_owned())];
+        if blocks {
+            expected.push(applied_blocks());
+        }
         for leaf in leaves(&default) {
-            assert_eq!(
-                readings(leaf),
-                [(parameter.to_owned(), reading.to_owned())],
-                "{program}: {default:#}"
-            );
+            assert_eq!(readings(leaf), expected, "{program}: {default:#}");
             assert!(marks(leaf).is_empty(), "{program}: {default:#}");
         }
         let strict = execute_edited(

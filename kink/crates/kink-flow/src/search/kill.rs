@@ -571,21 +571,116 @@ impl Search<'_, '_> {
             // A memo's facts never reach here: tier 1 decides them ([`Search::search_facts`]).
             let generation = generation
                 .expect("a memo's facts are searched only when tier 1 decides, with L empty");
-            match self.call(generation, &live_order) {
-                (wall_ms, Err(error)) => {
-                    calls.push((live_order.clone(), json!("error"), wall_ms));
+            // L runs as consecutive slices ([`Search::full_slices`]), each one campaign call,
+            // and each slice's records are written as soon as its call and drift check are done
+            // (README 7.5.3 step 7, "When records are written"). A record is a function of its
+            // key alone: the key names the program, its baseline run digest and every input of
+            // the mutant's run of it, and wherever tier 1 is on a program's outcome does not
+            // depend on which programs ran before it in the call (module documentation, step 2),
+            // so a slice gives each of its cells the record the call over all of L gives it, as a
+            // selection of programs does. A slice's record is final once written: its drift
+            // check compared exactly the baseline run digest the key names, its call carried no
+            // mutant-scope failure (`live_records` writes none under one), and under `--full`
+            // no later call of the mutation runs that program again. What a later slice finds (a
+            // drift, an observation capture it cannot re-derive, a mutant-scope failure) is a
+            // fact of that slice's programs or of its own load and leaves those records true.
+            // The slices fold into the row's one call ([`merge_slice`]), so the row, the
+            // document and the lock do not depend on where L was cut.
+            let mut merged: Option<LiveCall> = None;
+            let mut folded = 0;
+            let mut wall_total = 0;
+            for (index, slice) in self.full_slices(&live_order).into_iter().enumerate() {
+                // A slice after the first: the mutant already ran unrefused in this row, so the
+                // pool queues every program at once with no lead ([`Search::run_ahead`]).
+                self.mutant_ran = index > 0;
+                let (wall_ms, result) = self.call(generation, &slice);
+                self.mutant_ran = false;
+                wall_total += wall_ms;
+                let live = match result {
+                    Ok(live) => live,
+                    Err(error) => {
+                        calls.push((live_order.clone(), json!("error"), wall_total));
+                        return self.corpus_error(row, error, &calls, entries(executed));
+                    }
+                };
+                self.set_witnesses(&mut row, order, &live, &mut witness);
+                if live.mutant.plan.mutant_failure.is_some() {
+                    // A mutant-scope failure dominates every test, as it does in one call over
+                    // L: the row is this call's alone, over every program of L, and no further
+                    // slice runs. Earlier slices' records stay: each was made by an unrefused
+                    // load of the same mutant and is a function of its own key.
+                    let mut live = live;
+                    if live.mutant.plan.tests.is_empty() {
+                        live.order.clone_from(&live_order);
+                    }
+                    merged = Some(live);
+                    break;
+                }
+                verdict_claims(&mut row, &live.mutant.plan.claims, |claims| {
+                    claims_value(self.spec.validator.baseline(), claims)
+                });
+                let causes = entry_causes(
+                    &live,
+                    self.runner.end_reader(),
+                    &self.slot_names(),
+                    self.manifest.budget,
+                );
+                let open = entry_opens(&live);
+                let records = self.live_records(&live.mutant, &live.differences, &causes, &open);
+                let ends = self.live_ends(&live.mutant);
+                self.write_records(
+                    facts.identity,
+                    mutation,
+                    &mut row,
+                    &records,
+                    &ends,
+                    witness.as_ref(),
+                );
+                #[cfg(test)]
+                crate::results::FULL_SLICE_WRITES.with(|writes| {
+                    writes.borrow_mut().push(records.len());
+                    // A test's stop of the command mid-mutation, as a kill would stop it.
+                    if crate::results::STOP_AFTER_SLICES.with(std::cell::Cell::get)
+                        == Some(writes.borrow().len())
+                    {
+                        panic!("{}", crate::results::STOPPED);
+                    }
+                });
+                folded += 1;
+                merged = Some(match merged {
+                    None => live,
+                    Some(earlier) => merge_slice(earlier, live),
+                });
+            }
+            let mut live = merged.expect("L is not empty, so it has a slice");
+            // The merged call's report is kink-campaign's fold over its plan, as one call's is.
+            match (folded > 1)
+                .then(|| self.assemble(&[], Some((&live.order, &live.mutant.plan))))
+                .transpose()
+            {
+                Ok(report) => {
+                    if let Some(report) = report {
+                        live.mutant.report = report;
+                    }
+                }
+                Err(failure) => {
+                    calls.push((live_order.clone(), json!("error"), wall_total));
+                    let error = CorpusError {
+                        reason: "campaign-refused".into(),
+                        detail: format!(
+                            "the slices of the call over {:?} do not form one plan: {failure}",
+                            self.ids(&live_order)
+                        ),
+                    };
                     return self.corpus_error(row, error, &calls, entries(executed));
                 }
-                (wall_ms, Ok(live)) => {
-                    calls.push((
-                        live.order.clone(),
-                        json!(status_name(live.mutant.report.status)),
-                        wall_ms,
-                    ));
-                    self.set_witnesses(&mut row, order, &live, &mut witness);
-                    Some(live)
-                }
             }
+            calls.push((
+                live.order.clone(),
+                json!(status_name(live.mutant.report.status)),
+                wall_total,
+            ));
+            Some(live)
         };
         let report = match &live {
             None => self
@@ -640,22 +735,7 @@ impl Search<'_, '_> {
             verdict_claims(&mut row, &live.mutant.plan.claims, |claims| {
                 claims_value(self.spec.validator.baseline(), claims)
             });
-            let causes = entry_causes(
-                live,
-                self.runner.end_reader(),
-                &self.slot_names(),
-                self.manifest.budget,
-            );
-            let records = self.live_records(&live.mutant, &live.differences, &causes, &open);
-            let ends = self.live_ends(&live.mutant);
-            self.write_records(
-                facts.identity,
-                mutation,
-                &mut row,
-                &records,
-                &ends,
-                witness.as_ref(),
-            );
+            // The records were written slice by slice, above.
         }
         let killed_by = self.killed_by(&report);
         let witness = live
@@ -1222,4 +1302,43 @@ impl Search<'_, '_> {
         row.insert("detail".into(), json!(error.detail));
         (finish(row, None, None, self.calls(calls), executed), true)
     }
+}
+
+/// The live call over two consecutive slices of a full row's programs L (`earlier`, then
+/// `later`; [`Search::full_slices`]): one call's tests, evidence, baseline evidence, recording
+/// and kill evidence in run order, as the call over both slices gives them. Each slice is a
+/// campaign call of the same mutant (one patch, so one compiled edit, one claim withdrawal and
+/// one consistency verdict), so the later call's mutant-wide facts are the earlier one's; the
+/// report is folded again over the merged plan by the caller.
+fn merge_slice(mut earlier: LiveCall, later: LiveCall) -> LiveCall {
+    let LiveCall {
+        mutant,
+        order,
+        witness,
+        baseline,
+        recording,
+        edited: _,
+        differences,
+    } = later;
+    earlier.mutant.plan.tests.extend(mutant.plan.tests);
+    earlier.mutant.evidence.extend(mutant.evidence);
+    earlier.order.extend(order);
+    if earlier.witness.is_none() {
+        earlier.witness = witness;
+    }
+    earlier.baseline.extend(baseline);
+    earlier.recording.baseline.extend(recording.baseline);
+    for (id, runs) in recording.mutants {
+        match earlier
+            .recording
+            .mutants
+            .iter_mut()
+            .find(|(held, _)| *held == id)
+        {
+            Some((_, held)) => held.extend(runs),
+            None => earlier.recording.mutants.push((id, runs)),
+        }
+    }
+    earlier.differences.extend(differences);
+    earlier
 }
