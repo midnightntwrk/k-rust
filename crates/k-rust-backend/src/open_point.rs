@@ -792,10 +792,84 @@ impl Choice {
     }
 }
 
+/// The slots of [`PARAMETERS_BY_NAME`]: a power of two at least twice the rows, so that a probe
+/// meets an empty slot after few steps.
+const NAME_SLOTS: usize = (2 * PARAMETERS.len()).next_power_of_two();
+
+/// An empty slot of [`PARAMETERS_BY_NAME`].
+const NO_ROW: usize = usize::MAX;
+
+/// The rows of [`PARAMETERS`] by name, an open-addressing table with linear probing from
+/// [`name_hash`], built at compile time, so that it takes no allocation or initialization at run
+/// time. A name holds the slot of its first row in row order; a later row of the same name is
+/// left out, as a scan in row order never reaches it.
+static PARAMETERS_BY_NAME: [usize; NAME_SLOTS] = parameters_by_name();
+
+/// FNV-1a of `name`'s bytes, a function of the text alone that compile-time code can compute.
+const fn name_hash(name: &str) -> usize {
+    let bytes = name.as_bytes();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut index = 0;
+    while index < bytes.len() {
+        hash ^= bytes[index] as u64;
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+        index += 1;
+    }
+    hash as usize
+}
+
+/// Whether two names are one text, at compile time.
+const fn same_name(left: &str, right: &str) -> bool {
+    let (left, right) = (left.as_bytes(), right.as_bytes());
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+const fn parameters_by_name() -> [usize; NAME_SLOTS] {
+    let mut slots = [NO_ROW; NAME_SLOTS];
+    let mut row = 0;
+    while row < PARAMETERS.len() {
+        let name = PARAMETERS[row].name;
+        let mut slot = name_hash(name) & (NAME_SLOTS - 1);
+        loop {
+            if slots[slot] == NO_ROW {
+                slots[slot] = row;
+                break;
+            }
+            if same_name(PARAMETERS[slots[slot]].name, name) {
+                break;
+            }
+            slot = (slot + 1) & (NAME_SLOTS - 1);
+        }
+        row += 1;
+    }
+    slots
+}
+
 impl Parameter {
-    /// The parameter of the registry named `name`.
+    /// The parameter of the registry named `name`: the first row of [`PARAMETERS`] of that name,
+    /// the row a scan in row order finds, looked up in [`PARAMETERS_BY_NAME`].
     pub fn named(name: &str) -> Option<&'static Self> {
-        PARAMETERS.iter().find(|parameter| parameter.name == name)
+        let mut slot = name_hash(name) & (NAME_SLOTS - 1);
+        loop {
+            let row = PARAMETERS_BY_NAME[slot];
+            if row == NO_ROW {
+                return None;
+            }
+            if PARAMETERS[row].name == name {
+                return Some(&PARAMETERS[row]);
+            }
+            slot = (slot + 1) & (NAME_SLOTS - 1);
+        }
     }
 
     /// The full id of `reading`, a reading of this parameter, the spelling
@@ -2990,6 +3064,21 @@ mod tests {
             readings: &["down", "up"],
             kind,
             choice: Choice::Default("chosen"),
+        }
+    }
+
+    /// `Parameter::named` finds, for every row's name and for names no row has, what a scan of
+    /// [`PARAMETERS`] in row order finds.
+    #[test]
+    fn named_finds_the_row_a_scan_finds() {
+        let scan = |name: &str| PARAMETERS.iter().find(|parameter| parameter.name == name);
+        for parameter in PARAMETERS {
+            let found = Parameter::named(parameter.name).expect("a row's name names a row");
+            assert_eq!(Some(found), scan(parameter.name), "{}", parameter.name);
+        }
+        for absent in ["", "no-such-parameter", "hookless-token-literal-"] {
+            assert!(Parameter::named(absent).is_none(), "{absent}");
+            assert!(scan(absent).is_none(), "{absent}");
         }
     }
 
