@@ -4978,6 +4978,15 @@ module KORE-NATIVE
   rule ticketFnLhs()     => "KK-WAVE0-S2-FN-LHS"
   rule ticketHook()      => "KK-WAVE0-S2-HOOK"
   rule ticketParam()     => "KK-WAVE0-S2-PARAM"
+  // FFI.free where section 11's KKWORLD does not read it (worldDecl): at a signature other than K's
+  // (SortKItem{}) : SortK{}, or in a text that declares no dotk{}() : SortK{}. K's text states #free's
+  // value, .K, at K's sorts only (kk:t778-ffi-hooks-ffitype (2)); what a hook is at other sorts is
+  // kk:t207-hook-result-sort's point, which kore.k does not read for FFI.free: its ticket, named
+  // under t207 (hookTicket, given to the gate's symGate where it names a hooked symbol).
+  syntax String ::= ticketFreeSig()             [function, total, symbol(ticketFreeSig)]
+                  | hookTicket(Map, KoreSymbolId) [function, total, symbol(hookTicket)]
+  rule ticketFreeSig() => "KK-T207-FFI-FREE-SIG"
+  rule hookTicket(At, F:KoreSymbolId) => #if hookIs(At, F, "FFI.free") #then ticketFreeSig() #else ticketHook() #fi
   rule ticketSide()      => "KK-WAVE0-S2-SIDE"
   rule ticketRhsVar()    => "KK-WAVE0-S2-RHS-VAR"
   rule ticketNonGround() => "KK-WAVE0-S2-NONGROUND"
@@ -5078,7 +5087,7 @@ module KORE-NATIVE
   // Another symbol, an H1 hook at a failing signature among them, is named by its declaration
   // (symGate). (H0's argument not written as a \dv, ticketAddArg here, is evaluated since H1.)
   rule addGate(true, _, _, _) => notRead(ticketAddSig())
-  rule addGate(false, Sy, At, F:KoreSymbolId) => symGate(Sy, At, F, ticketHook(), ticketParam())
+  rule addGate(false, Sy, At, F:KoreSymbolId) => symGate(Sy, At, F, hookTicket(At, F), ticketParam())
 
   // A symbol the gate does not read, by its declaration and attributes, the first that holds:
   // hooked (the hooked-symbol keyword, or a hook attribute), H; carrying function, Fn; declared
@@ -5671,7 +5680,8 @@ module KORE-NATIVE
   // place; MInt2Bytes off width 256 is one unnamed Bytes, below). No sentence describes signExtendMInt
   // or Bytes2MInt (domains.md:3057-3067 describe roundMInt alone; kk:t473-mint-bytes-conversion (3),
   // kk:t563-mint-sext (3)): they are read as HOOK-UNDESCRIBED's (section 11, after the unnamed values),
-  // with no host call; the library's own {Width} declarations stay the gate's ticketParam.
+  // with no host call, at the library's own {Width1, Width2} and {Width} declarations too (section 16,
+  // KDPARAM), since their value is the same at every instance.
   rule hookValue("MINT.bitwidth", ListItem(hMInt(N, U))) => mint1("MINT.bitwidth", N, U)
   rule hookValue("MINT.uvalue", ListItem(hMInt(N, U))) => mint1("MINT.uvalue", N, U)
   rule hookValue("MINT.svalue", ListItem(hMInt(N, U))) => mint1("MINT.svalue", N, U)
@@ -6059,8 +6069,9 @@ module KORE-NATIVE
   // gate's KK-WAVE0-S2-HOOK; control c994), and so does a hook string that names no hook of K's
   // library, t405 (14)'s other case: kore.k holds no list of the library's hooks to tell it by
   // (KK-HOOK-UNDESCRIBED, native/TICKETS.toml). A declaration with sort parameters (the library's own
-  // {Width} declarations of signExtendMInt and Bytes2MInt) stays the gate's ticketParam (undDecl), and
-  // one without function{}() keeps the gate's ticket: t468's point is of a function (undSym).
+  // {Width1, Width2} and {Width} declarations of signExtendMInt and Bytes2MInt) is read at each
+  // instance by section 16's KDPARAM (silentParamApp), by these rules, and one without function{}()
+  // keeps the gate's ticket: t468's point is of a function (undSym).
   syntax UndClass ::= "undKrefl" [symbol(undKrefl)]   // kk:t792-kreflection-sort-getsymbol's hooks
                     | "undStrCat" [symbol(undStrCat)] // kk:t793-string-category-results's hooks
                     | "undMInt"   [symbol(undMInt)]   // MINT.sext and MINT.bytes2MInt (t563 (3), t473 (3))
@@ -6144,8 +6155,11 @@ module KORE-NATIVE
   // (kk:t405-hook-attribute [ruling.kore] (2), its last sentence), as it adds nothing at any other
   // sort; only the declaration's own attributes and sentences constrain the application, the same
   // answer either way. A declaration with sort parameters (the library's own {Sort} declarations of
-  // UNIFICATION.rename and UNIFICATION.freezeVariables) stays the gate's ticketParam (undDecl), and one
-  // without function{}() keeps the gate's ticket: t468's point is of a function.
+  // UNIFICATION.rename and UNIFICATION.freezeVariables) is read at each instance by section 16's
+  // KDPARAM (silentParamApp), by these rules; one without function{}() keeps the gate's ticket:
+  // t468's point is of a function. FFI.free at another signature, or where the text declares no
+  // dotk{}() : SortK{}, is kk:t207-hook-result-sort's point (a hook at sorts where K's text does not
+  // state it) and answers its ticket, KK-T207-FFI-FREE-SIG (hookTicket, section 10).
   //   Which hooks are world-dependent is a fact of the catalogue, not of kore.k's rules: worldClass is
   // its explicit set, the 42 hooks N1.json's hook rows class W (n1/N1.json rows[].detail.class), each
   // under the entry N1's row names; native/tools/undescribed.ts --check compares this set with N1's by
@@ -6244,7 +6258,11 @@ module KORE-NATIVE
   rule worldOne(wFree) => worldRest(wFree)   // the stated value, whether or not a one-value fact is written
   rule worldOne(wNone) => hNone
   rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK
-  rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone
+  rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone andBool W =/=K wUnif
+  // UNIFICATION's seven, at a declaration with or without sort parameters (KDPARAM, section 16):
+  // kk:t789-unification-world-results (5) takes t468's point with t468's readings, decided rest by
+  // t468's registry row; a rule of its own so that each of t789's readings has its own edit.
+  rule [t789-unification-rest]: worldRest(wUnif) => hRest
   rule worldRest(wNone) => hNone   // no hook of the set: hookArgs gives hargsWorld at none
 
   // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
@@ -10504,6 +10522,8 @@ module KORE-NATIVE
   rule fnOther(Sy, At, P:KorePattern, B) => fnTerm(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
   rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
     requires notBool injApp(Sy, At, P) andBool iteApp(Sy, At, P)   // KEQSLICE: KEQUAL.ite at a passing instance
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool silentParamApp(Sy, At, P)   // KDPARAM: a silent hook at an instance
   rule fnOther(_, At, P:KorePattern, _) => dvTerm(At, P) [owise]
   syntax Gate ::= lhsParamGate(Map, Map, KorePattern)       [function, total, symbol(lhsParamGate)]
                 | rhsParamGate(Map, Map, KorePattern, Bool) [function, total, symbol(rhsParamGate)]
@@ -10512,6 +10532,8 @@ module KORE-NATIVE
   rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGate(Sy, At, injArg(P), B) requires injApp(Sy, At, P)
   rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
     requires notBool injApp(Sy, At, P) andBool iteApp(Sy, At, P)   // KEQSLICE: KEQUAL.ite at a passing instance
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool silentParamApp(Sy, At, P)   // KDPARAM: a silent hook at an instance
   rule rhsParamGate(_, _, _, _) => notRead(ticketParam()) [owise]
 
   // ---------------------------------------------------------------- KEQSLICE: KEQUAL.ite at an instance
@@ -10582,6 +10604,59 @@ module KORE-NATIVE
   rule iteVal(hargsNoDv, _, _) => evStop(unsupported(argTicket("KEQUAL.ite")))
   rule iteVal(hargsNoLit, _, _) => evStop(unsupported(litTicket("KEQUAL.ite")))
   rule iteVal(_, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a condition of Bool's sort, by the signature
+
+  // ---------------------------------------------------------------- KDPARAM: a silent hook at an instance
+  //
+  // kk:t454-sort-parametric-hook-signature (1): a declaration with sort parameters is one symbol per
+  // instance, and its hook gives each instance what K's text states of the hook at that instance's
+  // sorts. Section 11 reads two classes of hooks at which K's text states no value at any argument and
+  // so the symbol convention adds nothing at any sort (kk:t405-hook-attribute [ruling.kore] (2), its
+  // last sentence; HOOK-UNDESCRIBED's undClass, t405 reason (14), and KKWORLD's worldClass, FFI.free
+  // apart): the answer there is the same at every signature, so it is the same at every instance, and
+  // no instance's sorts are tested against the library's. The library declares four such hooks with
+  // sort parameters: UNIFICATION.rename and UNIFICATION.freezeVariables at {Sort} (unification.k:14,
+  // 16; kk:t789-unification-world-results (2): at each sort their result is of their first argument's
+  // sort), MINT.sext at {Width1, Width2} and MINT.bytes2MInt at {Width} (domains.md:3067, 2933;
+  // kk:t563-mint-sext (3), kk:t473-mint-bytes-conversion (3)). Such a symbol F{V1, ..., Vk}, carrying
+  // function{}(), applied at k sorts S1, ..., Sk in a right side, the start, or an equation's premise
+  // or right side, is read as section 11 reads it at a declaration without sort parameters (undSym,
+  // worldSym), by the same rules and the same decisions: its arguments each one element (undArgs,
+  // worldArgs), then the unnamed application where a one-value fact is written (t296-undescribed-unnamed,
+  // t296-world-unnamed), else a residual of unknown definedness (t468-undescribed-rest,
+  // t789-unification-rest, t468-world-rest; t468's point, decided rest). The application kore.k writes
+  // keeps its sort arguments, F{S1, ..., Sk}(V1, ..., Vn): the instance is the symbol (t454 (1)), and
+  // F at other sorts is another symbol. A residual's mark (pResid, section 8) is that term, read back
+  // before the hook is asked again (silentAt), as hookAtBy reads it. Not read: FFI.free declared with
+  // sort parameters (its value is stated at K's signature only; worldDecl), a declaration without
+  // function{}() (t468's point is of a function), a number of sort arguments other than the
+  // declaration's (instOf's paramCount), and the symbol in a left side: each keeps the gate's ticket.
+  syntax Bool ::= silentParamApp(Map, Map, KorePattern) [function, total, symbol(silentParamApp)]
+                | silentParamHook(String)                [function, total, symbol(silentParamHook)]
+                | silentParamDecl(SymDecl, KoreSorts)    [function, total, symbol(silentParamDecl)]
+                | silentInst(Inst)                       [function, total, symbol(silentInst)]
+  rule silentParamApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns))
+    => silentParamHook(hookOf(At, F)) andBool silentParamDecl({Sy:Map [ F ]}:>SymDecl, Ss) andBool symHas(At, F, #token("function", "KoreId"))
+    requires F in_keys(Sy)
+  rule silentParamApp(_, _, _) => false [owise]
+  rule silentParamHook(H) => undescribedHook(H) orBool (worldHook(H) andBool worldClass(H) =/=K wFree)
+  rule silentParamDecl(sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), _, _, _), Ss:KoreSorts) => silentInst(instOf(`kore'SortVars`(V, Vs), Ss, .Map))
+  rule silentParamDecl(_, _) => false [owise]   // no sort parameters (section 11 reads it), or an alias
+  rule silentInst(theta(_)) => true
+  rule silentInst(_) => false [owise]
+  syntax EvRes ::= silentAt(Ctx, Map, KorePattern, EvArgs) [function, total, symbol(silentAt)]
+                 | silentBy(KorePattern, EvRes)           [function, total, symbol(silentBy)]
+  rule silentAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
+    requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
+  rule silentAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
+    => silentBy(`kore'App`(F, Ss, Vs), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), resultOf({cxSy(Cx)::Map [ F ]}:>SymDecl),
+              unnTotal(oneValueWhy(cxFa(Cx), F) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))))
+    requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
+  rule silentAt(_, _, _, argNone) => vals(.List)
+  rule silentAt(_, _, _, argStop(E)) => E
+  rule silentAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: silentParamApp admits none
+  rule silentBy(P:KorePattern, evHookRest) => evNeeds(pResid(P), ListItem(resUnknown))   // as residual (section 7)
+  rule silentBy(P:KorePattern, evHookUnnamed) => vals(ListItem(P))                      // as unnamedValue (section 7)
+  rule silentBy(_, E) => E [owise]
 
   // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
   // either side of the equality.
@@ -10753,6 +10828,9 @@ module KORE-NATIVE
   // INTB2 (t405-hook-anywhere).
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => iteAt(Cx, Sg, Stk, Th, P)
     requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)
+  // KDPARAM: a silent hook at an instance (below), wherever it stands, as section 11 reads it.
+  rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => silentAt(Cx, Sg, P, evArgs(Cx, Sg, Stk, Th, iteArgs(P)))
+    requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool silentParamApp(cxSy(Cx), cxAt(Cx), P)
   // kk:t405-hook-attribute (D), [ruling.kore] (3): a literal of a domain is one element wherever it
   // stands, so a \dv is read in an equation's premise and right side as at the start (INTB2;
   // before, only where Stk was empty, else KK-EQ-S1).

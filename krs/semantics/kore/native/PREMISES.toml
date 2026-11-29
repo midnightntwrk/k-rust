@@ -358,6 +358,11 @@ t468-undescribed-closure-none-taken = ["defaults"]
 # elsewhere (probes of the reading t296 rejects, no reading claimed). FFI.free's stated .K by the
 # settled kk:t778-ffi-hooks-ffitype (2) (t778-free-rest-unread, a departure, no reading claimed).
 t468-world-closure-none-taken = ["defaults"]
+# KDPARAM: UNIFICATION's seven take t468's point in kk:t789-unification-world-results (5), with its
+# readings, decided rest by t468's row, at a rule of their own (t789-unification-rest), at declarations
+# with and without sort parameters.
+t789-closure-none-taken = ["defaults"]
+t789-any-member-taken = ["defaults"]
 t771-remove-none-unread = ["hooks"]
 t296-world-none-unread = ["hooks"]
 t778-free-rest-unread = ["hooks"]

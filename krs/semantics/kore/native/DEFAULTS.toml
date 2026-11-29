@@ -389,12 +389,14 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 # point at, with t468's readings and this row) and IO.remove declared without its one-value fact
 # (kk:t771-io-world-hooks (13)); the application stays a residual (the gate's KK-WAVE0-S2-HOOK it
 # answered before). Alternative: closure-none, t468-world-closure-none-taken (c995), {} in place of the
-# residual final.
+# residual final. KDPARAM: UNIFICATION's seven (kk:t789-unification-world-results) at a rule of their
+# own, t789-unification-rest, read at sort-parametric instances too; alternatives t789-closure-none-taken
+# and t789-any-member-taken (c1200).
 [[default]]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
 reading = "kk:t468-rand-uuid-results#rest"
-labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest"]
+labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t789-unification-rest"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").

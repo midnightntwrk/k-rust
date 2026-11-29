@@ -2808,11 +2808,27 @@ misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at
 
 [[mutation]]
 id = "t468-world-closure-none-taken"
-misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at the world-dependent hooks that are not total and have no stated value (INT.rand, INT.srand, STRING.uuid; and the IO, KREFLECTION, FFI, TIMER and UNIFICATION hooks of kk:t787-io-world-results, kk:t775-kreflection-world, kk:t788-ffi-world-results, kk:t781-timer-world and kk:t789-unification-world-results, which take t468's point with its readings): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at the world-dependent hooks that are not total and have no stated value (INT.rand, INT.srand, STRING.uuid; and the IO, KREFLECTION, FFI and TIMER hooks of kk:t787-io-world-results, kk:t775-kreflection-world, kk:t788-ffi-world-results and kk:t781-timer-world, which take t468's point with its readings; UNIFICATION's, kk:t789-unification-world-results's, have their own rule since KDPARAM, t789-unification-rest): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest'''
   replace = '''rule [t468-world-rest]: worldRest(W) => hNoValue'''
+
+[[mutation]]
+id = "t789-closure-none-taken"
+misunderstanding = "kk:t789-unification-world-results's reading closure-none is taken: none of UNIFICATION's seven hooks (function, impure, not total, no value stated; t789 (2)-(5)) has a value at any argument, at a declaration with or without sort parameters (KDPARAM reads rename and freezeVariables at their {Sort} instances); the registry's decided default for the point t789 (5) takes from kk:t468-rand-uuid-results is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t789-unification-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c1200-kdparam-t789-rename-rest kills it: under rest go's one final is c(rn{N}(5, 1)), the residual at its instance; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t789-unification-rest]: worldRest(wUnif) => hRest'''
+  replace = '''rule [t789-unification-rest]: worldRest(wUnif) => hNoValue'''
+
+[[mutation]]
+id = "t789-any-member-taken"
+misunderstanding = "kk:t789-unification-world-results's reading any-member is taken: each application of UNIFICATION's seven hooks has one value of its sort at each argument, unnamed, the same at every occurrence, so it is kept as the unnamed application, as where a one-value fact is written (against the registry's decided default rest, kcore/open-points.toml random-and-uuid-results, which t789 (5) takes from kk:t468-rand-uuid-results). The edit is at the labelled rule t789-unification-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c1200-kdparam-t789-rename-rest kills it: under rest go's one final is c(rn{N}(5, 1)), the residual; the unnamed application rests on a one-value fact the text does not write, so the step's one-value check answers KK-WAVE0-L3-UNSTATED"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t789-unification-rest]: worldRest(wUnif) => hRest'''
+  replace = '''rule [t789-unification-rest]: worldRest(wUnif) => hUnnamed'''
 
 [[mutation]]
 id = "t771-remove-none-unread"
