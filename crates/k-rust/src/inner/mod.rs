@@ -16,8 +16,9 @@ pub(crate) use parser::TokenRegex;
 pub(crate) use parser::exclusion::{Exclusions, NodeShape};
 pub use parser::{
     AmbiguityPlace, AmbiguousParse, CyclicDerivation, DiagnosticWork, Grammar, HaltReason,
-    LISTED_READINGS, LITERAL_FIRST, LexingHalt, LexingView, NoParseInput, NoParseNotes, ParseError,
-    ProgramTextConstruct, ProgramTextPhrase, ShadowedToken, TokenPrecedenceDeclaration,
+    LISTED_READINGS, LITERAL_FIRST, LexingHalt, LexingView, NoParseInput, NoParseNotes,
+    PER_PRODUCTION, PER_PRODUCTION_TOKEN, ParseError, ProgramTextConstruct, ProgramTextPhrase,
+    ShadowedToken, TokenPrecedenceDeclaration,
 };
 #[cfg(feature = "cli")]
 pub(crate) use parser::{

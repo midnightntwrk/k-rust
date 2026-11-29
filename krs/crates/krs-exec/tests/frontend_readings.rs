@@ -118,6 +118,13 @@ type Recorded = (&'static str, &'static str);
 /// The registry row of `kk:t434-literal-equal-prec-regex`, decided at literal-first.
 const LITERAL_EQUAL_PREC_REGEX: Recorded = ("literal-equal-prec-regex", "literal-first");
 
+/// The registry row of `kk:t433-literal-own-prec-before-regex`, decided at literal-first.
+const LITERAL_OWN_PREC_BELOW_REGEX: Recorded = ("literal-own-prec-below-regex", "literal-first");
+
+/// The registry row of `kk:t435-literal-rule-view`, decided at literal-first. The rule view's
+/// load records no reading, so it is the decided row only.
+const LITERAL_OWN_PREC_IN_RULE_VIEW: Recorded = ("literal-own-prec-in-rule-view", "literal-first");
+
 /// A reading whose open choice is one of its members' behaviours: its hypotheses are its members,
 /// each named `<reading>[<member>]` and given the outcome vectors of its one behaviour.
 struct Family {
@@ -202,7 +209,9 @@ const T431: Point = Point {
 /// `kk:t433-literal-own-prec-before-regex`: `Name ::= r"[a-c]+" [token, prec(2)]` and
 /// `Kw ::= "abc" [token, prec(1)]`. literal-first: `kw(abc)` parses, `name(abc)` does not;
 /// prec-order: the converse; rest: both refused naming the entry. Under every reading `name(cab)`
-/// is a `Name`.
+/// is a `Name`. The registry decides literal-first (`literal-own-prec-below-regex`): krs parses
+/// `kw(abc)` and fails to parse `name(abc)` as an ordinary failure, recording the reading at both,
+/// and parses the control with none recorded.
 const T433: Point = Point {
     entry: "kk:t433-literal-own-prec-before-regex",
     text: include_str!(
@@ -219,9 +228,12 @@ const T433: Point = Point {
     ],
     families: &[],
     identified: &[],
-    decided: None,
-    krs: &[Halt, Halt],
-    recorded: &[&[], &[]],
+    decided: Some(LITERAL_OWN_PREC_BELOW_REGEX),
+    krs: &[Parses, NoParse],
+    recorded: &[
+        &[LITERAL_OWN_PREC_BELOW_REGEX],
+        &[LITERAL_OWN_PREC_BELOW_REGEX],
+    ],
     krs_compiles: KRS_COMPILES_PROGRAMS,
 };
 
@@ -263,7 +275,9 @@ const T434: Point = Point {
 /// prec-order: the rule is a parse error at `abc`; rest: the readings part on the text's validity,
 /// and the text is refused naming the entry. Under literal-first and prec-order the program
 /// `kw(abc)` parses, no regex matching `abc` in the program view, so the rule alone tells them apart
-/// and is the one input.
+/// and is the one input. The registry decides literal-first (`literal-own-prec-in-rule-view`):
+/// krs's rule parser lexes `abc` as the literal, the rule parses and the text compiles; a load
+/// records no reading.
 const T435: Point = Point {
     entry: "kk:t435-literal-rule-view",
     text: include_str!(
@@ -280,10 +294,10 @@ const T435: Point = Point {
     ],
     families: &[],
     identified: &[],
-    decided: None,
-    krs: &[Halt],
+    decided: Some(LITERAL_OWN_PREC_IN_RULE_VIEW),
+    krs: &[Parses],
     recorded: &[&[]],
-    krs_compiles: false,
+    krs_compiles: true,
 };
 
 /// `kk:t112-prio-owise-written-rejected`: a rule writing `[owise, priority(40)]` beside a second
@@ -605,7 +619,10 @@ fn registry_is_as_stated(point: &Point) {
 
 /// Where the registry decides the point: krs's outcomes are among the decided reading's, and
 /// every reading krs records at an input is the decided row's, at least one input recording it,
-/// so its answers name the reading they rest on. Nothing where the point is undecided.
+/// so its answers name the reading they rest on. Nothing where the point is undecided. A point
+/// observed through a load or a compile ([`Inputs::Rules`], [`Inputs::Definition`]) has no record
+/// to name it: krs's loader and compiler carry no reading to their caller, so there the outcome
+/// alone is asserted, and that no reading is recorded.
 fn decided_reading_is_computed(point: &Point, krs: &[(Outcome, Vec<Recorded>)]) {
     let Some(row @ (_, default)) = point.decided else {
         return;
@@ -622,6 +639,14 @@ fn decided_reading_is_computed(point: &Point, krs: &[(Outcome, Vec<Recorded>)]) 
         "{}: krs records a reading other than the decided row's: {krs:?}",
         point.entry
     );
+    if !matches!(point.inputs, Inputs::Programs(_)) {
+        assert!(
+            krs.iter().all(|(_, readings)| readings.is_empty()),
+            "{}: a load or a compile records a reading: {krs:?}",
+            point.entry
+        );
+        return;
+    }
     assert!(
         krs.iter().any(|(_, readings)| readings.contains(&row)),
         "{}: no answer of krs records the decided reading: {krs:?}",
@@ -713,18 +738,18 @@ control_tests! {
         t431_one_terminal(T431, "one-terminal", false);
     "kk:t431-literal-keyword-and-token#rest" => t431_rest(T431, "rest", true);
     "kk:t433-literal-own-prec-before-regex#literal-first" =>
-        t433_literal_first(T433, "literal-first", false);
+        t433_literal_first(T433, "literal-first", true);
     "kk:t433-literal-own-prec-before-regex#prec-order" =>
         t433_prec_order(T433, "prec-order", false);
-    "kk:t433-literal-own-prec-before-regex#rest" => t433_rest(T433, "rest", true);
+    "kk:t433-literal-own-prec-before-regex#rest" => t433_rest(T433, "rest", false);
     "kk:t434-literal-equal-prec-regex#prec-order[kw]" =>
         t434_prec_order_kw(T434, "prec-order[kw]", true);
     "kk:t434-literal-equal-prec-regex#prec-order[name]" =>
         t434_prec_order_name(T434, "prec-order[name]", false);
     "kk:t435-literal-rule-view#literal-first" =>
-        t435_literal_first(T435, "literal-first", false);
+        t435_literal_first(T435, "literal-first", true);
     "kk:t435-literal-rule-view#prec-order" => t435_prec_order(T435, "prec-order", false);
-    "kk:t435-literal-rule-view#rest" => t435_rest(T435, "rest", true);
+    "kk:t435-literal-rule-view#rest" => t435_rest(T435, "rest", false);
 }
 
 /// `t112-not-a-definition-evidence`, the evidence mutant of the settled
