@@ -4586,6 +4586,38 @@ impl RequiresReads {
         .map(|(_, point)| (point, ParameterReading::of(point, CAN_EVALUATE_TO_TRUE)))
         .collect()
     }
+
+    /// How work answers these rows where it has decided such a `requires` to hold (`holds`) or
+    /// to be refuted, with the point of the first row it reads; `None` where the decision rests
+    /// on none. A decision that the `requires` holds rests on every row it reads: the slot's
+    /// reading holds wherever `true` is among `P`'s values, the written equality only where `P`
+    /// denotes `true` alone. A refutation rests on them only for an encoding in a position that
+    /// is not positive ([`Self::negative`]): of a positive one it refutes the written equality
+    /// too, which holds only where the slot's reading does.
+    pub(crate) fn answer(
+        self,
+        holds: bool,
+    ) -> Option<(crate::open_point::OpenPoint, crate::open_point::Answer)> {
+        if !(if holds { self.any() } else { self.negative }) {
+            return None;
+        }
+        let readings = self.readings();
+        let &(point, _) = readings.first()?;
+        let readings: Vec<_> = readings.iter().map(|&(_, reading)| reading).collect();
+        Some((point, crate::open_point::answer(point, &readings)))
+    }
+
+    /// Whether a symbolic statement of such a `requires` as "`P` holds" (a fact the solver is
+    /// given under it) takes these rows' readings ([`crate::open_point::decides_symbolically`]):
+    /// always where it reads none; in a default-mode scope, which records them; and nowhere
+    /// else, where the statement is left out, which only weakens what is known and holds in
+    /// every reading. The fact rests on every row the `requires` reads, whatever their
+    /// positions, since the slot's reading and the written equality part on the antecedent.
+    pub(crate) fn stated_symbolically(self) -> bool {
+        self.readings().into_iter().all(|(point, reading)| {
+            crate::open_point::decides_symbolically(point, &[Some(reading.reading)])
+        })
+    }
 }
 
 /// [`RequiresReads`] of a rewrite rule's left-hand side `lhs`, from its condition slot

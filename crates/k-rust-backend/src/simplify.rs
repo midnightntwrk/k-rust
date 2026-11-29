@@ -12396,26 +12396,25 @@ fn reads_verdict(
     term: Option<&Term>,
     verdict: EquationCondition,
 ) -> SimplifyResult<EquationCondition> {
-    let rests = match verdict {
-        EquationCondition::Satisfied(_) => reads.any(),
-        EquationCondition::Refuted => reads.negative,
-        EquationCondition::Indeterminate(_) => false,
+    let holds = match verdict {
+        EquationCondition::Satisfied(_) => true,
+        EquationCondition::Refuted => false,
+        EquationCondition::Indeterminate(_) => return Ok(verdict),
     };
-    let readings = reads.readings();
-    let Some(&(point, _)) = readings.first().filter(|_| rests) else {
-        return Ok(verdict);
-    };
-    let readings: Vec<_> = readings.iter().map(|&(_, reading)| reading).collect();
-    match (crate::open_point::answer(point, &readings), term) {
-        (crate::open_point::Answer::Read, _) => Ok(verdict),
-        (crate::open_point::Answer::Open, Some(term)) => Err(SimplificationError::OpenPoint {
-            point,
-            term: term.clone(),
+    match (reads.answer(holds), term) {
+        (None | Some((_, crate::open_point::Answer::Read)), _) => Ok(verdict),
+        (Some((point, crate::open_point::Answer::Open)), Some(term)) => {
+            Err(SimplificationError::OpenPoint {
+                point,
+                term: term.clone(),
+            }
+            .into())
         }
-        .into()),
-        (crate::open_point::Answer::Open, None) | (crate::open_point::Answer::Withhold, _) => Ok(
-            EquationCondition::Indeterminate(ConditionIndeterminacy::ImplicationIndeterminate),
-        ),
+        (Some((_, crate::open_point::Answer::Open | crate::open_point::Answer::Withhold)), _) => {
+            Ok(EquationCondition::Indeterminate(
+                ConditionIndeterminacy::ImplicationIndeterminate,
+            ))
+        }
     }
 }
 
