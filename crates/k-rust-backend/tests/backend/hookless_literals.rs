@@ -21,6 +21,8 @@ use crate::support::internal_term;
 
 const POINT: OpenPoint = OpenPoint::HOOKLESS_TOKEN_LITERAL;
 const DISTINCT: (&str, &str) = ("hookless-token-literal", "distinct-elements");
+#[cfg(feature = "z3")]
+const APPLIED_BLOCKS: (&str, &str) = ("rule-blocks-with-undefined-result", "applied-blocks");
 
 const PRELUDE: &str = r#"
   sort SortKItem{} []
@@ -883,7 +885,9 @@ fn a_query_withheld_at_a_hookless_literal_leaves_the_branch_undecided() {
 /// `atI(1)`, for `F` an uninterpreted function of a `SortKey` (`fK`) or of a `SortOdd` (`fO`)
 /// value. The claim's left side has instances only where `F > 0` has one, and only the solver
 /// can show that, over `fK` only by reading `F` as one value; in a reading where the literal
-/// denotes no element the left side is empty and the claim holds vacuously.
+/// denotes no element the left side is empty and the claim holds vacuously. `vanish(N)` rewrites
+/// to the defined `atI(N)` under a false `ensures`, which empties the result alone; its claim
+/// is the hookless one over it.
 #[cfg(feature = "z3")]
 const DROP: &str = r#"
   alias weakAlwaysFinally{S}(S) : S where weakAlwaysFinally{S}(@X:S) := @X:S []
@@ -901,15 +905,30 @@ const DROP: &str = r#"
           \equals{SortBool{}, SortC{}}(\dv{SortBool{}}("true"),
               gtI{}(fO{}(\dv{SortOdd{}}("a")), \dv{SortInt{}}("0")))),
       weakAlwaysFinally{SortC{}}(atI{}(\dv{SortInt{}}("1")))) [label{}("opaque-drop")]
+  symbol vanish{}(SortInt{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(vanish{}(N:SortInt{}), \top{SortC{}}()),
+      \and{SortC{}}(atI{}(N:SortInt{}),
+          \equals{SortBool{}, SortC{}}(\dv{SortBool{}}("true"), \dv{SortBool{}}("false"))))
+      [label{}("vanish")]
+  claim{} \implies{SortC{}}(
+      \and{SortC{}}(vanish{}(fK{}(\dv{SortKey{}}("a"))),
+          \equals{SortBool{}, SortC{}}(\dv{SortBool{}}("true"),
+              gtI{}(fK{}(\dv{SortKey{}}("a")), \dv{SortInt{}}("0")))),
+      weakAlwaysFinally{SortC{}}(atI{}(\dv{SortInt{}}("1")))) [label{}("hookless-vanish")]
 "#;
 
 /// A strict proof whose state's emptiness query needs a reading of a hookless literal leaves
 /// that emptiness undecided: the leaf is `Indeterminate` at the point, in both vacuity modes,
 /// never kept as a state with instances (its undefined step would make the claim `Failed`
-/// though the readings where the left side is empty prove it). The contrasts are decided: the
-/// `SortOdd` claim (an unknown hook, outside the point), where the solver shows the state
-/// non-empty with no reading, and the hookless claim in default mode, which reads the point and
-/// records it; both are `Failed` at the undefined step's `Trivial` leaf.
+/// though the readings where the left side is empty prove it). So for both shapes of an
+/// undefined step: `drop`'s right-hand side with no value, where the step itself asks the
+/// emptiness before it reads rule-blocks-with-undefined-result, and `vanish`'s result emptied by
+/// its `ensures` alone, which depends on no such reading and leaves the emptiness to the
+/// undefined step's part. The contrasts are decided: the `SortOdd` claim (an unknown hook,
+/// outside the point), where the solver shows the state non-empty with no reading and the strict
+/// step then stops at rule-blocks-with-undefined-result, and the hookless claims in default mode,
+/// which read the point and record it, `Failed` at the undefined step's `Trivial` leaf.
 #[cfg(feature = "z3")]
 #[test]
 fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undecided() {
@@ -940,22 +959,28 @@ fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undeci
             .cloned()
             .collect()
     };
-    for allow_vacuous in [false, true] {
-        let strict = prove("hookless-drop", ReadingMode::Strict, allow_vacuous);
-        assert_eq!(strict.status, ProofStatus::Indeterminate, "{strict:#?}");
-        assert!(strict.readings.is_empty(), "{strict:#?}");
-        let [leaf] = <[ProofLeaf; 1]>::try_from(unproven(&strict))
-            .unwrap_or_else(|_| panic!("one leaf not proven: {strict:#?}"));
-        assert_eq!(
-            (leaf.depth, &leaf.outcome),
-            (
-                0,
-                &ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::EmptinessOpenPoint {
-                    point: POINT
-                })
-            ),
-            "{strict:#?}"
-        );
+    for label in ["hookless-drop", "hookless-vanish"] {
+        for allow_vacuous in [false, true] {
+            let strict = prove(label, ReadingMode::Strict, allow_vacuous);
+            assert_eq!(
+                strict.status,
+                ProofStatus::Indeterminate,
+                "{label}: {strict:#?}"
+            );
+            assert!(strict.readings.is_empty(), "{label}: {strict:#?}");
+            let [leaf] = <[ProofLeaf; 1]>::try_from(unproven(&strict))
+                .unwrap_or_else(|_| panic!("{label}: one leaf not proven: {strict:#?}"));
+            assert_eq!(
+                (leaf.depth, &leaf.outcome),
+                (
+                    0,
+                    &ProofLeafOutcome::Indeterminate(
+                        ProofIndeterminateReason::EmptinessOpenPoint { point: POINT }
+                    )
+                ),
+                "{label}: {strict:#?}"
+            );
+        }
     }
     let trivial = |result: &ProofResult| {
         matches!(
@@ -963,24 +988,47 @@ fn a_strict_proof_leaves_a_state_whose_emptiness_reads_a_hookless_literal_undeci
             [leaf] if leaf.outcome == ProofLeafOutcome::Trivial
         )
     };
+    // The opaque state is shown non-empty with no reading, so its step's undefined right side
+    // is a point where the readings of rule-blocks-with-undefined-result differ (by finality,
+    // d having no rule of a larger priority number), at which the strict proof stops: the
+    // emptiness was decided, and the next point met is the step's own.
     let opaque = prove("opaque-drop", ReadingMode::Strict, false);
+    let [leaf] = <[ProofLeaf; 1]>::try_from(unproven(&opaque))
+        .unwrap_or_else(|_| panic!("one leaf not proven: {opaque:#?}"));
     assert!(
-        opaque.status == ProofStatus::Failed && trivial(&opaque) && opaque.readings.is_empty(),
+        opaque.status == ProofStatus::Indeterminate
+            && opaque.readings.is_empty()
+            && matches!(
+                &leaf.outcome,
+                ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Rewrite(
+                    IndeterminateReason::OpenPoint { rule_id, point }
+                )) if rule_id == "drop"
+                    && *point == OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT
+            ),
         "{opaque:#?}"
     );
+    let readings = |result: &ProofResult| {
+        result
+            .readings
+            .iter()
+            .map(|reading| (reading.parameter, reading.reading))
+            .collect::<Vec<_>>()
+    };
+    // In default mode both read the point and are `Failed` at the undefined step. `drop`'s
+    // right-hand side has no value, so its step also takes `applied-blocks`; `vanish`'s result is
+    // emptied by its `ensures` alone, its right side defined, which blocks under both readings.
     let default = prove("hookless-drop", ReadingMode::Default, false);
     assert!(
         default.status == ProofStatus::Failed && trivial(&default),
         "{default:#?}"
     );
-    assert_eq!(
-        default
-            .readings
-            .iter()
-            .map(|reading| (reading.parameter, reading.reading))
-            .collect::<Vec<_>>(),
-        [DISTINCT]
+    assert_eq!(readings(&default), [DISTINCT, APPLIED_BLOCKS]);
+    let default = prove("hookless-vanish", ReadingMode::Default, false);
+    assert!(
+        default.status == ProofStatus::Failed && trivial(&default),
+        "{default:#?}"
     );
+    assert_eq!(readings(&default), [DISTINCT]);
 }
 
 /// A definition whose `SortBool` has domain values and no hook `BOOL.Bool`, as one compiled

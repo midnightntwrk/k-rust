@@ -9536,6 +9536,8 @@ module KORE-NATIVE
   // (which value it names is kk:t144-float-comparisons's point, ends or rest); fSome(T) a literal
   // that has a value of its format which kore.k does not compute (its ticket T); fMaybe(T) a literal
   // of which the readings part on whether it has a value (its ticket T).
+  // FLOATREST (2026-11-29) reads exponentFloat, Float2Int at a non-finite operand and floatFormat at
+  // "%Rb", after the arithmetic below (HOOK-PLAN 6.2 (a), "FLOATREST").
   syntax FDat ::= fVal(Float)           [symbol(fVal)]
                 | fNaN(Int, Int)        [symbol(fNaN)]   // its format, N and M
                 | fInf(Bool, Int, Int)  [symbol(fInf)]   // negative, its format
@@ -10404,6 +10406,73 @@ module KORE-NATIVE
   syntax FCls ::= fClassFq(FQ, Int, Int) [function, total, symbol(fClassFq)]   // a nonzero q, N, M
   rule fClassFq(fq(Z, D, E), N, M) => fClassQ(absInt(Z) *Int (2 ^Int E), D, N, M) requires E >=Int 0
   rule fClassFq(fq(Z, D, E), N, M) => fClassQ(absInt(Z), D *Int (2 ^Int (0 -Int E)), N, M) requires E <Int 0
+
+  // FLOATREST (2026-11-29): exponentFloat, Float2Int at a non-finite operand, and floatFormat at the
+  // conversion b. None is evaluated by krust, kore.k's host, but Float2Int (exponentFloat,
+  // floatFormat: e1's E4 inventory), so no host hook is called below but the reader's.
+  rule hookSig("FLOAT.exponent")    => hsig(ListItem("FLOAT.Float"), "INT.Int")
+  rule hookSig("FLOAT.float2int")   => hsig(ListItem("FLOAT.Float"), "INT.Int")
+  rule hookSig("STRING.floatFormat") => hsig(ListItem("FLOAT.Float") ListItem("STRING.String"), "STRING.String")
+  rule hookValue("FLOAT.exponent", ListItem(hFl(D)))  => fExpo(D)
+  rule hookValue("FLOAT.float2int", ListItem(hFl(D))) => fF2i(D)
+  rule hookValue("STRING.floatFormat", ListItem(hFl(D)) ListItem(hStr(S))) => fFmtStr(D, S)
+  syntax String ::= ticketFloatPointUnread() [function, total, symbol(ticketFloatPointUnread)]   // a point of a hook read elsewhere
+  rule ticketFloatPointUnread() => "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
+  // exponentFloat (1524-1527): kk:t728-float-exponent's open point, whether the value is the biased
+  // exponent field or the exponent e of the datum's value (+ or -) 1.f x 2^e, which the registry
+  // decides exponent (parameter float-exponent-value). The entry's dispute is inside the function, so
+  // kore.k computes it in K (HOOK-PLAN 6.2 (a), INT.powmod's pattern), and krust does not evaluate
+  // FLOAT.exponent besides. At a normal datum (e >= 2 - 2^(M-1), not below the format's normal range,
+  // t728 (2)) e is the greatest K with 2^K <= |F|, which fE2 finds by exact comparisons with powers of
+  // two, the writer's own step: rule t728-float-exponent-exponent. At a zero the reading names no e,
+  // and exponentFloat is total, so its value is one integer the text does not name (t728 (3), (4)(b);
+  // kk:t296-total-silent-hook): the unnamed application, rule t728-exponent-zero-unnamed. Alternative:
+  // the reading field, e + 2^(M-1) - 1 at a normal datum and 0 at a zero (t728-field-taken, both
+  // rules). A subnormal datum, a NaN and the infinities are not ruled (t728 (6)): a NaN literal and a
+  // token keep their own tickets, a subnormal datum ticketFloatPointUnread, a past-range literal its
+  // ticket as at every hook but the four t296 rules name.
+  syntax HVal ::= fExpo(FDat)              [function, total, symbol(fExpo)]
+                | fExpoBy(Bool, Float)     [function, total, symbol(fExpoBy)]    // zero
+                | fExpoAt(Bool, Int, Int)  [function, total, symbol(fExpoAt)]    // normal, e, M
+  rule fExpo(fVal(F)) => fExpoBy(F ==Float 0.0, F)
+  rule fExpo(fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fExpo(fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fExpo(fSome(T)) => hTicket(T)
+  rule fExpo(fMaybe(T)) => hTicket(T)
+  rule [t728-exponent-zero-unnamed]: fExpoBy(true, _) => hUnnamed
+  rule fExpoBy(false, F)
+    => fExpoAt(fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F))
+                 >=Int 2 -Int 2 ^Int (exponentBitsFloat(F) -Int 1),
+               fE2(absFloat(F), fMinE(precisionFloat(F), exponentBitsFloat(F)), 2 ^Int (exponentBitsFloat(F) -Int 1) -Int 1, precisionFloat(F), exponentBitsFloat(F)),
+               exponentBitsFloat(F))
+  rule [t728-float-exponent-exponent]: fExpoAt(true, E, _) => hInt(E)
+  rule fExpoAt(false, _, _) => hTicket(ticketFloatPointUnread())
+  // Float2Int (1653-1655, 1662) at a NaN literal and at a token Infinity:
+  // kk:t143-float-special-operands's point float2int-non-finite, whose one reading is rest (registry
+  // parameter float-to-int-non-finite): the sentence names the nearest integer, and no integer is
+  // nearest a NaN, nor an infinity under t144's ends, while under t144's rest the token's value is
+  // the interpretation's; Float2Int is total, so its value is one integer the text does not name
+  // (kk:t296-total-silent-hook, whose own instance Float2Int(NaN) is): the unnamed application. A
+  // reading with no value there contradicts total (t296 (4)) and is none. At a number, the rounding
+  // to the nearest integer and its ties, not read yet (ticketFloatPointUnread).
+  syntax HVal ::= fF2i(FDat) [function, total, symbol(fF2i)]
+  rule [t143-float2int-non-finite-rest]: fF2i(fNaN(_, _)) => hUnnamed
+  rule [t143-float2int-infinity-rest]: fF2i(fInf(_, _, _)) => hUnnamed
+  rule fF2i(fVal(_)) => hTicket(ticketFloatPointUnread())
+  rule fF2i(fSome(T)) => hTicket(T)
+  rule fF2i(fMaybe(T)) => hTicket(T)
+  // Float2String(Float, format) (1806-1808, 1814) at a number and the format "%Rb", MPFR's conversion
+  // b of type R: kk:t797-floatformat-hex-binary (2) and (7), under every reading of its open point
+  // (the leading digit of a and A, which b does not reach): the manual gives each Float a string, so
+  // the application has exactly one value, and its layout is MPFR's alone to state, which no sentence
+  // names: the unnamed application. Any other format, and a literal that is no number, not read yet.
+  syntax HVal ::= fFmtStr(FDat, String) [function, total, symbol(fFmtStr)]
+  rule [t797-floatformat-binary-unnamed]: fFmtStr(fVal(_), S) => hUnnamed requires S ==String "%Rb"
+  rule fFmtStr(fVal(_), S) => hTicket(ticketFloatPointUnread()) requires S =/=String "%Rb"
+  rule fFmtStr(fNaN(_, _), _) => hTicket(ticketFloatNaN())
+  rule fFmtStr(fInf(_, _, _), _) => hTicket(ticketFloatInfinity())
+  rule fFmtStr(fSome(T), _) => hTicket(T)
+  rule fFmtStr(fMaybe(T), _) => hTicket(T)
 
   // ================================================================ 16. injections (PARAM)
   //

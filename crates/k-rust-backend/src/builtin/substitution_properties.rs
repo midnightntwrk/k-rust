@@ -160,6 +160,25 @@ fn fv(m: &M) -> BTreeSet<String> {
     out
 }
 
+/// Whether substituting `replacement` (whose free `KVar`s are `replacement_free`) for `target`
+/// in `m` puts it into the middle argument of a `let` that the target is free in and whose bound
+/// name is free in the replacement: binder-middle-capture's case, where the default `rest` names
+/// no value. The middle argument is outside the `let`'s scope, so it is reached even where the
+/// `let` binds the target; its last argument, like a `lambda`'s body, is not.
+fn middle_capture(m: &M, target: &str, replacement_free: &BTreeSet<String>) -> bool {
+    match m {
+        M::Lam(name, _) if name == target => false,
+        M::Let(name, middle, body) => {
+            (fv(middle).contains(target) && replacement_free.contains(name))
+                || middle_capture(middle, target, replacement_free)
+                || (name != target && middle_capture(body, target, replacement_free))
+        }
+        _ => children(m)
+            .into_iter()
+            .any(|child| middle_capture(child, target, replacement_free)),
+    }
+}
+
 /// Whether `m` has an occurrence `Var(name)`, bound or free.
 fn mentions(m: &M, name: &str) -> bool {
     matches!(m, M::Var(n) if n == name) || children(m).into_iter().any(|c| mentions(c, name))
@@ -676,7 +695,12 @@ impl Signature {
             .ok_or_else(|| format!("not a KVar token: {term:?}"))
     }
 
+    /// `substOne` in a default-mode reading scope, which takes the registry's default at
+    /// binder-middle-variable-position (`variable-last`, whose value the reference computes) and
+    /// `rest` at binder-middle-capture, where no value is given.
     fn subst(&self, body: &M, replacement: &M, target: &str) -> BuiltinResult {
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         subst_one(
             &[self.term(body), self.term(replacement), Self::token(target)],
             &self.facts,
@@ -862,6 +886,7 @@ struct Tally {
     collections_reached: u32,
     rests_reached: u32,
     map_key_collisions: u32,
+    middle_captures: u32,
 }
 
 fn check_case(signature: &Signature, case: &Case, tally: &mut Tally) -> Result<(), String> {
@@ -894,10 +919,26 @@ fn check_case(signature: &Signature, case: &Case, tally: &mut Tally) -> Result<(
     }
     let blocked = blocking(body) || blocking(replacement);
     let occurs = mentions(&renamed, target);
+    let captured_in_a_middle = middle_capture(body, target, &replacement_free);
 
     let result = signature.subst(body, replacement, target);
     match &result {
         BuiltinResult::NotApplicable if blocked => tally.blocked += 1,
+        // binder-middle-capture's `rest` names no value: the application is left unevaluated,
+        // naming the point.
+        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+            point: Some(point),
+            ..
+        }) if *point == MIDDLE_CAPTURE && !blocked => {
+            if !captured_in_a_middle {
+                return Err(format!("{result:?} without a middle capture"));
+            }
+            tally.middle_captures += 1;
+            return Ok(());
+        }
+        BuiltinResult::Value(_) if captured_in_a_middle => {
+            return Err(format!("a value at a middle capture: {result:?}"));
+        }
         BuiltinResult::NotApplicable => {
             if why.not_applicable.is_empty() {
                 return Err(format!("no value without a reason ({why:?})"));
@@ -1010,7 +1051,8 @@ fn substitution_is_capture_avoiding_and_alpha_equivalent_to_the_renamed_referenc
         tally.map_key_collisions > 0
             && tally.bottoms > 0
             && tally.not_applicable > 0
-            && tally.blocked > 0,
+            && tally.blocked > 0
+            && tally.middle_captures > 0,
         "{tally:?}"
     );
 }

@@ -496,6 +496,11 @@ impl TrivialApplication {
     /// final). A failed or stopped simplification only loses precision, so the unsimplified
     /// constraints are kept then; a stop of the emptiness query itself is returned, since
     /// keeping the set would then report an undefined step from a missing answer.
+    ///
+    /// It is the one emptiness test of the set: the step asks it before taking a reading of
+    /// `rule-blocks-with-undefined-result` at the entry (`step::blocking_entry`), and the
+    /// undefined part of a leaf asks it again (`execute::entry_undefined_part`), both in the
+    /// run's reading scope.
     pub(crate) fn decided_undefined_instances(
         &self,
         definition: &BackendDefinition,

@@ -6,8 +6,8 @@
 //! readings at its point, but a departure's, which may name `rest` or an implementation's value;
 //! the frontend and pending rows are what their lists say; and no name is a catalogue id. That
 //! the rows, readings and policies krust's code names are a row's is checked in `open_point`, at
-//! compile time (`OpenPoint::at`, through which every point constant is defined, and
-//! `ParameterReading::at`), and by the module's tests.
+//! compile time (`OpenPoint::at`, the one constructor of a point, and `ParameterReading::at`, in
+//! a named constant wherever a reading is named by constants), and by the module's tests.
 //! The files are read as plain TOML.
 
 use std::collections::BTreeMap;
