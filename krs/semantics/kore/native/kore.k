@@ -6515,6 +6515,16 @@ module KORE-NATIVE
   // [t475-json2string-unnamed] and [t795-json2string-converted]). syntax, t795's text-reading mutant
   // t795-syntax-taken, gives no value at t795's class (hNoValue). rest (a residual, hRest) is no
   // mutant: where nothing inspects the application its end is converted's (measured at c1531).
+  // A text whose only addition to the JSON sort is a subsort production from a sort with a constructor
+  // of its own, syntax JSON ::= Foo with syntax Foo ::= foo(), is kk:t803-json-sort-subsort-only's
+  // point: a subsort production is no constructor production of result sort JSON (t803 (2)), and the
+  // registry decides own-sort-productions (parameter json-subsort-extension): the text is unextended
+  // and t475 and t795 hold in it as at every unextended text (jsonSubOwn; rule
+  // [t803-json-subsort-own-sort-productions]). inherited-constructors, the mutation
+  // t803-inherited-constructors-taken, sets json.md:35-37 aside for the whole text, so no sentence
+  // states JSON2String's value at any term of it, kk:t13-fn-no-equation's point, decided rest: the
+  // residual (jRest, hRest). An injected foo() itself is no term of JSON-SYNTAX's constructors over
+  // literals, and keeps the ticket below.
   // Not ruled, so the ticket KK-WAVE0-S2-JSON-ARG (jOut): a text whose JSON sort has constructors of its
   // own (t475 (7), json.md:35-36's assumption set aside: jsonExtended); { 1 }, an object holding a value
   // that is no entry, and [ "k" : true ], an entry where a value stands (t795 (6), neither entry reads
@@ -6539,13 +6549,16 @@ module KORE-NATIVE
   // (subBelow); a key one of a String \dv below SortJSONKey{}.
   //   The unextended sort (jsonExtended): no symbol of result SortJSON{}, SortJSONs{} or SortJSONKey{}
   // that ctorExcluded does not exclude (a constructor) other than JSON-SYNTAX's six, and no sort below
-  // SortJSON{} other than the four domains' sorts, none below SortJSONKey{} but a String sort, none
-  // below SortJSONs{} (the closed relation's subBelow items).
+  // SortJSON{} other than the four domains' sorts and t803's sorts (a sort with a constructor of its
+  // own, ctorSelected at that result sort, not above SortJSON{}: jsonOwnSort), none below
+  // SortJSONKey{} but a String sort, none below SortJSONs{} (the closed relation's subBelow items).
+  // t803 (6) rules no other subsort: from a sort with no constructor, into JSONKey or JSONs, or with
+  // syntax Foo ::= JSON beside it; each keeps the ticket.
   //   The argument must be one element (valuesIn), else valuesIn's answer stops the run; an argument
   // with no value leaves none (hookApp at argNone); a sentence of the text that applies the symbol is
   // eqTicket's (hookBy). The value is stated whether or not a one-value fact is written (t475 (2), the
   // prose). Controls: c1530-jsonk-t475-json2string-unnamed, c1531-jsonk-t795-converted,
-  // c1532-jsonk-object-value-ticket.
+  // c1532-jsonk-object-value-ticket, c1800-kdt803-json-subsort-null.
   syntax Bool ::= jsonHook(String)                [function, total, symbol(jsonHook)]
                 | jsonSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonSym)]
                 | jsonDecl(Map, SymDecl)          [function, total, symbol(jsonDecl)]
@@ -6614,10 +6627,11 @@ module KORE-NATIVE
                 | jsonExtSyms(Map, Map, List)        [function, total, symbol(jsonExtSyms)]
                 | jsonExtSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonExtSym)]
                 | jsonAtSort(SymDecl)                [function, total, symbol(jsonAtSort)]
-                | jsonExtSubs(Map, Set, List)        [function, total, symbol(jsonExtSubs)]   // the attributes, the facts, the declared names
-                | jsonSubBad(Map, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
-                | jsonSubAt(Map, Set, KoreSort)      [function, total, symbol(jsonSubAt)]
-  rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(At, Fu, keys_list(At))
+                | jsonExtSubs(Map, Map, Set, List)   [function, total, symbol(jsonExtSubs)]   // the symbols, the attributes, the facts, the declared names
+                | jsonSubBad(Map, Map, Set, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
+                | jsonSubAt(Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAt)]
+                | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
+  rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(Sy, At, Fu, keys_list(At))
   rule jsonExtSyms(_, _, .List) => false
   rule jsonExtSyms(Sy, At, ListItem(F:KoreSymbolId) L) => jsonExtSym(Sy, At, F) orBool jsonExtSyms(Sy, At, L)
   rule jsonExtSyms(Sy, At, ListItem(_) L) => jsonExtSyms(Sy, At, L) [owise]
@@ -6629,20 +6643,49 @@ module KORE-NATIVE
   rule jsonAtSort(_) => false [owise]
   // Each declared name N (a sort's, among the attribute map's keys) as the sort N{}: below one of the
   // three sorts in the closed relation (subBelow) where it is no sort that sort admits below it.
-  rule jsonExtSubs(_, _, .List) => false
-  rule jsonExtSubs(At, Fu, ListItem(N:KoreId) L) => jsonSubAt(At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(At, Fu, L)
-  rule jsonExtSubs(At, Fu, ListItem(_) L) => jsonExtSubs(At, Fu, L) [owise]
-  rule jsonSubAt(At, Fu, A:KoreSort)
-    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(At, A, jsonSort(jsJ)))
-       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(At, A, jsonSort(jsJk)))
+  rule jsonExtSubs(_, _, _, .List) => false
+  rule jsonExtSubs(Sy, At, Fu, ListItem(N:KoreId) L) => jsonSubAt(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(Sy, At, Fu, L)
+  rule jsonExtSubs(Sy, At, Fu, ListItem(_) L) => jsonExtSubs(Sy, At, Fu, L) [owise]
+  rule jsonSubAt(Sy, At, Fu, A:KoreSort)
+    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJ)))
+       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJk)))
        orBool subBelow(A, jsonSort(jsJs)) in Fu
-  rule jsonSubBad(At, A:KoreSort, B:KoreSort)
+  rule jsonSubBad(Sy, At, Fu, A:KoreSort, B:KoreSort)
     => #if B ==K jsonSort(jsJ)
-       #then notBool (domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool"))
+       #then notBool (jsonDomain(At, A) orBool jsonOwnSort(Sy, At, Fu, A))
        #else #if B ==K jsonSort(jsJk) #then notBool domainSort(At, A, "STRING.String") #else B ==K jsonSort(jsJs) #fi #fi
+  rule jsonDomain(At, A:KoreSort)
+    => domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool")
+  // t803's sorts (kk:t803-json-sort-subsort-only (1), (2)): a sort A below SortJSON{} with a
+  // constructor of its own, a symbol ctorSelected reads as a constructor at result sort A, and A not
+  // above SortJSON{} (syntax Foo ::= JSON, t803 (6), is not ruled). jsonSubOwn: the text holds one,
+  // no domain's sort.
+  syntax Bool ::= jsonOwnSort(Map, Map, Set, KoreSort)   [function, total, symbol(jsonOwnSort)]    // the symbols, the attributes, the facts, the sort
+                | jsonOwnCtors(Map, Map, KoreSort, List) [function, total, symbol(jsonOwnCtors)]
+                | jsonResIs(SymDecl, KoreSort)           [function, total, symbol(jsonResIs)]
+                | jsonSubOwn(Facts)                      [function, total, symbol(jsonSubOwn)]
+                | jsonOwnSubs(Map, Map, Set, List)       [function, total, symbol(jsonOwnSubs)]
+  rule jsonOwnSort(Sy, At, Fu, A:KoreSort)
+    => notBool subBelow(jsonSort(jsJ), A) in Fu andBool jsonOwnCtors(Sy, At, A, keys_list(Sy))
+  rule jsonOwnCtors(_, _, _, .List) => false
+  rule jsonOwnCtors(Sy, At, A:KoreSort, ListItem(F:KoreSymbolId) L)
+    => (ctorSelected(Sy, At, F) andBool jsonResIs({Sy:Map [ F ]}:>SymDecl, A)) orBool jsonOwnCtors(Sy, At, A, L)
+    requires F in_keys(Sy)
+  rule jsonOwnCtors(Sy, At, A:KoreSort, ListItem(_) L) => jsonOwnCtors(Sy, At, A, L) [owise]
+  rule jsonResIs(sym(_, _, R:KoreSort, _), A:KoreSort) => R ==K A
+  rule jsonResIs(_, _) => false [owise]
+  rule jsonSubOwn(facts(Fu, _, _, At, Sy)) => jsonOwnSubs(Sy, At, Fu, keys_list(At))
+  rule jsonOwnSubs(_, _, _, .List) => false
+  rule jsonOwnSubs(Sy, At, Fu, ListItem(N:KoreId) L)
+    => (subBelow(`kore'Sort'App`(N, .KoreSorts), jsonSort(jsJ)) in Fu andBool notBool jsonDomain(At, `kore'Sort'App`(N, .KoreSorts))
+        andBool jsonOwnSort(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)))
+       orBool jsonOwnSubs(Sy, At, Fu, L)
+  rule jsonOwnSubs(Sy, At, Fu, ListItem(_) L) => jsonOwnSubs(Sy, At, Fu, L) [owise]
   // The argument's class: jIn, a term JSON's syntax has a string for (t475); jNon, t795's class; jOut,
-  // not ruled. jsonJoin is commutative: jOut over jNon over jIn.
-  syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)]
+  // not ruled. jsonJoin is commutative: jOut over jNon over jIn. jRest, the argument of a text where no
+  // sentence states JSON2String's value (t803's inherited-constructors): no rule of kore.k as written
+  // produces it, and jsonJoin never meets it (jsonSubRead reads the joined class).
+  syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)] | "jRest" [symbol(jRest)]
   syntax JCls ::= jsonJoin(JCls, JCls)                         [function, total, symbol(jsonJoin)]
                 | jsonTop(Facts, KorePattern)                  [function, total, symbol(jsonTop)]      // the argument: a value, or an entry alone
                 | jsonVal(Facts, KorePattern)                  [function, total, symbol(jsonVal)]      // a place a value stands
@@ -6700,7 +6743,12 @@ module KORE-NATIVE
   syntax HArgs ::= hargsJson(JCls)                 [symbol(hargsJson)]   // the one argument, one element, of a ruled class
                  | jsonArgs(Facts, KorePatterns)   [function, total, symbol(jsonArgs)]
                  | jsonArgsBy(Why, Bool, JCls)     [function, total, symbol(jsonArgsBy)]   // its one value, the text extended, its class
-  rule jsonArgs(Fa, `kore'Patterns`(V:KorePattern, .KorePatterns)) => jsonArgsBy(valuesIn(Fa, V), jsonExtended(Fa), jsonTop(Fa, V))
+  rule jsonArgs(Fa, `kore'Patterns`(V:KorePattern, .KorePatterns)) => jsonArgsBy(valuesIn(Fa, V), jsonExtended(Fa), jsonSubRead(jsonSubOwn(Fa), jsonTop(Fa, V)))
+  // In t803's text (jsonSubOwn), the argument's class as at an unextended text: own-sort-productions,
+  // the registry's decided default (json-subsort-extension; kk:t803-json-sort-subsort-only (5)).
+  syntax JCls ::= jsonSubRead(Bool, JCls) [function, total, symbol(jsonSubRead)]
+  rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, C:JCls) => C
+  rule jsonSubRead(false, C:JCls) => C
   rule jsonArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
   rule jsonArgsBy(why(A:Answer), _, _) => hargsStop(A)
   rule jsonArgsBy(noWhy, true, _) => hargsStop(unsupported(ticketJsonArg()))
@@ -6712,6 +6760,7 @@ module KORE-NATIVE
   rule [t475-json2string-unnamed]: jsonValue(jIn) => hUnnamed
   rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed
   rule jsonValue(jOut) => hNone   // jsonArgsBy gives hargsJson at no jOut
+  rule jsonValue(jRest) => hRest   // kk:t13-fn-no-equation's point, decided rest: the residual
   syntax String ::= ticketJsonArg() [function, total, symbol(ticketJsonArg)]   // JSON.json2string at an argument no entry rules
   rule ticketJsonArg() => "KK-WAVE0-S2-JSON-ARG"
 

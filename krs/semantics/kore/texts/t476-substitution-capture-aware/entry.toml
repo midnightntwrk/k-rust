@@ -146,7 +146,7 @@ parameter = "substitution-variable-position"
 point = "kvar-position"
 reading = "variable-last"
 decided_by = "KCore"
-reason = '''substitution.md:76-77 names one KVar and one KItem of T[A / B] and not which position holds which (kk:t476-substitution-capture-aware (6)). LLVM [source] implements SUBSTITUTION.substOne as hook_SUBSTITUTION_substOne(body, new_val, var_inj), replacing the argument after the slash by the one before it (runtime/meta/substitution.cpp:389-400): variable-last. Haskell has no SUBSTITUTION hook (no match under haskell-backend/kore/src) [source]. The text leaves a choice, so LLVM's sense is taken. No sentence and no implementation reads variable-first, which is a mutant. A default names a hypothesis; it discharges nothing.'''
+reason = '''substitution.md:76-77 names one KVar and one KItem of T[A / B], and not which position holds which (kk:t476-substitution-capture-aware (6)). T[A / B] is the lambda calculus's t[s/x], s put in place of x, and K's own copy of the lambda tutorial writes beta-reduction and mu so: (lambda X:KVar . E:Exp) V:Val => E[V / X] and mu X . E => E[(mu X . E) / X] (k-distribution/tests/regression-new/pl-tutorial/1_k/1_lambda/lesson_8/lambda.k:39, 50), the bound KVar after the slash each time. So a K user who writes E[V / X] means V in X's place: B is the KVar replaced and A the KItem put there, and x[y / x] is y. LLVM agrees at PROBE19 Part B, cases 01-04 (crates/k-rust/tests/fixtures/reference/hooks); that is evidence, not the reason.'''
 
 [[default]]
 parameter = "substitution-uncovered-argument"

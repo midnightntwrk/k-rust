@@ -399,6 +399,10 @@ t740-traceterm-unnamed-unread = ["hooks"]
 # c1531-jsonk-t795-converted it ends as converted does (krust krun, answer.ts), the residual written
 # as the application where nothing inspects it, so no control tells the two apart yet.
 t795-syntax-taken = ["defaults"]
+# JSONK (kore.k section 11): kk:t803-json-sort-subsort-only's reading inherited-constructors, off the
+# registry's decided default own-sort-productions (json-subsort-extension, rel55). Its reading rest is
+# no mutant here: in each interpretation one of the two, and kore.k has no fork of a text-wide sense.
+t803-inherited-constructors-taken = ["defaults"]
 # RANGEBUF2 (kore.k section 12 (d)): the registry's decided defaults of kk:t469 (empty-range-element,
 # contiguous-split-writing) and kk:t355, each alternative reading a -taken mutant.
 t469-empty-range-element-empty-range-unit-taken = ["defaults"]

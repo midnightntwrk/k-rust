@@ -3024,6 +3024,16 @@ misunderstanding = "kk:t795-json2string-non-json-term's reading syntax is taken:
   find = '''rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed'''
   replace = '''rule [t795-json2string-converted]: jsonValue(jNon) => hNoValue'''
 
+# --- JSONK (kore.k section 11): kk:t803-json-sort-subsort-only's reading inherited-constructors, off the
+# registry's decided default own-sort-productions (parameter json-subsort-extension).
+[[mutation]]
+id = "t803-inherited-constructors-taken"
+misunderstanding = "kk:t803-json-sort-subsort-only's reading inherited-constructors is taken: a subsort production syntax JSON ::= Foo, Foo with a constructor of its own, extends the JSON sort with the user's constructors (11_casts:166-167's inheritance), so json.md:35-37's assumption fails for the whole text and no sentence states JSON2String's value at any term of it, null included: kk:t13-fn-no-equation's point, decided rest, a residual of unknown definedness (against the registry's decided default own-sort-productions, rel55 json-subsort-extension: the text is unextended). The edit is at the labelled rule t803-json-subsort-own-sort-productions (kore.k section 11, JSONK, jsonSubRead). native/controls/c1800-kdt803-json-subsort-null kills it: under own-sort-productions j2s(null) is one string no sentence names and the end is {d}; taken, c(X) => d drops the residual j2s(null), KK-EQ-SILENT"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, C:JCls) => C'''
+  replace = '''rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, _:JCls) => jRest'''
+
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
