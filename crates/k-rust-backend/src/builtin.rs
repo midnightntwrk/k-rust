@@ -3367,14 +3367,17 @@ fn member_order_site(hook: &str, arguments: &[Term]) -> Option<MemberOrder> {
 /// collection `at`, which stores two or more items, where the evaluator gave `result` (krust's
 /// least member or increasing listing, or no result at a collection it does not order).
 ///
-/// - A strict run stops there, taking no reading, whatever the collection.
-/// - A default-mode run takes `value-order` where krust's order is one ([`MemberOrder::ValueOrder`]),
-///   records it, and gives the evaluator's result. Elsewhere the application has a value in
-///   every reading where the collection has one (a collection of two or more members has a
-///   member and a listing), but no registered reading gives the one krust would compute, so it
-///   is left unevaluated, recording nothing.
+/// - Where krust's order is one ([`MemberOrder::ValueOrder`]) a default-mode run takes
+///   `value-order`, records it, and gives the evaluator's result, which rests on it: a strict
+///   run stops there, taking no reading.
+/// - Elsewhere ([`MemberOrder::Elsewhere`]) the application has a value in every reading where
+///   the collection has one (a collection of two or more members has a member and a listing),
+///   but no registered reading gives the one krust would compute, so it is left unevaluated.
+///   That answer rests on no reading: it holds in every one, so in every mode and scope nothing
+///   is recorded and nothing stops (ruling a8: a hook records or stops only where its answer
+///   rests on the reading).
 /// - Work that must hold in every reading (a withholding scope) and work in no scope, which is
-///   no default mode, leave it unevaluated too.
+///   no default mode, leave it unevaluated at a [`MemberOrder::ValueOrder`] collection too.
 ///
 /// An application left unevaluated is `defined` only where the collection is defined by its own
 /// construction (`arguments_defined`). Application is pointwise: a collection one of whose items
@@ -3420,6 +3423,9 @@ fn member_order(
             point: Some(point),
         })
     };
+    if site == MemberOrder::Elsewhere {
+        return Ok(unspecified());
+    }
     match answer(point, reading.as_slice()) {
         Answer::Open => Err(BuiltinError::OpenPoint {
             point,
@@ -3427,10 +3433,7 @@ fn member_order(
         }
         .into()),
         Answer::Withhold => Ok(unspecified()),
-        Answer::Read if reading.is_some() || (sampled && site == MemberOrder::ValueOrder) => {
-            Ok(result)
-        }
-        Answer::Read => Ok(unspecified()),
+        Answer::Read => Ok(result),
     }
 }
 

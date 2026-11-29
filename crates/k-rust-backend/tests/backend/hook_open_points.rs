@@ -2295,9 +2295,12 @@ fn an_overlapping_count_is_the_point_string_count_overlapping_occurrences() {
 /// `Set` and of a `Map` of two or more items, `Set2List`, `keys_list` and `values` are the open
 /// point collection-member-order. In an execution (`EvaluationMode::Execution`):
 ///
-/// - a strict run stops, taking no reading, at every collection: before the step at the partial
-///   hooks, and, at the `total` `Set2List`, when it simplifies the step's result, which keeps
-///   the application as written;
+/// - a strict run stops, taking no reading, at a closed collection of constructor-like `KItem`
+///   members, where the default-mode answer rests on `value-order`: before the step at the
+///   partial hooks, and, at the `total` `Set2List`, when it simplifies the step's result, which
+///   keeps the application as written. Elsewhere the answer, the application unevaluated,
+///   rests on no reading, and a strict run does not stop at the point (moved by ruling a8: it
+///   stopped at every collection);
 /// - a default-mode run at a closed collection of constructor-like `KItem` members takes
 ///   `value-order` and records it: krust's order is `Term`'s structural order, a domain value
 ///   by its text's bytes, so `10` comes before `9` (the least member, the increasing listing,
@@ -2421,16 +2424,7 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
         let initial = *initial;
         let definition = definition(&format!("{declarations}\n{}", go(left, wrap, application)));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-        let stopped = if application.starts_with("setToList") {
-            printed(&format!("{wrap}{{}}({application})"))
-        } else {
-            printed(initial)
-        };
-        assert_eq!(
-            strict_leaves(&execution(&definition, initial, ReadingMode::Strict)),
-            [(stopped, vec![], Some(point))],
-            "{application}: strict"
-        );
+        let strict = strict_leaves(&execution(&definition, initial, ReadingMode::Strict));
         // The application is left as written, recording nothing of collection-member-order.
         // Beside an opaque rest the step also keeps its start where the set may be undefined
         // (the rest holding 9 or 10): a configuration at which the rule applies with a
@@ -2452,9 +2446,25 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
                     && stopped.is_none()),
                 "{application}: default"
             );
+            // A strict run stops at the start, not at collection-member-order but at
+            // rule-blocks-with-undefined-result, whose reading `applied-blocks` the default-mode
+            // run took there (moved: it stopped at collection-member-order, ruling a8).
+            assert_eq!(
+                strict,
+                [(
+                    printed(initial),
+                    vec![],
+                    Some(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT)
+                )],
+                "{application}: strict"
+            );
         } else {
             let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
-            assert_eq!(default, [unevaluated], "{application}: default");
+            assert_eq!(default, [unevaluated.clone()], "{application}: default");
+            // That answer rests on no reading of the point, so a strict run does not stop
+            // there: it ends where the default-mode run does (moved: it stopped at the point
+            // whatever the collection, ruling a8).
+            assert_eq!(strict, [unevaluated], "{application}: strict");
         }
     }
 }
