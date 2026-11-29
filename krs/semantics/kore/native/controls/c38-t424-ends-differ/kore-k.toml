@@ -5,9 +5,9 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
-#   An end under a decided default of an open point (KSHAPE2): beside the marks the shaped text adds
-#   only the no-junk axiom of the constants' sort; the one-value and apart facts the readings' ends are
-#   told apart by are written by hand, so the point and its default's end stand as below.
+#   An end under a decided default of an open point (KSHAPE2): the shaped text adds no no-confusion,
+#   injectivity or one-value axiom here (each constructor's facts are written by hand); beside the marks
+#   only the no-junk axiom of the constructors' sort is new.
 #   The text: at the one sort SortS{}, r = a => b with owise{}() and priority{}("40"), beside
 #   r' = a => c with priority{}("100"), the number 100 (kk:t02-step-successors [ruling.kore] (1)).
 #   The text states that a, b and c each denote one element and that no two share one. It is

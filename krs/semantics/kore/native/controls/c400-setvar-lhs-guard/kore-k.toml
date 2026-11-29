@@ -5,9 +5,6 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
-#   An end under a decided default of an open point (KSHAPE2): beside the marks the shaped text adds
-#   only the no-junk axiom of the constants' sort; the one-value and apart facts the readings' ends are
-#   told apart by are written by hand, so the point and its default's end stand as below.
 #   The text: at the one sort SortS{}, the constants a, b and c, each stated to denote exactly one
 #   element, no two sharing one; r = \and(a, @X) => b, the set variable @X free in its left side alone,
 #   with no priority attribute, and q = a => c with priority{}("60"). The start is a.

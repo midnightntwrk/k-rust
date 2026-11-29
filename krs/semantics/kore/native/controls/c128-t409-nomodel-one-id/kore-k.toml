@@ -5,10 +5,11 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
-#   A no-model end (KSHAPE2): sentences added to a text with no model leave it with none, and beside the
-#   marks the shaped text adds only the no-junk axiom of the constants' sort, which the constants
-#   written one element each and apart satisfy, so the run still meets the inconsistency named below
-#   first.
+#   An end reached at no model (KSHAPE2; nomodel): sentences added to a text with no model leave it with
+#   none, and the shaped text adds no no-confusion, injectivity or one-value axiom here (each
+#   constructor's facts are written by hand); beside the marks only the no-junk axiom of the
+#   constructors' sort is new, which those constructors satisfy, so the inconsistency the argument names
+#   is still the one the run meets.
 #   The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, with
 #   priority{}("-1"); e2, f(X0) = b where X0 is a, with no priority mark; q, the bare equality
 #   \equals(f(a), c); the rewrite axiom d => f(a). Each constant denotes one element, and no two share

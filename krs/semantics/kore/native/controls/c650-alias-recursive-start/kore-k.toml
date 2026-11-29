@@ -5,9 +5,9 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
-#   An end under a decided default of an open point (KSHAPE2): beside the marks the shaped text adds
-#   only the no-junk axiom of the constants' sort; the one-value and apart facts the readings' ends are
-#   told apart by are written by hand, so the point and its default's end stand as below.
+#   An end under a decided default of an open point (KSHAPE2): the shaped text adds no no-confusion,
+#   injectivity or one-value axiom here (each constructor's facts are written by hand); beside the marks
+#   only the no-junk axiom of the constructors' sort is new.
 #   The text: at the one sort SortS{}, constants a and b, the one-value axiom of each, the apart axiom
 #   \not(\and(a, b)), the alias loop{}(X:SortS{}) := loop{}(X:SortS{}), whose right side applies loop
 #   itself, and the rewrite axiom a => b, which applies no alias. The start is loop(a). The text is
