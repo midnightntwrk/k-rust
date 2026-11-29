@@ -236,7 +236,7 @@ mutation = "t469-injective-attribute-injective-word-taken"
 while_waived = ["native/controls/c1784-kdfollowc-t469-rangemap-nonlinear/kore-k.toml"]
 cites = "kk:t469-rangemap-element-choice-writings"
 ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "depends on c1784's waived expectation: taken, r|-> is one way by its attribute and the run reaches c1784's end, {g([0, 1) r|-> 1, [0, 1) r|-> 2)}, against kore.k's KK-WAVE0-L3-UNSTATED; once kore.k reads r|->'s one-way fact at proper ranges and the expectation waiver goes, the two answer alike and this mutation has no killer, the readings of injective-attribute giving one end at every text whose values are stated"
+reason = "depends on c1784's waived expectation: taken, r|-> is one way by its attribute and the run reaches c1784's end, {g([0, 1) r|-> 1, [0, 1) r|-> 2)}, against kore.k's KK-WAVE0-L3-UNSTATED; once kore.k reads r|->'s one-way fact at proper ranges and the expectation waiver goes, the two answer alike and this mutation has no killer at Int keys, the readings of injective-attribute giving one end at every text whose values are stated there. Its killer is a text at NON-Int keys (k-rust-a8, 2026-11-30: m1 = [a, z) r|-> 1, m2 = [a, z) r|-> 2 with g(X, X) => b gives {g(m1, m2)} taken and is open under unless-equated), which kore.k cannot reach today: it does not read RangeMap at non-Int keys (rmKey answers KK-WAVE0-S2-RANGE-ARG before the matcher), kk:t467's (6) being unruled; the waiver goes once t467 (6) is ruled and kore.k reads such keys by that ruling"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
