@@ -1318,6 +1318,185 @@ fn equality_of_two_writings_of_one_range_map_is_never_false() {
     }
 }
 
+/// What a rule over a range map's writing does at a state holding another writing
+/// ([`a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes`]).
+#[derive(Clone, Copy, Debug)]
+enum WritingMatch {
+    /// The two writings denote one map in every reading: the rule applies, taking no reading.
+    Applies,
+    /// They bind every key alike and split their ranges differently: one map under
+    /// rangemap-contiguous-split-writing's `merged`, two under `as-written`. A default-mode run
+    /// takes `merged` and the rule applies; a strict run stops at the point.
+    AppliesUnderMerged,
+    /// They bind some key differently, different maps in every reading: the rule does not apply
+    /// and the state is final.
+    Refuted,
+    /// The pattern's writing has variables: the match is left undecided, never refuted.
+    Undecided,
+}
+
+/// A rule whose left-hand side holds a range map's writing applies to every state holding a
+/// writing of the same map, whatever its order or split: the writing denotes the map, so
+/// `goR(P) => doneZ(true)` matches `goR(S)` exactly where `P` and `S` denote one map. A run from
+/// `go() => goR(S)` so never ends `Stuck` at `goR(S)` where the rule rewrites it.
+///
+/// Before, with the writings standing as their maps' normal forms, the matcher left `P` against
+/// `S` as a pair of function applications for a path condition: with no solver the step was
+/// indeterminate, and with Z3, which reads the writing's symbols uninterpreted, the step split
+/// into the rule's successor under `P = S` and a `Stuck` leaf `goR(S)` under `P =/= S`, a final
+/// state the rule rewrites (`P` `A B` and `S` `B A`). Now the two writings are compared by their maps
+/// (`builtin::same_range_map`): matched where they denote one map, refuted where they denote
+/// different maps, and left undecided otherwise, so the step is indeterminate there. Each case
+/// is run with no solver and, with the `z3` feature, with Z3.
+#[test]
+fn a_rule_over_a_range_map_writing_matches_by_the_map_it_denotes() {
+    let (a, b) = (range_element(0, 2, 1), range_element(5, 7, 2));
+    let split = range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1));
+    let free = "Lbl'Unds'RangeMap'Unds'{}(\
+        Lbl'Unds'r'PipeDash-GT-Unds'{}(R:SortRange{}, V:SortKItem{}), M:SortRangeMap{})";
+    for (pattern, subject, expected) in [
+        (
+            range_concat(&a, &b),
+            range_concat(&b, &a),
+            WritingMatch::Applies,
+        ),
+        (
+            a.clone(),
+            range_concat(RANGE_UNIT, &a),
+            WritingMatch::Applies,
+        ),
+        (
+            RANGE_UNIT.to_owned(),
+            range_concat(RANGE_UNIT, RANGE_UNIT),
+            WritingMatch::Applies,
+        ),
+        (
+            range_element(0, 2, 1),
+            split.clone(),
+            WritingMatch::AppliesUnderMerged,
+        ),
+        (
+            split.clone(),
+            range_element(0, 2, 1),
+            WritingMatch::AppliesUnderMerged,
+        ),
+        (
+            range_element(0, 2, 1),
+            range_element(0, 2, 2),
+            WritingMatch::Refuted,
+        ),
+        (range_element(0, 3, 1), split.clone(), WritingMatch::Refuted),
+        (
+            free.to_owned(),
+            range_concat(&a, &b),
+            WritingMatch::Undecided,
+        ),
+    ] {
+        let axioms = format!(
+            r#"{}
+            axiom{{}} \rewrites{{SortC{{}}}}(
+                \and{{SortC{{}}}}(goR{{}}({pattern}), \top{{SortC{{}}}}()),
+                doneZ{{}}(\dv{{SortBool{{}}}}("true"))
+            ) [label{{}}("match")]"#,
+            go("go{}()", "goR", &subject)
+        );
+        let definition = definition(&axioms);
+        let held = format!(
+            "{:?}",
+            internal_term(&definition, &format!("goR{{}}({subject})"))
+        );
+        let applied = format!(
+            "{:?}",
+            internal_term(&definition, r#"doneZ{}(\dv{SortBool{}}("true"))"#)
+        );
+        for mode in MODES {
+            for result in runs_with_and_without_z3(&definition, mode) {
+                let at = format!("{pattern} against {subject} {mode:?}");
+                let [leaf] = result.leaves.as_slice() else {
+                    panic!("{at}: {:#?}", result.leaves);
+                };
+                let readings: Vec<_> = leaf
+                    .readings()
+                    .iter()
+                    .map(|reading| (reading.parameter, reading.reading))
+                    .collect();
+                let term = format!("{:?}", leaf.pattern.term);
+                match (expected, mode) {
+                    (WritingMatch::AppliesUnderMerged, ReadingMode::Strict) => {
+                        assert!(
+                            matches!(
+                                &leaf.halt_reason,
+                                HaltReason::Indeterminate(IndeterminateReason::OpenPoint {
+                                    point,
+                                    ..
+                                }) if *point == OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING
+                            ),
+                            "{at}: {leaf:#?}"
+                        );
+                        assert_eq!(term, held, "{at}");
+                    }
+                    (WritingMatch::Applies | WritingMatch::AppliesUnderMerged, _) => {
+                        assert_eq!(term, applied, "{at}: {leaf:#?}");
+                        assert_eq!(leaf.depth, 2, "{at}");
+                        let taken = match expected {
+                            WritingMatch::AppliesUnderMerged => {
+                                vec![("rangemap-contiguous-split-writing", "merged")]
+                            }
+                            _ => vec![],
+                        };
+                        assert_eq!(readings, taken, "{at}");
+                    }
+                    (WritingMatch::Refuted, _) => {
+                        assert_eq!(term, held, "{at}");
+                        assert!(
+                            matches!(leaf.halt_reason, HaltReason::Stuck),
+                            "{at}: {leaf:#?}"
+                        );
+                        assert!(readings.is_empty(), "{at}");
+                    }
+                    (WritingMatch::Undecided, _) => {
+                        assert_eq!(term, held, "{at}");
+                        assert!(
+                            matches!(
+                                &leaf.halt_reason,
+                                HaltReason::Indeterminate(IndeterminateReason::Match {
+                                    rule_id,
+                                    ..
+                                }) if rule_id == "match"
+                            ),
+                            "{at}: {leaf:#?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The runs from `go()` of `definition` in `mode` with no solver and, with the `z3` feature, with
+/// Z3.
+fn runs_with_and_without_z3(
+    definition: &BackendDefinition,
+    mode: ReadingMode,
+) -> Vec<k_rust_backend::rewrite::ExecutionResult> {
+    #[allow(unused_mut)]
+    let mut results = vec![run(definition, "go{}()", mode)];
+    #[cfg(feature = "z3")]
+    results.push(k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, "go{}()"),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::Z3Solver::new(definition).expect("the solver starts"),
+    ));
+    results
+}
+
 /// A standing range map is read as a value (`simplify::read_as_value`), so an observer that meets
 /// one and gives no value is still uncomputed and refused, as on constructor-like arguments: here
 /// a key that is no Int (a range injected into `KItem`), which the evaluators do not read. The

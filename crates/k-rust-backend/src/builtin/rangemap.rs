@@ -86,7 +86,7 @@ use super::{
 use crate::{
     definition::RangeMapSymbols,
     matching::SortGraph,
-    open_point::{OpenPoint, REST, chosen_or_picked, chosen_reading},
+    open_point::{Answer, OpenPoint, REST, answer_readings, chosen_or_picked, chosen_reading},
     term::{Sorts, Symbol, Term, TermKind},
 };
 use std::sync::Arc;
@@ -288,6 +288,85 @@ fn read(term: &Term) -> Option<Vec<Piece>> {
 /// is, though never constructor-like itself.
 pub(crate) fn ground_range_map(term: &Term) -> bool {
     read(term).is_some()
+}
+
+/// Whether `term`'s root is a range map's writing: an application of the symbol hooked
+/// `RANGEMAP.unit`, `RANGEMAP.elementRng` or `RANGEMAP.concat`, ground or not. Two different
+/// writings may denote one map (the concatenation is associative and commutative, and contiguous
+/// ranges of one value are one range), so no comparison of two writings as terms tells their
+/// maps apart ([`same_range_map`]).
+pub(crate) fn range_map_writing(term: &Term) -> bool {
+    matches!(
+        hook_of(term),
+        Some((
+            "RANGEMAP.unit" | "RANGEMAP.elementRng" | "RANGEMAP.concat",
+            _
+        ))
+    )
+}
+
+/// Whether two ground range maps' standing writings denote one map: `Some(true)` where they do,
+/// `Some(false)` where they denote different maps, and `None` where either is no ground range map
+/// read here ([`read`]), or the answer rests on a comparison of values that is not decided, or
+/// on rangemap-contiguous-split-writing where the work takes no reading of it.
+///
+/// A range map is its binding of keys to values, written as disjoint ranges in any order: the
+/// order of a concatenation and its units are no part of it, so two writings with the same
+/// pieces, sorted by their lower bounds, denote one map in every reading. Where their pieces
+/// differ, it rests on contiguous ranges of one value. With every two such pieces fused
+/// ([`merged`], which leaves one writing of each binding), writings whose ranges still differ
+/// bind some key differently, and denote different maps in both readings of
+/// rangemap-contiguous-split-writing; writings whose fused ranges are the same bind every key
+/// alike and differ only in how they split their ranges, one map under `merged` and two under
+/// `as-written`, so the answer is the reading the work takes there, which it records.
+pub(crate) fn same_range_map(left: &Term, right: &Term, sorts: Option<&SortGraph>) -> Option<bool> {
+    let (left, right) = (read(left)?, read(right)?);
+    if same_pieces(left.iter(), right.iter(), sorts)? {
+        return Some(true);
+    }
+    let (left, right) = (merged(&left, sorts)?, merged(&right, sorts)?);
+    if !same_pieces(
+        left.iter().map(|(range, _)| range),
+        right.iter().map(|(range, _)| range),
+        sorts,
+    )? {
+        return Some(false);
+    }
+    let point = OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING;
+    let reading = chosen_reading(point, false);
+    match answer_readings(point, &[reading]) {
+        Answer::Read => match reading? {
+            MERGED => Some(true),
+            AS_WRITTEN => Some(false),
+            _ => None,
+        },
+        Answer::Withhold | Answer::Open => None,
+    }
+}
+
+/// Whether two lists of pieces, each sorted by lower bounds, write the same ranges with the same
+/// values: `Some(false)` at a range only one writes or at two values decided different, `None`
+/// where they are the same but for values whose comparison is not decided.
+fn same_pieces<'p>(
+    left: impl ExactSizeIterator<Item = &'p Piece>,
+    right: impl ExactSizeIterator<Item = &'p Piece>,
+    sorts: Option<&SortGraph>,
+) -> Option<bool> {
+    if left.len() != right.len() {
+        return Some(false);
+    }
+    let mut undecided = false;
+    for (left, right) in left.zip(right) {
+        if left.low != right.low || left.high != right.high {
+            return Some(false);
+        }
+        match evaluate_equality(&left.value, &right.value, sorts) {
+            Some(true) => {}
+            Some(false) => return Some(false),
+            None => undecided = true,
+        }
+    }
+    (!undecided).then_some(true)
 }
 
 /// The ranges of a range map: its written pieces with every two contiguous ones of one value

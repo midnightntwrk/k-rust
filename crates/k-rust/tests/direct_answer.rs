@@ -1667,6 +1667,33 @@ fn rangemap_controls_reach_their_ends() {
     }
 }
 
+/// c1415's default run answers by krust's own pick `least-first` at rangemap-choice-which-key, a
+/// row whose choice gives `rest`: `choice` of `([10, 11) r|-> 2) ([0, 1) r|-> 1)`, which binds two
+/// keys, is its least key 0, so the one final is `t(0)` (end.toml's argument: "Under
+/// t716-least-first-taken it is t(0)"), where `[default_end]` keeps the application under
+/// `rest`. The answer is krust's, not the registry's, so the record names the pick by its row and
+/// name, and lists its reading.
+#[test]
+fn c1415_default_run_names_krusts_least_first_pick() {
+    let (row, name) = ("rangemap-choice-which-key", "least-first");
+    let record = control_record("c1415-range5-t716-choice-rest", ReadingModeArg::Default);
+    assert_eq!(record.picks, [pick(row, name)], "{record:?}");
+    let id = k_rust_backend::open_point::Parameter::named(row)
+        .unwrap()
+        .reading_id(name);
+    assert!(record.readings.contains(&id), "{record:?}");
+    match &record.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(finals),
+            [compact(
+                r#"Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")))"#
+            )],
+            "{record:?}"
+        ),
+        other => panic!("{other:?}"),
+    }
+}
+
 /// c56-h3-keq-true: `KEQUAL.eq` at `(K, K) : B`, `B` hooked `BOOL.Bool` under another name than
 /// `SortBool`. The library's value `true` is a Boolean, an element of `B` (kk:t405-hook-attribute
 /// D), so it stands at the declared sort as `\dv{SortB{}}("true")` (kk:t207-hook-result-sort

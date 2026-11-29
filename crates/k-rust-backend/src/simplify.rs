@@ -6633,6 +6633,7 @@ fn match_predicate(
             | UndecidedReason::OpenSorts(..)
             | UndecidedReason::HooklessLiteral
             | UndecidedReason::ReadingPair(_)
+            | UndecidedReason::RangeMapWriting(..)
             | UndecidedReason::UnstatedFact(_),
         )
         | MatchResult::Indeterminate { .. } => PredicateMatch::Indeterminate,

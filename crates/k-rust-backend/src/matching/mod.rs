@@ -288,6 +288,13 @@ pub enum UndecidedReason {
     /// the work took none: the scope stopped there or withholds the point, or no reading
     /// separates the pair.
     ReadingPair(crate::open_point::OpenPoint),
+    /// A range map's writing in the pattern against one in the subject (`.RangeMap`, `R r|-> V`
+    /// and their concatenation), not the same ground term, whose maps are neither shown one nor
+    /// shown different ([`crate::builtin::same_range_map`]): a writing with a variable, or one
+    /// not read as a ground range map, or a comparison that rests on an undecided value or
+    /// reading. Two writings may denote one map in another order or split, so the pattern may
+    /// match where the writings differ as terms.
+    RangeMapWriting(Term, Term),
     /// The match needs a fact of a symbol that no sentence of the definition states: the named
     /// silence [`Silence::UNSTATED_SYMBOL_FACT`] ([`MissingFact::silence`]). The theory decides
     /// neither the fact nor its negation, so the match is neither established nor refuted.
@@ -2231,6 +2238,48 @@ impl<'a> Matcher<'a> {
         }
     }
 
+    /// A range map's writing in the pattern against one in the subject
+    /// ([`crate::builtin::range_map_writing`]): `.RangeMap`, `R r|-> V` and their concatenation,
+    /// the terms a range map has. A writing denotes the map its parts describe, and two writings
+    /// in another order or split may denote one map, so the pair is compared by the maps the two
+    /// denote, never by the writings as terms: matched where the two are one ground term or
+    /// denote one map, refuted where they denote different maps
+    /// ([`crate::builtin::same_range_map`]). Neither shown, the pattern may match: a rule's
+    /// left-hand side leaves the pair undecided ([`UndecidedReason::RangeMapWriting`]), so the
+    /// step is indeterminate there and no state is taken as one no rule rewrites. Comparing the
+    /// writings by their roots and arguments, or leaving the pair to a path condition, would
+    /// split the step on an equation the solver reads with the writing's symbols uninterpreted,
+    /// and keep a successor where the two maps differ although they do not. An equation's
+    /// left-hand side and an implication's pattern go on to the arms below, which never refute
+    /// such a pair (a function's application is no fixed root), and leave it to the equation
+    /// scan or an obligation. `None` for every other pair.
+    fn match_range_map_writings(
+        &mut self,
+        pattern: &Term,
+        subject: &Term,
+    ) -> Option<Result<(), FailReason>> {
+        if !(crate::builtin::range_map_writing(pattern)
+            && crate::builtin::range_map_writing(subject))
+        {
+            return None;
+        }
+        if pattern == subject && pattern.attributes().variables.is_empty() {
+            return Some(Ok(()));
+        }
+        match crate::builtin::same_range_map(pattern, subject, Some(self.sorts)) {
+            // A ground range map read here has no variable, so the match binds nothing.
+            Some(true) => Some(Ok(())),
+            Some(false) => Some(Err(FailReason::DifferentValues(
+                pattern.clone(),
+                subject.clone(),
+            ))),
+            None if self.mode == MatchMode::Rewrite => Some(self.undecided(
+                UndecidedReason::RangeMapWriting(pattern.clone(), subject.clone()),
+            )),
+            None => None,
+        }
+    }
+
     fn match_one(&mut self, pattern: Term, subject: Term) -> Result<(), FailReason> {
         measure::bump(Counter::MatchingPairs);
         if self.mode == MatchMode::Implies && pattern == subject {
@@ -2290,6 +2339,9 @@ impl<'a> Matcher<'a> {
         }
         if matches!(subject.kind(), TermKind::Variable(_)) {
             return self.defer(pattern, subject);
+        }
+        if let Some(result) = self.match_range_map_writings(&pattern, &subject) {
+            return result;
         }
         if let Some(result) = self.match_cell_injection_with_collection(&pattern, &subject) {
             return result;

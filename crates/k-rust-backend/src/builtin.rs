@@ -21,7 +21,7 @@ mod list;
 mod map;
 mod mint;
 mod rangemap;
-pub(crate) use rangemap::ground_range_map;
+pub(crate) use rangemap::{ground_range_map, range_map_writing, same_range_map};
 mod result_collection;
 mod set;
 mod string;
