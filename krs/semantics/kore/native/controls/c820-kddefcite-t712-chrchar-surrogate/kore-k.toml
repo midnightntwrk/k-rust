@@ -13,7 +13,7 @@
 #   states STRING.chr at, (Int) : String (domains.md:1742), function{}() and no total{}().
 #   The value of chr(55296). 55296 is 0xD800, the first surrogate: a code point, so no point of
 #   kk:t174-chr-off-range's, and kk:t712-chrchar-surrogate's point. Under the registry row
-#   string-surrogate-code-points (default scalar-values-only, kk:t405-hook-attribute (12)) no String holds a
+#   string-surrogate-code-points (default scalar-values-only, kk:t802-string-surrogate-characters's point) no String holds a
 #   surrogate, so no character has the number 55296, and the text states neither a value nor that there is
 #   none. The registry row chrchar-surrogate-number decides the point rest: each interpretation gives the
 #   application its own String or none, and kore.k computes nothing there, the application staying a

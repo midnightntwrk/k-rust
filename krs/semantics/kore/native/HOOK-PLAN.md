@@ -327,13 +327,13 @@ All are stated-pure. The table lists MAP, SET and LIST in domains.md order; a ro
 **(a) Value representation.**
 - **Decoding.** An object `\dv{S}(L)`, where S is declared with STRING.String, is the string L decodes to under KORE's escapes (t405 (12); kore-syntax.md:41-76, which are K's, domains.md:1692-1703). Built in STRSLICE (`decodeLit`, a decoder in K over host strings, `chrChar` applied at scalar values only), and since its fourth lane read for Int and Bool literals too (section 6.1 (c)).
 - **Encoding.** The way back escapes `"`, `\` and the characters KORE's literal syntax excludes, by one fixed choice of escape, so that each string has one spelling.
-- **An open point.** Whether the surrogate code points are characters is t405 reason (12)'s open point.
+- **An open point.** Whether the surrogate code points are characters is t802's open point (kk:t802-string-surrogate-characters).
 
 **(b) Per hook.** All are stated-pure except STRING.uuid.
 
 | hook | K symbol | line | total | points K's text leaves | entries |
 | --- | --- | --- | --- | --- | --- |
-| STRING.String | sort | 1707 | | literals; surrogates | t405 D |
+| STRING.String | sort | 1707 | | literals; surrogates | t405 D; t802 |
 | STRING.concat | `+String` | 1725 | yes | none | t171, t405 cite |
 | STRING.length | `lengthString` | 1733 | yes | none | |
 | STRING.chr | `chrChar` | 1742 | | off range | t174 (unsettled) |
