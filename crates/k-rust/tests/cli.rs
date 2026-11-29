@@ -15254,7 +15254,7 @@ module POW
 endmodule
 module POW-SPEC
   imports POW
-  claim [power]: <k> go(Y) => done(7 ^Int Y) </k>
+  claim [power]: <k> go(Y) => done(7 ^Int Y) </k> [all-path]
 endmodule
 "#
         )
@@ -15554,11 +15554,11 @@ endmodule
     let unmarked = source("", "");
     let (verdicts, output, readings) =
         claim_verdicts_and_readings(&unmarked, "PATH", "PATH-SPEC", &[]);
-    assert_eq!(claim_verdict(&verdicts, "PATH-SPEC.go", &output), "proven");
+    assert_eq!(claim_verdict(&verdicts, "go", &output), "proven");
     assert_eq!(readings, all_path, "{output}");
     let (verdicts, output, readings) =
         claim_verdicts_and_readings(&unmarked, "PATH", "PATH-SPEC", &["--strict-readings"]);
-    assert_undecided(&verdicts, "PATH-SPEC.go", &output);
+    assert_undecided(&verdicts, "go", &output);
     assert!(output.contains("claim-without-path-attribute"), "{output}");
     assert!(readings.is_empty(), "{readings:?}");
 
@@ -15596,13 +15596,57 @@ endmodule
             let (verdicts, output, readings) =
                 claim_verdicts_and_readings(&marked, "PATH", "PATH-SPEC", mode);
             assert_eq!(
-                claim_verdict(&verdicts, "PATH-SPEC.go", &output),
+                claim_verdict(&verdicts, "go", &output),
                 "proven",
                 "{module_attribute} {claim_attribute} {mode:?}"
             );
             assert!(readings.is_empty(), "{readings:?}");
         }
     }
+}
+
+/// An unmarked claim beside a claim marked `[all-path]` with the same sentence: the marked
+/// claim's proof proves the claim sentence both write, which the unmarked claim's K text states
+/// only under `claim-all-path` (kk:t230-claim-reading, point claim-modality). A default run proves
+/// the unmarked claim by that proof and takes the reading, which the report lists although the
+/// marked claim's own proof takes none; a strict run proves the marked claim and leaves the
+/// unmarked one to its own proof, which stops at its start naming the row.
+#[test]
+fn kprove_takes_the_modality_reading_of_an_unmarked_claim_another_claims_proof_proves() {
+    let source = r#"
+module PATH
+  syntax Pgm ::= "a" | "b"
+  configuration <k> $PGM:Pgm </k>
+  rule <k> a => b </k>
+endmodule
+
+module PATH-SPEC
+  imports PATH
+  claim [marked]: <k> a => b </k> [all-path]
+  claim [unmarked]: <k> a => b </k>
+endmodule
+"#;
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(source, "PATH", "PATH-SPEC", &[]);
+    assert_eq!(claim_verdict(&verdicts, "marked", &output), "proven");
+    assert!(
+        output.contains("claim PATH-SPEC.unmarked: proven (saved)"),
+        "{output}"
+    );
+    assert_eq!(
+        readings,
+        ["claim-without-path-attribute=claim-all-path"],
+        "{output}"
+    );
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(source, "PATH", "PATH-SPEC", &["--strict-readings"]);
+    assert_eq!(claim_verdict(&verdicts, "marked", &output), "proven");
+    assert_undecided(&verdicts, "unmarked", &output);
+    assert!(
+        output.contains("open(claim-without-path-attribute)"),
+        "{output}"
+    );
+    assert!(readings.is_empty(), "{readings:?}");
 }
 
 /// domains.md leaves the order of `keys_list` open, so neither order of the three keys is a
@@ -16474,7 +16518,7 @@ endmodule
 fn kprove_proves_nothing_from_a_hook_outside_its_described_domain() {
     let source = format!(
         r#"{}
-module OUTSIDE-SPEC
+module OUTSIDE-SPEC [all-path]
   imports OUTSIDE
   claim [upd-owise]: <k> gu(ListItem(1), 5) => no </k>
   claim [upd-negative]: <k> gu(ListItem(1), -1) => no </k>
@@ -16774,7 +16818,7 @@ endmodule
 fn kprove_proves_no_claim_through_an_open_literal() {
     let source = format!(
         "{OPEN_LITERALS}
-module LIT-SPEC
+module LIT-SPEC [all-path]
   imports LIT
   claim [big-near]: <k> big(1) => r(255p8) </k>
   claim [eq-near]: <k> eq(1) => r(255p8) </k>
@@ -16820,7 +16864,7 @@ endmodule
 fn kprove_takes_the_residue_in_default_mode_and_reports_it() {
     let source = format!(
         "{OPEN_LITERALS}
-module LIT-SPEC
+module LIT-SPEC [all-path]
   imports LIT
   claim [big-zero]: <k> big(1) => r(0p8) </k>
   claim [id-lit]: <k> id(256p8) => r(256p8) </k>
@@ -16875,7 +16919,9 @@ fn saved_claim_readings(
 }
 
 /// The claims of `LIT` proven here: `big-zero` through `256p8`, whose proof takes the decided
-/// reading `residue` of mint-literal-out-of-range, and `plain`, whose own proof takes none.
+/// reading `residue` of mint-literal-out-of-range, and `plain`, whose own proof takes no reading
+/// of it. Neither is marked `one-path` or `all-path`, so each proof also takes the decided reading
+/// `claim-all-path` of claim-without-path-attribute, which the frontend lists on the claim.
 const DECIDED_READING_CLAIMS: &str = "
 module LIT-SPEC
   imports LIT
@@ -16890,7 +16936,9 @@ endmodule
 /// later run reuses it, reports the reading again (`--report-readings`, warning of nothing, since
 /// it is decided), and proves `plain`, which may apply the saved claim as a circularity, so
 /// `plain` is saved listing the reading too, although its own proof takes none; a run reusing
-/// both keeps both lists and reports the reading they rest on, so no reuse launders it away.
+/// both keeps both lists and reports the reading they rest on, so no reuse launders it away. The
+/// claims' frontend reading `claim-all-path` travels the same way: each proof takes it, so each
+/// saved list holds it beside `residue`, and a reuse reports it.
 #[test]
 fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
     let (root, definition) = fixture();
@@ -16905,8 +16953,14 @@ fn kprove_saves_a_proof_resting_on_decided_readings_listing_them() {
     let save = saved.to_str().unwrap();
     let residue =
         k_rust::backend::proving::decided_reading("mint-literal-out-of-range", "residue").unwrap();
-    let listed = Some(std::collections::BTreeSet::from([residue]));
-    let reported = ["mint-literal-out-of-range=residue"];
+    let all_path =
+        k_rust::backend::proving::decided_reading("claim-without-path-attribute", "claim-all-path")
+            .unwrap();
+    let listed = Some(std::collections::BTreeSet::from([residue, all_path]));
+    let reported = [
+        "claim-without-path-attribute=claim-all-path",
+        "mint-literal-out-of-range=residue",
+    ];
 
     let (first, readings) = kprove_compiled_readings(
         &compiled,
@@ -17036,6 +17090,7 @@ fn kprove_saves_no_proof_resting_on_a_reading_no_registry_choice_admits() {
     assert_eq!(
         readings,
         [
+            "claim-without-path-attribute=claim-all-path",
             "mint-literal-out-of-range=residue",
             "total-attribute-meaning=states-nothing"
         ],
@@ -17183,7 +17238,7 @@ module CEIL
   rule #Ceil(h(X)) => {X ==MInt 256p8 #Equals false} [simplification]
 endmodule
 
-module CEIL-SPEC
+module CEIL-SPEC [all-path]
   imports CEIL
   claim [one]: <k> a(X) => b(h(X)) </k> requires X ==MInt 1p8
   claim [any]: <k> a(X) => b(h(X)) </k>
@@ -17348,7 +17403,7 @@ endmodule
 fn kprove_refutes_a_rule_holding_an_open_literal_by_a_failed_match_first() {
     let source = format!(
         "{OPEN_LITERAL_GUARDS}
-module GUARD-SPEC
+module GUARD-SPEC [all-path]
   imports GUARD
   claim [ctl]: <k> z(1 <Int 2) => done() </k>
   claim [pos]: <k> s(1) => done() </k>

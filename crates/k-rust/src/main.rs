@@ -4508,9 +4508,19 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
             continue;
         }
         let identity = k_rust::backend::proving::ProvenClaim::from_claim(claim);
+        // A claim whose KORE the frontend wrote under readings it lists
+        // (`ReachabilityClaim::frontend_readings`) is what its K text states under them only, so
+        // a proof of the same claim sentence (a claim marked `[all-path]` beside an unmarked
+        // one) proves it under them alone: a strict run, which takes no reading, leaves the claim
+        // to its own proof, which stops at its start; a default run takes them below.
+        let takes_frontend_readings = claim.frontend_readings.is_empty()
+            || matches!(
+                options.reading_mode,
+                k_rust_backend::open_point::ReadingMode::Default
+            );
         let supporting = proven_ids
             .iter()
-            .filter(|(proven, _)| proven.supports(&identity))
+            .filter(|(proven, _)| takes_frontend_readings && proven.supports(&identity))
             .collect::<Vec<_>>();
         if !supporting.is_empty() {
             writeln!(output, "claim {name}: proven (saved)")?;
@@ -4543,6 +4553,17 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
                 k_rust::backend::readings::take(*reading);
             }
             run_readings.extend(saved_readings);
+            // The claim's own frontend readings, which the supporting proof's claim need not
+            // list: the claim is proven under them, as its own proof would record.
+            for reading in &claim.frontend_readings {
+                if k_rust::backend::readings::take(*reading) {
+                    eprintln!(
+                        "warning: the proof of claim {name} took the reading {} of the open parameter {}, its default; under another reading the status may differ (--strict-readings stops at a step depending on {}, taking no reading of it)",
+                        reading.reading, reading.parameter, reading.parameter
+                    );
+                }
+            }
+            run_readings.extend(claim.frontend_readings.iter().copied());
             settlements.push((name.clone(), settlement));
             timings.claims.push(ClaimTiming {
                 label: name,
