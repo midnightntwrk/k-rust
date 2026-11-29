@@ -406,9 +406,10 @@ describe("the matching step's refusals, by signature (site and shape)", () => {
     const leg = (dir: string, build: BuildReply) => {
       const def = defOf(dir);
       const end = Bun.TOML.parse(fs.readFileSync(path.join(native, dir, "end.toml"), "utf8")) as { module: string };
+      const pgm = fs.readFileSync(path.join(native, dir, "start.kore"), "utf8");
       return runLeg({
-        binding, object: binding.parseKoreDefinitionNative(def), module: end.module, pgm: fs.readFileSync(path.join(native, dir, "start.kore"), "utf8"),
-        koreK, backend: new ReplayBackend([{ call: "build", reply: build }]), form: formRewrites(binding, def) as Form,
+        binding, object: binding.parseKoreDefinitionNative(def), module: end.module, pgm,
+        koreK, backend: new ReplayBackend([{ call: "build", reply: build }]), form: formRewrites(binding, def, [pgm]) as Form,
       });
     };
     const c450 = abortOf("c450");
