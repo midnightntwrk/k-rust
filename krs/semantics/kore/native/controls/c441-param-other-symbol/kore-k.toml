@@ -6,11 +6,27 @@
 #   The text: the sort SortS{}, two constants a and b each stated to denote one element and stated to
 #   share none, a rule r = a => b, and a symbol f{A}(A) : A declared with a sort parameter and with no
 #   attribute: it is no injection, since it carries no sortInjection{}(). The start is f{SortS{}}(a).
-#   The end. The text states nothing of f: no one-value sentence of any instance, no equation. Whether
-#   f{SortS{}}(a) has an element, and whether it is the element of a, rests on facts no sentence
-#   writes; kore.k section 16 reads applications with sort parameters only where the symbol is an
-#   injection, so any other such application keeps the construct ticket of the gate's walk
-#   (rhsParamGate). The end is unsupported("KK-WAVE0-S2-PARAM"), the interim answer, not a ruled end.
+#   The symbol. A declaration with sort parameters gives one symbol for each assignment of sorts to
+#   them (kk:t454-sort-parametric-hook-signature reason (1)); f{SortS{}} is the instance at SortS, of
+#   argument and result sort SortS. A symbol sentence puts its symbol in the signature, interpreted by a
+#   relation, and states nothing more: it makes the symbol neither total, functional nor a constructor
+#   (kk:t753-sentence-kinds-definition (1)). The text writes nothing else of f: no one-value sentence of
+#   any instance, no equation, no sentence relating f{SortS{}}(a) to a or b.
+#   The one value. f is declared by a symbol sentence, its result sort is no SortK, and it carries none
+#   of the attributes kk:t400-ctor-functional's reader's test excludes: it meets each condition the test
+#   names ([ruling.kore] (3)), which say nothing of sort parameters. (4) states its sentence at a symbol
+#   c : S1 ... Sn -> S; what that sentence is at an instance of a declaration with sort parameters is not
+#   ruled there. t400 is unsettled, and the registry decides it at its default one-value (parameter
+#   constructor-term-value-count). Where one-value reaches f{SortS{}}, f{SortS{}}(a) is one element.
+#   The step. Then whether f{SortS{}}(a)'s element is a's, so whether r applies at the start, is a fact
+#   no sentence states, of the kind kk:t423-unstated-fact-conditional-end rules: with the start one
+#   element, a and b one element each and apart, its (5) gives the end in the conditioned form, as at
+#   its start b: f{SortS{}}(a) where it is not a's element, and b where it is. Where it does not reach
+#   f, the start's one value is unstated, outside t423's ruling.
+#   The end kore.k gives. kore.k section 16 reads applications with sort parameters only where the
+#   symbol is an injection or a passing instance of KEQUAL.ite, so any other such application keeps the
+#   construct ticket of the gate's walk (rhsParamGate), before any of the above is read. The end is
+#   unsupported("KK-WAVE0-S2-PARAM"), the interim answer, not a ruled end.
 
 [inputs]
 DEF = { "$file" = "c441-param-other-symbol.kore" }
