@@ -37,13 +37,15 @@ incomplete = true
 # baseline_max_work and work_factor are its values). Measured 2026-11-29 (kink, relayed by a8): the
 # 8 legacy cases that ran past the main flow's baseline_max_polls of 1500000 took 1.6M to 6.3M
 # polls each, 132 to 1613 s run solo (c36-cell-key-twice the longest), at a peak RSS of 0.6 to
-# 1.1 GiB, so memory_mb's 2560 still covers them.
+# 1.1 GiB.
+# - memory_mb = 2048: FLOW.toml's, argued in the comment above its [budget] from that same peak
+#   (about 1.4 GiB with a mutant's definition loaded, plus headroom).
 # - baseline_max_polls = 8000000: above the largest of them (6.3M) by about 27%, so each completes,
 #   while a run that hangs inside a step still ends as a cached unknown naming the bound.
 # - time_ms = 3600000: over twice c36's 1613 s solo, a margin for a loaded host, so that the
 #   clock, which is never cached, does not cut a run the poll bound would let finish.
 [budget]
-memory_mb = 2560
+memory_mb = 2048
 time_ms = 3600000
 max_depth = 100000
 baseline_max_work = 1000
