@@ -1,0 +1,60 @@
+# The end the native kore.k must give the control c1120-world-t787-io-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1120-WORLD-T787-IO-REST"
+argument = '''
+Case plan group io-world-rest (n1/CASEPLAN.toml), in part: the ten IO hooks of
+kk:t787-io-world-results whose sorts K's text gives as Int, String, K or KItem (IO.seek, IO.seekEnd,
+IO.putc, IO.write, IO.close, IO.lock, IO.unlock, IO.shutdownWrite, IO.time, IO.system). IO.open,
+IO.tell, IO.getc, IO.accept (of sort IOInt), IO.read (IOString) and IO.mkstemp (IOFile) are left out:
+those sorts carry no sort hook, and how a written text recognises them for kk:t405-hook-attribute
+[ruling.kore] (2)'s test is not ruled yet.
+The text: K and KItem declared by those names; Int and String declared with hook{}("INT.Int") and
+hook{}("STRING.String"); constructors go and c(K, K, K, K, K, K, K, K, Int, KItem), K-shaped (one
+value each, injective, no confusion, no junk); ten symbols declared with the hooks IO.seek,
+IO.seekEnd, IO.putc, IO.write, IO.close, IO.lock, IO.unlock, IO.shutdownWrite, IO.time and IO.system
+at K's signatures (domains.md:2539-2540, 2563-2564, 2572, 2584-2585, 2599, 2608, 2635): sk, se, pc,
+lk and ul at (Int, Int) : K, wr at (Int, String) : K, cl and sw at (Int) : K, tm at () : Int and sy
+at (String) : KItem, each function{}() and no total{}(), no axiom stating a value of any; and the one
+rewrite axiom go => c(sk(3, 0), se(3, 0), pc(3, 97), wr(3, "a"), cl(3), lk(3, 10), ul(3, 10), sw(3),
+tm(), sy("true")), each literal a \dv of Int or String. No name is read but SortK{} and SortKItem{}
+(kk:t453-k-kitem-sort-hooks).
+The signatures. Every sort of each hooked symbol is one at which K's text states its hook: SortK{}
+and SortKItem{} by name, Int and String by their sort hooks (kk:t405-hook-attribute [ruling.kore]
+(2)). K's text states no value of these hooks at any argument, so the symbol convention adds no
+sentence at them. Each literal is one element of its sort (t405 [ruling.kore] (3)).
+The values. Each of the ten is world-dependent: its sentence says what a run does to or reads from
+a file, a socket, the clock or the shell, and names no element of the theory
+(kk:t787-io-world-results (2); kk:t771-io-world-hooks (1), (2)). The .K "on success" of #putc, #write
+and #close is stated of a case the world decides, so no value is stated at the argument
+(kk:t771-io-world-hooks (7); kk:t787-io-world-results (3)). Each is declared a function and not
+total, so each application is one element or nothing, the same at every occurrence in a model
+(kk:t787-io-world-results (1)); no one-value fact is written. Whether each has a value is
+kk:t468-rand-uuid-results's point, which kk:t787-io-world-results (4) takes at these hooks with
+t468's readings (closure-none, any-member, rest); the text does not decide it.
+The strict end. Under closure-none no application has a value and go has no final; under
+any-member and rest the finals hold values no sentence names or none. No one end follows from the
+text: the end is open on kk:t787-io-world-results.
+The end under the registry's decided default rest (parameter random-and-uuid-results,
+kcore/open-points.toml, whose members include t787's sixteen hooks). Each application is its
+interpretation's own value or none; nothing computes it, and it stays a residual of unknown
+definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go (under
+kk:t03-applied-rule-blocks's decided default applied-blocks where its right side has no value).
+Where every application is one element, c of the ten is go's one successor, which no axiom
+rewrites: final (kk:t06-final-configuration). Where one has none, c of it has none
+(kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term of the ten applications
+denotes exactly the finals, its definedness condition absorbed, each residual under an application
+only (../SCHEMA.md 2.3, CONDNF), as at c995. The end is that one final, unconditioned.
+What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
+successor, {}; that is not the residual. A reading that takes .K "on success" for a stated value of
+#putc, #write or #close departs from this end too. c995 holds IO.time alone; this control adds the
+other nine.
+'''
+
+[[end]]
+open = "kk:t787-io-world-results"
+
+[default_end]
+finals = ['''Lblc{}(Lblsk{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("0")), Lblse{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("0")), Lblpc{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("97")), Lblwr{}(\dv{SortInt{}}("3"), \dv{SortString{}}("a")), Lblcl{}(\dv{SortInt{}}("3")), Lbllk{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("10")), Lblul{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("10")), Lblsw{}(\dv{SortInt{}}("3")), Lbltm{}(), Lblsy{}(\dv{SortString{}}("true")))''']
+defaults = { random-and-uuid-results = "rest" }

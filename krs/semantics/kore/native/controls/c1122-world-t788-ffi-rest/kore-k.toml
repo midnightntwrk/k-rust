@@ -1,0 +1,65 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1122-world-t788-ffi-rest.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Case plan group ffi-world-rest (n1/CASEPLAN.toml), in part: the five FFI hooks of
+#   kk:t788-ffi-world-results whose sorts K's text gives as Int, String, Bytes, K or KItem (FFI.address,
+#   FFI.alloc, FFI.bytes_address, FFI.read, FFI.write). FFI.call and FFI.call_variadic are left out: their
+#   return-type argument is of sort FFIType, which carries no sort hook, and how a written text
+#   recognises it for kk:t405-hook-attribute [ruling.kore] (2)'s test is not ruled yet.
+#   The text: K and KItem declared by those names; Int, String and Bytes declared with hook{}("INT.Int"),
+#   hook{}("STRING.String") and hook{}("BYTES.Bytes"); constructors go, c(Int, Bytes, Int, K, K) and a of
+#   KItem, K-shaped (one value each, injective, no confusion, no junk); emp declared with
+#   hook{}("BYTES.empty") at () : Bytes, total, with the functional axiom kompile writes for it; five
+#   symbols declared with the hooks FFI.address, FFI.alloc, FFI.bytes_address, FFI.read and FFI.write at
+#   K's signatures (ffi.md:129, 156, 168, 192, 206): fa at (String) : Int, al at (KItem, Int, Int) :
+#   Bytes, ad at (Bytes) : Int, nr and nw at (Int, Bytes) : K, each function{}() and no total{}(), no
+#   axiom stating a value of any; and the one rewrite axiom go => c(fa("abs"), al(a, 8, 8), ad(emp()),
+#   nr(0, emp()), nw(0, emp())), each literal a \dv of Int or String. No name is read but SortK{} and
+#   SortKItem{} (kk:t453-k-kitem-sort-hooks).
+#   The signatures. Every sort of each hooked symbol is one at which K's text states its hook: SortK{}
+#   and SortKItem{} by name, the others by their sort hooks (kk:t405-hook-attribute [ruling.kore] (2)).
+#   K's text states no value of the five hooks at any argument, so the symbol convention adds no
+#   sentence at them.
+#   The arguments. Each literal is one element of its sort (t405 [ruling.kore] (3)); a is one element,
+#   the key. The Bytes argument is emp(), .Bytes, the sequence of no byte, one element
+#   (kk:t720-bytes-empty-length-concat-reverse; its functional axiom), and not a \dv of Bytes, of which
+#   K's text states no value (t405 [ruling.kore] (3)). The case plan's b"abc" and b"\x00" are replaced by
+#   it: the point below is at every argument (kk:t788-ffi-world-results (4)), so which Bytes is passed
+#   changes nothing.
+#   The values. Each of the five is world-dependent: its sentence says what a run does with native code
+#   or native memory and names no element of the theory (kk:t788-ffi-world-results (2);
+#   kk:t778-ffi-hooks-ffitype (5) to (9)). Each is declared a function and not total, so each
+#   application is one element or nothing, the same at every occurrence in a model
+#   (kk:t788-ffi-world-results (1)); no one-value fact is written, and no sentence states a value at
+#   any argument (t788 (3)). Whether each has a value is kk:t468-rand-uuid-results's point, which
+#   kk:t788-ffi-world-results (4) takes at these hooks with t468's readings (closure-none, any-member,
+#   rest); the text does not decide it. #free, whose .K is stated, is not here (c998).
+#   The strict end. Under closure-none no application has a value and go has no final; under
+#   any-member and rest the finals hold values no sentence names or none. No one end follows from the
+#   text: the end is open on kk:t788-ffi-world-results.
+#   The end under the registry's decided default rest (parameter random-and-uuid-results,
+#   kcore/open-points.toml, whose members include t788's seven hooks). Each application is its
+#   interpretation's own value or none; nothing computes it, and it stays a residual of unknown
+#   definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go (under
+#   kk:t03-applied-rule-blocks's decided default applied-blocks where its right side has no value).
+#   Where every application is one element, c of the five is go's one successor, which no axiom
+#   rewrites: final (kk:t06-final-configuration). Where one has none, c of it has none
+#   (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term of the five
+#   applications denotes exactly the finals, its definedness condition absorbed, each residual under an
+#   application only (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned; emp() stands
+#   in it as written, no written form of a Bytes value being given.
+#   What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
+#   successor, {}; that is not the residual. A reading that gives #nativeWrite #free's .K departs from
+#   this end too (t778 (9)).
+
+[inputs]
+DEF = { "$file" = "c1122-world-t788-ffi-rest.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1122-WORLD-T788-FFI-REST"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblfa\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"abs\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblal\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`kore'Patterns`(`kore'App`(#token(\"Lblad\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblemp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblnr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblemp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblnw\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblemp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))))))" } }]

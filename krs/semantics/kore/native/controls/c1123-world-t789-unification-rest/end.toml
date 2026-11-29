@@ -1,0 +1,62 @@
+# The end the native kore.k must give the control c1123-world-t789-unification-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1123-WORLD-T789-UNIFICATION-REST"
+argument = '''
+Case plan group unification-world-rest (n1/CASEPLAN.toml): the seven UNIFICATION hooks of
+kk:t789-unification-world-results.
+The text: K and KItem declared by those names; Int and Bool declared with hook{}("INT.Int") and
+hook{}("BOOL.Bool"); Set declared with hook{}("SET.Set") and the attributes concat{}, element{} and
+unit{} naming symbols hooked SET.concat, SET.element at (KItem) and SET.unit, as at c111;
+constructors go, c(K, Set, Set, KItem, Int, Int, Bool), dotk of K, the empty sequence as every text
+declares it (kk:t104-kseq-attributes), and k5 of K, a K standing for 5 at K, all K-shaped (one value
+each, injective, no confusion, no junk); seven symbols declared with the hooks
+UNIFICATION.renameVariables, .variables, .metaVariables, .variablesMap, .rename, .freezeVariables and
+.unifiable: rv at (K) : K, vs and mv at (K) : Set, vm at (K) : KItem, un at (K, K) : Bool
+(unification.k:6-12, 18), and rn at (Int, Set) : Int and fz at (Int, K) : Int, the instance
+Sort = Int of K's sort-parametric declarations (unification.k:14, 16); each function{}() and no
+total{}(), no axiom stating a value of any; and the one rewrite axiom go => c(rv(k5), vs(dotk()),
+mv(dotk()), vm(k5), rn(5, sunit()), fz(5, dotk()), un(k5, k5)), each 5 a \dv of Int. No name is read
+but SortK{} and SortKItem{} (kk:t453-k-kitem-sort-hooks).
+The signatures. Every sort of rv, vs, mv, vm and un is one at which K's text states its hook: SortK{}
+and SortKItem{} by name, Set and Bool by their sort hooks, Set's element at SortKItem{}
+(kk:t405-hook-attribute [ruling.kore] (2)). rn and fz have no sort parameter and are one instance of
+the library's {Sort} declarations, Sort given Int at both positions, Set and K at the others: they
+pass the test per instance (kk:t454-sort-parametric-hook-signature [ruling.kore] (2), "a declaration
+with no sort parameter at one instance"). K's text states no value of the seven hooks at any
+argument, so the symbol convention adds no sentence at them.
+The arguments. 5 is one element of Int (t405 [ruling.kore] (3)); dotk and k5 are one element each,
+and apart; sunit is the empty set, one element (kk:t34-collection-values). The no-junk axiom of K
+bounds K's elements in this text to dotk and k5; it states nothing of the hooks' values.
+The values. No sentence of K's text says what a variable of a K is, which are meta, what renaming or
+freezing gives, or when two K are unifiable (kk:t789-unification-world-results (1), (3)). Each of the
+seven is declared a function and not total, so each application is one element or nothing, the same
+at every occurrence in a model (t789 (2)); no one-value fact is written. Whether each has a value is
+kk:t468-rand-uuid-results's point, which kk:t789-unification-world-results (5) takes at these hooks
+with t468's readings (closure-none, any-member, rest), and which kk:t782-unification-world (3)
+leaves to it; the text does not decide it.
+The strict end. Under closure-none no application has a value and go has no final; under
+any-member and rest the finals hold values no sentence names or none. No one end follows from the
+text: the end is open on kk:t789-unification-world-results.
+The end under the registry's decided default rest (parameter random-and-uuid-results,
+kcore/open-points.toml, whose members include t789's seven hooks). Each application is its
+interpretation's own value or none; nothing computes it, and it stays a residual of unknown
+definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go (under
+kk:t03-applied-rule-blocks's decided default applied-blocks where its right side has no value).
+Where every application is one element, c of the seven is go's one successor, which no axiom
+rewrites: final (kk:t06-final-configuration). Where one has none, c of it has none
+(kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term of the seven
+applications denotes exactly the finals, its definedness condition absorbed, each residual under an
+application only (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned.
+What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
+successor, {}; that is not the residual. So does a reading that names #variables(.K) the empty set
+or #unifiable(5, 5) true, which no sentence states.
+'''
+
+[[end]]
+open = "kk:t789-unification-world-results"
+
+[default_end]
+finals = ['''Lblc{}(Lblrv{}(Lblk5{}()), Lblvs{}(dotk{}()), Lblmv{}(dotk{}()), Lblvm{}(Lblk5{}()), Lblrn{}(\dv{SortInt{}}("5"), Lblsunit{}()), Lblfz{}(\dv{SortInt{}}("5"), dotk{}()), Lblun{}(Lblk5{}(), Lblk5{}()))''']
+defaults = { random-and-uuid-results = "rest" }
