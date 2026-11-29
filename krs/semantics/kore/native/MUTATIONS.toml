@@ -2235,19 +2235,19 @@ misunderstanding = "kk:t440-hookless-token-dv's reading every-string-one-element
 
 [[mutation]]
 id = "t206-rest-taken"
-misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceOf's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
+misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (4): K's text states neither a value of choice at an empty Set or Map nor that it has none, each interpretation giving its own KItem or none, so the point's readings cannot all be run to an end and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceIn's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, unsupported(KK-WAVE0-S2-HOOK)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)'''
-  replace = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => evStop(unsupported(ticketHook()))'''
+  find = '''rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)'''
+  replace = '''rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => evStop(unsupported(ticketHook()))'''
 
 [[mutation]]
 id = "t206-empty-some-value-taken"
-misunderstanding = "kk:t206-collection-order-choice's reading empty-some-value is taken at (4): choice of an empty Set or Map has a value, an element of KItem the text does not name, so the application is its own value, the unnamed value (kk:t14-total-no-equation's shape, as unnamedValue writes it) (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceOf's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b), whose first argument is the application F(C) choiceAt builds, C the collection's argument as written (not its value: at an argument that is no unit term the value written is that application as written). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, {r(ch(nil))}"
+misunderstanding = "kk:t206-collection-order-choice's reading empty-some-value is taken at (4): choice of an empty Set or Map has a value, an element of KItem the text does not name, so the application is its own value, the unnamed value (kk:t14-total-no-equation's shape, as unnamedValue writes it) (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceIn's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b), whose second argument is the application F(C) choiceAt builds, C the collection's argument as written (not its value: at an argument that is no unit term the value written is that application as written). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, {r(ch(nil))}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)'''
-  replace = '''rule [t206-choice-empty-no-value]: choiceOf(A, .List) => vals(ListItem(A))'''
+  find = '''rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)'''
+  replace = '''rule [t206-choice-empty-no-value]: choiceIn(_, A, .List) => vals(ListItem(A))'''
 
 [[mutation]]
 id = "t451-rest-taken"

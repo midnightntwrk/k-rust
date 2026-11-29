@@ -8666,28 +8666,31 @@ module KORE-NATIVE
   syntax CollSort ::= choiceKind(String) [function, total, symbol(choiceKind)]
   rule choiceKind("MAP.choice") => collMap
   rule choiceKind(H) => collSet requires H =/=String "MAP.choice"
-  // choiceAt carries the symbol F, and choiceDec, choiceBy and choiceOf the application F(C) as written
-  // (C the collection's argument pattern, not its value), so that an answer at the collection can be
-  // the application itself (unnamedValue's shape): kore.k's own answers do not read it; the mutant
-  // t206-empty-some-value-taken does (MUTATIONS.toml).
+  // choiceAt carries the symbol F, and choiceDec, choiceBy and choiceIn the application F(C) as written
+  // (C the collection's argument pattern, not its value), so that the answer at no member can be the
+  // application itself (unnamedValue's shape): kore.k's own answers do not read it; the mutant
+  // t206-empty-some-value-taken does (MUTATIONS.toml). choiceIn answers at no member and passes one
+  // member or more to choiceOf.
   syntax EvRes ::= choiceAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(choiceAt)]
-                 | choiceBy(KorePattern, CollSort, Dec)                                    [function, total, symbol(choiceBy)]
-                 | choiceOf(KorePattern, List)                                             [function, total, symbol(choiceOf)]
+                 | choiceBy(Ctx, KorePattern, CollSort, Dec)                               [function, total, symbol(choiceBy)]
+                 | choiceIn(Ctx, KorePattern, List)                                        [function, total, symbol(choiceIn)]
+                 | choiceOf(Ctx, List)                                                     [function, total, symbol(choiceOf)]
   rule choiceAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
   rule choiceAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(C:KorePattern, .KorePatterns))
-    => choiceDec(Sg, `kore'App`(F, .KoreSorts, `kore'Patterns`(C, .KorePatterns)), choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
+    => choiceDec(Sg, Cx, `kore'App`(F, .KoreSorts, `kore'Patterns`(C, .KorePatterns)), choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
   rule choiceAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
   // The chosen member, where it holds each residual of unknown definedness the collection holds
   // (keptOf, section 12): a key the choice drops carries the collection's definedness with it.
-  syntax EvRes ::= choiceDec(Map, KorePattern, CollSort, Dec) [function, total, symbol(choiceDec)]
-  rule choiceDec(Sg, A, K, D) => keptOf(decResids(Sg, D), choiceBy(A, K, D))
-  rule choiceBy(_, _, decNone) => vals(.List)
-  rule choiceBy(_, _, decStop(E)) => E
-  rule choiceBy(A, K, decItems(L)) => choiceOf(A, keysOf(K, L))
-  rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)
+  syntax EvRes ::= choiceDec(Map, Ctx, KorePattern, CollSort, Dec) [function, total, symbol(choiceDec)]
+  rule choiceDec(Sg, Cx, A, K, D) => keptOf(decResids(Sg, D), choiceBy(Cx, A, K, D))
+  rule choiceBy(_, _, _, decNone) => vals(.List)
+  rule choiceBy(_, _, _, decStop(E)) => E
+  rule choiceBy(Cx, A, K, decItems(L)) => choiceIn(Cx, A, keysOf(K, L))
+  rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)
+  rule choiceIn(Cx, _, ListItem(M) Ms) => choiceOf(Cx, ListItem(M) Ms)
   rule choiceOf(_, ListItem(M:KorePattern)) => vals(ListItem(M))
   rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))
-  rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns: none reaches it
+  rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns, and choiceIn passes one or more: none reaches it
 
   // Lane KDCOLLQ2: SET.set2list, MAP.keys_list and MAP.values, by their own hook attribute (hookOf) at
   // t405 [ruling.kore] (2)'s signature, (Set) : List and (Map) : List (cSigOf, section 12; domains.md:
