@@ -1644,10 +1644,11 @@ fn select_single_step(
     else {
         return Ok(None);
     };
-    // A function with an equation marked owise beside another number: which of its equations
-    // states the value may rest on equation-owise-beside-priority (`rule_order`), which this
-    // selection, taking no reading, does not answer, so it decides nothing.
-    if !symbol.attributes.is_computed() || definition.has_owise_beside_equation(&symbol.name) {
+    // A function with an equation marked owise beside another number, or with one whose number
+    // priority-not-a-numeral's as-integer read: which of its equations states the value may rest
+    // on that parameter (`rule_order`), which this selection, taking no reading, does not answer,
+    // so it decides nothing.
+    if !symbol.attributes.is_computed() || definition.has_equation_order_point(&symbol.name) {
         return Ok(None);
     }
     let groups = applicable_groups(definition.function_theory(), &term_index(term));
@@ -2199,10 +2200,12 @@ mod tests {
         let owise = RuleNumbers {
             stated: BTreeSet::new(),
             owise: true,
+            as_integer: false,
         };
         let stated = RuleNumbers {
             stated: BTreeSet::from([200]),
             owise: false,
+            as_integer: false,
         };
         assert_eq!(folded(owise), Some(false));
         assert_eq!(folded(stated), Some(false));

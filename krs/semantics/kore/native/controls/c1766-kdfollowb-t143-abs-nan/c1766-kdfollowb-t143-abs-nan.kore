@@ -1,0 +1,22 @@
+[]
+module C1766-KDFOLLOWB-T143-ABS-NAN
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // absFloat, by its hook attribute, a function and total, as K's text declares it (domains.md:1608)
+  hooked-symbol Lblabs{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.abs"), functional{}()]
+  // the functional axiom kompile writes for a symbol declared total: every abs-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblabs{}(K0:SortF{}))) [functional{}()]
+  // ==Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1645)
+  hooked-symbol Lbleq{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.eq")]
+  // go steps to c of absFloat(NaN) compared with itself
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbleq{}(Lblabs{}(\dv{SortF{}}("NaN")), Lblabs{}(\dv{SortF{}}("NaN"))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}), Lblc{}(Y0:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortB{}, Lblc{}(X0:SortB{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

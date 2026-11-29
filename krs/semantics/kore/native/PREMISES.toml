@@ -38,6 +38,8 @@ owise-200-not-a-candidate-beside-two = ["t424"]
 opens-wherever-the-form-stands = ["t409"]
 t409-unread-is-50-taken = ["defaults"]
 t409-as-integer-taken = ["defaults"]
+t409-nonnegative-numeral-unread-taken = ["defaults"]
+t409-minus-zero-unstated-taken = ["defaults"]
 t409-rule-unread-is-50-taken = ["defaults"]
 t409-rule-refuses-when-agree = ["ends"]
 t411-outside-step-taken = ["defaults"]
@@ -176,7 +178,7 @@ t176-rest-taken = ["defaults"]
 t176-below-length-taken = ["defaults"]
 t176-1898-holds-taken = ["defaults"]
 t733-every-index-taken = ["defaults"]
-t733-left-to-right-taken = ["defaults"]
+t733-rest-taken = ["defaults"]
 # Evidence mutants at settled STRING points (KDVALUE2D): each breaks the hooks premise, a STRING hook
 # being its operation inside its described domain (kk:t785, kk:t534, kk:t713 settle the values).
 t785-size-from-overlapping-matches-evidence = ["hooks"]
@@ -292,6 +294,12 @@ t145-no-value-taken = ["defaults"]
 t145-rest-taken = ["defaults"]
 t143-zero-divisor-signed-limits-taken = ["defaults"]
 t143-zero-divisor-nan-and-negative-zero-taken = ["defaults"]
+# KDFOLLOWB: t143's point zero-divisor, decided per case (each pick taken at the other's case above);
+# its reading rest, the residual FLOAT5 took. t143's point abs-nan, decided abs-nan; its reading rest.
+t143-zero-divisor-rest-taken = ["defaults"]
+t143-abs-nan-rest-taken = ["defaults"]
+# KDFOLLOWD: t143's point neg-nan, decided neg-nan; its reading rest.
+t143-neg-nan-rest-taken = ["defaults"]
 t143-zero-result-sign-signed-limits-taken = ["defaults"]
 t143-zero-result-sign-nan-and-negative-zero-taken = ["defaults"]
 t143-zero-result-sign-rest-taken = ["defaults"]
@@ -390,12 +398,16 @@ t542-rest-taken = ["defaults"]
 t539-utf8-non-shortest-taken = ["hooks"]
 t539-utf8-surrogates-taken = ["hooks"]
 t539-utf16-adjacent-surrogates-taken = ["hooks"]
-# KDNANK: t90's point nan-literal-identity, decided one-positive-nan (registry parameter
-# float-nan-literal-identity). The three are probes, no reading claimed (t90's kore.k note):
-# occurrence-distinct, spelling-distinct and negative-nan, each against the decided default.
+# KDNANK: t90's NaN literal. The three are probes, no reading claimed (t90's kore.k note):
+# occurrence-distinct and spelling-distinct against the identity t90 (3) states since KCore's rel65
+# (their ids keep the point's former name, nan-literal-identity; their rules were labelled under the
+# default before rel65), and negative-nan against the decided one-positive-nan at the point
+# nan-literal-sign (registry parameter float-nan-literal-identity). t90-nan-literal-sign-rest-taken
+# takes t90's reading rest at nan-literal-sign (rel65), against the same default.
 t90-nan-literal-identity-occurrence-distinct-taken = ["defaults"]
 t90-nan-literal-identity-spelling-distinct-taken = ["defaults"]
 t90-nan-literal-identity-negative-nan-taken = ["defaults"]
+t90-nan-literal-sign-rest-taken = ["defaults"]
 # KDNANK: t143's point nan-sign-after-negation, decided rest (a departure); sign-kept a probe, no
 # reading claimed (t143's kore.k note); sign-flips likewise, built at signFloat over the unnamed NaN
 # (KDUNNAMED, an edit of t296-hook-arg-unnamed: kore.k holds no negative NaN to write).

@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c1786-kdfollowd-t143-neg-nan-compare (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1786-KDFOLLOWD-T143-NEG-NAN-COMPARE"
+argument = '''
+The text: c1766-kdfollowb-t143-abs-nan's, with neg at (F) : F declared with hook{}("FLOAT.neg"),
+function and total, as K's text declares --Float (domains.md:1562), in place of abs, and its functional
+axiom; eq at (F, F) : B declared with hook{}("FLOAT.eq"), function and not total (1645); constructors
+go and c of one argument, K-shaped; and the one rewrite axiom go => c(eq(neg(NaN), neg(NaN))), NaN a
+\dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literal. NaN names a NaN of binary64 (kk:t90-float-literal-forms (3); its point
+nan-literal-identity, decided one-positive-nan, one element).
+The value of neg(NaN). This is kk:t143-float-special-operands's point neg-nan: no sentence states
+--Float's value at a NaN, which is no number (t143's (c)). --Float is declared total and the functional
+axiom states that neg(NaN) denotes exactly one element. The registry decides the point neg-nan
+(parameter float-neg-nan, measured): --Float NaN is a NaN of the operand's format, binary64, which NaN
+datum not said (rule t143-neg-nan-of-format); which one, its sign and whether it is the literal's
+element, is the refinement nan-sign-after-negation, decided rest (rule
+t143-nan-sign-after-negation-rest), and does not bear here.
+The value of eq. ==Float is false wherever an operand is a NaN, whichever NaN datum it is: a NaN
+compares unequal to all values, itself included (domains.md:1636-1638; kk:t144-float-comparisons (2)).
+So eq(neg(NaN), neg(NaN)) is false under every choice nan-sign-after-negation's rest leaves. c is a
+constructor, go's rule has no requires and c-terms are no left side, so the end is {c(false)}
+(kk:t06-final-configuration).
+The strict end. The end rests on neg-nan's decided reading: under that point's rest, --Float NaN is
+one Float no sentence names and none states to be a NaN, which may be a number in an interpretation,
+where eq of it with itself is true. So the strict end is open on kk:t143-float-special-operands, and
+the default end {c(false)} follows from the registry's decided reading (row float-neg-nan, neg-nan,
+kcore/open-points.toml).
+What this control tells. Under the reading rest (mutation t143-neg-nan-rest-taken) kore.k holds
+neg(NaN) as one Float of which nothing is read back (hUnnamed), and eq at the unnamed argument keeps
+the ticket of a hook at an unnamed argument (KK-WAVE0-S2-HOOK-ARG). A host --Float would give a datum
+of its own choosing. c980-kdweaker-keq-neg-nan-number rests on the same decided reading but cannot
+tell the two apart while its expectation is waived (KK-UNNAMED-DATA): ==K over the unnamed NaN is the
+unnamed application under both.
+'''
+
+[[end]]
+open = "kk:t143-float-special-operands"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortB{}}("false"))']
+defaults = { float-neg-nan = "neg-nan" }

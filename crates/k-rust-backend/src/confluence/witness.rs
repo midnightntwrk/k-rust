@@ -360,6 +360,7 @@ fn witness_rule(lhs: &Term, rhs: &Term, origins: Vec<RuleOrigin>) -> Arc<Rewrite
         numbers: crate::rule::RuleNumbers {
             stated: std::collections::BTreeSet::from([WITNESS_PRIORITY]),
             owise: false,
+            as_integer: false,
         },
     };
     Arc::new(make_rule(

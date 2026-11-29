@@ -1,0 +1,20 @@
+[]
+module C1767-KDFOLLOWB-T143-ZERO-DIVISOR-PICKS
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // /Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1566)
+  hooked-symbol Lbldiv{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.div")]
+  // ==Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1645)
+  hooked-symbol Lbleq{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.eq")]
+  // go steps to c of -1.0 /Float 0.0, of 0.0 /Float -0.0 compared with itself, and of NaN /Float 0.0 compared with itself
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbldiv{}(\dv{SortF{}}("-1.0"), \dv{SortF{}}("0.0")), Lbleq{}(Lbldiv{}(\dv{SortF{}}("0.0"), \dv{SortF{}}("-0.0")), Lbldiv{}(\dv{SortF{}}("0.0"), \dv{SortF{}}("-0.0"))), Lbleq{}(Lbldiv{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("0.0")), Lbldiv{}(\dv{SortF{}}("NaN"), \dv{SortF{}}("0.0"))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortB{}, Y2:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortB{}, K2:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortB{}, X2:SortB{}), Lblc{}(Y0:SortF{}, Y1:SortB{}, Y2:SortB{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortB{}}(X1:SortB{}, Y1:SortB{}), \and{SortB{}}(X2:SortB{}, Y2:SortB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortB{}, \exists{SortS{}}(X2:SortB{}, Lblc{}(X0:SortF{}, X1:SortB{}, X2:SortB{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

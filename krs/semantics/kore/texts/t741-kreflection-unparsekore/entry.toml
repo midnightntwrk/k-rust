@@ -79,13 +79,13 @@ value = "some-or-none"
 
 [[note]]
 implementation = "kcore"
-text = "This entry's point is kk:t468-rand-uuid-results's at a further hook, and it is decided by this entry's own registry row, unparsekore-results, with the outcome random-and-uuid-results gives t468's point. printKORE is not impure and depends on no world: its value depends on its argument alone, which K's text names none of."
+text = "This entry's point is decided by its own registry row, unparsekore-results, default any-member, because the section's sentence says #unparseKORE converts a K term to a string (domains.md:2373), at every term. kk:t468-rand-uuid-results's point at randInt, srandInt and newUUID and kk:t792-kreflection-sort-getsymbol's at #sort and getsymbol stay rest. printKORE is not impure and depends on no world: its value depends on its argument alone, which K's text names none of."
 
 [default]
 parameter = "unparsekore-results"
-reading = "rest"
+reading = "any-member"
 decided_by = "KCore"
-reason = '''#unparseKORE (KREFLECTION.printKORE), declared function and not total: no sentence of K's text describes it, and its hook states nothing (kk:t405-hook-attribute A and B), so K's text states of each application only that it has at most one value (kk:t741-kreflection-unparsekore (4)). Unlike the world hooks its value depends on its argument alone, but K's text names none. The default should state exactly what the text states and no more: closure-none adds that there is no value at any argument, and any-member that there is one unnamed value at each, sentences K's text does not write. rest adds nothing: in each interpretation each application has its own value or none, and an implementation picks one and records its pick. closure-none and any-member stay readings and mutants. This is kk:t468-rand-uuid-results's point at further hooks. A default names a hypothesis; it discharges nothing.'''
+reason = '''#unparseKORE is one of the few functions of the Meta operations section that the text recommends, and its sentence says what it is for: it "Takes a K term and converts it to a string" (domains.md:2366-2373), at every term and naming no string (kk:t741-kreflection-unparsekore (2), (3)). A K user calling it relies on that conversion, a string at each term, the same at every occurrence of the term since the declaration is a function (2393; user_manual.md:540-544), and any-member is that one unnamed String per argument. rest would let an interpretation give no value at a term the sentence says is converted, and closure-none would give none at any; the missing total states nothing either way (user_manual.md:546-548). Unlike the world hooks its value depends on its argument alone, and kreflection-sort-getsymbol-results stays rest because the same paragraph leaves #sort and getsymbol out of its exceptions.'''
 
 [rules]
 hook = ["KREFLECTION.printKORE"]

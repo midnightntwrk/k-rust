@@ -13,14 +13,16 @@
 #   1.0 is binary64's 1 and 0.0 its positive zero (kk:t290-float-literal-neg-zero, decided
 #   written-sign). A zero divisor is kk:t143-float-special-operands's point zero-divisor: the quotient
 #   sentence supplies no quotient there (1556-1558), FLOAT writes no #False, and /Float is not total.
-#   The registry decides it rest (parameter float-zero-divisor), whose value is some or none per
-#   interpretation: the application stays a residual of unknown definedness (rule
-#   t143-zero-divisor-rest). Nothing applies to c-terms, so the end is the c-term holding it,
-#   {c(div(1.0p53x11, 0.0p53x11))}, each operand in its one spelling.
-#   What this control tells. Under signed-limits (mutation t143-zero-divisor-signed-limits-taken) the
-#   quotient is Infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY); under
-#   nan-and-negative-zero (mutation t143-zero-divisor-nan-and-negative-zero-taken) a NaN
-#   (KK-WAVE0-S2-FLOAT-NAN).
+#   The registry decides it per case (parameter float-zero-divisor, measured; policy per-case), and
+#   at the nonzero dividend 1.0 its pick is signed-limits: the infinity of the quotient's sign, here
+#   positive (neither operand is negative), the datum the token Infinity of binary64 writes (1496), one
+#   element as a token is (rule t143-zero-divisor-signed-limits). Nothing applies to c-terms, so the end
+#   is {c(Infinityp53x11)}.
+#   What this control tells. Under nan-and-negative-zero taken at a nonzero dividend (mutation
+#   t143-zero-divisor-nan-and-negative-zero-taken) the quotient is a NaN no sentence names, and the
+#   unnamed application c(div(1.0p53x11, 0.0p53x11)) stands; under the reading rest (mutation
+#   t143-zero-divisor-rest-taken) the quotient is a residual of unknown definedness, which stands in the
+#   c-term too. The zero and NaN dividends are c1767-kdfollowb-t143-zero-divisor-picks's.
 
 [inputs]
 DEF = { "$file" = "c507-floatslice-t143-zero-divisor.kore" }
@@ -29,4 +31,4 @@ MODULE = "C507-FLOATSLICE-T143-ZERO-DIVISOR"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbldiv\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0.0p53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -5,30 +5,33 @@
 # block beside it from this file (kore-k.toml for the strict block).
 module = "C741-RESID-DROPPED-BY-STEP"
 argument = '''
-The text: a sort F declared with hook{}("FLOAT.Float"); div declared with hook{}("FLOAT.div"), a
-function and not total, at the sorts K's text declares /Float (domains.md:1566); constants go and d,
-and c of one argument; the one-value axioms of go, of every c-term and of d; the three apart axioms;
-and the two rewrite axioms go => c(div(1.0, 0.0)) and c(X) => d, each literal a \dv of F. No name is
-read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
-The value of div(1.0, 0.0). A zero divisor is kk:t143-float-special-operands's point zero-divisor,
-decided rest (parameter float-zero-divisor): some or none per interpretation, the application a
-residual of unknown definedness (rule t143-zero-divisor-rest), as in
-native/controls/c507-floatslice-t143-zero-divisor.
-The end, per interpretation. Where the quotient has a value, go steps to the c-term holding it, the
+The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); root declared
+with hook{}("FLOAT.root"), a function and not total, at the sorts K's text declares rootFloat
+(domains.md:1607); constants go and d, and c of one argument; the one-value axioms of go, of every
+c-term and of d; the three apart axioms; and the two rewrite axioms go => c(root(2.0, 2)) and
+c(X) => d, 2.0 a \dv of F and 2 one of N. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+to (3)).
+The value of root(2.0, 2). The square root of 2 is irrational, the value of no datum of binary64,
+and no rounding is stated: kk:t522-float-root (settled) gives rootFloat there the reading's
+some-or-none, rootFloat not being total, so the application is a residual of unknown definedness
+(rule t522-root-inexact-rest), as in native/controls/c1564-float-root-exact-inexact. (Until
+KDFOLLOWB the residual was div(1.0, 0.0), t143's zero divisor under its reading rest; the registry's
+per-case decision gives that quotient a value, Infinity.)
+The end, per interpretation. Where the root has a value, go steps to the c-term holding it, the
 c-term to d (c(X) holds it at X that value), and d is final, apart from go and every c-term: {d}.
 Where it has none, go's right side denotes nothing and the readings of kk:t03-applied-rule-blocks
 part. Under its decided default applied-blocks (the strict run) go's rule applies and gives no
 successor, and go is no final configuration (kk:t06-final-configuration: a rule applies to it), so
 no state is final: {}. Under undefined-rhs-does-not-block go's rule has failed, no rule of a larger
 number applies, and go is final: {go}.
-So the end is conditioned on the quotient's definedness under each block: {d} where defined, and {}
+So the end is conditioned on the root's definedness under each block: {d} where defined, and {}
 strict or {go} under undefined-rhs-does-not-block where not. kore.k writes no conditioned end, so
 the answer is KK-EQ-SILENT under each (../SCHEMA.md 2.3, "A value the text names none of"). Strict,
 kore.k answers so at the step from the c-term, whose successor d does not hold the residual the
 match bound to X (residsKeptWhy, stepped); under undefined-rhs-does-not-block, at go's step, whose
 successor holds a residual whether go is final turns on (residStepBy).
 What this control tells. Read the c-term's successor d as d in every model (mutation
-step-dropped-residual-unchecked), the strict end is {d}, as if the quotient had a value.
+step-dropped-residual-unchecked), the strict end is {d}, as if the root had a value.
 '''
 
 [[end]]
