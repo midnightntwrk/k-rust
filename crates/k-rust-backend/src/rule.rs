@@ -4587,18 +4587,25 @@ impl RequiresReads {
         .collect()
     }
 
+    /// Whether a decision that such a `requires` holds (`holds`) or is refuted rests on these
+    /// rows. A decision that it holds rests on every row it reads: the slot's reading holds
+    /// wherever `true` is among `P`'s values, the written equality only where `P` denotes `true`
+    /// alone. A refutation rests on them only for an encoding in a position that is not positive
+    /// ([`Self::negative`]): of a positive one it refutes the written equality too, which holds
+    /// only where the slot's reading does.
+    #[must_use]
+    pub fn decision_rests_on_rows(self, holds: bool) -> bool {
+        if holds { self.any() } else { self.negative }
+    }
+
     /// How work answers these rows where it has decided such a `requires` to hold (`holds`) or
     /// to be refuted, with the point of the first row it reads; `None` where the decision rests
-    /// on none. A decision that the `requires` holds rests on every row it reads: the slot's
-    /// reading holds wherever `true` is among `P`'s values, the written equality only where `P`
-    /// denotes `true` alone. A refutation rests on them only for an encoding in a position that
-    /// is not positive ([`Self::negative`]): of a positive one it refutes the written equality
-    /// too, which holds only where the slot's reading does.
+    /// on none ([`Self::decision_rests_on_rows`]).
     pub(crate) fn answer(
         self,
         holds: bool,
     ) -> Option<(crate::open_point::OpenPoint, crate::open_point::Answer)> {
-        if !(if holds { self.any() } else { self.negative }) {
+        if !self.decision_rests_on_rows(holds) {
             return None;
         }
         let readings = self.readings();
