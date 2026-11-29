@@ -60,7 +60,6 @@ pub enum Error {
     },
     UnsupportedFormat(String),
     UnsupportedVersion(u32),
-    EmptyAssociativeApplication,
     EmptyMultiOr,
 }
 
@@ -97,9 +96,6 @@ impl std::fmt::Display for Error {
             }
             Self::UnsupportedVersion(version) => {
                 write!(formatter, "unsupported KORE JSON version {version}")
-            }
-            Self::EmptyAssociativeApplication => {
-                formatter.write_str("associative application requires at least one argument")
             }
             Self::EmptyMultiOr => formatter.write_str("MultiOr requires at least one argument"),
         }
@@ -1222,15 +1218,17 @@ pub(super) fn build_pattern(root: Node) -> Result<Pattern, Error> {
                         }
                     }
                 }
+                // No operand reads, as it parses from KORE text: such a form is no valid pattern
+                // (kk:t691-assoc-chain (1)(f)), which validity decides, and the JSON a text with
+                // one is written to reads back. The reference KORE JSON schema types `argss` as
+                // non-empty; krust accepts an empty one so that the JSON route reaches validity
+                // and gives the text route's verdict (invalid, kk:t691-assoc-chain (1)(f)),
+                // rather than a reader error the text route never gives.
                 PatternHead::Associative(associativity, symbol) => {
-                    let arguments: Vec<_> = children.collect();
-                    if arguments.is_empty() {
-                        return Err(Error::EmptyAssociativeApplication);
-                    }
                     Pattern::AssociativeApplication {
                         associativity,
                         symbol,
-                        arguments,
+                        arguments: children.collect(),
                     }
                 }
             })
@@ -1588,15 +1586,21 @@ mod tests {
                 })),
                 "unknown field `second`",
             ),
-            (
-                kore(json!({ "tag": "LeftAssoc", "symbol": "f", "sorts": [], "argss": [] })),
-                "associative application requires at least one argument",
-            ),
         ];
         for (document, expected) in cases {
             let error = from_str(&document).expect_err(&document);
             assert_eq!(error.to_string(), expected, "{document}");
         }
+
+        // An associative application with no operand reads, as it parses from KORE text, and
+        // round-trips; validity refuses it (kk:t691-assoc-chain (1)(f)), not the reader.
+        let empty = kore(json!({ "tag": "LeftAssoc", "symbol": "f", "sorts": [], "argss": [] }));
+        let read = from_str(&empty).expect("no operand reads");
+        assert_eq!(
+            read,
+            crate::kore::parser::parse_pattern(r"\left-assoc{}(f{}())").unwrap()
+        );
+        assert_eq!(from_str(&to_string(&read).unwrap()).unwrap(), read);
 
         let quantifier = kore(json!({
             "tag": "Exists",

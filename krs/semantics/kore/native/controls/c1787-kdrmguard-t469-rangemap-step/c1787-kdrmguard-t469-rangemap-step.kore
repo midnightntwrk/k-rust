@@ -1,0 +1,28 @@
+[]
+module C1787-KDRMGUARD-T469-RANGEMAP-STEP
+  sort SortS{} []
+  sort SortKItem{} []
+  // Range by its KORE name (kk:t798); its constructor carries both marks of K's RangeMap:Range
+  sort SortRange{} []
+  // N is Int's domain by its sort hook; R is RangeMap's by its sort hook, its element elem at (Range, KItem)
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortR{} [concat{}(Lblrcat{}()), element{}(Lblelem{}()), hook{}("RANGEMAP.RangeMap"), unit{}(Lblrunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{} [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+  // go and r are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortR{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rcat, elem and runit are RANGEMAP.concat, RANGEMAP.elementRng and RANGEMAP.unit by their hooks;
+  // their names say nothing
+  hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
+  hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
+  hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
+  // the one subsort pair N < KItem; no sort is below N
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+  // go and every r-term denote exactly one element, and no element is both go and an r-term
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortR{}))) [functional{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblr{}(X0:SortR{}))) [constructor{}()]
+  // go steps to r of the concatenation of [5, 7) r|-> 2 and [0, 2) r|-> 1
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblr{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("7"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")))))) []
+endmodule []

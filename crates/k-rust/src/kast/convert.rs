@@ -186,7 +186,13 @@ impl<'a> Converter<'a> {
             )),
             Pattern::Mu { .. } => Err(ConversionError("Mu patterns currently unsupported".into())),
             Pattern::Nu { .. } => Err(ConversionError("Nu patterns currently unsupported".into())),
-            Pattern::AssociativeApplication { .. } => unreachable!("normalization expands these"),
+            // Normalization expands every one with an operand and leaves one with none, which
+            // stands for no pattern.
+            Pattern::AssociativeApplication { symbol, .. } => Err(ConversionError(format!(
+                "an associative application of {} with no operands is no pattern \
+                 (kk:t691-assoc-chain (1)(f))",
+                symbol.name
+            ))),
         }
     }
 
