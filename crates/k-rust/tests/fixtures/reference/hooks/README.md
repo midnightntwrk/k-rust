@@ -1524,6 +1524,19 @@ In 01–04 LLVM threw `std::invalid_argument` with `[hook_LIST_fill]: Length is 
 In 07 it reported `Index is too large for fill: -1`, and in 08 `Index out of range for fill: index=1, length=5, size=2`.
 Haskell reported `Error: missing hook` for `LIST.fill` and krust halted at depth 0 with `unsupported hook 'LIST.fill'` even on the two in-range controls. Neither produced a List.
 
+**Part A, follow-up · what LLVM's "too large" check rejects.** Cases 09–13 were run on LLVM only, with the same definition and the same commands as 01–08, to ask whether the throw at a negative length rejects negativity or a number that does not fit the hook's size type. Cases 01 and 08 were rerun first and reproduced their committed captures byte for byte.
+
+| Program | `index, length, value` | LLVM |
+|---|---|---|
+| [09](evidence-probe20-fill-09.pgm) | `0, 3, 0` | [`[0, 0]`](evidence-probe20-fill-09.llvm.out) (0) |
+| [10](evidence-probe20-fill-10.pgm) | `0, 2^63 − 1, 0` | no result: killed at the 4 GiB memory cap (137) |
+| [11](evidence-probe20-fill-11.pgm) | `0, 2^64 − 1, 0` | no result: killed at the 4 GiB memory cap (137) |
+| [12](evidence-probe20-fill-12.pgm) | `0, 2^64, 0` | [length too large](evidence-probe20-fill-12.llvm.err) (134) |
+| [13](evidence-probe20-fill-13.pgm) | `2^64, 1, 0` | [index too large](evidence-probe20-fill-13.llvm.err) (134) |
+
+In 12 LLVM threw `[hook_LIST_fill]: Length is too large for fill: 18446744073709551616`, the message it gives at a length of −1 (01), and in 13 `Index is too large for fill: 18446744073709551616`, the message it gives at an index of −1 (07). At the lengths 2^64 − 1 and 2^63 − 1 it threw nothing and grew without bound: an uncapped first run of 10 held 40 GB after 51 s and was stopped. 10 and 11 were then run under `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 timeout 60`, which killed each at the cap. Their stdout and stderr were empty and are omitted. 12 and 13 ran under the same scope without `timeout`. At 09, a length that runs past the list's end, LLVM threw nothing and gave `ListItem(0) ListItem(0)`, where 08 (`1, 5, 0`) threw `Index out of range`.
+So the "too large" throw is taken at −1 and at 2^64 alike, and not at 2^64 − 1: it rejects a number outside 0 ≤ n < 2^64, a negative one among them, and does not single out negativity.
+
 **Part B · kk:t800-mint-kore-width.** The `width` program calls `bitwidthMInt(0p64)`.
 The `signed255` program calls `MInt2Signed(Int2MInt(255):MInt{64})` (`MINT.integer` followed by `MINT.svalue`).
 Its operand is an Int with no MInt literal suffix. The signed result for 255 is −1 at eight bits and 255 at 64 bits. [Width fixture](evidence-probe20-width.k) · [Width program](evidence-probe20-width.pgm) · [Conversion fixture](evidence-probe20-signed255.k) · [Conversion program](evidence-probe20-signed255.pgm)
@@ -1657,3 +1670,150 @@ In Part B the omitted empty streams were Haskell stdout on every run, krust stde
 All compilation stdout was empty. Successful compilations and successful matching runs had empty stderr, and matching stdout was empty on both failures.
 The LLVM compiler wrappers' three nonempty stderr captures for `width` (original, a, c) contain an absolute installation path. The separately captured `llvm-kompile-codegen` stderr is linked in their place. Its stdout was empty in all three runs.
 The six original definitions and their edited texts carry machine-local source paths and are omitted.
+
+## PROBE21 · LIST off its indices (kk:t356-list-off-range)
+
+Each of the 48 programs starts a fresh interpreter and calls one of t356's six LIST hooks.
+`L2` is `ListItem(1) ListItem(2)` and `L4` is `ListItem(1) ListItem(2) ListItem(3) ListItem(4)`. [K fixture](evidence-probe21-list.k) · [t356 entry](../../../../../../krs/semantics/kore/texts/t356-list-off-range/entry.toml)
+
+The reference install is K 7.1.337. krust is the PROBE20 gate binary, version 0.8.0, in default mode (SHA-256 `dc0a4068f4d3cba7d44adc0175424d239d0a56c0f2f74a0f0a784499a7ce7c77`).
+Exit codes are in parentheses. Each run went through a capped wrapper (`probe` below: a user scope with a 4 GiB memory cap, no swap, and a 300 s timeout). Each compilation used the same wrapper with 12 GiB.
+In the tables, “bottom” is the complete output pattern `\bottom{SortGeneratedTopCell{}}()`. krust also wrote a no-successor warning to stderr each time it printed bottom.
+
+**`fillList(L, index, length, value)` (`LIST.fill`).** At index zero LLVM clipped each small overrun at the list's end, including the call on `.List` (01, 05, 07, 10).
+The program and LLVM stdout in 01 are byte-identical to PROBE20 case 09.
+Every tested positive starting index with an overrun threw `Index out of range for fill`.
+The negative indices threw `Index is too large for fill`, the same message PROBE20 recorded at index 2^64.
+Haskell reported `missing hook` and krust halted at depth 0 with `unsupported hook 'LIST.fill'` on every call, including both controls. [PROBE20 case 09](evidence-probe20-fill-09.llvm.out) · [PROBE20 case 13](evidence-probe20-fill-13.llvm.err)
+
+| Program | `L, index, length, value` | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe21-fill-01.pgm) | `L2, 0, 3, 0` | [`ListItem(0) ListItem(0)`](evidence-probe21-fill-01.llvm.out) (0) | [missing hook](evidence-probe21-fill-01.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-01.krust.err) (1) |
+| [02](evidence-probe21-fill-02.pgm) | `L2, 1, 2, 0` | [index out of range](evidence-probe21-fill-02.llvm.err) (134) | [missing hook](evidence-probe21-fill-02.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-02.krust.err) (1) |
+| [03](evidence-probe21-fill-03.pgm) | `L2, 1, 3, 0` | [index out of range](evidence-probe21-fill-03.llvm.err) (134) | [missing hook](evidence-probe21-fill-03.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-03.krust.err) (1) |
+| [04](evidence-probe21-fill-04.pgm) | `L2, 2, 1, 0` | [index out of range](evidence-probe21-fill-04.llvm.err) (134) | [missing hook](evidence-probe21-fill-04.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-04.krust.err) (1) |
+| [05](evidence-probe21-fill-05.pgm) | `L2, 0, 5, 0` | [`ListItem(0) ListItem(0)`](evidence-probe21-fill-05.llvm.out) (0) | [missing hook](evidence-probe21-fill-05.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-05.krust.err) (1) |
+| [06](evidence-probe21-fill-06.pgm) | `L4, 2, 3, 0` | [index out of range](evidence-probe21-fill-06.llvm.err) (134) | [missing hook](evidence-probe21-fill-06.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-06.krust.err) (1) |
+| [07](evidence-probe21-fill-07.pgm) | `L4, 0, 6, 0` | [`ListItem(0) ListItem(0) ListItem(0) ListItem(0)`](evidence-probe21-fill-07.llvm.out) (0) | [missing hook](evidence-probe21-fill-07.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-07.krust.err) (1) |
+| [08](evidence-probe21-fill-08.pgm) | `L4, 3, 2, 0` | [index out of range](evidence-probe21-fill-08.llvm.err) (134) | [missing hook](evidence-probe21-fill-08.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-08.krust.err) (1) |
+| [09](evidence-probe21-fill-09.pgm) | `L4, 1, 4, 0` | [index out of range](evidence-probe21-fill-09.llvm.err) (134) | [missing hook](evidence-probe21-fill-09.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-09.krust.err) (1) |
+| [10](evidence-probe21-fill-10.pgm) | `.List, 0, 1, 0` | [`.List`](evidence-probe21-fill-10.llvm.out) (0) | [missing hook](evidence-probe21-fill-10.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-10.krust.err) (1) |
+| [11](evidence-probe21-fill-11.pgm) | `L2, -2, 1, 0` | [index too large](evidence-probe21-fill-11.llvm.err) (134) | [missing hook](evidence-probe21-fill-11.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-11.krust.err) (1) |
+| [12](evidence-probe21-fill-12.pgm) | `L4, -1, 1, 0` | [index too large](evidence-probe21-fill-12.llvm.err) (134) | [missing hook](evidence-probe21-fill-12.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-12.krust.err) (1) |
+| [13](evidence-probe21-fill-13.pgm) control | `L4, 1, 2, 0` | [`ListItem(1) ListItem(0) ListItem(0) ListItem(4)`](evidence-probe21-fill-13.llvm.out) (0) | [missing hook](evidence-probe21-fill-13.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-13.krust.err) (1) |
+| [14](evidence-probe21-fill-14.pgm) control | `L4, 0, 4, 0` | [`ListItem(0) ListItem(0) ListItem(0) ListItem(0)`](evidence-probe21-fill-14.llvm.out) (0) | [missing hook](evidence-probe21-fill-14.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-14.krust.err) (1) |
+| [15](evidence-probe21-fill-15.pgm) | `L2, -1, 1, 0` | [index too large](evidence-probe21-fill-15.llvm.err) (134) | [missing hook](evidence-probe21-fill-15.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-15.krust.err) (1) |
+| [16](evidence-probe21-fill-16.pgm) | `L2, -3, 1, 0` | [index too large](evidence-probe21-fill-16.llvm.err) (134) | [missing hook](evidence-probe21-fill-16.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-16.krust.err) (1) |
+| [17](evidence-probe21-fill-17.pgm) | `L2, 1, 5, 0` | [index out of range](evidence-probe21-fill-17.llvm.err) (134) | [missing hook](evidence-probe21-fill-17.haskell.err) (1) | [unsupported hook](evidence-probe21-fill-17.krust.err) (1) |
+
+**`updateList(L2, index, src)` (`LIST.updateAll`).** At index zero LLVM kept the first two elements of the three-element source (03). Haskell and krust printed bottom there.
+LLVM threw `Index out of range for updateAll` at the two positive small overruns and at 2^64 − 1.
+The index drew a size-type message, `Length is too large for updateAll`, at −1, −3 and 2^64.
+At 2^64 Haskell returned the index-zero control's list. krust printed bottom at all seven off-range points.
+
+| Program | `index, src` | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe21-updateall-01.pgm) | `1, ListItem(8) ListItem(9)` | [index out of range](evidence-probe21-updateall-01.llvm.err) (134) | [bottom](evidence-probe21-updateall-01.haskell.out) (0) | [bottom](evidence-probe21-updateall-01.krust.out) (0) · [warning](evidence-probe21-updateall-01.krust.err) |
+| [02](evidence-probe21-updateall-02.pgm) | `2, ListItem(8)` | [index out of range](evidence-probe21-updateall-02.llvm.err) (134) | [bottom](evidence-probe21-updateall-02.haskell.out) (0) | [bottom](evidence-probe21-updateall-02.krust.out) (0) · [warning](evidence-probe21-updateall-02.krust.err) |
+| [03](evidence-probe21-updateall-03.pgm) | `0, ListItem(7) ListItem(8) ListItem(9)` | [`ListItem(7) ListItem(8)`](evidence-probe21-updateall-03.llvm.out) (0) | [bottom](evidence-probe21-updateall-03.haskell.out) (0) | [bottom](evidence-probe21-updateall-03.krust.out) (0) · [warning](evidence-probe21-updateall-03.krust.err) |
+| [04](evidence-probe21-updateall-04.pgm) | `-1, ListItem(8)` | [length too large](evidence-probe21-updateall-04.llvm.err) (134) | [bottom](evidence-probe21-updateall-04.haskell.out) (0) | [bottom](evidence-probe21-updateall-04.krust.out) (0) · [warning](evidence-probe21-updateall-04.krust.err) |
+| [05](evidence-probe21-updateall-05.pgm) | `-3, ListItem(8)` | [length too large](evidence-probe21-updateall-05.llvm.err) (134) | [bottom](evidence-probe21-updateall-05.haskell.out) (0) | [bottom](evidence-probe21-updateall-05.krust.out) (0) · [warning](evidence-probe21-updateall-05.krust.err) |
+| [06](evidence-probe21-updateall-06.pgm) control | `0, ListItem(8)` | [`ListItem(8) ListItem(2)`](evidence-probe21-updateall-06.llvm.out) (0) | [`ListItem(8) ListItem(2)`](evidence-probe21-updateall-06.haskell.out) (0) | [`ListItem(8) ListItem(2)`](evidence-probe21-updateall-06.krust.out) (0) |
+| [07](evidence-probe21-updateall-07.pgm) | `2^64 − 1, ListItem(8)` | [index out of range](evidence-probe21-updateall-07.llvm.err) (134) | [bottom](evidence-probe21-updateall-07.haskell.out) (0) | [bottom](evidence-probe21-updateall-07.krust.out) (0) · [warning](evidence-probe21-updateall-07.krust.err) |
+| [08](evidence-probe21-updateall-08.pgm) | `2^64, ListItem(8)` | [length too large](evidence-probe21-updateall-08.llvm.err) (134) | [`ListItem(8) ListItem(2)`](evidence-probe21-updateall-08.haskell.out) (0) | [bottom](evidence-probe21-updateall-08.krust.out) (0) · [warning](evidence-probe21-updateall-08.krust.err) |
+
+**`range(L2, front, back)` (`LIST.range`).** LLVM threw `[hook_LIST_range_long]: Index out of range range_long` when the removals summed to three.
+With either removal negative it threw `[hook_LIST_range]: Range index too large for range`.
+Haskell and krust printed bottom on all four off-range calls. The three backends agreed on the controls.
+
+| Program | `front, back` | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe21-range-01.pgm) | `1, 2` | [index out of range](evidence-probe21-range-01.llvm.err) (134) | [bottom](evidence-probe21-range-01.haskell.out) (0) | [bottom](evidence-probe21-range-01.krust.out) (0) · [warning](evidence-probe21-range-01.krust.err) |
+| [02](evidence-probe21-range-02.pgm) | `0, 3` | [index out of range](evidence-probe21-range-02.llvm.err) (134) | [bottom](evidence-probe21-range-02.haskell.out) (0) | [bottom](evidence-probe21-range-02.krust.out) (0) · [warning](evidence-probe21-range-02.krust.err) |
+| [03](evidence-probe21-range-03.pgm) | `-1, 0` | [range index too large](evidence-probe21-range-03.llvm.err) (134) | [bottom](evidence-probe21-range-03.haskell.out) (0) | [bottom](evidence-probe21-range-03.krust.out) (0) · [warning](evidence-probe21-range-03.krust.err) |
+| [04](evidence-probe21-range-04.pgm) | `0, -1` | [range index too large](evidence-probe21-range-04.llvm.err) (134) | [bottom](evidence-probe21-range-04.haskell.out) (0) | [bottom](evidence-probe21-range-04.krust.out) (0) · [warning](evidence-probe21-range-04.krust.err) |
+| [05](evidence-probe21-range-05.pgm) control | `0, 0` | [`ListItem(1) ListItem(2)`](evidence-probe21-range-05.llvm.out) (0) | [`ListItem(1) ListItem(2)`](evidence-probe21-range-05.haskell.out) (0) | [`ListItem(1) ListItem(2)`](evidence-probe21-range-05.krust.out) (0) |
+| [06](evidence-probe21-range-06.pgm) control | `1, 1` | [`.List`](evidence-probe21-range-06.llvm.out) (0) | [`.List`](evidence-probe21-range-06.haskell.out) (0) | [`.List`](evidence-probe21-range-06.krust.out) (0) |
+| [07](evidence-probe21-range-07.pgm) control | `0, 2` | [`.List`](evidence-probe21-range-07.llvm.out) (0) | [`.List`](evidence-probe21-range-07.haskell.out) (0) | [`.List`](evidence-probe21-range-07.krust.out) (0) |
+
+**`L2[i]` (`LIST.get`).** LLVM threw `std::out_of_range` with `out of range` at 2, −3 and 5. Haskell and krust printed bottom at those indices.
+All three backends returned 2 at −1 and 1 at −2.
+
+| Program | `i` | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe21-get-01.pgm) | `2` | [out of range](evidence-probe21-get-01.llvm.err) (134) | [bottom](evidence-probe21-get-01.haskell.out) (0) | [bottom](evidence-probe21-get-01.krust.out) (0) · [warning](evidence-probe21-get-01.krust.err) |
+| [02](evidence-probe21-get-02.pgm) | `-3` | [out of range](evidence-probe21-get-02.llvm.err) (134) | [bottom](evidence-probe21-get-02.haskell.out) (0) | [bottom](evidence-probe21-get-02.krust.out) (0) · [warning](evidence-probe21-get-02.krust.err) |
+| [03](evidence-probe21-get-03.pgm) | `5` | [out of range](evidence-probe21-get-03.llvm.err) (134) | [bottom](evidence-probe21-get-03.haskell.out) (0) | [bottom](evidence-probe21-get-03.krust.out) (0) · [warning](evidence-probe21-get-03.krust.err) |
+| [04](evidence-probe21-get-04.pgm) control | `-1` | [`2`](evidence-probe21-get-04.llvm.out) (0) | [`2`](evidence-probe21-get-04.haskell.out) (0) | [`2`](evidence-probe21-get-04.krust.out) (0) |
+| [05](evidence-probe21-get-05.pgm) control | `-2` | [`1`](evidence-probe21-get-05.llvm.out) (0) | [`1`](evidence-probe21-get-05.haskell.out) (0) | [`1`](evidence-probe21-get-05.krust.out) (0) |
+| [06](evidence-probe21-get-06.pgm) control | `0` | [`1`](evidence-probe21-get-06.llvm.out) (0) | [`1`](evidence-probe21-get-06.haskell.out) (0) | [`1`](evidence-probe21-get-06.krust.out) (0) |
+
+**`L2[i <- v]` (`LIST.update`).** LLVM threw `Index out of range for update` at 2 and `Length is too large for update` at each negative index, including −1 and −2.
+Haskell and krust printed bottom at all four indices. The three backends agreed on the index-zero control.
+
+| Program | `i, v` | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe21-update-01.pgm) | `2, 9` | [index out of range](evidence-probe21-update-01.llvm.err) (134) | [bottom](evidence-probe21-update-01.haskell.out) (0) | [bottom](evidence-probe21-update-01.krust.out) (0) · [warning](evidence-probe21-update-01.krust.err) |
+| [02](evidence-probe21-update-02.pgm) | `-1, 9` | [length too large](evidence-probe21-update-02.llvm.err) (134) | [bottom](evidence-probe21-update-02.haskell.out) (0) | [bottom](evidence-probe21-update-02.krust.out) (0) · [warning](evidence-probe21-update-02.krust.err) |
+| [03](evidence-probe21-update-03.pgm) | `-2, 9` | [length too large](evidence-probe21-update-03.llvm.err) (134) | [bottom](evidence-probe21-update-03.haskell.out) (0) | [bottom](evidence-probe21-update-03.krust.out) (0) · [warning](evidence-probe21-update-03.krust.err) |
+| [04](evidence-probe21-update-04.pgm) | `-3, 9` | [length too large](evidence-probe21-update-04.llvm.err) (134) | [bottom](evidence-probe21-update-04.haskell.out) (0) | [bottom](evidence-probe21-update-04.krust.out) (0) · [warning](evidence-probe21-update-04.krust.err) |
+| [05](evidence-probe21-update-05.pgm) control | `0, 9` | [`ListItem(9) ListItem(2)`](evidence-probe21-update-05.llvm.out) (0) | [`ListItem(9) ListItem(2)`](evidence-probe21-update-05.haskell.out) (0) | [`ListItem(9) ListItem(2)`](evidence-probe21-update-05.krust.out) (0) |
+
+**`makeList(length, value)` (`LIST.make`).** LLVM threw `Length is too large for make` at −1 and 2^64. At 2^64 − 1 the 4 GiB cap killed it with both streams empty.
+Haskell printed bottom at −1 and 2^64 − 1 and returned `.List` at 2^64.
+krust printed bottom at −1. At 2^64 − 1 it wrote 13,234,946,048 bytes to stdout before the 4 GiB cap killed it.
+At 2^64 krust halted at depth 1 and reported that the 65-bit length exceeds the 18446744073709551615 items a list counts on this target.
+
+| Program | `length, value` | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe21-make-01.pgm) | `-1, 0` | [length too large](evidence-probe21-make-01.llvm.err) (134) | [bottom](evidence-probe21-make-01.haskell.out) (0) | [bottom](evidence-probe21-make-01.krust.out) (0) · [warning](evidence-probe21-make-01.krust.err) |
+| [02](evidence-probe21-make-02.pgm) control | `0, 0` | [`.List`](evidence-probe21-make-02.llvm.out) (0) | [`.List`](evidence-probe21-make-02.haskell.out) (0) | [`.List`](evidence-probe21-make-02.krust.out) (0) |
+| [03](evidence-probe21-make-03.pgm) control | `2, 0` | [`ListItem(0) ListItem(0)`](evidence-probe21-make-03.llvm.out) (0) | [`ListItem(0) ListItem(0)`](evidence-probe21-make-03.haskell.out) (0) | [`ListItem(0) ListItem(0)`](evidence-probe21-make-03.krust.out) (0) |
+| [04](evidence-probe21-make-04.pgm) | `2^64 − 1, 0` | [killed at 4 GiB](evidence-probe21-make-04.llvm.status) (137) | [bottom](evidence-probe21-make-04.haskell.out) (0) | [killed at 4 GiB](evidence-probe21-make-04.krust.status) (137) |
+| [05](evidence-probe21-make-05.pgm) | `2^64, 0` | [length too large](evidence-probe21-make-05.llvm.err) (134) | [`.List`](evidence-probe21-make-05.haskell.out) (0) | [result too large](evidence-probe21-make-05.krust.err) (1) |
+
+**Reproduction.** From the worktree root, set `R` to the checkout with the pinned K install and `KRUST` to the prebuilt gate binary. Run in Bash.
+
+```bash
+set -e
+probe() { systemd-run --user --scope -q -p MemoryMax="${PROBE_MEM:-4G}" -p MemorySwapMax=0 timeout "${PROBE_TIMEOUT:-300}" "$@"; }
+PROBE=probe
+export PATH="$R/k/result/bin:$PATH" K_KOMPILE="$R/k/result/bin/kompile"
+export KRUST_READING_MODE=default
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export GHCRTS=-N1 KORE_EXEC_OPTS='--disable-log-timestamps --no-bug-report'
+unset PROBE_MEM PROBE_TIMEOUT
+ulimit -c 0
+scratch=$(mktemp -d)
+cp crates/k-rust/tests/fixtures/reference/hooks/evidence-probe21-*.{k,pgm} "$scratch/"
+cd "$scratch"
+module=EVIDENCE-PROBE21-LIST
+for backend in llvm haskell krust; do
+  free -g | awk '{print} /^Mem:/ {ok=$7 >= 20} END {exit !ok}' || exit 125
+  if [[ $backend == krust ]]; then cmd=("$KRUST" kcompile); else cmd=(kompile --backend "$backend"); fi
+  PROBE_MEM=12G "$PROBE" "${cmd[@]}" evidence-probe21-list.k --main-module "$module" \
+    --syntax-module "$module-SYNTAX" -o "list-$backend"
+done
+for backend in llvm haskell krust; do
+  dir=list-$backend
+  for pgm in evidence-probe21-*.pgm; do
+    stem=${pgm%.pgm}.$backend
+    if [[ $backend == krust ]]; then
+      cmd=("$KRUST" krun --definition "$dir" --sort Pgm "$pgm")
+    else
+      "$PROBE" kparse --definition "$dir" "$pgm" > "$stem.parsed"
+      "$PROBE" llvm-krun -d "$dir" -c PGM "$stem.parsed" Pgm korefile --dry-run -o "$stem.init"
+      if [[ $backend == llvm ]]; then cmd=("$dir/interpreter" "$stem.init" -1 /dev/stdout)
+      else cmd=(kore-exec "$dir/haskellDefinition.bin" --module "$module" --pattern "$stem.init"); fi
+    fi
+    rc=0
+    "$PROBE" "${cmd[@]}" > "$stem.out" 2> "$stem.err" || rc=$?
+    printf '%s exit %d\n' "$stem" "$rc"
+    if [[ $rc == 137 ]]; then
+      { printf 'exit %d\n' "$rc"; stat -c 'stdout bytes %s' "$stem.out"; stat -c 'stderr bytes %s' "$stem.err"; } > "$stem.status"
+    fi
+  done
+done
+```
+
+All three compilations exited 0 with empty streams. The linked captures preserve the nonempty execution streams, except for the interrupted krust output on make 04. Its status file records the exit code and both stream sizes, as does the status file for LLVM on the same program. The compiled definitions carry machine-local source paths and are omitted.

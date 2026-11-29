@@ -8,20 +8,25 @@ The text: c993-kdundesc-t468-sext-rest's shape, with sx declared with hook{}("MI
 parameters, {A, B} (A) : B, function{}() and total{}(), as K's text declares signExtendMInt at
 {Width1, Width2} (domains.md:3067), with its one-value fact written at every instance
 (axiom{A, B, R} \exists{R}(Val:B, \equals{B, R}(Val:B, sx{A, B}(K0:A)))), and the rewrite axiom
-go => c(sx{N, N}(5)), N a sort hooked INT.Int. No name is read.
+go => c(sx{N, N}(5)), N a sort hooked INT.Int; go and every c-term one element each, and apart. No
+name is read.
 The instance. sx{N, N} is the instance at (N, N), its argument N and its result N
 (kk:t454-sort-parametric-hook-signature (1)). No sentence of K's text describes signExtendMInt
 (kk:t563-mint-sext (3)), a hook K's text describes nowhere (kk:t405-hook-attribute reason (14)), so the
 symbol convention adds nothing at any instance (t405 [ruling.kore] (2), its last sentence) and no
 instance's sorts are tested; that N is not MInt's domain changes nothing.
-The value of sx{N, N}(5). The one-value fact states exactly one element of N at every argument, and no
-sentence names it: kk:t296-total-silent-hook (1), (3), the unnamed application, written at its
-instance, sx{N, N}(5) (kore.k section 16, KDPARAM; section 11, [t296-undescribed-unnamed]). go steps to
-c(sx{N, N}(5)) under t03's decided default applied-blocks, one element by the facts, and no rule
-applies there (kk:t06-final-configuration). The end is that one final.
+The value of sx{N, N}(5). 5 is one integer (t405 [ruling.kore] (3)). The written one-value fact, and
+total{}() (kk:t296-total-silent-hook (1)), state exactly one element of N at every argument, and no
+sentence names it (t296 (3); kk:t563-mint-sext (2), (4)): the unnamed application, written at its
+instance, sx{N, N}(5), which denotes that element in every model (../SCHEMA.md 2.3, "A value the text
+names none of"). No open point is met there: the application has a value in every model.
+The steps. go's rule gives go the one successor c(sx{N, N}(5)), one element by the one-value axioms of
+sx and of the c-terms. The right side has a value in every model, so kk:t03-applied-rule-blocks's
+point (a rule whose right side has no value) is not met, and its readings agree. No left side holds
+the c-term (go and the c-terms are apart), so it is final (kk:t06-final-configuration). The end is
+that one final, settled.
 What this control tells. It reads a sort-parametric hook K's text describes nowhere at an instance,
-by section 11's rules, the instance's sorts kept in the term. Before KDPARAM kore.k answered
-KK-WAVE0-S2-PARAM here.
+the instance's sorts kept in the term. Before KDPARAM kore.k answered KK-WAVE0-S2-PARAM here.
 '''
 
 [[end]]

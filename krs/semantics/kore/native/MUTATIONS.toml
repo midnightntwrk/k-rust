@@ -2985,7 +2985,7 @@ misunderstanding = "kk:t795-json2string-non-json-term's reading syntax is taken:
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
 # Each kill measured by krust krun of the mutant's own kcompile (KDSUBST).
 [[mutation]]
-id = "t476-variable-first-taken"
+id = "t476-kvar-position-variable-first-taken"
 misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading variable-first: in T[A / B] the argument before the slash, A, is the KVar replaced, and B the KItem put in its place (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x. So does native/controls/c1491-kdsubst-t476-capture: (lambda y . x)[y / x] is the unnamed application under variable-last; taken, lambda y . x (y bound there)"
   [[mutation.edit]]
   file = "kore.k"
@@ -2993,7 +2993,7 @@ misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is 
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, A), B)'''
 
 [[mutation]]
-id = "t476-position-rest-taken"
+id = "t476-kvar-position-position-rest-taken"
 misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading position-rest: each interpretation takes one of the two arguments of T[A / B] as the KVar, and the text holds only what holds under both; the value is some, so where the two choices give different values it is one term no sentence names, the unnamed application, and where they agree that value (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x)"
   [[mutation.edit]]
   file = "kore.k"
@@ -3001,7 +3001,7 @@ misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is 
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
 
 [[mutation]]
-id = "t476-uncovered-no-value-taken"
+id = "t476-uncovered-argument-uncovered-no-value-taken"
 misunderstanding = "kk:t476-substitution-capture-aware's point uncovered-argument is taken at its reading uncovered-no-value: T[A / B] has no value where the KVar's place holds no KVar, nor T[M] at a key that is no KVar, nor either at an ill-sorted replacement (against the registry's decided default, parameter substitution-uncovered-argument, default uncovered-rest: none or one element, the application a residual). The edit is at the labelled rule t476-uncovered-rest (kore.k section 16, SUBSTSLICE). native/controls/c1492-kdsubst-t476-uncovered kills it: x[y / zero], zero an injected Nat apart from every KVar, ends {c(subst(x, y, zero))} under uncovered-rest; taken, the application denotes nothing and go has no successor, {}"
   [[mutation.edit]]
   file = "kore.k"
@@ -3377,3 +3377,99 @@ misunderstanding = "Two buffer terms are one element only where they are spelled
   file = "kore.k"
   find = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''
   replace = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => #if P ==K T #then matched(.Map) #else apart #fi requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''
+
+# --- FLOATHOST: floorFloat at a token Infinity (kore.k, fRnd), t143's point floor-infinity
+
+[[mutation]]
+id = "t143-floor-infinity-nan-and-negative-zero-taken"
+misunderstanding = "kk:t143-float-special-operands's point floor-infinity is taken at its reading nan-and-negative-zero: an infinite operand of floorFloat gives NaN, which kore.k's writer does not carry (KK-WAVE0-S2-FLOAT-NAN, as at a host NaN), against the registry's decided default signed-limits (parameter float-floor-infinity, measured: the operand itself). The edit is at the rule t143-floor-infinity-signed-limits (kore.k, FLOATHOST, fRnd). native/controls/c1560-float-floor-infinity kills it: c(Infinityp53x11, -Infinityp24x8) under the default; taken, unsupported(KK-WAVE0-S2-FLOAT-NAN)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)'''
+  replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, _, _)) => hTicket(ticketFloatNaN())'''
+
+[[mutation]]
+id = "t143-floor-infinity-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point floor-infinity is taken at its reading rest: floorFloat at a token Infinity is one datum no sentence names (the reading's value some: floorFloat is total, domains.md:1610, and a function), the unnamed application, against the registry's decided default signed-limits (parameter float-floor-infinity, measured: the operand itself). The edit is at the rule t143-floor-infinity-signed-limits (kore.k, FLOATHOST, fRnd). native/controls/c1560-float-floor-infinity kills it: c(Infinityp53x11, -Infinityp24x8) under the default; taken, the unnamed applications floor(Infinity) and floor(-Infinityf) stand in the c-term"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)'''
+  replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, _, _)) => hUnnamed'''
+
+# --- FLOATHOST2: the guards of the FLOAT hooks kore.k calls past them (kore.k, FLOATHOST)
+
+[[mutation]]
+id = "t247-zero-tested-on-operand"
+misunderstanding = "kk:t247-float-round-integral (4)'s zero is read as a property of the operand: floorFloat, ceilFloat and truncFloat give an unnamed zero only at a zero operand, and the host's own zero wherever the operand is nonzero, though the value 0 there has no sign the sentence states either. The edit is at fRndAt (kore.k, FLOATHOST), which then tests the operand F in place of the host's result R. native/controls/c1561-float-integral-zero-result kills it: {c(floor(0.5p53x11), ceil(-0.5p24x8), true)}; taken, the host's zeros 0.0p53x11 and -0.0p24x8 stand at the first two arguments (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fRndAt(R, F) => fRndBy(R ==Float 0.0, R, precisionFloat(F), exponentBitsFloat(F))'''
+  replace = '''rule fRndAt(R, F) => fRndBy(F ==Float 0.0, R, precisionFloat(F), exponentBitsFloat(F))'''
+
+[[mutation]]
+id = "t522-inexact-root-accepted"
+misunderstanding = "kk:t522-float-root's value is read as the host's rounded root wherever the host gives one: the exactness test R^N = F is dropped at its failing branch, though t522 (4) states neither a value nor that there is none where the real root is the value of no datum, and names no rounding (kk:t140-float-ieee-references (3)). The edit is at rule t522-root-inexact-rest (kore.k, FLOATHOST). native/controls/c1564-float-root-exact-inexact kills it: under its default end root(2.0, 2) stands as the residual; taken, the host's datum near the square root of 2 stands there (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t522-root-inexact-rest]: fRootAt(false, _) => hRest'''
+  replace = '''rule [t522-root-inexact-rest]: fRootAt(false, R) => hFloat(R)'''
+
+[[mutation]]
+id = "t522-far-bound-precision-only"
+misunderstanding = "The degree beyond which only F = 1 has an exact root is read as the precision P alone: at N > P an odd significand above 1 has no exact Nth root, but a power of two 2^V still has one, 2^(V/N), wherever N divides V, so the bound needs N > |V| too (kore.k's argument at fRootFar). The edit is at fRootFar (kore.k, FLOATHOST2). native/controls/c1564-float-root-exact-inexact kills it: root(18446744073709551616.0, 64), at N = 64 > 53 = P and V = 64, is 2.0; taken, the residual (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F) andBool N >Int absInt(V), J ==Int 1 andBool V ==Int 0, F, N)'''
+  replace = '''rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F), J ==Int 1 andBool V ==Int 0, F, N)'''
+
+[[mutation]]
+id = "t522-far-degree-rounded-one"
+misunderstanding = "rootFloat at a degree beyond the format is read as the float nearest 1, where the real root lies within half a unit of 1: that is a rounding, which kk:t522-float-root (4) does not state (the root of F other than 1 is the value of no datum there, kore.k's argument at fRootFar). The edit is at rule t522-root-far-inexact-rest (kore.k, FLOATHOST2). native/controls/c1564-float-root-exact-inexact kills it: root(2.0, 2^70) stands as the residual under its default end; taken, 1.0p53x11 (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, _, _) => hRest'''
+  replace = '''rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, F, _) => hFloat(Int2Float(1, precisionFloat(F), exponentBitsFloat(F)))'''
+
+[[mutation]]
+id = "t523-two-formats-called"
+misunderstanding = "maxFloat and minFloat are read as ruled at two data of different formats, the host called there, though kk:t523-float-max-min (5) rules no such pair: the result's format would be one of the two, which no sentence names. The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops fOneFmt. native/controls/c1563-float-max-min-two-formats kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host's value at min(1.0, 2.0f), measured a datum, 1.0p53x11 in binary64, which krust's run marks as a value of FLOAT.min the definition leaves open (its float-destination warning) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)'''
+  replace = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)'''
+
+[[mutation]]
+id = "t523-zero-called"
+misunderstanding = "maxFloat and minFloat are read as ruled at a zero operand, the host called there, though kk:t523-float-max-min (5) rules no pair of the two zeros, one value and two data, of which the sentences name neither: the host's choice would be a sign no sentence states. The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops the two zero tests. native/controls/c1562-float-max-min-zero kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host's zero at max(-0.0, 0.0) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)'''
+  replace = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y), Max, X, Y)'''
+
+[[mutation]]
+id = "t535-base-sign-unchecked"
+misunderstanding = "^Float's ruled domain is read without the base's sign, as if an integral exponent made a negative base's power stated ((-2)^3 = -8), though kk:t535-float-pow-exact (5) rules no negative or zero base. The edit is at fGapDom's ^Float rule (kore.k, FLOATHOST). native/controls/c1565-float-pow-negative-base kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW at pow(-2.0, 3.0) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fGapDom(fgPow, X, Y) => X >Float 0.0 andBool Y >Float 0.0'''
+  replace = '''rule fGapDom(fgPow, _, Y) => Y >Float 0.0'''
+
+[[mutation]]
+id = "t536-zero-divisor-unchecked"
+misunderstanding = "%Float's ruled domain is read without its nonzero divisor, though kk:t536-float-rem-non-tie (6) rules no zero divisor: f/0 names no real number and no integer is nearest it. The edit is at fGapDom's %Float rule (kore.k, FLOATHOST). native/controls/c1566-float-rem-zero-divisor kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM at rem(5.0, 0.0) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0'''
+  replace = '''rule fGapDom(fgRem, _, _) => true'''
+
+[[mutation]]
+id = "t537-denominator-sign-unchecked"
+misunderstanding = "#Rat2Float's ruled domain is read as any nonzero denominator, 1 and -2 taken for the rational -1/2, though Rat2Float's equations apply the hook at RAT's canonical form only (rat.md:227-228), whose denominator is positive, and kk:t537-rat2float-nearest gives the hook its value there alone. The edits are at fR2f's two fldHost rules (kore.k, FLOATHOST). native/controls/c1567-float-rat2float-negative-denominator kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT at r2f(1, -2, 53, 11) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0'''
+  replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D =/=Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
+  replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''

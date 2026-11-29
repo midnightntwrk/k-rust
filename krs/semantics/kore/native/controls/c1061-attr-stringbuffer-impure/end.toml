@@ -21,8 +21,9 @@ The values. In a text holding either buffer module, StringBuffer2String of a buf
 and StringBuffer2String((.StringBuffer +String "a") +String "b") = "ab" (t474's statement). Each of the three productions is function and total, so .StringBuffer is one element at every
 occurrence; impure on it is described by no sentence and states nothing (t474). So the two
 occurrences of empty() are one element, toString(concat(concat(empty(), "a"), "b")) is "ab" and
-toString(empty()) is "". The end does not reach t474's open step (whether two buffers of one content
-are one element): it reads only toString's values, which are strings.
+toString(empty()) is "". The end does not rest on t474's step most open to reversal (reason (3),
+that two buffers of one content are one element; t474 is settled, and that step reversed leaves
+toString's values standing): it reads only toString's values, which are strings.
 The step. go's rule has no condition, so it applies at go; its right side is the one element
 c("ab", "") by c's functional axiom, go's one successor (kk:t02-step-successors). go and the c-terms
 are apart by the no-confusion axiom, and no rule's left side is a c-term, so it is final
