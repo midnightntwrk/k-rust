@@ -1,0 +1,32 @@
+[]
+module C1590-KDT90-OVERFLOW-BINARY64
+  sort SortS{} []
+  // F is Float's domain, by its sort hook; its name says nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lble{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblf{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // d is one way, by its constructor attribute
+  symbol Lbld{}(SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go, e, f and every d-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}(K0:SortF{}))) [functional{}()]
+  // no two of go, e, f and a d-term share an element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lble{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblf{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lblf{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lble{}(), Lbld{}(X0:SortF{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblf{}(), Lbld{}(X0:SortF{}))) []
+  // go steps to d of 10^400 at binary64; d of 10^401 steps to e, d of -10^400 to f
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lbld{}(\dv{SortF{}}("1.0e400"))) []
+  axiom{} \rewrites{SortS{}} (Lbld{}(\dv{SortF{}}("1.0e401")), Lble{}()) []
+  axiom{} \rewrites{SortS{}} (Lbld{}(\dv{SortF{}}("-1.0e400")), Lblf{}()) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbld{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lble{}(), Lbld{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblf{}(), Lbld{}(Y0:SortF{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbld{}(X0:SortF{}), Lbld{}(Y0:SortF{})), Lbld{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), Lble{}(), Lblf{}(), \exists{SortS{}}(X0:SortF{}, Lbld{}(X0:SortF{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

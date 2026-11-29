@@ -278,8 +278,10 @@ t144-infinity-sign-unread = ["defaults"]
 t144-floatformat-rest-taken = ["defaults"]
 t90-out-of-range-one-value-unread = ["defaults"]
 t90-out-of-range-finite-outside-format-taken = ["defaults"]
-t90-out-of-range-overflow-to-infinity-taken = ["defaults"]
-t90-out-of-range-match-unread = ["defaults"]
+# KDT90: t90's out-of-range-literal as a8 ruled it, overflow-to-infinity (the registry row still
+# rest); the reading rest is the mutant. t90-out-of-range-match-unread is retired: with no fSome of
+# ticketFloatRange in kore.k its edit was a no-op.
+t90-out-of-range-literal-rest-taken = ["defaults"]
 # KDFLOAT9: signFloat, isNaN and --Float at a past-range literal, total hooks of one value by the
 # settled kk:t296-total-silent-hook, the unnamed application. All four are probes, no reading claimed.
 t296-range-sign-unread = ["hooks"]

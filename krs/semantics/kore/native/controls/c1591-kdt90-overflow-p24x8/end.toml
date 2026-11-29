@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c1591-kdt90-overflow-p24x8 (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1591-KDT90-OVERFLOW-P24X8"
+argument = '''
+Text K-shaped by hand as native/tools/kshape.ts shapes c832 (no-confusion and no-junk axioms of
+SortS{}); the derivation below uses only the hand-written sentences, which the shaped text keeps.
+None of the added facts relates two literals of F.
+The text: a sort F declared with hook{}("FLOAT.Float"); constants go and e, and d of one argument, a
+constructor; the one-value axioms of go, e and every d-term; the apart axioms; and two rewrite axioms,
+go => d(340282366920938463463374607431768211456.0p24x8) and d(1.0e39f) => e, each literal a \dv of F.
+No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literals. The first is 2^128 with the suffix p24x8, binary32 (domains.md:1484-1490); 1.0e39f is
+10^39 in binary32. Both are above binary32's rounding threshold T = 2^128 - 2^103 (its largest value
+2^128 - 2^104 plus half its unit in the last place): kk:t90-float-literal-forms's point
+out-of-range-literal (3). go steps to d(2^128 at p24x8); the second axiom applies where the two
+literals name one datum (d a constructor).
+Under the reading overflow-to-infinity (ruled by a8, KDT90): each names binary32's positive infinity
+(the reading's answer: "340282366920938463463374607431768211456.0p24x8, 2^128 at binary32, names
+Infinityf"), so they are one datum, the axiom applies, and the end is {e}.
+Under the reading rest (the registry row float-literal-above-range's decided default, until KCore's
+row moves): each names one datum of binary32 per interpretation, none named, and whether the two are
+one is open; the ends differ by model ({e} or {d(2^128 at p24x8)}) and the text fixes none, so in
+default mode the end is refused naming the entry (../../SCHEMA.md 2.3, refused's last case).
+The readings give different ends, so the strict end is t90's open point. No [default_end] is stated
+yet: rest's (refused) would need a mutant taking overflow-to-infinity, which is kore.k itself
+(check.py's end defaults), and overflow-to-infinity's ({e}) is no decided default until KCore's row
+moves; it lands with the row's co-land. kore.k answers overflow-to-infinity's {e} (rule
+t90-out-of-range-overflow-to-infinity, reached here by fClassQ's test at T, not by the digit count).
+What this control tells. The reading rest (mutation t90-out-of-range-literal-rest-taken) answers
+KK-WAVE0-S2-FLOAT-RANGE; LLVM's finite value outside the format (mutation
+t90-out-of-range-finite-outside-format-taken) tells 2^128 from 10^39, {d(2^128 at p24x8)}.
+'''
+
+[[end]]
+open = "kk:t90-float-literal-forms"

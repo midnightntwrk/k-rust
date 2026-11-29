@@ -2167,37 +2167,29 @@ misunderstanding = "kk:t144-float-comparisons's reading rest is taken at floatFo
 
 [[mutation]]
 id = "t90-out-of-range-one-value-unread"
-misunderstanding = "A probe, no reading: a Float literal at or above its format's overflow threshold is not read as one element, so a term that holds it has no one-value fact (the literal's ticket, as before KDFLOAT8), against kk:t90-float-literal-forms's point out-of-range-literal, decided rest (parameter float-literal-above-range), whose value is some: the literal sentence rounds the literal to a value of its format (domains.md:1481-1483), one datum in each interpretation. The edit is at the rule t90-out-of-range-one-value (kore.k, FLOATSLICE, litWhy). native/controls/c831-kdfloat8-range-one-value kills it: c(1.0e39f, -1.0e309) under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
+misunderstanding = "A probe, no reading: a Float literal at or above its format's overflow threshold is not read as one element, so a term that holds it has no one-value fact (the literal's ticket, as before KDFLOAT8), against kk:t90-float-literal-forms's point out-of-range-literal, whose readings both have the value some: the literal sentence rounds the literal to a value of its format (domains.md:1481-1483), one datum in each interpretation (under overflow-to-infinity, ruled by a8 at KDT90, the infinity of its sign and format). The edit is at the rule t90-out-of-range-one-value (kore.k, FLOATSLICE, litWhy). native/controls/c831-kdfloat8-range-one-value kills it: c(1.0e39f, -1.0e309) under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fSome(T))) => noWhy requires T ==String ticketFloatRange()'''
-  replace = '''rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fSome(T))) => why(unsupported(T)) requires T ==String ticketFloatRange()'''
+  find = '''rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fOvf(_, _, _))) => noWhy'''
+  replace = '''rule [t90-out-of-range-one-value]: litWhy(dvLitFloat(fOvf(_, _, _))) => why(unsupported(ticketFloatRange()))'''
 
 [[mutation]]
 id = "t90-out-of-range-finite-outside-format-taken"
-misunderstanding = "The registry row float-literal-above-range's column finite-outside-format is taken (LLVM, measured: PROBE12 cases 019-030, 049-060, and cases 521-525): a literal at or above its format's overflow threshold names a finite value outside the format (2^128 at binary32 read as itself, case 524), its rational at the format's precision, so two such literals of different values are apart (1.0e39f and 2.0e39f themselves unmeasured), against the row's decided rest (kk:t90-float-literal-forms's point out-of-range-literal: one datum of the format per interpretation, which the text does not name). The edit is at the rule t90-out-of-range-match-open (kore.k, FLOATSLICE, dvMatchBy). native/controls/c832-kdfloat8-range-match-range kills it: d(1.0e39f) against d(2.0e39f) answers KK-WAVE0-S2-FLOAT-RANGE under the default; taken, apart, no step, {d(1.0e39f)}"
+misunderstanding = "The registry row float-literal-above-range's column finite-outside-format is taken (LLVM, measured: PROBE12 cases 019-030, 049-060, and cases 521-525): a literal at or above its format's overflow threshold names a finite value outside the format (2^128 at binary32 read as itself, case 524), its rational at the format's precision, so two such literals of different values are apart, against kk:t90-float-literal-forms's out-of-range-literal as a8 ruled it (KDT90, overflow-to-infinity: each names the infinity of its sign and format, so two of one sign and format are one element); no value outside the format is a Float of the format. The edit is at the rule t90-out-of-range-match-infinity (kore.k, FLOATSLICE, dvMatchBy). Killed by krust krun of the mutant's own kcompile (KDT90): native/controls/c1590-kdt90-overflow-binary64, {e} under kore.k (1.0e400 and 1.0e401 one element), taken {d(1.0e400)}; c1591-kdt90-overflow-p24x8, {e} (2^128 at p24x8 and 1.0e39f), taken {d(340282366920938463463374607431768211456.0p24x8)}; c832-kdfloat8-range-match-range, {e}, taken {d(1.0e39f)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))'''
-  replace = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => apart'''
+  find = '''rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(G1, N1, M1)), dvLitFloat(fOvf(G2, N2, M2)))
+    => #if G1 ==Bool G2 andBool N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]'''
+  replace = '''rule [t90-out-of-range-match-infinity]: dvMatchBy(false, dvLitFloat(fOvf(_, _, _)), dvLitFloat(fOvf(_, _, _)))
+    => apart [priority(40)]'''
 
 [[mutation]]
-id = "t90-out-of-range-overflow-to-infinity-taken"
-misunderstanding = "The registry row float-literal-above-range's column overflow-to-infinity is taken (krust, measured: PROBE12 cases 019-030, 049-060): a literal at or above its format's overflow threshold names the infinity of its format, so two such literals (of one sign and format, as at the control) are one datum, against the row's decided rest (kk:t90-float-literal-forms's point out-of-range-literal: one datum of the format per interpretation, which the text does not name). The edit is at the rule t90-out-of-range-match-open (kore.k, FLOATSLICE, dvMatchBy); kore.k's past-range literal carries no sign or format, so the taken reading matches any two. native/controls/c832-kdfloat8-range-match-range kills it: KK-WAVE0-S2-FLOAT-RANGE under the default; taken, matched, the step d(2.0e39f) => e applies, {e}"
+id = "t90-out-of-range-literal-rest-taken"
+misunderstanding = "kk:t90-float-literal-forms's reading rest is taken at its point out-of-range-literal (the registry row float-literal-above-range's default until KCore's row moves): a literal at or above its format's rounding threshold names one datum of the format per interpretation, none named, so it is held as fSome of ticketFloatRange, its match against another such literal undecided and a hook at it the unnamed application or its ticket, against a8's ruling (KDT90) of overflow-to-infinity: the literal sentence's rounding read as IEEE 754's rounding to nearest at the suffix's format, a magnitude at or above T overflowing to the infinity of the rational's sign (domains.md:1481-1483, 1541, 1496). The edit is at the rule t90-out-of-range-overflow-to-infinity (kore.k, FLOATSLICE, fNum). Killed by krust krun of the mutant's own kcompile (KDT90): native/controls/c1590-kdt90-overflow-binary64, {e} under kore.k, taken KK-WAVE0-S2-FLOAT-RANGE; c1591-kdt90-overflow-p24x8 and c832-kdfloat8-range-match-range the same"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => undecided(unsupported(ticketFloatRange()))'''
-  replace = '''rule [t90-out-of-range-match-open]: dvMatchBy(false, dvLitFloat(fSome(A)), dvLitFloat(fSome(B))) => matched(.Map)'''
-
-[[mutation]]
-id = "t90-out-of-range-match-unread"
-misunderstanding = "A probe, no reading: a literal at or above its format's overflow threshold, once one element, is matched against a literal of stated value as two stated values of different texts, apart, against kk:t90-float-literal-forms's point out-of-range-literal, decided rest (parameter float-literal-above-range), whose consequence states no point that depends on which datum the literal names. The edit drops the past-range literal from the guard of the undecided Float match (kore.k, FLOATSLICE, dvMatchBy at priority 40). native/controls/c833-kdfloat8-range-match-number kills it: d(1.0e39f) against d(1.0f) answers KK-WAVE0-S2-FLOAT-RANGE under kore.k; unread, apart, {d(1.0e39f)}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
-    requires isFInf(A) orBool isFInf(B) orBool isFRange(A) orBool isFRange(B) [priority(40)]'''
-  replace = '''rule dvMatchBy(false, dvLitFloat(A), dvLitFloat(B)) => litMatch(worse(fInfMatchWhy(A), fInfMatchWhy(B)), dvLitFloat(A), dvLitFloat(B))
-    requires isFInf(A) orBool isFInf(B) [priority(40)]'''
+  find = '''rule [t90-out-of-range-overflow-to-infinity]: fNum(fcRange, Neg, _, _, N, M) => fOvf(Neg, N, M)'''
+  replace = '''rule [t90-out-of-range-overflow-to-infinity]: fNum(fcRange, _, _, _, _, _) => fSome(ticketFloatRange())'''
 
 [[mutation]]
 id = "t296-range-sign-unread"
