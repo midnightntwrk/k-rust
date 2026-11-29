@@ -3296,7 +3296,9 @@ def control_of(document):
 
 def control_end_defaults(package):
     """control dir -> {'defaults': {parameter: reading}, 'spurious': {mutant: reason}}, from the
-    blocks of its end.toml that state them (expect.ts admits them on the strict block only)."""
+    blocks of its end.toml that state them (expect.ts admits them on the strict block only) and from
+    its top-level [default_end]'s `defaults` (expect.ts's CONTROL_DEFAULT_END, which refuses both
+    in one control)."""
     root = os.path.join(package, NATIVE, 'controls')
     out = {}
     if not os.path.isdir(root):
@@ -3304,6 +3306,9 @@ def control_end_defaults(package):
     for c in sorted(os.listdir(root)):
         data = load_toml_or_none(os.path.join(root, c, 'end.toml')) or {}
         defaults, spurious = {}, {}
+        default_end = data.get('default_end')
+        if isinstance(default_end, dict) and isinstance(default_end.get(END_DEFAULTS), dict):
+            defaults.update(default_end[END_DEFAULTS])
         for block in data.get('end', []) if isinstance(data.get('end'), list) else []:
             if not isinstance(block, dict):
                 continue

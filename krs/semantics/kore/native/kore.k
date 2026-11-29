@@ -4789,7 +4789,7 @@ module KORE-NATIVE
   // (section 10). Since INTB2 a hook is applied, and a \dv read as a value, wherever it stands, an
   // equation's premise and right side included (rules t405-hook-anywhere, section 7, and
   // t405-dv-anywhere, section 16): t405 (A) and (D) name no place. The partial INT hooks by the same table, guarded (section
-  // 11, "H2", INT.powmod by t203's statement); KEQUAL.eq and .ne (section 11, "H3"); KEQUAL.ite at an instance (KEQSLICE, section 16). Not read: INT.rand and INT.srand (never called).
+  // 11, "H2", INT.powmod by t203's statement); KEQUAL.eq and .ne (section 11, "H3"); KEQUAL.ite at an instance (KEQSLICE, section 16). INT.rand and INT.srand are world-dependent hooks, read by their decision (KKWORLD, section 11).
   //
   // By attribute, never by name (kk:t405-hook-attribute [ruling.kore] (1) to (3)):
   //   - a symbol is the hook H where its declaration carries hook{}("H"), whichever keyword declares
@@ -4860,7 +4860,7 @@ module KORE-NATIVE
   rule domainSort(At, `kore'Sort'App`(N:KoreId, `kore'Sorts`(_:KoreSort, .KoreSorts)), D) => hookIs(At, N, D)   // MINTSLICE: MInt{W}, one parameter
     requires D ==String "MINT.MInt"
   rule domainSort(_, _, _) => false [owise]
-  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED)
+  rule h1Sym(Sy, At, F:KoreSymbolId) => sigPasses(At, {Sy:Map [ F ]}:>SymDecl, hookSig(hookOf(At, F))) orBool c1Sym(Sy, At, F) orBool undSym(Sy, At, F) orBool worldSym(Sy, At, F)   // C1's hooks too (section 12); an undescribed hook, no signature tested (section 11, HOOK-UNDESCRIBED); a world-dependent hook (section 11, KKWORLD)
     requires F in_keys(Sy)
   rule h1Sym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), hsig(Ds, D))
@@ -5928,9 +5928,10 @@ module KORE-NATIVE
                  | keqBy(Why, Match)                     [function, total, symbol(keqBy)]   // one value of both, their match
   syntax Bool ::= isKequal(String) [function, total, symbol(isKequal)]
   rule isKequal(H) => H ==String "KEQUAL.eq" orBool H ==String "KEQUAL.ne"
-  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, argsOf(At, Vs)) requires notBool isKequal(H) andBool notBool undescribedHook(H)
-  rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H)
+  rule hookArgs(facts(Fu, Di, In, At, Sy), H, Vs:KorePatterns) => unnArgs(facts(Fu, Di, In, At, Sy), Vs, argsOf(At, Vs)) requires notBool isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)
+  rule hookArgs(Fa, H, Vs:KorePatterns) => keqArgs(Fa, Vs) requires isKequal(H) andBool notBool undescribedHook(H) andBool notBool worldHook(H)
   rule hookArgs(Fa, H, Vs:KorePatterns) => undArgs(valuesInAll(Fa, Vs)) requires undescribedHook(H)   // HOOK-UNDESCRIBED, below
+  rule hookArgs(Fa, H, Vs:KorePatterns) => worldArgs(valuesInAll(Fa, Vs)) requires worldHook(H) andBool notBool undescribedHook(H)   // KKWORLD, below
   rule keqArgs(Fa, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
     => keqUnnBy(unnHeld(Fa, A) orBool unnHeld(Fa, B), worse(valuesIn(Fa, A), valuesIn(Fa, B)), match(Fa, A, B))
   rule keqArgs(_, _) => hargsStop(unsupported(ticketUnbuilt())) [owise]   // two arguments, by the signature: none reaches it
@@ -6100,6 +6101,151 @@ module KORE-NATIVE
   rule [t793-string-category-rest]: undRest(undStrCat) => hRest
   rule [t468-undescribed-rest]: undRest(undMInt) => hRest
   rule undRest(undNone) => hNone   // no hook of the set: hookArgs gives hargsUndescribed at none
+
+  // ---------------------------------------------------------------- KKWORLD: the world-dependent hooks
+  //
+  // native/HOOK-PLAN.md section 7 (KKWORLD). A world-dependent hook is one whose prose says what a run
+  // reads from or does to something outside the text (a file, the clock, the shell, native memory, the
+  // environment, the configuration at a call) and names no element of the theory. Each is declared
+  // function, so an application at one argument has at most one value, the same at every occurrence
+  // in one model (kk:t468-rand-uuid-results (1), kk:t771-io-world-hooks (1), kk:t775-kreflection-world
+  // (2), kk:t781-timer-world (3), kk:t787-io-world-results (1), kk:t788-ffi-world-results (1),
+  // kk:t789-unification-world-results (2)); impure is described by no sentence and lifts nothing. No
+  // sentence names that element, so kore.k computes none and never asks the host: the arguments are
+  // not read as literals, each must be one element (valuesIn, as undArgs reads them), else valuesIn's
+  // answer stops the run (hargsStop), an argument with no value leaves none (hookApp at argNone), and a
+  // sentence of the text that applies the symbol is eqTicket's (hookBy), as at every H1 hook. The
+  // answer, by the decision that rules each hook (worldClass):
+  //   a stated value, at K's signature: FFI.free is .K at every KItem (kk:t778-ffi-hooks-ffitype (2),
+  //     ffi.md:178), whether or not a one-value fact is written, rule [t778-ffi-free-unit]. .K is the
+  //     empty sequence dotk{}() of every text (kk:t104-kseq-attributes; prelude.kore:8-9), written
+  //     only where the text declares dotk{}() : SortK{} and #free at (SortKItem{}) : SortK{}, the
+  //     sorts at which K's text states the hook (kk:t405-hook-attribute [ruling.kore] (2)): at another
+  //     declaration the convention adds no value, and kore.k does not read it (worldDecl), so it keeps
+  //     the gate's ticket;
+  //   a written one-value fact (oneValueWhy, as section 11's unnTotal reads it) and no stated value:
+  //     the unnamed application, hUnnamed (kk:t296-total-silent-hook (1), (3)), at IO.remove, the one
+  //     world hook K's text declares total (kk:t771-io-world-hooks (1), (11): .K or an IOError, which
+  //     one unnamed; rule [t771-remove-unnamed]), and at any other world hook an object text declares
+  //     with that fact (rule [t296-world-unnamed]);
+  //   none of these: whether the application has a value is kk:t468-rand-uuid-results's point (its
+  //     (5)), which the settled entries leave to it (kk:t771-io-world-hooks (13),
+  //     kk:t778-ffi-hooks-ffitype (10), kk:t782-unification-world (3)) and which the family entries
+  //     take at their hooks with t468's readings, under the registry row random-and-uuid-results
+  //     (kcore/open-points.toml), decided rest: the application stays a residual of unknown definedness
+  //     (hRest, as [t468-undescribed-rest]; rule [t468-world-rest]). That is INT.rand, INT.srand and
+  //     STRING.uuid (t468 itself), the IO hooks but remove (kk:t787-io-world-results (4)), KREFLECTION's
+  //     argv, configuration, fresh, getenv and kompiledDir (kk:t775-kreflection-world (8)), FFI's
+  //     address, alloc, bytes_address, call, call_variadic, read and write (kk:t788-ffi-world-results
+  //     (4)), TIMER's two (kk:t781-timer-world (5)), UNIFICATION's seven (kk:t789-unification-world-results
+  //     (5)), and IO.remove declared without its one-value fact (t771 (13)).
+  // Signatures. Except FFI.free, no signature is tested: K's text states no value of these hooks at
+  // any argument, so at the sorts where it states them the symbol convention adds nothing
+  // (kk:t405-hook-attribute [ruling.kore] (2), its last sentence), as it adds nothing at any other
+  // sort; only the declaration's own attributes and sentences constrain the application, the same
+  // answer either way. A declaration with sort parameters (the library's own {Sort} declarations of
+  // UNIFICATION.rename and UNIFICATION.freezeVariables) stays the gate's ticketParam (undDecl), and one
+  // without function{}() keeps the gate's ticket: t468's point is of a function.
+  //   Which hooks are world-dependent is a fact of the catalogue, not of kore.k's rules: worldClass is
+  // its explicit set, the 42 hooks N1.json's hook rows class W (n1/N1.json rows[].detail.class), each
+  // under the entry N1's row names; native/tools/undescribed.ts --check compares this set with N1's by
+  // evaluating the compiled kore.k at each of N1's library hooks, and checks it disjoint from undClass.
+  // A hook kore.k does not read is no evidence that it is not world-dependent.
+  syntax WorldClass ::= "wRand"   [symbol(wRand)]    // kk:t468-rand-uuid-results's hooks
+                      | "wIo"     [symbol(wIo)]      // kk:t787-io-world-results's hooks
+                      | "wKrefl"  [symbol(wKrefl)]   // kk:t775-kreflection-world's hooks
+                      | "wFfi"    [symbol(wFfi)]     // kk:t788-ffi-world-results's hooks
+                      | "wTimer"  [symbol(wTimer)]   // kk:t781-timer-world's hooks
+                      | "wUnif"   [symbol(wUnif)]    // kk:t789-unification-world-results's hooks
+                      | "wFree"   [symbol(wFree)]    // FFI.free, kk:t778-ffi-hooks-ffitype (2)
+                      | "wRemove" [symbol(wRemove)]  // IO.remove, kk:t771-io-world-hooks (11)
+                      | "wNone"   [symbol(wNone)]    // no hook of the set
+  syntax WorldClass ::= worldClass(String) [function, total, symbol(worldClass)]
+  rule worldClass("INT.rand")                    => wRand
+  rule worldClass("INT.srand")                   => wRand
+  rule worldClass("STRING.uuid")                 => wRand
+  rule worldClass("IO.open")                     => wIo
+  rule worldClass("IO.tell")                     => wIo
+  rule worldClass("IO.seek")                     => wIo
+  rule worldClass("IO.seekEnd")                  => wIo
+  rule worldClass("IO.getc")                     => wIo
+  rule worldClass("IO.read")                     => wIo
+  rule worldClass("IO.putc")                     => wIo
+  rule worldClass("IO.write")                    => wIo
+  rule worldClass("IO.close")                    => wIo
+  rule worldClass("IO.lock")                     => wIo
+  rule worldClass("IO.unlock")                   => wIo
+  rule worldClass("IO.accept")                   => wIo
+  rule worldClass("IO.shutdownWrite")            => wIo
+  rule worldClass("IO.time")                     => wIo
+  rule worldClass("IO.system")                   => wIo
+  rule worldClass("IO.mkstemp")                  => wIo
+  rule worldClass("IO.remove")                   => wRemove
+  rule worldClass("KREFLECTION.argv")            => wKrefl
+  rule worldClass("KREFLECTION.configuration")   => wKrefl
+  rule worldClass("KREFLECTION.fresh")           => wKrefl
+  rule worldClass("KREFLECTION.getenv")          => wKrefl
+  rule worldClass("KREFLECTION.kompiledDir")     => wKrefl
+  rule worldClass("FFI.address")                 => wFfi
+  rule worldClass("FFI.alloc")                   => wFfi
+  rule worldClass("FFI.bytes_address")           => wFfi
+  rule worldClass("FFI.call")                    => wFfi
+  rule worldClass("FFI.call_variadic")           => wFfi
+  rule worldClass("FFI.read")                    => wFfi
+  rule worldClass("FFI.write")                   => wFfi
+  rule worldClass("FFI.free")                    => wFree
+  rule worldClass("TIMER.timerStart")            => wTimer
+  rule worldClass("TIMER.timerStop")             => wTimer
+  rule worldClass("UNIFICATION.freezeVariables") => wUnif
+  rule worldClass("UNIFICATION.metaVariables")   => wUnif
+  rule worldClass("UNIFICATION.rename")          => wUnif
+  rule worldClass("UNIFICATION.renameVariables") => wUnif
+  rule worldClass("UNIFICATION.unifiable")       => wUnif
+  rule worldClass("UNIFICATION.variables")       => wUnif
+  rule worldClass("UNIFICATION.variablesMap")    => wUnif
+  rule worldClass(_) => wNone [owise]
+  syntax Bool ::= worldHook(String)                       [function, total, symbol(worldHook)]
+                | worldSym(Map, Map, KoreSymbolId)        [function, total, symbol(worldSym)]
+                | worldDecl(WorldClass, Map, SymDecl)     [function, total, symbol(worldDecl)]
+                | freeDecl(SymDecl)                       [function, total, symbol(freeDecl)]
+                | dotkDecl(Map)                           [function, total, symbol(dotkDecl)]
+                | dotkIs(SymDecl)                         [function, total, symbol(dotkIs)]
+  rule worldHook(H) => worldClass(H) =/=K wNone
+  rule worldSym(Sy, At, F:KoreSymbolId)
+    => worldHook(hookOf(At, F)) andBool worldDecl(worldClass(hookOf(At, F)), Sy, {Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
+    requires F in_keys(Sy)
+  rule worldSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
+  rule worldDecl(wFree, Sy, D) => freeDecl(D) andBool dotkDecl(Sy)
+  rule worldDecl(W, _, D) => undDecl(D) requires W =/=K wFree
+  rule freeDecl(sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), R:KoreSort, _))
+    => A ==K `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts) andBool R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+  rule freeDecl(_) => false [owise]
+  rule dotkDecl(Sy) => dotkIs({Sy:Map [ #token("dotk", "KoreId") ]}:>SymDecl) requires #token("dotk", "KoreId") in_keys(Sy)
+  rule dotkDecl(Sy) => false requires notBool (#token("dotk", "KoreId") in_keys(Sy))
+  rule dotkIs(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _)) => R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+  rule dotkIs(_) => false [owise]
+  syntax HArgs ::= "hargsWorld"     [symbol(hargsWorld)]       // a world-dependent hook's arguments, each one element
+                 | "hargsWorldOne"  [symbol(hargsWorldOne)]    // those, and the symbol's one value stated
+                 | "hargsWorldRest" [symbol(hargsWorldRest)]   // those, and no one value stated
+                 | worldArgs(Why)   [function, total, symbol(worldArgs)]
+  rule worldArgs(noWhy) => hargsWorld
+  rule worldArgs(why(A:Answer)) => hargsStop(A)
+  rule unnTotal(true, hargsWorld) => hargsWorldOne
+  rule unnTotal(false, hargsWorld) => hargsWorldRest
+  rule hookBy(true, H, R:KoreSort, hargsWorldOne) => encodeH(R, worldOne(worldClass(H)))
+  rule hookBy(true, H, R:KoreSort, hargsWorldRest) => encodeH(R, worldRest(worldClass(H)))
+  rule hookUnnamedBy(H, hargsWorldOne) => worldOne(worldClass(H)) ==K hUnnamed   // its head's one value (section 12)
+  syntax HVal ::= "hDotK"               [symbol(hDotK)]   // .K, the empty sequence dotk{}() (kk:t104-kseq-attributes)
+                | worldOne(WorldClass)  [function, total, symbol(worldOne)]
+                | worldRest(WorldClass) [function, total, symbol(worldRest)]
+  rule encodeH(_, hDotK) => vals(ListItem(`kore'App`(#token("dotk", "KoreId"), .KoreSorts, .KorePatterns)))
+  rule [t771-remove-unnamed]: worldOne(wRemove) => hUnnamed
+  rule [t296-world-unnamed]: worldOne(W) => hUnnamed requires W =/=K wRemove andBool W =/=K wFree andBool W =/=K wNone
+  rule worldOne(wFree) => worldRest(wFree)   // the stated value, whether or not a one-value fact is written
+  rule worldOne(wNone) => hNone
+  rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK
+  rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone
+  rule worldRest(wNone) => hNone   // no hook of the set: hookArgs gives hargsWorld at none
 
   // A \dv in a left side (lhsGate, section 10): of a domain read, as ctorTerm reads it; else its ticket.
   syntax Gate ::= dvLhsGate(Bool) [function, total, symbol(dvLhsGate)]
@@ -6797,13 +6943,15 @@ module KORE-NATIVE
   //   - Endianness and Signedness carry no sort hook (domains.md:2038-2054). K's text declares LE,
   //     BE, Signed and Unsigned with the attributes symbol(littleEndianBytes), symbol(bigEndianBytes),
   //     symbol(signedBytes), symbol(unsignedBytes), which a KORE declaration writes as the attribute
-  //     symbol'Kywd'{}("..."). kore.k reads such an argument by that attribute (kwOf), never by the
-  //     symbol's name, and accepts any sort without parameters at those two places of the signature
-  //     (domainSort's BYTES.Endianness and BYTES.Signedness rows). This reading of an unhooked
-  //     argument by its symbol attribute is not ruled by t405 (whose (2) tests hooked sorts); it is
-  //     this slice's interim reading, recorded in HOOK-PLAN 6.2 (c) for a catalogue ruling. Any
-  //     other argument at those places (a foreign constructor, kk:t357-endianness-extended and
-  //     kk:t495-bytes-foreign-enum-value, both unsettled with no default) answers KK-WAVE0-S2-BYTES-ENUM.
+  //     symbol'Kywd'{}("..."), and kompile writes the symbol's id from the same argument
+  //     (LbllittleEndianBytes). kore.k reads such an argument by both marks, the attribute (kwOf) and
+  //     the id (idKw), and accepts any sort without parameters at those two places of the signature
+  //     (domainSort's BYTES.Endianness and BYTES.Signedness rows). Which mark carries the hook
+  //     convention is kk:t790-hook-constant-recognition's point, decided rest: a symbol both of whose
+  //     marks name one constant is that constant; where they part the application has no stated
+  //     value, a residual ([t790-marks-part-rest], constMark). Any other argument at those places (a
+  //     foreign constructor, neither mark naming a constant: kk:t357-endianness-extended and
+  //     kk:t495-bytes-foreign-enum-value, t495 decided described) answers KK-WAVE0-S2-BYTES-ENUM.
   //
   // The hooks (domains.md:2030-2216), each guarded by the domain K's text and its entries state,
   // the host's hook applied inside it: empty, length, concat and reverse, total; substr (#Bottom
@@ -6828,7 +6976,7 @@ module KORE-NATIVE
   // lengthMInt, whose MInt is its result, is not read: no argument carries the result's width, and
   // which width a KORE sort writes is not ruled (t454 (6)).
   syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
-                | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its symbol attribute
+                | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its keyword, both marks naming it (constMark)
   syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
   syntax HDom ::= h2Bytes(Bytes) [symbol(h2Bytes)]   // a value a rule of kore.k's own states (t178's description)
                 | "h2Dest"       [symbol(h2Dest)]    // the value is dest, the first argument, as it is (t478 (2))
@@ -6869,14 +7017,42 @@ module KORE-NATIVE
   rule canonP(_, At, \dv { S:KoreSort } ( _:KoreString )) => canonStop(ticketBytesEnd())
     requires domainSort(At, S, "BYTES.Bytes")
 
-  // Endianness and Signedness arguments, by their symbol attribute.
+  // Endianness and Signedness arguments, by their two marks (kk:t790-hook-constant-recognition):
+  // the constant the symbol's symbol'Kywd' names (kwOf) and the one its id names (idKw), each one of
+  // the four or "" for none. A constant symbol either of whose marks names one of the four is read
+  // here (constMark); one neither of whose marks names one is t495's and t357's foreign value, left to
+  // argOf's owise (hargsNoDv, KK-WAVE0-S2-BYTES-ENUM), as t790 (10) leaves it.
   rule domainSort(_, `kore'Sort'App`(_:KoreId, .KoreSorts), D) => true
     requires D ==String "BYTES.Endianness" orBool D ==String "BYTES.Signedness" [priority(40)]
-  rule argOf(At, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(kwOf(At, F), A)
-    requires isEnumKw(kwOf(At, F)) [priority(40)]
-  syntax HArgs ::= enumArg(String, HArgs) [function, total, symbol(enumArg)]
-  rule enumArg(K, hargs(L)) => hargs(ListItem(hEnum(K)) L)
+  rule argOf(At, `kore'App`(F:KoreSymbolId, .KoreSorts, .KorePatterns), A) => enumArg(constMark(kwOf(At, F), idKw(symString(F))), A)
+    requires isEnumKw(kwOf(At, F)) orBool isEnumKw(idKw(symString(F))) [priority(40)]
+  syntax HArgs ::= enumArg(HVal, HArgs) [function, total, symbol(enumArg)]
+  rule enumArg(V:HVal, hargs(L)) => hargs(ListItem(V) L)
   rule enumArg(_, A) => A [owise]
+  // constMark(K, N): K the constant symbol'Kywd' names, N the one the id names, one of them at least
+  // one of the four. The marks agree where both name one constant, K and N the same keyword (the id
+  // being Lbl followed by the symbol(_) argument that symbol'Kywd' holds, as kompile writes both from
+  // that one argument, t790 (2)): that constant, hEnum(K), every reading's value (t790 (4)). Where
+  // they part (two constants exchanged, or one mark renamed so that it names none) the registry's
+  // decided default is rest (kcore/open-points.toml hook-constant-recognition): the text states the
+  // convention at a constant only where both marks name it, so the hook's application at such an
+  // argument has no stated value, a residual (hEnumParted, then hRest at the two hooks below).
+  // Alternatives: by-kywd, t790-by-kywd-taken (the constant symbol'Kywd' names, K); by-id,
+  // t790-by-id-taken (the one the id names, N). At a mark that names none either gives hEnum(""),
+  // which the hooks answer KK-WAVE0-S2-BYTES-ENUM, t495's point, as each reading says.
+  syntax HVal ::= constMark(String, String) [function, total, symbol(constMark)]   // symbol'Kywd''s constant, the id's
+                | "hEnumParted" [symbol(hEnumParted)]                          // a constant symbol whose two marks part
+  rule constMark(K, N) => hEnum(K) requires K ==String N
+  rule [t790-marks-part-rest]: constMark(K, N) => hEnumParted requires K =/=String N
+  // The constant a symbol's id names: the keyword whose id kompile writes, Lbl followed by the
+  // symbol(_) argument (user_manual.md:341-344), or "" where the id is none of the four.
+  syntax String ::= idKw(String) [function, total, symbol(idKw)]
+  rule idKw(S) => "littleEndianBytes" requires S ==String "LbllittleEndianBytes"
+  rule idKw(S) => "bigEndianBytes" requires S ==String "LblbigEndianBytes"
+  rule idKw(S) => "signedBytes" requires S ==String "LblsignedBytes"
+  rule idKw(S) => "unsignedBytes" requires S ==String "LblunsignedBytes"
+  rule idKw(S) => "" requires notBool (S ==String "LbllittleEndianBytes" orBool S ==String "LblbigEndianBytes"
+                                       orBool S ==String "LblsignedBytes" orBool S ==String "LblunsignedBytes")
   syntax String ::= kwOf(Map, KoreSymbolId) [function, total, symbol(kwOf)]
                   | kwCand(List)            [function, total, symbol(kwCand)]
   rule kwOf(At, F:KoreSymbolId) => kwCand({At:Map [ F ]}:>List) requires F in_keys(At)
@@ -6960,6 +7136,13 @@ module KORE-NATIVE
   rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())
     requires notBool isEndian(E)
   rule hookValue("BYTES.bytes2int", ListItem(hBytes(B)) ListItem(hEnum(E)) ListItem(hEnum(G))) => b2iVal(B, E, G)
+  // An order or signedness argument whose two marks part ([t790-marks-part-rest]): no constant is
+  // recognised there, so the application has no stated value whatever the other arguments are (a
+  // negative length, .Bytes, a constant of the other sort): hRest, the residual. An argument neither
+  // of whose marks names a constant answers KK-WAVE0-S2-BYTES-ENUM first (argsOf, hargsNoDv).
+  rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnumParted)) => hRest
+  rule hookValue("BYTES.bytes2int", ListItem(hBytes(_)) ListItem(hEnumParted) ListItem(_)) => hRest
+  rule hookValue("BYTES.bytes2int", ListItem(hBytes(_)) ListItem(hEnum(_)) ListItem(hEnumParted)) => hRest
   syntax HVal ::= b2iVal(Bytes, String, String) [function, total, symbol(b2iVal)]
   rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires notBool (isEndian(E) andBool isSign(G))
   // kk:t445-bytes2int-empty, decided default zero (kcore/open-points.toml bytes-to-int-empty;
@@ -6968,12 +7151,11 @@ module KORE-NATIVE
   rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0) requires lengthBytes(B) ==Int 0 andBool isEndian(E) andBool isSign(G)
   rule b2iVal(B, E, G) => hInt(Bytes2Int(B, endOf(E), signOf(G)))
     requires lengthBytes(B) >Int 0 andBool isEndian(E) andBool isSign(G)
-  // K's constructors of the two sorts (domains.md:2044, 2054), by the attribute kore.k read; each
-  // applied only behind isEndian or isSign.
-  // TODO(kk:t495-bytes-foreign-enum-value): the identification of LE, BE, Signed and Unsigned by
-  // their symbol attribute becomes a point of t495 (and of kk:t357-endianness-extended, its alias;
-  // a8's ruling on G16, 2026-11-28), added by a catalogue lane after e1's registry co-land. Once that
-  // point exists, cite it here and at kwOf; until then KK-WAVE0-S2-BYTES-ENUM stands as it is.
+  // K's constructors of the two sorts (domains.md:2044, 2054), by the keyword both marks name
+  // (kk:t790-hook-constant-recognition, constMark); each applied only behind isEndian or isSign. The
+  // identification of LE, BE, Signed and Unsigned (G16) is t790's point, decided rest
+  // ([t790-marks-part-rest]); a value neither of whose marks names one is t495's and t357's, still
+  // KK-WAVE0-S2-BYTES-ENUM.
   syntax Endianness ::= endOf(String) [function, symbol(endOf)]
   syntax Signedness ::= signOf(String) [function, symbol(signOf)]
   rule endOf(E) => LE requires E ==String "littleEndianBytes"

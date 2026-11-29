@@ -309,6 +309,8 @@ Retired on 2026-11-24 (`test/RETIRED.toml`): `kk/agree-kore-in-k.py`, which buil
 
 *Amended 2026-11-27.* The catalogue also deleted `tools/case.py` and `tools/korek.py`. The case file and verdicts below survive as records of that run.
 
+On 2026-11-29 we re-recorded c24's two rows for `24265abf54` through the k-rust N-API binding and updated four verdicts per backend from the 2026-11-25 record because the reader now accepts the user sort `Id` in c39 and constructor `_+Int_` in c58 despite their library names (both agree), and accepts the written `owise` exclusions at priorities 40 and 250 in c59 and c60 under `equation-owise-beside-priority` (both unsupported because `CExec.ready?` fails).
+
 An external case file: the 52 cases of the kore-in-k corpus (`krs/semantics/kore` on the kore-in-k
 branch, its README), each a small K definition chosen by mutation testing of a KORE interpreter to
 tell one wrong reading of K from the right one, with the final configurations of `krun --search`

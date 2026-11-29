@@ -1656,6 +1656,22 @@ misunderstanding = "kk:t448-replaceat-empty-off-range's reading description is t
   replace = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
 
 [[mutation]]
+id = "t790-by-kywd-taken"
+misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken: a hook recognises BYTES' LE, BE, Signed and Unsigned by the symbol's symbol'Kywd' attribute alone, so a symbol whose id names one constant and whose symbol'Kywd' another (or none) is the constant symbol'Kywd' names (or a value outside BYTES' constants, KK-WAVE0-S2-BYTES-ENUM); the registry's decided default is rest (kcore/open-points.toml hook-constant-recognition): where the two marks part the application has no stated value. The edit is at the labelled rule t790-marks-part-rest (kore.k BYTESSLICE, constMark). native/controls/c796-kd790-t790-endian-swapped (BE's and LE's keywords exchanged: c(<02 01>), KK-WAVE0-S2-BYTES-END), c797-kd790-t790-sign-swapped (Signed's and Unsigned's keywords exchanged: {c(65534)}), c798-kd790-t790-id-renamed (LE's id renamed: KK-WAVE0-S2-BYTES-END) and c799-kd790-t790-kywd-renamed (LE's keyword renamed: KK-WAVE0-S2-BYTES-ENUM) kill it: under rest c796, c798 and c799 end at the residual application and c797 at KK-WAVE0-S2-BYTES-END"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnumParted'''
+  replace = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnum(K)'''
+
+[[mutation]]
+id = "t790-by-id-taken"
+misunderstanding = "kk:t790-hook-constant-recognition's reading by-id is taken: a hook recognises BYTES' LE, BE, Signed and Unsigned by the symbol's KORE id alone (Lbl followed by the constant's symbol(_) argument), so a symbol whose symbol'Kywd' names one constant and whose id another (or none) is the constant the id names (or a value outside BYTES' constants, KK-WAVE0-S2-BYTES-ENUM); the registry's decided default is rest (kcore/open-points.toml hook-constant-recognition): where the two marks part the application has no stated value. The edit is at the labelled rule t790-marks-part-rest (kore.k BYTESSLICE, constMark). native/controls/c796-kd790-t790-endian-swapped (c(<01 02>), KK-WAVE0-S2-BYTES-END), c797-kd790-t790-sign-swapped ({c(-2)}), c798-kd790-t790-id-renamed (KK-WAVE0-S2-BYTES-ENUM) and c799-kd790-t790-kywd-renamed (KK-WAVE0-S2-BYTES-END) kill it: under rest c796, c798 and c799 end at the residual application and c797 at KK-WAVE0-S2-BYTES-END"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnumParted'''
+  replace = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnum(N)'''
+
+[[mutation]]
 id = "t447-rest-taken"
 misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt or memset at a negative index whose end is a valid index) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-BYTES-NEG-START); the registry's decided default is no-value (kcore/open-points.toml bytes-negative-start). The edits are at the labelled rules t447-replaceat-negative-start and t447-memset-negative-start, one point (kore.k BYTESSLICE). native/controls/c305-bytesslice-t447-replaceat-negative-start kills it: {} under the default; the ticket under rest"
   [[mutation.edit]]
@@ -2707,3 +2723,35 @@ misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at
   file = "kore.k"
   find = '''rule [t468-undescribed-rest]: undRest(undMInt) => hRest'''
   replace = '''rule [t468-undescribed-rest]: undRest(undMInt) => hNoValue'''
+
+[[mutation]]
+id = "t468-world-closure-none-taken"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at the world-dependent hooks that are not total and have no stated value (INT.rand, INT.srand, STRING.uuid; and the IO, KREFLECTION, FFI, TIMER and UNIFICATION hooks of kk:t787-io-world-results, kk:t775-kreflection-world, kk:t788-ffi-world-results, kk:t781-timer-world and kk:t789-unification-world-results, which take t468's point with its readings): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => hNoValue'''
+
+[[mutation]]
+id = "t771-remove-none-unread"
+misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects (its (4)), at IO.remove, the world-dependent hook K's text declares total (kk:t771-io-world-hooks (1), (11)): a hook has no value where no sentence states one, so #remove at a path has no value (against t771 (11) and t296's settled statement: exactly one value, .K or an IOError, none named, the unnamed application). The edit is at the labelled rule t771-remove-unnamed (kore.k section 11, KKWORLD, worldOne). native/controls/c996-kdworld-t771-remove-unnamed kills it: under t771 the end is {c(rm(\"f\"))}; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t771-remove-unnamed]: worldOne(wRemove) => hUnnamed'''
+  replace = '''rule [t771-remove-unnamed]: worldOne(wRemove) => hNoValue'''
+
+[[mutation]]
+id = "t296-world-none-unread"
+misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects (its (4)), at a world-dependent hook an object text declares total with its functional axiom (KREFLECTION.kompiledDir so declared): a hook has no value where no sentence states one (against t296's settled statement: exactly one value, none named, the unnamed application). The edit is at the labelled rule t296-world-unnamed (kore.k section 11, KKWORLD, worldOne). native/controls/c997-kdworld-t296-total-unnamed kills it: under t296 the end is {c(kd())}; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t296-world-unnamed]: worldOne(W) => hUnnamed'''
+  replace = '''rule [t296-world-unnamed]: worldOne(W) => hNoValue'''
+
+[[mutation]]
+id = "t778-free-rest-unread"
+misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #free is read as the other FFI hooks are, a function, not total, with no stated value, so kk:t468-rand-uuid-results's point is taken at it and its decided rest leaves the application a residual (against t778 (2): .K at every KItem, ffi.md:178). The edit is at the labelled rule t778-ffi-free-unit (kore.k section 11, KKWORLD, worldRest). native/controls/c998-kdworld-t778-free-unit kills it: under t778 go's one final is c(dotk()); taken, it is c(fr(a)), the residual"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK'''
+  replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''
