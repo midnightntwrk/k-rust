@@ -2564,8 +2564,8 @@ pub(crate) fn holds_in_every_reading() {
 /// the text has no model), stating the reading's own claim (a written `total` is not folded in).
 /// A mirror test will then check this list against that field for each krust [`OpenPoint`]: a
 /// point belongs here exactly where none of its parameter's readings is `none` or
-/// `some-or-none`. How a `nomodel` reading counts in that rule is undecided: this list names no
-/// point with one, and the rule is not extended to it until its owner says how it counts; a
+/// `some-or-none`. How a `nomodel` reading counts in that rule is undecided, and the rule is not
+/// extended to it until its owner says how it counts; a
 /// parameter whose readings are all `not-a-value` is outside the rule.
 const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // t451-collection-member-order/entry.toml: `value-order` (:60-62) gives the least member
