@@ -1015,27 +1015,15 @@ fn range_map_update_at_an_improper_range_reads_no_value() {
     }
 }
 
-/// kk:t717-rangemap-update-improper-range: `M [ R <- undef ]` and `removeAll(M, S)` at a range
-/// that holds no key rest on rangemap-remove-improper-range, decided `rest`: a default-mode run
-/// takes krust's own pick `remove-unchanged`, the text's answer (such a range unbinds no key,
-/// t717 (2)), recorded as krust's pick and never as `rest`; a strict run stops at the point.
+/// kk:t717-rangemap-update-improper-range (2): a range that holds no key, empty or reversed,
+/// unbinds none, so `M [ R <- undef ]` there is `M` and `removeAll(M, S)` the removal of `S`'s
+/// other ranges (KCore's rel51 settles the point at `M` and drops its row). Both modes give that
+/// map, record no reading and stop nowhere.
 #[test]
-fn range_map_removal_at_an_improper_range_takes_krusts_pick_unchanged() {
-    let point = OpenPoint::RANGEMAP_REMOVE_IMPROPER_RANGE;
-    let pick = "remove-unchanged";
-    assert!(k_rust_backend::open_point::is_recorded_krust_pick(
-        ReadingMode::Default,
-        point.parameter_name(),
-        pick
-    ));
-    assert!(!k_rust_backend::open_point::is_recorded_krust_pick(
-        ReadingMode::Strict,
-        point.parameter_name(),
-        pick
-    ));
+fn range_map_removal_at_an_improper_range_is_the_map_unchanged() {
     let five = range_map(&[(0, 5, 1)]);
     let included = |left: &str, right: &str| format!("rangeIncluded{{}}({left}, {right})");
-    let truth = r#"\dv{SortBool{}}("true")"#.to_owned();
+    let truth = r#"\dv{SortBool{}}("true")"#;
     // Each removal, beside the map it gives: M itself, or M less the proper ranges of the set.
     for (application, unchanged) in [
         (range_remove(&five, 3, 3), five.clone()),
@@ -1046,27 +1034,9 @@ fn range_map_removal_at_an_improper_range_takes_krusts_pick_unchanged() {
             range_map(&[(1, 5, 1)]),
         ),
     ] {
-        assert_reads(
-            "doneI",
-            &format!("rangeSize{{}}({application})"),
-            point,
-            pick,
-            Pick::Value(int(1)),
-        );
-        assert_reads(
-            "doneZ",
-            &included(&unchanged, &application),
-            point,
-            pick,
-            Pick::Value(truth.clone()),
-        );
-        assert_reads(
-            "doneZ",
-            &included(&application, &unchanged),
-            point,
-            pick,
-            Pick::Value(truth.clone()),
-        );
+        assert_range_value("doneI", &format!("rangeSize{{}}({application})"), &int(1));
+        assert_range_value("doneZ", &included(&unchanged, &application), truth);
+        assert_range_value("doneZ", &included(&application, &unchanged), truth);
     }
 }
 

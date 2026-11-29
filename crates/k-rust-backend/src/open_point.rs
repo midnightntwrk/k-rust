@@ -188,10 +188,6 @@ open_points! {
     /// empty or reversed (`builtin::rangemap`), decided `update-no-value`.
     pub const RANGEMAP_UPDATE_IMPROPER_RANGE: Self = Self::at("rangemap-update-improper-range");
 
-    /// kk:t717-rangemap-update-improper-range: `M [ R <- undef ]` and `removeAll(M, S)` at a
-    /// range `R` (an element of `S`) that holds no key (`builtin::rangemap`), decided `rest`.
-    pub const RANGEMAP_REMOVE_IMPROPER_RANGE: Self = Self::at("rangemap-remove-improper-range");
-
     /// kk:t736-rangemap-keys-size: whether a range an update inserts and a contiguous range of
     /// the map it updates, of one value, are one range of the result (`builtin::rangemap`'s
     /// `updateRng` and `updateAll`), decided `merged`.
