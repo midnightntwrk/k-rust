@@ -4,15 +4,19 @@ module C207-STRSLICE-T176-COUNT-EMPTY
   // T is String's domain and N Int's, by their sort hooks; their names say nothing
   hooked-sort SortT{} [hook{}("STRING.String")]
   hooked-sort SortN{} [hook{}("INT.Int")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortN{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // cnt is STRING.countAllOccurrences, by its hook: function and total, as K's text declares it (domains.md:1855)
-  hooked-symbol Lblcnt{}(SortT{}, SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+  hooked-symbol Lblcnt{}(SortT{}, SortT{}) : SortN{} [function{}(), total{}(), hook{}("STRING.countAllOccurrences"), functional{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
   // go steps to c of the count of the empty needle in "ab"
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblcnt{}(\dv{SortT{}}("ab"), \dv{SortT{}}("")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblcnt{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

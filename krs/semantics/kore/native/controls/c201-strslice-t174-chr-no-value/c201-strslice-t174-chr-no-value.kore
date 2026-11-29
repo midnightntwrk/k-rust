@@ -4,15 +4,18 @@ module C201-STRSLICE-T174-CHR-NO-VALUE
   // T is String's domain and N Int's, by their sort hooks; their names say nothing
   hooked-sort SortT{} [hook{}("STRING.String")]
   hooked-sort SortN{} [hook{}("INT.Int")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortT{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // chr is STRING.chr, by its hook: function, not total, as K's text declares it (domains.md:1742)
   hooked-symbol Lblchr{}(SortN{}) : SortT{} [function{}(), hook{}("STRING.chr")]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
   // go steps to c of chr at a number that is no code point
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblchr{}(\dv{SortN{}}("-1")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}), Lblc{}(Y0:SortT{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, Lblc{}(X0:SortT{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

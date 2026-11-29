@@ -3,15 +3,19 @@ module C264-STRSLICE-T176-REPLACEALL-EMPTY
   sort SortS{} []
   // T is String's domain, by its sort hook; its name says nothing
   hooked-sort SortT{} [hook{}("STRING.String")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortT{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // rpa is STRING.replaceAll, by its hook: function and total, as K's text declares it (domains.md:1852)
-  hooked-symbol Lblrpa{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceAll")]
+  hooked-symbol Lblrpa{}(SortT{}, SortT{}, SortT{}) : SortT{} [function{}(), total{}(), hook{}("STRING.replaceAll"), functional{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
   // go steps to c of every occurrence of the empty string in "ab" replaced by "x"
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrpa{}(\dv{SortT{}}("ab"), \dv{SortT{}}(""), \dv{SortT{}}("x")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}), Lblc{}(Y0:SortT{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblrpa{}(K0:SortT{}, K1:SortT{}, K2:SortT{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, Lblc{}(X0:SortT{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []
