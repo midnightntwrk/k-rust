@@ -55,7 +55,7 @@ kompile = "accepts"                # accepts | rejects | not-run (a declaration 
 status = "unsettled"               # settled | unsettled
 reason = """
 The derivation, in sentences: which sentence gives which step. No implementation is named in it."""
-interpreter = "applied-blocks"     # unsettled case only: the reading kore.k computes, "outside", "refused", or "unsupported"
+interpreter = "applied-blocks"     # unsettled case only: the reading kore.k computes, "outside", "refused", "unsupported", or "not-run"
 # unsupported_ticket = "KK-..."    # with interpreter = "unsupported" only: the ticket that covers the construct
 separates = ["undefined-result-does-not-block", "ensures-false-not-applied"]
 
