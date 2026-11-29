@@ -15,6 +15,8 @@
 #   The step. r's left side at @X = V is c's element met with V, never more than c's set, whatever V
 #   holds: no valuation's left side holds a's element, a and c being stated apart. So a has no step,
 #   and a is final (kk:t06-final-configuration).
+#   The end does not rest on that decision: under t411's other reading, outside-step, r is no rule of
+#   the step, no rule applies to a, and a is final as well.
 #   The end: {Lbla{}()}. A reading that let the set variable widen the left side (the conjunction read
 #   as its set variable alone, which at the whole carrier holds every element) would step a to b and
 #   end {b}.

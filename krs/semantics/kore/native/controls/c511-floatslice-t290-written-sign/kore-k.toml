@@ -1,12 +1,14 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c511-floatslice-t290-written-sign.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort F declared with hook{}("FLOAT.Float") and B with hook{}("BOOL.Bool"); sign declared
 #   with hook{}("FLOAT.sign"), a function and total, at the sorts K's text declares signFloat
 #   (domains.md:1536); constants go and e and d of two arguments, d with constructor{}() (one way,
-#   kk:t396-ctor-attribute-alone's decided constructors-for-sort); the one-value axioms of go, of e and
+#   kk:t396-ctor-attribute-alone's decided constructors-unless-equated, and every reading of t396 here,
+#   no sentence of the text equating d-terms, t396 reason (4)); the one-value axioms of go, of e and
 #   of every d-term; the three apart axioms; and two rewrite axioms, go => d(-0.0, sign(-0.0)) and
 #   d(0.0, X) => e, each literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1)
 #   to (3)).
@@ -22,6 +24,9 @@
 #   zero the text does not name, which kore.k does not carry: KK-WAVE0-S2-FLOAT-UNNAMED. A match that
 #   takes ==Float's equality of the zeros for one datum (mutation float-match-zero-sign-unread) steps
 #   d(-0.0, true) to e.
+#   The strict end. Since rest moves the end, the strict end is open on kk:t290-float-literal-neg-zero,
+#   and the default end above follows from the registry's decided reading (row float-zero-literal-sign,
+#   written-sign, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c511-floatslice-t290-written-sign.kore" }

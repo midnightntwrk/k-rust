@@ -12,8 +12,10 @@
 #   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 #   0.0 is binary64's positive zero (no suffix, 1485-1486; kk:t290-float-literal-neg-zero, decided
 #   written-sign). domains.md:1553 states its own instance: 0.0 -Float 0.0 is positive zero, at this
-#   format and these operands (kk:t143-float-special-operands, "The sign of a zero result"). So the end
-#   is {c(0.0p53x11)}.
+#   format and these operands (kk:t143-float-special-operands, "The sign of a zero result"). The end
+#   does not rest on t290's decided reading: 1553 writes the instance with the literal 0.0 itself, so
+#   under t290's rest, where 0.0 names one zero of binary64 in each interpretation, the same at both
+#   occurrences, the sentence still states the difference positive zero. So the end is {c(0.0p53x11)}.
 #   What this control tells. The stated instance agrees with the registry's decided pick at this case
 #   (parameter float-zero-result-sign, per case: signed-limits at two zeros of opposite sign or two
 #   positive zeros), so a reader that leaves the instance unread gives the same end here, an equivalent

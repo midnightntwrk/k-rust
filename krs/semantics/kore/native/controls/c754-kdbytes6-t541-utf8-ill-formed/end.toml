@@ -21,7 +21,16 @@ mutants: under maximal-subparts the value is the String U+FFFD U+0041 U+0042, wh
 compute (t541-maximal-subparts-taken answers KK-WAVE0-S2-DECODEBYTES-SUBST); under rest the
 application stays (t541-rest-taken). It also shows the UTF-8 recogniser rejecting a lead byte whose
 continuation is missing, where the standard forbids a converter to consume 41 (t541 external_quote[11]).
+The strict end. go having no successor is kk:t03-applied-rule-blocks's point at its decided default
+applied-blocks; under undefined-rhs-does-not-block go is final, {go}. Both points move the end, so
+the strict end is open on kk:t03-applied-rule-blocks and kk:t541-decodebytes-ill-formed, and the
+default end {} follows from the registry's decided readings (rows decodebytes-ill-formed-input,
+no-value, and rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 '''
 
 [[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t541-decodebytes-ill-formed"]
+
+[default_end]
 finals = []
+defaults = { decodebytes-ill-formed-input = "no-value", rule-blocks-with-undefined-result = "applied-blocks" }

@@ -13,8 +13,10 @@ The value of rfnd("abc", "d", 3). 3 is the length of "abc", and the needle "d" i
 kk:t245-rfind-direction's length point is whether the empty string occurs at index n (KCore's staged
 row search-at-length); a non-empty needle occurs at no position at or past the length under every
 reading of it, so the point is not met here. The positions at most 3 are those of "abc", and "d"
-occurs at none of them, so under rfind's decided direction at-or-before (KCore's staged registry row
-rfind-direction; kore.k section 11, [t245-direction-at-or-before], rfindDom) the value is -1. So go
+occurs at none of them, so the value is -1 under either direction: under at-or-before, the one kore.k
+computes (registry row rfind-direction; kore.k section 11, [t245-direction-at-or-before], rfindDom),
+"d" occurs at no position at or before 3, and under at-or-after at none at or after it. The end does
+not rest on the decided direction. So go
 steps to c(-1), a c-term no rule rewrites: the end is that one final (kk:t06-final-configuration).
 What this control tells. The length is no point of its own at a non-empty needle: a reader that
 asked the length point there would leave a residual or answer a ticket, neither {c(-1)}.
