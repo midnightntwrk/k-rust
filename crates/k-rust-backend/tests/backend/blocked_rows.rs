@@ -26,8 +26,11 @@
 //! - `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
 //!   krust-claim-unmentioned-counter.
 //! - `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true at a
-//!   claim's `requires` and a predicate simplification's (`PredicateRewriteRule`; a rewrite rule's
-//!   and a term equation's record both); ticket krust-equation-requires-readings.
+//!   claim's `requires` and a predicate simplification's (`PredicateRewriteRule`), and where a
+//!   term equation's `requires` is decided outside the evaluator's attempts: the definedness
+//!   fold's ceil-equation instances (`definedness`), the critical-pair conditions (`confluence`)
+//!   and the SMT lemma translation (`smt::translate_smt_lemma`); a rewrite rule's, and a term
+//!   equation's at the evaluator's attempts, record both; ticket krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
