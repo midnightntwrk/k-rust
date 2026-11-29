@@ -2983,3 +2983,29 @@ misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading any-member is t
   file = "kore.k"
   find = '''rule hookUnnamedBy(_, _) => false [owise]'''
   replace = '''rule hookUnnamedBy(H, A) => A ==K hargsUndRest andBool undRest(undClass(H)) ==K hUnnamed [owise]'''
+
+# --- BUFFER: the text's own buffer terms, read through their content (lane BUFFER; kore.k section 12 (e))
+
+[[mutation]]
+id = "buffer-concat-prepends"
+misunderstanding = "B +String S puts S's text before B's content, against domains.md:1947-1948 (+String \"appends the String to the end of the StringBuffer\") and kk:t474-stringbuffer-modules (2): StringBuffer2String((.StringBuffer +String \"a\") +String \"b\") is \"ab\". The edit is at rule t474-concat-appends (kore.k section 12 (e)): the content read is S's text followed by B's. native/controls/c1510-buffer-hooks-values kills it: r(\"\", \"ab\", \"ab\", \"\"); taken, its second argument is \"ba\". c1061 (c(\"ab\", \"\"); taken, c(\"ba\", \"\")), c1511 ({yes}; taken, the contents \"ab\" and \"ba\" apart, {chk(..)}) and c1513 (out(\"ab\"); taken, out(\"ba\")) kill it too"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t474-concat-appends]: bufApp(bufC(C), dvLitStr(T)) => bufC(C +String T)'''
+  replace = '''rule [t474-concat-appends]: bufApp(bufC(C), dvLitStr(T)) => bufC(T +String C)'''
+
+[[mutation]]
+id = "buffer-to-string-empty-none"
+misunderstanding = "StringBuffer2String at a buffer of empty content has no value, as though the empty buffer held no string, against domains.md:1945-1946 (.StringBuffer \"creates a new StringBuffer with current content equal to the empty string\") and kk:t474-stringbuffer-modules's statement (StringBuffer2String(.StringBuffer) = \"\"; the production is total). The edit is at rule t474-to-string-content (kore.k section 12 (e)): no value where the content is empty. native/controls/c1510-buffer-hooks-values kills it: r(\"\", \"ab\", \"ab\", \"\"); taken, r has no value at its first argument and the run has no final, done of the empty set. c1061 kills it too (c(\"ab\", \"\"); taken, done of the empty set)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t474-to-string-content]: bufStr(bufC(C), R:KoreSort) => vals(ListItem(strDv(R, C)))'''
+  replace = '''rule [t474-to-string-content]: bufStr(bufC(C), R:KoreSort) => #if C ==String "" #then vals(.List) #else vals(ListItem(strDv(R, C))) #fi'''
+
+[[mutation]]
+id = "buffer-equal-as-written"
+misunderstanding = "Two buffer terms are one element only where they are spelled alike, and two where their spellings differ, against kk:t474-stringbuffer-modules (3): a buffer is determined by its content, so .StringBuffer +String \"ab\" and (.StringBuffer +String \"a\") +String \"b\" are one element. The edit is at rule t474-buffer-match (kore.k section 4): the verdict is the spelling's (the same term matched, another apart), not the contents'. native/controls/c1511-buffer-one-content kills it: chk(X, X) => yes holds chk(concat(empty(), \"ab\"), concat(concat(empty(), \"a\"), \"b\")), {yes}; taken, the two spellings apart and the start final, {chk(..)}. c1512 (two contents) is unchanged by it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''
+  replace = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => #if P ==K T #then matched(.Map) #else apart #fi requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''

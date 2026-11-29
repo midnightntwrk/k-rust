@@ -342,6 +342,8 @@ reason = "neg-nan, decided neg-nan, makes --Float NaN a NaN of binary64, which N
 # answer.ts. Each waiver goes when the slice that reads its construct lands. FLOATREST (2026-11-29)
 # read FLOAT.exponent, FLOAT.float2int at a NaN and STRING.floatFormat at "%Rb": c1004, c1005 and
 # c1007 equal their ends (krust krun of kore.k at kdfloatrest, answer.ts), and their waivers are gone.
+# BUFFER (2026-11-29) read the three BUFFER hooks over the text's own buffer terms (kore.k section
+# 12 (e)): c1061 equals its end (krust krun of kore.k at kdbuffer, answer.ts), and its waiver is gone.
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1000-float-transcendental-at-zero/kore-k.toml"
@@ -461,14 +463,6 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-S
 cites = "kk:t751-string-literal-pattern"
 ticket = "KK-WAVE0-S2-STRING"
 reason = "t751 (3) and (7), refuses = true: an axiom whose pattern is a string literal alone leaves the module no theory, so a run asked of it is refused naming t751; kore.k answers the ticket of a string literal written as a pattern"
-
-[[waiver]]
-check = "expectation"
-program = "native/controls/c1061-attr-stringbuffer-impure/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
-cites = "kk:t474-stringbuffer-modules"
-ticket = "KK-WAVE0-S2-HOOK"
-reason = "t474: StringBuffer2String of .StringBuffer with \"a\" and \"b\" appended is \"ab\", of .StringBuffer \"\", and impure states nothing, so the end is c(\"ab\", \"\"); kore.k reads no BUFFER hook and answers the hook ticket"
 
 [[waiver]]
 check = "expectation"

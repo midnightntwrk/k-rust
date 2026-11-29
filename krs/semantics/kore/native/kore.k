@@ -2736,6 +2736,8 @@ module KORE-NATIVE
   // every x of the argument's sort (t124 (2), kk:t10-fn-innermost (2)); as a conjunction's operand,
   // \and(P, \top) is P. The matcher is the equations' too: an argument pattern \top holds every value.
   rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)
+  // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
+  rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
@@ -7644,6 +7646,8 @@ module KORE-NATIVE
                     | "collList"  [symbol(collList)]
                     | "collInt"   [symbol(collInt)]
                     | "collBool"  [symbol(collBool)]
+                    | "collBuf"   [symbol(collBuf)]   // a StringBuffer place (section 12 (e))
+                    | "collStr"   [symbol(collStr)]   // a String place (section 12 (e))
   syntax CollSig  ::= csig(List, CollSort) [symbol(csig)]   // the argument places, the result's
                     | "noCSig"             [symbol(noCSig)]
   syntax CollSig  ::= cSigOf(String) [function, total, symbol(cSigOf)]
@@ -7681,6 +7685,12 @@ module KORE-NATIVE
   rule cSigOf("SET.set2list")     => csig(ListItem(collSet), collList)
   rule cSigOf("MAP.keys_list")    => csig(ListItem(collMap), collList)
   rule cSigOf("MAP.values")       => csig(ListItem(collMap), collList)
+  // BUFFER (section 12 (e)): the three operations at the signatures STRING-BUFFER-HOOKED declares
+  // (domains.md:1973-1975); a StringBuffer place is a sort declared with BUFFER.StringBuffer's sort
+  // hook (1972), a String place one declared with STRING.String's.
+  rule cSigOf("BUFFER.empty")     => csig(.List, collBuf)
+  rule cSigOf("BUFFER.concat")    => csig(ListItem(collBuf) ListItem(collStr), collBuf)
+  rule cSigOf("BUFFER.toString")  => csig(ListItem(collBuf), collStr)
   rule cSigOf(_) => noCSig [owise]
   syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
   rule c1Hook(H) => cSigOf(H) =/=K noCSig
@@ -7704,9 +7714,11 @@ module KORE-NATIVE
   rule collSortsAre(_, _, _, _) => false [owise]
   rule collSortIs(_, _, S:KoreSort, collKItem) => S ==K kitemSort()
   rule collSortIs(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => collSortBy(hookIs(At, N, collDomain(D)), Sy, At, N, D)
-    requires D =/=K collKItem andBool D =/=K collInt andBool D =/=K collBool
+    requires D =/=K collKItem andBool D =/=K collInt andBool D =/=K collBool andBool D =/=K collBuf andBool D =/=K collStr
   rule collSortIs(_, At, S:KoreSort, collInt) => domainSort(At, S, "INT.Int")
   rule collSortIs(_, At, S:KoreSort, collBool) => domainSort(At, S, "BOOL.Bool")
+  rule collSortIs(_, At, S:KoreSort, collBuf) => domainSort(At, S, "BUFFER.StringBuffer")   // by its sort hook, as a collection's (section 12 (e))
+  rule collSortIs(_, At, S:KoreSort, collStr) => domainSort(At, S, "STRING.String")
   rule collSortIs(_, _, _, _) => false [owise]
   rule collSortBy(true, Sy, At, N:KoreId, D) => elemPasses(Sy, elemOf({At:Map [ N ]}:>List, noElem), D) requires N in_keys(At)
   rule collSortBy(_, _, _, _, _) => false [owise]
@@ -7723,6 +7735,8 @@ module KORE-NATIVE
   rule collDomain(collInt)   => "INT.Int"
   rule collDomain(collBool)  => "BOOL.Bool"
   rule collDomain(collKItem) => ""
+  rule collDomain(collBuf)   => "BUFFER.StringBuffer"
+  rule collDomain(collStr)   => "STRING.String"
   // The sort t405 [ruling.kore] (2) names at a collection's elements.
   syntax KoreSort ::= kitemSort() [function, total, symbol(kitemSort)]
   rule kitemSort() => `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts)
@@ -7827,6 +7841,8 @@ module KORE-NATIVE
   rule collAt("LIST.push", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => pushAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // the list is the second place
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
     requires queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (c); the hook sets are disjoint, written so the pairs with the two rules above are refuted
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => bufAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
+    requires bufOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (e); disjoint from the hook sets above, as written
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
@@ -8598,6 +8614,94 @@ module KORE-NATIVE
   rule elemArgs(_, _) => .KorePatterns [owise]   // dec's items are of the kind's shape: none reaches it
   rule unwrittenTicket(collList) => ticketListUnwritten()
   rule unwrittenTicket(_) => ticketCollUnwritten() [owise]
+
+  // ================================================================ 12 (e). BUFFER (lane BUFFER)
+  //
+  // kk:t474-stringbuffer-modules (settled), and k-rust-a8's ruling of 2026-11-29 (DECISIONS, "RANGEMAP
+  // and BUFFER values are the text's own terms"): a StringBuffer value is the text's own buffer term.
+  // No sentence says which \dv at a StringBuffer sort denotes which buffer, so kore.k writes none (a
+  // \dv there stays the gate's), and kore.k never calls krust, the implementation under test.
+  //   - Admission. A symbol hooked BUFFER.empty at () : B, BUFFER.concat at (B, S) : B or
+  //     BUFFER.toString at (B) : S, B a sort declared with BUFFER.StringBuffer's sort hook and S one
+  //     declared with STRING.String's (cSigOf rows, collBuf and collStr, collSortIs: by the hook
+  //     attributes, as a collection's sort is told; domains.md:1972-1975). A sentence of the text that
+  //     applies the symbol is KK-WAVE0-S2-HOOK-EQ's (plainHook, eqTicket), as at every hook.
+  //   - The content. t474 (2) describes the three operations by the buffer's content: .StringBuffer
+  //     "creates a new StringBuffer with current content equal to the empty string" (domains.md:1945-1946),
+  //     +String "appends the String to the end of the StringBuffer" (1947-1948), and StringBuffer2String
+  //     gives that content (1949-1951). So a buffer term's content (bufContent) is read through its own
+  //     symbols by their hooks: the unit's is the empty string (rule t474-empty-content), and that of
+  //     B +String S is B's content followed by S's text (t474-concat-appends), S a String literal
+  //     decoded as every String literal is (litOf). A term no such reading reaches (a constructor at
+  //     the buffer sort, kk:t103-ctor-hooked-sort's question; an unnamed value; a String place whose
+  //     value is no literal; a left side's buffer pattern holding a variable) has no content read here:
+  //     KK-WAVE0-S2-BUFFER-ARG.
+  //   - The written form. An application of BUFFER.empty or BUFFER.concat whose content is read is a
+  //     value written as itself, its arguments' values in place (bufStand): that term is the buffer
+  //     between applications, in a configuration and in an end, and a rule's match binds it as it
+  //     stands. StringBuffer2String's value at a buffer of content C is C, written as every String
+  //     value is (strDv; rule t474-to-string-content). An argument with no value leaves none
+  //     (kk:t30-hooks-strict).
+  //   - Equality. Each production is function and total, so each application is one element (t474
+  //     (4)); and two buffer terms of one content are one element (t474 (3): the paragraph gives the
+  //     sort axiomatically by the module over String, and the hooked operations as an implementation of
+  //     its string concatenation). Two of different contents are two elements, since StringBuffer2String,
+  //     a function, gives them different values. So where kore.k compares two buffer terms, in the
+  //     matcher (match, section 4, and through it keyBy, KEQUAL.eq and a variable met twice), the
+  //     verdict is read through their contents (bufSame, rule t474-one-content-one-element), never from
+  //     their spelling.
+  syntax Bool ::= bufOp(String) [function, total, symbol(bufOp)]
+  rule bufOp(H) => H ==String "BUFFER.empty" orBool H ==String "BUFFER.concat" orBool H ==String "BUFFER.toString"
+  syntax String ::= ticketBufArg() [function, total, symbol(ticketBufArg)]   // a buffer term whose content is not read
+  rule ticketBufArg() => "KK-WAVE0-S2-BUFFER-ARG"
+  // A buffer term's content: bufC(C), or bufNo where no reading of its symbols reaches it.
+  syntax BufC ::= bufC(String) [symbol(bufC)]
+                | "bufNo"      [symbol(bufNo)]
+  syntax BufC ::= bufContent(Facts, KorePattern)                         [function, total, symbol(bufContent)]
+                | bufContentBy(String, Facts, KorePatterns)              [function, total, symbol(bufContentBy)]
+                | bufApp(BufC, DvLit)                                    [function, total, symbol(bufApp)]
+  syntax DvLit ::= bufStrLit(Map, KorePattern)                           [function, total, symbol(bufStrLit)]
+  rule bufContent(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => bufContentBy(hookOf(At, G), facts(Fu, Di, In, At, Sy), Ps)
+    requires c1Sym(Sy, At, G)
+  rule bufContent(_, _) => bufNo [owise]
+  rule [t474-empty-content]: bufContentBy("BUFFER.empty", _, .KorePatterns) => bufC("")
+  rule bufContentBy("BUFFER.concat", facts(Fu, Di, In, At, Sy), `kore'Patterns`(B:KorePattern, `kore'Patterns`(S:KorePattern, .KorePatterns)))
+    => bufApp(bufContent(facts(Fu, Di, In, At, Sy), B), bufStrLit(At, S))
+  rule bufContentBy(_, _, _) => bufNo [owise]   // toString, or a collection hook: no buffer term
+  rule [t474-concat-appends]: bufApp(bufC(C), dvLitStr(T)) => bufC(C +String T)
+  rule bufApp(_, _) => bufNo [owise]
+  rule bufStrLit(At, \dv { S:KoreSort } ( L:KoreString )) => litOf(At, S, L) requires domainSort(At, S, "STRING.String")
+  rule bufStrLit(_, _) => dvLitNone [owise]
+  // The hooks: an empty or concat application stands as written, its arguments' values in place; toString
+  // gives the content.
+  syntax EvRes ::= bufAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(bufAt)]
+                 | bufBy(String, Ctx, KoreSymbolId, EvArgs)                          [function, total, symbol(bufBy)]
+                 | bufStand(BufC, KorePattern)                                       [function, total, symbol(bufStand)]
+                 | bufStr(BufC, KoreSort)                                            [function, total, symbol(bufStr)]
+  rule bufAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule bufAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => bufBy(H, Cx, F, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule bufBy(_, _, _, argNone) => vals(.List)
+  rule bufBy(_, _, _, argStop(E)) => E
+  rule bufBy("BUFFER.toString", Cx, F:KoreSymbolId, argVals(`kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => bufStr(bufContent(cxFa(Cx), B), resultAt(cxSy(Cx), F))
+  rule bufBy(H, Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
+    => bufStand(bufContent(cxFa(Cx), `kore'App`(F, .KoreSorts, Vs)), `kore'App`(F, .KoreSorts, Vs))
+    requires H =/=String "BUFFER.toString"
+  rule bufBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one place at toString, by the signature: none reaches it
+  rule bufStand(bufC(_), P:KorePattern) => vals(ListItem(P))
+  rule bufStand(bufNo, _) => evStop(unsupported(ticketBufArg()))
+  rule [t474-to-string-content]: bufStr(bufC(C), R:KoreSort) => vals(ListItem(strDv(R, C)))
+  rule bufStr(bufNo, _) => evStop(unsupported(ticketBufArg()))
+  // Two buffer terms compared (match, section 4): one element where their contents are one string,
+  // two where they differ; a term whose content is not read leaves the verdict to the ticket.
+  syntax Bool ::= bufHead(Facts, KorePattern) [function, total, symbol(bufHead)]
+  rule bufHead(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns))
+    => (hookOf(At, G) ==String "BUFFER.empty" orBool hookOf(At, G) ==String "BUFFER.concat") andBool c1Sym(Sy, At, G)
+  rule bufHead(_, _) => false [owise]
+  syntax Match ::= bufSame(BufC, BufC) [function, total, symbol(bufSame)]
+  rule [t474-one-content-one-element]: bufSame(bufC(A), bufC(B)) => #if A ==String B #then matched(.Map) #else apart #fi
+  rule bufSame(_, _) => undecided(unsupported(ticketBufArg())) [owise]
 
   // ================================================================ 12b. the hooks whose value K's text leaves open (NDHOOKS)
   //
