@@ -275,8 +275,8 @@ fn length(arguments: &[Term]) -> HookResult<BuiltinResult> {
 /// give `countAllOccurrences(S, "") = 1 +Int countAllOccurrences(S, "")` (the empty needle is
 /// found at 0 and nothing is consumed), which no integer satisfies, against the prose's count:
 /// the registry row count-empty-needle, a departure whose default is `description` (`n + 1`),
-/// read at [`empty_needle`] whatever `S` is, a symbolic one included; the unevaluated
-/// application at a symbolic `S` also keeps the simplifier from applying the diverging
+/// read at [`empty_needle`] where `S` is a value; at a symbolic `S` the application is left
+/// unevaluated, reading nothing, which also keeps the simplifier from applying the diverging
 /// equations.
 ///
 /// Where two occurrences of a non-empty `N` overlap, the prose's count of the indices `N`

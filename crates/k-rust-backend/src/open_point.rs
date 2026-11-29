@@ -2859,14 +2859,19 @@ fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]
             // Provisional work notes the ask, taken or not, for the enclosing scope to answer
             // once the caller has its answer (`PendingReads::record`).
             let provisional = record.provisional.as_mut().map(|asks| {
-                let ask = Ask {
-                    point,
-                    decided,
-                    readings: readings.to_vec(),
-                    load: false,
-                };
-                if !asks.contains(&ask) {
-                    asks.push(ask);
+                let noted = asks.iter().any(|ask| {
+                    !ask.load
+                        && ask.point == point
+                        && ask.decided == decided
+                        && ask.readings == readings
+                });
+                if !noted {
+                    asks.push(Ask {
+                        point,
+                        decided,
+                        readings: readings.to_vec(),
+                        load: false,
+                    });
                 }
             });
             (answer, provisional.is_some())

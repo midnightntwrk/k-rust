@@ -191,8 +191,9 @@ fn concat(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Builti
 /// A map of two or more bindings has two or more keys wherever it is defined (map concatenation
 /// binds each key once), and which of them the hook gives is not a consequence of the definition
 /// (kk:t206-collection-order-choice (3)): it is the open point collection-member-order
-/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: a
-/// strict run stops; a default-mode run takes `value-order` at `KItem` keys and records it). The
+/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: at
+/// constructor-like `KItem` keys and no rest a strict run stops, and a default-mode run takes
+/// `value-order` and records it; elsewhere nothing rests on the point and nothing stops). The
 /// evaluator's choice is the key `keys_list` lists first, the first of the map's stored entries
 /// (`ordered_entries`), so the two hooks agree: the least key in k-rust's term order. With every
 /// key constructor-like and no rest, the stored order is an order of the keys' values (domain

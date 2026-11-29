@@ -3174,14 +3174,27 @@ pub(crate) mod open_point_scopes {
 
     /// What `evaluation` gives in a scope of reading mode `mode`, for a step that reports no
     /// stop as an error (a decider answering no where it is not read): its result, the readings
-    /// the scope recorded, and the point the scope was opened at, if any.
+    /// the scope recorded, and the point the scope was opened at, if any. The readings the
+    /// evaluation noted as facts of the path, which a run's leaves list, are the scope's
+    /// (asserted): no reading reaches the path that the scope did not record, nor the reverse.
     pub(crate) fn in_scope<T>(
         mode: ReadingMode,
         evaluation: impl FnOnce() -> T,
     ) -> (T, Vec<ParameterReading>, Option<OpenPoint>) {
+        use crate::path_facts::PathFact;
         let scope = ReadingScope::enter(mode);
-        let result = evaluation();
-        (result, scope.readings(), scope.opened())
+        let (result, facts) = crate::path_facts::collect(evaluation);
+        let noted: Vec<_> = facts
+            .all()
+            .into_iter()
+            .filter_map(|fact| match fact {
+                PathFact::ParameterReading(reading) => Some(reading),
+                _ => None,
+            })
+            .collect();
+        let readings = scope.readings();
+        assert_eq!(noted, readings, "the path's readings are the scope's");
+        (result, readings, scope.opened())
     }
 
     /// `evaluation`, whose answer rests on `reading` of `point`, asks the point only where it

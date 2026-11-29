@@ -114,9 +114,10 @@ pub(super) fn evaluate(
 /// A set of two or more elements has two or more elements wherever it is defined (set
 /// concatenation is nilpotent), and which of them the hook gives is not a consequence of the
 /// definition (kk:t206-collection-order-choice (3)): it is the open point collection-member-order
-/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: a
-/// strict run stops; a default-mode run takes `value-order` on the library's `Set` and records
-/// it). The evaluator's choice is the element `Set2List` lists first, the first of the set's
+/// (kk:t451-collection-member-order), which an execution answers (`super::member_order`: on the
+/// library's `Set` of constructor-like members and no rest a strict run stops, and a
+/// default-mode run takes `value-order` and records it; elsewhere nothing rests on the point
+/// and nothing stops). The evaluator's choice is the element `Set2List` lists first, the first of the set's
 /// stored elements (`concrete_set`), so the two hooks agree: the least element in k-rust's term
 /// order. With every element constructor-like and no rest, the stored order is an order of the
 /// elements' values (domain values are canonical), so the choice is a function of the set, as
