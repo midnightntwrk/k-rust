@@ -603,3 +603,185 @@ fn applications_of_a_symbol_stated_one_way_are_apart_at_apart_arguments() {
         "{equation:?}"
     );
 }
+
+/// The written subsort sentence of `Sort{sub} < Sort{sup}`.
+fn subsort_sentence(sub: &str, sup: &str) -> String {
+    format!(
+        r"axiom{{R}} \exists{{R}}(Val:Sort{sup}{{}}, \equals{{Sort{sup}{{}}, R}}(Val:Sort{sup}{{}}, inj{{Sort{sub}{{}}, Sort{sup}{{}}}}(From:Sort{sub}{{}}))) [subsort{{Sort{sub}{{}}, Sort{sup}{{}}}}()]"
+    )
+}
+
+/// Sorts `U`, `S`, `T` and `K`, the injection, a plain constant `a` of `U` with one value (form
+/// F1), the subsort sentences `subsorts`, then `sentences`.
+fn injection_text(subsorts: &[(&str, &str)], sentences: &[&str]) -> String {
+    let mut written = vec![
+        r"axiom{R} \exists{R}(V:SortU{}, \equals{SortU{}, R}(V:SortU{}, a{}())) []".to_owned(),
+    ];
+    written.extend(subsorts.iter().map(|(sub, sup)| subsort_sentence(sub, sup)));
+    written.extend(sentences.iter().map(|sentence| (*sentence).to_owned()));
+    format!(
+        r#"[]
+    module MAIN
+        sort SortU{{}} []
+        sort SortS{{}} []
+        sort SortT{{}} []
+        sort SortK{{}} []
+        symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+        symbol a{{}}() : SortU{{}} []
+        {}
+    endmodule []"#,
+        written.join("\n        ")
+    )
+}
+
+/// The simple sorts named `names`.
+fn sorts(names: &[&str]) -> Vec<Sort> {
+    names.iter().map(|name| Sort::simple(*name)).collect()
+}
+
+/// The source sorts at which kk:t401-inj-ctor-distinct's convention holds of `name`, in order.
+fn injection_sources(definition: &BackendDefinition, name: &str) -> Vec<Sort> {
+    definition.symbols()[name]
+        .attributes
+        .injection_sources_apart()
+        .iter()
+        .cloned()
+        .collect()
+}
+
+/// kk:t401-inj-ctor-distinct's convention ([ruling] (1), settled; [ruling.kore] (6)): a symbol
+/// the scope test of its [ruling.kore] (4) selects, here a plain constant `c` of `T` with no
+/// attribute and one value, is apart from every injection into `T` from a sort strictly below
+/// it in the closure of the written subsort axioms, `U < S < T` giving `U` and `S` though only
+/// `U < S` and `S < T` are written. `inj{U, T}(a)` has one value, so `\equals(c, inj{U, T}(a))`
+/// is false and the two are distinct values, and so at `inj{S, T}(inj{U, S}(a))`. The contrast
+/// is a text without the subsort sentence of `S < T`: no pair has `T` above it, so nothing is
+/// added and the equation of `c` and `inj{U, S}(a)`'s image stays undecided where it is well
+/// sorted (here at `S`, with `c` of `S`).
+#[test]
+fn a_symbol_in_the_convention_scope_is_apart_from_an_injection_into_its_sort() {
+    let one_value = r"axiom{R} \exists{R}(V:SortT{}, \equals{SortT{}, R}(V:SortT{}, c{}())) []";
+    let definition = internalize(&injection_text(
+        &[("U", "S"), ("S", "T")],
+        &[r"symbol c{}() : SortT{} []", one_value],
+    ))
+    .expect("the text loads");
+    assert_eq!(
+        injection_sources(&definition, "c"),
+        sorts(&["SortS", "SortU"])
+    );
+    for injection in [
+        r"inj{SortU{}, SortT{}}(a{}())",
+        r"inj{SortS{}, SortT{}}(inj{SortU{}, SortS{}}(a{}()))",
+    ] {
+        assert_eq!(
+            equality_of_patterns(&definition, "c{}()", injection),
+            (Predicate::False, Predicate::True, true),
+            "{injection}"
+        );
+        assert_eq!(
+            equality_of_patterns(&definition, injection, "c{}()"),
+            (Predicate::False, Predicate::True, true),
+            "{injection}, reversed"
+        );
+    }
+
+    let one_value_s = r"axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, c{}())) []";
+    let unrelated = internalize(&injection_text(
+        &[("U", "T")],
+        &[r"symbol c{}() : SortS{} []", one_value_s],
+    ))
+    .expect("the text loads");
+    assert!(injection_sources(&unrelated, "c").is_empty());
+}
+
+/// The scope test reads the written text's keys: a symbol carrying any of `function`,
+/// `sortInjection`, `anywhere`, `macro`, `macro-rec`, `alias`, `alias-rec`, `idem` or `unit`,
+/// declared by a hooked-symbol sentence, or named by a `symbol-overload{}()` attribute, is left
+/// out, and so is one whose sort is not strictly above the source (`S` and `T` each below the
+/// other) or is `SortK`. The contrast in every text is a sibling `g` with no attribute, in scope
+/// at `U < T`; `assoc` and `comm` are no exclusion.
+#[test]
+fn the_convention_scope_leaves_out_each_excluded_key_and_every_non_strict_pair() {
+    let binary = |attributes: &str| {
+        injection_text(
+            &[("U", "T")],
+            &[
+                r"symbol g{}(SortT{}, SortT{}) : SortT{} []",
+                &format!(r"symbol h{{}}(SortT{{}}, SortT{{}}) : SortT{{}} [{attributes}]"),
+                r"symbol e{}() : SortT{} []",
+            ],
+        )
+    };
+    for attributes in [
+        "function{}()",
+        "sortInjection{}()",
+        "anywhere{}()",
+        "macro{}()",
+        "macro-rec{}()",
+        "alias'Kywd'{}()",
+        "alias-rec{}()",
+        "idem{}()",
+        "unit{}(e{}())",
+    ] {
+        let definition = internalize(&binary(attributes)).expect(attributes);
+        assert!(
+            injection_sources(&definition, "h").is_empty(),
+            "{attributes}"
+        );
+        assert_eq!(
+            injection_sources(&definition, "g"),
+            sorts(&["SortU"]),
+            "{attributes}"
+        );
+    }
+    for attributes in ["assoc{}()", "comm{}()", "constructor{}()"] {
+        let definition = internalize(&binary(attributes)).expect(attributes);
+        assert_eq!(
+            injection_sources(&definition, "h"),
+            sorts(&["SortU"]),
+            "{attributes}"
+        );
+    }
+
+    let hooked = internalize(&injection_text(
+        &[("U", "T")],
+        &[
+            r"symbol g{}() : SortT{} []",
+            r#"hooked-symbol h{}() : SortT{} [constructor{}(), hook{}("T401.none")]"#,
+        ],
+    ))
+    .expect("the hooked text loads");
+    assert!(injection_sources(&hooked, "h").is_empty());
+    assert_eq!(injection_sources(&hooked, "g"), sorts(&["SortU"]));
+
+    // `o = inj{U, T}(p)` is the overload's sentence; it would contradict the convention at `o`,
+    // which the attribute's argument leaves out.
+    let overload = internalize(&injection_text(
+        &[("U", "T")],
+        &[
+            r"symbol g{}() : SortT{} [constructor{}()]",
+            r"symbol o{}() : SortT{} [constructor{}()]",
+            r"symbol p{}() : SortU{} [constructor{}()]",
+            r"axiom{R} \equals{SortT{}, R}(o{}(), inj{SortU{}, SortT{}}(p{}())) [symbol-overload{}(o{}(), p{}())]",
+        ],
+    ))
+    .expect("the overload text loads");
+    assert!(injection_sources(&overload, "o").is_empty());
+    assert_eq!(injection_sources(&overload, "g"), sorts(&["SortU"]));
+
+    // `S < T` and `T < S`: `T` is below `S`, so neither pair is strict; `U < T` still is.
+    let cycle = internalize(&injection_text(
+        &[("U", "T"), ("S", "T"), ("T", "S")],
+        &[r"symbol g{}() : SortT{} []"],
+    ))
+    .expect("the cyclic text loads");
+    assert_eq!(injection_sources(&cycle, "g"), sorts(&["SortU"]));
+
+    let k = internalize(&injection_text(
+        &[("U", "K")],
+        &[r"symbol g{}() : SortK{} []"],
+    ))
+    .expect("the SortK text loads");
+    assert!(injection_sources(&k, "g").is_empty());
+}

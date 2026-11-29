@@ -5164,7 +5164,9 @@ mod tests {
 
     /// A definition whose `Float`, `MInt{8}` and renamed-`Int` operations carry the `smt-hook`s
     /// `domains.md` gives them (and `fg.gt`, which names no SMT-LIB function): the solver
-    /// interprets none of these sorts.
+    /// interprets neither `Float` nor the renamed `Int`, and over `MInt{8}`, which it reads as
+    /// `(_ BitVec 8)`, it reads no `smt-hook` but `=` and `ite`, and these symbols carry no
+    /// `MINT` hook (`smt::mint_operation`).
     fn uninterpreted_sort_hook_definition() -> BackendDefinition {
         let syntax = parse_definition(
             r#"[]
@@ -5203,7 +5205,8 @@ mod tests {
         BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
     }
 
-    /// An atom over a sort the solver does not interpret is an opaque Boolean, so the `Int`
+    /// An atom the solver does not read (over a sort it does not interpret, or an `MInt{8}`
+    /// application whose symbol carries no `MINT` hook) is an opaque Boolean, so the `Int`
     /// facts beside it stay decidable: `X >Int 5 ∧ X <Int 3` is refuted whatever the atom says,
     /// and `X >Int 5` still implies `X >Int 4` beside it.
     #[test]
@@ -5252,8 +5255,8 @@ mod tests {
     }
 
     /// `MInt2Unsigned(Int2MInt(X)) <Int 0` holds of no 8-bit machine integer, but the solver
-    /// does not interpret `MInt`, so it reads the `MInt2Unsigned` value as an unconstrained
-    /// integer: the query is `Sat` of an approximate translation, which shows no K valuation, so
+    /// reads no conversion between `Int` and `MInt`, so it reads the `MInt2Unsigned` value as an
+    /// unconstrained integer: the query is `Sat` of an approximate translation, which shows no K valuation, so
     /// no model is returned for it.
     #[test]
     fn an_int_over_a_machine_integer_has_no_model_as_a_k_valuation() {
@@ -5277,6 +5280,137 @@ mod tests {
                 &Substitution::new()
             ))),
             Ok(Ok(ModelResult::Unknown(APPROXIMATE_MODEL_REASON.into())))
+        );
+    }
+
+    /// A definition of 8-bit machine integers with `MINT` hooks, `SortMInt` hooked `MINT.MInt`
+    /// where `hooked`, and declared with domain values and no hook otherwise.
+    fn mint_definition(hooked: bool) -> BackendDefinition {
+        let sort = if hooked {
+            r#"hooked-sort SortMInt{S} [hook{}("MINT.MInt"), hasDomainValues{}()]"#
+        } else {
+            "sort SortMInt{S} [hasDomainValues{}()]"
+        };
+        let syntax = parse_definition(&format!(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+                hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+                {sort}
+                sort Sort8{{}} []
+                hooked-symbol eqMInt{{}}(SortMInt{{Sort8{{}}}}, SortMInt{{Sort8{{}}}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("MINT.eq"), smt-hook{{}}("=")]
+                hooked-symbol addMInt{{}}(SortMInt{{Sort8{{}}}}, SortMInt{{Sort8{{}}}}) : SortMInt{{Sort8{{}}}}
+                    [function{{}}(), total{{}}(), hook{{}}("MINT.add"), smt-hook{{}}("bvadd")]
+                hooked-symbol negMInt{{}}(SortMInt{{Sort8{{}}}}) : SortMInt{{Sort8{{}}}}
+                    [function{{}}(), total{{}}(), hook{{}}("MINT.neg"), smt-hook{{}}("bvuminus")]
+                hooked-symbol ultMInt{{}}(SortMInt{{Sort8{{}}}}, SortMInt{{Sort8{{}}}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("MINT.ult"), smt-hook{{}}("bvult")]
+                hooked-symbol sltMInt{{}}(SortMInt{{Sort8{{}}}}, SortMInt{{Sort8{{}}}}) : SortBool{{}}
+                    [function{{}}(), total{{}}(), hook{{}}("MINT.slt"), smt-hook{{}}("bvslt")]
+            endmodule []"#
+        ))
+        .expect("definition should parse");
+        BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
+    }
+
+    /// The machine integers are bit patterns of their width: one is not two literals at once,
+    /// a sum wraps modulo `2^8`, negation is `bvneg` (the `smt-hook` `bvuminus` names no SMT-LIB
+    /// function and is not read), and `255p8` is the greatest unsigned and a negative signed
+    /// value. Each is `Unsat` where the predicates hold of no 8-bit pattern; a `Sat` over the
+    /// bit-vector sort reads no model (`SmtSort::exactness`).
+    #[test]
+    fn machine_integer_predicates_are_decided_over_their_bit_patterns() {
+        let definition = mint_definition(true);
+        let solver = Z3Solver::new(&definition).unwrap();
+        let fact = |source: &str| Predicate::Term(term(&definition, source));
+        let x = "X:SortMInt{Sort8{}}";
+        let literal = |text: &str| format!(r#"\dv{{SortMInt{{Sort8{{}}}}}}("{text}")"#);
+        let is = |text: &str| fact(&format!("eqMInt{{}}({x}, {})", literal(text)));
+        let unsat = |predicates: &[Predicate]| {
+            assert_eq!(
+                cause(solver.is_sat(predicates, &Substitution::new())),
+                Ok(Ok(Satisfiability::Unsat)),
+                "{predicates:?}"
+            );
+        };
+        unsat(&[is("1p8"), is("0p8")]);
+        // `256p8` is read as its residue, `0p8`.
+        unsat(&[is("1p8"), is("256p8")]);
+        unsat(&[
+            is("255p8"),
+            fact(&format!(
+                "eqMInt{{}}(addMInt{{}}({x}, {}), {})",
+                literal("1p8"),
+                literal("1p8")
+            )),
+        ]);
+        unsat(&[
+            is("1p8"),
+            fact(&format!("eqMInt{{}}(negMInt{{}}({x}), {})", literal("1p8"))),
+        ]);
+        unsat(&[
+            is("255p8"),
+            fact(&format!("ultMInt{{}}({x}, {})", literal("254p8"))),
+        ]);
+        unsat(&[
+            is("255p8"),
+            fact(&format!("sltMInt{{}}({}, {x})", literal("0p8"))),
+        ]);
+        assert_eq!(
+            cause(solver.check_predicates(
+                &[is("255p8")],
+                &Substitution::new(),
+                &[fact(&format!("sltMInt{{}}({x}, {})", literal("0p8")))]
+            )),
+            Ok(Ok(Validity::Valid))
+        );
+        let one = is("1p8");
+        assert_eq!(
+            cause(solver.is_sat(std::slice::from_ref(&one), &Substitution::new())),
+            Ok(Ok(Satisfiability::Sat))
+        );
+        assert_eq!(
+            cause(solver.get_model(&ModelQuery::for_solver_tests(&[one], &Substitution::new()))),
+            Ok(Ok(ModelResult::Unknown(APPROXIMATE_MODEL_REASON.into())))
+        );
+    }
+
+    /// A sort named `SortMInt` without the hook `MINT.MInt` holds no bit patterns, so a predicate
+    /// over it is an opaque Boolean, and two such predicates are not refuted together.
+    #[test]
+    fn an_unhooked_machine_integer_sort_is_not_read_as_bit_vectors() {
+        let definition = mint_definition(false);
+        let solver = Z3Solver::new(&definition).unwrap();
+        let is = |value: &str| {
+            Predicate::Term(term(
+                &definition,
+                &format!(r#"eqMInt{{}}(X:SortMInt{{Sort8{{}}}}, Y{value}:SortMInt{{Sort8{{}}}})"#),
+            ))
+        };
+        let distinct = Predicate::Term(term(
+            &definition,
+            "ultMInt{}(Y0:SortMInt{Sort8{}}, Y1:SortMInt{Sort8{}})",
+        ));
+        assert_eq!(
+            cause(solver.is_sat(&[is("0"), is("1"), distinct.clone()], &Substitution::new())),
+            Ok(Ok(Satisfiability::Sat))
+        );
+        let hooked = mint_definition(true);
+        let solver = Z3Solver::new(&hooked).unwrap();
+        let is = |value: &str| {
+            Predicate::Term(term(
+                &hooked,
+                &format!(r#"eqMInt{{}}(X:SortMInt{{Sort8{{}}}}, Y{value}:SortMInt{{Sort8{{}}}})"#),
+            ))
+        };
+        let distinct = Predicate::Term(term(
+            &hooked,
+            "ultMInt{}(Y0:SortMInt{Sort8{}}, Y1:SortMInt{Sort8{}})",
+        ));
+        assert_eq!(
+            cause(solver.is_sat(&[is("0"), is("1"), distinct], &Substitution::new())),
+            Ok(Ok(Satisfiability::Unsat))
         );
     }
 

@@ -2143,13 +2143,18 @@ module KORE-NATIVE
   rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool ovlBoth(Di, F, G) andBool notBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
   // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: false under
-  // kk:t493-injective-attribute-alone's default unique-output), or ctorOneWay (below: the symbol
+  // kk:t493-injective-attribute-alone's default unique-output, within that row's scope; false also
+  // outside it, where kore.k reads no one-way fact from the attribute), or ctorOneWay (below: the symbol
   // carries constructor{}(), under kk:t396-ctor-attribute-alone's default constructors-for-sort).
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => noWhy
     requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F)
   // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
-  // proposal no entry rules.
-  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
+  // proposal no entry rules. Where the symbol is kk:t801-injective-function-symbol's and the
+  // readings part there (injFunctionOpenWay, section 3 "the decided defaults"), the one-way fact
+  // turns on that entry's open point (injective-word states it, its other readings do not), which
+  // has no registry row: the ticket KK-T801-INJECTIVE-FUNCTION (TICKETS.toml), not a decided absence.
+  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId)
+    => why(unsupported(#if injFunctionOpenWay(At, F) #then ticketInjFunction() #else ticketUnstated() #fi))
     requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F))
 
   // ---------------------------------------------------------------- 3b. overload families (OVLSLICE, increment 1)
@@ -2421,6 +2426,12 @@ module KORE-NATIVE
   // kore.k does not read (injFunctionOpen; oneValueWhy answers its ticket where the one value would
   // rest on the attribute alone).
   rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+  // The one-way fact has the same scope. Within the row, unique-output states no injectivity:
+  // false. Outside it kore.k reads no one-way fact from the attribute either, so the value is false
+  // at every symbol, and the scope shows in what the missing fact answers: at t801's symbols where
+  // its readings part (injFunctionOpenWay, below) oneWayWhy answers t801's ticket, not the unstated
+  // fact's. At r|-> kk:t469-rangemap-element-choice-writings's injective-word does state the no
+  // confusion, which this function does not read (the unstated fact's answer, as before).
   rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false
   // kk:t801-injective-function-symbol's symbols: injective{}() and function{}(), no anywhere{}(),
   // and not r|-> (t469's). Its readings agree at the corpus's only such symbols, _|->_ and SetItem,
@@ -2432,6 +2443,14 @@ module KORE-NATIVE
     => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) =/=String "RANGEMAP.elementRng"
   rule ticketInjFunction() => "KK-T801-INJECTIVE-FUNCTION"
+  // The one-way fact at those symbols: they also answer one-way questions at _|->_ and SetItem
+  // (functional{}() does not answer those), where t801 (2) and reason (6) rule that the readings do
+  // not part: two applications of hook{}("MAP.element") or hook{}("SET.element") at different
+  // arguments share no element by K's text under every reading. So the ticket is not theirs; kore.k
+  // does not read that sentence from the hook, and they keep the unstated fact's answer.
+  syntax Bool ::= injFunctionOpenWay(Map, KoreSymbolId) [function, total, symbol(injFunctionOpenWay)]
+  rule injFunctionOpenWay(At, F:KoreSymbolId)
+    => injFunctionOpen(At, F) andBool hookOf(At, F) =/=String "MAP.element" andBool hookOf(At, F) =/=String "SET.element"
   //
   // kk:t397-functional-attribute-alone, parameter functional-attribute-meaning, default
   // functional-axiom. The reading's statement: functional{}() "states the pattern for all x there is

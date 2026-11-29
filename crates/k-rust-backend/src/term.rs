@@ -466,6 +466,19 @@ pub struct SymbolAttributes {
     /// (`open_point::separates_overloaded`). Not part of the declaration: it is read from the
     /// definition's overload axioms once every symbol and sort is known.
     pub(crate) overload_family: Option<crate::definition::FamilyClosure>,
+    /// The source sorts `S'` at which kk:t401-inj-ctor-distinct's convention ([ruling] (1),
+    /// settled) holds of this symbol `c : S1 ... Sn -> S`: the theory holds
+    /// `\not(\and(c(X̄), inj{S', S}(Y)))` ([ruling.kore] (6)), so no element is both among
+    /// those an application of `c` denotes and an injected element of `S'`. Read from the
+    /// written text alone by the scope test of [ruling.kore] (4) (`definition::t401_scope`):
+    /// `c` is declared by a symbol sentence, not a hooked one, with no sort variable and a
+    /// result sort `S` other than `SortK`, carries none of `function`, `sortInjection`,
+    /// `anywhere`, `macro`, `macro-rec`, `alias`, `alias-rec`, `idem` and `unit`, and is named
+    /// by no `symbol-overload{}()` attribute; `S'` is strictly below `S` in the closure of the
+    /// written subsort axioms and `S` is not below or equal to `S'`. Empty for every other
+    /// symbol. Not part of the declaration: it is read from the definition's subsort and
+    /// overload axioms once every symbol and sort is known, so it is empty until then.
+    pub(crate) apart_from_injections: Arc<BTreeSet<Sort>>,
     /// The symbol is declared `functional{}()` and nothing else gives it exactly one value at
     /// every argument (`definition::functional_attribute_alone`: no written one-value sentence,
     /// no constructed role, not `function{}()` beside `total{}()`), so that its one value is
@@ -550,6 +563,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             stated,
             cell_collection_instance: false,
             overload_family: None,
+            apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
         }
@@ -581,6 +595,7 @@ impl SymbolAttributes {
             stated: StatedSymbolFacts::default(),
             cell_collection_instance: false,
             overload_family: None,
+            apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
         }
@@ -590,6 +605,21 @@ impl SymbolAttributes {
     #[must_use]
     pub fn stated_facts(&self) -> &StatedSymbolFacts {
         &self.stated
+    }
+
+    /// kk:t401-inj-ctor-distinct's convention holds of this symbol at the source sort `source`
+    /// (the field `apart_from_injections`): no element is both an application of the symbol
+    /// and `inj{source, S}(y)` for its result sort `S`.
+    #[must_use]
+    pub fn apart_from_injection(&self, source: &Sort) -> bool {
+        self.apart_from_injections.contains(source)
+    }
+
+    /// The source sorts at which kk:t401-inj-ctor-distinct's convention holds of this symbol
+    /// ([`Self::apart_from_injection`]), in order.
+    #[must_use]
+    pub fn injection_sources_apart(&self) -> &BTreeSet<Sort> {
+        &self.apart_from_injections
     }
 
     /// These attributes with the symbol's type set to `symbol_type`: for builders and tests.
@@ -988,6 +1018,9 @@ impl SymbolAttributes {
             cell_collection_instance: _,
             // Read from the definition's overload axioms, not declared by this symbol.
             overload_family: _,
+            // Read from the definition's subsort and overload axioms by kk:t401's scope test,
+            // not declared by this symbol.
+            apart_from_injections: _,
             // Read from the definition's sentences, not declared by this symbol.
             functional_axiom_alone: _,
             // Read from the definition's sentences, not declared by this symbol.
@@ -3924,13 +3957,23 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
 /// ([`head::SameApplication::of_stated_one_way`]) are decided by their argument pairs, each
 /// pair under its own gate here: the sentence makes the two disjoint wherever a pair of
 /// arguments is, which asks nothing of the applications' own definedness.
+///
+/// An application and an injection into its result sort are apart where
+/// kk:t401-inj-ctor-distinct's convention holds of the symbol at the injection's source sort
+/// ([`head::Apart::of_convention_injection`]), under the same gate as a stated pair: the
+/// convention's sentence is of the stated form F2's shape, and makes the two disjoint, not
+/// different values where both may be empty. A free constructor's application and an
+/// injection have fixed roots, which [`apart_step`] separates before this is asked.
 #[inline]
 fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
     if let Some(same) = head::SameApplication::of_stated_one_way(left, right) {
         return ApartStep::Arguments(same);
     }
-    with_one_side_defined(left, right, || head::Apart::of_stated_symbols(left, right))
-        .map_or(ApartStep::Undecided, ApartStep::Apart)
+    with_one_side_defined(left, right, || {
+        head::Apart::of_stated_symbols(left, right)
+            .or_else(|| head::Apart::of_convention_injection(left, right))
+    })
+    .map_or(ApartStep::Undecided, ApartStep::Apart)
 }
 
 /// `decide`'s answer where one of `left` and `right` is defined on every valuation, and `None`

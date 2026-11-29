@@ -1729,6 +1729,18 @@ struct MutantRuns {
     loads: Vec<StoredLoad>,
     /// How many given loads the session's calls took in place of loading.
     loads_taken: usize,
+    /// The outside stop of the session's mutant runs ([`BaselineSession::with_cancel`]).
+    cancel: Option<kink_native::execution::CancelHandle>,
+}
+
+impl MutantRuns {
+    /// Whether the session's mutant runs were stopped from outside
+    /// ([`BaselineSession::with_cancel`]).
+    fn cancelled(&self) -> bool {
+        self.cancel
+            .as_ref()
+            .is_some_and(kink_native::execution::CancelHandle::is_cancelled)
+    }
 }
 
 /// A mutant's load and check kept for another session's call (kink-flow `run --jobs`): the
@@ -1921,6 +1933,19 @@ impl<'v> BaselineSession<'v> {
         self
     }
 
+    /// The session, every mutant run of its calls stopped from outside once `cancel` is
+    /// cancelled (kink-native `CancelHandle`; a fork's job, kink-flow `run --jobs`, placed after a
+    /// kill its call found). Only the mutant's runs are under it, never its load, its checks or a
+    /// baseline run. A run the handle stopped, or one it was cancelled during or before, is no
+    /// evidence ([`ExecutionFailureKind::Cancelled`]): it is neither kept nor judged, every test
+    /// of the call after it is planned `Failed(Cancelled)` with no run, and the session is never
+    /// adopted ([`Self::adopt_mutant_runs`]). A handle never cancelled changes nothing.
+    #[must_use]
+    pub fn with_cancel(mut self, cancel: kink_native::execution::CancelHandle) -> Self {
+        self.mutants.cancel = Some(cancel);
+        self
+    }
+
     /// Whether the session holds a mutant's load ([`Self::with_mutant_load_kept`]).
     #[must_use]
     pub fn holds_mutant_load(&self) -> bool {
@@ -1959,6 +1984,10 @@ impl<'v> BaselineSession<'v> {
             std::ptr::eq(self.validator, other.validator),
             "a session adopts only the runs of a session of its own validator"
         );
+        // A session whose runs were stopped from outside gives nothing ([`Self::with_cancel`]).
+        if other.mutants.cancelled() {
+            return 0;
+        }
         let mut taken = 0;
         for load in other.mutants.loads {
             let digest = load.sides.runtime.digest;
@@ -4688,6 +4717,11 @@ fn run_tests_sharing(
             });
             continue;
         }
+        // A session stopped from outside runs nothing more: the test is no evidence.
+        if mutants.cancelled() {
+            cancelled_test(test, &mut tests, &mut evidence);
+            continue;
+        }
         let key = (sides.evidence_key(), test.id.clone());
         let cached = observations
             .evidence
@@ -4748,23 +4782,49 @@ fn run_tests_sharing(
                 match stored {
                     Some(stored) => stored,
                     None => {
-                        let (evidence, cache) = sides.runtime.run_compared(
-                            campaign,
-                            request,
-                            RunBounds {
-                                max_work: None,
-                                max_polls: pair.mutant_max_polls,
-                            },
-                            baseline_record(baseline),
-                        );
+                        let mut run = || {
+                            sides.runtime.run_compared(
+                                campaign,
+                                request,
+                                RunBounds {
+                                    max_work: None,
+                                    max_polls: pair.mutant_max_polls,
+                                },
+                                baseline_record(baseline),
+                            )
+                        };
+                        let (made, cache) = match &mutants.cancel {
+                            Some(cancel) => {
+                                // A test's stop from outside as the run starts: kink-native links
+                                // the run's token already cancelled.
+                                #[cfg(test)]
+                                if tests::CANCEL_BEFORE_MUTANT_RUN.with(std::cell::Cell::get)
+                                    == Some(evidence.len())
+                                {
+                                    cancel.cancel();
+                                }
+                                kink_native::execution::cancelling(cancel, run)
+                            }
+                            None => run(),
+                        };
+                        // A run the handle was cancelled during or before is neither kept nor
+                        // judged, whatever it gave ([`BaselineSession::with_cancel`]).
+                        if mutants.cancelled() {
+                            #[cfg(test)]
+                            tests::CANCELLED_MADE.with(|made_runs| {
+                                made_runs.borrow_mut().push(made.run.clone());
+                            });
+                            cancelled_test(test, &mut tests, &mut evidence);
+                            continue;
+                        }
                         if let Some(key) = shared.filter(|_| mutants.keep) {
                             mutants.runs.push(StoredMutantRun {
                                 key,
-                                evidence: evidence.clone(),
+                                evidence: made.clone(),
                                 cache: cache.clone(),
                             });
                         }
-                        (evidence, cache)
+                        (made, cache)
                     }
                 }
             }
@@ -4911,6 +4971,26 @@ fn run_tests_sharing(
         evidence.push(mutant);
     }
     (tests, evidence, recordings)
+}
+
+/// Plans `test` as a run stopped from outside ([`ExecutionFailureKind::Cancelled`],
+/// [`BaselineSession::with_cancel`]), with evidence of no run: no end, no note, nothing judged.
+fn cancelled_test(test: &TestCase, tests: &mut Vec<TestPlan>, evidence: &mut Vec<TestEvidence>) {
+    tests.push(TestPlan {
+        test_id: test.id.clone(),
+        run: TestRun::Failed(ExecutionFailureKind::Cancelled),
+    });
+    evidence.push(TestEvidence {
+        test_id: test.id.clone(),
+        run: SideRun::Failed(ExecutionFailureKind::Cancelled),
+        notes: RunNotes::default(),
+        ends: BTreeSet::new(),
+        undefined_steps: false,
+        one_sided_ends: BTreeSet::new(),
+        stop_ends: BTreeSet::new(),
+        end_readings: BTreeMap::new(),
+        payloads: BTreeMap::new(),
+    });
 }
 
 /// The baseline's record of its channels in its run's evidence `evidence`, when it has one.
@@ -7404,6 +7484,7 @@ impl From<&ExecutionAdapterFailure> for ExecutionFailureKind {
             | ExecutionAdapterFailure::ContractViolation(_)
             | ExecutionAdapterFailure::UninhabitedVariable(_) => Self::Infrastructure,
             ExecutionAdapterFailure::StopCondition(_) => Self::StopCondition,
+            ExecutionAdapterFailure::Cancelled => Self::Cancelled,
         }
     }
 }
@@ -7481,6 +7562,14 @@ mod tests {
         /// that met a stack stop (`load_stack_stops`), a definition-level exclusion.
         pub(super) static STACK_STOPPED_MUTANT_LOADS: std::cell::Cell<bool> =
             const { std::cell::Cell::new(false) };
+        /// The test, by its place in the call's evidence, as whose mutant run starts on this
+        /// thread the session's outside handle is cancelled ([`BaselineSession::with_cancel`]).
+        pub(super) static CANCEL_BEFORE_MUTANT_RUN: std::cell::Cell<Option<usize>> =
+            const { std::cell::Cell::new(None) };
+        /// What each mutant run the outside handle stopped gave on this thread, before it was
+        /// discarded.
+        pub(super) static CANCELLED_MADE: std::cell::RefCell<Vec<SideRun>> =
+            const { std::cell::RefCell::new(Vec::new()) };
     }
 
     /// CF-33d: a judgement of a run the backend refuses leaves its slots unknown for a reason
@@ -10227,6 +10316,186 @@ mod tests {
                             assert_eq!(run, serial, "{case}");
                         }
                     }
+                })
+                .unwrap()
+                .join()
+                .unwrap();
+        }
+
+        /// kink-flow `run --jobs`'s cancel past a kill ([`BaselineSession::with_cancel`]): a fork's
+        /// call of one mutant over two tests whose handle is cancelled as the second test's run
+        /// starts runs the first as a fresh session does and keeps it, while the second run,
+        /// stopped through kink-native's linked token, gives `Cancelled`, never `TimeLimit`, is
+        /// planned `Failed(Cancelled)` and is not kept. The cancelled session gives nothing: the
+        /// session it is offered to adopts no run and no load, and its own call then loads, checks
+        /// and runs both tests itself, giving exactly the serial run. So no outcome, record or
+        /// adoption can come from a cancelled run.
+        #[test]
+        #[ignore = "kink"]
+        fn a_call_cancelled_mid_call_keeps_and_gives_nothing() {
+            use k_rust::{
+                definition::Sentence,
+                kast::{Sort, Term},
+            };
+            use kink_patch::{Discovery, Edit, SiteSelector, derive_sites, select};
+            use stage_log::Stage;
+            std::thread::Builder::new()
+                .stack_size(16 * 1024 * 1024)
+                .spawn(|| {
+                    let validator = NativeValidator::bind(
+                        input_test_support::load("counter.k"),
+                        k_rust::kompile::CompileOptions::default(),
+                    );
+                    let baseline = validator.baseline();
+                    let at = input_test_support::rule(baseline, "COUNTER.branch");
+                    let mut replacement = baseline.sentence(&at).unwrap().clone();
+                    let Sentence::Rule { requires, .. } = &mut replacement else {
+                        panic!("rule");
+                    };
+                    *requires = Term::Token {
+                        token: "false".into(),
+                        sort: Sort::new("Bool"),
+                    };
+                    let discovery = Discovery::empty(baseline, false, false)
+                        .union(
+                            &derive_sites(
+                                baseline,
+                                "site",
+                                &[
+                                    SiteSelector::RuleLabel("COUNTER.branch".into()),
+                                    SiteSelector::Path(vec![0]),
+                                ],
+                            )
+                            .unwrap(),
+                        )
+                        .unwrap();
+                    let generations = [select(&discovery, kink_patch::SelectionPolicy::Each, 1)
+                        .unwrap()
+                        .fold("requires-false", |_| {
+                            Patch::new(vec![Edit::ReplaceSentence {
+                                at: at.clone(),
+                                replacement: replacement.clone(),
+                            }])
+                            .unwrap()
+                        })
+                        .unwrap()];
+                    let z = |b: &str| Pattern::DomainValue {
+                        sort: k_rust::kompile::initial_configuration::kore_sort("SortBool"),
+                        value: b.into(),
+                    };
+                    let tests = ["true", "false"].map(|b| TestCase {
+                        id: format!("choose-{b}"),
+                        initial_state: input_test_support::initial_state(
+                            input_test_support::app("Lblchoose", vec![z(b)]),
+                            "SortControl",
+                        ),
+                        oracles: vec![
+                            OracleDeclaration::new(
+                                CrashPolicy::CompareIdentity,
+                                Projection::State(StateProjection::WholeTerm),
+                            )
+                            .unwrap(),
+                        ],
+                    });
+                    let ids = tests
+                        .iter()
+                        .map(|test| test.id.as_str())
+                        .collect::<Vec<_>>();
+                    let campaign = Campaign {
+                        validator: &validator,
+                        module: "COUNTER",
+                        observation: &[],
+                        classify: &|_| ExecutionTerminalKind::Normal,
+                        tests: &tests,
+                        budget: ExecutionBudget {
+                            time: std::time::Duration::from_secs(30),
+                            max_depth: Some(32),
+                            max_simplification_iterations: 1000,
+                            max_breadth: None,
+                        },
+                    };
+                    let address = std::ptr::from_ref(&campaign).addr();
+                    let thread = std::thread::current().id();
+                    // The stages of the mutant's turn of the calls since `start`.
+                    let mutant_stages = |start: usize| {
+                        let log = stage_log::LOG.lock().unwrap()[start..]
+                            .iter()
+                            .filter(|(at, _, on)| *at == address && *on == thread)
+                            .map(|(_, stage, _)| *stage)
+                            .collect::<Vec<_>>();
+                        let turn = log
+                            .iter()
+                            .position(|stage| *stage == Stage::Mutant(0))
+                            .expect("the mutant's turn");
+                        log[turn + 1..].to_vec()
+                    };
+                    // The full schedule runs both tests whatever the first gives.
+                    let options = CampaignOptions {
+                        schedule: ScheduleMode::Full,
+                        selection: SelectionPolicy::None,
+                        share_evidence: false,
+                        run: RunOptions::default(),
+                        compile_workers: 1,
+                    };
+                    let serial = run_campaign_multi_with(
+                        &campaign,
+                        &generations,
+                        &options,
+                        &mut BaselineSession::new(&validator),
+                    )
+                    .unwrap();
+                    let mut session = BaselineSession::new(&validator);
+                    let cancel = kink_native::execution::CancelHandle::new();
+                    let mut worker = session.fork(&ids).with_cancel(cancel.clone());
+                    CANCELLED_MADE.with(|made| made.borrow_mut().clear());
+                    CANCEL_BEFORE_MUTANT_RUN.with(|at| at.set(Some(1)));
+                    let cancelled =
+                        run_campaign_multi_with(&campaign, &generations, &options, &mut worker);
+                    CANCEL_BEFORE_MUTANT_RUN.with(|at| at.set(None));
+                    let cancelled = cancelled.unwrap();
+                    assert!(cancel.is_cancelled());
+                    let plan = &cancelled.mutants[0].plan;
+                    assert_eq!(plan.mutant_failure, None);
+                    assert_eq!(
+                        plan.tests
+                            .iter()
+                            .map(|test| test.test_id.as_str())
+                            .collect::<Vec<_>>(),
+                        ids
+                    );
+                    // The first test ran before the cancel, as a fresh session runs it.
+                    assert_eq!(plan.tests[0].run, serial.mutants[0].plan.tests[0].run);
+                    // The second was stopped by the outside handle: no time limit, no evidence.
+                    assert_eq!(
+                        plan.tests[1].run,
+                        TestRun::Failed(ExecutionFailureKind::Cancelled)
+                    );
+                    assert_eq!(
+                        CANCELLED_MADE.with(|made| made.borrow().clone()),
+                        [SideRun::Failed(ExecutionFailureKind::Cancelled)],
+                        "kink-native stopped the run through its linked token"
+                    );
+                    assert_eq!(worker.mutant_runs(), ["choose-true"]);
+                    // A cancelled session gives nothing, not even the run made before the cancel.
+                    assert_eq!(session.adopt_mutant_runs(worker, &|_| true), 0);
+                    assert!(session.mutant_runs().is_empty());
+                    assert!(!session.holds_mutant_load());
+                    let start = stage_log::LOG.lock().unwrap().len();
+                    let run =
+                        run_campaign_multi_with(&campaign, &generations, &options, &mut session)
+                            .unwrap();
+                    assert_eq!(session.mutant_loads_taken(), 0);
+                    assert_eq!(
+                        mutant_stages(start),
+                        [
+                            Stage::Backend,
+                            Stage::Consistency,
+                            Stage::Execute,
+                            Stage::Execute
+                        ],
+                        "the call loads, checks and runs everything itself"
+                    );
+                    assert_eq!(run, serial);
                 })
                 .unwrap()
                 .join()

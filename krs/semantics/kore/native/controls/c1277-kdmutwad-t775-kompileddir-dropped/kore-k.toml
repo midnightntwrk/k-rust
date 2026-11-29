@@ -29,15 +29,16 @@
 #   undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
 #   2.3, "Where a point bears", t03's even at a rule with no competitor): the end is open on
 #   kk:t775-kreflection-world and kk:t03-applied-rule-blocks.
-#   The end under the registry's decided defaults, random-and-uuid-results's rest (kcore/open-points.toml,
-#   whose members include t775's five hooks) and rule-blocks-with-undefined-result's applied-blocks. Under
+#   The end under the registry's decided defaults, kreflection-world-results's rest (kcore/open-points.toml,
+#   t775's own row at its five hooks, decided as t468's row random-and-uuid-results is) and
+#   rule-blocks-with-undefined-result's applied-blocks. Under
 #   rest each interpretation gives kd() one string or none; under applied-blocks the finals are {d} where
 #   kd() has a value and {} where it has none. So in every model the finals are exactly what d conjoined
 #   with the predicate \ceil(kd()) denotes. d does not hold kd(), so the condition is not absorbed
 #   (../SCHEMA.md 2.3, CONDNF, absorption): the end is the one conditioned final
 #   \and{SortS{}}(Lbld{}(), \ceil{SortT{}, SortS{}}(Lblkd{}())), one list in every model while what it
 #   denotes varies (as at c13-t13-uncovered). Under undefined-rhs-does-not-block it would hold go where
-#   kd() has none as well, so the end rests on t03's default as well as on t468's row.
+#   kd() has none as well, so the end rests on t03's default as well as on t775's row.
 #   What this control tells. t775-any-member-taken (kd() one string the text does not name, at every
 #   interpretation) gives {d}; t775-closure-none-taken gives {}; neither is this end. c1276, whose end
 #   holds the residual, cannot tell any-member from rest.

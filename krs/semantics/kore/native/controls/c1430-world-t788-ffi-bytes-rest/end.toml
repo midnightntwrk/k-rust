@@ -34,8 +34,9 @@ kk:t468-rand-uuid-results's point, which t788 (4) takes at these hooks with t468
 The strict end. Under closure-none no application has a value and go has no final; under
 any-member and rest the finals hold values no sentence names or none. No one end follows from the
 text: the end is open on kk:t788-ffi-world-results.
-The end under the registry's decided default rest (parameter random-and-uuid-results,
-kcore/open-points.toml). Each application is its interpretation's own value or none; nothing
+The end under the registry's decided default rest (parameter ffi-world-results,
+kcore/open-points.toml, t788's own row, decided as t468's row random-and-uuid-results is). Each
+application is its interpretation's own value or none; nothing
 computes it, and it stays a residual of unknown definedness. go's one rewrite axiom has no requires
 and no competitor, so it applies at go (under kk:t03-applied-rule-blocks's decided default
 applied-blocks where its right side has no value). Where every application is one element, c of the
@@ -50,9 +51,9 @@ denotes it (its functional axiom); that is this document's choice of spelling, p
 ruling of G10. kore.k carries the value as its internal carrier and stops where the end is written,
 KK-WAVE0-S2-BYTES-END (native/FLOW.toml's waiver of this control). If G10 gives a written form, the
 end is respelled in it.
-What this control tells, once the end is written. t468-closure-none-taken-world gives go no
-successor, {}. t468-any-member-taken-world has this end's pattern by meaning and is told apart only
-by kore.k's stop, KK-WAVE0-L3-UNSTATED. A reading that gives #write #free's .K departs from this end
+What this control tells, once the end is written. t788-closure-none-taken gives go no successor, {}.
+The reading any-member has this end's pattern by meaning, so this control does not tell it; c1281
+does (t788-any-member-taken). A reading that gives #write #free's .K departs from this end
 too (t778 (9)).
 '''
 
@@ -61,4 +62,4 @@ open = "kk:t788-ffi-world-results"
 
 [default_end]
 finals = ['''Lblc{}(Lblad{}(Lblemp{}()), Lblnr{}(\dv{SortInt{}}("0"), Lblemp{}()), Lblnw{}(\dv{SortInt{}}("0"), Lblemp{}()))''']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { ffi-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
