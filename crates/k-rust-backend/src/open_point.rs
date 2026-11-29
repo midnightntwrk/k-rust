@@ -786,9 +786,19 @@ impl Choice {
 }
 
 impl Parameter {
-    /// The parameter of the registry named `name`.
+    /// The parameter of the registry named `name`: the first row of [`PARAMETERS`] of that name,
+    /// found through an index of the rows by name built once, which keeps the first row of each
+    /// name as a scan in row order would find it.
     pub fn named(name: &str) -> Option<&'static Self> {
-        PARAMETERS.iter().find(|parameter| parameter.name == name)
+        static BY_NAME: std::sync::LazyLock<rustc_hash::FxHashMap<&'static str, usize>> =
+            std::sync::LazyLock::new(|| {
+                let mut by_name = rustc_hash::FxHashMap::default();
+                for (index, parameter) in PARAMETERS.iter().enumerate() {
+                    by_name.entry(parameter.name).or_insert(index);
+                }
+                by_name
+            });
+        BY_NAME.get(name).map(|&index| &PARAMETERS[index])
     }
 
     /// The full id of `reading`, a reading of this parameter, the spelling
