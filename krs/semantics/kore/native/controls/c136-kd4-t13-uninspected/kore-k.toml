@@ -5,6 +5,9 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new, and f gains no mark or one-value
+#   axiom; the axiom bounds f(c), where it is an element, to a constant's and picks none, so whether f(c)
+#   denotes one, and which, is still unstated, and no rule applies whichever it is.
 #   The text: at the one sort SortS{}, f a function symbol with function{}() alone (no functional{}(),
 #   no total{}(), and no one-value axiom for f); its one equation axiom, f(X0) = b where X0 is a. Each
 #   constant denotes one element, and no two share one. No rewrite axiom is written, and no other

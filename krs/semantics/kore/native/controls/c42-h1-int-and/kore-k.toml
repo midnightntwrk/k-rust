@@ -5,6 +5,7 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: band's added one-value axiom states one value at each argument, the one the argument derives.
 #   The text: c29-h0-int-add's, with a symbol band declared with hook{}("INT.and") at (N, N) : N in place
 #   of plus, and the rewrite axiom go => c(band(\dv{N}("12"), \dv{N}("10"))). No name is read
 #   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).

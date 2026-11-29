@@ -6,6 +6,8 @@ module = "C3-T410-OUTSIDE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; it states no number of r or r', so the
+point still does not bear.
 The text: at the one sort SortS{}, r = a => b with priority{}("40") and priority{}("60"), the form
 of kk:t410-two-priority-attributes's point (readings priority-smaller, 40, and priority-larger,
 60), beside r' = a => c with priority{}("61"), one digits-only attribute, so the number 61

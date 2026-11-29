@@ -6,6 +6,8 @@ module = "C23-BARE-EQUALS-VALUE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; the constants' elements alone, with
+f(a) c's element, satisfy it, so still no sentence contradicts q.
 The text: at the one sort SortS{}, f a function symbol; e, the equation axiom f(X0) = b where X0
 is b; q, the mirrored bare equality \equals(c, f(a)); the rewrite axiom d => f(a). Each constant
 denotes one element, and no two share one.

@@ -6,6 +6,8 @@ module = "C272-STRSLICE-RFIND-EMPTY-NEEDLE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); rfnd, not total, gains no
+one-value axiom, so they state nothing of rfnd's value, which the argument derives as before.
 The text: c269-strslice-rfind-neg's, with the rewrite axiom go => c(rfnd("ab", "", 1)). rfnd is
 STRING.rfind at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c269.
 The value of rfnd("ab", "", 1). 1 is an index of "ab" (0 to its length less one). The empty string

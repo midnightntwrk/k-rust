@@ -6,6 +6,8 @@ module = "C291-KKCOLLQ-MAP-DIFFERENCE-REMOVEALL-KEYS"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added one-value axioms of r, k and the total map and set operations state values the
+argument computes, and name no other.
 Lane KKCOLLQ: MAP.difference, MAP.removeAll and MAP.keys at their stated values (n1 CASEPLAN group
 map-difference-removeall-keys).
 The text: N declared with INT.Int's sort hook; M with MAP.Map's, its element bind at (SortKItem{},

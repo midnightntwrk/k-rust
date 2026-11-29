@@ -6,6 +6,8 @@ module = "C202-STRSLICE-T174-ORD-NO-VALUE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); ord, not total, gains no
+one-value axiom, so they state nothing of ord("ab"), which still has no value under the default.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); ord
 declared with hook{}("STRING.ord") at (T) : N, function{}() and no total{}(); constants go and c of
 one argument at N; the one-value axioms of go and of every c-term; the apart axiom

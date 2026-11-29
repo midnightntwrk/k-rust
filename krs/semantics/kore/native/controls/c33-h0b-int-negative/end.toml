@@ -6,6 +6,7 @@ module = "C33-H0B-INT-NEGATIVE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: plus's added one-value axiom states one value at each argument, the one the argument derives.
 The text: c29-h0-int-add's, with the rewrite axiom go => c(plus(\dv{N}("-50"), \dv{N}("8"))).
 plus is INT.add at a signature that passes kk:t405-hook-attribute [ruling.kore] (2)'s test, as in
 c29-h0-int-add: the theory holds plus(v1, v2) = the sum, one element, at every two values v1, v2.

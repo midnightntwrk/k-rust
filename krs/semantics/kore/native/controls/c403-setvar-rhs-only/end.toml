@@ -6,6 +6,8 @@ module = "C403-SETVAR-RHS-ONLY"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; added sentences leave a text with no
+model at @X = {} with none, and the ticket reads none of them.
 The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element,
 and stated to share none; one rewrite axiom r = a => \and(b, @X), the set variable @X free in its
 right side alone, with no priority attribute. The start is a.

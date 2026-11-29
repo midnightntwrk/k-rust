@@ -5,6 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: abs's added one-value axiom holds at elements, and no sentence gives the \dv one, so abs's
+#   value there is still stated by none.
 #   The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
 #   sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
 #   axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(abs(e5)), the

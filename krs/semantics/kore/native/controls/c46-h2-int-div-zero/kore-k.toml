@@ -5,6 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); tdiv, not total, gains no
+#   one-value axiom, so they state nothing of tdiv(1, 0), which still has no value.
 #   The text: a sort N declared with hook{}("INT.Int"); a symbol tdiv declared with hook{}("INT.tdiv")
 #   at (N, N) : N, function{}() and no total{}(); constants go and c of one argument at N; the one-value
 #   axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0))); and the one rewrite axiom

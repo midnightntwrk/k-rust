@@ -5,6 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: plus's added one-value axiom holds at elements and names no value; L denotes none K's text
+#   names, so plus(L, "35") still has no value the text states, and the ticket stands.
 #   The text: a sort N declared with hook{}("INT.Int"); plus declared with hook{}("INT.add") at (N, N) :
 #   N, function{}() and total{}(); a constructor c at (N) and the one-value axiom of every c-term. No
 #   rewrite axiom. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)): plus passes t405

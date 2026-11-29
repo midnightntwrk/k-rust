@@ -6,6 +6,8 @@ module = "C306-BYTESSLICE-T450-MEMSET-VALUE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added one-value axioms are of the total i2b and b2i, at elements; mset, not total, gains
+none, so mset(..) still has no value under the default, nor b2i of it.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 G with BE and Us declared with the symbol attributes of K's BE and Unsigned, their KORE ids the ones
 kompile writes for those constants (LblbigEndianBytes, LblunsignedBytes); i2b, b2i and mset

@@ -5,6 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; it states no number of r2 or r3, so
+#   each pairing's end, and the open point, stand.
 #   The text: at the one sort SortS{}, r0 = a => b with priority{}("40"); r1 = a => c with
 #   priority{}("40") and priority{}("040"); r2 = b => d with priority{}("100") and priority{}("120");
 #   r3 = b => e with priority{}("110") and priority{}("130"). None has a requires. The text states that

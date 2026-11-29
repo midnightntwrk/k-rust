@@ -6,6 +6,8 @@ module = "C45-H1-INT-BARE-LITERAL"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); they state nothing of the
+literal's value.
 The text: a sort N declared with hook{}("INT.Int"), constants go and c of one argument at N, the
 one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0))), and the rewrite
 axiom go => c(\dv{N}("+007")), whose \dv stands bare, as no hook's argument. No name is read

@@ -6,6 +6,8 @@ module = "C10-T211-OWISE-PREMISE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; the model whose elements are the
+constants' satisfies it, and it states nothing of f at a, so e' stating nothing there stands.
 The text: at the one sort SortS{}, f a function symbol; e, f(X0) = b where X0 is a, with
 priority{}("250"); e', f(X0) = c with owise{}(), whose premise is the shape kompile writes for
 an owise equation (kk:t12-eq-priority-owise [ruling.kore], its kore.txt:103-152): the negation of

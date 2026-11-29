@@ -6,6 +6,8 @@ module = "C18-UNDEFINED-PREMISE"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; it gives g(a) no value, so e's premise
+still fails at a.
 The text: at the one sort SortS{}, f and g function symbols; g's one equation, g(X0) = \bottom
 where X0 is a; e, f(X0) = b where g(X0) = a, with no mark (50); e', f(X0) = c for every X0, with
 owise{}() (200); the rewrite axiom d => f(a). Each constant denotes one element, and no two share

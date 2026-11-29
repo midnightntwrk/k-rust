@@ -5,6 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: the added one-value axioms of k and the total cat, el and nil, and the constructors' apart,
+#   one-to-one and no-junk axioms, state values the argument computes and name no other.
 #   Node COLLSLICE, the LIST increment's gaps, beside c249: a List value a rule's match binds, built into
 #   new List values by the right side (an update and a concatenation whose operand is the variable).
 #   The text: c249's sorts and k, with cat, el, nil and upd declared as c242 declares them (t405

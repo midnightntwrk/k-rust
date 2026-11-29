@@ -6,6 +6,8 @@ module = "C244-COLLSLICE-T356-UPDATE-FROM-BACK"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added one-value axioms are of r, k and the total cat, el, nil and size, at elements;
+upd, not total, gains none, so its value at -1 is still unstated and the default's no value stands.
 Node COLLSLICE, the LIST increment: LIST.update at a negative index within the list's length,
 kk:t356-list-off-range (4)'s point, at the registry's decided default no-value (parameter
 list-off-range; native/DEFAULTS.toml).

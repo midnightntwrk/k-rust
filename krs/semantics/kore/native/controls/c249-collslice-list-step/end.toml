@@ -6,6 +6,8 @@ module = "C249-COLLSLICE-LIST-STEP"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added one-value axioms of k and the total cat, el, nil and size, and the constructors'
+apart, one-to-one and no-junk axioms, state values the argument computes and name no other.
 Node COLLSLICE, the LIST increment's gaps: a List value inside a rewrite step, built by one rule's
 right side and read by the next rule's.
 The text: c242's sorts and k, with cat, el, nil, get and size declared as there (t405 [ruling.kore]

@@ -5,6 +5,8 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   KSHAPE3: the added one-value axioms are of r, k and the total cat, el, nil and size, at elements;
+#   get, not total, gains none, so L[2] is still unstated and the default's no value stands.
 #   Node COLLSLICE, the LIST increment: LIST.get off the list, kk:t356-list-off-range's point, at the
 #   registry's decided default no-value (parameter list-off-range; native/DEFAULTS.toml).
 #   The text: c242's, read as there (t405 [ruling.kore] (2): get is LIST.get at (L, N) : SortKItem{}).

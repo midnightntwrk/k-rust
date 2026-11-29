@@ -6,6 +6,8 @@ module = "C49-H2-INT-LOG2-ZERO"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are go's, c's and d's (apart, one-to-one, no junk); log2, shl and shr, not
+total, gain no one-value axiom, so they state nothing of log2(0), which still has no value.
 The text: a sort N declared with hook{}("INT.Int"); symbols log2 declared with hook{}("INT.log2") at
 (N) : N, and shl and shr with hook{}("INT.shl") and hook{}("INT.shr") at (N, N) : N, each
 function{}() and no total{}(); constants go, c of one argument and d of three at N; the one-value
