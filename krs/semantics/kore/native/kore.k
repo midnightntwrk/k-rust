@@ -151,7 +151,7 @@ module KORE-NATIVE
   //   2. kk:t418-variable-binding: a sort variable used in a sentence and not in its list (1a), a
   //      binder's variable at another sort than one of its free occurrences (pattern condition 5);
   //   2b. kk:t691-assoc-chain: a \left-assoc or \right-assoc whose application has no argument in a
-  //      pattern of an axiom, a claim or an alias's right side (t691 (1)(f): a fold of no operand
+  //      pattern of an axiom, a claim or an alias's two sides (t691 (1)(f): a fold of no operand
   //      is no valid pattern);
   //   3. kk:t415-import-order: an import of a module that does not appear earlier in the text
   //      (none, a later one, the module itself), or an import after another sentence (6a, 6b);
@@ -477,7 +477,7 @@ module KORE-NATIVE
   // construct no unit, and with no operand there is no sort for the pattern to take, so it is no
   // valid pattern and a text holding one is no valid KORE text (kk:t691-assoc-chain (1)(f)). The
   // grammar admits the form (<patterns> may be empty), so kore-syntax.k reads it. Every pattern of
-  // an axiom, a claim and an alias's right side is searched, at any depth; attributes are not
+  // an axiom, a claim and an alias's two sides is searched, at any depth; attributes are not
   // patterns of the theory. The start is not searched here: a start holding one is not a valid
   // pattern of the theory (KK-WAVE0-L2, not read yet), and sortOf answers the construct's ticket
   // there.
@@ -492,8 +492,8 @@ module KORE-NATIVE
     => sentencesNoOperand(Ss) orBool assocNoOperandIn(Ms)
   rule sentencesNoOperand(.KoreSentences) => false
   rule sentencesNoOperand(S:KoreSentence Ss:KoreSentences) => sentenceNoOperand(S) orBool sentencesNoOperand(Ss)
-  rule sentenceNoOperand(alias `kore'Head`(_:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort where _:KoreApp := P:KorePattern _:KoreAttrs)
-    => patNoOperand(P)
+  rule sentenceNoOperand(alias `kore'Head`(_:KoreSymbolId, _:KoreSortVars) ( _:KoreSorts ) : _:KoreSort where L:KoreApp := P:KorePattern _:KoreAttrs)
+    => patNoOperand(L) orBool patNoOperand(P)
   rule sentenceNoOperand(axiom { _:KoreSortVars } P:KorePattern _:KoreAttrs) => patNoOperand(P)
   rule sentenceNoOperand(`kore'Claim`(_:KoreSortVars, P:KorePattern, _:KoreAttrs)) => patNoOperand(P)
   rule sentenceNoOperand(_:KoreSentence) => false [owise]
