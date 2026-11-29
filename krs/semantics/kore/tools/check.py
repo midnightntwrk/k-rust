@@ -3293,8 +3293,9 @@ def reading_coverage(package, registry=None):
 # their shape and writes the same documents. At a policy parameter the reading is a pick, the one
 # the policy takes at every instance the end rests on, or the policy's own name (POLICY_NAME; k-rust-a8,
 # 2026-11-30): the registry decided the policy, not one pick, so where the end rests on instances
-# at which it picks differently (c508: signed-limits at sub(1.0, 1.0), nan-and-negative-zero at
-# add(-0.0f, -0.0f)), `defaults` names what was decided. A policy's name is its own row's only.
+# at which it picks differently (c508-floatslice-t143-zero-result-sign: signed-limits at one instance,
+# nan-and-negative-zero at another), `defaults` names what was decided. A policy's name is its own
+# row's only.
 # Here they are checked against the kills, both ways:
 #   (a) each listed parameter has an alternative mutant this control kills;
 #   (b) a control that kills a decided parameter's alternative mutant lists the parameter, unless it
