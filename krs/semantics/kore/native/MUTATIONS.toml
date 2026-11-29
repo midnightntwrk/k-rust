@@ -3938,6 +3938,14 @@ misunderstanding = "MAP.concat's own associativity and unit sentences (as kompil
   replace = '''rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat"'''
 
 [[mutation]]
+id = "t34-collection-values-unread-taken"
+misunderstanding = "two ground collection values of one library sort (as a variable met twice binds, or two values of one application are) are compared as two applications, argument by argument, so their apartness rests on a one-way fact of the element and concatenation symbols, which the text does not write (and the concatenation is no one-way symbol: (A B) C and A (B C) are one list), kore.k before HOOKEQC2: the match answers KK-WAVE0-L3-UNSTATED (oneWayWhy), against kk:t34-collection-values [ruling.kore] (2)(c) (settled: two collection terms are one collection exactly where they have the same items, for LIST.List in the same order, and otherwise have no element in common, whatever facts the element symbol's attributes state). The edit is at the labelled rule t34-collection-values-compared (kore.k, section 4, HOOKEQC2), which it never applies. native/controls/c1623-hookeqc2-t34-list-values-apart kills it: p(L, L) => same(L) at p(concat(elem(1), elem(2)), concat(elem(2), elem(1))), the start final, against the unstated fact [premise: collections]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]'''
+  replace = '''rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) andBool false [priority(35)]'''
+
+[[mutation]]
 id = "t38-one-substitution-taken"
 misunderstanding = "a rule whose left side holds a collection pattern gives one successor, at one of the valuations under which its pattern denotes the configuration's collection, as a matcher that stops at the first match does (against kk:t38-collection-patterns, settled: [ruling] \"a rule gives a successor for each such substitution\", reason (2): the rule is an axiom that holds at every valuation, and at each every element the left side denotes has a successor among those the right side denotes). The edit is at the labelled rule t38-successor-each-substitution (kore.k section 5, resOf), which keeps the first valuation of matchedAll and drops the others. native/controls/c1900-kdcoll-t38-elem-beside-frame kills it: a(K |-> V M) => b(K, M) at a((1 |-> 2) (3 |-> 4)) ends {b(1, 3 |-> 4), b(3, 1 |-> 2)}, taken only the first; native/controls/c1903-kdcoll-t39-cell-elem-frame (the same at a cell collection) and c278-n16-map-two-frames (four splits) too (krust krun of the mutant's own kcompile, diff.ts, KDCOLL) [premise: collections]"
   [[mutation.edit]]

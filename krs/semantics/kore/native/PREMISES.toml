@@ -555,6 +555,9 @@ hook-eq-coll-unit-unchecked = ["hooks"]
 hook-eq-coll-unit-left-unchecked = ["hooks"]
 hook-eq-coll-assoc-places-unchecked = ["hooks"]
 hook-eq-coll-map-unread-taken = ["hooks"]
+# HOOKEQC2: two ground collection values compared as applications, against
+# kk:t34-collection-values [ruling.kore] (2)(c).
+t34-collection-values-unread-taken = ["collections"]
 # KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
 # section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
 t38-one-substitution-taken = ["collections"]
