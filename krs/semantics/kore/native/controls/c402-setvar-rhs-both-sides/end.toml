@@ -4,8 +4,9 @@
 # beside it from this file.
 module = "C402-SETVAR-RHS-BOTH-SIDES"
 argument = '''
-Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-derivation below uses only the hand-written sentences, which the shaped text keeps.
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the added injectivity axioms
+and the no-junk axiom of SortS{} state what the argument says the text says nothing of: whether b is
+injective and what else SortS{} holds.
 The text: at the one sort SortS{}, the constant z, stated to denote exactly one element, and the
 unary symbols a and b; one rewrite axiom r = a(@X) => b(@X), the set variable @X free in both
 sides, with no priority attribute: kk:t411-rewrite-free-set-variable's own form at the KORE level.

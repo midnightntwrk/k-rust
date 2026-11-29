@@ -74,6 +74,12 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c1-t409-alone": "adapters/reference-k-direct.test.mts runs its unmarked text as the free-constructors fixture (step 0c, 'marked')",
   "c703-rhs-bottom-blocks": "adapters/reference-k-direct.test.mts runs its unmarked text as a free-constructors fixture ('marked')",
   "c900-cases3-t34-list-order": "the added unit laws and one-value axiom of cat state no value LIST.concat's hook does not, so the four finals stand by meaning on either text; kore.k reads no equation of a hooked symbol (KK-WAVE0-S2-HOOK-EQ), and the text exists to kill two t34 mutations",
+  // KSHAPE3a (2026-11-29): a total hook's added one-value axiom at element arguments removes a no-value
+  // reading the argument holds open; or the added axioms state what the argument says the text is silent on.
+  "c205-strslice-t171-substr-empty": "sub's added one-value axiom gives sub(\"abc\", 1, 1) a value, which t171's reading prose-holds denies; the argument holds that reading open",
+  "c207-strslice-t176-count-empty": "cnt's added one-value axiom gives cnt(\"ab\", \"\") a value, which t176's reading 1898-holds denies; the argument holds that reading open",
+  "c264-strslice-t176-replaceall-empty": "as c207: rpa's added one-value axiom gives rpa(\"ab\", \"\", \"x\") a value, which t176's reading 1898-holds denies",
+  "c402-setvar-rhs-both-sides": "the added injectivity axioms and the no-junk axiom of SortS{} state what the argument says the text says nothing of: whether b is injective and what else SortS{} holds",
 };
 
 const args = process.argv.slice(2);

@@ -1,19 +1,11 @@
 []
 module C402-SETVAR-RHS-BOTH-SIDES
   sort SortS{} []
-  symbol Lblz{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lbla{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
-  symbol Lblb{}(SortS{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblz{}() : SortS{} []
+  symbol Lbla{}(SortS{}) : SortS{} []
+  symbol Lblb{}(SortS{}) : SortS{} []
   // z denotes exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblz{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblz{}())) []
   // r: a(@X) => b(@X), t411's form, the set variable @X free in both sides
   axiom{} \rewrites{SortS{}} (Lbla{}(@X:SortS{}), Lblb{}(@X:SortS{})) []
-  axiom{} \not{SortS{}}(\and{SortS{}}(Lblz{}(), Lbla{}(Y0:SortS{}))) [constructor{}()]
-  axiom{} \not{SortS{}}(\and{SortS{}}(Lblz{}(), Lblb{}(Y0:SortS{}))) [constructor{}()]
-  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbla{}(K0:SortS{}))) [functional{}()]
-  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbla{}(X0:SortS{}), Lbla{}(Y0:SortS{})), Lbla{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
-  axiom{} \not{SortS{}}(\and{SortS{}}(Lbla{}(X0:SortS{}), Lblb{}(Y0:SortS{}))) [constructor{}()]
-  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblb{}(K0:SortS{}))) [functional{}()]
-  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblb{}(X0:SortS{}), Lblb{}(Y0:SortS{})), Lblb{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) [constructor{}()]
-  axiom{} \or{SortS{}}(Lblz{}(), \exists{SortS{}}(X0:SortS{}, Lbla{}(X0:SortS{})), \exists{SortS{}}(X0:SortS{}, Lblb{}(X0:SortS{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []
