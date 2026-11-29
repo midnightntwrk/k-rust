@@ -9,7 +9,7 @@
 #   The numbers. q has 50 (kk:t02-step-successors [ruling.kore] (1): no attribute, 50). r's attribute
 #   states no natural number: kk:t409-priority-not-numeral's form, and q stands beside it at SortS, so
 #   its point bears ([ruling.kore], "Where it bears"). The registry decides it (parameter
-#   priority-not-a-numeral, default unstated; KDROWS3, k-rust-a8's ruling (A): the no-hypothesis run is
+#   priority-not-a-numeral, policy plus-numeral-else-unstated, which picks unstated at "-1"; KDROWS3, k-rust-a8's ruling (A): the no-hypothesis run is
 #   the decision): r has a natural number n no sentence names, each interpretation fixing one. The step
 #   reads n only through its order against q's 50 (t02 (1): a rule applies only where no rule of a
 #   smaller number at its sort applies), so the interpretations fall in three classes:
