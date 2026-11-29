@@ -1877,8 +1877,7 @@ The comparison records both exit codes and compares stdout and stderr separately
 ```bash
 set -eu
 probe() { systemd-run --user --scope -q -p MemoryMax="${PROBE_MEM:-4G}" -p MemorySwapMax=0 timeout "${PROBE_TIMEOUT:-300}" "$@"; }
-runner=$R/draft-personal/k-semantics-core-2026-11/progress/probe-run.sh
-if [[ -x $runner ]]; then PROBE=$runner; else PROBE=probe; fi
+PROBE=probe
 unset PROBE_MEM PROBE_TIMEOUT
 ulimit -c 0
 export PATH="$R/k/result/bin:$PATH" K_KOMPILE="$R/k/result/bin/kompile" KRUST_READING_MODE=default
