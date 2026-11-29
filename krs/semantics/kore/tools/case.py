@@ -28,8 +28,12 @@ stops at an entry that has none. For each entry it writes, into the entry's dire
                  since kompile numbers them differently from run to run
 and, for a case whose text kompile accepts:
   pgm.kore       kast pgm --output kore against the haskell-kompiled def.k: the initial term
-  kore.pgm       the encoded program for kore.k (tools/korek.py encode)
-  symbols.json   the encoder's numbering of symbols and sorts
+  kore.pgm       the encoded program for kore.k (tools/korek.py encode), for a case that has one
+  symbols.json   the encoder's numbering of symbols and sorts, beside kore.pgm
+
+The encoded flow is frozen: the encoder is run only for a case whose directory holds kore.pgm. A
+case with none is not encoded, and its ruling_canonical and its backends' finals are written with
+no collection symbols (each collection value as the applications kast and the backend print).
 
 A case is def.k (module CASE, syntax module CASE-SYNTAX) and pgm; it is kompiled with
 `kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell`. A text entry's
@@ -55,7 +59,7 @@ implementations. The haskell backend (krun --search) and the llvm backend (kompi
 the SHA-256 of def.k or pgm differs from evidence.json's inputs, or under --refresh. A row of
 evidence.json whose inputs are not current is not kept.
 
---no-backends     runs kompile, kast and the encoder only; the recorded backend rows are kept while
+--no-backends     runs kompile, kast and (where kore.pgm exists) the encoder only; the recorded backend rows are kept while
                   their inputs are current.
 --import kcore=FILE
                   adds the kcore row. FILE is JSON: {"version": TEXT, "results": {ID: {"finals":
@@ -615,7 +619,12 @@ def build(directory, runner, opts, imported):
     if entry['kind'] == 'case' and hs:
         pgm_kore, syms = os.path.join(directory, 'pgm.kore'), os.path.join(directory, 'symbols.json')
         runner.must([runner.tool('kast'), os.path.join(directory, 'pgm'), '-d', hs, '--output', 'kore'], out=pgm_kore)
-        korek.cmd_encode(os.path.join(hs, 'definition.kore'), pgm_kore, os.path.join(directory, 'kore.pgm'), syms)
+        if os.path.exists(os.path.join(directory, 'kore.pgm')):
+            korek.cmd_encode(os.path.join(hs, 'definition.kore'), pgm_kore, os.path.join(directory, 'kore.pgm'), syms)
+        else:
+            # not encoded (the module docstring): no collection symbols, for the ruling and the backends alike
+            syms = os.path.join(b, 'symbols.json')
+            write_json(syms, {})
         csyms = korek.coll_symbols(read_json(syms).get('collections'))
         ev['ruling_canonical'] = ruling_canonical(runner, entry, b, hs, csyms)
         rows = {k: v for k, v in kept.items() if k in BACKENDS}
