@@ -48,7 +48,13 @@
 //!    krust-ctor-value-count-load-reading.
 //! 2. `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
 //!    the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
-//! 3. (closed: `hookless-token-beyond-regex`, above.)
+//! 3. `hookless-token-beyond-regex`: element, at the uses of a listing axiom not yet opened
+//!    (the ceil-theory uses in `definedness`'s first ceil walk, `simplify`'s second ceil site,
+//!    `transition`, `observation`'s products, lists and maps, and the coverage untried entries
+//!    of `simplify::scan` and `rewrite::step`), and at krun's start route, which evaluated a
+//!    listing initializer without recording it (a configuration holding the token is refused at
+//!    emission; a function the initializer calls whose rule holds it is not yet probed); ticket
+//!    krust-hookless-dv-reading.
 //! 4. `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
 //!    krust-claim-without-path-attribute.
 //! 5. `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
