@@ -6,7 +6,8 @@
 #   The text: as c521's, with a sort SixtyFour for Word and the one rewrite axiom
 #   go => c(m2b(\dv{M{SixtyFour}}("1p64"))). The run starts at go.
 #   The value. 1p64 is the machine integer of width 64 and value 1 under both readings
-#   (kk:t427-mint-literal-width (2), (3)); its width is its suffix's (t427 (4)).
+#   (kk:t427-mint-literal-width (2), (3)); a literal marks its sort's width, its suffix's (t454 (6),
+#   t427 (4)); a sort no literal marks is kk:t800-mint-kore-width's point, not met here.
 #   kk:t473-mint-bytes-conversion (settled) (2): at a width other than 256 no sentence states
 #   MInt2Bytes's value ("Currently we only support" states no absence of one), and the symbol being
 #   total, MInt2Bytes(1p64) is one Bytes no sentence names, so c of it is one final whose argument no

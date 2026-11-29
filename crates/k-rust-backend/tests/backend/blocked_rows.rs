@@ -2,8 +2,11 @@
 //! small text. When krust's behaviour at a row is changed to record its reading, the test of that
 //! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
 //! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
-//! `binder-middle-capture`, `substitution-variable-position` and `bytes-pad-added-length`,
-//! below).
+//! `binder-middle-capture`, `substitution-variable-position`, `bytes-pad-added-length` and
+//! `start-counter`, below). `start-counter` is recorded where a run starts from a kompiled
+//! definition's admitted start (krun's route); the routes that still run the assembled
+//! initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass no start
+//! readings (docs/compatibility.md, pending).
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
@@ -13,7 +16,6 @@
 //!   ruling a8); ticket krust-ctor-value-count-load-reading.
 //! - `constructor-attribute-meaning`: no confusion at a free constructor a unit law or an
 //!   equation headed by it equates (`term::head::compare_roots`); same ticket.
-//! - `start-counter`: initializer-value at a run's start; ticket krust-start-counter-reading.
 //! - `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
 //!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
 //! - `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
@@ -2336,4 +2338,167 @@ fn a_pad_records_the_fewest_added_bytes() {
             "{length}: {strict:#?}"
         );
     }
+}
+
+/// The leaves of the run of `definition` from `initial` in reading mode `mode`, whose start's
+/// content rests on `start_readings` (`ExecutionOptions::start_readings`).
+fn run_from_start(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+    start_readings: &[ParameterReading],
+) -> Vec<ExecutionLeaf> {
+    run_from_start_under(
+        definition,
+        initial,
+        mode,
+        start_readings,
+        k_rust_backend::open_point::NamedReadings::default(),
+    )
+}
+
+/// [`run_from_start`] under the named readings `named` (`ExecutionOptions::named_readings`).
+fn run_from_start_under(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+    start_readings: &[ParameterReading],
+    named: k_rust_backend::open_point::NamedReadings,
+) -> Vec<ExecutionLeaf> {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, initial),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            start_readings: start_readings.to_vec(),
+            named_readings: named,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+}
+
+/// start-counter (kk:t439-kompiled-start, decided initializer-value): a kompiled definition's
+/// admitted start writes its `<generatedCounter>` content as the counter cell's initializer
+/// equation states it, and that start is one configuration only under `initializer-value`
+/// (under `counter-unstated` it is a set of states, one per counter value). Every path begins at
+/// that content, so the start is the first work that rests on the reading: a default-mode run
+/// takes `initializer-value`, records it on every leaf, and steps `go` to `done`; a strict run
+/// stops at the start, before any step, at `open(start-counter)`, taking no reading. Moved:
+/// krun took the reading with no record (the admitted start's record was read by no run) and a
+/// strict run stepped too (ticket krust-start-counter-reading). Contrast: a start whose content
+/// rests on no reading (a request's own pattern) records nothing and a strict run steps.
+#[test]
+fn a_start_whose_counter_rests_on_its_reading_records_it() {
+    let definition = load(
+        r#"
+  sort SortC{} []
+  symbol go{}() : SortC{} [constructor{}(), functional{}()]
+  symbol done{}() : SortC{} [constructor{}(), functional{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(go{}(), \top{SortC{}}()),
+      \and{SortC{}}(done{}(), \top{SortC{}}())
+  ) [label{}("step")]
+"#,
+    );
+    let (start, done) = ("go{}()", internal_term(&definition, "done{}()"));
+    let counter = [k_rust_backend::open_point::START_COUNTER_INITIALIZER_VALUE];
+    let default = run_from_start(&definition, start, ReadingMode::Default, &counter);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == done
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [ParameterReading {
+                    parameter: "start-counter",
+                    reading: "initializer-value",
+                }]
+        ),
+        "{default:#?}"
+    );
+    let strict = run_from_start(&definition, start, ReadingMode::Strict, &counter);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, start)
+                && matches!(&leaf.halt_reason, HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
+                    if point.parameter_name() == "start-counter")
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+    // Granted: a strict run under the named reading start-counter=initializer-value takes it at
+    // the start and steps on, recording it; it is the start the default run takes.
+    let granted = k_rust_backend::open_point::NamedReadings::from_ids(&[
+        k_rust_backend::open_point::Parameter::named("start-counter")
+            .unwrap()
+            .reading_id("initializer-value"),
+    ])
+    .unwrap();
+    let strict_granted =
+        run_from_start_under(&definition, start, ReadingMode::Strict, &counter, granted);
+    assert!(
+        matches!(
+            strict_granted.as_slice(),
+            [leaf] if leaf.pattern.term == done
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == counter
+        ),
+        "{strict_granted:#?}"
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let written = run_from_start(&definition, start, mode, &[]);
+        assert!(
+            matches!(
+                written.as_slice(),
+                [leaf] if leaf.pattern.term == done
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings().is_empty()
+            ),
+            "{mode:?}: {written:#?}"
+        );
+    }
+    // A search from that start answers the point alike: in default mode its final state records
+    // the reading, and in strict mode the initial state is incomplete at open(start-counter).
+    let search = |mode| {
+        search_graph(
+            &definition,
+            Pattern {
+                term: internal_term(&definition, start),
+                constraints: Vec::new(),
+            },
+            SearchOptions {
+                search_type: SearchType::Final,
+                reading_mode: mode,
+                start_readings: counter.to_vec(),
+                ..SearchOptions::default()
+            },
+        )
+    };
+    let default = search(ReadingMode::Default);
+    assert!(
+        matches!(
+            default.states.as_slice(),
+            [state] if state.pattern.term == done
+                && k_rust_backend::diagnostic::parameter_readings(&state.diagnostics) == counter
+        ) && default.incomplete.is_empty(),
+        "{default:#?}"
+    );
+    let strict = search(ReadingMode::Strict);
+    assert!(
+        strict.states.is_empty()
+            && matches!(
+                strict.incomplete.as_slice(),
+                [IncompleteSearch::Simplification {
+                    error: k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
+                    ..
+                }] if point.parameter_name() == "start-counter"
+            ),
+        "{strict:#?}"
+    );
 }

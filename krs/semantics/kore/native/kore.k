@@ -1829,7 +1829,7 @@ module KORE-NATIVE
 
   rule allFormed(_, _, .List) => true
   rule allFormed(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => ctorTerm(Sy, At, lhsTerm(side(L)), true) andBool reqRead(Sy, At, lhsReq(side(L)), lhsTerm(side(L)))
+    => ctorTerm(Sy, At, collHide(Sy, At, lhsTerm(side(L))), true) andBool reqRead(Sy, At, lhsReq(side(L)), lhsTerm(side(L)))
        andBool fnTerm(Sy, At, side(R), true)
        andBool freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)
        andBool allFormed(Sy, At, Rs)
@@ -2669,6 +2669,15 @@ module KORE-NATIVE
   // be a key pair's (headValueWhy, section 12: the matcher's undecided answer, an openAt(..) or an
   // unsupported(..)); worse on those is still commutative, so the walk's order changes nothing.
   rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(oneWayAt(Fa, F, Ss), oneWayInAll(Fa, Ps))
+    requires notBool collPat(Fa, `kore'App`(F, Ss, Ps))
+  // A collection pattern (section 12, "matching a collection pattern") is matched at every split of
+  // the collection, one alternative each, so its unit and concatenation fix no occurrence's value
+  // beyond the split's; an element pattern denotes a pair exactly where its arguments denote the
+  // pair's key and value (kk:t34-collection-values [ruling.kore] (2)(c)). So the symbols on a path
+  // to an occurrence are those of the element patterns' arguments.
+  rule [t38-pairs-one-way]: oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => oneWayEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))))
+    requires collPat(Fa, `kore'App`(F, Ss, Ps))
   // A left side's conjunction holds symbols in its operands, each on a path to an occurrence: walked
   // as an application's arguments are (section 4, "a conjunction"; kk:t234-lhs-and-pred).
   rule oneWayIn(Fa, \and { _:KoreSort } ( Ps:KorePatterns )) => oneWayInAll(Fa, Ps)
@@ -2722,10 +2731,61 @@ module KORE-NATIVE
   // element: identity is the same term, and the one-value facts (valuesIn) state one element of
   // f(Vs) without naming it.
 
+  // Several valuations (kk:t38-collection-patterns [ruling] and reason (2)): a left side may denote T
+  // at more than one valuation, a collection pattern at each split of T's collection (section 12,
+  // "matching a collection pattern"). matchedAll(Ths): every element of T is in L at each valuation
+  // of Ths, a List of at least two Maps (one alternative each; two alternatives with one valuation
+  // give one successor twice, which the seen set keeps once); one valuation is matched, none apart.
+  // Only a pattern holding a variable has alternatives (collPat, section 12), so a match of two
+  // ground terms never answers matchedAll.
+  // Below a head the alternatives are accs(As), one acc for each, each read as an acc is (its own
+  // valuation, flags and Why), and their verdicts joined (mAdd, mDone): the valuations of the
+  // matched ones, the apart ones dropping out; where one is undecided, whether its valuation exists
+  // rests on the fact it names, and so do T's successors, so the join is undecided, the worse Why.
   syntax Match ::= matched(Map)      [symbol(matched)]
+                 | matchedAll(List)  [symbol(matchedAll)]
                  | "apart"           [symbol(apart)]
                  | undecided(Answer) [symbol(undecided)]
   syntax Acc ::= acc(Map, Bool, Bool, Why) [symbol(acc)]   // the valuation, an argument apart, two occurrences apart, why undecided
+               | accs(List)                [symbol(accs)]  // at least two alternatives, each an acc
+  syntax MAcc ::= mAcc(List, Why) [symbol(mAcc)]           // the valuations joined so far; the worse undecided Why
+  syntax MAcc ::= mAdd(MAcc, Match) [function, total, symbol(mAdd)]
+  syntax Match ::= mDone(MAcc)      [function, total, symbol(mDone)]
+  syntax List ::= addVal(List, Map)  [function, total, symbol(addVal)]
+                | addVals(List, List) [function, total, symbol(addVals)]
+  rule mAdd(mAcc(L, W), matched(Th)) => mAcc(addVal(L, Th), W)
+  rule mAdd(mAcc(L, W), matchedAll(Ths)) => mAcc(addVals(L, Ths), W)
+  rule mAdd(mAcc(L, W), apart) => mAcc(L, W)
+  rule mAdd(mAcc(L, W), undecided(A:Answer)) => mAcc(L, worse(W, why(A)))
+  rule addVal(L, Th) => L ListItem(Th)
+  rule addVals(L, .List) => L
+  rule addVals(L, ListItem(Th:Map) Ths) => addVals(addVal(L, Th), Ths)
+  rule addVals(L, ListItem(_) Ths) => addVals(L, Ths) [owise]
+  rule mDone(mAcc(_, why(A:Answer))) => undecided(A)
+  rule mDone(mAcc(.List, noWhy)) => apart
+  rule mDone(mAcc(ListItem(Th:Map), noWhy)) => matched(Th)
+  rule mDone(mAcc(ListItem(A) ListItem(B) L, noWhy)) => matchedAll(ListItem(A) ListItem(B) L)
+  rule mDone(_) => undecided(unsupported(ticketUnbuilt())) [owise]   // a valuation that is no Map: none is joined
+  // The alternatives, flattened (an alternative of an alternative is one of the whole) and kept as
+  // one acc where there is one.
+  syntax Acc ::= accsOf(List)          [function, total, symbol(accsOf)]
+  syntax List ::= flatAccs(List)       [function, total, symbol(flatAccs)]
+                | addEach(Facts, Acc, List)  [function, total, symbol(addEach)]
+                | addAll(Facts, List, Match) [function, total, symbol(addAll)]
+  rule accsOf(L) => accsNorm(flatAccs(L))
+  syntax Acc ::= accsNorm(List) [function, total, symbol(accsNorm)]
+  rule accsNorm(ListItem(A:Acc)) => A
+  rule accsNorm(ListItem(A) ListItem(B) L) => accs(ListItem(A) ListItem(B) L)
+  rule accsNorm(_) => acc(.Map, true, false, noWhy) [owise]   // no alternative: no valuation; none is built (at least two valuations)
+  rule flatAccs(.List) => .List
+  rule flatAccs(ListItem(accs(L1)) L) => flatAccs(L1) flatAccs(L)
+  rule flatAccs(ListItem(A) L) => ListItem(A) flatAccs(L) [owise]
+  rule addEach(_, _, .List) => .List
+  rule addEach(Fa, A, ListItem(Th:Map) Ths) => ListItem(addMatch(Fa, A, matched(Th))) addEach(Fa, A, Ths)
+  rule addEach(Fa, A, ListItem(_) Ths) => addEach(Fa, A, Ths) [owise]
+  rule addAll(_, .List, _) => .List
+  rule addAll(Fa, ListItem(A:Acc) As, M) => ListItem(addMatch(Fa, A, M)) addAll(Fa, As, M)
+  rule addAll(Fa, ListItem(_) As, M) => addAll(Fa, As, M) [owise]
 
   syntax Match ::= match(Facts, KorePattern, KorePattern)            [function, total, symbol(match)]
                  | argsDone(Facts, KorePattern, Acc)                 [function, total, symbol(argsDone)]
@@ -2796,6 +2856,8 @@ module KORE-NATIVE
   // every x of the argument's sort (t124 (2), kk:t10-fn-innermost (2)); as a conjunction's operand,
   // \and(P, \top) is P. The matcher is the equations' too: an argument pattern \top holds every value.
   rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)
+  // A Map pattern holding a variable (section 12, "matching a collection pattern"): every split.
+  rule [t38-collection-pattern-match]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collPat(Fa, P) [priority(30)]
   // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
   rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
@@ -2824,9 +2886,13 @@ module KORE-NATIVE
     => matchArgs(Fa, Ps, Ts, addMatch(Fa, A, match(Fa, P, T)))
   rule matchArgs(_, _, _, A) => A [owise]   // the numbers agree: the patterns are valid
 
-  rule addMatch(Fa, A, matched(Th)) => mergeSub(Fa, A, Th, keys_list(Th))
+  rule addMatch(Fa, acc(Th0, B, C, W), matched(Th)) => mergeSub(Fa, acc(Th0, B, C, W), Th, keys_list(Th))
   rule addMatch(_, acc(Th, _, C, W), apart) => acc(Th, true, C, W)
   rule addMatch(_, acc(Th, B, C, W), undecided(A:Answer)) => acc(Th, B, C, worse(W, why(A)))
+  // Several valuations: one alternative for each (matchedAll, above); alternatives take each
+  // further verdict alike.
+  rule addMatch(Fa, acc(Th0, B, C, W), matchedAll(Ths)) => accsOf(addEach(Fa, acc(Th0, B, C, W), Ths))
+  rule addMatch(Fa, accs(As), M) => accsOf(addAll(Fa, As, M))
 
   rule mergeSub(_, A, _, .List) => A
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th:Map [ V <- Th2:Map [ V ] ], B, C, W), Th2, Vs)
@@ -2846,7 +2912,16 @@ module KORE-NATIVE
     requires B orBool C
   rule argsDone(_, _, acc(_, false, false, why(A:Answer))) => undecided(A)
   rule argsDone(_, _, acc(Th, false, false, noWhy)) => matched(Th)
+  rule argsDone(Fa, P:KorePattern, accs(As)) => mDone(argsEach(Fa, P, As, mAcc(.List, noWhy)))   // each alternative's verdict, joined
   rule argsDone(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]
+  syntax MAcc ::= argsEach(Facts, KorePattern, List, MAcc) [function, total, symbol(argsEach)]
+                | andEach(Facts, KorePattern, List, MAcc)  [function, total, symbol(andEach)]
+  rule argsEach(_, _, .List, M) => M
+  rule argsEach(Fa, P:KorePattern, ListItem(A:Acc) As, M) => argsEach(Fa, P, As, mAdd(M, argsDone(Fa, P, A)))
+  rule argsEach(Fa, P:KorePattern, ListItem(_) As, M) => argsEach(Fa, P, As, M) [owise]
+  rule andEach(_, _, .List, M) => M
+  rule andEach(Fa, P:KorePattern, ListItem(A:Acc) As, M) => andEach(Fa, P, As, mAdd(M, andDone(Fa, P, A)))
+  rule andEach(Fa, P:KorePattern, ListItem(_) As, M) => andEach(Fa, P, As, M) [owise]
   // The symbols that must be one way for an apart argument (C false) or two apart occurrences (C
   // true) to make the head apart: the head alone, or every symbol of the head's subpattern. Before
   // KK-POSTL6 this was oneWayAll over SetItem(F) or over symsOf(P); oneWayAll of one symbol is
@@ -2881,6 +2956,7 @@ module KORE-NATIVE
   rule andDone(Fa, P:KorePattern, acc(_, false, true, W)) => apartBelow(oneWayIn(Fa, P), W)
   rule andDone(_, _, acc(_, false, false, why(A:Answer))) => undecided(A)
   rule andDone(_, _, acc(Th, false, false, noWhy)) => matched(Th)
+  rule andDone(Fa, P:KorePattern, accs(As)) => mDone(andEach(Fa, P, As, mAcc(.List, noWhy)))   // each alternative's verdict, joined
 
   syntax KorePattern  ::= subst(Map, KorePattern)    [function, total, symbol(subst)]
   syntax KorePatterns ::= substAll(Map, KorePatterns) [function, total, symbol(substAll)]
@@ -2919,8 +2995,20 @@ module KORE-NATIVE
   syntax List ::= results(Ctx, Map, List, KorePattern) [function, total, symbol(results)]
   rule results(_, _, .List, _) => .List
   rule results(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => ListItem(reqRes(I, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), R)) results(Cx, Sg, Rs, T)
+    => resOf(I, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), R) results(Cx, Sg, Rs, T)
   rule results(Cx, Sg, ListItem(_) Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
+  // A rule's verdicts at T: one for each valuation of its left side (kk:t38-collection-patterns
+  // [ruling] "a rule gives a successor for each such substitution", reason (2): the axiom holds at
+  // every valuation, and at each every element the left side denotes has a successor among the
+  // right side's), each of the rule's number, its requires judged at its own valuation; every other
+  // verdict is one.
+  syntax List ::= resOf(Int, Req, Match, KorePattern)   [function, total, symbol(resOf)]
+                | resEach(Int, Req, List, KorePattern)  [function, total, symbol(resEach)]
+  rule [t38-successor-each-substitution]: resOf(I, Q, matchedAll(Ths), R:KorePattern) => resEach(I, Q, Ths, R)
+  rule resOf(I, Q, M, R:KorePattern) => ListItem(reqRes(I, Q, M, R)) [owise]
+  rule resEach(_, _, .List, _) => .List
+  rule resEach(I, Q, ListItem(Th:Map) Ths, R:KorePattern) => ListItem(reqRes(I, Q, matched(Th), R)) resEach(I, Q, Ths, R)
+  rule resEach(I, Q, ListItem(_) Ths, R:KorePattern) => resEach(I, Q, Ths, R) [owise]
 
   // A rule's requires at T (KDREQ; section 2, lhsReq), judged where the term part matches, at the
   // match's valuation Th, as a premise is (jdg, section 7): evaluated with no application around it,
@@ -3327,6 +3415,7 @@ module KORE-NATIVE
   rule elemIn(Fa, X:KorePattern, ListItem(Y:KorePattern) L, C) => elemAt(Fa, X, L, C, match(Fa, X, Y))
   rule elemIn(_, _, _, _) => cmpUndecided [owise]
   rule elemAt(_, _, _, _, matched(_)) => cmpSame
+  rule elemAt(_, _, _, _, matchedAll(_)) => cmpSame   // two finals have no alternatives (collPat): none reaches it
   rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
   rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
 
@@ -3367,7 +3456,7 @@ module KORE-NATIVE
   rule residResults(Cx, Sg, Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   rule residResultsBy(_, _, _, .List, _) => .List
   rule residResultsBy(Cx, Sg, D, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => ListItem(reqRes(I, lhsReq(L), residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T)), R)) residResultsBy(Cx, Sg, D, Rs, T)
+    => resOf(I, lhsReq(L), residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T)), R) residResultsBy(Cx, Sg, D, Rs, T)
   rule residResultsBy(Cx, Sg, D, ListItem(_) Rs, T:KorePattern) => residResultsBy(Cx, Sg, D, Rs, T) [owise]
   syntax Match ::= residMatch(Facts, KorePattern, KItem, Match) [function, total, symbol(residMatch)]
                  | residApart(Bool, Match)                       [function, total, symbol(residApart)]
@@ -4744,6 +4833,9 @@ module KORE-NATIVE
   rule argsJd(_, _, _, _, acc(_, B, C, _)) => eqFails requires B orBool C
   rule argsJd(_, _, _, _, acc(_, false, false, why(A:Answer))) => eqStop(evStop(A))
   rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqOf(conj(Cx, Sg, Stk, Th, conjOf(P)))
+  // Several valuations come only from a collection pattern, which ctorTerms does not read in an
+  // equation's arguments (section 12, "matching a collection pattern"): none reaches here.
+  rule argsJd(_, _, _, _, accs(_)) => eqStop(evStop(unsupported(ticketHookLhs())))
   rule eqOf(pj(Th, jHolds)) => eqHolds(Th)
   rule eqOf(pj(_, jFails)) => eqFails
   rule eqOf(pj(_, jStop(E))) => eqStop(E)
@@ -4825,6 +4917,7 @@ module KORE-NATIVE
   rule twoValues(noWhy, apart) => evNoModel
   rule twoValues(noWhy, undecided(A:Answer)) => evStop(A)
   rule twoValues(noWhy, matched(_)) => evStop(unsupported(ticketEqS1()))   // two distinct ground terms never match
+  rule twoValues(noWhy, matchedAll(_)) => evStop(unsupported(ticketEqS1()))   // nor at several valuations
 
   syntax List ::= distinct(List, List) [function, total, symbol(distinct)]   // the terms once each, in order
   rule distinct(.List, Acc) => Acc
@@ -4945,6 +5038,7 @@ module KORE-NATIVE
   rule boundBy(Fa, Th, matched(Th2), J) => merged(Fa, Th, Th2, keys_list(Th2), J)
   rule boundBy(_, Th, apart, J) => pj(Th, jAnd(J, jFails))
   rule boundBy(_, Th, undecided(A:Answer), J) => pj(Th, jAnd(J, jStop(evStop(A))))
+  rule boundBy(_, Th, matchedAll(_), J) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketHookLhs())))))   // a collection pattern, which ctorTerm does not read here: none reaches it
   // The bindings added; a variable bound before at another value compared with it. The verdict
   // is a conjunction, so the order of the keys does not change it.
   rule merged(_, Th, _, .List, J) => pj(Th, J)
@@ -4959,6 +5053,7 @@ module KORE-NATIVE
   rule sameOne(apart) => jFails
   rule sameOne(undecided(A:Answer)) => jStop(evStop(A))
   rule sameOne(matched(_)) => jHolds
+  rule sameOne(matchedAll(_)) => jHolds   // two ground values have no alternatives (collPat): none reaches it
 
   rule judgeRest(_, _, _, .List, R) => R
   rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pj(Th, J)) => judgeRest(Cx, Sg, Stk, Cs, pj(Th, jAnd(J, jdg(Cx, Sg, Stk, Th, C))))
@@ -5635,7 +5730,7 @@ module KORE-NATIVE
                 | declGate(Bool, Bool, SymDecl, String, String)               [function, total, symbol(declGate)]
   rule rulesGate(_, _, .List) => formed
   rule rulesGate(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => lhsGate(Sy, At, lhsTerm(side(L))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G rhsGate(Sy, At, side(R), true)
+    => lhsGate(Sy, At, collHide(Sy, At, lhsTerm(side(L)))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G rhsGate(Sy, At, side(R), true)
        &&G varsGate(freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)) &&G rulesGate(Sy, At, Rs)
   // A rule's requires, as reqRead reads it (section 2): \equals of two terms walked as a right side's,
   // its variables the term part's; another predicate, or a variable the term part lacks, -SIDE.
@@ -6152,9 +6247,12 @@ module KORE-NATIVE
   // native/HOOK-PLAN.md section 6.2, MINT. The sort: a sort application with one argument whose sort
   // is declared with hook{}("MINT.MInt") is MInt at that instance (domainSort, above; t405 [ruling.kore]
   // (1), the key is the attribute; kk:t454-sort-parametric-hook-signature, MInt{N} the sort of width
-  // N, the test per instance). Which width a KORE sort argument writes is not ruled (t454 (6),
-  // kk:t427-mint-literal-width (4)), so no width is read from the sort: a value's width is its
-  // literal's suffix (t427 (4)).
+  // N, the test per instance). A literal marks its sort's width: a KORE sort argument X writes the
+  // width of the MInt literals at SortMInt{X} (t454 (6), kk:t427-mint-literal-width (4)), so a value's
+  // width is its literal's suffix, and no width is read from the sort's own marks; which width a sort
+  // that no literal marks writes is kk:t800-mint-kore-width's point, decided by-name. A literal at a
+  // sort whose name writes another numeral is t800 (8)'s unruled \dv, and answers ticketMIntWidth
+  // (rules t800-mint-marks-part and t800-mint-width-by-name, below).
   //
   // The values (t427 (1)): MInt{N}'s values are the machine integers of N bits, each read as one
   // unsigned and one signed integer (MInt2Unsigned, MInt2Signed; domains.md:2911-2915). A value is held
@@ -6174,7 +6272,8 @@ module KORE-NATIVE
   // The facts (t427 (2): each literal one machine integer): a literal is one element; two literals of
   // one width are one element where their residues agree and apart where they differ (dvMatch,
   // litMatch). Two literals of different widths at one sort are t427 (4)'s unruled point (a \dv whose
-  // suffix differs from its sort's width): ticketMIntWidth (widthsPart).
+  // suffix differs from its sort's width): ticketMIntWidth (widthsPart); so is one whose suffix
+  // differs from a numeral the sort's own marks write (t800 (8); t800-mint-marks-part).
   // The way back writes one spelling per value: "<U>p<N>", U's decimal numeral and a lowercase p
   // (mintDv); any spelling of the value is a literal of it.
   syntax DvLit ::= dvLitMInt(Int, Int)  [symbol(dvLitMInt)]    // the width N, the unsigned reading U
@@ -6184,7 +6283,7 @@ module KORE-NATIVE
                  | mintLitAt(Int, String)           [function, total, symbol(mintLitAt)]   // the suffix's index, the text
                  | mintLitOf(IntLit, String)        [function, total, symbol(mintLitOf)]   // V read, the width's digits
                  | mintIn(Int, Int)                 [function, total, symbol(mintIn)]      // the width N, V
-  rule litOf(At, S:KoreSort, L:KoreString) => mintDec(decodeLit(unquote(kstring(L)))) requires domainSort(At, S, "MINT.MInt")
+  rule litOf(At, S:KoreSort, L:KoreString) => mintMarked(At, S, mintDec(decodeLit(unquote(kstring(L))))) requires domainSort(At, S, "MINT.MInt")
   rule mintDec(decOk(T)) => mintLit(T)
   rule mintDec(decBad) => dvLitEsc
   rule mintLit(T) => dvLitNone requires T ==String ""   // tested before findString at index 0 (H0b)
@@ -6203,10 +6302,85 @@ module KORE-NATIVE
   syntax Bool ::= widthsPart(DvLit, DvLit) [function, total, symbol(widthsPart)]
   rule widthsPart(dvLitMInt(N, _), dvLitMInt(M, _)) => N =/=Int M
   rule widthsPart(_, _) => false [owise]
+  // The sort's own marks (kk:t800-mint-kore-width (2)): a width sort X = Sort<D>{}, D decimal digits,
+  // marks the numeral D by its name, and X's declaration marks the string M by nat{}("M"). The
+  // registry decides t800's point, mint-kore-width, at by-name (rel33b): X writes its name's numeral,
+  // and nat writes none (rule t800-mint-width-by-name). Where X's name is Sort followed by a numeral
+  // other than the literal's width N in its one spelling (Int2String(N)), the literal's suffix
+  // differs from the width X writes, the \dv t800 (8) and t427 (4) leave unruled; so no value of it
+  // is stated, and it answers ticketMIntWidth as a
+  // hook's argument (litArg), a fact (litWhy), a match (litMatch) and an MInt index (mIdxLit) (rule
+  // t800-mint-marks-part); as a value by itself it is held as written (dvValue's owise). A name
+  // spelled with leading zeros (Sort08) is (8)'s unruled spelling, and answers the same. A sort whose
+  // name is no numeral after Sort (SortEight{} [], SortW{} [nat{}("64")]) is marked by its literals
+  // alone (t800 (3a)).
+  syntax DvLit ::= mintMarked(Map, KoreSort, DvLit) [function, total, symbol(mintMarked)]
+  syntax Bool ::= marksPart(Map, KoreSort, Int)     [function, total, symbol(marksPart)]    // the sort argument X, the width N
+                | nameMarkPart(String, Int)         [function, total, symbol(nameMarkPart)]
+                | nameMarkAt(String, String, Int)   [function, total, symbol(nameMarkAt)]   // the name's first four characters, the rest
+                | natMarkPart(Map, KoreId, Int)     [function, total, symbol(natMarkPart)]
+                | natMarksPart(List, Int)           [function, total, symbol(natMarksPart)]
+                | natAttrPart(KoreApp, Int)         [function, total, symbol(natAttrPart)]
+  rule [t800-mint-marks-part]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, _))
+    => dvLitTicket(ticketMIntWidth())
+    requires marksPart(At, X, N)
+  rule mintMarked(_, _, D) => D [owise]
+  // mint-kore-width's pick (kk:t800-mint-kore-width#by-name): the width X writes is its name's
+  // numeral, whatever its declaration's attributes; nat is a hint that makes X no other sort, so it
+  // parts from no literal (natMarkPart is read by the mutants t800-by-nat-taken and t800-rest-taken).
+  rule [t800-mint-width-by-name]: marksPart(_, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => nameMarkPart(idString(X), N)
+  rule marksPart(_, _, _) => false [owise]   // a sort variable, or a sort with arguments: no mark t800 names
+  rule nameMarkPart(T, N) => nameMarkAt(substrString(T, 0, 4), substrString(T, 4, lengthString(T)), N) requires lengthString(T) >Int 4
+  rule nameMarkPart(T, _) => false requires lengthString(T) <=Int 4
+  rule nameMarkAt(P, D, N) => digitsOnly(D) andBool D =/=String Int2String(N) requires P ==String "Sort"
+  rule nameMarkAt(P, _, _) => false requires P =/=String "Sort"
+  rule natMarkPart(At, X:KoreId, N) => natMarksPart({At:Map [ X ]}:>List, N) requires X in_keys(At)
+  rule natMarkPart(At, X:KoreId, _) => false requires notBool X in_keys(At)
+  rule natMarksPart(.List, _) => false
+  rule natMarksPart(ListItem(A:KoreApp) L, N) => natAttrPart(A, N) orBool natMarksPart(L, N)
+  rule natMarksPart(_, _) => false [owise]   // attrList's items are KoreApp: none reaches it
+  rule natAttrPart(`kore'App`(F:KoreSymbolId, .KoreSorts, `kore'Patterns`(M:KoreString, .KorePatterns)), N)
+    => unquote(kstring(M)) =/=String Int2String(N)
+    requires F ==K #token("nat", "KoreId")
+  rule natAttrPart(_, _) => false [owise]
+  // A hook whose MInt is its result and which no MInt argument carries the width of (lengthMInt,
+  // WIDTHNAME): the width is the one the result sort SortMInt{X}'s parameter X writes, by
+  // mint-kore-width's pick (kk:t800-mint-kore-width#by-name, rel33b): X's name, whole, Sort followed by
+  // the decimal numeral of a positive integer with no leading zero, whatever its declaration's
+  // attributes (rule t800-result-width-by-name). A name that is no numeral after Sort writes no width
+  // under by-name (wNone); a numeral with a leading zero or 0 (Sort08, Sort0) is t800 (8)'s unruled
+  // spelling (wUnruled). The hook's value is then computed at the width read (widthValue, at the hook),
+  // and encodeH writes it at R; no literal is read here, so t800-mint-marks-part's guard is untouched.
+  syntax HVal ::= hAtWidth(String, List)       [symbol(hAtWidth)]   // the hook, its held arguments: its value needs the result's width
+  syntax WidthRd ::= rwN(Int) [symbol(rwN)] | "rwNone" [symbol(rwNone)] | "rwUnruled" [symbol(rwUnruled)]
+  syntax WidthRd ::= resultWidth(KoreSort)     [function, total, symbol(resultWidth)]
+                   | nameWidth(String)         [function, total, symbol(nameWidth)]
+                   | nameWidthAt(String, String) [function, total, symbol(nameWidthAt)]   // the name's first four characters, the rest
+                   | digitsWidth(String, String) [function, total, symbol(digitsWidth)]   // the rest's first character, the rest
+  syntax HVal ::= widthValue(String, WidthRd, List) [function, total, symbol(widthValue)]   // the hook, the result's width, the held arguments
+  rule encodeH(R:KoreSort, hAtWidth(H, L)) => encodeH(R, widthValue(H, resultWidth(R), L))
+  rule [t800-result-width-by-name]: resultWidth(`kore'Sort'App`(_:KoreId, `kore'Sorts`(`kore'Sort'App`(X:KoreId, .KoreSorts), .KoreSorts))) => nameWidth(idString(X))
+  rule resultWidth(_) => rwNone [owise]   // a sort variable, or a parameter with arguments: no name t800 reads
+  rule nameWidth(T) => nameWidthAt(substrString(T, 0, 4), substrString(T, 4, lengthString(T))) requires lengthString(T) >Int 4
+  rule nameWidth(T) => rwNone requires lengthString(T) <=Int 4
+  rule nameWidthAt(P, D) => digitsWidth(substrString(D, 0, 1), D) requires P ==String "Sort" andBool digitsOnly(D)
+  rule nameWidthAt(_, _) => rwNone [owise]
+  rule digitsWidth(F, D) => rwN(String2Int(D)) requires F =/=String "0" andBool digitsOnly(D) andBool D =/=String ""
+  rule digitsWidth(F, _) => rwUnruled requires F ==String "0"
+  rule digitsWidth(_, _) => rwNone [owise]
+  // No width, or an unruled spelling of one: t800 (8) (and, at a name with no numeral, kk:t207-hook-result-sort
+  // (7)'s point) leaves the value unstated, ticketMIntWidth; a width kore.k writes as no sort, ticketMIntHostWidth.
+  rule widthValue(_, rwNone, _) => hTicket(ticketMIntWidth())
+  rule widthValue(_, rwUnruled, _) => hTicket(ticketMIntWidth())
   rule litWhy(dvLitMInt(_, _)) => noWhy
   rule litWhy(dvLitTicket(T)) => why(unsupported(T))
   rule dvValue(dvLitMInt(N, U), S:KoreSort, _) => vals(ListItem(mintDv(S, N, U)))
   rule litArg(dvLitMInt(N, U), hargs(L)) => hargs(ListItem(hMInt(N, U)) L)
+  // A hook's argument whose literal answers a ticket (t800-mint-marks-part) stops the hook with it
+  // (hargsStop, hookBy), after an argument that is no \dv or no literal (hargsNoDv, hargsNoLit),
+  // whatever the order of the arguments.
+  rule litArg(dvLitTicket(T), hargs(_)) => hargsStop(unsupported(T))
+  rule litArg(D:DvLit, hargsStop(A:Answer)) => #if litArg(D, hargs(.List)) ==K hargsNoLit #then hargsNoLit #else hargsStop(A) #fi
   syntax HVal ::= hMInt(Int, Int) [symbol(hMInt)]   // the width, the unsigned reading
   rule encodeH(R:KoreSort, hMInt(N, U)) => vals(ListItem(mintDv(R, N, U)))
 
@@ -6214,8 +6388,8 @@ module KORE-NATIVE
   // declaration passes where its sorts are an instance of the library's (domains.md:2906-3041): each
   // place the library writes MInt{Width} a sort hooked MINT.MInt with one argument, all of them one
   // sort (one instance, t454 (4)), each other place by its sort hook (msig, mintOne). A declaration
-  // with sort parameters, or an application written with them, is not read here (the gate's
-  // ticketParam).
+  // with sort parameters is read at each instance by the same test (section 16, MINTWIDTH, rule
+  // t454-mint-instance).
   syntax HookSig ::= msig(List, String) [symbol(msig)]
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), msig(Ds, D))
     => domainSort(At, R, D) andBool sortsAre(At, As, Ds) andBool size(mintSorts(At, `kore'Sorts`(R, As))) <=Int 1
@@ -6270,8 +6444,8 @@ module KORE-NATIVE
   // the bridge rests on that sentence, not on what Int2MInt's states of an Int at or above 2^(N-1)
   // (kk:t427-mint-literal-width (9) rules no such literal).
   //
-  // The guards, each before any host call (rule 2): two values of different widths at one sort are
-  // t427 (4)'s point (ticketMIntWidth); the four divisions at a zero divisor are
+  // The guards, each before any host call (rule 2): two values of different widths at one sort, \dv
+  // at one sort whose suffixes differ, which t427 (4) leaves unruled (ticketMIntWidth); the four divisions at a zero divisor are
   // kk:t441-mint-division-by-zero's point, the registry's decided default (mintDivZero, below), so no
   // host division is applied at 0; /sMInt and %sMInt at a negative operand are t441's "not ruled
   // here", the rounding and the sign (ticketMIntSignedNeg), so the host's signed division is applied
@@ -6323,8 +6497,9 @@ module KORE-NATIVE
   // Its value, the argument's low-order bits truncated or zero-extended to the result's width
   // (3059-3063), is the host's MINT.round, which krust's backend, kore.k's host, does not evaluate
   // (e1's E4 inventory): the hook's host ticket, never a value computed in K. Closing it also needs
-  // the result's width, which no literal writes and no sentence says how a KORE sort writes (t454
-  // (6), t427 (4)); kdparam's walk reading it from the sort argument would select it.
+  // the result's width, which no argument carries: a literal at the result sort marks it (t454 (6),
+  // t427 (4)), and where none reaches that sort which width it writes is kk:t800-mint-kore-width's
+  // point; kore.k reads no result width.
   rule hookSig("MINT.round") => hsig(ListItem("MINT.MInt"), "MINT.MInt")
   rule hookValue("MINT.round", ListItem(hMInt(_, _))) => hTicket(ticketMIntUnevaluatedRound())
   // MInt2Bytes, {Width} Bytes ::= MInt2Bytes(MInt{Width}) (2933), total, read at one held MInt, its
@@ -6556,6 +6731,8 @@ module KORE-NATIVE
   rule keqBy(noWhy, apart) => hargs(ListItem(hEqK(false)))
   rule keqBy(why(A:Answer), matched(_)) => hargsStop(A)
   rule keqBy(why(A:Answer), apart) => hargsStop(A)
+  rule keqBy(noWhy, matchedAll(_)) => hargs(ListItem(hEqK(true)))   // two values have no alternatives (collPat): none reaches these two
+  rule keqBy(why(A:Answer), matchedAll(_)) => hargsStop(A)
   rule keqBy(W, undecided(A:Answer)) => hargsStop(whyAnswer(worse(W, why(A))))
   rule hookBy(true, _, _, hargsStop(A:Answer)) => evStop(A)
 
@@ -8041,8 +8218,9 @@ module KORE-NATIVE
   // argument (getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt, padRightMInt) are read
   // below (KDBYTES5): each MInt argument by the integer kk:t538-bytes-mint-signedness's decided
   // default names, then the Int variant's points, the host's MInt hook inside them (KDMINTHOOKS).
-  // lengthMInt, whose MInt is its result, is not read: no argument carries the result's width, and
-  // which width a KORE sort writes is not ruled (t454 (6)).
+  // lengthMInt, whose MInt is its result, is read since WIDTHNAME (below the six): no argument
+  // carries the result's width, so it is the one the result sort's parameter writes by name, the
+  // registry's decided kk:t800-mint-kore-width#by-name (rule t800-result-width-by-name).
   syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
                 | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its keyword, both marks naming it (constMark)
   syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
@@ -8264,13 +8442,14 @@ module KORE-NATIVE
   // t178's then meet this one at a complementary literal each.
   rule replAtDom(L, I, N, _, _) => h2None
     requires 0 <=Int I andBool notBool I +Int N <Int L andBool notBool I +Int N ==Int L andBool N >Int 0
-  // kk:t448-replaceat-empty-off-range, decided default rest (replaceat-empty-off-range): an empty src
-  // at I < 0 or I > L. The #False sentence gives no value there (letter) and the description dest
-  // (the vacuous replacement), and no outcome satisfies both, so the text states nothing: each
-  // interpretation gives its own Bytes or none, and the application stays a residual of unknown
-  // definedness (h2Rest, as [t494-below-zero-rest]). Alternatives: letter, t448-letter-taken (no
-  // value); description, t448-description-taken (dest).
-  rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
+  // kk:t448-replaceat-empty-off-range, decided default description (replaceat-empty-off-range): an
+  // empty src at I < 0 or I > L. The value is dest with the N bytes starting at I replaced by src's
+  // (2143-2144), and the #False sentence (2146-2147) is about those replaced positions, as
+  // [t178-replaceat-end-bound] reads it. At N = 0 there is no replaced position, so none lies
+  // outside dest and nothing is replaced: the value is dest at every I, replacing nothing
+  // (h2Bytes(D), D itself; no host call). Alternatives: letter, t448-letter-taken (no value);
+  // rest, t448-rest-taken (a residual of unknown definedness, as [t494-below-zero-rest]).
+  rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
   // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
   // whose end I + N is a valid index.
   rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2None
@@ -8342,7 +8521,8 @@ module KORE-NATIVE
   // (msig). Each is "a variant of" its Int operation (2178), taking the same arguments in another
   // sort (kk:t538-bytes-mint-signedness (3)); the remark that only widths 64 and 256 are supported
   // states no value and no absence (t538 (1)), so the reading holds at every width. Two MInt
-  // arguments of different widths (their literals' suffixes) are t427 (4)'s point (ticketMIntWidth).
+  // arguments of different widths (their literals' suffixes) at one sort, which t427 (4) leaves
+  // unruled, answer ticketMIntWidth.
   // Each MInt argument is read as one integer (mintArg, t538's decided default), and the Int
   // variant's points apply at it unchanged (t538 (3): t177, t520, t178, t181 and the memset-free
   // rest of BYTESSLICE's guards, each decided as at the Int arguments). Inside the Int variant's
@@ -8442,6 +8622,45 @@ module KORE-NATIVE
   rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(256, N)) ListItem(hMInt(256, V))) => hBytes(padRightBytes(B, mi256(N), mi256(V)))
     requires MInt2Unsigned(mi256(N)) ==Int N andBool MInt2Unsigned(mi256(V)) ==Int V
   rule bMIntCall(_, _) => hTicket(ticketMIntHostWidth()) [owise]
+  // lengthBytes at MInt{Width} (BYTES.lengthMInt, domains.md:2201-2206), function and total, read
+  // since WIDTHNAME at an instance of {Width} MInt{Width} ::= lengthBytes(Bytes) (msig). Its MInt is
+  // its result, so its width W is the one the result sort's parameter writes, by name
+  // (kk:t800-mint-kore-width#by-name, rule t800-result-width-by-name, MINTSLICE). At the length n of B
+  // (kk:t538-bytes-mint-signedness (9), (10)): n < 2^(W-1), one machine integer of W bits whose
+  // unsigned and signed values are n, under every reading; 2^(W-1) <= n < 2^W, t538's point, decided
+  // unsigned (bytes-mint-argument-signedness): the machine integer whose unsigned value is n (rule
+  // t538-bytes-mint-unsigned-length); n >= 2^W, a value the declaration's total gives and no sentence
+  // names (kk:t296-total-silent-hook), the unnamed value, no host call. The value is the host's
+  // BYTES.lengthMInt at MInt{W} (krust evaluates it since e1's krust-bytes-mint-hooks), read back by
+  // MInt2Unsigned, at the widths kore.k writes as sorts; elsewhere ticketMIntHostWidth.
+  rule hookSig("BYTES.lengthMInt") => msig(ListItem("BYTES.Bytes"), "MINT.MInt")
+  rule hookValue("BYTES.lengthMInt", L) => hAtWidth("BYTES.lengthMInt", L)
+  rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(B))) => bLenMInt(W, lengthBytes(B), B)
+    requires W ==Int 8 orBool W ==Int 64 orBool W ==Int 256
+  rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(_))) => hTicket(ticketMIntHostWidth())
+    requires notBool (W ==Int 8 orBool W ==Int 64 orBool W ==Int 256)
+  rule widthValue(_, _, _) => hNone [owise]   // another hook, or no Bytes held: no value built
+  // The three bands are one function's three constructors (lenBand), so their rules cannot overlap.
+  syntax LenBand ::= "lbLow" [symbol(lbLow)] | "lbMid" [symbol(lbMid)] | "lbHigh" [symbol(lbHigh)]
+  syntax LenBand ::= lenBand(Int, Int) [function, total, symbol(lenBand)]   // the width, the length
+  syntax HVal ::= bLenMInt(Int, Int, Bytes)     [function, total, symbol(bLenMInt)]   // the width, the length, the Bytes
+                | bLenBand(LenBand, Int, Bytes) [function, total, symbol(bLenBand)]   // the band, the width, the Bytes
+                | bLenCall(Int, Bytes)          [function, total, symbol(bLenCall)]   // the width, the Bytes
+  rule lenBand(W, N) => #if N <Int 2 ^Int (W -Int 1) #then lbLow #else #if N <Int 2 ^Int W #then lbMid #else lbHigh #fi #fi
+  rule bLenMInt(W, N, B) => bLenBand(lenBand(W, N), W, B)
+  rule bLenBand(lbLow, W, B) => bLenCall(W, B)
+  rule [t538-bytes-mint-unsigned-length]: bLenBand(lbMid, W, B) => bLenCall(W, B)
+  rule [t296-length-mint-unnamed]: bLenBand(lbHigh, _, _) => hUnnamed
+  syntax MInt{8}   ::= ml8(Bytes)   [function, total, symbol(ml8)]
+  syntax MInt{64}  ::= ml64(Bytes)  [function, total, symbol(ml64)]
+  syntax MInt{256} ::= ml256(Bytes) [function, total, symbol(ml256)]
+  rule ml8(B) => lengthBytes(B)
+  rule ml64(B) => lengthBytes(B)
+  rule ml256(B) => lengthBytes(B)
+  rule bLenCall(8, B) => hMInt(8, MInt2Unsigned(ml8(B)))
+  rule bLenCall(64, B) => hMInt(64, MInt2Unsigned(ml64(B)))
+  rule bLenCall(256, B) => hMInt(256, MInt2Unsigned(ml256(B)))
+  rule bLenCall(_, _) => hTicket(ticketMIntHostWidth()) [owise]
 
   // KDBYTES5: encodeBytes and decodeBytes (domains.md:2012-2016), function and neither total.
   //   - An encoding String none of "UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE" (codecName):
@@ -9113,8 +9332,183 @@ module KORE-NATIVE
   rule keyBy(Fa, K1:KorePattern, K2:KorePattern) => keyOf(match(Fa, K1, K2), worse(valuesIn(Fa, K1), valuesIn(Fa, K2)))
   rule keyOf(matched(_), noWhy) => kSame
   rule keyOf(matched(_), why(A:Answer)) => kUndec(why(A))
+  rule keyOf(matchedAll(_), noWhy) => kSame   // two values have no alternatives (collPat): none reaches these two
+  rule keyOf(matchedAll(_), why(A:Answer)) => kUndec(why(A))
   rule keyOf(apart, _) => kApart
   rule keyOf(undecided(A:Answer), _) => kUndec(why(A))
+
+  // Matching a collection pattern (lane KDCOLL; kk:t38-collection-patterns, kk:t34-collection-values,
+  // kk:t36-map-concat, kk:t39-cell-collection-map). A rule's left side may hold, at a Map sort (the
+  // library's by t405 [ruling.kore] (2), or a cell collection's by its (5): c1Sym), a pattern of the
+  // sort's unit, element and concatenation symbols (collRole) over element patterns and frame
+  // variables that holds a variable (collPat); a ground one is read as before, by its ticket.
+  //   - The valuations. t38 [ruling.kore] (2) and (3): a concatenation of element patterns E1 .. En
+  //     and frames M1 .. Mk denotes the map m exactly at the valuations where each Ei denotes a pair
+  //     of m, no two the same pair (a concatenation whose operands have a key in common has no
+  //     value, t36 [ruling.kore] (2)), and the frames take m's other pairs, split among them in every
+  //     way, each frame the map of its part (t36 (3), t34 [ruling.kore] (3): a map is given by its
+  //     pairs). With one frame it takes the rest; with none there is no rest, so a pattern with no
+  //     frame matches a map of exactly n pairs; a frame given no pair is the empty map, the unit
+  //     (t34 [ruling.kore] (2)(b), CONCAT(UNIT, A) = A). Ei = ELEM(P, Q) denotes the pair k |-> v
+  //     exactly where P denotes k and Q denotes v (two pairs are one exactly where their keys and
+  //     values are, t34 [ruling.kore] (2)(c) at n = m = 1), whatever facts ELEM's own attributes
+  //     state; so Ei's arguments are matched against the pair's (pairAcc), each assignment of the
+  //     Ei to distinct pairs and each split of the rest among the frames one alternative, and each
+  //     alternative's verdict as an application's arguments' (collDone; an argument apart: no
+  //     valuation there). The verdicts are joined (mDone, section 4), and the step gives a
+  //     successor for each valuation (t38 [ruling] and reason (2); resOf, section 5). At a cell
+  //     collection the pairs are its instances by their key cells (t39 [ruling.kore]).
+  //   - T's map. A collection term in a configuration stands as its object term (standing), so its
+  //     pairs are its element terms (termPairs), whose keys dec decided pairwise apart before it
+  //     stood (t36's no value at a key in common is dec's, crossed, and is kept there). Another term
+  //     at the sort answers ticketCollArg, as dec does.
+  //   - A frame's value is written as a term of the pattern's concatenation over its pairs, or as
+  //     the sort's unit (the sort's unit{}() attribute), a term of the map it denotes.
+  syntax Bool ::= collPat(Facts, KorePattern)       [function, total, symbol(collPat)]
+                | collPatSA(Map, Map, KorePattern)  [function, total, symbol(collPatSA)]
+  rule collPat(Fa, P:KorePattern) => collPatSA(cxSyOf(Fa), cxAtOf(Fa), P)
+  rule collPatSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => collRole(collMap, hookOf(At, G)) =/=K roleOther andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set andBool c1Sym(Sy, At, G)   // each operand total
+  rule collPatSA(_, _, _) => false [owise]
+  // The parts of a collection pattern: its element patterns, its frames, and whether every part is
+  // one of those (a part of another form, a function's application or a constructor at the sort,
+  // is not read: collHide leaves it to the gate's ticket).
+  syntax PatParts ::= pp(List, List, Bool)                     [symbol(pp)]
+  syntax PatParts ::= patParts(Map, Map, KorePattern)          [function, total, symbol(patParts)]
+                    | ppRole(CollRole, Map, Map, KorePattern)  [function, total, symbol(ppRole)]
+                    | ppJoin(PatParts, PatParts)               [function, total, symbol(ppJoin)]
+  rule patParts(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => ppRole(collRole(collMap, hookOf(At, G)), Sy, At, `kore'App`(G, .KoreSorts, Ps))
+    requires c1Sym(Sy, At, G)
+  rule patParts(_, _, `kore'ElemVar`(X:KoreId, S:KoreSort)) => pp(.List, ListItem(`kore'ElemVar`(X, S)), true)
+  rule patParts(_, _, _) => pp(.List, .List, false) [owise]
+  rule ppRole(roleUnit, _, _, `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns)) => pp(.List, .List, true)
+  rule ppRole(roleElem, _, _, P:KorePattern) => pp(ListItem(P), .List, true)
+  rule ppRole(roleConcat, Sy, At, `kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
+    => ppJoin(patParts(Sy, At, A), patParts(Sy, At, B))
+  rule ppRole(_, _, _, _) => pp(.List, .List, false) [owise]
+  rule ppJoin(pp(E1, F1, B1), pp(E2, F2, B2)) => pp(E1 E2, F1 F2, B1 andBool B2)
+  rule ppJoin(_, _) => pp(.List, .List, false) [owise]
+  syntax List ::= ppEls(PatParts) [function, total, symbol(ppEls)]
+  rule ppEls(pp(Es, _, _)) => Es
+  rule ppEls(_) => .List [owise]
+  syntax Why ::= oneWayEls(Facts, List) [function, total, symbol(oneWayEls)]
+  rule oneWayEls(_, .List) => noWhy
+  rule oneWayEls(Fa, ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => worse(oneWayInAll(Fa, Ps), oneWayEls(Fa, L))
+  rule oneWayEls(Fa, ListItem(_) L) => oneWayEls(Fa, L) [owise]
+
+  // The left side as the gate and allFormed read it: a collection pattern whose parts are element
+  // patterns and frames is read through its element patterns' arguments (a conjunction of them,
+  // ending in \top, which ctorTerm and lhsGate read operand by operand; it is never matched), so a
+  // construct among them names its own ticket; any other collection pattern is left as written, and
+  // its concatenation or element answers the hooked symbol's ticket (ticketHookLhs).
+  syntax KorePattern  ::= collHide(Map, Map, KorePattern)            [function, total, symbol(collHide)]
+                        | collHideBy(Bool, Map, Map, KorePattern)    [function, total, symbol(collHideBy)]
+                        | hideParts(Map, Map, PatParts, KorePattern) [function, total, symbol(hideParts)]
+                        | hideChain(Map, Map, List)                  [function, total, symbol(hideChain)]
+  syntax KorePatterns ::= collHideAll(Map, Map, KorePatterns)        [function, total, symbol(collHideAll)]
+  syntax List ::= elsArgs(List)          [function, total, symbol(elsArgs)]
+                | patsList(KorePatterns) [function, total, symbol(patsList)]
+  rule collHide(Sy, At, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => collHideBy(collPatSA(Sy, At, `kore'App`(G, Ss, Ps)), Sy, At, `kore'App`(G, Ss, Ps))
+  rule collHide(Sy, At, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( collHideAll(Sy, At, Ps) )
+  rule collHide(_, _, P:KorePattern) => P [owise]
+  rule collHideBy(true, Sy, At, P:KorePattern) => hideParts(Sy, At, patParts(Sy, At, P), P)
+  rule collHideBy(false, Sy, At, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(G, Ss, collHideAll(Sy, At, Ps))
+  rule collHideBy(_, _, _, P:KorePattern) => P [owise]
+  rule hideParts(Sy, At, pp(Es, _, true), _) => hideChain(Sy, At, elsArgs(Es))
+  rule hideParts(_, _, _, P:KorePattern) => P [owise]
+  rule hideChain(_, _, .List) => \top { kitemSort() } ( )
+  rule hideChain(Sy, At, ListItem(X:KorePattern) L)
+    => \and { kitemSort() } ( `kore'Patterns`(collHide(Sy, At, X), `kore'Patterns`(hideChain(Sy, At, L), .KorePatterns)) )
+  rule hideChain(Sy, At, ListItem(_) L) => hideChain(Sy, At, L) [owise]
+  rule collHideAll(_, _, .KorePatterns) => .KorePatterns
+  rule collHideAll(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(collHide(Sy, At, P), collHideAll(Sy, At, Ps))
+  rule elsArgs(.List) => .List
+  rule elsArgs(ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => patsList(Ps) elsArgs(L)
+  rule elsArgs(ListItem(_) L) => elsArgs(L) [owise]
+  rule patsList(.KorePatterns) => .List
+  rule patsList(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ListItem(P) patsList(Ps)
+
+  // T's pairs: the element terms of its unit, element and concatenation terms.
+  syntax ItemsOf ::= termPairs(Map, Map, KorePattern)          [function, total, symbol(termPairs)]
+                   | pairsBy(CollRole, Map, Map, KorePattern)  [function, total, symbol(pairsBy)]
+  rule termPairs(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => pairsBy(collRole(collMap, hookOf(At, G)), Sy, At, `kore'App`(G, .KoreSorts, Ps))
+    requires c1Sym(Sy, At, G)
+  rule termPairs(_, _, _) => itemsNone [owise]
+  rule pairsBy(roleUnit, _, _, `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns)) => itemsOk(.List)
+  rule pairsBy(roleElem, _, _, P:KorePattern) => itemsOk(ListItem(P))
+  rule pairsBy(roleConcat, Sy, At, `kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
+    => itemsJoin(termPairs(Sy, At, A), termPairs(Sy, At, B))
+  rule pairsBy(_, _, _, _) => itemsNone [owise]
+
+  // The pattern's concatenation and the sort's unit, which write a frame's value.
+  syntax RestB ::= rb(KoreSymbolId, ElemOf)                 [symbol(rb)]
+  syntax RestB ::= restB(Map, Map, KoreSymbolId)            [function, total, symbol(restB)]
+  syntax ElemOf ::= collUnitAt(Map, KoreSort)               [function, total, symbol(collUnitAt)]
+                  | collUnitIn(List, ElemOf)                [function, total, symbol(collUnitIn)]
+  rule restB(Sy, At, G:KoreSymbolId) => rb(G, collUnitAt(At, resultOf({Sy:Map [ G ]}:>SymDecl))) requires G in_keys(Sy)
+  rule restB(_, _, G:KoreSymbolId) => rb(G, noElem) [owise]
+  rule collUnitAt(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => collUnitIn({At:Map [ N ]}:>List, noElem) requires N in_keys(At)
+  rule collUnitAt(_, _) => noElem [owise]
+  rule collUnitIn(.List, E) => E
+  rule collUnitIn(ListItem(A:KoreApp) L, E) => collUnitIn(L, elemStep(E, elemNamed(A))) requires attrNamed(A, #token("unit", "KoreId"))
+  rule collUnitIn(ListItem(A:KoreApp) L, E) => collUnitIn(L, E) requires notBool attrNamed(A, #token("unit", "KoreId"))
+  rule collUnitIn(ListItem(_) L, E) => collUnitIn(L, E) [owise]
+
+  syntax Match ::= collMatch(Facts, KorePattern, KorePattern)               [function, total, symbol(collMatch)]
+                 | collMatchBy(Facts, RestB, Why, PatParts, ItemsOf)        [function, total, symbol(collMatchBy)]
+                 | collDone(Why, Acc)                                       [function, total, symbol(collDone)]
+                 | frameMatch(KorePattern, RestB, List)                     [function, total, symbol(frameMatch)]
+  rule collMatch(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), T:KorePattern)
+    => collMatchBy(Fa, restB(cxSyOf(Fa), cxAtOf(Fa), G), oneWayIn(Fa, `kore'App`(G, .KoreSorts, Ps)),
+                   patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(G, .KoreSorts, Ps)), termPairs(cxSyOf(Fa), cxAtOf(Fa), T))
+  rule collMatch(_, _, _) => undecided(unsupported(ticketHookLhs())) [owise]   // collPat reads an application: none reaches it
+  rule collMatchBy(Fa, RB, OW, pp(Es, Fs, true), itemsOk(Ts)) => mDone(assign(Fa, RB, OW, Es, Ts, Fs, acc(.Map, false, false, noWhy), mAcc(.List, noWhy)))
+  rule collMatchBy(_, _, _, pp(_, _, true), itemsNone) => undecided(unsupported(ticketCollArg()))
+  rule collMatchBy(_, _, _, _, _) => undecided(unsupported(ticketHookLhs())) [owise]   // a part of another form: the gate does not read it (collHide), none reaches it
+  // Each element pattern, in order, at each pair not taken yet; then the pairs left to the frames.
+  syntax MAcc ::= assign(Facts, RestB, Why, List, List, List, Acc, MAcc)                     [function, total, symbol(assign)]   // .., element patterns, pairs left, frames, ..
+                | pick(Facts, RestB, Why, KorePattern, List, List, List, List, Acc, MAcc)    [function, total, symbol(pick)]     // .., the pattern, the others, pairs to try, pairs passed, frames, ..
+                | frames(Facts, RestB, Why, List, List, Acc, MAcc)                           [function, total, symbol(frames)]   // .., frames, pairs left, ..
+                | frameSplit(Facts, RestB, Why, KorePattern, List, List, List, List, Acc, MAcc) [function, total, symbol(frameSplit)]   // .., the frame, the frames after it, pairs to place, its pairs, theirs, ..
+                | collEach(Why, List, MAcc)                                                  [function, total, symbol(collEach)]
+  syntax Acc ::= pairAcc(Facts, Acc, KorePattern, KItem) [function, total, symbol(pairAcc)]
+  rule assign(Fa, RB, OW, .List, Ts, Fs, A, M) => frames(Fa, RB, OW, Fs, Ts, A, M)
+  rule assign(Fa, RB, OW, ListItem(E:KorePattern) Es, Ts, Fs, A, M) => pick(Fa, RB, OW, E, Es, Ts, .List, Fs, A, M)
+  rule assign(_, _, _, _, _, _, _, M) => M [owise]
+  rule pick(_, _, _, _, _, .List, _, _, _, M) => M
+  rule pick(Fa, RB, OW, E:KorePattern, Es, ListItem(X) After, Before, Fs, A, M)
+    => pick(Fa, RB, OW, E, Es, After, Before ListItem(X), Fs, A, assign(Fa, RB, OW, Es, Before After, Fs, pairAcc(Fa, A, E, X), M))
+  rule pairAcc(Fa, A, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(G, Ss, Xs:KorePatterns)) => matchArgs(Fa, Ps, Xs, A)
+  rule pairAcc(Fa, A, _, _) => addMatch(Fa, A, undecided(unsupported(ticketCollArg()))) [owise]   // a pair of another element symbol: none at one sort
+  rule frames(_, _, OW, .List, .List, A, M) => mAdd(M, collDone(OW, A))
+  rule [t38-no-frame-exact-size]: frames(_, _, _, .List, ListItem(_) _, _, M) => M   // a pair no element pattern takes and no frame: no valuation
+  rule frames(Fa, RB, OW, ListItem(F:KorePattern), Ts, A, M) => mAdd(M, collDone(OW, addMatch(Fa, A, frameMatch(F, RB, Ts))))
+  rule frames(Fa, RB, OW, ListItem(F:KorePattern) ListItem(F2) Fs, Ts, A, M) => frameSplit(Fa, RB, OW, F, ListItem(F2) Fs, Ts, .List, .List, A, M)
+  rule frames(_, _, _, _, _, _, M) => M [owise]
+  // A frame before others: each part of the pairs left, the others taking the rest (t38 (3)).
+  rule frameSplit(Fa, RB, OW, F:KorePattern, Fs, .List, In, Out, A, M) => frames(Fa, RB, OW, Fs, Out, addMatch(Fa, A, frameMatch(F, RB, In)), M)
+  rule frameSplit(Fa, RB, OW, F:KorePattern, Fs, ListItem(X) R, In, Out, A, M)
+    => frameSplit(Fa, RB, OW, F, Fs, R, In ListItem(X), Out, A, frameSplit(Fa, RB, OW, F, Fs, R, In, Out ListItem(X), A, M))
+  // A frame's value: the map of its pairs; of none, the unit (t34 [ruling.kore] (2)(b)).
+  rule [t38-empty-frame-unit]: frameMatch(F:KorePattern, rb(_, elemIs(U:KoreSymbolId)), .List) => matched(F |-> `kore'App`(U, .KoreSorts, .KorePatterns))
+  rule [t38-frame-rest]: frameMatch(F:KorePattern, rb(G:KoreSymbolId, _), ListItem(X:KorePattern) Xs) => matched(F |-> restOf(G, X, Xs))
+  rule frameMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // no pair, at a sort that names no unit
+  syntax KorePattern ::= restOf(KoreSymbolId, KorePattern, List) [function, total, symbol(restOf)]
+  rule restOf(_, X:KorePattern, .List) => X
+  rule restOf(G:KoreSymbolId, X:KorePattern, ListItem(Y:KorePattern) Ys) => `kore'App`(G, .KoreSorts, `kore'Patterns`(X, `kore'Patterns`(restOf(G, Y, Ys), .KorePatterns)))
+  rule restOf(_, X:KorePattern, _) => X [owise]
+  // An alternative's verdict: an element pattern's argument apart from its pair's, no valuation
+  // (the pair is not that one, t34 (2)(c)); two occurrences of a variable at apart subterms, apart
+  // where the symbols on their paths are one way (oneWayIn, rule t38-pairs-one-way); else as an
+  // application's (argsDone).
+  rule collDone(_, acc(_, true, _, _)) => apart
+  rule collDone(OW, acc(_, false, true, W)) => apartBelow(OW, W)
+  rule collDone(_, acc(_, false, false, why(A:Answer))) => undecided(A)
+  rule collDone(_, acc(Th, false, false, noWhy)) => matched(Th)
+  rule collDone(OW, accs(As)) => mDone(collEach(OW, As, mAcc(.List, noWhy)))
+  rule collEach(_, .List, M) => M
+  rule collEach(OW, ListItem(A:Acc) As, M) => collEach(OW, As, mAdd(M, collDone(OW, A)))
+  rule collEach(OW, ListItem(_) As, M) => collEach(OW, As, M) [owise]
 
   // The guarded fact (KK-GUARDED-FACT, k-rust-a8's ruling of 2026-11-27). A concatenation term
   // F(A, B), F hooked SET.concat or MAP.concat at t405 [ruling.kore] (2)'s signature (c1Sym), has
@@ -9542,8 +9936,18 @@ module KORE-NATIVE
   //   - fillList(L, I, N, V) is L with the N items from index I replaced by V (1003-1004), at 0 <= I,
   //     0 <= N and I + N <= size(L): the host's makeList(N, V) written over L's term as updateList's
   //     items are. Off the list, t356's points at the same default, (4)'s window apart, rules
-  //     [t356-list-fill-from-back] and [t356-list-fill-off-range]. A negative N is no point t356 names
-  //     (its subject reads index < 0 or index + length > size): the gate's ticket, KK-WAVE0-S2-HOOK.
+  //     [t356-list-fill-from-back] and [t356-list-fill-off-range]. At a negative N the sentence counts
+  //     the elements it replaces by N, and no run of a list holds a negative number of elements, so it
+  //     describes no list whatever the index (kk:t799-list-fill-negative-length (1); an empty run giving
+  //     L back is no reading of it, its (4)), as makeList at a negative length (t356 (1)) and range at a
+  //     negative count (t356 (3)), and as padLeftBytes and padRightBytes, #False at a negative length
+  //     (domains.md:2172-2177). At 0 <= I and I + N <= size(L), t799's points, which t356 does not name
+  //     (t799 (2)), no value under the registry's decided default no-value (parameter
+  //     list-fill-negative-length; native/DEFAULTS.toml), rule [t799-list-fill-negative-length]. At
+  //     I < 0 or I + N > size(L), t356's points, no value under its default, rule
+  //     [t356-list-fill-negative-off-range]; there from-back-update's count from the end leaves N
+  //     negative, t799's point again, so no reading of either entry gives a value. The host's
+  //     makeList is called only at 0 <= N.
   //   - L[M] (getMInt) is the item at offset U, M's unsigned value (kk:t456-list-mint-variants-off-range
   //     (2); 963-965), at U < size(L). L[M <- V] (updateMInt) is L with V at index U where M's top bit is
   //     0 (2U < 2^N, the signed and unsigned readings one integer) and U < size(L) (t456 (3)). The
@@ -9602,7 +10006,10 @@ module KORE-NATIVE
     requires 0 <=Int N andBool I <Int 0 andBool 0 <=Int size(Es) +Int I andBool I +Int N <=Int 0
   rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)
     requires 0 <=Int N andBool ((0 <=Int I andBool size(Es) <Int I +Int N) orBool (I <Int 0 andBool notBool (0 <=Int size(Es) +Int I andBool I +Int N <=Int 0)))
-  rule fillAt(idx(_), idx(N), _, _, _, _) => evStop(unsupported(ticketHook())) requires N <Int 0   // a negative count: no point t356 names
+  rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)
+    requires N <Int 0 andBool 0 <=Int I andBool I +Int N <=Int size(Es)
+  rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)
+    requires N <Int 0 andBool (I <Int 0 orBool size(Es) <Int I +Int N)
   // L's term with the elements at I, I + 1, ... applied to the items of Vs in order.
   rule replAll(_, T:KorePattern, _, .List) => T
   rule replAll(At, T:KorePattern, I, ListItem(V:KorePattern) Vs) => replAll(At, replOut(replAt(At, T, I, V)), I +Int 1, Vs)
@@ -9615,6 +10022,7 @@ module KORE-NATIVE
   rule mIdxOf(At, H, \dv { S:KoreSort } ( L:KoreString )) => mIdxLit(H, litOf(At, S, L))
   rule mIdxOf(_, H, _) => idxStop(evStop(unsupported(argTicket(H)))) [owise]
   rule mIdxLit(_, dvLitMInt(N, U)) => midx(N, U)
+  rule mIdxLit(_, dvLitTicket(T)) => idxStop(evStop(unsupported(T)))   // t800-mint-marks-part (MINTSLICE)
   rule mIdxLit(H, _) => idxStop(evStop(unsupported(litTicket(H)))) [owise]
   rule listVal("LIST.getMInt", Cx, _, _, _, _, _, Es, `kore'Patterns`(M:KorePattern, .KorePatterns)) => mGetAt(mIdxOf(cxAt(Cx), "LIST.getMInt", M), Es)
   rule listVal("LIST.updateMInt", Cx, Sg, Stk, Th, F:KoreSymbolId, L:KorePattern, Es, `kore'Patterns`(M:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
@@ -11521,7 +11929,7 @@ module KORE-NATIVE
   rule dvMatchBy(false, dvLitFloat(fVal(A)), dvLitFloat(fVal(B))) => #if fSame(A, B) #then matched(.Map) #else apart #fi [priority(40)]
   syntax Bool ::= fSame(Float, Float) [function, total, symbol(fSame)]
   rule fSame(A, B) => precisionFloat(A) ==Int precisionFloat(B) andBool exponentBitsFloat(A) ==Int exponentBitsFloat(B) andBool A ==Float B
-                      andBool signFloat(A) ==Bool signFloat(B)
+                      andBool (signFloat(A) ==Bool signFloat(B))   // bracketed: BOOL's ==Bool is below andBool
 
   // The Float case of litOf and dvRead (as STRSLICE's String case, tried first). A sort whose hook
   // is FLOAT.Float carries no other hook (hookIs), so it is neither String's sort, nor Bytes's, nor a
@@ -12703,7 +13111,8 @@ module KORE-NATIVE
   //     injOne); and a pattern inj{A,S}(P) against a value inj{D,S}(V) with D < A written is P
   //     against inj{D,A}(V), the same element by the triangle at D < A < S (kk:t16-match-inj's
   //     ruling; matchOther).
-  // Any other application with sort parameters keeps ticketParam. Two injections into one sort
+  // Any other application with sort parameters keeps ticketParam, but for the instances the blocks
+  // below read (KEQSLICE, KDPARAM, MINTWIDTH, SUBSTSLICE). Two injections into one sort
   // from different sorts, the first not below the second along the relation: where no sort lies
   // below both they share no element, kk:t401-inj-ctor-distinct's convention (2) (rule
   // t401-inj-inj-apart, since COREB); where one does, coherence relates them through it, which this
@@ -12875,6 +13284,83 @@ module KORE-NATIVE
   rule silentBy(P:KorePattern, evHookRest) => evNeeds(pResid(P), ListItem(resUnknown))   // as residual (section 7)
   rule silentBy(P:KorePattern, evHookUnnamed) => vals(ListItem(P))                      // as unnamedValue (section 7)
   rule silentBy(_, E) => E [owise]
+
+  // ---------------------------------------------------------------- MINTWIDTH: a MINT hook at an instance
+  //
+  // kk:t454-sort-parametric-hook-signature (1), [ruling.kore] (2) and (4); kk:t427-mint-literal-width
+  // (2)-(4), parts stated under every reading of its point. A declaration with sort parameters is one
+  // symbol per instance, and the instance is the symbol a declaration without sort parameters at the
+  // instance's sorts is (t454 (1)). So F{V1, ..., Vk}(A1, ..., An) : R declared with the hook{}() of a
+  // hook the table reads at one width (msig: section 11's MINT hooks, MINTSLICE, and BYTES's MInt
+  // variants, KDBYTES5), applied at sorts S1, ..., Sk, is read where its instance, each Vj replaced by
+  // Sj, passes the table's test at those sorts (sigPasses at msig: every MInt place one sort
+  // SortMInt{X}, each other place by its sort hook; rule t454-mint-instance), as at a declaration
+  // without sort parameters. X writes the width of the MInt literals at SortMInt{X}, wherever they are
+  // written (t454 (6), t427 (4)): every such hook has an MInt argument, held as a literal of its width
+  // (dvLitMInt), so the instance's width is that literal's suffix, as MINTSLICE reads it, and the
+  // result, at the same SortMInt{X}, is written at that width. Where no argument is an MInt literal
+  // no width is read (hookArgs' argTicket, litTicket); lengthMInt, whose MInt is its result alone,
+  // reads it at the instance's result sort by name (WIDTHNAME, rule t800-result-width-by-name,
+  // MINTSLICE). The value is the table's (hookValue, its guards
+  // and host tickets unchanged: two widths at one sort, a zero divisor, a negative signed operand, a
+  // hook krust does not evaluate), at the instance's result sort (instResult); nothing is computed
+  // here. A literal whose suffix differs from the numeral the sort's name writes (by-name, decided),
+  // unruled (kk:t800-mint-kore-width (8)), answers ticketMIntWidth where it is read (litOf,
+  // rule t800-mint-marks-part, MINTSLICE), here as at a declaration without sort parameters.
+  // Not read here, each keeping the gate's ticketParam:
+  // roundMInt (hsig, two width parameters: no argument carries its result's width, which where no
+  // literal reaches the result sort is t800's point), LIST's MInt variants, a MINT hook the table
+  // does not read, an instance that fails the test, and the symbol in a left side.
+  syntax Bool ::= mintParamApp(Map, Map, KorePattern)                       [function, total, symbol(mintParamApp)]
+                | mintParamSig(HookSig)                                     [function, total, symbol(mintParamSig)]
+                | mintParamDecl(Map, HookSig, SymDecl, KoreSorts)           [function, total, symbol(mintParamDecl)]
+                | mintParamInst(Map, HookSig, Inst, KoreSorts, KoreSort)    [function, total, symbol(mintParamInst)]
+  rule mintParamApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns))
+    => mintParamSig(hookSig(hookOf(At, F))) andBool mintParamDecl(At, hookSig(hookOf(At, F)), {Sy:Map [ F ]}:>SymDecl, Ss)
+    requires F in_keys(Sy)
+  rule mintParamApp(_, _, _) => false [owise]
+  rule mintParamSig(msig(_, _)) => true
+  rule mintParamSig(_) => false [owise]
+  rule mintParamDecl(At, G, sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), As:KoreSorts, R:KoreSort, _), Ss:KoreSorts)
+    => mintParamInst(At, G, instOf(`kore'SortVars`(V, Vs), Ss, .Map), As, R)
+  rule mintParamDecl(_, _, _, _) => false [owise]   // no sort parameters (section 11 reads it), or an alias
+  rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(Th), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), msig(Ds, D))
+  rule mintParamInst(_, _, _, _, _) => false [owise]   // another number of sort arguments (paramCount)
+  // The instance's result sort: the declaration's, each sort parameter replaced by the instance's sort.
+  syntax KoreSort ::= instResult(SymDecl, KoreSorts) [function, total, symbol(instResult)]
+                    | instResultBy(Inst, KoreSort)   [function, total, symbol(instResultBy)]
+  rule instResult(sym(Vs:KoreSortVars, _, R:KoreSort, _), Ss:KoreSorts) => instResultBy(instOf(Vs, Ss, .Map), R)
+  rule instResult(D, _) => resultOf(D) [owise]
+  rule instResultBy(theta(Th), R:KoreSort) => substSort(Th, R)
+  rule instResultBy(_, R:KoreSort) => R [owise]
+  // The value, its residual mark read back first (as hookAtBy reads one, section 11); the application
+  // kore.k writes keeps its sort arguments (t454 (1)).
+  syntax EvRes ::= mintParamAt(Ctx, Map, KorePattern, EvArgs) [function, total, symbol(mintParamAt)]
+                 | mintParamBy(KorePattern, EvRes)            [function, total, symbol(mintParamBy)]
+  rule mintParamAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
+    requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
+  rule mintParamAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
+    => mintParamBy(`kore'App`(F, Ss, Vs), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult({cxSy(Cx)::Map [ F ]}:>SymDecl, Ss),
+              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))))
+    requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
+  rule mintParamAt(_, _, _, argNone) => vals(.List)
+  rule mintParamAt(_, _, _, argStop(E)) => E
+  rule mintParamAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: mintParamApp admits none
+  rule mintParamBy(P:KorePattern, evHookRest) => evNeeds(pResid(P), ListItem(resUnknown))   // as residual (section 7)
+  rule mintParamBy(P:KorePattern, evHookUnnamed) => vals(ListItem(P))                      // as unnamedValue (section 7)
+  rule mintParamBy(_, E) => E [owise]
+  // The gate and the value, beside the injections, KEQSLICE's ite, KDPARAM's silent hooks and
+  // SUBSTSLICE's substitution, disjoint from each by its condition.
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
+             andBool notBool substApp(Sy, At, P) andBool mintParamApp(Sy, At, P)
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
+             andBool notBool substApp(Sy, At, P) andBool mintParamApp(Sy, At, P)
+  rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => mintParamAt(Cx, Sg, P, evArgs(Cx, Sg, Stk, Th, iteArgs(P)))
+    requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool notBool silentParamApp(cxSy(Cx), cxAt(Cx), P)
+             andBool notBool substApp(cxSy(Cx), cxAt(Cx), P) andBool mintParamApp(cxSy(Cx), cxAt(Cx), P)
 
   // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
   // either side of the equality.
