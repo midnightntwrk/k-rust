@@ -12,8 +12,8 @@ use crate::{
     },
     rewrite::Pattern,
     rule::{
-        ConditionSlot, PredicateReading, RuleAttributes, RulePatternError, internalize_side,
-        term_disjuncts,
+        ConditionSlot, PredicateReading, RequiresReads, RuleAttributes, RulePatternError,
+        condition_slot_reads, internalize_side, term_disjuncts,
     },
     term::Variable,
 };
@@ -67,6 +67,34 @@ pub struct ReachabilityClaim {
     /// `residue` and records it, and one in strict mode answers
     /// `open(mint-literal-out-of-range)` (`crate::proof::prove_claim`).
     pub open_literals: Vec<std::sync::Arc<str>>,
+    /// The registry rows the claim's `requires` reads (`crate::rule::RequiresReads`): its
+    /// condition slot, the first argument of the left-hand side's root `\and`, holding the
+    /// encoding `\equals{Bool, S}(P, true)` with `P` not a term, which the load reads as "`P`
+    /// holds" (`can-evaluate-to-true` of `requires-predicate-at-bool` or
+    /// `requires-of-several-values-or`) where the written equality states that `P` denotes `true`
+    /// alone. The `requires` selects the claim's instances, so its proof takes these readings at
+    /// its start: a proof in default reading mode records them, one in strict mode answers
+    /// `open(<parameter>)` without a step (`crate::proof::prove_claim`), and a circularity or
+    /// trusted lemma reading them applies only in default mode, which records them where it may
+    /// apply. Of an encoding in a positive position only a `proven` answer would hold as written
+    /// too (the written claim has no more instances); every other answer, and an application, rests
+    /// on the rows, and the proof lists them whatever it answers. Empty where the claim's
+    /// reading refused a predicate (its sides then read no slot); a claim marked
+    /// [`Self::unstated`] is never proven or applied, so nothing reads them there.
+    pub requires_reads: crate::rule::RequiresReads,
+    /// The registry rows the claim's `ensures` read, as [`Self::requires_reads`] for its
+    /// `requires`: the condition slot of each right-hand disjunct, the last argument of its root
+    /// `\and`, the union over the disjuncts. The `ensures` states the destination, so an answer
+    /// rests on these rows where it rests on the destination
+    /// (`crate::proof::prove_claim`): a leaf found to reach it (`proven`, a trusted claim's
+    /// leaf) rests on every row read, since the slot's reading holds wherever `true` is among
+    /// `P`'s values and the written equality only where `P` denotes `true` alone; a stuck leaf
+    /// found not to reach it rests on them only for an encoding in a position that is not
+    /// positive ([`crate::rule::RequiresReads::decision_rests_on_rows`]). There a default-mode
+    /// proof records the readings and a strict one leaves each such leaf `open(<parameter>)`.
+    /// A circularity or trusted lemma whose `ensures` reads a row, which states what applying it
+    /// gives, applies only in default mode, as for [`Self::requires_reads`].
+    pub ensures_reads: crate::rule::RequiresReads,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -159,8 +187,11 @@ pub(crate) fn internalize_reachability_claim(
             },
         )
     });
-    let (unstated, lhs, rhs) = sides?;
-    let unstated = unstated.or_else(|| set_variable(&lhs, &rhs, &existentials));
+    let (unstated, lhs, (rhs, ensures_reads)) = sides?;
+    let unstated = unstated.or_else(|| {
+        let terms = lhs.iter().map(|(side, _)| side.clone()).collect::<Vec<_>>();
+        set_variable(&terms, &rhs, &existentials)
+    });
     if rhs.is_empty() {
         return Err(DefinitionError::Claim(ClaimError::MissingRightHandSide));
     }
@@ -181,7 +212,7 @@ pub(crate) fn internalize_reachability_claim(
     };
     Ok(lhs
         .into_iter()
-        .map(|lhs| ReachabilityClaim {
+        .map(|(lhs, requires_reads)| ReachabilityClaim {
             lhs,
             rhs: rhs.clone(),
             existentials: existentials.clone(),
@@ -189,20 +220,25 @@ pub(crate) fn internalize_reachability_claim(
             attributes: attributes.clone(),
             unstated: unstated.clone(),
             open_literals: open_literals.clone(),
+            requires_reads,
+            ensures_reads,
         })
         .collect())
 }
 
-/// The left-hand disjuncts and the right-hand disjuncts of a claim `left => right` (`right`
-/// under its modality and existentials), their predicates read with `reading` outside the
-/// frontend's condition slots.
+/// The left-hand disjuncts, each with the registry rows its `requires` reads
+/// ([`ReachabilityClaim::requires_reads`]), and the right-hand disjuncts of a claim
+/// `left => right` (`right` under its modality and existentials) with the rows their `ensures`
+/// read ([`ReachabilityClaim::ensures_reads`]), their predicates read with `reading` outside
+/// the frontend's condition slots.
+#[allow(clippy::type_complexity)]
 fn claim_sides(
     definition: &BackendDefinition,
     parameters: &[crate::term::Name],
     left: &kore::Pattern,
     right: &kore::Pattern,
     reading: PredicateReading,
-) -> Result<(Vec<Pattern>, Vec<Pattern>), DefinitionError> {
+) -> Result<(Vec<(Pattern, RequiresReads)>, (Vec<Pattern>, RequiresReads)), DefinitionError> {
     let sides = |side: &kore::Pattern, slot: ConditionSlot| {
         // The split into disjuncts keeps a root `\and` and its arity, so each keeps the slot.
         let slot = if matches!(side, kore::Pattern::And { arguments, .. } if arguments.len() == 2) {
@@ -221,13 +257,29 @@ fn claim_sides(
                     slot,
                     reading,
                 )?;
-                Ok(Pattern { term, constraints })
+                // The rows the slot's reading reads, as `internalize_side` reads the slot: with
+                // `PredicateReading::Slot` under every reading but `Unchecked`, which reads none.
+                let reads = if reading == PredicateReading::Unchecked {
+                    RequiresReads::default()
+                } else {
+                    condition_slot_reads(&branch, slot)
+                };
+                Ok((Pattern { term, constraints }, reads))
             })
             .collect::<Result<Vec<_>, DefinitionError>>()
     };
-    let rhs = sides(right, ConditionSlot::Last)?;
+    // The `ensures` slots of the right-hand disjuncts, one destination, read the union of their
+    // rows ([`ReachabilityClaim::ensures_reads`]).
+    let mut ensures_reads = RequiresReads::default();
+    let rhs = sides(right, ConditionSlot::Last)?
+        .into_iter()
+        .map(|(side, reads)| {
+            ensures_reads = ensures_reads.union(reads);
+            side
+        })
+        .collect();
     let lhs = sides(left, ConditionSlot::First)?;
-    Ok((lhs, rhs))
+    Ok((lhs, (rhs, ensures_reads)))
 }
 
 /// A set variable the claim holds, as [`UnstatedDefinedness::SetVariable`]: one of its sides'

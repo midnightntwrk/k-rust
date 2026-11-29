@@ -1,0 +1,24 @@
+[]
+module C1990-CUTVAR-VAR-CUT-STEPS
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblg{}(SortS{}) : SortS{} []
+  symbol Lblh{}(SortS{}) : SortS{} []
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // g has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortS{}))) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // no element is both a g-term and a constant, nor both an h-term and a constant; nothing is written of g-terms and h-terms
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblg{}(X0:SortS{}), Lbla{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblg{}(X0:SortS{}), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblh{}(X0:SortS{}), Lbla{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblh{}(X0:SortS{}), Lblb{}())) []
+  // r1: h(X) => a (no priority attribute: 50): whether g(a)'s element is an h-term's is not written, and the left side has a variable
+  axiom{} \rewrites{SortS{}} (Lblh{}(X:SortS{}), Lbla{}()) []
+  // r2: g(Y) => b, of priority 60: tried at g(a) only where r1 does not apply
+  axiom{} \rewrites{SortS{}} (Lblg{}(Y:SortS{}), Lblb{}()) [priority{}("60")]
+endmodule []

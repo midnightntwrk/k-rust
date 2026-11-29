@@ -218,7 +218,12 @@ fn run(
 /// it now leaves the application unevaluated, and the attempt refuses the `\ceil` it would carry,
 /// `simplify::refuse_uncomputed_applications`.)
 fn assert_refused(wrap: &str, application: &str, hook: &str) {
-    let definition = definition(&go("go{}()", wrap, application));
+    assert_refused_in("", wrap, application, hook);
+}
+
+/// [`assert_refused`] in a definition holding `sentences` beside the prelude.
+fn assert_refused_in(sentences: &str, wrap: &str, application: &str, hook: &str) {
+    let definition = definition(&format!("{sentences}\n{}", go("go{}()", wrap, application)));
     for mode in MODES {
         let result = run(&definition, "go{}()", mode);
         let [leaf] = result.leaves.as_slice() else {
@@ -2013,11 +2018,13 @@ const SCALARS: &str = r#"
   symbol doneF{}(SortFloat{}) : SortC{} [constructor{}()]
 
   sort SortEndianness{} []
-  symbol LbllittleEndianBytes{}() : SortEndianness{} [constructor{}()]
-  symbol LblbigEndianBytes{}() : SortEndianness{} [constructor{}()]
+  symbol LbllittleEndianBytes{}() : SortEndianness{}
+    [constructor{}(), symbol'Kywd'{}("littleEndianBytes")]
+  symbol LblbigEndianBytes{}() : SortEndianness{} [constructor{}(), symbol'Kywd'{}("bigEndianBytes")]
   sort SortSignedness{} []
-  symbol LblsignedBytes{}() : SortSignedness{} [constructor{}()]
-  symbol LblunsignedBytes{}() : SortSignedness{} [constructor{}()]
+  symbol LblsignedBytes{}() : SortSignedness{} [constructor{}(), symbol'Kywd'{}("signedBytes")]
+  symbol LblunsignedBytes{}() : SortSignedness{}
+    [constructor{}(), symbol'Kywd'{}("unsignedBytes")]
   hooked-symbol bytes2Int{}(SortBytes{}, SortEndianness{}, SortSignedness{}) : SortInt{}
     [function{}(), total{}(), hook{}("BYTES.bytes2int")]
 "#;

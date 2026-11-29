@@ -417,16 +417,34 @@ pub fn prove_claim(
     // `open(mint-literal-out-of-range)` halt), without
     // a step (`crate::literal`). A strict proof stops there too, without a step, at a reading the
     // load's verdicts rest on unasked by any step (`open_point::unread_load_verdict_reading`).
-    let unread = match crate::open_point::unread_load_verdict_reading(definition.load_readings()) {
-        Some(point) => Some(crate::simplify::SimplificationError::OpenPoint {
+    //
+    // A claim whose `requires` reads `requires-predicate-at-bool` or
+    // `requires-of-several-values-or` (its encoding `\equals{Bool, S}(P, true)` read as "`P`
+    // holds", `ReachabilityClaim::requires_reads`) has the instances that reading selects, so
+    // the proof rests on the rows from its start: a default-mode proof takes
+    // `can-evaluate-to-true` and records it, a strict one stops at the claim's left-hand side,
+    // taking no reading (the `open(<parameter>)` halt), without a step.
+    let open_start = if let Some(point) =
+        crate::open_point::unread_load_verdict_reading(definition.load_readings())
+    {
+        Some(crate::simplify::SimplificationError::OpenPoint {
             point,
             term: claim.lhs.term.clone(),
-        }),
-        None => crate::literal::answer(&claim.open_literals)
-            .is_some_and(|answer| answer != crate::open_point::Answer::Read)
-            .then(|| crate::literal::open_point_failure(&claim.lhs.term)),
+        })
+    } else if crate::literal::answer(&claim.open_literals)
+        .is_some_and(|answer| answer != crate::open_point::Answer::Read)
+    {
+        Some(crate::literal::open_point_failure(&claim.lhs.term))
+    } else {
+        match claim.requires_reads.answer(true) {
+            None | Some((_, crate::open_point::Answer::Read)) => None,
+            Some((point, _)) => Some(crate::simplify::SimplificationError::OpenPoint {
+                point,
+                term: claim.lhs.term.clone(),
+            }),
+        }
     };
-    if let Some(failure) = unread {
+    if let Some(failure) = open_start {
         return Ok(ProofResult {
             status: ProofStatus::Indeterminate,
             leaves: vec![ProofLeaf {
@@ -448,21 +466,24 @@ pub fn prove_claim(
         });
     }
     // A claim whose meaning cannot be stated is no assumption either, trusted or not; one
-    // holding an out-of-range literal is one in default reading mode only, which records the
-    // reading it rests on.
+    // holding an out-of-range literal, or whose `requires` or `ensures` reads a row of the
+    // condition encoding, is one in default reading mode only, which records the reading it rests on;
+    // leaving it out elsewhere assumes nothing.
     let circularities = circularities
         .iter()
         .copied()
         .filter(|circularity| {
             circularity.unstated.is_none()
-                && (circularity.open_literals.is_empty()
+                && ((circularity.open_literals.is_empty()
+                    && !circularity.requires_reads.any()
+                    && !circularity.ensures_reads.any())
                     || crate::open_point::current()
                         == Some(crate::open_point::ReadingMode::Default))
         })
         .collect::<Vec<_>>();
     let circularities = circularities.as_slice();
     if claim.attributes.trusted {
-        return Ok(ProofResult {
+        let mut result = ProofResult {
             status: ProofStatus::Proven,
             leaves: vec![ProofLeaf {
                 pattern: claim.lhs.clone(),
@@ -477,8 +498,11 @@ pub fn prove_claim(
             stopped: None,
             settled: true,
             provided_hooks: read_provided_hooks(definition, &provided_hooks),
-            readings: readings.readings(),
-        });
+            readings: Vec::new(),
+        };
+        answer_destination_reads(claim.ensures_reads, &mut result);
+        result.readings = readings.readings();
+        return Ok(result);
     }
 
     // One request: the proved claim with every circularity and trusted lemma it may apply.
@@ -501,9 +525,69 @@ pub fn prove_claim(
         &mut unexplored,
     )?;
     report_leaves(&mut result, &unexplored, options, &names);
+    answer_destination_reads(claim.ensures_reads, &mut result);
     result.provided_hooks = read_provided_hooks(definition, &provided_hooks);
     result.readings = readings.readings();
     Ok(result)
+}
+
+/// The leaves of `result` whose outcome rests on the claim's destination where its `ensures`
+/// reads the rows of `reads` (`ReachabilityClaim::ensures_reads`), answered. The slot's
+/// reading of `\equals{Bool, S}(P, true)` as "`P` holds" holds wherever `true` is among `P`'s
+/// values, the written equality only where `P` denotes `true` alone: a leaf found to reach the
+/// destination (`Proven`, or a trusted claim's `Trusted`) rests on every row read, a stuck leaf
+/// found not to reach it only on an encoding in a position that is not positive
+/// (`RequiresReads::decision_rests_on_rows`). A default-mode proof takes `can-evaluate-to-true`
+/// there and records it; otherwise each such leaf is left `open(<parameter>)`, taking no
+/// reading, and the status is that of the leaves so left.
+fn answer_destination_reads(reads: crate::rule::RequiresReads, result: &mut ProofResult) {
+    let holds = |leaf: &ProofLeaf| match leaf.outcome {
+        ProofLeafOutcome::Proven(_) | ProofLeafOutcome::Trusted => Some(true),
+        ProofLeafOutcome::Stuck => Some(false),
+        ProofLeafOutcome::Trivial
+        | ProofLeafOutcome::Vacuous
+        | ProofLeafOutcome::DepthBound
+        | ProofLeafOutcome::BreadthBound
+        | ProofLeafOutcome::Stopped(_)
+        | ProofLeafOutcome::Indeterminate(_) => None,
+    };
+    let rests =
+        |leaf: &ProofLeaf| holds(leaf).is_some_and(|holds| reads.decision_rests_on_rows(holds));
+    // One answer per decision the leaves make, asked only where a leaf makes it.
+    let mut open = None;
+    for decision in [true, false] {
+        if !result
+            .leaves
+            .iter()
+            .any(|leaf| rests(leaf) && holds(leaf) == Some(decision))
+        {
+            continue;
+        }
+        match reads.answer(decision) {
+            None | Some((_, crate::open_point::Answer::Read)) => {}
+            Some((point, _)) => open = Some(point),
+        }
+    }
+    let Some(point) = open else {
+        return;
+    };
+    for leaf in result.leaves.iter_mut().filter(|leaf| rests(leaf)) {
+        leaf.outcome = ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
+            crate::simplify::SimplificationError::OpenPoint {
+                point,
+                term: leaf.pattern.term.clone(),
+            },
+        ));
+        leaf.certified = false;
+    }
+    if let Some(status) = result
+        .leaves
+        .iter()
+        .filter_map(leaf_status)
+        .min_by_key(|status| precedence(*status))
+    {
+        result.status = status;
+    }
 }
 
 /// The provided hooks a proof on `definition` read, its record being `scope`: those it evaluated,
@@ -2484,6 +2568,19 @@ fn apply_claim_noting_instance(
     {
         return undecided();
     }
+    // So does one whose `requires` or `ensures` reads `requires-predicate-at-bool` or
+    // `requires-of-several-values-or`, under `can-evaluate-to-true`
+    // (`ReachabilityClaim::requires_reads`, `ensures_reads`): the instances it covers are those
+    // that reading selects, and what it gives is the destination that reading states.
+    if !matches!(matched, MatchResult::Failed(_))
+        && claim
+            .requires_reads
+            .union(claim.ensures_reads)
+            .answer(true)
+            .is_some_and(|(_, answer)| answer != crate::open_point::Answer::Read)
+    {
+        return undecided();
+    }
     let matched = match matched {
         MatchResult::Success(substitution) => MatchSolution::new(substitution),
         MatchResult::Failed(_) => return Ok(ClaimApplication::NotApplicable),
@@ -3040,6 +3137,8 @@ fn freshen_claim(
         attributes: claim.attributes.clone(),
         unstated: claim.unstated.clone(),
         open_literals: claim.open_literals.clone(),
+        requires_reads: claim.requires_reads,
+        ensures_reads: claim.ensures_reads,
     }
 }
 
@@ -3766,6 +3865,8 @@ mod tests {
             },
             unstated: None,
             open_literals: Vec::new(),
+            requires_reads: crate::rule::RequiresReads::default(),
+            ensures_reads: crate::rule::RequiresReads::default(),
         }
     }
 
@@ -3943,6 +4044,8 @@ mod tests {
             },
             unstated: None,
             open_literals: Vec::new(),
+            requires_reads: crate::rule::RequiresReads::default(),
+            ensures_reads: crate::rule::RequiresReads::default(),
         }
     }
 
@@ -8128,6 +8231,8 @@ mod tests {
             },
             unstated: Some(crate::definition::UnstatedDefinedness::TermReadAsPredicate),
             open_literals: Vec::new(),
+            requires_reads: crate::rule::RequiresReads::default(),
+            ensures_reads: crate::rule::RequiresReads::default(),
         };
         let refused = super::prove_claim(
             &definition,
@@ -8181,6 +8286,8 @@ mod tests {
             },
             unstated: None,
             open_literals: Vec::new(),
+            requires_reads: crate::rule::RequiresReads::default(),
+            ensures_reads: crate::rule::RequiresReads::default(),
         };
         let prove = |cancels| {
             let token = crate::stop::CancellationToken::new();

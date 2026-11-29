@@ -1051,15 +1051,10 @@ fn add_rule_k_syntax(
     add_subsort(grammar, "KItem", "KBott")?;
     // Literal terminals always beat regex lexemes in the global scanner. Retain this generated
     // bridge so labels whose spelling is also a terminal remain usable in prefix applications
-    // and explicit `#klabel(...)` terms.
+    // and explicit `#klabel(...)` terms. The bridge only reads a literal the text writes, so it
+    // shares the text's lexeme and is tied with none of its tokens.
     for label in klabel_terminals {
-        grammar.add(
-            Sort::new("KLabel"),
-            vec![ProductionItem::Terminal(label.clone())],
-            None,
-            true,
-            false,
-        )?;
+        grammar.add_terminal_token_reading(Sort::new("KLabel"), label.clone())?;
     }
     grammar.add(
         Sort::new("KList"),

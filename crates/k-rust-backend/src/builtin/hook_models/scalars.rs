@@ -714,18 +714,25 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         // (`rfind`, rfind-direction's `at-or-before`, which the models' default-mode scope
         // takes, past the length included), in code points; -1 if there is none. `find` past
         // the length is -1 at every needle: no occurrence starts there. From a negative start
-        // `find` is the search from 0 (kk:t184-find-negative-index, settled) and `rfind` is the
+        // `find` is the search from 0 (kk:t184-find-negative-index, settled: the entry's text
+        // determines it), so the model states that value. `rfind` from a negative start is the
         // open point rfind-below-zero (default `bound-at-or-before`, -1); at a start at or past
-        // the length the empty needle, `find`'s at the length and `rfind`'s at every such start,
-        // is search-at-length (default `occurs-at-length`). The model states no value at either
-        // region (`Spec::open`), so it accepts what the hook gives there, weaker than those
-        // rows. Below the length the empty needle occurs at the start itself.
+        // the length the empty needle, `find`'s at the length (from 0 at the empty haystack
+        // too) and `rfind`'s at every such start, is search-at-length (default
+        // `occurs-at-length`). The model states no value at those two regions (`Spec::open`),
+        // so it accepts what the hook gives there, weaker than those rows. Below the length the
+        // empty needle occurs at the start itself.
         ("STRING.find" | "STRING.rfind", [Str(haystack), Str(needle), Int(start)]) => {
             let units = units(haystack);
             let length = BigInt::from(units.len());
             if hook == "STRING.find" && *start > length {
                 return Spec::value(Val::int(-1));
             }
+            let start = &if hook == "STRING.find" && start.is_negative() {
+                BigInt::from(0)
+            } else {
+                start.clone()
+            };
             if start.is_negative() || (needle.is_empty() && *start >= length) {
                 return Spec::open();
             }
@@ -780,11 +787,9 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         // A string holding the one code point. A number outside the code points, and for
         // `ordChar` a string that is not one code point, is the open point chr-ord-off-range
         // (kk:t174-chr-off-range), whose default `no-value` the models' default-mode scope takes:
-        // no value. Whether a String holds a surrogate the definition does not settle (K's string
-        // syntax writes one, KORE's literals cannot): the open point chrchar-surrogate-number,
-        // decided `rest`, where the default-mode scope takes krust's pick `no-value`. Moved: a
-        // surrogate was unspecified (cause: the owner's ruling, relayed by a8 2026-11-28, that
-        // krust picks its own value at a `rest` row in default mode).
+        // no value. A surrogate's number is the open point chrchar-surrogate-number, whose
+        // default `no-value` the default-mode scope takes: no character has that number under
+        // string-surrogate-code-points' `scalar-values-only`, so no value.
         ("STRING.chr", [Int(value)]) => match value.to_u32().filter(|value| *value <= 0x10ffff) {
             None => Spec::bottom(),
             Some(value) => char::from_u32(value).map_or_else(Spec::bottom, |character| {

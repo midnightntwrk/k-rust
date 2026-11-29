@@ -1768,6 +1768,10 @@ pub struct BackendDefinition {
     /// hold the table of sorts without the definition.
     sorts: Arc<BTreeMap<Name, SortInfo>>,
     symbols: BTreeMap<Name, Arc<Symbol>>,
+    /// The K label each symbol declaration's `symbol'Kywd'` attribute holds (K's `symbol`
+    /// attribute), mapped to the symbol's KORE name; `None` where two declarations hold one
+    /// label. Read by [`Self::symbol_labelled`].
+    symbol_labels: BTreeMap<String, Option<Name>>,
     aliases: BTreeMap<String, AliasDefinition>,
     sort_graph: SortGraph,
     overloads: OverloadGraph,
@@ -3233,6 +3237,15 @@ impl BackendDefinition {
         &self.symbols
     }
 
+    /// The one symbol whose declaration's `symbol'Kywd'` attribute holds `label`, the K label
+    /// K's `symbol(label)` gives a production; `None` where no declaration, or more than one,
+    /// holds it. A builtin that builds terms of a sort its K source declares (`JSON-SYNTAX`'s
+    /// `JSONnull`, `JSONObject`, ...) finds the definition's own symbols so.
+    pub(crate) fn symbol_labelled(&self, label: &str) -> Option<&Arc<Symbol>> {
+        let name = self.symbol_labels.get(label)?.as_ref()?;
+        self.symbols.get(name)
+    }
+
     /// The stored sort graph of this semantic snapshot.
     #[inline]
     pub fn sort_graph(&self) -> &SortGraph {
@@ -3804,6 +3817,7 @@ impl BackendDefinition {
             .chain(passed_silences.iter().map(|(position, _)| position.clone()))
             .collect::<BTreeSet<SentenceKey>>();
         let mut symbols = BTreeMap::new();
+        let mut symbol_labels = BTreeMap::<String, Option<Name>>::new();
         for module in ordered {
             for sentence in &module.sentences {
                 let kore::Sentence::SymbolDeclaration {
@@ -3816,6 +3830,14 @@ impl BackendDefinition {
                 else {
                     continue;
                 };
+                if let Ok(Some(label)) = attributes.string(KoreAttribute::Symbol)
+                    && !label.is_empty()
+                {
+                    symbol_labels
+                        .entry(label.to_owned())
+                        .and_modify(|named| *named = None)
+                        .or_insert_with(|| Some(Name::from(symbol.name.as_str())));
+                }
                 let sort_variables = symbol
                     .sort_parameters
                     .iter()
@@ -3896,6 +3918,7 @@ impl BackendDefinition {
             )
             .map(|mut built| {
                 built.top_cell_initializer = written_top_cell_initializer(&definition.attributes);
+                built.symbol_labels = symbol_labels;
                 built
             })
         })?
@@ -4187,6 +4210,8 @@ impl BackendDefinition {
                 .collect(),
             sorts: Arc::new(sorts),
             symbols,
+            // The caller sets them from the declarations it read (`internalize_modules`).
+            symbol_labels: BTreeMap::new(),
             aliases,
             sort_graph,
             overloads,
@@ -4360,18 +4385,23 @@ impl BackendDefinition {
         result.declares_claims |= !result.ceil_claim_heads.is_empty();
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
-        // all loaded.
+        // all loaded. The sentence's open literals and the rows its `requires` reads are the
+        // sentence's, whatever form its left-hand side takes, and are kept.
         for rule in predicate_rules {
             let lhs = crate::simplify::written_lemma_left_side(&result, rule.lhs.clone());
             let rule = if lhs == rule.lhs {
                 rule
             } else {
-                crate::rule::PredicateRewriteRule::new(
-                    lhs,
-                    rule.rhs,
-                    rule.requires,
-                    rule.attributes,
-                )
+                crate::rule::PredicateRewriteRule {
+                    open_literals: rule.open_literals,
+                    requires_reads: rule.requires_reads,
+                    ..crate::rule::PredicateRewriteRule::new(
+                        lhs,
+                        rule.rhs,
+                        rule.requires,
+                        rule.attributes,
+                    )
+                }
             };
             result
                 .predicate_simplification_theory
@@ -6336,6 +6366,33 @@ fn symbol_attributes(
     } else {
         smtlib.map(SmtType::Lib)
     };
+    // `symbol'Kywd'` is an attribute no sentence describes (kk:t756-symbol-label-names): only
+    // the `BYTES` conversions ask it, where the registry row hook-constant-recognition decides
+    // that a constant is recognised by its id and the keyword's other answer is recorded. So it
+    // is read leniently, a string argument as the keyword it writes and any other shape as none,
+    // and it fails no load.
+    let keywords: Vec<&str> = attributes
+        .0
+        .iter()
+        .filter_map(|pattern| match pattern {
+            kore::Pattern::Application { symbol, arguments }
+                if symbol.name == KoreAttribute::Symbol.as_str() =>
+            {
+                match arguments.as_slice() {
+                    [kore::Pattern::String(value)] => value.as_utf8().ok(),
+                    _ => None,
+                }
+            }
+            _ => None,
+        })
+        .collect();
+    let parted_constant_keywords = crate::builtin::constant_marks_part(symbol_name, &keywords)
+        .then(|| {
+            keywords
+                .iter()
+                .map(|keyword| Name::from(*keyword))
+                .collect()
+        });
     // Every field is named, so a new declared field of `SymbolAttributes` does not compile here
     // until the internalizer decides it from the declaration (`cell_collection_instance` is not
     // declared: `attach_cell_collections` sets it).
@@ -6358,6 +6415,7 @@ fn symbol_attributes(
         collection: None,
         result_collection: None,
         stated,
+        parted_constant_keywords,
     }
     .into())
 }

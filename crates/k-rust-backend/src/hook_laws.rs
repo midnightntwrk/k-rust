@@ -29,7 +29,10 @@
 //! - **failed**: the provider failed on the instance (`BuiltinError::HookFailed`), a defect of
 //!   the provider, reported apart ([`ProviderFailure`]);
 //! - **skipped**, with its reason ([`Skipped`]): an assignment that falsifies `Rσ` says nothing;
-//!   so does one whose `Rσ` is undecided, a side or `Eσ` the backend leaves unevaluated (a hook
+//!   so does one whose `Rσ` is undecided, one whose `Rσ` is decided only as the load reads a
+//!   condition encoding `\equals{Bool, S}(P, true)`, `P` not a term, as "`P` holds"
+//!   (`requires-predicate-at-bool`, `requires-of-several-values-or`, of which the checker takes
+//!   no reading), a side or `Eσ` the backend leaves unevaluated (a hook
 //!   without a value there, a chosen value a proof withholds, a result under conditions, an
 //!   exhausted budget), an instance whose evaluation applied the equation under check (both sides
 //!   then agree by construction), and, for a function equation, an instance whose left-hand side
@@ -68,7 +71,9 @@ use crate::{
     condition::{Condition, instantiate_constraints},
     definition::BackendDefinition,
     evaluation::{EvaluationMode, with_evaluation},
-    rule::{Predicate, PredicateRewriteRule, RewriteRule, RuleOrigin, RuleRhs, Theory},
+    rule::{
+        Predicate, PredicateRewriteRule, RequiresReads, RewriteRule, RuleOrigin, RuleRhs, Theory,
+    },
     simplify::{SimplificationError, SimplificationOptions, simplify},
     stop::Stoppable,
     substitution::{Substitution, substitute},
@@ -220,6 +225,12 @@ pub struct Skipped {
     pub requires_false: usize,
     /// `requires` was not decided on the assignment.
     pub requires_undecided: usize,
+    /// `requires` was decided on the assignment only as the load reads a condition encoding
+    /// `\equals{Bool, S}(P, true)` with `P` not a term, as "`P` holds", where the written equality
+    /// states that `P` denotes `true` alone: the registry rows `requires-predicate-at-bool` and
+    /// `requires-of-several-values-or` (`rule::RequiresReads::decision_rests_on_rows`), which the
+    /// checker takes no reading of.
+    pub requires_reading: usize,
     /// A higher-priority equation of the same symbol rewrote the left-hand side (function
     /// equations only).
     pub preempted: usize,
@@ -235,6 +246,7 @@ impl Skipped {
     pub fn total(&self) -> usize {
         self.requires_false
             + self.requires_undecided
+            + self.requires_reading
             + self.preempted
             + self.self_applied
             + self.unevaluated
@@ -526,6 +538,10 @@ enum Sides<'a> {
 struct Law<'a> {
     sides: Sides<'a>,
     requires: &'a Condition,
+    /// The registry rows `requires` reads where it encodes a condition the load reads as "`P`
+    /// holds" (`RewriteRule`'s `computed_attributes.requires_reads`,
+    /// `PredicateRewriteRule::requires_reads`).
+    requires_reads: RequiresReads,
     ensures: Option<&'a Condition>,
     /// Its `unique_id` (`UNKNOWN` when it has none, which is then matched conservatively: any
     /// unnamed equation applied counts as this one).
@@ -584,6 +600,7 @@ impl<'a> Checker<'a> {
                     let law = Law {
                         sides,
                         requires: &rule.requires,
+                        requires_reads: rule.computed_attributes.requires_reads,
                         ensures: Some(&rule.ensures),
                         unique_id: &rule.attributes.unique_id,
                         preempting,
@@ -617,6 +634,7 @@ impl<'a> Checker<'a> {
         let law = Law {
             sides: Sides::Predicate(&rule.lhs, &rule.rhs),
             requires: &rule.requires,
+            requires_reads: rule.requires_reads,
             ensures: None,
             unique_id: &rule.attributes.unique_id,
             preempting: BTreeSet::new(),
@@ -711,6 +729,7 @@ impl<'a> Checker<'a> {
                 Instance::Skipped(reason) => match reason {
                     Skip::RequiresFalse => sampling.skipped.requires_false += 1,
                     Skip::RequiresUndecided => sampling.skipped.requires_undecided += 1,
+                    Skip::RequiresReading => sampling.skipped.requires_reading += 1,
                     Skip::Preempted => sampling.skipped.preempted += 1,
                     Skip::SelfApplied => sampling.skipped.self_applied += 1,
                     Skip::Unevaluated => sampling.skipped.unevaluated += 1,
@@ -754,7 +773,14 @@ impl<'a> Checker<'a> {
         if let Some(failure) = condition.failure {
             return Ok(Instance::Failed(failure));
         }
+        // A decision resting on the load's reading of a condition encoding as "`P` holds" says
+        // nothing of the written `requires`: where it holds by the reading the written equality
+        // may not, and where an encoding under a negation is refuted by it the written
+        // `requires` may hold. The checker takes no reading, so such an instance is skipped.
         match holds {
+            Some(holds) if law.requires_reads.decision_rests_on_rows(holds) => {
+                return Ok(Instance::Skipped(Skip::RequiresReading));
+            }
             Some(true) => {}
             Some(false) => return Ok(Instance::Skipped(Skip::RequiresFalse)),
             None => return Ok(Instance::Skipped(Skip::RequiresUndecided)),
@@ -1078,6 +1104,7 @@ enum Instance {
 enum Skip {
     RequiresFalse,
     RequiresUndecided,
+    RequiresReading,
     Preempted,
     SelfApplied,
     Unevaluated,
@@ -1516,6 +1543,77 @@ mod tests {
         assert_eq!(sampling.refuted, 0, "{sampling:#?}");
         assert!(sampling.skipped.requires_false > 0, "{sampling:#?}");
         assert!(sampling.agreed > 0, "{sampling:#?}");
+    }
+
+    /// `hash(X) = X` under `requires`, labelled `id`: false of the toy outside `0..256`.
+    fn fixed_under(requires: &str, id: &str) -> String {
+        format!(
+            r#"axiom{{R}} \implies{{R}}(
+                {requires},
+                \equals{{SortInt{{}}, R}}(
+                    hash{{}}(X:SortInt{{}}),
+                    \and{{SortInt{{}}}}(X:SortInt{{}}, \top{{SortInt{{}}}}())
+                )
+            ) [simplification{{}}(), UNIQUE'Unds'ID{{}}("{id}")]"#
+        )
+    }
+
+    /// A `requires` encoding a predicate at Bool, `\equals{Bool, R}(P, true)`, is decided only
+    /// by the load's reading of it as "`P` holds" where it holds (`\top`'s encoding, which the
+    /// written equality makes hold nowhere) and where its encoding under a `\not` is refuted
+    /// (which the written equality makes hold everywhere): every such instance is skipped under
+    /// its own name, not sampled, so the lemma, false of the toy, shows no counterexample and no
+    /// agreement. A positive encoding's refutation (`\bottom`'s) refutes the written equality too
+    /// and is skipped as `requires` false. The lemma with a plain Boolean `requires` beside them
+    /// is sampled as before.
+    #[test]
+    fn an_instance_decided_only_by_a_requires_reading_is_skipped_by_name() {
+        let top = r#"\equals{SortBool{}, R}(\top{SortBool{}}(), \dv{SortBool{}}("true"))"#;
+        let bottom = r#"\equals{SortBool{}, R}(\bottom{SortBool{}}(), \dv{SortBool{}}("true"))"#;
+        let held = fixed_under(top, "fixed-where-top");
+        let negated = fixed_under(&format!(r"\not{{R}}({top})"), "fixed-where-not-top");
+        let refuted = fixed_under(bottom, "fixed-where-bottom");
+        let definition = loaded(&[CONTROLS, &held, &negated, &refuted]);
+        let report = report(&definition, &LawCheckOptions::default());
+        for id in ["fixed-where-top", "fixed-where-not-top"] {
+            let sampling = sampling(&report, id);
+            accounted(sampling);
+            assert!(sampling.tried > 0, "{id}: {sampling:#?}");
+            assert_eq!(
+                (
+                    sampling.skipped.requires_reading,
+                    sampling.agreed,
+                    sampling.refuted
+                ),
+                (sampling.tried, 0, 0),
+                "{id}: {sampling:#?}"
+            );
+        }
+        let positive = sampling(&report, "fixed-where-bottom");
+        accounted(positive);
+        assert_eq!(
+            (
+                positive.skipped.requires_false,
+                positive.skipped.requires_reading
+            ),
+            (positive.tried, 0),
+            "{positive:#?}"
+        );
+        let plain = sampling(&report, "hash-fixes-a-byte");
+        accounted(plain);
+        assert_eq!(plain.skipped.requires_reading, 0, "{plain:#?}");
+        assert!(plain.skipped.requires_false > 0, "{plain:#?}");
+        assert!(plain.agreed > 0, "{plain:#?}");
+        assert_eq!(
+            *plain,
+            sampling_of_alone(&loaded(&[CONTROLS]), "hash-fixes-a-byte"),
+            "the plain lemma is sampled as without the others"
+        );
+    }
+
+    /// The sampling of `id` in the report on `definition`.
+    fn sampling_of_alone(definition: &BackendDefinition, id: &str) -> Sampling {
+        sampling(&report(definition, &LawCheckOptions::default()), id).clone()
     }
 
     #[test]

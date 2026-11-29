@@ -162,9 +162,10 @@ fn fv(m: &M) -> BTreeSet<String> {
 
 /// Whether substituting `replacement` (whose free `KVar`s are `replacement_free`) for `target`
 /// in `m` puts it into the middle argument of a `let` that the target is free in and whose bound
-/// name is free in the replacement: binder-middle-capture's case, where the default `rest` names
-/// no value. The middle argument is outside the `let`'s scope, so it is reached even where the
-/// `let` binds the target; its last argument, like a `lambda`'s body, is not.
+/// name is free in the replacement: the capture case of kk:t796-binder-middle-nonterminals'
+/// point middle-scope, where that name stays free (the middle is outside the `let`'s scope), as
+/// the reference computes. The middle argument is outside the `let`'s scope, so it is reached
+/// even where the `let` binds the target; its last argument, like a `lambda`'s body, is not.
 fn middle_capture(m: &M, target: &str, replacement_free: &BTreeSet<String>) -> bool {
     match m {
         M::Lam(name, _) if name == target => false,
@@ -696,8 +697,7 @@ impl Signature {
     }
 
     /// `substOne` in a default-mode reading scope, which takes the registry's default at
-    /// binder-middle-variable-position (`variable-last`, whose value the reference computes) and
-    /// `rest` at binder-middle-capture, where no value is given.
+    /// binder-middle-variable-position (`variable-last`, whose value the reference computes).
     fn subst(&self, body: &M, replacement: &M, target: &str) -> BuiltinResult {
         let _scope =
             crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
@@ -924,20 +924,6 @@ fn check_case(signature: &Signature, case: &Case, tally: &mut Tally) -> Result<(
     let result = signature.subst(body, replacement, target);
     match &result {
         BuiltinResult::NotApplicable if blocked => tally.blocked += 1,
-        // The settled middle-scope point's value is one krust does not compute yet: the
-        // application is refused, naming ticket krust-rel51-pending-binder-middle-capture.
-        BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { detail })
-            if detail.contains(&crate::builtin::rel51_ticket(MIDDLE_CAPTURE_ROW)) && !blocked =>
-        {
-            if !captured_in_a_middle {
-                return Err(format!("{result:?} without a middle capture"));
-            }
-            tally.middle_captures += 1;
-            return Ok(());
-        }
-        BuiltinResult::Value(_) if captured_in_a_middle => {
-            return Err(format!("a value at a middle capture: {result:?}"));
-        }
         BuiltinResult::NotApplicable => {
             if why.not_applicable.is_empty() {
                 return Err(format!("no value without a reason ({why:?})"));
@@ -991,6 +977,9 @@ fn check_case(signature: &Signature, case: &Case, tally: &mut Tally) -> Result<(
             }
             if freshened {
                 tally.renamed_replacement_binders += 1;
+            }
+            if captured_in_a_middle {
+                tally.middle_captures += 1;
             }
             let reached = |test: &dyn Fn(&M) -> bool| occurs && any_node(body, test);
             if reached(&|node| matches!(node, M::And(..))) {
