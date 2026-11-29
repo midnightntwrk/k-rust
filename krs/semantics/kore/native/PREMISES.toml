@@ -458,3 +458,7 @@ t523-zero-called = ["hooks"]
 t535-base-sign-unchecked = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
 t537-denominator-sign-unchecked = ["hooks"]
+# HOOKEQB: a BOOL hook's own sentences, decided against the hook at every valuation of their Bool
+# variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
+hook-eq-bool-unchecked = ["hooks"]
+hook-eq-bool-ticket-kept = ["hooks"]
