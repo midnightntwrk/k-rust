@@ -1,8 +1,8 @@
 # The end the native kore.k must give the control c125-kdefaults-t396-unit-one-way (README.md,
 # "Controls"; KDEFAULTS, k-rust-a8's ruling of 2026-11-27): the module whose theory is read, the
 # ends, and the argument for them from the entries' rulings. Written by hand; it has no catalogue
-# entry. native/tools/expect.ts writes kore-k.toml and
-# kore-k.t396-ctor-attribute-alone.constructors-for-sort.toml beside it from this file.
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file (and wrote a hypothesis
+# document of constructors-for-sort until KCore's rel53 made it an alternative, not read).
 module = "C125-KDEFAULTS-T396-UNIT-ONE-WAY"
 argument = '''
 The text: one sort S; constants e, x and r, which carry no attribute; c of (S, S) to S, which
@@ -51,27 +51,27 @@ c(r, x) is {1} and c(x, x) is {0}, which no rule's left side holds, final
 (kk:t06-final-configuration); with c(1, 1) = {1} instead, c(x, x) is c(r, x)'s element and steps
 (kk:t02-step-successors [ruling.kore] (1), (2)). Every term of both models is one element, so both
 are models under either reading of t400, and the theory fixes no list of ends there under either.
-The strict end. stated-laws-only gives no set of ends and the other two readings give no model, so
-t396's point bears and the strict end is open("kk:t396-ctor-attribute-alone"). In default mode the
-registry decides constructor-attribute-meaning as constructors-for-sort, and the end is
-nomodel("kk:t100-ctor-unit"), the [default_end] below; under the hypothesis
-kk:t396-ctor-attribute-alone#constructors-for-sort it is the same end.
-What this control kills. t396-stated-laws-only-taken (MUTATIONS.toml) withholds c's one-way fact at
-a symbol whose declaration gives the unit law (rule t396-one-way). Its end is not this one: without
-c's one-way fact kore.k section 3's no-model check meets no case, and the run answers
-unsupported("KK-WAVE0-L3-UNSTATED") at the match of c(r, x) against c(x, x). stated-laws-only at the
-apart fact, rule t396-apart, is t396-stated-laws-only-taken-apart, which
-native/controls/c170-nomodel-t396-unit-ctor kills; c's apart fact against another symbol is never
-asked here, c being the one symbol of S that carries constructor{}().
+Under constructors-unless-equated (the registry's default since KCore's rel53). The unit law, a
+sentence a convention adds, no claim, with c on its left side, heads an equation with c, so the
+reading states no no confusion of c (its answer: "At a symbol c with unit{}(e()) ... the attribute
+states neither c's injectivity nor c apart from e or another constructor of the sort, and the text
+keeps a model"). The two models above are models under it too, and the theory fixes no list of ends:
+the unstated fact's case, kk:t423-unstated-fact-conditional-end's conditioned finals list, which no
+executor emits before its normal form is ruled (../SCHEMA.md 2.3); the interim answer is
+unsupported("KK-WAVE0-L3-UNSTATED").
+The strict end. stated-laws-only and constructors-unless-equated give no set of ends and the other
+two readings give no model, so t396's point bears and the strict end is
+open("kk:t396-ctor-attribute-alone"). In default mode the end is the interim ticket, the
+[default_end] below (until rel53 the default was constructors-for-sort and the end nomodel("kk:t100-ctor-unit")).
+What this control kills. t396-constructors-for-sort-taken (MUTATIONS.toml) states c's one-way fact
+whatever sentences stand, and with it the no-model check (kore.k section 3, case (c)) gives
+nomodel("kk:t100-ctor-unit"), not this end. c's apart fact against another symbol is never asked
+here, c being the one symbol of S that carries constructor{}().
 '''
 
 [[end]]
 open = "kk:t396-ctor-attribute-alone"
 
-[[end]]
-readings = ["kk:t396-ctor-attribute-alone#constructors-for-sort"]
-nomodel = "kk:t100-ctor-unit"
-
 [default_end]
-nomodel = "kk:t100-ctor-unit"
-defaults = { constructor-attribute-meaning = "constructors-for-sort" }
+unsupported = "KK-WAVE0-L3-UNSTATED"
+defaults = { constructor-attribute-meaning = "constructors-unless-equated" }

@@ -710,6 +710,11 @@ pub fn unit_law_fragment<'a>(
         constructor_facts: true,
         one_value_reading: true,
     };
+    // `injective{}()` is read as one way even though the law itself, which the `unit{}(..)`
+    // convention adds, equates terms headed by `c`, so that kk:t493's default
+    // `injectivity-unless-equated` states no injectivity of `c`: the fragment's conditions are
+    // taken on the most facts any reading states, and reading more only leaves more theories
+    // outside it, where nothing is claimed.
     let free = |law: &UnitLaw<'_>| {
         !(facts.one_way(law.symbol) || facts.carries(law.symbol, "injective"))
             && of_sort(law.sort)

@@ -1,0 +1,57 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1753-kdt396-t396-function-side.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c1660-kdt493new-injective-equated's shape with k carrying constructor{}()
+#   and its equation's right side headed by a function symbol. One sort S; constants a, b and c, which
+#   carry no attribute; k of S to S, which carries constructor{}() alone and is the one symbol of S
+#   that does; g of S to S, which carries function{}() alone; the one-value axioms of a, b, c and of
+#   every k-term; the apart axioms \not(\and(a, b)) and \not(\and(b, c)); the axiom
+#   \equals{S, R}(k(c), g(c)), which carries no attribute; and the rewrite axiom k(a) => a. The start is
+#   k(b).
+#   The step at k(b). k(b) is one element (k's and b's written axioms). Whether k(a)'s rule applies at
+#   that element is whether it is k(a)'s (kk:t02-step-successors [ruling.kore] (1) and (2)). a and b are
+#   apart, so k(a) and k(b) are apart where k is one way (its no confusion with itself,
+#   introduction-to-matching-logic.tex:1017-1027); no sentence writes that. k carries constructor{}(),
+#   so whether the attribute states it is kk:t396-ctor-attribute-alone's point; k carries no
+#   injective{}(), so kk:t493-injective-attribute-alone's is not met. The equation gives g(c) k(c)'s
+#   element and speaks of no argument of k but c's, which is apart from b; no step reads g. k carries
+#   none of the attributes kk:t400-ctor-functional's reader's test excludes, and its one-value axiom is
+#   written, so that point adds nothing.
+#   The readings. Under constructors-for-sort and no-confusion the attribute states k's injectivity
+#   whatever sentences stand. Under stated-laws-only it states it except where a sentence equates
+#   constructor terms in reason (4)'s sense, two terms each headed by a constructor or a variable
+#   ([ruling] (4), "A written sentence of a KORE text that is no claim and equates two constructor
+#   terms"): k(c) = g(c) equates k(c) with a term headed by g, a function symbol, so it is no such
+#   sentence and the attribute states k's injectivity here too. Each of the three leaves the text a
+#   model, no junk included under constructors-for-sort (carrier {0, 1, 2}, a = {0}, b = {1}, c = {2},
+#   k(0) = {1}, k(1) = {2}, k(2) = {0}, g(2) = {0}, g empty elsewhere: k one way, every element k's),
+#   and in every model k(a) and k(b) are apart, so k(b) is final and the end is the finals k(b).
+#   Under constructors-unless-equated (the registry's default since KCore's rel53, parameter
+#   constructor-attribute-meaning) the attribute states neither fact of a symbol that heads the left
+#   side of a no-claim equation of the theory, "whatever its other side" (the reading's statement:
+#   reason (4)'s narrowing "with its side condition widened from a pair of constructor or variable sides
+#   to every sentence the symbol heads"). k(c) = g(c) is such a sentence: written, no simplification
+#   attribute (no claim, kk:t217-simp-ens), k(c) on its left. So k's injectivity is stated nowhere and
+#   the reading keeps only no junk: in the model above k(b) is final; in the model on the naturals with
+#   a = {0}, b = {1}, c = {2}, k(0) = k(1) = {0}, k(n) = {n - 1} for n >= 2 and g(2) = {1}, which
+#   satisfies every written sentence and no junk, k(b) is k(a)'s element and steps to a. No reading of
+#   another entry the text reaches decides between them: that is the unstated fact's case,
+#   kk:t423-unstated-fact-conditional-end's conditioned finals list, which no executor emits before its
+#   normal form is ruled (../SCHEMA.md 2.3), and the interim answer is unsupported("KK-WAVE0-L3-UNSTATED").
+#   So t396's point bears, and the strict end is open on it. In default mode the end is the interim
+#   ticket, the [default_end] below. The control separates the default's widened criterion from
+#   stated-laws-only's pairwise one, which no in-place mutation expresses (MUTATIONS.toml,
+#   t396-constructors-for-sort-taken); it also kills t396-constructors-for-sort-taken, which states k's
+#   one-way fact whatever sentences stand, so the end is the finals k(b).
+
+[inputs]
+DEF = { "$file" = "c1753-kdt396-t396-function-side.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1753-KDT396-T396-FUNCTION-SIDE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
