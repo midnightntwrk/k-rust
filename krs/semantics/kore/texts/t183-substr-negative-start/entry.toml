@@ -89,7 +89,7 @@ value = "some"
 parameter = "substr-negative-start"
 reading = "characters-in-range"
 decided_by = "KCore"
-reason = "Model check: both readings have models, and substrString is total (domains.md:1758). Common-value: characters-in-range gives the characters at the interval's indices, so a negative startIndex acts as 0 (substrString(S, 0, E) where 0 < E <= n, \"\" where E <= 0, S where E > n), and rest gives each interpretation's string, that one among them. So it is the one value both allow. No sentence counts an index from the end of a string, so a negative index names no character."
+reason = '''substrString is total (domains.md:1758), and its value is the characters of the string at the indices of [startIndex..endIndex), in order (1751-1752); a negative index holds no character, so substrString("abc", -1, 2) is "ab" (kk:t183-substr-negative-start). Counting a negative index from the end, as some libraries do, would need a sentence saying so, and STRING's other index operations, findString and rfindString among them, count from 0 only. The same meaning decides substr-start-after-end and substr-end-past-length.'''
 
 [rules]
 hook = ["STRING.substr"]
