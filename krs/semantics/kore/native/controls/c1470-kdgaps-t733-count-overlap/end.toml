@@ -12,30 +12,41 @@ axiom \not(\and(go, c(X0, X1))); and the one rewrite axiom go => c(cnt("aaa", "a
 String's domain and N Int's by their sort hooks, and cnt passes t405 (2)'s test at the sorts K's text
 states STRING.countAllOccurrences at, (String, String) : Int (domains.md:1855). Each literal is a
 \dv{T} of Basic Latin letters standing for themselves (t405 (12)).
-The value of cnt("aaa", "aa"). "aa" occurs in "aaa" at 0 and at 1, and the two occurrences share the
-character at 1: kk:t733-string-count-overlap's point, unsettled, its readings every-index (the prose
-with the total declaration, each index at which "aa" occurs one time it occurs: 2) and left-to-right
-(the equations 1896-1899, resuming past each occurrence found: 1). The registry decides the point:
-row string-count-overlapping-occurrences, rest (kcore/open-points.toml, kind depart). Rest fixes no
-value there, each interpretation giving its own, so kore.k computes nothing and the application stays
-a residual ([t733-count-overlap-rest], kore.k section 11, countDom; hookRestBy, as [t13-rest] at an
-uncovered function), of unknown definedness, a claim weaker than the total declaration's.
 The value of cnt("aabaa", "aa"). "aa" occurs in "aabaa" at 0 and at 3 and nowhere else, and the two
-share no character: kk:t732-string-count-replace-ordinary's point, settled, the number of indices at
-which the needle occurs, 2, which both readings of t733 give too (the equations find the occurrence
-at 0, then the one at 1 of the rest "baa", then none in ""). The needle overlaps itself ("a" is
-a proper suffix of "aa" and its prefix) without two of its occurrences overlapping in this haystack,
-so the point is not t733's.
-The step. go's rule has no requires, so it applies at go under t03's decided default applied-blocks;
-c(cnt("aaa", "aa"), 2) is go's one successor where the application is an element, a c-term no rule
-rewrites, final (kk:t06-final-configuration). So in every model the pattern c(cnt("aaa", "aa"), 2)
-denotes exactly the finals; the definedness condition is absorbed, the residual occurring under an
-application only (../SCHEMA.md 2.3, CONDNF), as at c207-strslice-t176-count-empty. The end is that one
-final, unconditioned.
+share no character: kk:t732-string-count-replace-ordinary's settled statement, the number of indices
+at which the needle occurs, 2, which both readings of t733 give too (the equations find the occurrence
+at 0, then the one at 1 of the rest "baa", then none in ""). The needle overlaps itself ("a" is a
+proper suffix of "aa" and its prefix) without two of its occurrences overlapping in this haystack, so
+the point is not t733's.
+The value of cnt("aaa", "aa"). "aa" occurs in "aaa" at 0 and at 1, and the two occurrences share the
+character at 1: kk:t733-string-count-overlap's point, unsettled. Its readings part: every-index (the
+prose 1848-1849 with the total declaration, each index at which "aa" occurs one time it occurs) gives
+2, and left-to-right (the equations 1896-1899, resuming past each occurrence found) gives 1. Under
+every reading, and under the total declaration alone, the application is exactly one integer (t733
+(1); user_manual.md:546-551), so it is defined in every model.
+The step. go's rule has no requires and its right side is defined in every model, so it applies at
+go and no reading of kk:t03-applied-rule-blocks bears (its point is a right side with no value). go's
+one successor is c(cnt("aaa", "aa"), 2), a c-term no rule rewrites, final (kk:t06-final-configuration).
+The strict end. every-index names the value 2, the end {c(2, 2)}, and left-to-right the value 1, the
+end {c(1, 2)}: the readings name different values at the point (no written sentence makes c one to
+one, so the two finals are not shown apart, and none is needed), and the registry's row is a
+departure, where strict mode answers open (kcore/open-points.toml, the header's default field): the
+end is open on kk:t733-string-count-overlap.
+The end under the registry's decision (row string-count-overlapping-occurrences, rest, kind depart,
+kcore/open-points.toml; t733's [default]): the two sentences state incompatible values and the
+decision names neither, so each interpretation gives the application its own one integer. The text
+then states of the final only what holds in every model: the pattern c(cnt("aaa", "aa"), 2) denotes
+exactly the finals, the application one integer whose value is unnamed and which occurs under an
+application only (../SCHEMA.md 2.3, CONDNF), with no definedness condition since it is total. The end
+is that one final, unconditioned.
 What this control tells. t733-every-index-taken gives {c(2, 2)} and t733-left-to-right-taken
-{c(1, 2)}; neither is the residual. A test of overlap read off the needle alone (a proper suffix that
-is a prefix) would give the residual at cnt("aabaa", "aa") too.
+{c(1, 2)}; neither is the end under rest. A test of overlap read off the needle alone (a proper suffix
+that is a prefix) would leave cnt("aabaa", "aa") unnamed too, against t732.
 '''
 
 [[end]]
+open = "kk:t733-string-count-overlap"
+
+[default_end]
 finals = ['Lblc{}(Lblcnt{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("aa")), \dv{SortN{}}("2"))']
+defaults = { string-count-overlapping-occurrences = "rest" }

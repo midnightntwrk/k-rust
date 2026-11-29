@@ -1,0 +1,44 @@
+# The end the native kore.k must give the control c1412-range4-rangemap-two-maps (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1412-RANGE4-RANGEMAP-TWO-MAPS"
+argument = '''
+Lane RANGE4: RANGEMAP.difference, updateAll, inclusion, removeAll and size, each at the library's
+signature, observed through lookupOrDefault (kk:t735) where the value is a range map.
+The text: Int (N) and Bool (B) by their sort hooks, RangeMap (R) and Set (T) by theirs, Range by its
+KORE name with the constructor both of whose marks name RangeMap:Range, the subsorts N < KItem and
+Range < KItem, and the constructor t. Write n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and
+[a, b) for LblRangeMap'Coln'Range{}(a, b).
+The values, argument by argument of t:
+(1)-(3) kk:t737-rangemap-difference-update-all's points: ([0, 5) r|-> 1) -RangeMap ([1, 3) r|-> 1)
+binds 0 to 1 and not 1, so the lookups with default 9 give 1 and 9; ([0, 5) r|-> 1) -RangeMap
+([1, 3) r|-> 2) binds 1 to 1.
+(4)-(5) t737's points: updateRangeMap(([0, 3) r|-> 1), ([1, 2) r|-> 2)) binds 1 to 2 and 2 to 1.
+(6)-(7) kk:t467-rangemap-inclusion's points: ([0, 2) r|-> 1) <=RangeMap ([0, 5) r|-> 1) is true,
+([0, 2) r|-> 1) <=RangeMap ([0, 2) r|-> 2) false.
+(8)-(9) removeAll(([0, 5) r|-> 1), SetItem([1, 3))): "For every range in the set, all or any part of
+it that is present in the range map will be removed" (domains.md:610-613, as
+kk:t359-rangemap-remove-absent (2) reads it; t359's points are at absent ranges, so this present range
+is read from the sentence, not a point) is M less the keys 1 and 2: 1 unbound (9), 3 bound to 1.
+(10) ([0, 1) r|-> 1) [ [1, 2) <- 1 ] binds 0 and 1 to 1 (kk:t565-rangemap-lookup-update (4)) from
+two contiguous pairs of one value, built by an update, not a concatenation. Whether it is one pair is
+of the kind kk:t736-rangemap-keys-size (4) leaves open (merged gives size 1, as-written 2); t736 (5)
+and t565 (4) say the update's case is "not ruled here", while the registry's row
+rangemap-adjacent-keys-and-size, whose entry is t736, decides it, naming the update.
+(11) t736 (3), under every reading: ([0, 1) r|-> 1) ([1, 2) r|-> 2), contiguous pairs of different
+values, has size 2.
+The strict end. (1) to (9) and (11) are settled values; (10) is 1 or 2 by the reading: open on
+kk:t736-rangemap-keys-size. No concatenation here writes contiguous pairs of one value, so
+kk:t469-rangemap-element-choice-writings (5)'s point is not met, and every range is proper.
+The end under the registry's decided default merged (parameter rangemap-adjacent-keys-and-size,
+kcore/open-points.toml): the one final t(1, 9, 1, 2, 1, true, false, 9, 1, 1, 2), no rewrite axiom
+being written. Under t736-as-written-taken (10) is 2.
+'''
+
+[[end]]
+open = "kk:t736-rangemap-keys-size"
+
+[default_end]
+finals =['''Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), \dv{SortB{}}("true"), \dv{SortB{}}("false"), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), \dv{SortN{}}("1"), \dv{SortN{}}("2"))''']
+defaults = { rangemap-adjacent-keys-and-size = "merged" }

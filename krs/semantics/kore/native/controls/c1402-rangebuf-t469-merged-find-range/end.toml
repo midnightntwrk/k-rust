@@ -18,10 +18,19 @@ contiguous ranges hold the values 1 and 2, which are apart (two Int literals of 
 the range holding 1 is [1, 2) under every reading; the third is [0, 3) r|-> 1, and the range holding 2
 is [0, 3) (kk:t565-rangemap-lookup-update (3): find_range gives the range a key is stored in). Each range
 is written with the text's range constructor at the outermost written bounds.
-The end. One final under the default: r([0, 2), [1, 2), [0, 3)). In strict mode the point is open on
-kk:t469 (as-written gives r([0, 1), [1, 2), [2, 3)); rest leaves the first and third open). It kills
-t469-contiguous-split-writing-as-written-taken and t469-contiguous-split-writing-rest-taken.
+The strict end. Every range is proper (the point empty-range-element not met) and elem carries no
+injective{}(). The first and third maps are t469 (5)'s split writing: as-written keeps the written
+pairs, so find_range gives [0, 1) and [2, 3) there, and the end is r([0, 1), [1, 2), [2, 3)); merged
+gives r([0, 2), [1, 2), [0, 3)); rest leaves the first and third to each interpretation. The readings
+give different ends: open on kk:t469-rangemap-element-choice-writings.
+The end under the registry's decided default merged (parameter rangemap-contiguous-split-writing,
+kcore/open-points.toml): the one final r([0, 2), [1, 2), [0, 3)), no rewrite axiom being written. It
+kills t469-contiguous-split-writing-as-written-taken and t469-contiguous-split-writing-rest-taken.
 '''
 
 [[end]]
+open = "kk:t469-rangemap-element-choice-writings"
+
+[default_end]
 finals = ['''Lblr{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("3"))))''']
+defaults = { rangemap-contiguous-split-writing = "merged" }

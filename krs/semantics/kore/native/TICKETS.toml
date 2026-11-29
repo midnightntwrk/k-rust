@@ -300,7 +300,7 @@ ticket = "KK-WAVE0-S2-RANGE-REST"
 family = "KK-WAVE0-S2"
 construct = "a RANGEMAP operation at a point whose decided default is rest"
 function = "ticketRangeRest"
-prose = "RANGEMAP (lane RANGE3, kore.k section 12 (d)) at a point the registry decides rest: the removal at a range that holds no key (kk:t717-rangemap-update-improper-range, parameter rangemap-remove-improper-range, rule t717-remove-improper-rest). The application is a residual of unknown definedness, which section 12's hooks do not build: the rerun's residual mark (pResid) is read by H1's hookAtBy only, not on the collAt path. Answered when collAt reads the mark and the RANGEMAP operation gives residual(F, Vs, resUnknown)."
+prose = "RANGEMAP (lane RANGE3, kore.k section 12 (d)) at a point the registry decides rest whose residual section 12 does not build. The removal at a range that holds no key (kk:t717-rangemap-update-improper-range, parameter rangemap-remove-improper-range, rules t717-remove-improper-rest and t717-remove-all-improper-rest) is answered since lane RANGE4: rmOn reads the rerun's residual mark (pResid) as substAt does and gives residual(F, Vs, resUnknown), so no rule answers it there. It is kept for RANGEMAP.choice at a map binding two or more keys (kk:t716-rangemap-choice-which-key, decided rest), answered since lane RANGE5 by rule t716-choice-rest (control c1415-range5-t716-choice-rest): there every interpretation gives one bound key, so the residual is a defined one, resDefined over the keys the map binds, which needs each key written as an Int term (a key inside a range has no written term)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"
@@ -919,8 +919,37 @@ prose = "A host gap (krust), not a point of the text: a Float literal of a forma
 ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
 family = "KK-WAVE0-S2"
 construct = "a FLOAT hook kore.k reads at some arguments, at an argument it does not read yet"
-function = "ticketFloatPointUnread (fExpoAt, fF2i, fFmtStr, fTot, fPart, fAtan2Pt, fS2fStr)"
-prose = "Open work of kore.k's, never coverage (FLOATREST, FLOATZERO, 2026-11-29). FLOATZERO: exp, cos, sin and atan at an operand of another format than binary64 (kk:t725-float-exp-sin-cos-atan (8), not ruled); log, tan, asin and acos at binary64 but where the real value is 0 (kk:t531-float-log-tan-asin-acos (4) silences at listed arguments, (6) not ruled); atan2 at a pair outside t532's ordinate-first consequence ((0.0, X) and (X, 0.0), X positive, at binary64); String2Float at a string of Float's syntax (t90's, not read yet). exponentFloat at a subnormal datum: kk:t728-float-exponent (6) rules no value there under either reading, so this is a gap for the catalogue too. Float2Int at a number: the sentence names the nearest integer (1653-1655), and its ties and krust's Float2Int against them are not read yet. Float2String(Float, format) at a number and any format but \"%Rb\": kk:t797-floatformat-hex-binary rules a and A beside b, and kore.k reads the format string at \"%Rb\" alone. Each closes by a rule of kore.k's own at that point."
+function = "ticketFloatPointUnread (fExpoAt, fF2i, fFmtStr, fTot, fPart, fAtan2Pt, fS2fStr, fMaxMinBy, fRootBy, fGapBy, fR2f)"
+prose = "Open work of kore.k's, never coverage (FLOATREST, FLOATZERO, FLOATHOST, 2026-11-29). FLOATHOST: maxFloat and minFloat at two data of which one is a zero or of two formats (kk:t523-float-max-min (5), not ruled); rootFloat at a zero or negative operand or a degree N <= 0 (kk:t522-float-root (6), not ruled); ^Float, %Float and #Rat2Float outside the domain their entries rule (two formats, a base or exponent not positive, a zero divisor; a denominator not positive or a nonpositive field), where kore.k would not ask the host either. FLOATZERO: exp, cos, sin and atan at an operand of another format than binary64 (kk:t725-float-exp-sin-cos-atan (8), not ruled); log, tan, asin and acos at binary64 but where the real value is 0 (kk:t531-float-log-tan-asin-acos (4) silences at listed arguments, (6) not ruled); atan2 at a pair outside t532's ordinate-first consequence ((0.0, X) and (X, 0.0), X positive, at binary64); String2Float at a string of Float's syntax (t90's, not read yet). exponentFloat at a subnormal datum: kk:t728-float-exponent (6) rules no value there under either reading, so this is a gap for the catalogue too. Float2Int at a number: the sentence names the nearest integer (1653-1655), and its ties and krust's Float2Int against them are not read yet. Float2String(Float, format) at a number and any format but \"%Rb\": kk:t797-floatformat-hex-binary rules a and A beside b, and kore.k reads the format string at \"%Rb\" alone. Each closes by a rule of kore.k's own at that point."
+
+# The FLOAT host tickets (FLOATHOST, 2026-11-29): one per FLOAT hook that krust, kore.k's host, does
+# not evaluate where K's text states its value (k-rust-backend builtin/evaluated.rs, NOT_EVALUATED:
+# pow, rem, rat2float), named as MINT's and BYTES's host tickets are. Each is an implementation limit,
+# stated by its condition, never a property of K's text; each is open, and closes on its own when
+# krust evaluates that hook: the rule then applies the hook, and control
+# c1002-float-pow-rem-rat2float's expectation waiver (FLOW.toml) goes once all three close. The other
+# FLOAT hooks krust does not evaluate are read with no host call (FLOATREST, FLOATZERO).
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW"
+family = "KK-WAVE0-S2"
+construct = "FLOAT.pow (^Float), which krust's backend does not evaluate"
+function = "ticketFloatUnevaluatedPow (fGapTk, at fGapBy)"
+prose = "Open. ^Float at (Float, Float) : Float (domains.md:1563), read at two number literals of one format whose values are positive: kk:t535-float-pow-exact (settled) states the value there, the power with the left operand as the base where it is a datum of the format, the host's, which kore.k's host does not evaluate, so the application answers this ticket (fGap). Outside that domain ticketFloatPointUnread, or the operand's own ticket, decided first. Answered when krust's backend evaluates FLOAT.pow. Control: c1002-float-pow-rem-rat2float (the ticket its run answers); outside the domain, c1565-float-pow-negative-base."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
+family = "KK-WAVE0-S2"
+construct = "FLOAT.rem (%Float), which krust's backend does not evaluate"
+function = "ticketFloatUnevaluatedRem (fGapTk, at fGapBy)"
+prose = "Open. %Float at (Float, Float) : Float (domains.md:1567), read at two number literals of one format, the divisor nonzero: kk:t536-float-rem-non-tie (settled) states the value there at a quotient that is no tie, f - n*g with n the integer nearest f/g where that is a datum, the host's, which kore.k's host does not evaluate, so the application answers this ticket (fGap). A tie (kk:t146-float-rem-tie) is not told apart from a non-tie here, its answer a ticket either way; the rule that applies the hook must test it first. Outside that domain ticketFloatPointUnread, or the operand's own ticket. Answered when krust's backend evaluates FLOAT.rem. Controls: c1568-float-rem-host-unevaluated (the ticket its run answers), c1002-float-pow-rem-rat2float; outside the domain, c1566-float-rem-zero-divisor."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
+family = "KK-WAVE0-S2"
+construct = "FLOAT.rat2float (#Rat2Float), which krust's backend does not evaluate"
+function = "ticketFloatUnevaluatedRat2float (fR2f)"
+prose = "Open. #Rat2Float at (Int, Int, Int, Int) : Float (rat.md:226), read at a positive denominator and a format krust computes (binary32, binary64; fField's fldHost): kk:t537-rat2float-nearest (settled) states the value where one float of the format is nearest the rational, the host's, which kore.k's host does not evaluate, so the application answers this ticket (fR2f). A rational midway between two floats or beyond the format's range (t537 (4), not ruled) is not told apart here, its answer a ticket either way. A denominator not positive or a nonpositive field answers ticketFloatPointUnread, another positive format KK-WAVE0-S2-FLOAT-FORMAT. Answered when krust's backend evaluates FLOAT.rat2float. Controls: c1569-float-rat2float-host-unevaluated (the ticket its run answers), c1002-float-pow-rem-rat2float; outside the domain, c1567-float-rat2float-negative-denominator."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FLOAT-UNNAMED"

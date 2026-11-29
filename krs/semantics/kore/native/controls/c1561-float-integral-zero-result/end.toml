@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c1561-float-integral-zero-result (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1561-FLOAT-INTEGRAL-ZERO-RESULT"
+argument = '''
+The text: sorts F and B declared with hook{}("FLOAT.Float") and hook{}("BOOL.Bool"); floor, ceil and
+trunc declared with hook{}("FLOAT.floor"), ("FLOAT.ceil") and ("FLOAT.trunc"), function and total, as
+K's text declares floorFloat, ceilFloat and truncFloat (domains.md:1610-1612), each with the
+functional axiom kompile writes for a symbol declared total; eq at (F, F) : B declared with
+hook{}("FLOAT.eq"), function and not total (1645); constructors go and c of three arguments,
+K-shaped; and the one rewrite axiom go => c(floor(0.5), ceil(-0.5f), eq(trunc(-0.5), 0.0)), each
+literal a \dv of F. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literals are data of their formats (kk:t90-float-literal-forms (2)): 0.5 and -0.5 of binary64,
+-0.5f of binary32, none a zero; 0.0 is a zero of binary64, of value 0 under every reading of
+kk:t290-float-literal-neg-zero.
+The values. None of the three operands is an integer, so each operation gives the integer its
+sentence names, below, above or towards zero (kk:t247-float-round-integral, settled): floorFloat(0.5),
+ceilFloat(-0.5f) and truncFloat(-0.5) each have the value 0. At a zero the value is 0, of which t247
+states no sign (its (4)), and a result is a datum of the operand's format: so each is a zero of its
+operand's format, binary64, binary32 and binary64, and no sentence names which of the two zeros. Each
+of floor, ceil and trunc is total with its functional axiom, so each application is exactly one
+element, which the text names none of (../SCHEMA.md 2.3, "A value the text names none of"): the end
+holds floor(0.5) and ceil(-0.5f) as the applications themselves, each operand in its one spelling,
+0.5p53x11 and -0.5p24x8. trunc(-0.5) is compared with 0.0 by eq: ==Float is the equality of the two
+values and 0.0 ==Float -0.0 is true (kk:t144-float-comparisons (1), (2), stated under every reading
+of its open point, which is the token Infinity's value and is not reached here), so eq of either zero
+with 0.0 is true, and the end is conditioned on nothing.
+c is a constructor, go's rule has no requires, and c-terms are no left side, so its one successor is
+final (kk:t06-final-configuration). The end is {c(floor(0.5p53x11), ceil(-0.5p24x8), true)}, settled.
+What this control tells. The zero is a property of the result, not of the operand: every operand here
+is nonzero and every result 0. A reader that tests the operand for a zero (mutation
+t247-zero-tested-on-operand) writes the host's zeros, 0.0p53x11 and -0.0p24x8, a sign the text does
+not state; a reader that leaves the unnamed zero unread at the comparison answers the hook-argument
+ticket at eq.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblfloor{}(\dv{SortF{}}("0.5p53x11")), Lblceil{}(\dv{SortF{}}("-0.5p24x8")), \dv{SortB{}}("true"))']
