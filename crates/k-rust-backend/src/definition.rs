@@ -1455,7 +1455,11 @@ fn load_readings(
 /// an `\implies` and as the left operand of an `\and` (the spellings of an equation under its
 /// requires clause and beside its ensures clause), is `\equals(A, B)` with `A` an application:
 /// `A`'s symbol is the one marked. Equality is symmetric in matching logic, so the side is the
-/// text's convention: its equations put the term they give a value to on the left.
+/// text's convention: its equations put the term they give a value to on the left. A prefix of
+/// `\forall` binders at the top of the body is read through first (ruling a8, 2026-11-29): an
+/// axiom holds at every valuation of its free variables, so `∀X. f(X) = t` states what
+/// `f(X) = t` states. Only that prefix is read through; a `\forall` below any other connective
+/// is not.
 ///
 /// Nothing else marks. An `\equals` under `\or`, `\exists` or `\not` is no equation the theory
 /// states of the symbol's terms (the functional sentence `∃y. f(x̄) = y` among them), a rewrite
@@ -1465,11 +1469,20 @@ fn load_readings(
 /// convention adds at a symbol with `unit{}()` does mark; it is no written axiom, and a symbol
 /// with an algebraic attribute is left out of both rows' one way where those are read.
 fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+    let mut body = pattern;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    equated_body_left_heads(body, heads);
+}
+
+/// [`equation_left_heads`] below the axiom's `\forall` prefix.
+fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
     match pattern {
-        kore::Pattern::Implies { right, .. } => equation_left_heads(right, heads),
+        kore::Pattern::Implies { right, .. } => equated_body_left_heads(right, heads),
         kore::Pattern::And { arguments, .. } => {
             if let Some(first) = arguments.first() {
-                equation_left_heads(first, heads);
+                equated_body_left_heads(first, heads);
             }
         }
         kore::Pattern::Equals { left, .. } => match left.as_ref() {
@@ -7012,6 +7025,42 @@ mod tests {
             },
             arguments,
         }
+    }
+
+    /// The symbols `equation_left_heads` marks in the axiom pattern `source`.
+    fn left_heads(source: &str) -> BTreeSet<Name> {
+        let mut heads = BTreeSet::new();
+        equation_left_heads(
+            &parse_pattern(source).expect("the axiom parses"),
+            &mut heads,
+        );
+        heads
+    }
+
+    /// The left-side test reads through the axiom's top-level `\forall` prefix (ruling a8,
+    /// 2026-11-29): an axiom holds at every valuation of its free variables, so
+    /// `∀X0. k(X0) = c` states what `k(X0) = c` states and marks `k`, under one binder or two,
+    /// and so does the prefix above a requires clause. A `\forall` below `\or` or `\not` is no
+    /// part of that prefix, and its equation marks nothing.
+    #[test]
+    fn the_left_side_test_reads_through_a_top_level_forall_only() {
+        let equals = r"\equals{SortS{}, R}(k{}(X0:SortNat{}), c{}())";
+        let forall = format!(r"\forall{{R}}(X0:SortNat{{}}, {equals})");
+        let k = BTreeSet::from([Name::from("k")]);
+        assert_eq!(left_heads(equals), k);
+        assert_eq!(left_heads(&forall), k);
+        assert_eq!(
+            left_heads(&format!(r"\forall{{R}}(X1:SortNat{{}}, {forall})")),
+            k
+        );
+        assert_eq!(
+            left_heads(&format!(
+                r"\forall{{R}}(X0:SortNat{{}}, \implies{{R}}(\top{{R}}(), {equals}))"
+            )),
+            k
+        );
+        assert!(left_heads(&format!(r"\or{{R}}({forall}, \bottom{{R}}())")).is_empty());
+        assert!(left_heads(&format!(r"\not{{R}}({forall})")).is_empty());
     }
 
     /// Adding an application of an attribute to an axiom leaves the digest unchanged exactly
