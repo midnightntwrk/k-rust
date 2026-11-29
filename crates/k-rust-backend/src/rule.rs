@@ -4541,7 +4541,10 @@ fn encoded_condition<'p>(
 /// is not positive, decided either way (`simplify::requires_reading_verdict`). A claim's
 /// `requires`, the left-hand side's first slot ([`condition_slot_reads`]), selects the claim's
 /// instances, so a proof of it reads them at its start, and an application of it as a
-/// circularity wherever its match does not fail (`claim::ReachabilityClaim::requires_reads`).
+/// circularity wherever its match does not fail (`claim::ReachabilityClaim::requires_reads`);
+/// its `ensures`, each right-hand disjunct's last slot, states its destination, so a proof's
+/// leaf reads them where its outcome rests on the destination
+/// (`claim::ReachabilityClaim::ensures_reads`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RequiresReads {
     /// An encoding of a predicate at Bool (`requires-predicate-at-bool`).
@@ -4561,6 +4564,17 @@ impl RequiresReads {
     #[must_use]
     pub fn any(self) -> bool {
         self.predicate_at_bool || self.several_values
+    }
+
+    /// The rows either of `self` and `other` reads, an encoding in a position that is not
+    /// positive in either being one in the union.
+    #[must_use]
+    pub fn union(self, other: Self) -> Self {
+        Self {
+            predicate_at_bool: self.predicate_at_bool || other.predicate_at_bool,
+            several_values: self.several_values || other.several_values,
+            negative: self.negative || other.negative,
+        }
     }
 
     /// The readings a step or an attempt resting on these rows takes: each row's default,

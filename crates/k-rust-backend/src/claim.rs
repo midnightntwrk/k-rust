@@ -82,6 +82,19 @@ pub struct ReachabilityClaim {
     /// reading refused a predicate (its sides then read no slot); a claim marked
     /// [`Self::unstated`] is never proven or applied, so nothing reads them there.
     pub requires_reads: crate::rule::RequiresReads,
+    /// The registry rows the claim's `ensures` read, as [`Self::requires_reads`] for its
+    /// `requires`: the condition slot of each right-hand disjunct, the last argument of its root
+    /// `\and`, the union over the disjuncts. The `ensures` states the destination, so an answer
+    /// rests on these rows where it rests on the destination
+    /// (`crate::proof::prove_claim`): a leaf found to reach it (`proven`, a trusted claim's
+    /// leaf) rests on every row read, since the slot's reading holds wherever `true` is among
+    /// `P`'s values and the written equality only where `P` denotes `true` alone; a stuck leaf
+    /// found not to reach it rests on them only for an encoding in a position that is not
+    /// positive ([`crate::rule::RequiresReads::decision_rests_on_rows`]). There a default-mode
+    /// proof records the readings and a strict one leaves each such leaf `open(<parameter>)`.
+    /// A circularity or trusted lemma whose `ensures` reads a row, which states what applying it
+    /// gives, applies only in default mode, as for [`Self::requires_reads`].
+    pub ensures_reads: crate::rule::RequiresReads,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -174,7 +187,7 @@ pub(crate) fn internalize_reachability_claim(
             },
         )
     });
-    let (unstated, lhs, rhs) = sides?;
+    let (unstated, lhs, (rhs, ensures_reads)) = sides?;
     let unstated = unstated.or_else(|| {
         let terms = lhs.iter().map(|(side, _)| side.clone()).collect::<Vec<_>>();
         set_variable(&terms, &rhs, &existentials)
@@ -208,14 +221,16 @@ pub(crate) fn internalize_reachability_claim(
             unstated: unstated.clone(),
             open_literals: open_literals.clone(),
             requires_reads,
+            ensures_reads,
         })
         .collect())
 }
 
 /// The left-hand disjuncts, each with the registry rows its `requires` reads
 /// ([`ReachabilityClaim::requires_reads`]), and the right-hand disjuncts of a claim
-/// `left => right` (`right` under its modality and existentials), their predicates read with
-/// `reading` outside the frontend's condition slots.
+/// `left => right` (`right` under its modality and existentials) with the rows their `ensures`
+/// read ([`ReachabilityClaim::ensures_reads`]), their predicates read with `reading` outside
+/// the frontend's condition slots.
 #[allow(clippy::type_complexity)]
 fn claim_sides(
     definition: &BackendDefinition,
@@ -223,7 +238,7 @@ fn claim_sides(
     left: &kore::Pattern,
     right: &kore::Pattern,
     reading: PredicateReading,
-) -> Result<(Vec<(Pattern, RequiresReads)>, Vec<Pattern>), DefinitionError> {
+) -> Result<(Vec<(Pattern, RequiresReads)>, (Vec<Pattern>, RequiresReads)), DefinitionError> {
     let sides = |side: &kore::Pattern, slot: ConditionSlot| {
         // The split into disjuncts keeps a root `\and` and its arity, so each keeps the slot.
         let slot = if matches!(side, kore::Pattern::And { arguments, .. } if arguments.len() == 2) {
@@ -253,14 +268,18 @@ fn claim_sides(
             })
             .collect::<Result<Vec<_>, DefinitionError>>()
     };
-    // The `ensures` slot of the right-hand side is read as "`P` holds" too, and records no row
-    // yet (ticket krust-equation-requires-readings).
+    // The `ensures` slots of the right-hand disjuncts, one destination, read the union of their
+    // rows ([`ReachabilityClaim::ensures_reads`]).
+    let mut ensures_reads = RequiresReads::default();
     let rhs = sides(right, ConditionSlot::Last)?
         .into_iter()
-        .map(|(side, _)| side)
+        .map(|(side, reads)| {
+            ensures_reads = ensures_reads.union(reads);
+            side
+        })
         .collect();
     let lhs = sides(left, ConditionSlot::First)?;
-    Ok((lhs, rhs))
+    Ok((lhs, (rhs, ensures_reads)))
 }
 
 /// A set variable the claim holds, as [`UnstatedDefinedness::SetVariable`]: one of its sides'

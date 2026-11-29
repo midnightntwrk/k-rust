@@ -99,6 +99,7 @@ fn claim(lhs: Pattern, rhs: Vec<Pattern>, existentials: &[Variable]) -> Reachabi
         unstated: None,
         open_literals: Vec::new(),
         requires_reads: crate::rule::RequiresReads::default(),
+        ensures_reads: crate::rule::RequiresReads::default(),
     }
 }
 

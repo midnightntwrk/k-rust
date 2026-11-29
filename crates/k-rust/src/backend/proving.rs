@@ -90,11 +90,13 @@ pub const PROVIDED_HOOKS_ATTRIBUTE: &str = "kRustProvidedHooks";
 /// that applies it as a circularity rests on them too.
 ///
 /// A claim without the attribute rests on none: under this digest a k-rust that wrote no such
-/// attribute saved only proofs that took no reading. That covers the claim's own `requires`
-/// (`k_rust_backend::claim::ReachabilityClaim::requires_reads`): one whose condition encoding
-/// reads `requires-predicate-at-bool` or `requires-of-several-values-or` is proven in default
-/// mode only with that reading listed, and a strict proof stops at its start, so it is never
-/// saved without the attribute. A claim whose attribute is not such a list,
+/// attribute saved only proofs that took no reading. That covers the claim's own `requires` and
+/// `ensures` (`k_rust_backend::claim::ReachabilityClaim::requires_reads` and `ensures_reads`):
+/// one whose condition encoding reads `requires-predicate-at-bool` or
+/// `requires-of-several-values-or` is proven in default mode only with that reading listed, and
+/// a strict proof never proves it (it stops at the start for a `requires`, and leaves a leaf
+/// that reaches the destination open for an `ensures`), so it is never saved without the
+/// attribute. A claim whose attribute is not such a list,
 /// or names a pair the registry's choice does not admit, supports nothing.
 pub const DECIDED_READINGS_ATTRIBUTE: &str = "kRustDecidedReadings";
 
@@ -260,10 +262,13 @@ pub fn definition_digest(definition: &Definition, spec_module: &str) -> String {
 ///   strict `proven` could stand where a fresh proof stops, and a saved default-mode proof lists
 ///   no reading where a fresh one lists it; a cache must give what a fresh run gives in every
 ///   mode, so every proof saved under the previous reading is set aside (ruling a8). Unreleased,
-///   so extended rather than renamed: a claim's own `requires` written as that encoding records
-///   the same rows (`k_rust_backend::claim::ReachabilityClaim::requires_reads`), so its proof
-///   takes them at its start, a strict one stopping there, and a circularity or trusted lemma
-///   whose `requires` reads one applies only in default mode, which lists the reading.
+///   so extended rather than renamed: both condition slots of a claim written as that encoding
+///   record the same rows. Its `requires`
+///   (`k_rust_backend::claim::ReachabilityClaim::requires_reads`) is read at the proof's start,
+///   a strict proof stopping there; its `ensures` (`ensures_reads`) wherever a leaf's outcome rests on the destination (one that reaches it, and, for an
+///   encoding under a negation, a stuck one that does not), a strict proof leaving that leaf
+///   open; and a circularity or trusted lemma whose `requires` or `ensures` reads one applies
+///   only in default mode, which lists the reading.
 ///
 /// The backend gives a claim its reading when it internalizes it
 /// (`k_rust_backend::claim::internalize_reachability_claim` and

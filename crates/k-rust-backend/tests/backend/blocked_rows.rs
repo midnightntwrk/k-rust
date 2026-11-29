@@ -4,7 +4,8 @@
 //! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
 //! `binder-middle-capture`, `substitution-variable-position`, `bytes-pad-added-length`,
 //! `start-counter`, and `requires-of-several-values-or` and `requires-predicate-at-bool` at a term
-//! equation's `requires`, a predicate simplification's and a claim's, below). `start-counter` is recorded where a run starts from a kompiled
+//! equation's `requires`, a predicate simplification's, and a claim's `requires` and `ensures`,
+//! below). `start-counter` is recorded where a run starts from a kompiled
 //! definition's admitted start (krun's route); the routes that still run the assembled
 //! initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass no start
 //! readings (docs/compatibility.md, pending).
@@ -30,11 +31,11 @@
 //!   (`smt::translate_smt_lemma`), handled in the lane krust-smt-prelude-scope. A rewrite rule's,
 //!   a term equation's and a predicate simplification's (`PredicateRewriteRule`) `requires` at
 //!   the simplifier's attempts, a ceil equation's at the definedness fold and its conditional ceil
-//!   lemmas (`definedness`'s tests), and a claim's (`ReachabilityClaim::requires_reads`, below)
-//!   record both; the critical-pair check and the hook-law sampling (which skips such an
-//!   instance by name, `Skipped::requires_reading`) take neither and conclude nothing from them
-//!   (`confluence`'s and `hook_laws`'s tests). A claim's `ensures` is read so too and records
-//!   neither yet. Ticket krust-equation-requires-readings.
+//!   lemmas (`definedness`'s tests), and a claim's `requires` and `ensures`
+//!   (`ReachabilityClaim::requires_reads` and `ensures_reads`, below) record both; the
+//!   critical-pair check and the hook-law sampling (which skips such an instance by name,
+//!   `Skipped::requires_reading`) take neither and conclude nothing from them (`confluence`'s
+//!   and `hook_laws`'s tests). Ticket krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
@@ -2765,7 +2766,17 @@ fn a_predicate_simplifications_requires_records_its_condition_slot_reading() {
 ///   `done()`, so the claim is false;
 /// - `plain`, `start(X) ∧ requires X >Int 0 => done()` (a Boolean term, one value);
 /// - `goal`, `begin() => done()`, with the circularity `bridge`, `held() ∧ requires #Top =>
-///   done()`.
+///   done()`;
+///
+/// and the claims whose `ensures`, the last argument of the right-hand side's root `\and`, is
+/// so written, each from `start(X)` with no `requires`:
+/// - `ensures-top`, `=> done() ensures #Top`: by the slot's reading the destination is `done()`,
+///   which `start(X)` reaches; as written `\equals(#Top, true)` holds nowhere, so the
+///   destination has no instance and the claim is false;
+/// - `ensures-negated`, `=> done() ensures ¬(#Top encoded)`: by the slot's reading the
+///   destination has no instance, and the `done()` reached, which no rule steps, does not reach
+///   it; as written it is `done()` and the claim holds;
+/// - `ensures-plain`, `=> done() ensures 1 >Int 0` (a Boolean term, one value).
 fn requires_claim_text() -> BackendDefinition {
     let condition = |predicate: &str| {
         format!(r#"\equals{{SortBool{{}}, SortCmd{{}}}}({predicate}, \dv{{SortBool{{}}}}("true"))"#)
@@ -2820,6 +2831,22 @@ fn requires_claim_text() -> BackendDefinition {
         ("bridge", top.clone(), "held{}()"),
     ] {
         sentences.push_str(&claim(label, &requires, lhs));
+    }
+    for (label, ensures) in [
+        ("ensures-top", top.clone()),
+        ("ensures-negated", format!(r"\not{{SortCmd{{}}}}({top})")),
+        (
+            "ensures-plain",
+            condition(r#"gtInt{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("0"))"#),
+        ),
+    ] {
+        sentences.push_str(&format!(
+            r#"
+  claim{{}} \implies{{SortCmd{{}}}}(
+      \and{{SortCmd{{}}}}(\top{{SortCmd{{}}}}(), start{{}}(X:SortInt{{}})),
+      weakExistsFinally{{SortCmd{{}}}}(\and{{SortCmd{{}}}}(done{{}}(), {ensures}))
+  ) [label{{}}("{label}")]"#
+        ));
     }
     sentences.push('\n');
     load(&sentences)
@@ -2927,6 +2954,60 @@ fn a_claims_requires_records_its_condition_slot_reading() {
         assert!(
             goal.status != ProofStatus::Proven && goal.readings.is_empty(),
             "goal {mode:?}: {goal:#?}"
+        );
+    }
+}
+
+/// requires-predicate-at-bool at a claim's `ensures` (`ReachabilityClaim::ensures_reads`): the
+/// destination's condition slot is read as the `requires`' is, and an answer rests on the row
+/// where it rests on the destination (`proof::answer_destination_reads`). `ensures-top`'s
+/// `done()` leaf reaches the destination only by the slot's reading: a default-mode proof is
+/// `Proven` and lists `can-evaluate-to-true`, a strict one leaves that leaf open at the row,
+/// `Indeterminate`. `ensures-negated`'s `done()` leaf, which no rule steps, fails to reach the
+/// destination only by the reading, the encoding standing under a negation: a default-mode
+/// proof is not proven and lists the reading, a strict one leaves the leaf open at the row.
+/// Moved: a claim's `ensures` was read so with no record (ticket
+/// krust-equation-requires-readings). Contrast: `ensures-plain`, a Boolean term, reads nothing
+/// and is proven in both modes.
+#[test]
+fn a_claims_ensures_records_its_condition_slot_reading() {
+    use k_rust_backend::proof::{ProofIndeterminateReason, ProofLeafOutcome, ProofStatus};
+    let definition = requires_claim_text();
+    let read = vec![ParameterReading {
+        parameter: "requires-predicate-at-bool",
+        reading: "can-evaluate-to-true",
+    }];
+    let open_at_row = |result: &k_rust_backend::proof::ProofResult| {
+        result.status == ProofStatus::Indeterminate
+            && result.readings.is_empty()
+            && result.leaves.iter().any(|leaf| {
+                matches!(
+                    &leaf.outcome,
+                    ProofLeafOutcome::Indeterminate(ProofIndeterminateReason::Simplification(
+                        k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
+                    )) if point.parameter_name() == "requires-predicate-at-bool"
+                )
+            })
+    };
+    let default = prove_labelled(&definition, "ensures-top", &[], ReadingMode::Default);
+    assert!(
+        default.status == ProofStatus::Proven && default.readings == read,
+        "ensures-top: {default:#?}"
+    );
+    let default = prove_labelled(&definition, "ensures-negated", &[], ReadingMode::Default);
+    assert!(
+        default.status != ProofStatus::Proven && default.readings == read,
+        "ensures-negated: {default:#?}"
+    );
+    for label in ["ensures-top", "ensures-negated"] {
+        let strict = prove_labelled(&definition, label, &[], ReadingMode::Strict);
+        assert!(open_at_row(&strict), "{label}: {strict:#?}");
+    }
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let plain = prove_labelled(&definition, "ensures-plain", &[], mode);
+        assert!(
+            plain.status == ProofStatus::Proven && plain.readings.is_empty(),
+            "ensures-plain {mode:?}: {plain:#?}"
         );
     }
 }
