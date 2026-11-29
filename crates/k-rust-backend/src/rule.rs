@@ -6250,6 +6250,38 @@ impl RuleAttributes {
         ))
     }
 
+    /// Whether an application by the axiom, asked where it applies, takes no reading it rests on
+    /// ([`Self::readings_answer`] is not `Read`): a strict run stops there, and work no run
+    /// answers with withholds. The caller then concludes nothing from the instance.
+    pub(crate) fn readings_withheld(&self) -> bool {
+        self.readings_answer()
+            .is_some_and(|(_, answer)| answer != crate::open_point::Answer::Read)
+    }
+
+    /// Whether a symbolic statement of the axiom (a fact the solver or a definedness walk is
+    /// given, asked of no single application) takes the readings it rests on
+    /// ([`crate::open_point::decides_symbolically`]): always where it rests on none; in a
+    /// default-mode scope, which records them; nowhere else, where the statement is left out,
+    /// which only weakens what is known and holds in every reading. The twin of
+    /// [`RequiresReads::stated_symbolically`].
+    pub(crate) fn readings_stated_symbolically(&self) -> bool {
+        self.frontend_readings.iter().all(|reading| {
+            crate::open_point::decides_symbolically(
+                crate::open_point::OpenPoint::at(reading.parameter),
+                &[Some(reading.reading)],
+            )
+        })
+    }
+
+    /// Whether the axiom rests on a reading of its K text ([`Self::frontend_readings`]): work
+    /// that uses it outside a run's step or equation application, and asks no reading there
+    /// (the load's own analyses, the critical-pair check, the hook-law sampling), concludes
+    /// nothing from it.
+    #[must_use]
+    pub fn rests_on_readings(&self) -> bool {
+        !self.frontend_readings.is_empty()
+    }
+
     /// The axiom's unique id when it picks out this axiom alone: `None` when the axiom carries
     /// neither a `UNIQUE_ID` nor a label (a compiler-generated axiom, for one), whose
     /// [`unique_id`](Self::unique_id) `UNKNOWN` it shares with every other such axiom. A

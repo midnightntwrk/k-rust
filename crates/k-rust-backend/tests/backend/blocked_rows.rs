@@ -3967,3 +3967,70 @@ endmodule []
     let syntax = parse_definition(source).expect("the definition parses");
     assert!(BackendDefinition::internalize(&syntax, "MAIN").is_err());
 }
+
+/// The critical-pair check takes no reading, so an equation listing one (`feq`) is paired with
+/// no equation and reported on its own, naming the row (`UnjoinedReason::AxiomReading`), as an
+/// equation holding an open literal is: no overlap verdict rests on the reading.
+#[test]
+fn the_critical_pair_check_pairs_an_equation_listing_a_reading_with_nothing() {
+    use k_rust_backend::confluence::{CheckScope, UnjoinedReason};
+    let definition = load(AXIOM_READINGS_TEXT);
+    let claims = definition.value_claims_in_scope(CheckScope::All);
+    assert!(
+        claims.unjoined().iter().any(|pair| {
+            pair.first.attributes.unique_id == "feq"
+                && pair.reason == UnjoinedReason::AxiomReading("hookless-token-beyond-regex")
+        }),
+        "{:?}",
+        claims.unjoined()
+    );
+}
+
+/// A claim listing a reading of its K text (`kRustAxiomReadings`) is not proven, in either mode:
+/// a proof has no channel for the reading yet, so the claim is refused naming the row and the
+/// ticket (krust-hookless-dv-reading-claims). The same claim without the list is proven.
+#[test]
+fn a_claim_listing_a_reading_is_refused_naming_the_row() {
+    let definition = load(&format!(
+        r#"{AXIOM_READINGS_TEXT}
+  alias weakAlwaysFinally{{S}}(S) : S where weakAlwaysFinally{{S}}(@X:S) := @X:S []
+  claim{{}} \implies{{SortS{{}}}}(
+      \and{{SortS{{}}}}(b{{}}(), \top{{SortS{{}}}}()),
+      weakAlwaysFinally{{SortS{{}}}}(\and{{SortS{{}}}}(c{{}}(), \top{{SortS{{}}}}()))
+  ) [label{{}}("listing"), kRustAxiomReadings{{}}("hookless-token-beyond-regex", "element")]
+  claim{{}} \implies{{SortS{{}}}}(
+      \and{{SortS{{}}}}(b{{}}(), \top{{SortS{{}}}}()),
+      weakAlwaysFinally{{SortS{{}}}}(\and{{SortS{{}}}}(c{{}}(), \top{{SortS{{}}}}()))
+  ) [label{{}}("plain-claim")]
+"#
+    ));
+    let claim = |label: &str| {
+        definition
+            .reachability_claims()
+            .iter()
+            .find(|claim| claim.attributes.label.as_deref() == Some(label))
+            .unwrap_or_else(|| panic!("the claim {label} exists"))
+    };
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let prove = |label: &str| {
+            k_rust_backend::proof::prove_claim(
+                &definition,
+                claim(label),
+                &[],
+                k_rust_backend::proof::ProofOptions {
+                    reading_mode: mode,
+                    ..k_rust_backend::proof::ProofOptions::default()
+                },
+                &k_rust_backend::smt::NoSolver,
+            )
+        };
+        let refused = prove("listing").expect_err("the claim is refused");
+        let message = refused.to_string();
+        assert!(
+            message.contains("hookless-token-beyond-regex")
+                && message.contains("krust-hookless-dv-reading-claims"),
+            "{mode:?}: {message}"
+        );
+        assert!(prove("plain-claim").is_ok(), "{mode:?}");
+    }
+}

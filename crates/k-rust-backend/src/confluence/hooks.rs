@@ -798,8 +798,10 @@ pub(crate) fn replace_symbols(definition: &BackendDefinition) -> Vec<Arc<Symbol>
             if definition.reads_as(sort, DomainKind::Bool) && value.as_bytes() == b"true");
         let mut bound = BTreeMap::new();
         // A row holding a literal whose element the definition leaves open is not the written
-        // meaning's (`crate::literal`): the template would be matched on k-rust's element.
+        // meaning's (`crate::literal`): the template would be matched on k-rust's element. Nor is
+        // one resting on a reading of its K text (`RuleAttributes::frontend_readings`).
         rule.computed_attributes.open_literals.is_empty()
+            && !rule.attributes.rests_on_readings()
             && rule.ensures.is_empty()
             && rule.existentials.is_empty()
             && truth_holds

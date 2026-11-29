@@ -356,7 +356,8 @@ impl fmt::Display for ProofError {
         match self {
             Self::Implication(error) => write!(formatter, "{error}"),
             Self::UnstatedDefinedness(
-                reason @ crate::definition::UnstatedDefinedness::SetVariable(_),
+                reason @ (crate::definition::UnstatedDefinedness::SetVariable(_)
+                | crate::definition::UnstatedDefinedness::AxiomReading(_)),
             ) => write!(formatter, "the claim cannot be read faithfully: {reason}"),
             Self::UnstatedDefinedness(reason) => {
                 write!(

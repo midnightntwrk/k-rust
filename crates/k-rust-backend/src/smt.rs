@@ -3570,6 +3570,9 @@ pub enum LeftOutReason {
     /// The lemma's `requires` encodes a condition whose reading a registry row decides
     /// (`rule::RequiresReads`), and the prelude's construction took no reading of it.
     RequiresReading,
+    /// The lemma rests on a reading the frontend took of its K text
+    /// (`rule::RuleAttributes::frontend_readings`), and the prelude's construction took none.
+    AxiomReading,
 }
 
 impl fmt::Display for LeftOutReason {
@@ -3589,6 +3592,9 @@ impl fmt::Display for LeftOutReason {
             }
             Self::RequiresReading => {
                 "its condition's encoding is read by a registry row no reading of which was taken"
+            }
+            Self::AxiomReading => {
+                "it rests on a reading of its K text the frontend took, and none was taken here"
             }
         })
     }
@@ -3667,6 +3673,21 @@ fn lemma_assertions(
                                 reason: LeftOutReason::RequiresReading,
                             });
                         }
+                    }
+                    // It states `l = r` of the K text only under the readings the axiom rests
+                    // on (`RuleAttributes::frontend_readings`): taken here, in the prelude's
+                    // default-mode scope, they join what the statement rests on, so a scope
+                    // that takes none of them is served the prelude without it.
+                    if let Some(first) = rule.attributes.frontend_readings.first()
+                        && !crate::open_point::takes_readings(
+                            crate::open_point::OpenPoint::at(first.parameter),
+                            &rule.attributes.frontend_readings,
+                        )
+                    {
+                        return Ok(LemmaTranslation::LeftOut {
+                            operand: None,
+                            reason: LeftOutReason::AxiomReading,
+                        });
                     }
                     translate_smt_lemma(definition, congruence.clone(), rule)
                 });

@@ -1459,6 +1459,12 @@ fn ceil_equation_decision(
         let Instance::Usable(substitution) = instance else {
             continue;
         };
+        // The instance is what the equation states of the K text only under the readings it
+        // rests on (`RuleAttributes::frontend_readings`), asked where it applies: elsewhere than
+        // in a default-mode run the equation decides nothing.
+        if rule.attributes.readings_withheld() {
+            return Ok(None);
+        }
         // The instance's condition is decided below (`crate::coverage`); an outcome from
         // it uses the equation.
         let rule_id = rule.attributes.unique_id.as_str();
@@ -1725,9 +1731,13 @@ fn select_single_step(
     {
         return Ok(None);
     }
+    // The instance applies, and gives what the equation states of the K text only under the
+    // readings it rests on (`RuleAttributes::frontend_readings`): taken and recorded in a
+    // default-mode run; elsewhere the step gives up and the atom stays a condition.
     Ok(
-        selected_instance_applies(definition, &rule, &substitution, arguments)?
-            .then_some((rule, substitution)),
+        (selected_instance_applies(definition, &rule, &substitution, arguments)?
+            && !rule.attributes.readings_withheld())
+        .then_some((rule, substitution)),
     )
 }
 
