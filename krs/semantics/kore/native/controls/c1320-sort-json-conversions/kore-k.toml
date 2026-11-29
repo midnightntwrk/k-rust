@@ -1,0 +1,59 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1320-sort-json-conversions.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: String, Int, Float and Bool declared with their sort hooks; SortJSON{}, SortJSONs{} and
+#   SortJSONKey{} declared with no attribute; JSON-SYNTAX's productions (json.md:21-27) as kompile names
+#   them: LblJSONnull, LblJSONEntry at (JSONKey, JSON), LblJSONObject and LblJSONList at JSONs, JSONs'
+#   cons LblJSONs and nil Lbl'Stop'List'LBraQuot'JSONs'QuotRBra', each with its symbol'Kywd' naming the
+#   same production, and the subsort axioms of String below JSONKey and of String, Int, Float and Bool
+#   below JSON; j2s at (JSON) : String with hook{}("JSON.json2string") and s2j at (String) : JSON with
+#   hook{}("JSON.string2json"), both function and not total, as K's text declares JSON2String and
+#   String2JSON (json.md:43, 45); constructors go, d and e; K-shaped. Two rewrite axioms, of one
+#   priority: (1) go guarded by \ceil of j2s({ "k" : true }) => d, the object built through JSONs' cons
+#   and nil, its key "k" injected into JSONKey and its value true injected into JSON; (2) go guarded by
+#   \ceil of s2j("null") => e.
+#   The sorts and symbols read. SortJSON{} meets kk:t405-hook-attribute [ruling.kore] (2)'s test by its
+#   whole name at j2s's argument and at s2j's result (kk:t798-hookless-library-sort-recognition
+#   [ruling.kore] (2)), and SortString{} by its sort hook, so each hooked symbol has what K's text states
+#   of its hook at the library's signature. The text's SortJSON{} is K's JSON sort, and K's sentences of
+#   that sort reach it (t798 [ruling.kore] (5)). Each JSON constructor carries two marks, its KORE name and
+#   its symbol'Kywd', and both name one production of JSON-SYNTAX, so it is that production under every
+#   reading of kk:t790-hook-constant-recognition (its rest: at a symbol whose two marks name one constant
+#   the values are those stated; at JSON no stated value turns on which constructor is which, t790 (9)).
+#   The text adds no constructor of its own to JSON and declares every production json.md:23-27 gives it,
+#   so its JSON is the unextended sort (t798 reason (3) and [ruling.kore] (5)), which
+#   kk:t475-json-string-conversions reads, and not the extended one its (7) sets aside. "k" stands as a
+#   JSONKey through JSONKey ::= String, its one production (kk:t761-library-constructor-sorts (3)).
+#   Guard (1). The argument is { "k" : true }, a term of the JSON sort as JSON-SYNTAX declares it, an
+#   entry inside an object, which is t475's settled point and not kk:t795-json2string-non-json-term's
+#   (t795 (6)). JSON2String({ "k" : true }) is one string, which no sentence names (t475, point 1, settled).
+#   So \ceil of it is the whole sort: (1)'s left side is go, and go steps to d.
+#   Guard (2). String2JSON("null") is one term of the JSON sort, which no sentence names (t475, point 2,
+#   settled; "null" is written in valid JSON for the versions t475 (4) reads). So (2)'s left side is go,
+#   and go steps to e.
+#   The end. d and e are constructors that no left side matches (each left side is go under its guard),
+#   so each is final (kk:t06-final-configuration). Neither right side lacks a value, so kk:t03-applied-rule-blocks's
+#   question does not arise. The end is {d, e}, settled: it names no open point (t790's readings agree at
+#   symbols whose marks agree, and t798 and t475 are settled).
+#   Why this program and not the plan's. The plan guarded (2) by \ceil of s2j("NaN"), no value in the
+#   text column (t475 (6), point 3), and expected {d}. KCore's registry departs from the text there
+#   (parameter string2json-invalid-json, kind depart, decided rest, at the settled t475, which carries no
+#   [default]): under the decision each interpretation gives s2j("NaN") a term or none, so e would be a
+#   final only where it has one, and the end there parts the text from the decision. That point is not
+#   written here; guard (2) is at "null", where both agree, and puts SortJSON{} at String2JSON's
+#   result as well as at JSON2String's argument.
+#   What this control tells. A reader that gives j2s no value at the object (taking t795's no-value
+#   reading syntax beyond an entry alone, or failing to recognise SortJSON{} by its name) ends {e}; one
+#   that gives s2j("null") no value ends {d}; one that does not read JSON's sorts at all gives neither
+#   guard and leaves go final, {go}.
+
+[inputs]
+DEF = { "$file" = "c1320-sort-json-conversions.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1320-SORT-JSON-CONVERSIONS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
