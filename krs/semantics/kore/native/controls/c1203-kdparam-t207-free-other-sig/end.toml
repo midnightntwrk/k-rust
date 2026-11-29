@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c1203-kdparam-t207-free-other-sig (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1203-KDPARAM-T207-FREE-OTHER-SIG"
+argument = '''
+The text: c998-kdworld-t778-free-unit's shape, with fr declared with hook{}("FFI.free") at (N) : N, N a
+sort hooked INT.Int, function{}(), in a text that declares no dotk{}(), and the rewrite axiom
+go => c(fr(5)). No name is read.
+The point. K's text states #free's value, .K, at its signature (KItem) : K (kk:t778-ffi-hooks-ffitype
+(2), ffi.md:178), and the symbol convention gives a hooked symbol the hook's operation at the sorts
+where K's text states it (kk:t405-hook-attribute A, [ruling.kore] (2)). (N) : N is not that signature:
+what a hooked symbol is at sorts where K's text does not state its hook is
+kk:t207-hook-result-sort's point, which kore.k does not read for FFI.free. kore.k answers its ticket
+there, KK-T207-FFI-FREE-SIG (native/TICKETS.toml; kore.k section 10, hookTicket), not a value: .K is
+not of N, and no sentence states one.
+What this control tells. It pins the ticket that names this remainder of KK-HOOK-WORLD under t207.
+Before KDPARAM kore.k answered the gate's KK-WAVE0-S2-HOOK here.
+'''
+
+[[end]]
+unsupported = "KK-T207-FFI-FREE-SIG"

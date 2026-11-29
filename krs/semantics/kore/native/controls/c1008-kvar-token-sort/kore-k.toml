@@ -1,0 +1,33 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1008-kvar-token-sort.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort V declared with hook{}("KVAR.KVar"), as K's text declares KVar
+#   (substitution.md:44); constructors go and e of no argument, c and d of one V, K-shaped (constructor
+#   marks, the functional, injectivity, no-confusion and no-junk axioms); and three rewrite axioms,
+#   go => c(x), c(x) => d(_5) and d(_) => e, each token a \dv of V. No name is read.
+#   The tokens. By the sort hook, V is KVar's domain: each string of KVar's syntax is one element of
+#   KVar, given by its text, two KVars of different texts are different elements, and a token of KVar's
+#   syntax denotes the KVar of its text (kk:t742-kvar-sort, settled, its statement; in a written KORE
+#   text the sort hook carries this domain, its (7)). x, _5 and _ are texts of KVar's syntax, so each \dv
+#   denotes one element, and _5 and _ are different elements (t742's own instance: x, _ and _5 are three
+#   different KVars).
+#   The steps. go is no c-term and no d-term (no-confusion), so at go only the first axiom's left side
+#   holds; its right side c(x) is one element (c a constructor, x one element), go's one successor. At
+#   c(x) the second axiom's left side is c(x) itself, so it applies, and d(_5) is c(x)'s one successor.
+#   At d(_5): it is no c-term (no-confusion), and against the third axiom's left side d(_), d is
+#   injective and _5 is not _, so d(_5) and d(_) share no element; no axiom applies and d(_5) is final
+#   (kk:t06-final-configuration). The end is {d(_5)}, settled.
+#   What this control tells. A reading under which tokens of different texts may be one KVar (_5
+#   matching _) makes e a final, {e} or {d(_5), e}; one under which the token x denotes no element gives
+#   go no successor.
+
+[inputs]
+DEF = { "$file" = "c1008-kvar-token-sort.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1008-KVAR-TOKEN-SORT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortV\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"_5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

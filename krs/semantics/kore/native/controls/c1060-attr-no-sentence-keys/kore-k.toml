@@ -1,0 +1,56 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1060-attr-no-sentence-keys.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Eight attribute keys K writes that state no sentence, each written by hand where K writes it, on a
+#   K-shaped text (n1/CASEPLAN.toml group attr-no-sentence-keys).
+#   The text: Int declared with hook{}("INT.Int"); List declared with hook{}("LIST.List") and the sort
+#   keys concat, element and unit naming lconcat, lelem and lunit; KItem with inj{Int,KItem} and its
+#   subsort axiom; plus at (Int, Int) : Int with hook{}("INT.add"), total, and smt-hook{}("+") as INT's
+#   +Int carries it (domains.md:1266); freshInt at (Int) : Int, no hook, function and total, with
+#   freshGenerator{}() and smtlib{}("freshInt"), and INT's one equation freshInt(I) = I
+#   (domains.md:1456-1457); lconcat, lelem, lunit and lset with hook{}("LIST.concat"), ("LIST.element"),
+#   ("LIST.unit") and ("LIST.update"), lconcat carrying update{}(lset) as _List_ carries update(List:set)
+#   (domains.md:930); the constructors go, mid(Int, Int, List) and done(Int, Int, List) with the axioms
+#   kompile writes for them (functional, injectivity, no-confusion, no-junk), and the functional axioms
+#   kompile writes for the five functions declared total. Two rewrite axioms:
+#   (1) go => mid(plus(1, 2), freshInt(5), lconcat(lelem(inj(7)), lunit())), carrying label{}("step")
+#   and preserves-definedness{}();
+#   (2) mid(X, Y, L) => done(X, Y, L), its left side the conjunction of mid(X, Y, L) and the side
+#   condition \top (the cooling axiom's shape, its side condition a conjunct of the left side; the
+#   condition written is \top, not an isKResult test, so it holds at every match), carrying cool{}(),
+#   cool-like{}() and label{}("cool").
+#   The keys. Each states nothing beyond the sentence it stands on, so the text has the theory of the
+#   same text with all eight removed. cool and cool-like on a cooling axiom state nothing beyond the
+#   axiom, and K's text gives cool-like no sentence at all (kk:t757-cool-attribute). label holds a name and
+#   is no part of what an axiom states (kk:t756-symbol-label-names); no hook reads a constant here, so
+#   t756's exception does not arise. preserves-definedness gives no sentence of its own and no
+#   obligation or refusal (kk:t226-preserves-definedness). smt-hook and smtlib instruct the prover how to
+#   encode a symbol and give it no value: plus(1, 2) is INT.add's value and freshInt's value is its own
+#   equation's (kk:t755-smt-hook-smtlib). update names a symbol and states no sentence: lconcat's value
+#   is LIST.concat's (kk:t758-update-attribute). freshGenerator makes freshInt the converter K applies to
+#   a !-variable's fresh Int; it is no hook, and its value is its one equation, freshInt(I) = I
+#   (kk:t204-fresh-int); the text has no !-variable, so the key has nothing to apply to. The general rule
+#   these entries apply: where no text names a sentence an attribute would state, it states none
+#   (kk:t490-anywhere-symbol-attribute (3)-(4)). The sort keys concat, element and unit name the symbols
+#   the hooks already make the List's concatenation, element and unit and state no sentence
+#   (kk:t794-collection-sort-keys).
+#   The run, of the text with the keys removed. plus(1, 2) is 3 by INT.add; freshInt(5) is 5 by its
+#   equation (t204); lconcat(lelem(inj(7)), lunit()) is the one-item sequence inj(7) by LIST's concat,
+#   element and unit (kk:t34-collection-values), its unit dropped. Each is one value (the functional
+#   axioms), so (1)'s right side is the one element mid(3, 5, [inj(7)]), go's one successor
+#   (kk:t02-step-successors). (2) matches it at X = 3, Y = 5, L = [inj(7)], its condition \top, so its one
+#   successor is done(3, 5, [inj(7)]). No left side matches a done-term (go and mid are apart from done
+#   by the no-confusion axioms), so it is final (kk:t06-final-configuration). No unsettled entry bears.
+#   The end: that one final, its List in ../SCHEMA.md 2.3's normal form of a library collection, the
+#   one-item list lelem(inj(7)).
+
+[inputs]
+DEF = { "$file" = "c1060-attr-no-sentence-keys.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1060-ATTR-NO-SENTENCE-KEYS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lbllelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortInt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

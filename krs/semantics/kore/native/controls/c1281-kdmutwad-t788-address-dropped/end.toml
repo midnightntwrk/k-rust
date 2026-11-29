@@ -1,0 +1,28 @@
+# The end the native kore.k must give the control c1281-kdmutwad-t788-address-dropped (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1281-KDMUTWAD-T788-ADDRESS-DROPPED"
+argument = '''
+The text: c1280-kdmutwad-t788-address-rest's, fa declared with hook{}("FFI.address") at (T) : N, T a sort
+hooked STRING.String and N one hooked INT.Int, function{}() and no total{}(), with a constant d, its
+one-value axiom and its apart axioms, and the rewrite axioms go => c(fa("f")) and c(X) => d, as at
+c741-resid-dropped-by-step. No name is read.
+The value of fa("f"), as at c1280: whether it has a value is kk:t468-rand-uuid-results's point, which
+kk:t788-ffi-world-results (4) takes at FFI's hooks of that entry with t468's readings, under the
+registry row random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation gives
+fa("f") its own Int or none (kore.k section 11, KKWORLD, [t468-world-rest]).
+The end, per interpretation. Where fa("f") is one element v, go steps to c(v), c(v) to d (c(X) binds X
+to v), and d is final, apart from go and every c-term: {d}. Where fa("f") is none, go's right side
+denotes nothing (kk:t10-fn-innermost (2)), and under kk:t03-applied-rule-blocks's decided default
+applied-blocks go's rule applies and gives no successor, and go is no final configuration
+(kk:t06-final-configuration): {}. So the end is conditioned on fa("f")'s definedness, {d} where defined
+and {} where not. kore.k writes no conditioned end, so the answer is KK-EQ-SILENT (../SCHEMA.md 2.3,
+"A value the text names none of"), at the step from the c-term, whose successor d does not hold the
+residual the match bound to X (residsKeptWhy), as at c741.
+What this control tells. t788-any-member-taken (fa("f") one integer the text does not name, at every
+interpretation) gives {d}; t788-closure-none-taken gives go no successor, {}.
+'''
+
+[[end]]
+unsupported = "KK-EQ-SILENT"

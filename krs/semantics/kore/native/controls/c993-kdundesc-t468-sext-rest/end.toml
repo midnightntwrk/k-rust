@@ -21,10 +21,18 @@ integer or nothing; no one-value fact is written. Whether it has a value is the 
 kk:t468-rand-uuid-results rules of a hooked symbol that is not total and has no stated value (t405
 (14)), decided rest (registry parameter random-and-uuid-results): the application stays a residual of
 unknown definedness (kore.k section 11, HOOK-UNDESCRIBED, [t468-undescribed-rest]). As at c820, the end
-is the one final c(sx(5)), unconditioned (../SCHEMA.md 2.3, CONDNF).
+under rest is the one final c(sx(5)), unconditioned (../SCHEMA.md 2.3, CONDNF).
+The strict end. The text does not decide t468's point: under closure-none sx(5) has no value and go
+has no final, {}; under any-member and rest the final holds a value no sentence names. No one end
+follows from the text, so the strict end is open on kk:t468-rand-uuid-results. The end above is the
+[default_end], under the registry's decided default rest (parameter random-and-uuid-results).
 What this control tells. t468-undescribed-closure-none-taken (no value at any argument) gives go no
 successor under applied-blocks, {}; that is not the residual.
 '''
 
 [[end]]
+open = "kk:t468-rand-uuid-results"
+
+[default_end]
 finals = ['Lblc{}(Lblsx{}(\dv{SortN{}}("5")))']
+defaults = { random-and-uuid-results = "rest" }

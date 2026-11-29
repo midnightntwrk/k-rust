@@ -23,9 +23,10 @@ order's. Infinity > 1 is true; -Infinityf < 1 is true (1 is a value of binary64,
 below every other value, of every format); -Infinity < Infinityf is true. Infinity ==Float Infinity
 is true, the reading's own answer. Infinityf ==Float +Infinityd: each names the value above every
 other Float value, so neither is above the other, and the two infinite values of one sign compare
-equal across formats as within one; true. Infinity ==Float 1.0 is false. isNaN at a token: the
-token names an infinite value, which is no NaN (domains.md:1541 names the two kinds apart; the
-reading's consequence, "isNaN false"); false. Each Bool is written \dv{SortB{}}("true") or ("false").
+equal across formats as within one; true. Infinity ==Float 1.0 is false. isNaN at a token: isNaN
+checks whether a Float value is Not-a-Number, at the data of every format (domains.md:1541, 1544;
+kk:t141-float-thin-formats (3), (4)), and the token names an infinite value, which is no NaN
+(1541 names the two kinds apart; the reading's consequence, "isNaN false"); false. Each Bool is written \dv{SortB{}}("true") or ("false").
 So the end is {c(true, true, true, true, true, false, false)}.
 What this control tells. Under t144's rest, the text's own column, no comparison here and not isNaN
 is stated: KK-WAVE0-S2-FLOAT-INFINITY (mutation t144-rest-taken).
