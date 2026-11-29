@@ -322,9 +322,20 @@ the set asked for, compared as sets (the strict block for none), with `hypothese
 in written order, `null` where the key is absent. A block whose readings are inadmissible states
 `unsupported = "KK-…"`, given as `kind` `unsupported` with the ticket its one id. A missing
 `end.toml`; an `end` that is a plain `[end]` table or no block; no strict block or two; two blocks
-of one set; a key other than `module`, `argument`, `end` and `module_absent`; a malformed end or
-readings; an id asked for twice; and a set no block names
+of one set; a key other than `module`, `argument`, `end`, `default_end` and `module_absent`; a
+malformed end or readings; an id asked for twice; and a set no block names
 (`<control>: end.toml has no [[end]] block under the readings [...]`) throw, naming the control.
+The strict block is the text's end, whether or not the control states a `[default_end]`.
+
+`controlExpectedEnds(controlDir)` reads a native control's ends in an entry's shape, as
+`entryExpectedEnds` gives them: the strict block's end with `assignment` `null`, then, where the
+`end.toml` states a top-level `[default_end]` (`krs/semantics/kore/native/README.md`, "A control's
+default-mode end"), the end of its strict document in default mode, whose `assignment` is its
+`defaults`, the registry readings it is taken under. `[default_end]` holds one end key and
+`defaults`, a non-empty table of non-empty readings; without `defaults`, beside `module_absent`, or
+beside `defaults` on the strict block it throws. It may stand beside a settled strict end, where a
+registry departure decides a point the text settles; which row it names is checked by
+`native/tools/expect.ts`, not here.
 
 `krustDirectAnswerNative(definitionKore, moduleName, startKore, maxDepth, maxBreadth,
 readingMode?, readings?)` gives krust's own record of a native case as the JSON of

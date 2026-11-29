@@ -16,12 +16,17 @@ import binding from '../dist/index.js'
 const { FREE_CONSTRUCTOR_HYPOTHESIS, KoreDefinition, addHasDomainValues, markFreeConstructors, wrapRewriteSides } =
   binding
 
+// Marking runs over c205, a control kept unmarked on purpose (KK-KSHAPE's `KEPT_BY_HAND` in
+// `krs/semantics/kore/native/tools/kshape.ts`): it has symbols to mark and a hooked function
+// symbol to leave alone. c707 is K-shaped, so every constructor of it is already marked.
 test('marking free constructors changes exactly the reported declarations and names its hypothesis', () => {
-  const input = addHasDomainValues(wrapRewriteSides(text).text).text
+  const input = addHasDomainValues(wrapRewriteSides(unmarkedText).text).text
   const marked = markFreeConstructors(input)
   assert.ok(marked.applied.length > 0)
   assert.equal(marked.hypothesis, FREE_CONSTRUCTOR_HYPOTHESIS)
   const expected = KoreDefinition.parse(input).toJson()
+  const symbols = expected.definition.modules.flatMap((module) => module.sentences).filter((sentence) => sentence.tag === 'Symbol')
+  assert.ok(marked.applied.length < symbols.length, 'some symbol declaration is left unmarked')
   for (const mark of marked.applied) {
     assert.equal(mark.hypothesis, FREE_CONSTRUCTOR_HYPOTHESIS)
     const module = expected.definition.modules.find((module) => module.name === mark.module)
@@ -47,6 +52,15 @@ const text = fs.readFileSync(
     import.meta.dirname,
     '../../..',
     'krs/semantics/kore/native/controls/c707-req-true-applies/c707-req-true-applies.kore',
+  ),
+  'utf8',
+)
+
+const unmarkedText = fs.readFileSync(
+  path.join(
+    import.meta.dirname,
+    '../../..',
+    'krs/semantics/kore/native/controls/c205-strslice-t171-substr-empty/c205-strslice-t171-substr-empty.kore',
   ),
   'utf8',
 )

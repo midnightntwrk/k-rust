@@ -821,6 +821,16 @@ pub fn control_expected_end_native(
         .map_err(napi_error)
 }
 
+/// The ends of the native control in `control_dir` in the shape of an entry's
+/// (`entry_expected_ends_native`), read from its `end.toml`: the strict `[[end]]` block's end,
+/// `assignment` `null`, then, where the control states a `[default_end]` (`README.md`, "A
+/// control's default-mode end"), its end in default mode, `assignment` its `defaults`. The JSON
+/// list of records is `entry_expected_ends_native`'s.
+#[napi]
+pub fn control_expected_ends_native(control_dir: String) -> Result<String> {
+    expected_ends::read_control_dir_ends(Path::new(&control_dir)).map_err(napi_error)
+}
+
 /// The string the attribute `key` of one sentence, as KORE definition JSON v1's `Sentence`,
 /// holds, where it is written with one UTF-8 string argument (`kore::query::attribute_string`):
 /// a `Source` attribute's path, a `label`'s name.

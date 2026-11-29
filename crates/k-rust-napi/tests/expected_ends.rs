@@ -468,14 +468,21 @@ fn ids(readings: &[&str]) -> Vec<String> {
 /// The end of the control text `text` under the set `readings`, as the JSON record.
 fn control(text: &str, readings: &[&str]) -> Value {
     let ends = expected_ends::control_ends("c", text).unwrap_or_else(|error| panic!("{error}"));
-    let end = expected_ends::control_end_under("c", &ends, &ids(readings))
+    let end = expected_ends::control_end_under("c", &ends.blocks, &ids(readings))
         .unwrap_or_else(|error| panic!("{error}"));
     serde_json::from_str(&expected_ends::control_end_json(end)).unwrap()
 }
 
+/// The ends of the control text `text` in an entry's shape, as the JSON list `to_json` gives.
+fn control_entry_ends(text: &str) -> Value {
+    let ends = expected_ends::control_ends("c", text).unwrap_or_else(|error| panic!("{error}"));
+    let ends = ends.expected_ends();
+    serde_json::from_str(&expected_ends::to_json(Some(ends.as_slice())).unwrap()).unwrap()
+}
+
 fn control_error(text: &str, readings: &[&str], parts: &[&str]) {
     let read = expected_ends::control_ends("c", text).and_then(|ends| {
-        expected_ends::control_end_under("c", &ends, &ids(readings))
+        expected_ends::control_end_under("c", &ends.blocks, &ids(readings))
             .map(expected_ends::control_end_json)
     });
     let error = match read {
@@ -581,6 +588,146 @@ fn control_end_is_refused_for_a_set_no_block_names() {
     );
 }
 
+/// A control's `[default_end]` is its strict document's end in default mode, under the registry
+/// readings `defaults` names: the entries' shape, the strict block the text's end and
+/// `[default_end]` a second record whose `assignment` is `defaults`.
+#[test]
+fn control_default_end_is_a_second_record_under_its_defaults() {
+    // Beside an open strict end, a finals end.
+    let text = format!(
+        "{CONTROL_HEAD}[[end]]\nopen = \"kk:t1-a\"\n\
+         [default_end]\nfinals = ['Lblc{{}}()']\ndefaults = {{ second = \"y\", first = \"x\" }}\n"
+    );
+    assert_eq!(
+        control_entry_ends(&text),
+        json!([
+            strict("open", &["kk:t1-a"], &[]),
+            {
+                "assignment": { "first": "x", "second": "y" },
+                "kind": "finals",
+                "ids": [],
+                "finals": 1,
+                "patterns": [serialized("Lblc{}()")],
+            },
+        ])
+    );
+    // The strict run still chooses the strict block, the text's end.
+    assert_eq!(
+        control(&text, &[]),
+        json!({ "hypotheses": null, "kind": "open", "ids": ["kk:t1-a"], "finals": 0 })
+    );
+    // Beside an open strict end, a refused end (a decided default with no one end).
+    let text = format!(
+        "{CONTROL_HEAD}[[end]]\nopen = \"kk:t1-a\"\n\
+         [default_end]\nrefused = \"kk:t1-a\"\ndefaults = {{ p = \"r\" }}\n"
+    );
+    assert_eq!(
+        control_entry_ends(&text)[1],
+        json!({ "assignment": { "p": "r" }, "kind": "refused", "ids": ["kk:t1-a"], "finals": 0, "patterns": [] })
+    );
+    // Beside a settled strict end, where a registry departure decides the point the text settles;
+    // which row it names is KRS's check, not the reader's.
+    let text = format!(
+        "{CONTROL_HEAD}[[end]]\nfinals = ['Lbla{{}}()']\n\
+         [default_end]\nfinals = ['Lblb{{}}()']\ndefaults = {{ p = \"rest\" }}\n"
+    );
+    assert_eq!(
+        control_entry_ends(&text),
+        json!([
+            strict("finals", &[], &["Lbla{}()"]),
+            {
+                "assignment": { "p": "rest" },
+                "kind": "finals",
+                "ids": [],
+                "finals": 1,
+                "patterns": [serialized("Lblb{}()")],
+            },
+        ])
+    );
+    // A control with no [default_end] has its strict block's end alone, whatever its other blocks.
+    let text = format!(
+        "{CONTROL_HEAD}[[end]]\nreadings = [\"kk:t1-a#x\"]\nfinals = []\n[[end]]\nopen = \"kk:t1-a\"\n"
+    );
+    assert_eq!(
+        control_entry_ends(&text),
+        json!([strict("open", &["kk:t1-a"], &[])])
+    );
+}
+
+#[test]
+fn control_default_end_is_refused_where_malformed() {
+    let strict = "module = \"M\"\n[[end]]\nopen = \"kk:t1-a\"\n";
+    control_error(
+        &format!("{strict}[default_end]\nfinals = []\n"),
+        &[],
+        &["[default_end] has no defaults"],
+    );
+    control_error(
+        &format!("{strict}[default_end]\nfinals = []\ndefaults = {{}}\n"),
+        &[],
+        &["[default_end] defaults is an empty table"],
+    );
+    control_error(
+        &format!("{strict}[default_end]\nfinals = []\ndefaults = {{ p = \"\" }}\n"),
+        &[],
+        &["[default_end] defaults.p is an empty string"],
+    );
+    control_error(
+        &format!("{strict}[default_end]\nfinals = []\ndefaults = {{ p = 1 }}\n"),
+        &[],
+        &["[default_end] defaults.p is a integer", "not a string"],
+    );
+    control_error(
+        &format!("{strict}[default_end]\nfinals = []\ndefaults = \"p\"\n"),
+        &[],
+        &["[default_end] defaults is a string", "not a table"],
+    );
+    // `readings` is an entry's key; a control's default_end names its readings in `defaults`.
+    control_error(
+        &format!(
+            "{strict}[default_end]\nfinals = []\ndefaults = {{ p = \"r\" }}\nreadings = {{ p = \"r\" }}\n"
+        ),
+        &[],
+        &["[default_end] has the unknown key \"readings\""],
+    );
+    control_error(
+        &format!("{strict}[default_end]\ndefaults = {{ p = \"r\" }}\n"),
+        &[],
+        &["[default_end] has 0 end keys"],
+    );
+    control_error(
+        &format!(
+            "{strict}[default_end]\nfinals = []\nopen = \"kk:t1-a\"\ndefaults = {{ p = \"r\" }}\n"
+        ),
+        &[],
+        &["[default_end] has 2 end keys"],
+    );
+    control_error(
+        &format!("default_end = 1\n{strict}"),
+        &[],
+        &["[default_end] is a integer", "not a table"],
+    );
+    control_error(
+        "module = \"M\"\nmodule_absent = true\n[[end]]\nrefused = \"kk:t462\"\n\
+         [default_end]\nfinals = []\ndefaults = { p = \"r\" }\n",
+        &[],
+        &["[default_end] stands beside module_absent"],
+    );
+    // The defaults stand in default_end only, never also on the strict block.
+    control_error(
+        "module = \"M\"\n[[end]]\nopen = \"kk:t1-a\"\ndefaults = { p = \"r\" }\n\
+         [default_end]\nfinals = []\ndefaults = { p = \"r\" }\n",
+        &[],
+        &["[default_end] stands beside defaults on the strict [[end]] block"],
+    );
+    // A block's own defaults are read as before, an annotation: non-empty, of non-empty readings.
+    control_error(
+        "module = \"M\"\n[[end]]\nfinals = []\ndefaults = {}\n",
+        &[],
+        &["end[0] defaults is an empty table"],
+    );
+}
+
 #[test]
 fn control_end_toml_is_refused_where_its_blocks_are_malformed() {
     control_error("module = \"M\"\n", &[], &["states no [[end]] block"]);
@@ -602,9 +749,12 @@ fn control_end_toml_is_refused_where_its_blocks_are_malformed() {
         &["unknown key \"readings\""],
     );
     control_error(
-        "module = \"M\"\n[[end]]\nfinals = []\n[default_end]\nfinals = []\n",
+        "module = \"M\"\n[[end]]\nfinals = []\n[other]\nfinals = []\n",
         &[],
-        &["unknown key \"default_end\""],
+        &[
+            "unknown key \"other\"",
+            "module, argument, end, default_end and module_absent",
+        ],
     );
     control_error(
         "module_absent = false\n[[end]]\nfinals = []\n",
@@ -708,7 +858,8 @@ fn native_controls_give_their_ends() {
             "finals": 1,
         })
     );
-    // Every block of every control, chosen by its own set.
+    // Every block of every control, chosen by its own set, and every control's ends in an entry's
+    // shape: the strict block's end, then its [default_end] where it states one.
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(catalogue().join("native/controls"))
         .unwrap()
         .map(|dir| dir.unwrap().path())
@@ -716,17 +867,41 @@ fn native_controls_give_their_ends() {
         .collect();
     dirs.sort();
     assert!(!dirs.is_empty());
+    let mut with_default_end = 0;
     for dir in dirs {
         let name = dir.display().to_string();
+        let short = dir.file_name().unwrap().to_string_lossy().into_owned();
         let text = std::fs::read_to_string(dir.join("end.toml")).unwrap();
         let ends =
             expected_ends::control_ends(&name, &text).unwrap_or_else(|error| panic!("{error}"));
-        for end in &ends {
+        for end in &ends.blocks {
             let readings = end.hypotheses.clone().unwrap_or_default();
             let json = expected_ends::read_control_dir(&dir, &readings)
                 .unwrap_or_else(|error| panic!("{error}"));
             assert_eq!(json, expected_ends::control_end_json(end));
-            println!("{}: {json}", dir.file_name().unwrap().to_string_lossy());
+            println!("{short}: {json}");
+        }
+        let entry_shape =
+            expected_ends::read_control_dir_ends(&dir).unwrap_or_else(|error| panic!("{error}"));
+        let expected = ends.expected_ends();
+        assert_eq!(
+            entry_shape,
+            expected_ends::to_json(Some(expected.as_slice())).unwrap()
+        );
+        assert_eq!(expected.len(), 1 + usize::from(ends.default_end.is_some()));
+        assert_eq!(expected[0].assignment, None, "{short}");
+        if let Some(default_end) = &ends.default_end {
+            assert!(
+                default_end
+                    .assignment
+                    .as_ref()
+                    .is_some_and(|defaults| !defaults.is_empty()),
+                "{short}"
+            );
+            with_default_end += 1;
+            println!("{short} default_end: {entry_shape}");
         }
     }
+    // Controls state a [default_end] since a8's ruling that controls have entries' shape.
+    assert!(with_default_end > 0);
 }

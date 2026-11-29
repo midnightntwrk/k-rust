@@ -5,6 +5,7 @@ import {
   compileBackendNative,
   compileDefinitionNative,
   controlExpectedEndNative,
+  controlExpectedEndsNative,
   createBackendNative,
   decodeKoreLabelNative,
   endShapeViolationNative,
@@ -3532,12 +3533,26 @@ export interface ControlEnd {
  * are that set, compared as sets, read by the reader of `entryExpectedEnds`. Throws, naming the
  * control, where the file is missing; where `end` is a plain `[end]` table or no block; where no
  * block or two are strict, or two blocks name one set; where a key other than `module`,
- * `argument`, `end` and `module_absent` stands; where an end or readings are malformed; where
- * `readings` names an id twice; and where no block names the set
- * (`… has no [[end]] block under the readings [...]`).
+ * `argument`, `end`, `default_end` and `module_absent` stands; where an end, readings or a
+ * `[default_end]` are malformed; where `readings` names an id twice; and where no block names the
+ * set (`… has no [[end]] block under the readings [...]`). The strict run is the strict block,
+ * the text's end, whether or not the control states a `[default_end]`.
  */
 export function controlExpectedEnd(controlDir: string, readings: readonly string[] = []): ControlEnd {
   return JSON.parse(controlExpectedEndNative(controlDir, [...readings])) as ControlEnd
+}
+
+/**
+ * The ends of the native control directory `controlDir` in the shape of an entry's
+ * (`entryExpectedEnds`): the strict `[[end]]` block's end, `assignment` `null`, then, where its
+ * `end.toml` states a top-level `[default_end]` (`krs/semantics/kore/native/README.md`, "A
+ * control's default-mode end"), the end of its strict document in default mode, `assignment` the
+ * registry readings its `defaults` names. Throws where `controlExpectedEnd` throws, and where
+ * `[default_end]` has no `defaults`, stands beside `module_absent` or beside the strict block's
+ * own `defaults`.
+ */
+export function controlExpectedEnds(controlDir: string): ExpectedEnd[] {
+  return JSON.parse(controlExpectedEndsNative(controlDir)) as ExpectedEnd[]
 }
 
 /**
