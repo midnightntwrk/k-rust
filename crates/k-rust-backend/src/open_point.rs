@@ -2563,10 +2563,14 @@ pub(crate) fn holds_in_every_reading() {
 /// `not-a-value` and `nomodel` (`krs/semantics/kore/SCHEMA.md`, section 2.4: under the reading
 /// the text has no model), stating the reading's own claim (a written `total` is not folded in).
 /// A mirror test will then check this list against that field for each krust [`OpenPoint`]: a
-/// point belongs here exactly where none of its parameter's readings is `none` or
-/// `some-or-none`. How a `nomodel` reading counts in that rule is undecided, and the rule is not
-/// extended to it until its owner says how it counts; a
-/// parameter whose readings are all `not-a-value` is outside the rule.
+/// point belongs here exactly where none of its parameter's readings is `none`, `some-or-none`
+/// or `nomodel`; a parameter whose readings are all `not-a-value` is outside the rule. A
+/// `nomodel` reading does not count as valued (owner ruling, relayed by a8 2026-11-29): the list
+/// exists so that where every reading agrees the application has a value, a run need record
+/// nothing, and under a `nomodel` reading the end is `nomodel`, not a value, so the readings do
+/// not agree on the end. Vacuous truth in an empty class of models does not make the reading
+/// valued, since what the readings are compared by is the end. A point with a `nomodel` reading
+/// is recorded like any point whose readings part.
 const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // t451-collection-member-order/entry.toml: `value-order` (:60-62) gives the least member
     // and the increasing listing; `least-first` and `greatest-first` (:66-68, :72-74) name a
