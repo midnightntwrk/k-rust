@@ -90,7 +90,9 @@ incomplete = true
 # attribute index) moved these counts by 28 to 40%, so honest runs can swing by about a third;
 # this margin keeps a swing that size from turning an honest run into an `unknown`, and still stops
 # a runaway at roughly 1.4 times the slowest honest run's cost. If a later change pushes an honest
-# program near the bound, look at what got slower before raising the bound again.
+# program near the bound, look at what got slower before raising the bound again. Polls count
+# krust's work as well as kore.k's, so a krust evaluation change moves them too: re-check this
+# margin when krust's evaluator changes, not only when kore.k or the corpus does.
 # memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
 # reserves before admitting a job beside those in flight. Its earlier 2560 was a declared guess with
 # no measurement behind it (kink, 2026-11-29). Measured: one baseline run of kore.k peaks at 0.6 to
