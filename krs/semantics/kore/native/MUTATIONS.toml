@@ -2837,3 +2837,95 @@ misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #f
   file = "kore.k"
   find = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK'''
   replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''
+
+[[mutation]]
+id = "t787-closure-none-taken"
+misunderstanding = "kk:t787-io-world-results's reading closure-none is taken at its IO hooks (every IO hook but remove, wIo; function, not total, no stated value): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t787 (4) takes with t468's readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wIo alone. native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1275-kdmutwad-t787-time-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wIo #then hNoValue #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
+
+[[mutation]]
+id = "t787-any-member-taken"
+misunderstanding = "kk:t787-io-world-results's reading any-member is taken at its IO hooks (wIo): each application has exactly one value of its sort, the same at every occurrence, which the text does not name, the unnamed application as at a written one-value fact; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, which t787 (4) takes). Two edits: the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest) answers hUnnamed at the class wIo, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value at a world hook with no one-value fact written (else the application would be written unnamed while its head lacked the one value it states, an answer of no reading). native/controls/c1275-kdmutwad-t787-time-dropped kills it: under rest go => c(tm()), c(X) => d ends KK-EQ-SILENT (the end conditioned on tm()'s definedness); taken, tm() is one element and the end is {d}. c995's residual final is unchanged by it, the unnamed application and the residual being one term in a final (krust krun of the mutant's own kcompile, KDMUTWAD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wIo #then hUnnamed #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookUnnamedBy(_, _) => false [owise]'''
+  replace = '''rule hookUnnamedBy(H, A) => A ==K hargsWorldRest andBool worldRest(worldClass(H)) ==K hUnnamed [owise]'''
+
+[[mutation]]
+id = "t775-closure-none-taken"
+misunderstanding = "kk:t775-kreflection-world's reading closure-none is taken at KREFLECTION's world hooks (argv, configuration, fresh, getenv, kompiledDir, wKrefl; function, not total, no stated value): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t775 (8) takes with t468's readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wKrefl alone. native/controls/c1276-kdmutwad-t775-kompileddir-rest kills it: under rest go's one final is c(kd()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1277-kdmutwad-t775-kompileddir-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wKrefl #then hNoValue #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
+
+[[mutation]]
+id = "t775-any-member-taken"
+misunderstanding = "kk:t775-kreflection-world's reading any-member is taken at KREFLECTION's world hooks (wKrefl): each application has exactly one value of its sort, the same at every occurrence, which the text does not name; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, which t775 (8) takes). Two edits, as at t787-any-member-taken: the labelled rule t468-world-rest answers hUnnamed at the class wKrefl, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value. native/controls/c1277-kdmutwad-t775-kompileddir-dropped kills it: under rest go => c(kd()), c(X) => d ends KK-EQ-SILENT; taken, {d}. c1276's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wKrefl #then hUnnamed #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookUnnamedBy(_, _) => false [owise]'''
+  replace = '''rule hookUnnamedBy(H, A) => A ==K hargsWorldRest andBool worldRest(worldClass(H)) ==K hUnnamed [owise]'''
+
+[[mutation]]
+id = "t781-closure-none-taken"
+misunderstanding = "kk:t781-timer-world's reading closure-none is taken at TIMER's two hooks (timerStart, timerStop, wTimer; function, not total, no stated value): the application has no value; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t781 (5) takes with t468's readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wTimer alone. native/controls/c1278-kdmutwad-t781-timerstart-rest kills it: under rest go's one final is c(ts()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1279-kdmutwad-t781-timerstart-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wTimer #then hNoValue #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
+
+[[mutation]]
+id = "t781-any-member-taken"
+misunderstanding = "kk:t781-timer-world's reading any-member is taken at TIMER's hooks (wTimer): each application has exactly one value of its sort, the same at every occurrence, which the text does not name; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, which t781 (5) takes). Two edits, as at t787-any-member-taken: the labelled rule t468-world-rest answers hUnnamed at the class wTimer, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value. native/controls/c1279-kdmutwad-t781-timerstart-dropped kills it: under rest go => c(ts()), c(X) => d ends KK-EQ-SILENT; taken, {d}. c1278's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wTimer #then hUnnamed #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookUnnamedBy(_, _) => false [owise]'''
+  replace = '''rule hookUnnamedBy(H, A) => A ==K hargsWorldRest andBool worldRest(worldClass(H)) ==K hUnnamed [owise]'''
+
+[[mutation]]
+id = "t788-closure-none-taken"
+misunderstanding = "kk:t788-ffi-world-results's reading closure-none is taken at its FFI hooks (address, alloc, bytes_address, call, call_variadic, read, write, wFfi; function, not total, no stated value): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t788 (4) takes with t468's readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wFfi alone. native/controls/c1280-kdmutwad-t788-address-rest kills it: under rest go's one final is c(fa(\"f\")), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1281-kdmutwad-t788-address-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wFfi #then hNoValue #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
+
+[[mutation]]
+id = "t788-any-member-taken"
+misunderstanding = "kk:t788-ffi-world-results's reading any-member is taken at its FFI hooks (wFfi): each application has exactly one value of its sort, the same at every occurrence at one argument, which the text does not name; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, which t788 (4) takes). Two edits, as at t787-any-member-taken: the labelled rule t468-world-rest answers hUnnamed at the class wFfi, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value. native/controls/c1281-kdmutwad-t788-address-dropped kills it: under rest go => c(fa(\"f\")), c(X) => d ends KK-EQ-SILENT; taken, {d}. c1280's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wFfi #then hUnnamed #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookUnnamedBy(_, _) => false [owise]'''
+  replace = '''rule hookUnnamedBy(H, A) => A ==K hargsWorldRest andBool worldRest(worldClass(H)) ==K hUnnamed [owise]'''
+
+[[mutation]]
+id = "t792-any-member-taken"
+misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading any-member is taken: #sort and getsymbol (KREFLECTION.sort, KREFLECTION.getKLabel, function and not total, described by no sentence) have exactly one value at each term, which the text does not name; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t792 takes over). Two edits: the labelled rule t792-kreflection-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest) answers hUnnamed, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value at an undescribed hook with no one-value fact written (else the application would be written unnamed while its head lacked the one value it states, an answer of no reading). native/controls/c1282-kdmutwad-t792-sort-dropped kills it: under rest go => c(srt(a)), c(X) => d ends KK-EQ-SILENT; taken, {d}. c990's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hRest'''
+  replace = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hUnnamed'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookUnnamedBy(_, _) => false [owise]'''
+  replace = '''rule hookUnnamedBy(H, A) => A ==K hargsUndRest andBool undRest(undClass(H)) ==K hUnnamed [owise]'''

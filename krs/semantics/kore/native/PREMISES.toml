@@ -361,3 +361,15 @@ t468-world-closure-none-taken = ["defaults"]
 t771-remove-none-unread = ["hooks"]
 t296-world-none-unread = ["hooks"]
 t778-free-rest-unread = ["hooks"]
+# KDMUTWAD: the family entries' own readings of t468's point at the world classes (t787 wIo, t775 wKrefl,
+# t781 wTimer, t788 wFfi) and at t792's undescribed KREFLECTION hooks, decided rest by t468's row:
+# closure-none (no value) and any-member (one unnamed value) are those entries' readings.
+t787-closure-none-taken = ["defaults"]
+t787-any-member-taken = ["defaults"]
+t775-closure-none-taken = ["defaults"]
+t775-any-member-taken = ["defaults"]
+t781-closure-none-taken = ["defaults"]
+t781-any-member-taken = ["defaults"]
+t788-closure-none-taken = ["defaults"]
+t788-any-member-taken = ["defaults"]
+t792-any-member-taken = ["defaults"]

@@ -515,15 +515,17 @@ Classes and entries, by family:
 | Hooks (N1 W rows) | Ruling entry | Total in K | Decided answer | Rule, control |
 |---|---|---|---|---|
 | INT.rand, INT.srand, STRING.uuid (3) | t468 | no | rest | t468-world-rest, c995 |
-| IO: open, tell, seek, seekEnd, getc, read, putc, write, close, lock, unlock, accept, shutdownWrite, time, system, mkstemp (16) | t787 (t771 (13)) | no | rest | t468-world-rest, c995 (IO.time) |
-| KREFLECTION: argv, configuration, fresh, getenv, kompiledDir (5) | t775 | no | rest | t468-world-rest |
-| FFI: address, alloc, bytes_address, call, call_variadic, read, write (7) | t788 (t778 (10)) | no | rest | t468-world-rest |
-| TIMER: timerStart, timerStop (2) | t781 | no | rest | t468-world-rest |
+| IO: open, tell, seek, seekEnd, getc, read, putc, write, close, lock, unlock, accept, shutdownWrite, time, system, mkstemp (16) | t787 (t771 (13)) | no | rest | t468-world-rest, c995 (IO.time), c1275 |
+| KREFLECTION: argv, configuration, fresh, getenv, kompiledDir (5) | t775 | no | rest | t468-world-rest, c1276, c1277 (kompiledDir) |
+| FFI: address, alloc, bytes_address, call, call_variadic, read, write (7) | t788 (t778 (10)) | no | rest | t468-world-rest, c1280, c1281 (address) |
+| TIMER: timerStart, timerStop (2) | t781 | no | rest | t468-world-rest, c1278, c1279 (timerStart) |
 | UNIFICATION: freezeVariables, metaVariables, rename, renameVariables, unifiable, variables, variablesMap (7) | t789 (t782 (3)) | no | rest | t468-world-rest |
 | FFI.free (1) | t778 (2), settled | no | `.K`, `dotk{}()` (t104) | t778-ffi-free-unit, c998 |
 | IO.remove (1) | t771 (11), settled | yes | the unnamed application | t771-remove-unnamed, c996 |
 
 Counts: 40 rest (registry row random-and-uuid-results), 1 `.K`, 1 unnamed; no W hook unruled. The answer follows the declaration's written facts, as section 8's slice does: any W hook an object text declares with a one-value fact is the unnamed application (t296; rule t296-world-unnamed, c997), and IO.remove declared without one is rest. No signature is tested but FFI.free's: K's text states no value of the others at any argument, so the symbol convention adds nothing at any sort (t405 [ruling.kore] (2)), and the answer is the same at every signature; `.K` is written only at K's (SortKItem{}) : SortK{} in a text that declares `dotk{}() : SortK{}`.
+
+The family entries' readings (KDMUTWAD, 2026-11-29). At each class of t468-world-rest that a family entry takes with t468's readings (t787 IO, t775 KREFLECTION, t781 TIMER, t788 FFI), closure-none is `<tNNN>-closure-none-taken` (the class's applications no value: a rest control's residual final becomes {}) and any-member is `<tNNN>-any-member-taken` (the class's applications the unnamed application, one element, with hookUnnamedBy's owise rule reading that as the head's one value). A residual final cannot tell any-member from rest, the unnamed application and the residual being one term there, so each class has a dropped control, c741's shape (`go => c(h())`, `c(X) => d`): rest ends KK-EQ-SILENT (the end conditioned on the application's definedness), any-member {d}, closure-none {}. t792-any-member-taken does the same at t792-kreflection-rest (control c1282). rest is the decided reading itself (t468's row), so it owes no mutant.
 
 **Left** (KK-HOOK-WORLD, narrowed). UNIFICATION.rename and UNIFICATION.freezeVariables at K's own `{Sort}` declarations (unification.k:14, 16) stay the gate's ticketParam (`undDecl`): the residual and unnamed value kore.k writes are applications without sort arguments. FFI.free at another signature, or with no `dotk` declared, keeps the gate's `KK-WAVE0-S2-HOOK`. Both measured by krust krun on scratch texts (KK-WAVE0-S2-PARAM, KK-WAVE0-S2-HOOK).
 
