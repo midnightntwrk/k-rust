@@ -22,6 +22,7 @@ pub mod silence;
 pub mod splice;
 pub mod stated_facts;
 pub mod string;
+pub mod unit_law;
 pub mod validity;
 pub mod walk;
 

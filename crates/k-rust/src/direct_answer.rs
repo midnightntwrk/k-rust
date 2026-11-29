@@ -13,11 +13,16 @@
 //! - `unsupported(<ticket>)`, a refusal of krust's that no entry rules, named by a ticket
 //!   ([`DirectAnswer::Unsupported`]);
 //! - `exhausted`, a deterministic budget of krust's own spent before the run ended
-//!   ([`DirectAnswer::Exhausted`]).
+//!   ([`DirectAnswer::Exhausted`]);
+//! - `nomodel(<entry>)`, read from the theory before any search, at one place only: a unit law
+//!   (kk:t100-ctor-unit [ruling.kore] (2)) that meets the theory's facts in one of the ways
+//!   `kore::unit_law::unit_law_no_model` reads, each of which leaves the theory no model
+//!   ([`DirectAnswer::NoModel`]).
 //!
-//! It is never `open(..)` or `nomodel(..)`: krust stops at the first open point a strict run
-//! meets, so it cannot tell whether the readings' ends differ, and it states no model's absence.
-//! Each of those answers `unsupported` with a ticket of its own ([`tickets::STRICT_STOP`],
+//! It is never `open(..)`, and no other `nomodel(..)`: krust stops at the first open point a
+//! strict run meets, so it cannot tell whether the readings' ends differ, and a run that meets a
+//! claim its equations contradict does not decide that the theory has no model. Each of those
+//! answers `unsupported` with a ticket of its own ([`tickets::STRICT_STOP`],
 //! [`tickets::NO_MODEL`]).
 //!
 //! **The table.** Every refusal krust gives, at load or in the search, has exactly one
@@ -67,6 +72,7 @@ use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
 use k_rust_kore::kore::canonical::CollectionLaws;
 use k_rust_kore::kore::end_form::{end_shape_violation, normalize_end};
 use k_rust_kore::kore::parser::parse_definition;
+use k_rust_kore::kore::unit_law::{UNIT_LAW_ENTRY, unit_law_no_model};
 use k_rust_kore::kore::validity::{Condition, PatternTextError, pattern_from_text, read_pattern};
 
 /// The tickets of krust's `unsupported` answers: whole names, compared by whole-value equality
@@ -211,6 +217,14 @@ pub enum DirectAnswer<K = Pattern> {
         cause: String,
     },
     Exhausted {
+        cause: String,
+    },
+    /// `nomodel(<entry>)`: the theory has no model, so no start has a final configuration in a
+    /// model of it; `entry` is the full id of the catalogue entry whose ruling the absence
+    /// follows from, `cause` how. Decided from the theory before any search
+    /// (`kore::unit_law::unit_law_no_model`).
+    NoModel {
+        entry: &'static str,
         cause: String,
     },
     /// krust cannot give the end under the request's named readings ([`direct_record_under`]):
@@ -774,6 +788,7 @@ pub fn search_answer_under<K: Clone>(
         answer @ (DirectAnswer::Refused { .. }
         | DirectAnswer::Unsupported { .. }
         | DirectAnswer::Exhausted { .. }
+        | DirectAnswer::NoModel { .. }
         | DirectAnswer::CouldNotApply { .. }) => Ok(answer),
     }
 }
@@ -980,10 +995,13 @@ pub enum AnswerKind {
     Refused,
     Unsupported,
     Exhausted,
+    /// `nomodel`, kore.k's spelling of the answer (`nomodel(..)`) and of an end's key.
+    #[serde(rename = "nomodel")]
+    NoModel,
     CouldNotApply,
 }
 
-/// The reason of a refused or unsupported answer: the entry id or ticket, and the K `String`
+/// The reason of a refused, unsupported or nomodel answer: the entry id or ticket, and the K `String`
 /// kore.k's answer holds for it ([`reason_term`]) as KAST JSON v4 and as K text.
 #[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
@@ -1076,6 +1094,12 @@ impl DirectRecord {
             DirectAnswer::Exhausted { cause } => {
                 (AnswerKind::Exhausted, None, None, Some(cause.clone()))
             }
+            DirectAnswer::NoModel { entry, cause } => (
+                AnswerKind::NoModel,
+                None,
+                Some(reason(entry)?),
+                Some(cause.clone()),
+            ),
             DirectAnswer::CouldNotApply { cause, .. } => {
                 (AnswerKind::CouldNotApply, None, None, Some(cause.clone()))
             }
@@ -1320,6 +1344,18 @@ pub fn direct_record_under<S: AsRef<str>>(
             )));
         }
     };
+    // A unit law that meets the theory's facts in a way that leaves the theory no model
+    // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
+    // the theory's, not the start's, so it is answered before the search, whatever the start
+    // holds. The facts it reads hold under every reading krust takes (kk:t396's
+    // constructors-for-sort, which the backend builds in and records nowhere, and kk:t400's
+    // existence, which both of its readings state), so the answer records none, in either mode.
+    if let Some(found) = unit_law_no_model(&definition, module_name) {
+        return before_search(Ok(DirectAnswer::NoModel {
+            entry: UNIT_LAW_ENTRY,
+            cause: format!("{found}: the theory has no model"),
+        }));
+    }
     // A theory that states a unit law krust does not read has no end krust can give
     // ([`unread_unit_law`]): refused before the search, whatever the start holds.
     if let Some(symbol) = unread_unit_law(&definition) {
@@ -1425,8 +1461,10 @@ pub fn direct_record_under<S: AsRef<str>>(
 /// outside the end's normal form (`plus(x, .E)` for `x`), miss or take a step the law decides,
 /// and, where `c` is also injective or apart from `e` (a written fact, or `constructor{}()` read
 /// by the decided default of kk:t396-ctor-attribute-alone), meet a theory with no model
-/// (kk:t100-ctor-unit (3)). No model is the theory's, not the start's, so the request is refused
-/// wherever such a declaration stands, whatever the start holds. A hooked symbol is no such
+/// (kk:t100-ctor-unit (3)). No model is the theory's, not the start's: where
+/// `kore::unit_law::unit_law_no_model` finds it, the answer is `nomodel` before this refusal;
+/// elsewhere the request is refused wherever such a declaration stands, whatever the start holds,
+/// since that check is a sufficient condition only and krust reads no law in the run. A hooked symbol is no such
 /// declaration: a collection's concatenation carries `unit{}(..)` as kompile writes it, and its
 /// unit law is the collection's, which the backend reads.
 fn unread_unit_law(definition: &Definition) -> Option<&str> {
