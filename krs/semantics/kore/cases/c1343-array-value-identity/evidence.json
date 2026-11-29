@@ -1,0 +1,22 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "29d693deb423d3ddaf079a536e8f09fc7435448dd5bcfadac00bb654d150e407",
+  "def.k": "3241962e7922c298a23f9948eb365d0a55d4658683141054b360a97a6536b896",
+  "pgm": "ea927a53b88b3049c9817790f9f44a6259aa115c9ca4a517e0feae2e000c415f"
+ },
+ "kompile": {
+  "command": "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs",
+  "exit": 0,
+  "kore.txt": "2116b187af6f5f3fb0915bb3a4514b72655a5bbf113ea3703fe6bc381f3f0b39",
+  "message": null,
+  "release": "K v7.1.337"
+ },
+ "ruling_canonical": {
+  "readings": {
+   "representations": [
+    "inj{SortBool,SortKItem}(false)"
+   ]
+  }
+ }
+}

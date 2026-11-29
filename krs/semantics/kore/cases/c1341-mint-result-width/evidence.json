@@ -1,0 +1,20 @@
+{
+ "implementations": {},
+ "inputs": {
+  "answer": "b29027da9c351a0b12906a15f7ebcdb4fb6d8a2f0dd37c253fb8cf45a827e8da",
+  "def.k": "a6c624c39046dab611c92cf80c7cf00b196d9a9dfe3b32bcdfccf2f5c524b8bd",
+  "pgm": "c2fc355f2b52e01ea670dc8b27f1c8f3a268d68b4b399a0cf91544cb975792df"
+ },
+ "kompile": {
+  "command": "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs",
+  "exit": 0,
+  "kore.txt": "e7074af16cbb1d95592f7345a84246ac6467360e341d5f0e05f092be5973ff9b",
+  "message": null,
+  "release": "K v7.1.337"
+ },
+ "ruling_canonical": {
+  "settled": [
+   "inj{SortS,SortKItem}(Lblc'LParUndsCommUndsCommUndsCommUndsCommUndsRParUnds'CASE-SYNTAX'Unds'S'Unds'MInt'Unds'MInt'Unds'MInt'Unds'MInt'Unds'MInt(#token(\"5p64\",SortMInt),#token(\"18446744073709551615p64\",SortMInt),#token(\"0p64\",SortMInt),#token(\"3p64\",SortMInt),#token(\"2p64\",SortMInt)))"
+  ]
+ }
+}

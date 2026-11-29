@@ -12,11 +12,12 @@
 #   No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
 #   The signature. pw's declaration is an instance of ^MInt's, (MInt{W}, MInt{W}) : MInt{W}
 #   (kk:t454-sort-parametric-hook-signature, settled): each place written MInt{W} is here the one sort
-#   M{Eight}, so it passes t405 [ruling.kore] (2)'s test. Which width Eight writes is not ruled (t454);
-#   no width is read from it, only from the literals' suffix.
+#   M{Eight}, so it passes t405 [ruling.kore] (2)'s test. The literals at M{Eight} all have width 8
+#   (below), so Eight writes 8: a literal marks its sort's width (t454 (6), t427 (4)); nothing is read
+#   from the name, only from the literals' suffix.
 #   The literals. Each operand has width 8 and 0 <= v < 2^7 (kk:t427-mint-literal-width (2)): under every
 #   reading it is the machine integer of 8 bits whose unsigned and signed values are both v, top bit 0.
-#   One width at the one sort, so t427 (4)'s point is not met, and t427's default is not leaned on.
+#   One width at the one sort, so no case t427 (4) leaves unruled is met, and t427's default is not leaned on.
 #   The values. kk:t561-mint-pow (settled): m ^MInt n is the machine integer of MInt{N} congruent modulo 2^N
 #   to u(m) to the power u(n), its low N bits. pw(2p8, 3p8): 2^3 = 8, in range, 8p8 (t561 point 1);
 #   pw(2p8, 8p8): 2^8 = 256, whose residue modulo 2^8 is 0, 0p8 (t561 point 3).

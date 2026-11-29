@@ -3092,3 +3092,25 @@ files = ["def.k", "pgm"]
 file_sha256 = ["e1426382fe63389faf0e80815733d6b25a17c60c8ade354b6f6998ccf3f5cd29", "2a55dd8ee5fa133ae3c67bcc414bc5705778925d7d745cd9bcfdc692c09c2701"]
 exit = 0
 definition_kore_sha256 = "7bab65ea8ec9fa5bcff758de7a4bc2c979e40f41cb47fd9082eb7ef330e78517"
+
+[[entry]]
+id = "c1341-mint-result-width"
+dir = "cases/c1341-mint-result-width"
+key = "d434afa51e9067c8b3d4d40b2ccabb3e0e2fca23b117f6f24397fc6696578ad9"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+backend = "haskell"
+files = ["def.k", "pgm"]
+file_sha256 = ["a6c624c39046dab611c92cf80c7cf00b196d9a9dfe3b32bcdfccf2f5c524b8bd", "c2fc355f2b52e01ea670dc8b27f1c8f3a268d68b4b399a0cf91544cb975792df"]
+exit = 0
+definition_kore_sha256 = "abf07722180c00a4cbf266273e3a33879f6a2aab05bd10830564d627c8dbc7b3"
+
+[[entry]]
+id = "c1343-array-value-identity"
+dir = "cases/c1343-array-value-identity"
+key = "3478927c77079a205d5ac3c291dd4fc939f0d159be50522e35698b214fc10416"
+command = "kompile def.k --main-module CASE --syntax-module CASE-SYNTAX --backend haskell -o hs"
+backend = "haskell"
+files = ["def.k", "pgm"]
+file_sha256 = ["3241962e7922c298a23f9948eb365d0a55d4658683141054b360a97a6536b896", "ea927a53b88b3049c9817790f9f44a6259aa115c9ca4a517e0feae2e000c415f"]
+exit = 0
+definition_kore_sha256 = "bb85a08f2334a32a7c3328972f18a5c38cba39998b2f6de2cb45873ff230596e"
