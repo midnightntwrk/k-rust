@@ -353,16 +353,26 @@ fn a_hooked_equation_head_is_withdrawn_through_a_variable_sort() {
     }
 }
 
-/// Review 2, N1 (R1.4) under kk:t801's default `injectivity-unless-equated`: a total
-/// `pin : S -> Int` into the hooked sort `Int` declared `injective`, which no equation heads,
-/// is injective (`SymbolAttributes::injectivity_stated_by_attribute`), so no model collapses
-/// it: `pin` maps each new element of `S` to a fresh literal, and the hooked `hw` an `S` can
-/// hold is withdrawn. Without the attribute the model may collapse `pin` onto one literal, and
-/// `hw` keeps its claim. (Re-recorded by meaning from "pins nothing", which read the attribute
-/// as unique output, one value per application, which totality already gives.)
+/// Review 2, N1 (R1.4) under ruling a8 (2026-11-29): a total `pin : S -> Int` into the hooked
+/// sort `Int` declared `injective`, which no equation heads, is injective under kk:t801's
+/// default `injectivity-unless-equated` and not under its other readings, so whether a model
+/// may collapse it is undecided across the readings (`Collapse::Undecided`), and the load,
+/// which takes no reading, concludes nothing from a collapse either way. A collapse onto one
+/// literal is no model under the default, and `Int` holds no formal element, so no
+/// interpretation is known to be a model in every reading: the hooked `hw` an `S` can hold
+/// gets no claim, and `pin` is reported by the pinned row, an undecided finding a client may
+/// assume. Without the attribute every reading lets the model collapse `pin`, and `hw` keeps
+/// its claim. (Re-recorded by meaning: under the unique-output reading it "pinned nothing",
+/// a conclusion through a collapse; then, under the default, it was "withdrawn" because "no
+/// model collapses" `pin`, a conclusion through its absence. The outcome is the latter's, as
+/// the don't-know of a claim, which the row now states.)
 #[test]
-fn a_hooked_equation_head_is_withdrawn_through_a_declared_injective_function_only() {
-    for (declaration, withdrawn) in [
+fn a_hooked_equation_head_is_left_unadmitted_through_a_declared_injective_function_only() {
+    use crate::confluence::{
+        ViolationKind,
+        symbols::{Class, Collapse},
+    };
+    for (declaration, undecided) in [
         (
             r#"hooked-sort SortInt{} [hook{}("INT.Int")]
         symbol pin{}(SortS{}) : SortInt{} [function{}(), functional{}(), total{}(), injective{}()]"#,
@@ -375,7 +385,26 @@ fn a_hooked_equation_head_is_withdrawn_through_a_declared_injective_function_onl
         ),
     ] {
         let definition = hooked_head(declaration);
-        assert_eq!(tainted(&definition, "hw"), withdrawn, "{declaration}");
+        let collapse = if undecided {
+            Collapse::Undecided
+        } else {
+            Collapse::Free
+        };
+        assert_eq!(
+            Class::of(&definition.symbols()["pin"]),
+            Class::Total { collapse },
+            "{declaration}"
+        );
+        assert_eq!(tainted(&definition, "hw"), undecided, "{declaration}");
+        let claims = definition.value_claims();
+        let rows = claims
+            .violations()
+            .iter()
+            .filter(|violation| {
+                violation.kind == ViolationKind::PinnedByInjectiveTotal("pin".into())
+            })
+            .count();
+        assert_eq!(rows, usize::from(undecided), "{declaration}");
     }
 }
 

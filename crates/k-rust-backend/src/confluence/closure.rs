@@ -494,10 +494,10 @@ impl SortReach {
 /// Test switch `collapse_every_total`: revision 2's reading (3.13 (l)), which keeps an edge only
 /// for constructors and equation heads, and collapses every other total symbol. (Revision 2
 /// also kept one for a declared total injective function into a sort that is not a builtin
-/// carrier; the check itself keeps such a symbol from collapsing where the row that reaches its
-/// `injective{}()` states its injectivity, kk:t493's and kk:t801's `injectivity-unless-equated`
-/// where no equation heads it, `symbols::Class::of`. This switch, a test of revision 2's
-/// sort reach, does not.)
+/// carrier; the check itself does not collapse such a symbol where the readings of the row that
+/// reaches its `injective{}()` disagree on its injectivity, `symbols::Collapse::Undecided`, and
+/// reads it only by an interpretation that is a model in every reading. This switch, a test of
+/// revision 2's sort reach, does not.)
 fn revision_two_reading(symbol: &Symbol) -> OnNewArguments {
     if matches!(
         symbol.attributes.head_role(),

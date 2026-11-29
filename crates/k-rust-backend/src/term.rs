@@ -736,10 +736,11 @@ impl SymbolAttributes {
     /// with itself: kk:t493's `injectivity-unless-equated` in that row's scope, kk:t801's
     /// `injectivity-unless-equated` at a function written without `anywhere{}()` (registry row
     /// `injective-function-symbol-meaning`), both where no equation of the theory has the
-    /// symbol's application as its left side. For a reader that must not contradict that
-    /// injectivity, such as a model that would collapse the symbol's applications
-    /// (`confluence::symbols::Class::of`); no step decomposes by it but where
-    /// [`Self::one_way_rests_on_injective_attribute`] holds, so it asks no reading.
+    /// symbol's application as its left side. The row's other readings state no injectivity
+    /// there, so a reader that takes no reading draws nothing from it in either direction: the
+    /// confluence check's model reads such a symbol only by an interpretation valid whether or
+    /// not it is injective (`confluence::symbols::Collapse::Undecided`). No step decomposes by
+    /// it but where [`Self::one_way_rests_on_injective_attribute`] holds, so it asks no reading.
     #[must_use]
     pub(crate) fn injectivity_stated_by_attribute(&self) -> bool {
         self.injective && self.injective_unequated

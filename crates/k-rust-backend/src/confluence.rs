@@ -1298,7 +1298,7 @@ impl std::fmt::Display for ViolationKind {
             ),
             Self::PinnedByInjectiveTotal(symbol) => write!(
                 formatter,
-                "`{symbol}` is total into a hooked sort and no model collapses it, so no model keeps the values its arguments can hold apart"
+                "`{symbol}` is total into a hooked sort, and no interpretation of it at new arguments is known to be a model in every reading, so the equation heads its arguments can hold get no claim"
             ),
         }
     }
@@ -1324,11 +1324,15 @@ pub enum ViolationKind {
     OverloadShape(Name),
     /// Two members of one family with a common upper bound and no unique least one.
     NoLeastCommonOverload(Name, Name),
-    /// A total symbol the model cannot collapse (an algebraic or residual one, or one whose
-    /// `injective{}()` states its injectivity: kk:t493's and kk:t801's default
-    /// `injectivity-unless-equated` where no equation heads it) into a hooked sort whose argument
-    /// sorts can hold equation heads: no model of the construction interprets it on new
-    /// elements, so those heads get no value claims (the symbol table, `symbols.rs`).
+    /// A total symbol into a hooked sort whose argument sorts can hold equation heads, which the
+    /// model of the construction may not collapse in every reading: an algebraic or residual
+    /// one, which no reading lets collapse, or one whose collapse the readings of its
+    /// `injective{}()` decide differently (kk:t493's and kk:t801's default
+    /// `injectivity-unless-equated` states its injectivity where no equation heads it, and their
+    /// other readings do not; `symbols::Collapse::Undecided`). No interpretation of it on new
+    /// elements is known to be a model in every reading, so those heads get no value claims (the
+    /// symbol table, `symbols.rs`). The row is undecided: it concludes neither that the symbol
+    /// collapses nor that it does not, and a client may assume it met. The name is historical.
     PinnedByInjectiveTotal(Name),
 }
 
