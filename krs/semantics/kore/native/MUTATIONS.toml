@@ -2796,7 +2796,7 @@ misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects (it
 
 [[mutation]]
 id = "t792-closure-none-taken"
-misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading closure-none is taken: #sort and getsymbol (KREFLECTION.sort, KREFLECTION.getKLabel, function and not total, described by no sentence) have no value at any term; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t792 takes over). The edit is at the labelled rule t792-kreflection-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c990-kdundesc-t792-sort-rest kills it: under rest go's one final is c(srt(a)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading closure-none is taken: #sort and getsymbol (KREFLECTION.sort, KREFLECTION.getKLabel, function and not total, described by no sentence) have no value at any term; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t792 takes over). The edit is at the labelled rule t792-kreflection-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c990-kdundesc-t792-sort-rest kills it: under rest go's one final is c(srt(a), gk(a)), the residuals; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hRest'''

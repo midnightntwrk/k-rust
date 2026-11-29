@@ -493,9 +493,9 @@ reason = "t772, t778 and t782: Stream's and FFIType's constructors are apart and
 # Both projections are required: the answer cell, and acceptance. time_ms is 600000: reference K
 # running a kompiled catalogue case under kore.k takes 1.5 to 4.5 minutes, and a run stopped by the
 # clock is never cached and compares nothing. An implementation's run is an outside command, which
-# [budget] baseline_max_work does not bound; only its own time_ms stops it. memory_mb (here and on
-# reference-k-direct) is 16384, the MemoryMax of the reference memory guard's scope
-# (scripts/reference-memory-guard.sh), so `compare --jobs` admits a run only where that fits.
+# [budget] baseline_max_work does not bound; only its own time_ms stops it. memory_mb here is 16384,
+# the MemoryMax of the reference memory guard's scope (scripts/reference-memory-guard.sh), so
+# `compare --jobs` admits a run only where that fits.
 [[implementation]]
 name = "reference-k-kore-k"
 command = ["bun", "adapters/reference-k-kore-k.mts"]
@@ -527,12 +527,16 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # minutes. It is given the inputs as every implementation here is: DEF is the text the
 # case document's `$file` names (tools/expect.ts), which the adapter writes to its own temporary
 # directory. Its pair claim with reference-k-kore-k is the [[check]] l2-agrees-with-l1 below.
+# memory_mb is 2048, about twice the peak kink measured over 36 fill jobs of this leg and
+# llvm-direct (whole process trees, kore-rpc and clang included: mostly 120-250 MB, peak 787 MB,
+# 2026-11-29). It only admits a run under `compare --jobs` and is in no key, so changing it re-keys
+# nothing; the adapter's own guard scope (MemoryMax 16 GiB) still caps an outlier.
 [[implementation]]
 name = "reference-k-direct"
 command = ["bun", "adapters/reference-k-direct.mts"]
 given = "inputs"
 time_ms = 300000
-memory_mb = 16384
+memory_mb = 2048
 identity = { files = ["adapters/reference-k-direct.mts", "adapters/finals-answer.mts", "reference-k.pin", "kore-syntax.k"], env = ["KORE_K_BINDING"] }
 answers = "answers-l2/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
@@ -565,8 +569,10 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # The memory bound: the command is adapters/krust-direct-capped.sh, which runs the adapter in a user
 # systemd scope of MemoryMax=8G (no swap), so a run of krust that keeps growing is killed alone and
 # reported a failed run, instead of starving the host (2026-11-28: two runs reached 43G and 48G at
-# a looping `\equals` branch); where no scope can be made it fails closed. memory_mb is that bound.
-# The identity names the wrapper, since the bound is part of what the leg runs.
+# a looping `\equals` branch); where no scope can be made it fails closed. memory_mb is 1024, about
+# six times the peak kink measured over all 509 requests of this leg (175 MB, 2026-11-29; a8's
+# ruling): it only admits a run under `compare --jobs` and is in no key, and the scope's MemoryMax=8G
+# still bounds an outlier. The identity names the wrapper, since the bound is part of what the leg runs.
 # DEPTH, the command's second argument, is krust's step bound for the search, 100 here rather than
 # the adapter's default 100000. Measured 2026-11-28 by capped `compare --only krust-direct` runs of
 # the whole corpus (269 rows) at several bounds: with the binding at 56d858ba62, every row's end,
@@ -579,7 +585,7 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 [[implementation]]
 name = "krust-direct"
 command = ["bash", "adapters/krust-direct-capped.sh", "default", "100"]
-memory_mb = 8192
+memory_mb = 1024
 given = "inputs"
 identity = { files = ["adapters/krust-direct-capped.sh", "adapters/krust-direct.mts", "adapters/finals-answer.mts", "krust-direct.pin", "kore-syntax.k"], env = ["KRUST_DIRECT_BINDING"] }
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]
@@ -608,20 +614,25 @@ views = [{ projection = "answer", required = true }, { projection = "kore-text",
 # name agreed with kink; no catalogue reading states it, so `readings` do not; a final's metric
 # llvm-stated-facts-skipped counts the facts its run left out. Acceptance is codegen's (the
 # interpreter is built) and the run's (it ends and its end reads), never the matching step's exit
-# status; codegen's own crash on a text (the signatures the bisection observed) is could-not-apply
-# backend-refused, and the interpreter's death with the C++ runtime's report of an uncaught
-# exception other than bad_alloc is could-not-apply backend-internal-error. Its identity is the two adapter files,
+# status; codegen's own crash on a text (the signatures the bisection observed) and a link refusal
+# after matching (an undefined hook_ symbol, c751-c758) are could-not-apply backend-refused; the
+# interpreter's death with the C++ runtime's report of an uncaught exception other than bad_alloc,
+# or by SIGABRT or SIGSEGV under the guard scope with the adapter's fixed 1 GiB stack limit (c266, c35), is could-not-apply
+# backend-internal-error; an end the binding cannot write in kore.k's spelling (a Float with no
+# canonical text, c460, c464) and an unread final on a DEF the binding finds invalid (t412) are
+# could-not-apply adapter-refused (ADAPT4, adapters/llvm-direct.mts's header). A matching step that
+# exits 1 still gives no answer. Its identity is the two adapter files,
 # the pin, kore-syntax.k (as L2's), and `env` LLVM_DIRECT_BINDING, this leg's own variable naming
 # the binding's .node file (a pinned copy of the build at main 26bfc65106), apart from KORE_K_BINDING
 # and KRUST_DIRECT_BINDING so that the L2 and L3 identities
 # do not move. Its answers are committed records (answers-llvm/). Measured 2026-11-29: a control
-# answers in about 3 s (codegen included). memory_mb is the guard scope's MemoryMax, as on L2.
+# answers in about 3 s (codegen included). memory_mb is 2048, from the same measurement as L2's.
 [[implementation]]
 name = "llvm-direct"
 command = ["bun", "adapters/llvm-direct.mts"]
 given = "inputs"
 time_ms = 600000
-memory_mb = 16384
+memory_mb = 2048
 identity = { files = ["adapters/llvm-direct.mts", "adapters/finals-answer.mts", "llvm-direct.pin", "kore-syntax.k"], env = ["LLVM_DIRECT_BINDING"] }
 answers = "answers-llvm/"
 views = [{ projection = "answer", required = true }, { projection = "kore-text", required = true }]

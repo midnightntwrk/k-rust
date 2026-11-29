@@ -3649,6 +3649,10 @@ mod tests {
             )
             .unwrap();
         let mut fresh = crate::fresh::FreshCounter::default();
+        // The right-hand side's sub-case where it has no value is not shown empty, so the step
+        // reads rule-blocks-with-undefined-result there (by finality: no other rule applies),
+        // which a default-mode run does; with no reading scope it would stop there.
+        let _scope = ReadingScope::enter(ReadingMode::Default);
 
         let RewriteResult::Branch {
             branches,
