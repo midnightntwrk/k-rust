@@ -241,6 +241,7 @@ describe("codegen's refusal and no answer", () => {
     if (answer.end === "could-not-apply") {
       expect(answer.class).toBe("backend-internal-error");
       expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by SIGABRT (exit 134)`)).toBe(true);
+      expect(answer.reason).toContain("std::out_of_range"); // the runtime's report is kept
     }
   });
 

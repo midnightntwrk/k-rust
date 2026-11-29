@@ -55,7 +55,7 @@
 //       and c320's write one, \or of the sort's constructor terms, with constructor{}(), which
 //       is_required leaves out by that attribute) is NOT marked: an equation gives a function its
 //       value, which the backend must compile, and dropping it would rest the answer on more than
-//       the hypothesis below. Such an axiom the backend cannot compile is its own refusal (below).
+//       the hypothesis below. Such an axiom the backend cannot compile is its own answer (step 2).
 //       The decision's words are "the case's own non-rule axioms"; this adapter marks the subset
 //       that states facts of symbols, for the reason just given (reported to the owner).
 //   The hypothesis. With its stated facts skipped, the backend reads every symbol declared without
@@ -76,7 +76,7 @@
 //      decision trees), then llvm-kompile of the text and those trees as object type `search`, the
 //      interpreter that collects every final. Acceptance is codegen's: the interpreter is built
 //      (llvm-kompile exits 0 and wrote it). The matching step's exit status is recorded and never
-//      read as acceptance (kink's bisection: matching exits 0 on texts codegen then refuses).
+//      read as acceptance (kink's bisection: matching exits 0 on texts codegen then fails on).
 //      A refusal is the backend's own report that it does not take the text, given as an ordinary
 //      exit status (1 to 127); a death by a signal is no refusal (a8's ruling, 2026-11-29, on
 //      c712). A codegen that exits with an ordinary status and one of the signatures
@@ -91,8 +91,9 @@
 //      c712, recorded, a segmentation fault) where the matching step exited 0 and the log names no
 //      std::bad_alloc is could-not-apply, `backend-internal-error: <the signal and exit>`
 //      (codegenSignalled): the compiler failed on the text it was given, as the interpreter's
-//      death on the start is the interpreter's (3). The reason omits the log, whose wrapper line
-//      depends on the host's core settings. Unlike the run's, the build's limits are not
+//      death on the start is the interpreter's (3). The reason keeps the log only where it holds
+//      the C++ runtime's report of an uncaught exception, which names the failure; a bare signal's
+//      log holds only the wrapper's line, which depends on the host's core settings. Unlike the run's, the build's limits are not
 //      recorded: codegen runs under the host's stack limit, so a compiler recursion deeper than
 //      that limit would be read as the text's (reported, not settled). A matching
 //      step that exits 1 is the backend's refusal only by a signature of MATCHING_REFUSALS (a8's
@@ -767,7 +768,11 @@ async function runOnForm(r: Run): Promise<Answer> {
     const logs = `llvm-kompile-matching exited ${built.matching.exit}${built.matching.log ? `: ${built.matching.log}` : ""}; llvm-kompile exited ${built.codegen.exit}: ${built.codegen.log}`;
     if (codegenRefused(built)) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile: ${logs}`, HYPOTHESIS);
     if (codegenSignalled(built)) {
-      return couldNotApply(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by ${CODEGEN_DEATHS[built.codegen.exit].signal} (exit ${built.codegen.exit}) after the matching step exited 0`, HYPOTHESIS);
+      // The C++ runtime's report of an uncaught exception names the failure and no host fact, so
+      // it is kept (as runCrashed's reason keeps it); a bare signal's log holds only the wrapper's
+      // line, which depends on the host's core settings, so it is left out.
+      const report = RUNTIME_CRASHES.some((s) => built.codegen.log.includes(s)) ? `: ${built.codegen.log.slice(-4000)}` : "";
+      return couldNotApply(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by ${CODEGEN_DEATHS[built.codegen.exit].signal} (exit ${built.codegen.exit}) after the matching step exited 0${report}`, HYPOTHESIS);
     }
     const arm = matchingRefused(r.binding, r.object, built);
     if (arm !== null) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile-matching, signature ${arm.name} (${arm.exception} at ${arm.frame}): ${logs}`, HYPOTHESIS);
