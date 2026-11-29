@@ -2143,7 +2143,7 @@ misunderstanding = "A Float literal whose rational is exactly its format's round
 
 [[mutation]]
 id = "t144-rest-taken"
-misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text's own column: which value the token Infinity, or -Infinity, names is open per interpretation, so a comparison with a token and no NaN operand (but < and > of a token with itself) and isNaN at a token are stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity above every other Float value, of every format, -Infinity below, each an infinite value of its format). The edits are at the rules t144-infinity-token-order-ends (fCmpBy) and t144-infinity-isnan-ends (fIsNaN) (kore.k, FLOATSLICE). native/controls/c762-kdfloat6-t144-infinity-ends kills it: c(true, true, true, true, true, false, false) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text's own column: which value the token Infinity, or -Infinity, names is open per interpretation, so a comparison with a token and no NaN operand (but < and > of a token with itself) and isNaN at a token are stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity above every other Float value, of every format, -Infinity below, each an infinite value of its format). The edits are at the rules t144-infinity-token-order-ends (fCmpBy) and t144-infinity-isnan-ends (fIsNaN) (kore.k, FLOATSLICE). native/controls/c762-kdfloat6-t144-infinity-ends kills it: c(true, true, true, true, true, false, false) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY. So does native/controls/c1783-kdfollowc-t147-isinfinite-infinity, at isInfinite's equation: c(true, true) under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))'''
@@ -2152,6 +2152,18 @@ misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text'
   file = "kore.k"
   find = '''rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)'''
   replace = '''rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hTicket(ticketFloatInfinity())'''
+
+# FOLLOWC: kk:t147-float-defined-ops's point float-isinfinite-at-infinity-tokens (row of that name,
+# default ends). isInfinite has no hook and its value at a token is its equation's, whose comparisons
+# at the token are t144's, so the reading rest is t144-rest-taken's first edit under t147's name, one
+# kore.k behaviour reached from two readings (as t796-kvar-position-variable-first-taken is t476's).
+[[mutation]]
+id = "t147-rest-taken"
+misunderstanding = "kk:t147-float-defined-ops's reading rest is taken: isInfinite at the tokens Infinity and -Infinity is the Bool its equation (domains.md:1673) gives at the value an interpretation gives the token, which the text does not say, so the comparisons the equation asks at a token, F >Float maxValueFloat(..) and F <Float --Float maxValueFloat(..), are stated by no sentence (against the registry's decided default ends, parameter float-isinfinite-at-infinity-tokens: the tokens name their format's infinities, beyond every finite value, as row float-infinity-token-order reads them, so isInfinite is true at both). The edit is t144-rest-taken's at the labelled rule t144-infinity-token-order-ends (kore.k, FLOATSLICE, fCmpBy), the rule the equation's comparisons meet; isNaN, which the equation does not ask, is left at its default. native/controls/c1783-kdfollowc-t147-isinfinite-infinity kills it: go => c(isInf(Infinity), isInf(-Infinity)), isInf with isInfinite's equation, ends {c(true, true)} under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-infinity-token-order-ends]: fCmpBy(Op, A, B, T, false) => hBool(fRelRk(Op, fRk(A), fRk(B)))'''
+  replace = '''rule [t144-infinity-token-order-ends]: fCmpBy(_, A, B, T, false) => hTicket(ticketFloatInfinity())'''
 
 [[mutation]]
 id = "t142-rest-taken"
@@ -3309,7 +3321,7 @@ misunderstanding = "An evidence mutant of kk:t796-binder-middle-nonterminals, no
 # kore.k behaviour reached from two readings (as t802-rest-taken is t712-rest-taken's).
 [[mutation]]
 id = "t796-kvar-position-variable-first-taken"
-misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading variable-first: at a binder of three nonterminals, in T[A / B] the argument before the slash, A, is the KVar replaced, so (let x = x in x)[y / x] is let x = x in x (against the registry's decided default, parameter binder-middle-variable-position, default variable-last: B is the KVar replaced, as row substitution-variable-position reads it, the operation's argument order not turning on the binder it meets). The edit is t476-kvar-position-variable-first-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
+misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading variable-first: at a binder of three nonterminals, in T[A / B] the argument before the slash, A, is the KVar replaced, so (let x = x in x)[y / x] is let x = x in x (against the registry's decided default, parameter binder-middle-variable-position, default variable-last: B is the KVar replaced, as row substitution-variable-position reads it, the operation's argument order not turning on the binder it meets). The edit is t476-kvar-position-variable-first-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1782-kdfollowc-t796-let-substone kills it at a binder of three nonterminals: go => c((let x = x in x)[y / x]) ends {c(let x = y in x)} under variable-last; taken, {c(let x = x in x)} (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC). native/controls/c1490-kdsubst-t476-substone kills it at a binder of two: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
@@ -3317,11 +3329,29 @@ misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is 
 
 [[mutation]]
 id = "t796-kvar-position-position-rest-taken"
-misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading position-rest: at a binder of three nonterminals each interpretation takes one of the two arguments of T[A / B] as the KVar, and the value is what each gives, one term no sentence names where they differ (against the registry's decided default, parameter binder-middle-variable-position, default variable-last). The edit is t476-kvar-position-position-rest-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x) (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
+misunderstanding = "kk:t796-binder-middle-nonterminals's point kvar-position is taken at its reading position-rest: at a binder of three nonterminals each interpretation takes one of the two arguments of T[A / B] as the KVar, and the value is what each gives, one term no sentence names where they differ (against the registry's decided default, parameter binder-middle-variable-position, default variable-last). The edit is t476-kvar-position-position-rest-taken's, at the labelled rule t476-variable-last (kore.k section 16, substOneBy), the one rule both points meet. native/controls/c1782-kdfollowc-t796-let-substone kills it at a binder of three nonterminals: go => c((let x = x in x)[y / x]) ends {c(let x = y in x)} under variable-last; taken, the choices give let x = y in x and let x = x in x, and the value is the unnamed application, {c((let x = x in x)[y / x])} (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC). native/controls/c1490-kdsubst-t476-substone kills it at a binder of two: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x) (the identical edit's kill, measured by krust krun of its definition, KDSUBST)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
+
+# FOLLOWC: kk:t469-rangemap-element-choice-writings's point injective-attribute (row
+# rangemap-element-injective, default injectivity-unless-equated). The one-way fact of r|-> is asked
+# where a non-linear left side binds one variable at two range maps of one head; under the default
+# kore.k does not read it (the ticket), under injective-word it reads it from the attribute.
+[[mutation]]
+id = "t469-injective-attribute-injective-word-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading injective-word is taken at injective-attribute: injective{}() on r|-> (hook{}(\"RANGEMAP.elementRng\")) states that two applications of r|-> at different arguments never share a value, whatever sentences stand, so kore.k reads r|->'s one-way fact from the attribute (against the registry's decided default injectivity-unless-equated, parameter rangemap-element-injective: the attribute states nothing beyond r|->'s equations, which the hook convention adds at every proper range, kk:t405-hook-attribute [ruling.kore] (2), so kore.k reads no one-way fact from it at r|->). The edit is at the labelled rule t801-unless-equated-one-way (kore.k section 3, injFunctionOneWay): at the hook RANGEMAP.elementRng the hook operand and the criterion's operand are dropped. native/controls/c1784-kdfollowc-t469-rangemap-nonlinear tells it apart from kore.k: the start g([0, 1) r|-> 1, [0, 1) r|-> 2) beside g(X, X) => b; under the default the two range maps' apartness asks r|->'s one-way fact, which kore.k does not read, and the run answers unsupported(KK-WAVE0-L3-UNSTATED); taken, the two are apart and the run ends {g([0, 1) r|-> 1, [0, 1) r|-> 2)}, which is c1784's end, the text's under every reading (t469 (1) makes r|-> injective at proper ranges): a ticket against finals, not two readings parting (measured by krust krun of the mutant's own kcompile and answer.ts, FOLLOWC). c1784's expectation is waived (FLOW.toml), so it counts toward no kill, and the mutant rests on a mutation waiver while_waived c1784"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) ==String ""
+       andBool notBool equatedSym(F) in Fu'''
+  replace = '''rule [t801-unless-equated-one-way]: injFunctionOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId"))
+       andBool (hookOf(At, F) ==String "RANGEMAP.elementRng" orBool (hookOf(At, F) ==String "" andBool notBool equatedSym(F) in Fu))'''
 
 [[mutation]]
 id = "t469-empty-range-element-empty-range-unit-taken"

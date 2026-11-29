@@ -216,6 +216,28 @@ cites = "kk:t332-ovl-fun-lhs-int"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "at an odd n t332's decided default terms-only gives done(1): every element of Exp is an injected integer, so none is taken by dblExp to inj(3) and the owise rule applies (end.toml's argument); kore.k does not read the overload family's restriction at the function, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(3))"
 
+# r|->'s one-way fact (FOLLOWC, 2026-11-30): g(X, X) => b at the start g([0, 1) r|-> 1, [0, 1) r|-> 2).
+# t469 (1) makes the two range maps two elements under every reading, so the text settles the start
+# final (end.toml's argument); kore.k reads no one-way fact at a hooked function symbol (rule
+# t801-unless-equated-one-way) and answers KK-WAVE0-L3-UNSTATED (krust krun of this branch's kore.k
+# plus answer.ts). While waived the control kills nothing: the injective-word mutant it was written for
+# reaches the expectation itself, and rests on the mutation waiver below.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1784-kdfollowc-t469-rangemap-nonlinear/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t469-rangemap-element-choice-writings"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "t469 (1) states [0, 1) r|-> 1 and [0, 1) r|-> 2 as the range maps binding 0 to 1 and 0 to 2, two elements under every reading, so g(X, X) => b does not apply and the start is final (end.toml's argument); kore.k does not read r|->'s one-way fact from the hook, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether the two are apart"
+
+[[waiver]]
+check = "mutation"
+mutation = "t469-injective-attribute-injective-word-taken"
+while_waived = ["native/controls/c1784-kdfollowc-t469-rangemap-nonlinear/kore-k.toml"]
+cites = "kk:t469-rangemap-element-choice-writings"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "depends on c1784's waived expectation: taken, r|-> is one way by its attribute and the run reaches c1784's end, {g([0, 1) r|-> 1, [0, 1) r|-> 2)}, against kore.k's KK-WAVE0-L3-UNSTATED; once kore.k reads r|->'s one-way fact at proper ranges and the expectation waiver goes, the two answer alike and this mutation has no killer, the readings of injective-attribute giving one end at every text whose values are stated"
+
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
 # row (io-world-results, kreflection-world-results, timer-results, ffi-world-results,
