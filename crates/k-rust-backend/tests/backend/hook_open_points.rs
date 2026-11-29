@@ -5072,18 +5072,22 @@ fn a_power_and_its_remainder_at_one_base_and_exponent_take_one_pick() {
 /// A strict run's split at a symbolic power whose open region is feasible: the successor's side,
 /// run to its end, keeps the opaque definedness in its path condition, so its end is no decided
 /// one (k-rust-fuzz's decided end has no constraint and no variable, `exec::run`). From `goI(V)`,
-/// `goI(X) => doneI(#if true #then 0 #else 1 ^Int X #fi)`: the conditional is strict in its
-/// untaken branch, the step's result `doneI(0)` holds no power, and its leaf carries the atom.
+/// `goI(X) => doneI(0) ensures ⌈1 ^Int X⌉`: the `ensures` is the opaque atom (the ceil equation
+/// is read only in default mode), the step's result `doneI(0)` holds no power, and its leaf
+/// carries the atom. Where the `ensures` fails the result is emptied by it alone, its right
+/// side defined, which blocks under both readings of rule-blocks-with-undefined-result, so the
+/// strict step does not stop there. (A right-hand side whose own definedness is the atom, as
+/// `doneI(#if true #then 0 #else 1 ^Int X #fi)` is, stops the strict step at that point
+/// before the split: [`a_definitions_own_ceil_equation_of_a_power_is_read_in_strict_mode`].)
 #[test]
 fn a_split_end_keeps_its_opaque_definedness_and_is_no_decided_end() {
-    let rule = go(
-        "goI{}(X:SortInt{})",
-        "doneI",
-        &format!(
-            r#"ite{{}}(\dv{{SortBool{{}}}}("true"), {}, pow{{}}({}, X:SortInt{{}}))"#,
-            int(0),
-            int(1)
-        ),
+    let rule = format!(
+        r#"axiom{{}} \rewrites{{SortC{{}}}}(
+            \and{{SortC{{}}}}(goI{{}}(X:SortInt{{}}), \top{{SortC{{}}}}()),
+            \and{{SortC{{}}}}(doneI{{}}({}), \ceil{{SortInt{{}}, SortC{{}}}}(pow{{}}({}, X:SortInt{{}})))
+        ) [label{{}}("go")]"#,
+        int(0),
+        int(1)
     );
     let definition = definition(&format!("{}\n{rule}", power_ceil_equation()));
     let result = run(&definition, "goI{}(V:SortInt{})", ReadingMode::Strict);
