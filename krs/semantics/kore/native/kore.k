@@ -7717,7 +7717,7 @@ module KORE-NATIVE
                 | jsonExtSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonExtSym)]
                 | jsonAtSort(SymDecl)                [function, total, symbol(jsonAtSort)]
                 | jsonExtSubs(Map, Map, Set, List)   [function, total, symbol(jsonExtSubs)]   // the symbols, the attributes, the facts, the declared names
-                | jsonSubBad(Map, Map, Set, KoreSort, KoreSort) [function, total, symbol(jsonSubBad)]
+                | jsonSubBad(Map, Map, Set, KoreSort, JSort) [function, total, symbol(jsonSubBad)]
                 | jsonSubAt(Map, Map, Set, KoreSort) [function, total, symbol(jsonSubAt)]
                 | jsonDomain(Map, KoreSort)          [function, total, symbol(jsonDomain)]    // one of the four domains' sorts
   rule jsonExtended(facts(Fu, _, _, At, Sy)) => jsonExtSyms(Sy, At, keys_list(Sy)) orBool jsonExtSubs(Sy, At, Fu, keys_list(At))
@@ -7732,17 +7732,20 @@ module KORE-NATIVE
   rule jsonAtSort(_) => false [owise]
   // Each declared name N (a sort's, among the attribute map's keys) as the sort N{}: below one of the
   // three sorts in the closed relation (subBelow) where it is no sort that sort admits below it.
+  // What each sort admits below it is stated by one rule per sort (jsonSubBad by the JSort), so the
+  // test at one sort is never an operand a conditional discards at another: JSON's test reads the
+  // facts (jsonOwnSort), and a discarded operand holding them leaves their definedness an open
+  // condition of the run, which a backend that skips that operand never reads.
   rule jsonExtSubs(_, _, _, .List) => false
   rule jsonExtSubs(Sy, At, Fu, ListItem(N:KoreId) L) => jsonSubAt(Sy, At, Fu, `kore'Sort'App`(N, .KoreSorts)) orBool jsonExtSubs(Sy, At, Fu, L)
   rule jsonExtSubs(Sy, At, Fu, ListItem(_) L) => jsonExtSubs(Sy, At, Fu, L) [owise]
   rule jsonSubAt(Sy, At, Fu, A:KoreSort)
-    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJ)))
-       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsonSort(jsJk)))
+    => (subBelow(A, jsonSort(jsJ)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsJ))
+       orBool (subBelow(A, jsonSort(jsJk)) in Fu andBool jsonSubBad(Sy, At, Fu, A, jsJk))
        orBool subBelow(A, jsonSort(jsJs)) in Fu
-  rule jsonSubBad(Sy, At, Fu, A:KoreSort, B:KoreSort)
-    => #if B ==K jsonSort(jsJ)
-       #then notBool (jsonDomain(At, A) orBool jsonOwnSort(Sy, At, Fu, A))
-       #else #if B ==K jsonSort(jsJk) #then notBool domainSort(At, A, "STRING.String") #else B ==K jsonSort(jsJs) #fi #fi
+  rule jsonSubBad(Sy, At, Fu, A:KoreSort, jsJ) => notBool (jsonDomain(At, A) orBool jsonOwnSort(Sy, At, Fu, A))
+  rule jsonSubBad(_, At, _, A:KoreSort, jsJk) => notBool domainSort(At, A, "STRING.String")
+  rule jsonSubBad(_, _, _, _, jsJs) => true
   rule jsonDomain(At, A:KoreSort)
     => domainSort(At, A, "STRING.String") orBool domainSort(At, A, "INT.Int") orBool domainSort(At, A, "FLOAT.Float") orBool domainSort(At, A, "BOOL.Bool")
   // t803's sorts (kk:t803-json-sort-subsort-only (1), (2)): a sort A below SortJSON{} with a
