@@ -184,12 +184,13 @@ pub fn is_frontend_row(name: &str) -> bool {
 /// names its own row, except `order` and `item` (collection-member-order; `item` at
 /// `RANGEMAP.choice` rangemap-choice-which-key) and `outside-domain`, whose row is the hook's.
 /// `None` for an `outside-domain` value of a hook the shared set has no row for: a hook a
-/// definition's own table serves outside krust's default table; and for `json-term` and
-/// `json-text`, whose value K's text leaves open with no point (kk:t475-json-string-conversions,
-/// which `ChosenClass::ruling` names): no row reads it.
+/// definition's own table serves outside krust's default table; and for `rangemap-order`,
+/// `json-term` and `json-text`, whose value K's text leaves open with no point
+/// (kk:t566-rangemap-keys-list-values, kk:t475-json-string-conversions, which
+/// `ChosenClass::ruling` names): no row reads it.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
-        ChosenClass::JsonTerm | ChosenClass::JsonText => return None,
+        ChosenClass::RangeMapOrder | ChosenClass::JsonTerm | ChosenClass::JsonText => return None,
         ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
@@ -220,14 +221,12 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// The hooks without an evaluator whose refusal on values names rows, and the rows: each row's
 /// point is an application of the hook (or, for a namespace `NS.`, of a hook of the namespace)
 /// off its described arguments. The refusal itself is no reading of the rows, and krust refuses
-/// the in-domain applications too, for want of an evaluator. A `RangeMap` value is itself an
-/// application of a `RANGEMAP` hook left unevaluated (`builtin::rangemap`), and which one a step
-/// refuses first depends on the value's shape (`updateRng(.RangeMap, R, V)` is refused at
-/// `RANGEMAP.unit`), so every `RANGEMAP` refusal names the rows of the hooks still without an
-/// evaluator off their described arguments: `updateRng` at an improper range
-/// (rangemap-update-improper-range) and `removeRng` and `removeAll` at one
-/// (rangemap-remove-improper-range). rangemap-off-domain's and rangemap-empty-range-element's
-/// points have an evaluator, and a refusal names them no longer.
+/// the in-domain applications too, for want of an evaluator. A key ending in `.` names every hook
+/// of that namespace. No `RANGEMAP` refusal names a row: every `RANGEMAP` row's point
+/// (rangemap-off-domain, rangemap-empty-range-element, rangemap-update-improper-range at
+/// `updateRng`, rangemap-remove-improper-range at `removeRng` and `removeAll`) is read by an
+/// evaluator (`builtin::rangemap`), and the one hook still without one (`.RangeMap`) has no row
+/// of its own.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     (
@@ -243,13 +242,6 @@ const REFUSALS: &[(&str, &[&str])] = &[
         ],
     ),
     ("FLOAT.rem", &[FLOAT_REM_OFF_DOMAIN]),
-    ("RANGEMAP.", RANGEMAP_REFUSAL_ROWS),
-];
-
-/// The rows every `RANGEMAP` refusal names ([`REFUSALS`]).
-const RANGEMAP_REFUSAL_ROWS: &[&str] = &[
-    "rangemap-update-improper-range",
-    "rangemap-remove-improper-range",
 ];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
@@ -338,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn every_class_but_outside_domain_names_a_known_row_whatever_the_hook() {
+    fn every_class_but_outside_domain_and_rangemap_order_names_a_known_row_whatever_the_hook() {
         for class in [
             ChosenClass::Order,
             ChosenClass::Item,
@@ -365,6 +357,17 @@ mod tests {
             chosen_row("SET.choice", ChosenClass::Item),
             Some("collection-member-order")
         );
+        // The order of a range map's keys_list and values at two or more pairs is no point
+        // (kk:t566-rangemap-keys-list-values): no row, the class citing its ruling instead; and
+        // it is not collection-member-order.
+        for hook in ["RANGEMAP.keys_list", "RANGEMAP.values", "ANY.hook"] {
+            assert_eq!(chosen_row(hook, ChosenClass::RangeMapOrder), None, "{hook}");
+        }
+        assert_eq!(
+            ChosenClass::RangeMapOrder.ruling(),
+            Some("kk:t566-rangemap-keys-list-values")
+        );
+        assert!(!is_known_row(ChosenClass::RangeMapOrder.name()));
     }
 
     /// Every hook `builtin::chosen_value` classifies outside-domain names its row; a hook no
@@ -456,9 +459,17 @@ mod tests {
             detail: "this backend does not evaluate FLOAT.minValue to the format p113x15".into(),
         };
         assert!(!refusal_text("FLOAT.minValue", &format).contains("float-min-value-off-domain"));
-        // Every RANGEMAP hook, the unit a value's shape may make refused first included.
-        for hook in ["RANGEMAP.unit", "RANGEMAP.elementRng", "RANGEMAP.updateRng"] {
-            assert_eq!(refusal_rows(hook), RANGEMAP_REFUSAL_ROWS, "{hook}");
+        // The RANGEMAP hooks whose off-domain points are rows have evaluators, which read them
+        // (`builtin::rangemap`): no RANGEMAP refusal names a row, the unit's included.
+        for hook in [
+            "RANGEMAP.unit",
+            "RANGEMAP.elementRng",
+            "RANGEMAP.updateRng",
+            "RANGEMAP.removeRng",
+            "RANGEMAP.removeAll",
+            "RANGEMAP.keys_list",
+        ] {
+            assert!(refusal_rows(hook).is_empty(), "{hook}");
         }
         // The key a range map's `choice` gives at two or more keys names its own row.
         assert_eq!(

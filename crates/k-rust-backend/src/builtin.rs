@@ -553,6 +553,13 @@ pub enum ChosenClass {
     /// evaluators' `\bottom` at their scoped sites
     /// ([`Undefinedness::Undescribed`]).
     OutsideDomain,
+    /// The order in which `RANGEMAP.keys_list` and `RANGEMAP.values` list the two or more
+    /// range/value pairs of a range map: K's text states none
+    /// (kk:t566-rangemap-keys-list-values (3)), and t566 rules that the value is one of the
+    /// orders, no point open and no registry row ([`Self::ruling`]). krust lists them by ascending
+    /// lower bound; a default-mode execution takes that order and marks it, and every other
+    /// evaluation, a strict execution's included, leaves the application unevaluated, defined.
+    RangeMapOrder,
     /// The term `String2JSON` gives at a string written in valid JSON: one term of the JSON sort
     /// no sentence names (kk:t475-json-string-conversions (4)), no point open and no registry
     /// row ([`Self::ruling`]). krust's term is `json::parse`'s: an integer literal with no
@@ -584,16 +591,19 @@ impl ChosenClass {
             Self::FreshAssociation => "fresh-association",
             Self::FloatRounding => "float-rounding",
             Self::OutsideDomain => "outside-domain",
+            Self::RangeMapOrder => "rangemap-order",
             Self::JsonTerm => "json-term",
             Self::JsonText => "json-text",
         }
     }
 
     /// The ruling that leaves a class's value open where no registry row names it
-    /// (`registry_rows::chosen_row` gives none): kk:t475-json-string-conversions for
-    /// [`Self::JsonTerm`] and [`Self::JsonText`]. `None` for every other class.
+    /// (`registry_rows::chosen_row` gives none): kk:t566-rangemap-keys-list-values for
+    /// [`Self::RangeMapOrder`], kk:t475-json-string-conversions for [`Self::JsonTerm`] and
+    /// [`Self::JsonText`]. `None` for every other class.
     pub fn ruling(self) -> Option<&'static str> {
         match self {
+            Self::RangeMapOrder => Some("kk:t566-rangemap-keys-list-values"),
             Self::JsonTerm | Self::JsonText => Some("kk:t475-json-string-conversions"),
             _ => None,
         }
@@ -792,6 +802,11 @@ pub enum HookOutcome<'a> {
 ///   an inexact root and `floorFloat`, `ceilFloat` and `truncFloat` are determined
 ///   (`docs/amendments.md`, AM-4 to AM-6), but `floorFloat` of an infinity, the point
 ///   floor-infinity of kk:t143-float-special-operands.
+/// - `RangeMapOrder`: `keys_list(M)` and `values(M)` of a ground range map whose listing holds two
+///   or more entries that are not all one term (`rangemap::lists_in_an_unstated_order`, read on
+///   the listing where the outcome gives it, and on `M`'s written pieces otherwise): K's text
+///   states no order (kk:t566-rangemap-keys-list-values (3)), no registry row reads it, and only
+///   a default-mode execution takes krust's ascending order ([`ChosenClass::withheld_in_strict`]).
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
@@ -833,6 +848,17 @@ pub fn chosen_value(
         "RANGEMAP.choice" => fires(
             ChosenClass::Item,
             rangemap::chooses_among_several_keys(arguments),
+        ),
+        "RANGEMAP.keys_list" | "RANGEMAP.values" => fires(
+            ChosenClass::RangeMapOrder,
+            rangemap::lists_in_an_unstated_order(
+                hook,
+                arguments,
+                match outcome {
+                    HookOutcome::Value(listed) => Some(listed),
+                    _ => None,
+                },
+            ),
         ),
         "SUBSTITUTION.substOne" => fires(
             ChosenClass::FreshName,
@@ -881,6 +907,12 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
             "{hook} of a range map binding two or more keys gives one of them, which domains.md \
              does not select (the open point rangemap-choice-which-key), which only an execution \
              reads"
+        ),
+        ChosenClass::RangeMapOrder => format!(
+            "{hook} of a range map of two or more range/value pairs lists them in an order K's \
+             text does not state ({}, no registry row), which only a default-mode execution \
+             reads",
+            ChosenClass::RangeMapOrder.ruling().unwrap_or_default()
         ),
         ChosenClass::JsonTerm | ChosenClass::JsonText => format!(
             "{hook} has one {} here that K's text does not name ({}, no registry row), which \
@@ -2100,7 +2132,15 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Substitution) => {
                     substitution::evaluate(hook, arguments, definition)
                 }
-                Some(HookNamespace::RangeMap) => rangemap::evaluate(hook, arguments, sort_graph),
+                Some(HookNamespace::RangeMap) => rangemap::evaluate(
+                    hook,
+                    arguments,
+                    sort_graph,
+                    definition
+                        .zip(result_sort)
+                        .and_then(|(definition, sort)| definition.range_map_symbols(sort)),
+                    result_collection,
+                ),
                 Some(HookNamespace::Json) => json::evaluate(hook, arguments, definition),
                 _ => Ok(BuiltinResult::Unsupported(
                     UnsupportedHookReason::NotImplemented,
@@ -8083,6 +8123,9 @@ mod tests {
                 ChosenClass::FreshAssociation,
                 ChosenClass::FloatRounding,
                 ChosenClass::OutsideDomain,
+                ChosenClass::RangeMapOrder,
+                ChosenClass::JsonTerm,
+                ChosenClass::JsonText,
             ]
             .map(ChosenClass::name),
             [
@@ -8095,7 +8138,33 @@ mod tests {
                 "fresh-association",
                 "float-rounding",
                 "outside-domain",
+                "rangemap-order",
+                "json-term",
+                "json-text",
             ]
+        );
+    }
+
+    /// The order of a range map's `keys_list` and `values` at two or more pairs is the class
+    /// `rangemap-order`, which no registry row reads: the detail of its withheld application,
+    /// outside an execution and in a strict one, names kk:t566-rangemap-keys-list-values.
+    #[test]
+    fn the_range_map_order_cites_its_ruling() {
+        let class = ChosenClass::RangeMapOrder;
+        assert!(class.withheld_in_strict() && !class.may_be_undefined());
+        for other in [
+            ChosenClass::Order,
+            ChosenClass::Item,
+            ChosenClass::FloatRounding,
+            ChosenClass::OutsideDomain,
+        ] {
+            assert!(!other.withheld_in_strict(), "{other:?}");
+        }
+        let detail = chosen_detail(&ChosenValue::new("RANGEMAP.keys_list".into(), class), &[]);
+        assert!(
+            detail.contains("kk:t566-rangemap-keys-list-values")
+                && detail.contains("no registry row"),
+            "{detail}"
         );
     }
 

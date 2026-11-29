@@ -37,9 +37,12 @@ use serde::Deserialize;
 /// The set is the console operations and every hook without an evaluator in this backend that
 /// kink-native's census of open hooks lists (`IMPLEMENTATION_CHOSEN_HOOKS`, kink-native
 /// `definition-exclusion/v2`): the hooks a client that reads `unsupportedHooks` instead of
-/// scanning the definition for them relies on this contract for. `RANGEMAP.choice`, which the
-/// census lists, has an evaluator over ground range maps (`choice(.RangeMap)` reads
-/// rangemap-choice-empty), so it is no case here.
+/// scanning the definition for them relies on this contract for. `RANGEMAP.choice`,
+/// `RANGEMAP.keys_list` and `RANGEMAP.values`, which the census lists, have evaluators over
+/// ground range maps (`choice(.RangeMap)` reads rangemap-choice-empty; `keys_list(.RangeMap)` and
+/// `values(.RangeMap)` are `.List`, kk:t566-rangemap-keys-list-values), so they are no cases
+/// here. (Moved: `keys_list(.RangeMap)` and `values(.RangeMap)` were cases while those hooks had
+/// no evaluator.)
 pub const CASES: &[(&str, &str)] = &[
     ("IO.getc", "#getc(0)"),
     ("IO.putc", "#putc(1, 65)"),
@@ -71,8 +74,6 @@ pub const CASES: &[(&str, &str)] = &[
     ("KREFLECTION.kompiledDir", "#kompiledDirectory()"),
     ("KREFLECTION.argv", "#argv()"),
     ("KREFLECTION.printKORE", "#unparseKORE(1)"),
-    ("RANGEMAP.keys_list", "keys_list(.RangeMap)"),
-    ("RANGEMAP.values", "values(.RangeMap)"),
     ("SUBSTITUTION.substMany", "1 [ .Map ]"),
     ("UNIFICATION.renameVariables", "#renameVariables(.K)"),
     ("UNIFICATION.variables", "#variables(.K)"),

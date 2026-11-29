@@ -1184,8 +1184,8 @@ export interface ContradictedClaimFields {
  * element the literal rules leave open, `hook` is the `UNIQUE_ID` of the rule or equation holding
  * it, which a step attempted, or the request's own literal as written. `row` is the open-point
  * registry row the value names, absent for an `outside-domain` value of a hook the shared row set
- * has no row for and for `json-term` and `json-text`, which no row reads
- * (kk:t475-json-string-conversions).
+ * has no row for, for `rangemap-order`, which no row reads (kk:t566-rangemap-keys-list-values),
+ * and for `json-term` and `json-text`, which no row reads (kk:t475-json-string-conversions).
  */
 export interface ChosenValue {
   hook: string
@@ -1203,6 +1203,7 @@ export type ChosenClass =
   | 'fresh-association'
   | 'float-rounding'
   | 'outside-domain'
+  | 'rangemap-order'
   | 'json-term'
   | 'json-text'
 
