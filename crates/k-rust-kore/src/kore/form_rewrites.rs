@@ -3829,7 +3829,7 @@ mod tests {
             format!("\\and{{S{{}}}}({requires}, {requires})"),
             format!("\\and{{S{{}}}}(a{{}}(), {other})"),
             format!("\\and{{S{{}}}}(a{{}}(), {requires}, b{{}}())"),
-            format!("\\and{{S{{}}}}(a{{}}(), \\not{{S{{}}}}(b{{}}()))"),
+            "\\and{S{}}(a{}(), \\not{S{}}(b{}()))".to_owned(),
             format!("\\and{{S{{}}}}(a{{}}(), {elsewhere})"),
         ] {
             let text = module(&format!(

@@ -690,6 +690,9 @@ fn the_identity_json_names_each_identity_applied() {
     assert!(form_rewrites::drop_unapplied_aliases(c95, &["Lbla{}("]).is_err());
 }
 
+/// A text rewrite of the binding: a definition's text to its JSON result, or the refusal.
+type Rewrite = fn(&str) -> Result<String, String>;
+
 /// Every native control through the four identity rewrites: which controls each touches. The
 /// identities keep meaning wherever they apply; this pins where they apply, so that a control the
 /// LLVM wrap newly changes is seen. Each control's text reads back (the rewrites check it).
@@ -712,7 +715,7 @@ fn the_identities_touch_only_the_controls_they_were_admitted_for() {
             toml::Value::String(text) => text.clone(),
             other => std::fs::read_to_string(dir.join(other["$file"].as_str().unwrap())).unwrap(),
         };
-        let rewrites: [(&str, fn(&str) -> Result<String, String>); 3] = [
+        let rewrites: [(&str, Rewrite); 3] = [
             ("tops", form_rewrites::name_left_side_tops),
             ("terminate", form_rewrites::terminate_equation_arguments),
             ("bind", form_rewrites::bind_membership_variables),
