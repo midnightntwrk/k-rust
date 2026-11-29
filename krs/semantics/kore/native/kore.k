@@ -2573,8 +2573,9 @@ module KORE-NATIVE
   syntax Bool ::= unitNoModel(Facts)                                  [function, total, symbol(unitNoModel)]
                 | unitNoModelIn(Facts, List)                          [function, total, symbol(unitNoModelIn)]
                 | unitClash(Facts, KoreSymbolId, UnitLaw)             [function, total, symbol(unitClash)]
-                | apartValued(Facts, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(apartValued)]   // f, a symbol of S, the symbols
-                | twoApartValued(Facts, KoreSymbolId, List, List)     [function, total, symbol(twoApartValued)]
+                | unitClashIn(Facts, KoreSymbolId, KoreSymbolId, List) [function, total, symbol(unitClashIn)]   // c, e, S's valued symbols
+                | apartValued(Facts, KoreSymbolId, List)              [function, total, symbol(apartValued)]   // f, S's valued symbols
+                | twoApartValued(Facts, List, List)                   [function, total, symbol(twoApartValued)]
                 | valuedAt(Facts, KoreSymbolId)                       [function, total, symbol(valuedAt)]
                 | sameResult(Map, KoreSymbolId, KoreSymbolId)         [function, total, symbol(sameResult)]
                 | unitSameResult(SymDecl, SymDecl)                    [function, total, symbol(unitSameResult)]
@@ -2583,30 +2584,36 @@ module KORE-NATIVE
   rule unitNoModelIn(facts(Fu, Di, In, At, Sy), ListItem(C:KoreSymbolId) L)
     => unitClash(facts(Fu, Di, In, At, Sy), C, unitOf(Sy, At, C)) orBool unitNoModelIn(facts(Fu, Di, In, At, Sy), L)
   rule unitNoModelIn(Fa, ListItem(_) L) => unitNoModelIn(Fa, L) [owise]
+  // The four meetings read the symbols of e's result sort whose terms have a value, Vs, the list
+  // computed once (unitOfSort, then unitValued) and bound by unitClashIn.
   rule unitClash(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, unitLaw(E:KoreSymbolId))
-    => (C =/=K E andBool apartWhy(facts(Fu, Di, In, At, Sy), C, E) ==K noWhy)
-       orBool apartValued(facts(Fu, Di, In, At, Sy), C, E, unitOfSort(Sy, E, keys_list(Sy)))
-       orBool (oneWayWhy(facts(Fu, Di, In, At, Sy), C) ==K noWhy
-               andBool (apartValued(facts(Fu, Di, In, At, Sy), E, E, unitOfSort(Sy, E, keys_list(Sy)))
-                        orBool ((oneValueWhy(facts(Fu, Di, In, At, Sy), E) ==K noWhy
-                                 orBool valuedAt(facts(Fu, Di, In, At, Sy), C))
-                                andBool twoApartValued(facts(Fu, Di, In, At, Sy), E, unitOfSort(Sy, E, keys_list(Sy)), unitOfSort(Sy, E, keys_list(Sy))))))
+    => unitClashIn(facts(Fu, Di, In, At, Sy), C, E, unitValued(facts(Fu, Di, In, At, Sy), unitOfSort(Sy, E, keys_list(Sy))))
   rule unitClash(_, _, _) => false [owise]
-  // apartValued(Fa, F, E, Ds): some D of Ds, of E's result sort and not F, whose term has a value,
-  // is apart from F.
-  rule apartValued(_, _, _, .List) => false
-  rule apartValued(facts(Fu, Di, In, At, Sy), F:KoreSymbolId, E:KoreSymbolId, ListItem(D:KoreSymbolId) L)
-    => (D =/=K F andBool sameResult(Sy, D, E) andBool valuedAt(facts(Fu, Di, In, At, Sy), D)
-        andBool apartWhy(facts(Fu, Di, In, At, Sy), F, D) ==K noWhy)
-       orBool apartValued(facts(Fu, Di, In, At, Sy), F, E, L)
-  rule apartValued(Fa, F:KoreSymbolId, E:KoreSymbolId, ListItem(_) L) => apartValued(Fa, F, E, L) [owise]
-  // twoApartValued(Fa, E, Ds, All): some D of Ds, of E's result sort, whose term has a value, is
-  // apart from another such symbol of All.
-  rule twoApartValued(_, _, .List, _) => false
-  rule twoApartValued(facts(Fu, Di, In, At, Sy), E:KoreSymbolId, ListItem(D:KoreSymbolId) L, All)
-    => (sameResult(Sy, D, E) andBool valuedAt(facts(Fu, Di, In, At, Sy), D) andBool apartValued(facts(Fu, Di, In, At, Sy), D, E, All))
-       orBool twoApartValued(facts(Fu, Di, In, At, Sy), E, L, All)
-  rule twoApartValued(Fa, E:KoreSymbolId, ListItem(_) L, All) => twoApartValued(Fa, E, L, All) [owise]
+  rule unitClashIn(Fa, C:KoreSymbolId, E:KoreSymbolId, Vs)
+    => (C =/=K E andBool apartWhy(Fa, C, E) ==K noWhy)
+       orBool apartValued(Fa, C, Vs)
+       orBool (oneWayWhy(Fa, C) ==K noWhy
+               andBool (apartValued(Fa, E, Vs)
+                        orBool ((oneValueWhy(Fa, E) ==K noWhy orBool valuedAt(Fa, C))
+                                andBool twoApartValued(Fa, Vs, Vs))))
+  // unitValued(Fa, Ds): the symbols of Ds whose terms have a value (valuedAt), in Ds's order. The
+  // test is a rule condition and the skip rule is [owise], so each symbol's valuedAt is computed
+  // once.
+  syntax List ::= unitValued(Facts, List) [function, total, symbol(unitValued)]
+  rule unitValued(_, .List) => .List
+  rule unitValued(Fa, ListItem(D:KoreSymbolId) L) => ListItem(D) unitValued(Fa, L)
+    requires valuedAt(Fa, D)
+  rule unitValued(Fa, ListItem(_) L) => unitValued(Fa, L) [owise]
+  // apartValued(Fa, F, Vs): some D of Vs (symbols of e's result sort whose terms have a value) other
+  // than F is apart from F.
+  rule apartValued(_, _, .List) => false
+  rule apartValued(Fa, F:KoreSymbolId, ListItem(D:KoreSymbolId) L)
+    => (D =/=K F andBool apartWhy(Fa, F, D) ==K noWhy) orBool apartValued(Fa, F, L)
+  rule apartValued(Fa, F:KoreSymbolId, ListItem(_) L) => apartValued(Fa, F, L) [owise]
+  // twoApartValued(Fa, Ds, Vs): some D of Ds is apart from another symbol of Vs.
+  rule twoApartValued(_, .List, _) => false
+  rule twoApartValued(Fa, ListItem(D:KoreSymbolId) L, Vs) => apartValued(Fa, D, Vs) orBool twoApartValued(Fa, L, Vs)
+  rule twoApartValued(Fa, ListItem(_) L, Vs) => twoApartValued(Fa, L, Vs) [owise]
   // A term of the symbol has a value at every argument (its one value; or total{}()'s at least
   // one, totalAtLeastOne); the argument sorts' carriers are not empty, so it has one somewhere.
   rule valuedAt(facts(Fu, Di, In, At, Sy), F:KoreSymbolId) => oneValueWhy(facts(Fu, Di, In, At, Sy), F) ==K noWhy orBool totalAtLeastOne(At, F)
@@ -12842,16 +12849,16 @@ module KORE-NATIVE
   // ================================================================ 17. the unit law's symbols
   //
   // Section 3's no model under the unit law (unitClash) asks, at a unit-law symbol c with unit e,
-  // apartValued(.., Ds) and twoApartValued(.., Ds, All) over the symbols of the text. Every
-  // disjunct of both conjoins sameResult(Sy, D, E) for the symbol D it reads, so a symbol of
-  // another result sort than e's adds false to the disjunction, and both functions have the same
-  // value on the symbols of e's result sort as on all symbols. unitOfSort(Sy, E, keys_list(Sy)) is
-  // that list, in keys_list's order. Over all symbols twoApartValued read apartValued's walk of
-  // all symbols at each symbol, every operand of andBool and orBool evaluated, so each symbol's
-  // valuedAt and apartWhy were computed once per symbol: a number of applications quadratic in a
-  // text's symbols (a kompiled text's prelude, 94 symbols at k-c58-final, three unit-law symbols:
-  // about 4.4 million applications of section 3's facts before any step). Over the list the walk
-  // is quadratic only in the symbols of e's result sort. The filter is a rule condition, so a
+  // which symbols D of e's result sort (sameResult(Sy, D, E)) have a value and which of those are
+  // apart; a symbol of another result sort takes no part in any of the four meetings.
+  // unitOfSort(Sy, E, keys_list(Sy)) is that list, in keys_list's order; unitValued (section 3)
+  // keeps those whose terms have a value, and unitClashIn reads that list, computed once. Over all
+  // symbols the pair walk read every symbol at each symbol, every operand of andBool and orBool
+  // evaluated, so each symbol's valuedAt and apartWhy were computed once per symbol: a number of
+  // applications quadratic in a text's symbols (a kompiled text's prelude, 94 symbols at
+  // k-c58-final, three unit-law symbols: about 4.4 million applications of section 3's facts
+  // before any step). Over the list the walk is quadratic only in the symbols of e's result sort
+  // that have a value, and apartWhy alone is read per pair. The filter is a rule condition, so a
   // symbol of another sort reaches no valuedAt, and the skip rule is [owise], so the condition is
   // decided once per symbol.
   syntax List ::= unitOfSort(Map, KoreSymbolId, List) [function, total, symbol(unitOfSort)]   // symbols, e, keys
