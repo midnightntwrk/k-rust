@@ -344,19 +344,10 @@ reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAV
 # decided default distinct-elements (kore.k, choice rule t440-distinct-elements), so c111 holds the
 # default's finals.
 
-# The malformed program n16-map-two-frames's point, carried by a control: a rewrite axiom whose left
-# side is a Map pattern of two frame variables, a(concat(M1, M2)) => b(M1), at the map 1 |-> 2,
-# 3 |-> 4. The text is valid and its end is the four finals over every split of the map
-# (kk:t38-collection-patterns [ruling.kore] (3)); kore.k's gate answers the construct ticket of a
-# hooked symbol in a left side (TICKETS.toml, KK-WAVE0-S2-HOOK-LHS) at concat, a run's answer when
-# written.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c278-n16-map-two-frames/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LHS\\\"\",\"String\"))" } }] }
-cites = "kk:t38-collection-patterns"
-ticket = "KK-WAVE0-S2-HOOK-LHS"
-reason = "statement (3) of the ruling.kore: a Map pattern of two frames is a valid pattern and denotes every split of the map into two disjoint maps, so a(1 |-> 2 3 |-> 4) has four final successors b(.Map), b(1 |-> 2), b(3 |-> 4) and b(1 |-> 2 3 |-> 4); by (4) an executor that does not match several frames answers unsupported, never refused; kore.k answers the ticket of a hooked symbol in a left side at concat"
+# c278-n16-map-two-frames (a(concat(M1, M2)) => b(M1) at the map 1 |-> 2, 3 |-> 4; t38 [ruling.kore]
+# (3)) had an expectation waiver here at KK-WAVE0-S2-HOOK-LHS: dropped by KDCOLL, which matches a Map
+# pattern at every split (kore.k section 12, "matching a collection pattern"), so c278 ends at its
+# four finals.
 
 # t35's idempotency axiom under \implies{R}(\top{R}(), ..) (KERR): not of the erratum's form, so it
 # stays, and the theory has no model by kk:t35-set-concat-overlap (3) and (4). kore.k answers the

@@ -1829,7 +1829,7 @@ module KORE-NATIVE
 
   rule allFormed(_, _, .List) => true
   rule allFormed(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => ctorTerm(Sy, At, lhsTerm(side(L)), true) andBool reqRead(Sy, At, lhsReq(side(L)), lhsTerm(side(L)))
+    => ctorTerm(Sy, At, collHide(Sy, At, lhsTerm(side(L))), true) andBool reqRead(Sy, At, lhsReq(side(L)), lhsTerm(side(L)))
        andBool fnTerm(Sy, At, side(R), true)
        andBool freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)
        andBool allFormed(Sy, At, Rs)
@@ -2669,6 +2669,15 @@ module KORE-NATIVE
   // be a key pair's (headValueWhy, section 12: the matcher's undecided answer, an openAt(..) or an
   // unsupported(..)); worse on those is still commutative, so the walk's order changes nothing.
   rule oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => worse(oneWayAt(Fa, F, Ss), oneWayInAll(Fa, Ps))
+    requires notBool collPat(Fa, `kore'App`(F, Ss, Ps))
+  // A collection pattern (section 12, "matching a collection pattern") is matched at every split of
+  // the collection, one alternative each, so its unit and concatenation fix no occurrence's value
+  // beyond the split's; an element pattern denotes a pair exactly where its arguments denote the
+  // pair's key and value (kk:t34-collection-values [ruling.kore] (2)(c)). So the symbols on a path
+  // to an occurrence are those of the element patterns' arguments.
+  rule [t38-pairs-one-way]: oneWayIn(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => oneWayEls(Fa, ppEls(patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))))
+    requires collPat(Fa, `kore'App`(F, Ss, Ps))
   // A left side's conjunction holds symbols in its operands, each on a path to an occurrence: walked
   // as an application's arguments are (section 4, "a conjunction"; kk:t234-lhs-and-pred).
   rule oneWayIn(Fa, \and { _:KoreSort } ( Ps:KorePatterns )) => oneWayInAll(Fa, Ps)
@@ -2725,7 +2734,10 @@ module KORE-NATIVE
   // Several valuations (kk:t38-collection-patterns [ruling] and reason (2)): a left side may denote T
   // at more than one valuation, a collection pattern at each split of T's collection (section 12,
   // "matching a collection pattern"). matchedAll(Ths): every element of T is in L at each valuation
-  // of Ths, a List of at least two Maps, pairwise different; one valuation is matched, none apart.
+  // of Ths, a List of at least two Maps (one alternative each; two alternatives with one valuation
+  // give one successor twice, which the seen set keeps once); one valuation is matched, none apart.
+  // Only a pattern holding a variable has alternatives (collPat, section 12), so a match of two
+  // ground terms never answers matchedAll.
   // Below a head the alternatives are accs(As), one acc for each, each read as an acc is (its own
   // valuation, flags and Why), and their verdicts joined (mAdd, mDone): the valuations of the
   // matched ones, the apart ones dropping out; where one is undecided, whether its valuation exists
@@ -2736,7 +2748,7 @@ module KORE-NATIVE
                  | undecided(Answer) [symbol(undecided)]
   syntax Acc ::= acc(Map, Bool, Bool, Why) [symbol(acc)]   // the valuation, an argument apart, two occurrences apart, why undecided
                | accs(List)                [symbol(accs)]  // at least two alternatives, each an acc
-  syntax MAcc ::= mAcc(List, Why) [symbol(mAcc)]           // the valuations joined so far, pairwise different; the worse undecided Why
+  syntax MAcc ::= mAcc(List, Why) [symbol(mAcc)]           // the valuations joined so far; the worse undecided Why
   syntax MAcc ::= mAdd(MAcc, Match) [function, total, symbol(mAdd)]
   syntax Match ::= mDone(MAcc)      [function, total, symbol(mDone)]
   syntax List ::= addVal(List, Map)  [function, total, symbol(addVal)]
@@ -2745,8 +2757,7 @@ module KORE-NATIVE
   rule mAdd(mAcc(L, W), matchedAll(Ths)) => mAcc(addVals(L, Ths), W)
   rule mAdd(mAcc(L, W), apart) => mAcc(L, W)
   rule mAdd(mAcc(L, W), undecided(A:Answer)) => mAcc(L, worse(W, why(A)))
-  rule addVal(L, Th) => L ListItem(Th) requires notBool Th in L
-  rule addVal(L, Th) => L requires Th in L
+  rule addVal(L, Th) => L ListItem(Th)
   rule addVals(L, .List) => L
   rule addVals(L, ListItem(Th:Map) Ths) => addVals(addVal(L, Th), Ths)
   rule addVals(L, ListItem(_) Ths) => addVals(L, Ths) [owise]
@@ -2845,6 +2856,8 @@ module KORE-NATIVE
   // every x of the argument's sort (t124 (2), kk:t10-fn-innermost (2)); as a conjunction's operand,
   // \and(P, \top) is P. The matcher is the equations' too: an argument pattern \top holds every value.
   rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)
+  // A Map pattern holding a variable (section 12, "matching a collection pattern"): every split.
+  rule [t38-collection-pattern-match]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collPat(Fa, P) [priority(30)]
   // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
   rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
@@ -3402,7 +3415,7 @@ module KORE-NATIVE
   rule elemIn(Fa, X:KorePattern, ListItem(Y:KorePattern) L, C) => elemAt(Fa, X, L, C, match(Fa, X, Y))
   rule elemIn(_, _, _, _) => cmpUndecided [owise]
   rule elemAt(_, _, _, _, matched(_)) => cmpSame
-  rule elemAt(_, _, _, _, matchedAll(_)) => cmpSame   // two finals: one valuation at most (mDone), so none reaches it
+  rule elemAt(_, _, _, _, matchedAll(_)) => cmpSame   // two finals have no alternatives (collPat): none reaches it
   rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
   rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
 
@@ -4926,7 +4939,7 @@ module KORE-NATIVE
   rule sameOne(apart) => jFails
   rule sameOne(undecided(A:Answer)) => jStop(evStop(A))
   rule sameOne(matched(_)) => jHolds
-  rule sameOne(matchedAll(_)) => jHolds   // two ground values: one valuation at most (mDone), so none reaches it
+  rule sameOne(matchedAll(_)) => jHolds   // two ground values have no alternatives (collPat): none reaches it
 
   rule judgeRest(_, _, _, .List, R) => R
   rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pj(Th, J)) => judgeRest(Cx, Sg, Stk, Cs, pj(Th, jAnd(J, jdg(Cx, Sg, Stk, Th, C))))
@@ -5603,7 +5616,7 @@ module KORE-NATIVE
                 | declGate(Bool, Bool, SymDecl, String, String)               [function, total, symbol(declGate)]
   rule rulesGate(_, _, .List) => formed
   rule rulesGate(Sy, At, ListItem(nrule(_, L:KorePattern, R:KorePattern)) Rs)
-    => lhsGate(Sy, At, lhsTerm(side(L))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G rhsGate(Sy, At, side(R), true)
+    => lhsGate(Sy, At, collHide(Sy, At, lhsTerm(side(L)))) &&G reqGate(Sy, At, lhsReq(side(L)), lhsTerm(side(L))) &&G rhsGate(Sy, At, side(R), true)
        &&G varsGate(freeVars(side(R), .Set) <=Set freeVars(side(L), .Set)) &&G rulesGate(Sy, At, Rs)
   // A rule's requires, as reqRead reads it (section 2): \equals of two terms walked as a right side's,
   // its variables the term part's; another predicate, or a variable the term part lacks, -SIDE.
@@ -6524,7 +6537,7 @@ module KORE-NATIVE
   rule keqBy(noWhy, apart) => hargs(ListItem(hEqK(false)))
   rule keqBy(why(A:Answer), matched(_)) => hargsStop(A)
   rule keqBy(why(A:Answer), apart) => hargsStop(A)
-  rule keqBy(noWhy, matchedAll(_)) => hargs(ListItem(hEqK(true)))   // two values: one valuation at most (mDone), so none reaches these two
+  rule keqBy(noWhy, matchedAll(_)) => hargs(ListItem(hEqK(true)))   // two values have no alternatives (collPat): none reaches these two
   rule keqBy(why(A:Answer), matchedAll(_)) => hargsStop(A)
   rule keqBy(W, undecided(A:Answer)) => hargsStop(whyAnswer(worse(W, why(A))))
   rule hookBy(true, _, _, hargsStop(A:Answer)) => evStop(A)
@@ -9065,10 +9078,183 @@ module KORE-NATIVE
   rule keyBy(Fa, K1:KorePattern, K2:KorePattern) => keyOf(match(Fa, K1, K2), worse(valuesIn(Fa, K1), valuesIn(Fa, K2)))
   rule keyOf(matched(_), noWhy) => kSame
   rule keyOf(matched(_), why(A:Answer)) => kUndec(why(A))
-  rule keyOf(matchedAll(_), noWhy) => kSame   // two values: one valuation at most (mDone), so none reaches these two
+  rule keyOf(matchedAll(_), noWhy) => kSame   // two values have no alternatives (collPat): none reaches these two
   rule keyOf(matchedAll(_), why(A:Answer)) => kUndec(why(A))
   rule keyOf(apart, _) => kApart
   rule keyOf(undecided(A:Answer), _) => kUndec(why(A))
+
+  // Matching a collection pattern (lane KDCOLL; kk:t38-collection-patterns, kk:t34-collection-values,
+  // kk:t36-map-concat, kk:t39-cell-collection-map). A rule's left side may hold, at a Map sort (the
+  // library's by t405 [ruling.kore] (2), or a cell collection's by its (5): c1Sym), a pattern of the
+  // sort's unit, element and concatenation symbols (collRole) over element patterns and frame
+  // variables that holds a variable (collPat); a ground one is read as before, by its ticket.
+  //   - The valuations. t38 [ruling.kore] (2) and (3): a concatenation of element patterns E1 .. En
+  //     and frames M1 .. Mk denotes the map m exactly at the valuations where each Ei denotes a pair
+  //     of m, no two the same pair (a concatenation whose operands have a key in common has no
+  //     value, t36 [ruling.kore] (2)), and the frames take m's other pairs, split among them in every
+  //     way, each frame the map of its part (t36 (3), t34 [ruling.kore] (3): a map is given by its
+  //     pairs). With one frame it takes the rest; with none there is no rest, so a pattern with no
+  //     frame matches a map of exactly n pairs; a frame given no pair is the empty map, the unit
+  //     (t34 [ruling.kore] (2)(b), CONCAT(UNIT, A) = A). Ei = ELEM(P, Q) denotes the pair k |-> v
+  //     exactly where P denotes k and Q denotes v (two pairs are one exactly where their keys and
+  //     values are, t34 [ruling.kore] (2)(c) at n = m = 1), whatever facts ELEM's own attributes
+  //     state; so Ei's arguments are matched against the pair's (pairAcc), each assignment of the
+  //     Ei to distinct pairs and each split of the rest among the frames one alternative, and each
+  //     alternative's verdict as an application's arguments' (collDone; an argument apart: no
+  //     valuation there). The verdicts are joined (mDone, section 4), and the step gives a
+  //     successor for each valuation (t38 [ruling] and reason (2); resOf, section 5). At a cell
+  //     collection the pairs are its instances by their key cells (t39 [ruling.kore]).
+  //   - T's map. A collection term in a configuration stands as its object term (standing), so its
+  //     pairs are its element terms (termPairs), whose keys dec decided pairwise apart before it
+  //     stood (t36's no value at a key in common is dec's, crossed, and is kept there). Another term
+  //     at the sort answers ticketCollArg, as dec does.
+  //   - A frame's value is written as a term of the pattern's concatenation over its pairs, or as
+  //     the sort's unit (the sort's unit{}() attribute), a term of the map it denotes.
+  syntax Bool ::= collPat(Facts, KorePattern)       [function, total, symbol(collPat)]
+                | collPatSA(Map, Map, KorePattern)  [function, total, symbol(collPatSA)]
+  rule collPat(Fa, P:KorePattern) => collPatSA(cxSyOf(Fa), cxAtOf(Fa), P)
+  rule collPatSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => collRole(collMap, hookOf(At, G)) =/=K roleOther andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set andBool c1Sym(Sy, At, G)   // each operand total
+  rule collPatSA(_, _, _) => false [owise]
+  // The parts of a collection pattern: its element patterns, its frames, and whether every part is
+  // one of those (a part of another form, a function's application or a constructor at the sort,
+  // is not read: collHide leaves it to the gate's ticket).
+  syntax PatParts ::= pp(List, List, Bool)                     [symbol(pp)]
+  syntax PatParts ::= patParts(Map, Map, KorePattern)          [function, total, symbol(patParts)]
+                    | ppRole(CollRole, Map, Map, KorePattern)  [function, total, symbol(ppRole)]
+                    | ppJoin(PatParts, PatParts)               [function, total, symbol(ppJoin)]
+  rule patParts(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => ppRole(collRole(collMap, hookOf(At, G)), Sy, At, `kore'App`(G, .KoreSorts, Ps))
+    requires c1Sym(Sy, At, G)
+  rule patParts(_, _, `kore'ElemVar`(X:KoreId, S:KoreSort)) => pp(.List, ListItem(`kore'ElemVar`(X, S)), true)
+  rule patParts(_, _, _) => pp(.List, .List, false) [owise]
+  rule ppRole(roleUnit, _, _, `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns)) => pp(.List, .List, true)
+  rule ppRole(roleElem, _, _, P:KorePattern) => pp(ListItem(P), .List, true)
+  rule ppRole(roleConcat, Sy, At, `kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
+    => ppJoin(patParts(Sy, At, A), patParts(Sy, At, B))
+  rule ppRole(_, _, _, _) => pp(.List, .List, false) [owise]
+  rule ppJoin(pp(E1, F1, B1), pp(E2, F2, B2)) => pp(E1 E2, F1 F2, B1 andBool B2)
+  rule ppJoin(_, _) => pp(.List, .List, false) [owise]
+  syntax List ::= ppEls(PatParts) [function, total, symbol(ppEls)]
+  rule ppEls(pp(Es, _, _)) => Es
+  rule ppEls(_) => .List [owise]
+  syntax Why ::= oneWayEls(Facts, List) [function, total, symbol(oneWayEls)]
+  rule oneWayEls(_, .List) => noWhy
+  rule oneWayEls(Fa, ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => worse(oneWayInAll(Fa, Ps), oneWayEls(Fa, L))
+  rule oneWayEls(Fa, ListItem(_) L) => oneWayEls(Fa, L) [owise]
+
+  // The left side as the gate and allFormed read it: a collection pattern whose parts are element
+  // patterns and frames is read through its element patterns' arguments (a conjunction of them,
+  // ending in \top, which ctorTerm and lhsGate read operand by operand; it is never matched), so a
+  // construct among them names its own ticket; any other collection pattern is left as written, and
+  // its concatenation or element answers the hooked symbol's ticket (ticketHookLhs).
+  syntax KorePattern  ::= collHide(Map, Map, KorePattern)            [function, total, symbol(collHide)]
+                        | collHideBy(Bool, Map, Map, KorePattern)    [function, total, symbol(collHideBy)]
+                        | hideParts(Map, Map, PatParts, KorePattern) [function, total, symbol(hideParts)]
+                        | hideChain(Map, Map, List)                  [function, total, symbol(hideChain)]
+  syntax KorePatterns ::= collHideAll(Map, Map, KorePatterns)        [function, total, symbol(collHideAll)]
+  syntax List ::= elsArgs(List)          [function, total, symbol(elsArgs)]
+                | patsList(KorePatterns) [function, total, symbol(patsList)]
+  rule collHide(Sy, At, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => collHideBy(collPatSA(Sy, At, `kore'App`(G, Ss, Ps)), Sy, At, `kore'App`(G, Ss, Ps))
+  rule collHide(Sy, At, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( collHideAll(Sy, At, Ps) )
+  rule collHide(_, _, P:KorePattern) => P [owise]
+  rule collHideBy(true, Sy, At, P:KorePattern) => hideParts(Sy, At, patParts(Sy, At, P), P)
+  rule collHideBy(false, Sy, At, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(G, Ss, collHideAll(Sy, At, Ps))
+  rule collHideBy(_, _, _, P:KorePattern) => P [owise]
+  rule hideParts(Sy, At, pp(Es, _, true), _) => hideChain(Sy, At, elsArgs(Es))
+  rule hideParts(_, _, _, P:KorePattern) => P [owise]
+  rule hideChain(_, _, .List) => \top { kitemSort() } ( )
+  rule hideChain(Sy, At, ListItem(X:KorePattern) L)
+    => \and { kitemSort() } ( `kore'Patterns`(collHide(Sy, At, X), `kore'Patterns`(hideChain(Sy, At, L), .KorePatterns)) )
+  rule hideChain(Sy, At, ListItem(_) L) => hideChain(Sy, At, L) [owise]
+  rule collHideAll(_, _, .KorePatterns) => .KorePatterns
+  rule collHideAll(Sy, At, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => `kore'Patterns`(collHide(Sy, At, P), collHideAll(Sy, At, Ps))
+  rule elsArgs(.List) => .List
+  rule elsArgs(ListItem(`kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) L) => patsList(Ps) elsArgs(L)
+  rule elsArgs(ListItem(_) L) => elsArgs(L) [owise]
+  rule patsList(.KorePatterns) => .List
+  rule patsList(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => ListItem(P) patsList(Ps)
+
+  // T's pairs: the element terms of its unit, element and concatenation terms.
+  syntax ItemsOf ::= termPairs(Map, Map, KorePattern)          [function, total, symbol(termPairs)]
+                   | pairsBy(CollRole, Map, Map, KorePattern)  [function, total, symbol(pairsBy)]
+  rule termPairs(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => pairsBy(collRole(collMap, hookOf(At, G)), Sy, At, `kore'App`(G, .KoreSorts, Ps))
+    requires c1Sym(Sy, At, G)
+  rule termPairs(_, _, _) => itemsNone [owise]
+  rule pairsBy(roleUnit, _, _, `kore'App`(_:KoreSymbolId, .KoreSorts, .KorePatterns)) => itemsOk(.List)
+  rule pairsBy(roleElem, _, _, P:KorePattern) => itemsOk(ListItem(P))
+  rule pairsBy(roleConcat, Sy, At, `kore'App`(_:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
+    => itemsJoin(termPairs(Sy, At, A), termPairs(Sy, At, B))
+  rule pairsBy(_, _, _, _) => itemsNone [owise]
+
+  // The pattern's concatenation and the sort's unit, which write a frame's value.
+  syntax RestB ::= rb(KoreSymbolId, ElemOf)                 [symbol(rb)]
+  syntax RestB ::= restB(Map, Map, KoreSymbolId)            [function, total, symbol(restB)]
+  syntax ElemOf ::= collUnitAt(Map, KoreSort)               [function, total, symbol(collUnitAt)]
+                  | collUnitIn(List, ElemOf)                [function, total, symbol(collUnitIn)]
+  rule restB(Sy, At, G:KoreSymbolId) => rb(G, collUnitAt(At, resultOf({Sy:Map [ G ]}:>SymDecl))) requires G in_keys(Sy)
+  rule restB(_, _, G:KoreSymbolId) => rb(G, noElem) [owise]
+  rule collUnitAt(At, `kore'Sort'App`(N:KoreId, .KoreSorts)) => collUnitIn({At:Map [ N ]}:>List, noElem) requires N in_keys(At)
+  rule collUnitAt(_, _) => noElem [owise]
+  rule collUnitIn(.List, E) => E
+  rule collUnitIn(ListItem(A:KoreApp) L, E) => collUnitIn(L, elemStep(E, elemNamed(A))) requires attrNamed(A, #token("unit", "KoreId"))
+  rule collUnitIn(ListItem(A:KoreApp) L, E) => collUnitIn(L, E) requires notBool attrNamed(A, #token("unit", "KoreId"))
+  rule collUnitIn(ListItem(_) L, E) => collUnitIn(L, E) [owise]
+
+  syntax Match ::= collMatch(Facts, KorePattern, KorePattern)               [function, total, symbol(collMatch)]
+                 | collMatchBy(Facts, RestB, Why, PatParts, ItemsOf)        [function, total, symbol(collMatchBy)]
+                 | collDone(Why, Acc)                                       [function, total, symbol(collDone)]
+                 | frameMatch(KorePattern, RestB, List)                     [function, total, symbol(frameMatch)]
+  rule collMatch(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), T:KorePattern)
+    => collMatchBy(Fa, restB(cxSyOf(Fa), cxAtOf(Fa), G), oneWayIn(Fa, `kore'App`(G, .KoreSorts, Ps)),
+                   patParts(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(G, .KoreSorts, Ps)), termPairs(cxSyOf(Fa), cxAtOf(Fa), T))
+  rule collMatch(_, _, _) => undecided(unsupported(ticketHookLhs())) [owise]   // collPat reads an application: none reaches it
+  rule collMatchBy(Fa, RB, OW, pp(Es, Fs, true), itemsOk(Ts)) => mDone(assign(Fa, RB, OW, Es, Ts, Fs, acc(.Map, false, false, noWhy), mAcc(.List, noWhy)))
+  rule collMatchBy(_, _, _, pp(_, _, true), itemsNone) => undecided(unsupported(ticketCollArg()))
+  rule collMatchBy(_, _, _, _, _) => undecided(unsupported(ticketHookLhs())) [owise]   // a part of another form: the gate does not read it (collHide), none reaches it
+  // Each element pattern, in order, at each pair not taken yet; then the pairs left to the frames.
+  syntax MAcc ::= assign(Facts, RestB, Why, List, List, List, Acc, MAcc)                     [function, total, symbol(assign)]   // .., element patterns, pairs left, frames, ..
+                | pick(Facts, RestB, Why, KorePattern, List, List, List, List, Acc, MAcc)    [function, total, symbol(pick)]     // .., the pattern, the others, pairs to try, pairs passed, frames, ..
+                | frames(Facts, RestB, Why, List, List, Acc, MAcc)                           [function, total, symbol(frames)]   // .., frames, pairs left, ..
+                | frameSplit(Facts, RestB, Why, KorePattern, List, List, List, List, Acc, MAcc) [function, total, symbol(frameSplit)]   // .., the frame, the frames after it, pairs to place, its pairs, theirs, ..
+                | collEach(Why, List, MAcc)                                                  [function, total, symbol(collEach)]
+  syntax Acc ::= pairAcc(Facts, Acc, KorePattern, KItem) [function, total, symbol(pairAcc)]
+  rule assign(Fa, RB, OW, .List, Ts, Fs, A, M) => frames(Fa, RB, OW, Fs, Ts, A, M)
+  rule assign(Fa, RB, OW, ListItem(E:KorePattern) Es, Ts, Fs, A, M) => pick(Fa, RB, OW, E, Es, Ts, .List, Fs, A, M)
+  rule assign(_, _, _, _, _, _, _, M) => M [owise]
+  rule pick(_, _, _, _, _, .List, _, _, _, M) => M
+  rule pick(Fa, RB, OW, E:KorePattern, Es, ListItem(X) After, Before, Fs, A, M)
+    => pick(Fa, RB, OW, E, Es, After, Before ListItem(X), Fs, A, assign(Fa, RB, OW, Es, Before After, Fs, pairAcc(Fa, A, E, X), M))
+  rule pairAcc(Fa, A, `kore'App`(G:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns), `kore'App`(G, Ss, Xs:KorePatterns)) => matchArgs(Fa, Ps, Xs, A)
+  rule pairAcc(Fa, A, _, _) => addMatch(Fa, A, undecided(unsupported(ticketCollArg()))) [owise]   // a pair of another element symbol: none at one sort
+  rule frames(_, _, OW, .List, .List, A, M) => mAdd(M, collDone(OW, A))
+  rule [t38-no-frame-exact-size]: frames(_, _, _, .List, ListItem(_) _, _, M) => M   // a pair no element pattern takes and no frame: no valuation
+  rule frames(Fa, RB, OW, ListItem(F:KorePattern), Ts, A, M) => mAdd(M, collDone(OW, addMatch(Fa, A, frameMatch(F, RB, Ts))))
+  rule frames(Fa, RB, OW, ListItem(F:KorePattern) ListItem(F2) Fs, Ts, A, M) => frameSplit(Fa, RB, OW, F, ListItem(F2) Fs, Ts, .List, .List, A, M)
+  rule frames(_, _, _, _, _, _, M) => M [owise]
+  // A frame before others: each part of the pairs left, the others taking the rest (t38 (3)).
+  rule frameSplit(Fa, RB, OW, F:KorePattern, Fs, .List, In, Out, A, M) => frames(Fa, RB, OW, Fs, Out, addMatch(Fa, A, frameMatch(F, RB, In)), M)
+  rule frameSplit(Fa, RB, OW, F:KorePattern, Fs, ListItem(X) R, In, Out, A, M)
+    => frameSplit(Fa, RB, OW, F, Fs, R, In ListItem(X), Out, A, frameSplit(Fa, RB, OW, F, Fs, R, In, Out ListItem(X), A, M))
+  // A frame's value: the map of its pairs; of none, the unit (t34 [ruling.kore] (2)(b)).
+  rule [t38-empty-frame-unit]: frameMatch(F:KorePattern, rb(_, elemIs(U:KoreSymbolId)), .List) => matched(F |-> `kore'App`(U, .KoreSorts, .KorePatterns))
+  rule [t38-frame-rest]: frameMatch(F:KorePattern, rb(G:KoreSymbolId, _), ListItem(X:KorePattern) Xs) => matched(F |-> restOf(G, X, Xs))
+  rule frameMatch(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]   // no pair, at a sort that names no unit
+  syntax KorePattern ::= restOf(KoreSymbolId, KorePattern, List) [function, total, symbol(restOf)]
+  rule restOf(_, X:KorePattern, .List) => X
+  rule restOf(G:KoreSymbolId, X:KorePattern, ListItem(Y:KorePattern) Ys) => `kore'App`(G, .KoreSorts, `kore'Patterns`(X, `kore'Patterns`(restOf(G, Y, Ys), .KorePatterns)))
+  rule restOf(_, X:KorePattern, _) => X [owise]
+  // An alternative's verdict: an element pattern's argument apart from its pair's, no valuation
+  // (the pair is not that one, t34 (2)(c)); two occurrences of a variable at apart subterms, apart
+  // where the symbols on their paths are one way (oneWayIn, rule t38-pairs-one-way); else as an
+  // application's (argsDone).
+  rule collDone(_, acc(_, true, _, _)) => apart
+  rule collDone(OW, acc(_, false, true, W)) => apartBelow(OW, W)
+  rule collDone(_, acc(_, false, false, why(A:Answer))) => undecided(A)
+  rule collDone(_, acc(Th, false, false, noWhy)) => matched(Th)
+  rule collDone(OW, accs(As)) => mDone(collEach(OW, As, mAcc(.List, noWhy)))
+  rule collEach(_, .List, M) => M
+  rule collEach(OW, ListItem(A:Acc) As, M) => collEach(OW, As, mAdd(M, collDone(OW, A)))
+  rule collEach(OW, ListItem(_) As, M) => collEach(OW, As, M) [owise]
 
   // The guarded fact (KK-GUARDED-FACT, k-rust-a8's ruling of 2026-11-27). A concatenation term
   // F(A, B), F hooked SET.concat or MAP.concat at t405 [ruling.kore] (2)'s signature (c1Sym), has
