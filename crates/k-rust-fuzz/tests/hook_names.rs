@@ -354,10 +354,11 @@ fn the_pattern_body_warning_counts_only_cases_whose_ends_were_judged() {
 /// `minFloat` gives of the two zeros otherwise: the five cases of N in -2..2 are all
 /// `implementation-chosen-value`, and the reason names the union of the hooks its cases named,
 /// with how many named one. (Moved: the N <= 0 half read a NaN's sign (`FLOAT.sign`, `nan-sign`),
-/// now the decided point float-nan-literal-identity, a recorded reading that marks nothing; before
-/// that they read `Base2String`'s letter case and `substrString` over an empty inner range, now
-/// the open points base2string-letter-case and substr-empty-range-inside, recorded readings too;
-/// before that `MAP.keys_list`'s and `SET.set2list`'s orders, now collection-member-order.)
+/// now the decided row float-nan-literal-identity (point nan-literal-sign), a recorded reading
+/// that marks nothing; before that they read `Base2String`'s letter case and `substrString` over
+/// an empty inner range, now the open points base2string-letter-case and
+/// substr-empty-range-inside, recorded readings too; before that `MAP.keys_list`'s and
+/// `SET.set2list`'s orders, now collection-member-order.)
 #[test]
 fn a_reason_names_every_hook_its_cases_named() {
     let report = run(

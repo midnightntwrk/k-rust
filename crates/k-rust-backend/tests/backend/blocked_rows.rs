@@ -598,6 +598,127 @@ const COVERED_OVERLOAD_EQUAL: ParameterReading = ParameterReading {
     reading: "overload-equal",
 };
 
+/// The pattern searches, of states and of paths, of `definition` from `initial` for `target`
+/// in `mode`, over `search_type`'s states no deeper than `max_depth`.
+fn pattern_searches(
+    definition: &BackendDefinition,
+    initial: &str,
+    target: &str,
+    search_type: SearchType,
+    max_depth: u64,
+    mode: ReadingMode,
+) -> (
+    k_rust_backend::search::PatternSearchResult,
+    k_rust_backend::search::PatternPathSearchResult,
+) {
+    let pattern = |text: &str| Pattern {
+        term: internal_term(definition, text),
+        constraints: Vec::new(),
+    };
+    let options = SearchOptions {
+        search_type,
+        max_depth,
+        reading_mode: mode,
+        ..SearchOptions::default()
+    };
+    (
+        k_rust_backend::search::search_pattern(
+            definition,
+            pattern(initial),
+            &pattern(target),
+            options.clone(),
+        ),
+        k_rust_backend::search::search_pattern_paths(
+            definition,
+            pattern(initial),
+            &pattern(target),
+            options,
+        ),
+    )
+}
+
+/// Whether `incomplete` is one entry, `subject` undecided at depth 0 naming
+/// overload-uncovered-arguments, with no reading recorded: a strict search's stop before its
+/// first step.
+fn searched_open_at_overload_row(
+    incomplete: &[IncompleteSearch],
+    subject: &k_rust_backend::term::Term,
+) -> bool {
+    matches!(
+        incomplete,
+        [IncompleteSearch::Indeterminate { state, reason }]
+            if state.pattern.term == *subject
+                && state.depth == 0
+                && names_overload_row(reason)
+                && state.readings().is_empty()
+    )
+}
+
+/// The pattern-search twin of the run at `MEET` in
+/// `a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`, over the family without
+/// `m`, whose load records overload-covered-arguments#overload-equal: a default pattern search,
+/// of states or of paths, for `done()` matches the state the step by `lift` reaches, which lists
+/// `functional-axiom` and the load's reading, as does the search's record. A strict one takes
+/// neither and does not step: it stops at the subject, before its first step, naming
+/// overload-uncovered-arguments, and finds no match.
+#[test]
+fn a_pattern_search_at_a_covered_overload_takes_the_load_reading_as_a_run_does() {
+    const MEET: &str = "go{}(r{}(inj{SortInt{}, SortExp{}}(one{}()), one{}()))";
+    let open = overload_family_text(false);
+    assert!(open.load_readings().contains(&COVERED_OVERLOAD_EQUAL));
+    let done = internal_term(&open, "done{}()");
+    let subject = internal_term(&open, MEET);
+    let lifted = [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL];
+
+    let (states, paths) = pattern_searches(
+        &open,
+        MEET,
+        "done{}()",
+        SearchType::Final,
+        u64::MAX,
+        ReadingMode::Default,
+    );
+    assert_eq!(states.readings, lifted, "{states:#?}");
+    assert!(
+        matches!(
+            states.matches.as_slice(),
+            [found] if found.state.pattern.term == done && found.state.readings() == lifted
+        ),
+        "{states:#?}"
+    );
+    assert_eq!(paths.readings, lifted, "{paths:#?}");
+    assert!(
+        matches!(
+            paths.matches.as_slice(),
+            [found] if found.witness.pattern.term == done
+                && k_rust_backend::diagnostic::parameter_readings(&found.witness.diagnostics)
+                    == lifted
+        ),
+        "{paths:#?}"
+    );
+
+    let (states, paths) = pattern_searches(
+        &open,
+        MEET,
+        "done{}()",
+        SearchType::Final,
+        u64::MAX,
+        ReadingMode::Strict,
+    );
+    assert_eq!(states.readings, [], "{states:#?}");
+    assert!(states.matches.is_empty(), "{states:#?}");
+    assert!(
+        searched_open_at_overload_row(&states.incomplete, &subject),
+        "{states:#?}"
+    );
+    assert_eq!(paths.readings, [], "{paths:#?}");
+    assert!(paths.matches.is_empty(), "{paths:#?}");
+    assert!(
+        searched_open_at_overload_row(&paths.incomplete, &subject),
+        "{paths:#?}"
+    );
+}
+
 /// The matcher's `Clash::OverloadFamily` refutation follows the same split: the left side
 /// `q(X, Y)` of an equation, an equation head read in `Evaluate` mode with no evidence of a
 /// normal form, against `c()`, a constructor outside the family. That `q(X, Y)` is never `c()`

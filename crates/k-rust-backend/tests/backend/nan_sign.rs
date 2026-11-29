@@ -2,13 +2,13 @@
 //! `NaN` in one format names (determined by `Float2String`'s round trip through the one `NaN`
 //! lexeme per format), whose sign bit `domains.md` does not give: the hook is total, so
 //! `signFloat` of a NaN has a Bool value in every model. The registry row
-//! float-nan-literal-identity decides it (`one-positive-nan`: every NaN literal of a format names
-//! one element, a NaN whose sign is positive), read at `signFloat` of a NaN as any decided point
-//! is: a default-mode run takes `false` and records the reading, a strict run stops there, and
-//! work in no scope leaves the application unevaluated as a defined value. The NaN `--Float`
-//! gives of a NaN is the rest row float-nan-sign-after-negation, read at `--Float`: krust's pick
-//! `sign-kept`, taken and recorded only in default mode. Every other sign is determined and
-//! evaluated in every mode.
+//! float-nan-literal-identity decides it (point nan-literal-sign; `one-positive-nan`: the one NaN
+//! every NaN literal of a format names has a positive sign), read at `signFloat` of a NaN as any
+//! decided point is: a default-mode run takes `false` and records the reading, a strict run stops
+//! there, and work in no scope leaves the application unevaluated as a defined value. The NaN
+//! `--Float` gives of a NaN is the rest row float-nan-sign-after-negation, read at `--Float`:
+//! krust's pick `sign-kept`, taken and recorded only in default mode. Every other sign is
+//! determined and evaluated in every mode.
 
 use k_rust_backend::{
     definition::BackendDefinition,
@@ -97,7 +97,7 @@ fn the_sign_of_a_nan_stays_unevaluated_and_defined_in_no_scope() {
     }
 }
 
-/// A strict run stops at `signFloat` of a NaN, naming the point nan-literal-identity and taking
+/// A strict run stops at `signFloat` of a NaN, naming the point nan-literal-sign and taking
 /// no reading, in either evaluation mode.
 #[test]
 fn the_sign_of_a_nan_halts_a_strict_run() {
@@ -206,8 +206,8 @@ fn taken(scope: &ReadingScope) -> Vec<(&'static str, &'static str)> {
         .collect()
 }
 
-/// float-nan-literal-identity's `one-positive-nan`: every NaN literal of a format names that
-/// format's one NaN, a positive one, and `0.0 /Float 0.0` gives that NaN. In a default-mode
+/// float-nan-literal-identity's `one-positive-nan`: the one NaN every NaN literal of a format
+/// names has a positive sign, and `0.0 /Float 0.0` gives that NaN. In a default-mode
 /// scope `signFloat` of each is `false`, the decided default, taken and recorded at the
 /// application, in either evaluation mode; the quotient also records its own point,
 /// float-zero-divisor.
