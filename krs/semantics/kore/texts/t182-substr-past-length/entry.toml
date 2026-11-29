@@ -88,7 +88,7 @@ value = "some"
 parameter = "substr-end-past-length"
 reading = "characters-in-range"
 decided_by = "KCore"
-reason = "Model check: both readings have models, and neither gives substrString no value; it is declared total (domains.md:1758). Common-value: characters-in-range gives the characters of the string at the interval's indices, which is substrString(S, B, n) where B < n and \"\" where B >= n, and rest gives each interpretation's string, that one among them. So it is the one value both allow. The range sentence (1751-1752) names the interval; indices at which the string has no character give none."
+reason = '''substrString is total (domains.md:1758), and the range sentence (1751-1752) makes its value the characters of the string at the indices of [startIndex..endIndex), in order. An index past the end holds no character and adds none, so substrString("abc", 1, 9) is "bc", as a slice past the end gives in most string libraries (kk:t182-substr-past-length). No other value has a ground in what the operation is for, and the same meaning decides substr-start-after-end and substr-negative-start.'''
 
 [rules]
 hook = ["STRING.substr"]

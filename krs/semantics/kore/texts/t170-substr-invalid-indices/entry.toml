@@ -108,7 +108,7 @@ value = "some"
 parameter = "substr-start-after-end"
 reading = "empty-string"
 decided_by = "KCore"
-reason = "Common-value: empty-string gives \"\" at every pair with startIndex > endIndex, and rest gives each interpretation's string, \"\" among them; \"\" is the one value both allow. A value exists, since substrString is total (domains.md:1758), and the range sentence (1751-1752) names the interval [startIndex..endIndex), which holds no index there. No reading gives no value (kk:t170-substr-invalid-indices (4))."
+reason = '''substrString is declared total (domains.md:1758), so it has a value even where the second fact (1753-1755) calls the indices invalid, and the range sentence (1751-1752) says what its value is about: the characters at the indices of [startIndex..endIndex), in order. That is what a slice is for, and it gives one meaning at every argument. At startIndex > endIndex the interval holds no index, so the value is "" (kk:t170-substr-invalid-indices); the same meaning decides substr-end-past-length and substr-negative-start.'''
 
 [rules]
 hook = ["STRING.substr"]
