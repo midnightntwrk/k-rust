@@ -351,6 +351,7 @@ t296-keq-unnamed-unread = ["hooks"]
 t296-undescribed-none-unread = ["hooks"]
 t792-closure-none-taken = ["defaults"]
 t793-closure-none-taken = ["defaults"]
+t793-any-member-taken = ["defaults"]
 t468-undescribed-closure-none-taken = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-world-closure-none-taken is t468's reading). A written one-value fact: the unnamed

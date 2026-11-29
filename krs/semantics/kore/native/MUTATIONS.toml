@@ -2799,6 +2799,18 @@ misunderstanding = "kk:t793-string-category-results's reading closure-none is ta
   replace = '''rule [t793-string-category-rest]: undRest(undStrCat) => hNoValue'''
 
 [[mutation]]
+id = "t793-any-member-taken"
+misunderstanding = "kk:t793-string-category-results's reading any-member is taken: categoryChar and directionalityChar (STRING.category, STRING.directionality, function and not total, no value stated by K's text, kk:t530-string-category-directionality) have one String each at each argument, the same at every occurrence, none named, so the application is one element, the unnamed application (hUnnamed, as rule t296-undescribed-unnamed gives where a one-value fact is written); the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t793 takes over): a residual of unknown definedness. Two edits, each inside one rule: the value, at the labelled rule t793-string-category-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest), and the head's one value, which section 12 reads from the same answer (hookUnnamedBy): its owise rule, false at every other HArgs as before, reads undRest's answer at hargsUndRest, which no rule of kore.k makes hUnnamed but this edit's first, so the second edit alone changes nothing. With the first edit alone the application is written as an unnamed value but its head is not read as one element, and c1260 answers KK-WAVE0-L3-UNSTATED (krust krun), no reading's end. native/controls/c1260-kdmutbsi-t793-category-defined kills it: go => c(cat(\"A\")), c(X) => d ends unsupported(KK-EQ-SILENT) under rest, the step to d dropping a residual of unknown definedness; taken, {d}. c991-kdundesc-t793-category-rest does not: there the application stands in the end as the same term c(cat(\"A\")) under both"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t793-string-category-rest]: undRest(undStrCat) => hRest'''
+  replace = '''rule [t793-string-category-rest]: undRest(undStrCat) => hUnnamed'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookUnnamedBy(_, _) => false [owise]'''
+  replace = '''rule hookUnnamedBy(H, A) => A ==K hargsUndRest andBool undRest(undClass(H)) ==K hUnnamed [owise]'''
+
+[[mutation]]
 id = "t468-undescribed-closure-none-taken"
 misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at a hook K's text describes nowhere declared a function and not total in an object text (kk:t405-hook-attribute reason (14): MINT.sext or MINT.bytes2MInt so declared): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-undescribed-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c993-kdundesc-t468-sext-rest kills it: under rest go's one final is c(sx(5)), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
