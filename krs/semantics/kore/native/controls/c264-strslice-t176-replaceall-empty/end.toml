@@ -33,8 +33,9 @@ no rule rewrites, final (kk:t06-final-configuration). The [default_end] is {c("x
 count-empty-needle and replace-empty-needle at description.
 What this control tells. t176-rest-taken leaves the count, and so the application, a residual;
 t176-below-length-taken counts 2, and replace("ab", "", "x", 2) is {c("xaxb")};
-t176-1898-holds-taken leaves the count no value, and go no successor, {}; t186-rest-taken (rest past
-the length, 3 > 2) a residual; t186-not-past-length-taken {c("xaxb")}; none is {c("xaxbx")}.
+t176-1898-holds-taken leaves the count no value, and go no successor, {}; none is {c("xaxbx")}.
+t186's mutants at the count 3 differ from it too (equation "xxxab", not-past-length "xaxb", the
+former policy's rest a residual); c562 and c563 are their killers.
 '''
 
 [[end]]

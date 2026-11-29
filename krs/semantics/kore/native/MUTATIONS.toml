@@ -1389,7 +1389,7 @@ misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is take
 
 [[mutation]]
 id = "t186-rest-taken"
-misunderstanding = "the registry row replace-empty-needle's decision before a8's ruling on KCore's rel51 is taken, the policy description-within-length-else-rest: description at 1 <= k <= n, and rest at k > n, the empty S included, where replace(S, \"\", R, k) stays a residual of unknown definedness (h2Rest) (against the decided default description at every k > 0: R before each of the first min(k, n + 1) indices, after the last character too at k > n). native/controls/c563-strslice-t186-replace-empty-rest kills it: go => c(rpl(\"ab\", \"\", \"x\", 3), rpl(\"\", \"\", \"x\", 1)) ends {c(\"xaxbx\", \"x\")}; taken, the two residuals. native/controls/c264-strslice-t176-replaceall-empty kills it too (replace at the count 3 > n): {c(\"xaxbx\")}; taken, the residual"
+misunderstanding = "the registry row replace-empty-needle's decision before a8's ruling on KCore's rel51 is taken, the policy description-within-length-else-rest: description at 1 <= k <= n, and rest at k > n, the empty S included, where replace(S, \"\", R, k) stays a residual of unknown definedness (h2Rest) (against the decided default description at every k > 0: R before each of the first min(k, n + 1) indices, after the last character too at k > n). native/controls/c563-strslice-t186-replace-empty-rest kills it: go => c(rpl(\"ab\", \"\", \"x\", 3), rpl(\"\", \"\", \"x\", 1)) ends {c(\"xaxbx\", \"x\")}; taken, the two residuals (krust krun of the mutant's own kcompile, R51A)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t186-replace-empty-description]: replaceEmptyPick(_, _) => repDescription'''
@@ -1405,7 +1405,7 @@ misunderstanding = "kk:t186-replace-empty-needle's reading equation is taken at 
 
 [[mutation]]
 id = "t186-not-past-length-taken"
-misunderstanding = "the registry row replace-empty-needle's departing column not-past-length is taken (an implementation's value: R before each index below min(k, n), none after the last character, so S's characters each after one R at k > n, and the empty S unchanged) (against the decided default description, whose R stands at the occurrence at n too where k > n). native/controls/c563-strslice-t186-replace-empty-rest kills it: the end is {c(\"xaxbx\", \"x\")}; taken, {c(\"xaxb\", \"\")}. native/controls/c264-strslice-t176-replaceall-empty kills it too: {c(\"xaxbx\")}; taken, {c(\"xaxb\")}"
+misunderstanding = "the registry row replace-empty-needle's departing column not-past-length is taken (an implementation's value: R before each index below min(k, n), none after the last character, so S's characters each after one R at k > n, and the empty S unchanged) (against the decided default description, whose R stands at the occurrence at n too where k > n). native/controls/c563-strslice-t186-replace-empty-rest kills it: the end is {c(\"xaxbx\", \"x\")}; taken, {c(\"xaxb\", \"\")} (krust krun of the mutant's own kcompile, R51A)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t186-replace-empty-description]: replaceEmptyPick(_, _) => repDescription'''

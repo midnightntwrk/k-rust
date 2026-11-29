@@ -875,8 +875,8 @@ labels = ["KORE-NATIVE.t733-count-overlap-rest"]
 # replaceEmptyPick (KDSTR4; R51A, rel51): replace(S, "", R, k) at k > 0, S of length n, decided
 # description at every k (R before each of the first min(k, n + 1) indices), one rule. Alternatives:
 # equation, t186-equation-taken (c562, c563); the departing column not-past-length,
-# t186-not-past-length-taken (c563, c264); rest past the length, the policy this replaces,
-# t186-rest-taken (c563, c264). Controls:
+# t186-not-past-length-taken (c563); rest past the length, the policy this replaces,
+# t186-rest-taken (c563). Controls:
 #   c562: rpl("ab", "", "x", 1) and rpl("ab", "", "x", 2), k <= n = 2, {c("xab", "xaxb")};
 #   c563: rpl("ab", "", "x", 3), k > n = 2, and rpl("", "", "x", 1), the empty S, {c("xaxbx", "x")}.
 [[default]]

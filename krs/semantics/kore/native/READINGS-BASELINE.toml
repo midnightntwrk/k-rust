@@ -387,8 +387,9 @@ strict = false
 # native/UNMUTATED.toml (KDVALUE2S, a8: kore.k's Strings are the host's, so no edit holds a
 # surrogate). rest is expressible (chrChar at a surrogate's number a residual, the edit of
 # t712-rest-taken at rule t712-chrchar-surrogate-no-value): its mutant t802-rest-taken (R51A),
-# killed by c1308.
-"kk:t802-string-surrogate-characters#rest" = { status = "covered-by-mutant" }
+# killed by c1308 under direct krust krun; uncovered until the batch's kink-flow run records the kill
+# in kink.lock.
+"kk:t802-string-surrogate-characters#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t802-string-surrogate-characters#scalar-values-only" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t802-string-surrogate-characters#surrogates-are-characters" = { status = "recorded-no-mutation" }
 # e5-t799 (E5REV6, 2026-11-29): unsettled, no [default] and no registry row (rel33, held for the
@@ -421,3 +422,5 @@ strict = false
 
 [evidence]
 "t112-not-a-definition-evidence" = { status = "uncovered" }
+# R51A: killed by c1409 under direct krust krun; uncovered until the batch's kink-flow run records it.
+"t717-remove-no-value-evidence" = { status = "uncovered" }
