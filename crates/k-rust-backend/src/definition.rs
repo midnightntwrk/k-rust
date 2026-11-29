@@ -4333,18 +4333,23 @@ impl BackendDefinition {
         result.declares_claims |= !result.ceil_claim_heads.is_empty();
         // A predicate equation's left-hand side is brought to the written form subjects are
         // matched in (`simplify::written_lemma_left_side`), once the ceil equations it reads are
-        // all loaded.
+        // all loaded. The sentence's open literals and the rows its `requires` reads are the
+        // sentence's, whatever form its left-hand side takes, and are kept.
         for rule in predicate_rules {
             let lhs = crate::simplify::written_lemma_left_side(&result, rule.lhs.clone());
             let rule = if lhs == rule.lhs {
                 rule
             } else {
-                crate::rule::PredicateRewriteRule::new(
-                    lhs,
-                    rule.rhs,
-                    rule.requires,
-                    rule.attributes,
-                )
+                crate::rule::PredicateRewriteRule {
+                    open_literals: rule.open_literals,
+                    requires_reads: rule.requires_reads,
+                    ..crate::rule::PredicateRewriteRule::new(
+                        lhs,
+                        rule.rhs,
+                        rule.requires,
+                        rule.attributes,
+                    )
+                }
             };
             result
                 .predicate_simplification_theory

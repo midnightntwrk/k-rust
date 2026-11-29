@@ -706,6 +706,13 @@ impl Join<'_, '_> {
             .map(|(variable, value)| (variable.clone(), substitute(value, restore)))
             .collect::<Substitution>();
         if !rule.requires.is_empty() {
+            // A `requires` that reads a row (`rule::RequiresReads`) shown to hold holds by the
+            // load's reading of its encoding as "`P` holds", where the written equality may not
+            // (`\equals(\top, true)` holds nowhere): a step taken on it would rest on the row,
+            // which the check takes no reading of. The rule does not surely apply.
+            if rule.computed_attributes.requires_reads.any() {
+                return None;
+            }
             let instance = rule.requires.instantiate(&substitution);
             let definition = self.context.definition;
             let (predicates, stops) =

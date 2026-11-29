@@ -1506,6 +1506,122 @@ fn a_pair_whose_requires_bound_an_integer_to_nothing_is_refuted() {
     assert_eq!(pairs(&all).len(), 1, "{:?}", all.unjoined());
 }
 
+/// `head(X0) = right requires requires`, `head : Int -> Int`, labelled `id`.
+fn int_equation_requiring(head: &str, requires: &str, right: &str, id: &str) -> String {
+    format!(
+        r#"axiom{{R}} \implies{{R}}(
+            \and{{R}}({requires}, \and{{R}}(\in{{SortInt{{}}, R}}(X0:SortInt{{}}, X:SortInt{{}}), \top{{R}}())),
+            \equals{{SortInt{{}}, R}}({head}{{}}(X0:SortInt{{}}), \and{{SortInt{{}}}}({right}, \top{{SortInt{{}}}}()))
+        ) [UNIQUE'Unds'ID{{}}("{id}")]"#
+    )
+}
+
+/// The encoding `\equals{Bool, R}(P, true)` of a condition `P`.
+fn encoding(condition: &str) -> String {
+    format!(r#"\equals{{SortBool{{}}, R}}({condition}, \dv{{SortBool{{}}}}("true"))"#)
+}
+
+/// A pair's `requires` encoding a predicate at Bool, read as "`P` holds" where the written
+/// equality states that `P` denotes `true` alone (`rule::RequiresReads`). Positive, `\bottom`'s
+/// encoding is refuted in both readings, so the pair is refuted. Under a `\not`, `\top`'s
+/// encoding is refuted by the reading and holds everywhere as written (`\top` at Bool denotes
+/// both values), so the reading's refutation is no conclusion: the overlap is left open, with
+/// results 1 and 2 under conditions not shown to hold. So is it under `\top`'s positive
+/// encoding, which the reading shows to hold.
+#[test]
+fn a_pair_refuted_only_by_the_reading_of_a_negated_encoding_is_left_open() {
+    use super::CheckScope;
+    let refuted = head_free(&format!(
+        "{} {}",
+        int_equation_requiring("f", &encoding(r"\bottom{SortBool{}}()"), &int(1), "one"),
+        int_equation_requiring("f", r"\top{R}()", &int(2), "two"),
+    ));
+    let all = refuted.value_claims_in_scope(CheckScope::All);
+    assert_eq!(
+        (all.counts().pairs, all.counts().refuted),
+        (1, 1),
+        "{:?}",
+        all.counts()
+    );
+    assert!(pairs(&all).is_empty(), "{:?}", all.unjoined());
+    let negated = head_free(&format!(
+        "{} {}",
+        int_equation_requiring(
+            "f",
+            &format!(r"\not{{R}}({})", encoding(r"\top{SortBool{}}()")),
+            &int(1),
+            "one"
+        ),
+        int_equation_requiring("f", r"\top{R}()", &int(2), "two"),
+    ));
+    let all = negated.value_claims_in_scope(CheckScope::All);
+    assert_eq!(
+        (all.counts().pairs, all.counts().refuted),
+        (1, 0),
+        "{:?}",
+        all.counts()
+    );
+    let found = pairs(&all);
+    assert_eq!(found.len(), 1, "{:?}", all.unjoined());
+    assert_eq!(
+        found[0].reason,
+        UnjoinedReason::ConditionOpen,
+        "{:?}",
+        found[0]
+    );
+    // Positive, `\top`'s encoding holds everywhere by the reading and nowhere as written: the
+    // pair's results differ only under conditions not shown to hold, not wherever the overlap
+    // is defined.
+    let held = head_free(&format!(
+        "{} {}",
+        int_equation_requiring("f", &encoding(r"\top{SortBool{}}()"), &int(1), "one"),
+        int_equation_requiring("f", r"\top{R}()", &int(2), "two"),
+    ));
+    let all = held.value_claims_in_scope(CheckScope::All);
+    let found = pairs(&all);
+    assert_eq!(found.len(), 1, "{:?}", all.unjoined());
+    assert_eq!(
+        found[0].reason,
+        UnjoinedReason::ConditionOpen,
+        "{:?}",
+        found[0]
+    );
+}
+
+/// A join step by an equation whose `requires` reads a row and is shown to hold by the reading
+/// (`\top`'s encoding, which holds nowhere as written) would rest on the row, so the join does
+/// not take it: `f(X) = g(X)` beside `f(X) = 1` with `g(X) = 1 requires` that encoding is not
+/// joined. With an unconditional `g(X) = 1` it is.
+#[test]
+fn a_join_takes_no_step_whose_requires_holds_only_by_a_reading() {
+    use super::CheckScope;
+    let pair = |requires: &str| {
+        head_free(&format!(
+            r#"symbol g{{}}(SortInt{{}}) : SortInt{{}} [function{{}}()]
+            {} {} {}"#,
+            int_equation_requiring("f", r"\top{R}()", "g{}(X0:SortInt{})", "via-g"),
+            int_equation_requiring("f", r"\top{R}()", &int(1), "one"),
+            int_equation_requiring("g", requires, &int(1), "g-one"),
+        ))
+    };
+    let unconditional = pair(r"\top{R}()");
+    let all = unconditional.value_claims_in_scope(CheckScope::All);
+    assert!(pairs(&all).is_empty(), "{:?}", all.unjoined());
+    let read = pair(&encoding(r"\top{SortBool{}}()"));
+    let all = read.value_claims_in_scope(CheckScope::All);
+    let found = pairs(&all);
+    assert_eq!(found.len(), 1, "{:?}", all.unjoined());
+    assert_eq!(
+        (
+            found[0].first.attributes.unique_id.as_str(),
+            found[0].second.attributes.unique_id.as_str()
+        ),
+        ("via-g", "one"),
+        "{:?}",
+        found[0]
+    );
+}
+
 /// The integers with `+Int`, `<Int` and `<=Int`, the Booleans with `andBool` and `orBool`, a
 /// list, a map and a set of integers with their hooked sizes, and `g : Int x C -> Int` for each
 /// collection sort `C` (`gList`, `gMap`, `gSet`), with `extra`: nothing to withdraw.
