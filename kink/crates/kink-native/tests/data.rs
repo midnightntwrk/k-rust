@@ -1477,8 +1477,8 @@ endmodule{tail}"#
 
 /// What kink reads of `power_region` (k-rust-backend `definedness`) through k-rust's definedness
 /// walk (`step_events`' `configuration_exists`, `ground_defined_in_scope` under the decided
-/// readings, and the one-sided `ground_defined`): a ground `^Int` or `^%Int` at a negative literal exponent reaches it from
-/// `ground_defined`'s walk (`ceil_term`, `apply_ceil_equation`, `power_domain_in_every_reading`),
+/// readings, and the one-sided `ground_defined`): a ground `^Int` or `^%Int` at a negative
+/// literal exponent reaches it from `ground_defined`'s walk (`ceil_term`, `apply_ceil_equation`, `power_domain_in_every_reading`),
 /// where the head's ceil equations are k-rust's own AM-12 ones, and owes `stated OR
 /// Defined(term)`, `stated` being what every reading of int-pow-negative (int-powmod-negative)
 /// gives: `E >= 0`, and `C` not 0 for `^%Int`. The walk never simplifies an obligation, so that
