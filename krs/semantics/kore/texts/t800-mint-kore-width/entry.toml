@@ -116,4 +116,4 @@ consequence = "A text whose two marks agree at a sort, or that writes an MInt li
 value = "some-or-none"
 
 [rules]
-hook = ["MINT.MInt"]
+attribute = ["nat"]
