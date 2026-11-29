@@ -4774,6 +4774,72 @@ fn a_symbolic_power_domain_is_read_only_in_default_mode() {
     assert_stops_at_blocking(&definition, start);
 }
 
+/// [`a_symbolic_power_domain_is_read_only_in_default_mode`] at `SortN`, a sort hooked `INT.Int`
+/// under another name (kk:t405-hook-attribute D), with `SortBool` under its own: `INT.pow`
+/// computes there, so `1 ^ V` at a negative `V` rests on int-pow-negative as at `SortInt`, and
+/// k-rust's ceil equation stating the policy's reading is read only by a default-mode run, which
+/// records it. A strict run takes no reading: under the negation of what every reading gives,
+/// which nothing refutes, the rule applies with a right-hand side that has no value, and the run
+/// stops before the step. Were the point not found at `SortN`, the strict run would read the
+/// equation and take the successor resting on the reading, unmarked.
+#[test]
+fn a_symbolic_power_at_a_sort_hooked_int_under_another_name_is_read_only_in_default_mode() {
+    let n = |value: i64| format!(r#"\dv{{SortN{{}}}}("{value}")"#);
+    let source = format!(
+        r#"[]
+module MAIN
+  hooked-sort SortN{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  hooked-symbol powN{{}}(SortN{{}}, SortN{{}}) : SortN{{}} [function{{}}(), hook{{}}("INT.pow")]
+  hooked-symbol geN{{}}(SortN{{}}, SortN{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.ge"), smt-hook{{}}(">=")]
+  hooked-symbol eqN{{}}(SortN{{}}, SortN{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("INT.eq")]
+  hooked-symbol orBool{{}}(SortBool{{}}, SortBool{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BOOL.or")]
+  sort SortC{{}} []
+  symbol goN{{}}(SortN{{}}) : SortC{{}} [constructor{{}}()]
+  symbol doneN{{}}(SortN{{}}) : SortC{{}} [constructor{{}}()]
+  axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{R, R}}(
+      \ceil{{SortN{{}}, R}}(powN{{}}(I1:SortN{{}}, I2:SortN{{}})),
+      \equals{{SortBool{{}}, R}}(
+        orBool{{}}(geN{{}}(I2:SortN{{}}, {zero}),
+          orBool{{}}(eqN{{}}(I1:SortN{{}}, {one}), eqN{{}}(I1:SortN{{}}, {minus}))),
+        \dv{{SortBool{{}}}}("true"))
+  )) [simplification{{}}(), {attributes}]
+  {rule}
+endmodule []
+"#,
+        zero = n(0),
+        one = n(1),
+        minus = n(-1),
+        attributes = embedded_domains(3082),
+        rule = go(
+            "goN{}(X:SortN{})",
+            "doneN",
+            &format!("powN{{}}({}, X:SortN{{}})", n(1))
+        ),
+    );
+    let definition = BackendDefinition::internalize(
+        &parse_definition(&source).expect("the definition parses"),
+        "MAIN",
+    )
+    .expect("the definition loads");
+    let start = "goN{}(V:SortN{})";
+    let successor = format!(
+        "{:?}",
+        internal_term(
+            &definition,
+            &format!("doneN{{}}(powN{{}}({}, V:SortN{{}}))", n(1))
+        )
+    );
+    assert_eq!(
+        leaves(&run(&definition, start, ReadingMode::Default)),
+        [(successor, vec![("int-pow-negative", "integer-power")], None)]
+    );
+    assert_stops_at_blocking(&definition, start);
+}
+
 /// The run of `definition` from `start` under the path condition `constraint`, in `mode`, with
 /// `solver`.
 fn run_under(
