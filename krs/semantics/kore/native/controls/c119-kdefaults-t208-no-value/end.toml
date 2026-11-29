@@ -5,6 +5,10 @@
 # from this file.
 module = "C119-KDEFAULTS-T208-NO-VALUE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+pm carries no total{}(), so the shaped text adds no one-value axiom of it, and t208's point stays
+open as below (KSHAPE2).
 The text: a sort N declared with hook{}("INT.Int"); a symbol pm declared with hook{}("INT.powmod")
 at (N, N, N) : N, function{}() and no total{}(); constants go and c of two arguments at N; the
 one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X0, X1))); and the

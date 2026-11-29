@@ -4,6 +4,8 @@
 # beside it from this file.
 module = "C651-ALIAS-RECURSIVE-BESIDE-FIXPOINT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c92-alias-recursive's (constants a and b, their one-value and apart axioms, the alias
 loop{}(X:SortS{}) := loop{}(X:SortS{}) and the rewrite axiom a => loop(b)), and one more axiom,
 \nu{}(@X:SortS{}, @X:SortS{}), a greatest fixpoint, of sort SortS{} (kk:t690-mu-nu-meaning (1)). The start is a.

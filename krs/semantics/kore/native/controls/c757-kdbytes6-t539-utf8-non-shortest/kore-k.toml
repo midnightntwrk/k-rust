@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
 #   go => c(slen(dec("UTF-8", i2b(2, 49327, BE)))). The run starts at go.
 #   The values. i2b(2, 49327, BE) is the bytes C0 AF (kk:t180-int2bytes-length (2)), two whole UTF-8 code

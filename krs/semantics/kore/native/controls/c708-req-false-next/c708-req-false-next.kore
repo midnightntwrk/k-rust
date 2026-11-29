@@ -4,21 +4,24 @@ module C708-REQ-FALSE-NEXT
   // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
   hooked-sort SortN{} [hook{}("INT.Int")]
   hooked-sort SortB{} [hook{}("BOOL.Bool")]
-  symbol Lblgo{}(SortN{}) : SortS{} []
-  symbol Lblb{}() : SortS{} []
-  symbol Lblc{}() : SortS{} []
+  symbol Lblgo{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   // gt is INT.gt by its hook, at (N, N) : B
-  hooked-symbol Lblgt{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.gt")]
+  hooked-symbol Lblgt{}(SortN{}, SortN{}) : SortB{} [function{}(), total{}(), hook{}("INT.gt"), functional{}()]
   // every go-term, b and c denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
   // no element is two of a go-term, b and c
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblb{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblc{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) [constructor{}()]
   // r1: go(X) => b requires X >Int 0, as kompile writes it (no priority attribute: 50)
   axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblgt{}(X:SortN{}, \dv{SortN{}}("0")), \dv{SortB{}}("true"))), Lblb{}()) []
   // r2: go(X) => c, of priority 60
   axiom{} \rewrites{SortS{}} (Lblgo{}(X:SortN{}), Lblc{}()) [priority{}("60")]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblgo{}(X0:SortN{}), Lblgo{}(Y0:SortN{})), Lblgo{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblgt{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortN{}, Lblgo{}(X0:SortN{})), Lblb{}(), Lblc{}(), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

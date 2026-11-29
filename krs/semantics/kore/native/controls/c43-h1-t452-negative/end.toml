@@ -4,6 +4,10 @@
 # file.
 module = "C43-H1-T452-NEGATIVE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added one-value axioms of bnot, band, bxor and bor state one value at each argument, the
+ones the argument derives.
 The text: a sort N declared with hook{}("INT.Int"); symbols bnot, band, bxor and bor declared with
 hook{}("INT.not") at (N) : N and hook{}("INT.and"), hook{}("INT.xor"), hook{}("INT.or") at (N, N) : N;
 constants go and c of six arguments at N; the one-value axioms of go and of every c-term; the apart

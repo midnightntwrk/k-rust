@@ -65,8 +65,14 @@
 //      function the backend's runtime library does not define, so no interpreter of the text can
 //      be linked) is could-not-apply, `backend-refused: llvm-kompile: <its log, scrubbed>`, where
 //      the matching step exited 0 and the log names no std::bad_alloc (codegenRefused). A matching
-//      step that exits nonzero is no refusal here (it gives no answer), whatever its log. Any other
-//      failure gives no answer (exit 1).
+//      step that exits 1 is the backend's refusal only by a signature of MATCHING_REFUSALS (a8's
+//      ruling, 2026-11-29): its log's abort site (the exception's class and the first frame in the
+//      backend's code) is an arm's, and DEF as written holds that arm's shape, a construct outside
+//      the shapes the backend's readers take, read through the binding (matchingRefused); that is
+//      could-not-apply, `backend-refused: llvm-kompile-matching, signature <arm> (..): <the logs>`.
+//      Its exit status alone, or its site alone, is never a refusal: the same sites also stop
+//      texts a named identity brings inside those shapes. Any other failure gives no answer
+//      (exit 1).
 //   3. The run: the interpreter on the start (PGM as the binding prints it) at depth -1, which the
 //      search reads as no bound (llvm-backend runtime/util/search.cpp take_search_steps: a finite
 //      depth counts states taken from the queue and drops the queue silently where it reaches 0,
@@ -131,7 +137,8 @@
 //   could-not-apply  the reason starts with exactly one prefix of REASON_PREFIXES: `adapter-refused:`
 //                    DEF or PGM that does not read, a form step the binding refuses (0a, 0b), an
 //                    end the binding cannot write, or an unread final of an invalid DEF (4);
-//                    `backend-refused:` codegen's refusal (2); `backend-internal-error:` the
+//                    `backend-refused:` codegen's refusal, or the matching step's refusal by
+//                    signature (2); `backend-internal-error:` the
 //                    interpreter's crash on the start (3); after it the reason as given, kept raw.
 // `assumes`: ["free-constructors"] on every answer but `unavailable` (header, "The hypothesis").
 // `readings`: HYPOTHESIS on every answer from step 0c on, and START_READING
@@ -144,7 +151,7 @@
 // canonical one); no view compares them. Every other answer's reason ends with the form counts.
 //
 // A run that gives no answer exits 1 with its reason on stderr: a codegen failure of no known
-// signature, a run that exits nonzero (but as step 3 answers) or outlives LIFETIME_S, a kill at the
+// signature (a matching abort that matches no arm included), a run that exits nonzero (but as step 3 answers) or outlives LIFETIME_S, a kill at the
 // scope's MemoryMax, an end that is no KORE pattern, an end with no final, a final that does not
 // read on a valid DEF. A malformed
 // request exits 2, and so does a tool that is not the pin's.
@@ -363,7 +370,9 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 
 // The prefix of every could-not-apply reason, exactly one, chosen by the phase that stopped the
 // run, never by reading a message (as reference-k-direct.mts's REASON_PREFIXES):
-//   backend-refused:        codegen refuses the text (step 2, codegenRefused);
+//   backend-refused:        codegen refuses the text (step 2, codegenRefused), or the matching
+//                           step aborts with a signature of MATCHING_REFUSALS (step 2,
+//                           matchingRefused);
 //   backend-internal-error: the built interpreter dies on the start with the C++ runtime's report
 //                           of an uncaught exception other than an allocation failure (step 3,
 //                           runCrashed), or by SIGABRT or SIGSEGV under the adapter's fixed
@@ -421,8 +430,205 @@ export function runSignalled(r: RunReply): boolean {
   return r.exit in RUN_SIGNALS && r.guard === "systemd-scope" && r.stack === RUN_STACK_KIB && !r.log.includes("bad_alloc");
 }
 
+// ---------------------------------------------------------------------------------------------
+// The matching step's refusals, by signature (step 2; a8's ruling, 2026-11-29, DECISIONS "LLVM
+// wrap: named identities only; outside-fragment aborts are refusals by signature").
+//
+// llvm-kompile-matching, the backend's Scala step, reads a text only in the shapes its readers
+// enumerate (Parser.scala's splitTop, splitFunction and getPatterns, Generator.scala's genPattern),
+// and outside them it dies with an uncaught JVM exception, exit 1. Such a death is the backend's
+// refusal of the text only where the text itself holds a construct outside those shapes. A site
+// alone does not show that: Generator.scala:142 and Matrix.scala:754 also stop texts that a local
+// matching-logic identity brings inside the shapes (c707-c712: a left side that step 0a's wrap put
+// one \and too deep; c705, c706: \top in a left side; c24, c840: an \in-bound variable on the
+// right), and a TextToKore ParseError also stops c95, whose \mu sits in an alias nothing applies.
+// So a refusal needs both halves of a signature (MATCHING_REFUSALS):
+//   - the site: the JVM's report in the matching step's log (process output): the exception's
+//     class and the first stack frame in the backend's own code, each compared whole. The
+//     exception's message is never read: it renders part of the text;
+//   - the shape: a structural query over DEF as written (r.object: the binding's KORE JSON of it,
+//     and the binding's attribute reader), never over the log. DEF as written, not the text run:
+//     the construct must be the case's own, and no form step writes any of these shapes.
+// A text that holds an arm's shape is outside the backend's fragment, so the refusal is faithful
+// whichever of its sentences the abort stopped at. An abort that matches no arm stays no answer
+// (exit 1), whatever its site; so does a matching step that exits other than 1.
+// Each arm names its shape and the cases it was measured on (llvm-backend 0.1.140, kink's LLVM
+// evidence run of 2026-11-29, triaged by lane e1 against the backend's source; the logs are
+// llvm-direct.fixtures/matching-aborts.json).
+
+// The binding's reader of one sentence's string attribute, beside Binding's functions.
+export interface ShapeQueries {
+  koreSentenceAttributeStringNative(sentence: string, key: string): string | null;
+}
+const SHAPE_REQUIRED = ["koreSentenceAttributeStringNative"] as const;
+
+type Pattern = { tag: string; [k: string]: unknown };
+type Sentence = { tag: string; pattern?: Pattern; attributes: Pattern[]; [k: string]: unknown };
+type DefinitionJson = { definition: { modules: { name: string; sentences: Sentence[] }[] } };
+
+// The direct subpatterns of a KORE JSON v1 pattern (as native/tools/where.ts reads them); a tag
+// this does not know gives no answer rather than a shape read past it.
+const ATOMS = new Set(["Top", "Bottom", "DV", "String", "EVar", "SVar"]);
+function children(p: Pattern): Pattern[] {
+  switch (p.tag) {
+    case "App": return p.args as Pattern[];
+    case "And": case "Or": return p.patterns as Pattern[];
+    case "Not": case "Exists": case "Forall": case "Mu": case "Nu": case "Ceil": case "Floor": return [p.arg as Pattern];
+    case "Next": return [p.dest as Pattern];
+    case "Implies": case "Iff": case "Equals": case "In": return [p.first as Pattern, p.second as Pattern];
+    case "Rewrites": return [p.source as Pattern, p.dest as Pattern];
+    case "LeftAssoc": case "RightAssoc": return p.argss as Pattern[];
+    default:
+      if (ATOMS.has(p.tag)) return [];
+      fail(1, `the matching step's refusal: DEF's JSON holds a pattern tag ${JSON.stringify(p.tag)} the shape reader does not know`);
+  }
+}
+const holds = (p: Pattern, test: (q: Pattern) => boolean): boolean => test(p) || children(p).some((c) => holds(c, test));
+const BINDERS = new Set(["Exists", "Forall", "Mu", "Nu"]);
+// The variables a binder-free pattern names, each by its tag, name and sort.
+function variables(p: Pattern, into = new Set<string>()): Set<string> {
+  if (p.tag === "EVar" || p.tag === "SVar") into.add(JSON.stringify([p.tag, p.name, p.sort]));
+  for (const c of children(p)) variables(c, into);
+  return into;
+}
+// The conjuncts of a premise: its \and operands, nested \and flattened.
+const conjuncts = (p: Pattern): Pattern[] => (p.tag === "And" ? (p.patterns as Pattern[]).flatMap(conjuncts) : [p]);
+
+export type Shape = { sentences: Sentence[]; boolSorts: Set<string>; queries: ShapeQueries };
+export function shapeOf(queries: ShapeQueries, object: ObjectDefinition): Shape {
+  const json = JSON.parse(object.toJson()) as DefinitionJson;
+  const sentences = json.definition.modules.flatMap((m) => m.sentences);
+  const boolSorts = new Set(sentences.filter((s) => s.tag === "Sort" && queries.koreSentenceAttributeStringNative(JSON.stringify(s), "hook") === "BOOL.Bool").map((s) => s.name as string));
+  return { sentences, boolSorts, queries };
+}
+const axiomPatterns = (d: Shape) => d.sentences.filter((s) => s.tag === "Axiom").map((s) => s.pattern as Pattern);
+const rewrites = (d: Shape) => axiomPatterns(d).filter((p) => p.tag === "Rewrites");
+// A function equation as kompile writes it: \implies(premise, \equals(f(..), result)); its premise.
+const premises = (d: Shape) => axiomPatterns(d).filter((p) => p.tag === "Implies" && (p.second as Pattern).tag === "Equals").map((p) => p.first as Pattern);
+// An \equals conjunct whose operands are of no sort hooked BOOL.Bool: no requires the backend reads
+// (it reads a premise only as \equals(b, true) of a Bool term b).
+const nonBoolEquals = (d: Shape, c: Pattern) => {
+  const s = c.argSort as Pattern | undefined;
+  return c.tag === "Equals" && !(s?.tag === "SortApp" && (s.args as unknown[]).length === 0 && d.boolSorts.has(s.name as string));
+};
+
+export type MatchingRefusal = { name: string; exception: string; frame: string; cases: readonly string[]; shape: (d: Shape) => boolean };
+const MATCHING = "org.kframework.backend.llvm.matching.";
+export const MATCHING_REFUSALS: readonly MatchingRefusal[] = [
+  {
+    // A left side holds, inside an argument, \and of two terms, each an application:
+    // `e(d(X, _) #And d(_, b))`. genPattern reads \and only as an as-pattern \and(P, V) of a
+    // variable V; making one term of the two needs their unification under the text's axioms.
+    // Not c706's `c(\and(\top, a))`: \top is no application.
+    name: "lhs-and-of-applications", exception: "scala.MatchError", frame: `${MATCHING}Generator$.genPattern$1(Generator.scala:142)`,
+    cases: ["c450", "c451", "c452"],
+    shape: (d) => rewrites(d).some((r) => {
+      const inArgument = (p: Pattern, under: boolean): boolean =>
+        (under && p.tag === "And" && (p.patterns as Pattern[]).every((q) => q.tag === "App"))
+        || children(p).some((c) => inArgument(c, under || p.tag === "App"));
+      return inArgument(r.source as Pattern, false);
+    }),
+  },
+  {
+    // A left side is \and of a term and \not of a set variable: `a /\ \not @X`. The only
+    // re-encoding is @X := \bottom, a reading of the set variable, not a change of form. Not
+    // c707-c712's \and(L, \equals(..)): no operand there is a \not.
+    name: "lhs-and-negated-set-variable", exception: "scala.MatchError", frame: `${MATCHING}Generator$.genPattern$1(Generator.scala:142)`,
+    cases: ["c652"],
+    shape: (d) => rewrites(d).some((r) => {
+      const s = r.source as Pattern;
+      return s.tag === "And" && (s.patterns as Pattern[]).some((q) => q.tag === "Not" && (q.arg as Pattern).tag === "SVar");
+    }),
+  },
+  {
+    // An axiom holds \next or \nu, which the backend's KORE parser does not implement: it stops
+    // before any attribute is read, so no skip mark helps. Not c95's \mu, which sits only in an
+    // alias that no pattern applies (an alias body is not looked at here).
+    name: "next-or-nu", exception: "com.runtimeverification.k.kore.parser.ParseError", frame: "com.runtimeverification.k.kore.parser.TextToKore.error(TextToKore.scala:852)",
+    cases: ["t421", "c651"],
+    shape: (d) => axiomPatterns(d).some((p) => holds(p, (q) => q.tag === "Next" || q.tag === "Nu")),
+  },
+  {
+    // A function equation's premise has an \equals conjunct of non-Bool operands: `f(c) = b`
+    // beside the \in conjuncts. There is no Bool term to stand for it in the requires slot. Not
+    // c10's bare \in conjunct, which has no \equals.
+    name: "equation-non-bool-premise", exception: "scala.MatchError", frame: `${MATCHING}Parser$.getPatterns(Parser.scala:264)`,
+    cases: ["c27", "c28"],
+    shape: (d) => premises(d).some((p) => conjuncts(p).some((c) => nonBoolEquals(d, c))),
+  },
+  {
+    // A function equation's premise has an \equals conjunct of non-Bool operands, as above, that
+    // names the variable an \in conjunct binds: `f(X0) = b where g(X0) = a`, X0 bound by \in(X0, Y).
+    // The \in-bound variable alone is not this arm (c24 and c840 name it in the result, which an
+    // as-pattern fixes): the non-Bool premise is.
+    name: "equation-non-bool-premise-on-bound-variable", exception: "java.util.NoSuchElementException", frame: `${MATCHING}Matrix.$anonfun$getLeaf$17(Matrix.scala:773)`,
+    cases: ["c18"],
+    shape: (d) => premises(d).some((p) => {
+      const cs = conjuncts(p);
+      const bound = new Set(cs.filter((c) => c.tag === "In" && (c.first as Pattern).tag === "EVar").flatMap((c) => [...variables(c.first as Pattern)]));
+      return cs.some((c) => nonBoolEquals(d, c) && !holds(c, (q) => BINDERS.has(q.tag)) && [...variables(c)].some((v) => bound.has(v)));
+    }),
+  },
+  {
+    // A rewrite, with no binder in it, whose right side names a variable its left side does not
+    // (compared by name and sort): `a => b /\ @X`, `c => cap(Y)`. The backend binds a right side's
+    // variables only from the left side's match, and a variable free on the right alone gets no
+    // value from it: the rule steps to every element of the variable's sort. Not c24's or c840's
+    // \in-bound variable in a function equation: those are no rewrites.
+    name: "rewrite-right-only-variable", exception: "org.kframework.backend.llvm.matching.MatchingException", frame: `${MATCHING}Matrix.liftedTree1$1(Matrix.scala:754)`,
+    cases: ["c403", "c93", "c94"],
+    shape: (d) => rewrites(d).some((r) => {
+      if (holds(r, (q) => BINDERS.has(q.tag))) return false;
+      const left = variables(r.source as Pattern);
+      return [...variables(r.dest as Pattern)].some((v) => !left.has(v));
+    }),
+  },
+  {
+    // An axiom whose priority attribute is the empty string: `priority{}("")`. The backend takes
+    // only a numeral, and kk:t409 leaves the number of "" open, so no reading-free text exists.
+    name: "priority-empty", exception: "java.lang.NumberFormatException", frame: `${MATCHING}Parser$.rulePriority(Parser.scala:161)`,
+    cases: ["c36"],
+    shape: (d) => d.sentences.some((s) => s.tag === "Axiom" && d.queries.koreSentenceAttributeStringNative(JSON.stringify(s), "priority") === ""),
+  },
+  {
+    // A rewrite at a sort variable: `axiom{X} \rewrites{X}(V:X, V:X)`. The backend reads a rule's
+    // sort as a sort application; the only re-encoding is an instance at every sort of the
+    // signature, a semantic expansion, not a change of form.
+    name: "rewrite-at-sort-variable", exception: "java.lang.ClassCastException", frame: `${MATCHING}Parser$SymLib.sortAtt(Parser.scala:136)`,
+    cases: ["c680"],
+    shape: (d) => rewrites(d).some((r) => (r.sort as Pattern).tag === "SortVar"),
+  },
+];
+
+// The matching step's abort site in its log: the class of the exception the JVM reports uncaught
+// in thread main, and the first `at` frame in the backend's own code (its matching package, or the
+// KORE parser it calls). Null where the log holds no such report.
+export type AbortSite = { exception: string; frame: string };
+const BACKEND_CODE = [MATCHING, "com.runtimeverification.k.kore."];
+const UNCAUGHT = 'Exception in thread "main" ';
+export function matchingAbortSite(log: string): AbortSite | null {
+  const lines = log.split("\n");
+  const head = lines.find((l) => l.startsWith(UNCAUGHT));
+  if (head === undefined) return null;
+  const exception = /^[\w.$]+/.exec(head.slice(UNCAUGHT.length))?.[0];
+  const frame = lines.map((l) => /^\tat (\S+)$/.exec(l)?.[1]).find((f) => f !== undefined && BACKEND_CODE.some((p) => f.startsWith(p)));
+  return exception && frame ? { exception, frame } : null;
+}
+
+// The arm whose signature a failed build has, or null: llvm-kompile-matching exited 1, its log's
+// abort site is the arm's, and DEF as written holds the arm's shape.
+export function matchingRefused(queries: ShapeQueries, object: ObjectDefinition, b: BuildReply): MatchingRefusal | null {
+  if (b.built || b.matching.exit !== 1) return null;
+  const site = matchingAbortSite(b.matching.log);
+  if (site === null) return null;
+  const at = MATCHING_REFUSALS.filter((a) => a.exception === site.exception && a.frame === site.frame);
+  if (at.length === 0) return null;
+  const shape = shapeOf(queries, object);
+  return at.find((a) => a.shape(shape)) ?? null;
+}
+
 export interface Run {
-  binding: Binding;
+  binding: Binding & ShapeQueries;
   object: ObjectDefinition; // DEF read by the binding
   module: string;
   pgm: string;
@@ -467,6 +673,8 @@ async function runOnForm(r: Run): Promise<Answer> {
   if (!built.built) {
     const logs = `llvm-kompile-matching exited ${built.matching.exit}${built.matching.log ? `: ${built.matching.log}` : ""}; llvm-kompile exited ${built.codegen.exit}: ${built.codegen.log}`;
     if (codegenRefused(built)) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile: ${logs}`, HYPOTHESIS);
+    const arm = matchingRefused(r.binding, r.object, built);
+    if (arm !== null) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile-matching, signature ${arm.name} (${arm.exception} at ${arm.frame}): ${logs}`, HYPOTHESIS);
     fail(1, `codegen failed with no known refusal: ${logs}`);
   }
 
@@ -673,7 +881,7 @@ async function respond(stdin: string): Promise<Answer> {
   const inputs = readRequest(stdin);
   const defText = inputs.get("DEF")!;
   let object: ObjectDefinition;
-  let binding: Binding;
+  let binding: Binding & ShapeQueries;
   let found: Tools;
   let form: Form;
   try {
@@ -681,8 +889,8 @@ async function respond(stdin: string): Promise<Answer> {
     const krust = process.env.KORE_K_KRUST_DEFINITION;
     if (!bindingPath || !fs.existsSync(bindingPath)) throw new Unavailable("LLVM_DIRECT_BINDING does not name the binding's .node file");
     if (!krust || !fs.existsSync(path.join(krust, "definition.kore"))) throw new Unavailable("KORE_K_KRUST_DEFINITION does not name a krust kcompile directory of kore.k");
-    binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding;
-    for (const f of REQUIRED) {
+    binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding & ShapeQueries;
+    for (const f of [...REQUIRED, ...SHAPE_REQUIRED]) {
       if (typeof (binding as unknown as Record<string, unknown>)[f] !== "function") throw new Unavailable(`the binding ${bindingPath} has no ${f}`);
     }
     try {

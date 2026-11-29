@@ -1,0 +1,33 @@
+[]
+module C1000-FLOAT-TRANSCENDENTAL-AT-ZERO
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // expFloat, cosFloat, sinFloat and atanFloat, by their hook attributes, functions and total, as K's text declares them (domains.md:1613, 1615, 1616, 1620)
+  hooked-symbol Lblexp{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.exp"), functional{}()]
+  hooked-symbol Lblcos{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.cos"), functional{}()]
+  hooked-symbol Lblsin{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.sin"), functional{}()]
+  hooked-symbol Lblatan{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.atan"), functional{}()]
+  // logFloat, tanFloat, asinFloat and acosFloat, by their hook attributes, functions not total, as K's text declares them (domains.md:1614, 1617-1619)
+  hooked-symbol Lbllog{}(SortF{}) : SortF{} [function{}(), hook{}("FLOAT.log")]
+  hooked-symbol Lbltan{}(SortF{}) : SortF{} [function{}(), hook{}("FLOAT.tan")]
+  hooked-symbol Lblasin{}(SortF{}) : SortF{} [function{}(), hook{}("FLOAT.asin")]
+  hooked-symbol Lblacos{}(SortF{}) : SortF{} [function{}(), hook{}("FLOAT.acos")]
+  // ==Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1645)
+  hooked-symbol Lbleq{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.eq")]
+  // the functional axioms kompile writes for a symbol declared total: every exp-, cos-, sin- and atan-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblexp{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblcos{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblsin{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblatan{}(K0:SortF{}))) [functional{}()]
+  // go steps to c of exp and cos at a zero, and of each other operation's value at a zero result compared with 0.0
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblexp{}(\dv{SortF{}}("0.0")), Lblcos{}(\dv{SortF{}}("-0.0")), Lbleq{}(Lblsin{}(\dv{SortF{}}("0.0")), \dv{SortF{}}("0.0")), Lbleq{}(Lblatan{}(\dv{SortF{}}("-0.0")), \dv{SortF{}}("0.0")), Lbleq{}(Lbllog{}(\dv{SortF{}}("1.0")), \dv{SortF{}}("0.0")), Lbleq{}(Lbltan{}(\dv{SortF{}}("0.0")), \dv{SortF{}}("0.0")), Lbleq{}(Lblasin{}(\dv{SortF{}}("0.0")), \dv{SortF{}}("0.0")), Lbleq{}(Lblacos{}(\dv{SortF{}}("1.0")), \dv{SortF{}}("0.0")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortB{}, Y3:SortB{}, Y4:SortB{}, Y5:SortB{}, Y6:SortB{}, Y7:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortB{}, K3:SortB{}, K4:SortB{}, K5:SortB{}, K6:SortB{}, K7:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortB{}, X3:SortB{}, X4:SortB{}, X5:SortB{}, X6:SortB{}, X7:SortB{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortB{}, Y3:SortB{}, Y4:SortB{}, Y5:SortB{}, Y6:SortB{}, Y7:SortB{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortB{}}(X2:SortB{}, Y2:SortB{}), \and{SortB{}}(X3:SortB{}, Y3:SortB{}), \and{SortB{}}(X4:SortB{}, Y4:SortB{}), \and{SortB{}}(X5:SortB{}, Y5:SortB{}), \and{SortB{}}(X6:SortB{}, Y6:SortB{}), \and{SortB{}}(X7:SortB{}, Y7:SortB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortB{}, \exists{SortS{}}(X3:SortB{}, \exists{SortS{}}(X4:SortB{}, \exists{SortS{}}(X5:SortB{}, \exists{SortS{}}(X6:SortB{}, \exists{SortS{}}(X7:SortB{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortB{}, X3:SortB{}, X4:SortB{}, X5:SortB{}, X6:SortB{}, X7:SortB{}))))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

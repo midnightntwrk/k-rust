@@ -3,13 +3,16 @@ module C360-TOKSLICE-HOOKLESS-VALUE
   sort SortS{} []
   // K is declared with hasDomainValues and no hook: the written form of a token sort with no hook
   sort SortK{} [hasDomainValues{}()]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortK{}, SortK{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}, SortK{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortK{}, K1:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortK{}, K1:SortK{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortK{}, X1:SortK{}))) []
   // go steps to c of two tokens, the second written with an escape
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(\dv{SortK{}}("k1"), \dv{SortK{}}("\x6b2"))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortK{}, Y1:SortK{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortK{}, X1:SortK{}), Lblc{}(Y0:SortK{}, Y1:SortK{})), Lblc{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortK{}, \exists{SortS{}}(X1:SortK{}, Lblc{}(X0:SortK{}, X1:SortK{}))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

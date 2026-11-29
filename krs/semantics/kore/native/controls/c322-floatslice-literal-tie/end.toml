@@ -4,6 +4,10 @@
 # from this file.
 module = "C322-FLOATSLICE-LITERAL-TIE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: abs's added one-value axiom holds at elements and names no rounding of the literal, so the
+ticket stands.
 The text: a sort F declared with hook{}("FLOAT.Float"); abs declared with hook{}("FLOAT.abs") at the
 sorts K's text declares it (domains.md:1608); constants go and c of one argument; the one-value
 axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go =>

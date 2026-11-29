@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c1241-kdlist-t356-fill-from-back (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1241-KDLIST-T356-FILL-FROM-BACK"
+argument = '''
+LIST.fill at a negative index whose filled items lie within the list counted from its end,
+kk:t356-list-off-range (4)'s point fillList(L, -1, 1, 0) at L = k(1), k(2).
+The text: c1022's (S, KItem, N hooked INT.Int, L hooked LIST.List with concat cat, element el at
+KItem and unit nil; q and k constructors, K-shaped; fl hooked LIST.fill at (L, N, N, KItem) : L,
+function{}() and not total, as K's text declares fillList, domains.md:1007, so it passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test). No name is read.
+Let L12 be cat(el(k(1)), el(k(2))), the sequence k(1), k(2) (kk:t34-collection-values).
+The start is q(fl(L12, -1, 1, k(0)), nil, nil, k(0), 0).
+The point. fillList(L, index, length, v) is L with the length elements starting at index replaced by
+v (domains.md:1003-1004). Here length = 1 and index = -1: -K <= index with K = 2, and index + length
+= 0 <= 0, so the element filled lies within the list counted from its end, t356 (4)'s window.
+"starting at `index`" does not say whether L[i]'s count from the end (960-963) holds: the point is
+open between from-back-update (the element L[-1] gets filled, the value k(1), k(0)), no-value and
+rest (t356 (6)).
+The strict end. Under from-back-update the start is q(k(1), k(0), nil, nil, k(0), 0), under no-value
+it denotes nothing, under rest it is q at whatever list the interpretation gives or nothing: the end
+is open on kk:t356-list-off-range.
+The end under the registry's decided default no-value (parameter list-off-range,
+kcore/open-points.toml). fl's application has no value, so q at an argument with no value has none
+(kk:t10-fn-innermost (2)): the start denotes nothing, and the end is done of the empty set
+(kk:t07-undefined-initial-term). The application sits in the start, so no kk:t03-applied-rule-blocks
+default is leaned on. It kills t356-fill-from-back-taken (a final q(cat(el(k(1)), el(k(0))), ...))
+and t356-fill-rest-taken (the hook ticket). Kept apart from c1240 (updateList at the same window):
+each ends {} under the default.
+'''
+
+[[end]]
+open = "kk:t356-list-off-range"
+
+[default_end]
+finals = []
+defaults = { list-off-range = "no-value" }

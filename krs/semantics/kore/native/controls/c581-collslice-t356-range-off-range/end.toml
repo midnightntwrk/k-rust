@@ -4,6 +4,12 @@
 # it from this file.
 module = "C581-COLLSLICE-T356-RANGE-OFF-RANGE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts are the one values of q, k, cat, el, nil, size and push, q
+and k one-to-one, and the no-junk axioms of SortKItem{} and SortS{}; rng is not total and gains
+nothing, so K's text still says nothing at range(L, 1, 2), and q's one value, over elements, gives q
+at rng's none no value.
 Node COLLSLICE, lane COLL3: LIST.range removing more items than the list has, kk:t356-list-off-range's
 point range(L, 1, 2) at L = k(1), k(2), at the registry's decided default no-value (parameter
 list-off-range; native/DEFAULTS.toml).

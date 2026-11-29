@@ -4,6 +4,8 @@
 # this file.
 module = "C102-KERR-T35-IMPLIES-KEPT"
 argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the added idem law is t35's
+unconditional form, which c102 is written not to hold.
 The text: c101-kerr-t35-left-out's, with the idempotency equality written under a premise:
 axiom{R} \implies{R}(\top{R}(), \equals{SortC{}, R}(cat(K:SortC{}, K:SortC{}), K:SortC{})) [idem{}()].
 The start is r(cat(el(a), el(b))).

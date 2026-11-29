@@ -4,6 +4,8 @@
 # from this file.
 module = "C507-FLOATSLICE-T143-ZERO-DIVISOR"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort F declared with hook{}("FLOAT.Float"); div declared with hook{}("FLOAT.div"), a
 function and not total, at the sorts K's text declares /Float (domains.md:1566); constants go and c
 of one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one

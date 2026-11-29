@@ -4,6 +4,8 @@
 # from this file.
 module = "C932-KDNANK-NAN-SPELLING-MAP"
 argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the argument derives its end
+from the text holding no axiom, which the shaped text's added axioms make false.
 The text: KItem declared with hook{}("FLOAT.Float"); M with hook{}("MAP.Map"), its element{}()
 attribute naming elem; unit, elem, concat and lookup with hook{}("MAP.unit"), ("MAP.element"),
 ("MAP.concat") and ("MAP.lookup") at () : M, (KItem, KItem) : M, (M, M) : M and (M, KItem) : KItem; a

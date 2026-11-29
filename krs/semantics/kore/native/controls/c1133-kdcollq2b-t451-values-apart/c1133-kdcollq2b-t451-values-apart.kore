@@ -1,0 +1,23 @@
+[]
+module C1133-KDCOLLQ2B-T451-VALUES-APART
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; M is Map's domain by its sort hook, its element bind at
+  // (KItem, KItem); L is List's domain by its sort hook, its element li at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  hooked-sort SortL{} [concat{}(Lbllcat{}()), element{}(Lblli{}()), hook{}("LIST.List"), unit{}(Lbllnil{}())]
+  // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblr{}(SortL{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // merge, bind, empty, lcat, li, lnil and vals are MAP.concat, MAP.element, MAP.unit, LIST.concat,
+  // LIST.element, LIST.unit and MAP.values by their hooks, each declared as K's text declares its
+  // operation (domains.md:365); their names say nothing
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lbllcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblli{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lbllnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblvals{}(SortM{}) : SortL{} [function{}(), hook{}("MAP.values")]
+endmodule []
