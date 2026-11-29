@@ -844,6 +844,7 @@ fn run_driver(
             request_literals,
             start_readings: Vec::new(),
             reading_mode: Default::default(),
+            named_readings: Default::default(),
         },
     )
 }

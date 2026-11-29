@@ -642,6 +642,7 @@ mod cli {
                 start_readings,
                 request_literals: term.request_literals,
                 reading_mode: Default::default(),
+                named_readings: Default::default(),
             },
         )
     }

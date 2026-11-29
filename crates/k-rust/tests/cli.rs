@@ -3987,8 +3987,10 @@ endmodule
 
 /// `krust kcompile` compiles a function rule marked both `owise` and `priority(40)`
 /// (`kk:t212-eq-owise-prio40`'s marks) beside `f(5) => 5` of 50, and `krust krun` on the
-/// compiled definition gives `f(5) = 5` and `f(-5) = 0` in the default mode (under
-/// `--strict-readings` the run stops at its start, at start-counter): the equation's premise states that no other equation of `f`
+/// compiled definition gives `f(5) = 5` and `f(-5) = 0` in the default mode and under
+/// `--strict-readings` alike, the strict run granted only start-counter's `initializer-value`
+/// (`--reading`, [`START_COUNTER_GRANT`]), the reading its start rests on, so that it reaches
+/// the equations: the equation's premise states that no other equation of `f`
 /// applies, so the two equations never both apply and the number its marks leave open
 /// (equation-owise-beside-priority) bears on no application, as at KRS's
 /// `krs/semantics/kore/cases/c59-eq-owise-prio40`. That no reading is recorded is checked on the
@@ -4024,24 +4026,13 @@ fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
             "go(5)",
         ]);
         if strict {
-            command.arg("--strict-readings");
+            // Without the grant a strict krun stops at its admitted start, at start-counter
+            // (`krun_grants_named_readings_and_refuses_others`); granted it, it runs through.
+            command.arg("--strict-readings").args(START_COUNTER_GRANT);
         }
         let output = command.output().unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
         let stderr = String::from_utf8_lossy(&output.stderr);
-        if strict {
-            // A strict krun stops at its admitted start, whose counter content rests on
-            // start-counter's `initializer-value`, before any equation of `f` is tried; it
-            // names no point of the equations. Moved: it ran to `out(5, 0)` (ticket
-            // krust-start-counter-reading).
-            assert!(!output.status.success(), "strict: {stdout}{stderr}");
-            assert!(
-                stderr.contains("stopped at a step depending on start-counter")
-                    && !stderr.contains("equation-owise-beside-priority"),
-                "strict: {stderr}"
-            );
-            continue;
-        }
         assert!(output.status.success(), "strict {strict}: {stdout}{stderr}");
         assert!(
             stdout.contains(r#"Lblout{}(\dv{SortInt{}}("5"), \dv{SortInt{}}("0"))"#),
@@ -9288,19 +9279,24 @@ endmodule
         ],
         "{stdout}"
     );
-    // A strict krun stops at its admitted start, at start-counter, before the application is
-    // reached. Moved: it stopped at float-to-int-non-finite (ticket krust-start-counter-reading).
-    let (strict, strict_readings) = run(&["--strict-readings"]);
+    // A strict krun granted only the reading its start rests on, start-counter's
+    // `initializer-value`, steps from the start and stops at the application, at
+    // float-to-int-non-finite, taking no pick; it records the grant alone.
+    let mut strict_args = vec!["--strict-readings"];
+    strict_args.extend(START_COUNTER_GRANT);
+    let (strict, strict_readings) = run(&strict_args);
     let strict_text = format!(
         "{}{}",
         String::from_utf8_lossy(&strict.stdout),
         String::from_utf8_lossy(&strict.stderr)
     );
+    assert!(!strict.status.success(), "{strict_text}");
     assert!(
-        strict_text.contains("stopped at a step depending on start-counter"),
+        strict_text.contains("float-to-int-non-finite")
+            && !strict_text.contains("stopped at a step depending on start-counter"),
         "{strict_text}"
     );
-    assert!(strict_readings.is_empty(), "{strict_readings:?}");
+    assert_eq!(strict_readings, [START_COUNTER_READING], "{strict_text}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -9513,9 +9509,11 @@ endmodule
             ),
         )
         .unwrap();
-        // The hook takes no reading at `tchr(-1)`: a default-mode run records none of it (a
-        // strict run stops at its start, below).
-        for mode in [&[][..], &["--strict-readings"][..]] {
+        // The hook takes no reading at `tchr(-1)`: a strict run does not stop there, and runs
+        // as the default-mode run does. It is granted only the reading its start rests on,
+        // start-counter's `initializer-value`, without which it stops at the start.
+        let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+        for mode in [&[][..], &strict[..]] {
             let output = output_with_stdin(
                 Command::new(env!("CARGO_BIN_EXE_krust"))
                     .args([
@@ -9536,18 +9534,6 @@ endmodule
             );
             let stdout = String::from_utf8_lossy(&output.stdout);
             let stderr = String::from_utf8_lossy(&output.stderr);
-            if !mode.is_empty() {
-                // A strict krun stops at its admitted start, at start-counter, before any
-                // attempt, so it reaches neither `tchr(-1)` nor the console. Moved: it ran as
-                // the default-mode run does (ticket krust-start-counter-reading).
-                assert!(!output.status.success(), "{order} strict: {stdout}{stderr}");
-                assert!(
-                    stderr.contains("stopped at a step depending on start-counter")
-                        && !stderr.contains("E1 wrote"),
-                    "{order} strict: {stderr}"
-                );
-                continue;
-            }
             assert!(
                 output.status.success(),
                 "{order} {mode:?}: {stdout}{stderr}"
@@ -25486,24 +25472,27 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
         "{stderr}"
     );
     assert!(!stderr.contains("took the reading"), "{stderr}");
-    // The contrast: a strict run takes no reading, so it halts where its work first depends on
-    // one, naming the parameter, and gives no configuration: strict's contract of withholding at
-    // every open point. That is its start: the admitted start is one configuration only under
-    // start-counter's `initializer-value`, so the run stops there, before the first step, at
-    // which it would depend on hook-at-declared-sort (that rule matches its `<task>` beside the
-    // collection's frame, which takes the collection's other tasks only under `hook-carries`).
-    // Moved: the strict run stopped at that first step, naming hook-at-declared-sort (ticket
-    // krust-start-counter-reading).
-    let (success, stdout, stderr, readings) = set_cell_run(&["--strict-readings"]);
+    // The contrast: a strict run takes no reading it is not granted, so it halts at the first
+    // step that depends on one, naming the parameter, and gives no configuration: strict's
+    // contract of withholding at every open point, here hook-at-declared-sort. It is granted only
+    // start-counter's `initializer-value`, the reading its admitted start rests on (without it,
+    // it stops at the start). That is the first step: the rule that applies there matches its
+    // `<task>` beside the collection's frame, which takes the collection's other tasks only under
+    // `hook-carries` (under `dedup` it may hold the matched task again). A rule whose `<task>`
+    // matches no task of the collection reads the point too, since its frame may hold that task
+    // again, an overlap whose value the reading `rest` leaves to the interpretation.
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = set_cell_run(&strict);
     assert!(!success, "strict Set-cell variant: {stdout}");
     assert!(
         stderr.contains("halted at depth 0")
-            && stderr
-                .contains("stopped at a step depending on start-counter, taking no reading of it"),
+            && stderr.contains(
+                "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
+            ),
         "{stderr}"
     );
-    // The halted run still writes its report, of no reading.
-    assert!(readings.is_empty(), "{readings:?}");
+    // The halted run still writes its report, of the grant alone.
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     assert_eq!(stdout.trim(), "", "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
@@ -25527,8 +25516,109 @@ const FUNCTIONAL_AXIOM_READING: &str = "functional-attribute-meaning=functional-
 /// The readings report's row of start-counter's default reading (kk:t439-kompiled-start), which
 /// every default krun of a kompiled definition takes before its first step: its admitted start
 /// writes the `<generatedCounter>` content the counter cell's initializer equation states, one
-/// configuration only under `initializer-value`. A strict krun stops at that start instead.
+/// configuration only under `initializer-value`. A strict krun stops at that start instead,
+/// unless it is granted the reading ([`START_COUNTER_GRANT`]).
 const START_COUNTER_READING: &str = "start-counter=initializer-value";
+
+/// krun's grant of start-counter's `initializer-value` (`--reading`, a reading id of
+/// krust-direct's vocabulary): a strict run so granted takes the reading at its admitted start,
+/// records it, and steps on, so it stops only at a point of its own.
+const START_COUNTER_GRANT: [&str; 2] = ["--reading", "kk:t439-kompiled-start#initializer-value"];
+
+/// krun's `--reading` grants a named reading in the vocabulary of krust-direct's named readings
+/// (`k_rust_backend::open_point::NamedReadings`). A strict run of a kompiled definition stops at
+/// its admitted start, at start-counter, taking no reading; granted start-counter's
+/// `initializer-value` it takes that reading there, records it, and runs to its end. An id that
+/// names no registry row, one that is no reading of its row, an id not in the `kk:` form, and two
+/// readings of one row are each refused before the run, naming the problem.
+#[test]
+fn krun_grants_named_readings_and_refuses_others() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        "module MAIN\n  syntax Cmd ::= \"go\" | \"done\"\n  configuration <k> $PGM:Cmd </k>\n  rule <k> go => done </k>\nendmodule\n",
+    )
+    .unwrap();
+    let run = |extra: &[&str]| {
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args([
+                    "krun",
+                    definition.to_str().unwrap(),
+                    "-m",
+                    "MAIN",
+                    "-s",
+                    "Cmd",
+                    "-e",
+                    "go",
+                ])
+                .args(extra)
+                .env_remove("KRUST_READING_MODE")
+                .stdin(Stdio::null()),
+        );
+        (
+            output.status.success(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+            readings,
+        )
+    };
+    let (success, done, stderr, readings) = run(&[]);
+    assert!(success && done.contains("done"), "{stderr}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    // Strict and ungranted: the run stops at its start, taking no reading.
+    let (success, stdout, stderr, readings) = run(&["--strict-readings"]);
+    assert!(!success && stdout.trim().is_empty(), "{stderr}");
+    assert!(
+        stderr.contains("halted at depth 0")
+            && stderr
+                .contains("stopped at a step depending on start-counter, taking no reading of it"),
+        "{stderr}"
+    );
+    assert!(readings.is_empty(), "{readings:?}");
+    // Strict and granted: the run takes the grant at its start, records it, and ends as the
+    // default run does.
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = run(&strict);
+    assert!(success && stdout == done, "{stderr}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    assert!(!stderr.contains("took the reading"), "{stderr}");
+    // Refused before the run, naming the problem.
+    for (ids, problem) in [
+        (
+            &["kk:t000-no-such-entry#initializer-value"][..],
+            "names no open point of krust's registry",
+        ),
+        (
+            &["kk:t439-kompiled-start#no-such-reading"][..],
+            "names no reading of its point: its readings are kk:t439-kompiled-start#",
+        ),
+        (
+            &["start-counter=initializer-value"][..],
+            "is not kk:<entry>#<reading>",
+        ),
+        (
+            &[
+                "kk:t439-kompiled-start#initializer-value",
+                "kk:t439-kompiled-start#counter-unstated",
+            ][..],
+            "are two readings of one point",
+        ),
+    ] {
+        let mut extra = vec!["--strict-readings"];
+        for id in ids {
+            extra.extend(["--reading", id]);
+        }
+        let (success, stdout, stderr, _) = run(&extra);
+        assert!(!success && stdout.is_empty(), "{ids:?}: {stderr}");
+        assert!(
+            stderr.contains("--reading: ") && stderr.contains(problem),
+            "{ids:?}: {stderr}"
+        );
+        assert!(!stderr.contains("halted at depth"), "{ids:?}: {stderr}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
 
 #[test]
 fn krun_surface_pattern_projects_set_typed_star_cell() {
@@ -25629,17 +25719,20 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
             readings,
         )
     };
-    // The contrast: a strict run stops at its admitted start, whose counter content rests on
-    // start-counter's `initializer-value`, taking no reading, so it reaches no match and prints
-    // none. Moved: the run reached the match, which withheld at hook-at-declared-sort (ticket
-    // krust-start-counter-reading).
-    let (success, stdout, stderr, readings) = depth_zero(&["--strict-readings"]);
+    // The contrast: a strict run's match withholds, taking no reading, so the match is
+    // undecided and the run fails naming the point, printing no match. The run is granted only
+    // start-counter's `initializer-value`, the reading its admitted start rests on, so that it
+    // reaches the match (without it, it stops at the start); it records that grant alone.
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = depth_zero(&strict);
     assert!(!success, "strict --pattern match: {stdout}");
     assert!(
-        stderr.contains("stopped at a step depending on start-counter, taking no reading of it"),
+        stderr.contains(
+            "the --pattern match of the final states stopped at a match depending on hook-at-declared-sort, taking no reading of it"
+        ),
         "{stderr}"
     );
-    assert!(readings.is_empty(), "{readings:?}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     assert_eq!(stdout.trim(), "", "{stdout}");
     // A default run's match takes `hook-carries` and reports it with the run's readings.
     let (success, stdout, stderr, readings) = depth_zero(&[]);
@@ -25769,21 +25862,26 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
                 && stderr.contains(r"\ceil{SortTaskCellSet{}"),
             "{program}: {stderr}"
         );
-        // The contrast: a strict run takes no reading, so it halts where its work first depends
-        // on a point, naming the parameter, and gives no configuration: its admitted start,
-        // whose counter content rests on start-counter's `initializer-value`. Moved: it halted
-        // at the first step, naming hook-at-declared-sort (ticket krust-start-counter-reading).
-        let (output, readings) = run_readings(program, &["--strict-readings"]);
+        // The contrast: a strict run takes no reading it is not granted, so it halts at the
+        // first step that depends on a point, naming the parameter, and gives no configuration.
+        // It is granted only start-counter's `initializer-value`, the reading its admitted start
+        // rests on (without it, it stops at the start), and records that grant alone.
+        let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+        let (output, readings) = run_readings(program, &strict);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "strict {program}: {stderr}");
         assert!(
             stderr.contains(&format!("halted at depth {strict_depth}"))
                 && stderr.contains(
-                    "stopped at a step depending on start-counter, taking no reading of it"
+                    "stopped at a step depending on hook-at-declared-sort, taking no reading of it"
                 ),
             "strict {program}: {stderr}"
         );
-        assert!(readings.is_empty(), "strict {program}: {readings:?}");
+        assert_eq!(
+            readings,
+            [START_COUNTER_READING],
+            "strict {program}: {stderr}"
+        );
         assert_eq!(
             String::from_utf8_lossy(&output.stdout).trim(),
             "",
@@ -30238,13 +30336,15 @@ endmodule []
 /// Two sets sharing an element (`krs/semantics/kore/cases/c131-set-overlap-library-and-cell`),
 /// each beside a rule of the same priority whose result always has a value. (a) At the library
 /// Set sort, `S SetItem(1)` at `S = SetItem(1)`: `SET.concat` is stated there, the overlap has no
-/// value, and `a(SetItem(1))` reaches `doneA` in both modes taking no reading. (b) At the cell
-/// collection `<x multiplicity="*" type="Set">`, a sort hooked `SET.Set` that is not the
-/// library's, two equal `<x> 1 </x>` instances: whether the hook's concatenation is the
+/// value, and `a(SetItem(1))` reaches `doneA` in both modes taking no reading of its own. (b) At
+/// the cell collection `<x multiplicity="*" type="Set">`, a sort hooked `SET.Set` that is not
+/// the library's, two equal `<x> 1 </x>` instances: whether the hook's concatenation is the
 /// operation there is the open point hook-at-declared-sort. Default mode takes its default
 /// `hook-carries`, under which the join has no value, so `b(1)` reaches `doneB` with the
-/// collection empty and reports the reading, a decided one it does not warn of, beside
-/// start-counter's; `--strict-readings` stops at the run's start, at start-counter.
+/// collection empty and reports the reading, a decided one it does not warn of;
+/// `--strict-readings` stops at the step. Every run starts from the admitted start, whose
+/// counter content rests on start-counter's `initializer-value`: a default run records it, and
+/// a strict run is granted it ([`START_COUNTER_GRANT`]) so that it reaches the steps.
 #[test]
 fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_library_set_does_not()
 {
@@ -30265,7 +30365,7 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
             .env_remove("KRUST_READING_MODE")
             .stdin(Stdio::null());
         if strict {
-            command.arg("--strict-readings");
+            command.arg("--strict-readings").args(START_COUNTER_GRANT);
         }
         let (output, readings) = output_with_readings(&mut command);
         (
@@ -30275,17 +30375,15 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
             readings,
         )
     };
-    // The configurations `doneA` and `doneB` start from: each with the collection empty. Every
-    // default run starts from the admitted start and records start-counter's reading; a strict
-    // run stops at that start, before any step. Moved: the strict runs stepped, `a(SetItem(1))`
-    // to `doneA` and `b(1)` to a stop at hook-at-declared-sort (ticket
-    // krust-start-counter-reading).
-    let (_, done_a, _, _) = run("doneA", false);
-    let (_, done_b, _, _) = run("doneB", false);
-    let (success, stdout, stderr, readings) = run("a(SetItem(1))", false);
-    assert!(success && stdout == done_a, "{stderr}");
-    assert!(!stderr.contains("hook-at-declared-sort"), "{stderr}");
-    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    // The configurations `doneA` and `doneB` start from: each with the collection empty.
+    let (_, done_a, _, _) = run("doneA", true);
+    let (_, done_b, _, _) = run("doneB", true);
+    for strict in [false, true] {
+        let (success, stdout, stderr, readings) = run("a(SetItem(1))", strict);
+        assert!(success && stdout == done_a, "{stderr}");
+        assert!(!stderr.contains("hook-at-declared-sort"), "{stderr}");
+        assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    }
     let (success, stdout, stderr, readings) = run("b(1)", false);
     assert!(success && stdout == done_b, "{stderr}");
     assert_eq!(
@@ -30294,16 +30392,14 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
         "{stderr}"
     );
     assert!(!stderr.contains("took the reading"), "{stderr}");
-    for program in ["a(SetItem(1))", "b(1)"] {
-        let (success, stdout, stderr, readings) = run(program, true);
-        assert!(!success && stdout.is_empty(), "{program}: {stderr}");
-        assert!(readings.is_empty(), "{program}: {readings:?}");
-        assert!(
-            stderr.contains(
-                "stopped at a step depending on start-counter, taking no reading of it \
-                 (open-point halt open(start-counter))"
-            ) && !stderr.contains("hook-at-declared-sort"),
-            "{program}: {stderr}"
-        );
-    }
+    let (success, stdout, stderr, readings) = run("b(1)", true);
+    assert!(!success && stdout.is_empty(), "{stderr}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    assert!(
+        stderr.contains(
+            "stopped at a step depending on hook-at-declared-sort, taking no reading of it \
+             (open-point halt open(hook-at-declared-sort))"
+        ),
+        "{stderr}"
+    );
 }

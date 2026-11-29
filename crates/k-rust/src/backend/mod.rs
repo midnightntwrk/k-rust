@@ -3905,6 +3905,8 @@ impl Backend {
                 start_readings: Vec::new(),
                 probe_rules,
                 reading_mode: request.reading_mode.into(),
+                // An execute request names no readings (a search request may, `readings`).
+                named_readings: k_rust_backend::open_point::NamedReadings::default(),
             };
             let observation = observation_rules
                 .map(|rules| observation_options(definition, rules))

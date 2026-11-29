@@ -2348,6 +2348,23 @@ fn run_from_start(
     mode: ReadingMode,
     start_readings: &[ParameterReading],
 ) -> Vec<ExecutionLeaf> {
+    run_from_start_under(
+        definition,
+        initial,
+        mode,
+        start_readings,
+        k_rust_backend::open_point::NamedReadings::default(),
+    )
+}
+
+/// [`run_from_start`] under the named readings `named` (`ExecutionOptions::named_readings`).
+fn run_from_start_under(
+    definition: &BackendDefinition,
+    initial: &str,
+    mode: ReadingMode,
+    start_readings: &[ParameterReading],
+    named: k_rust_backend::open_point::NamedReadings,
+) -> Vec<ExecutionLeaf> {
     k_rust_backend::rewrite::execute_with_solver(
         definition,
         Pattern {
@@ -2357,6 +2374,7 @@ fn run_from_start(
         ExecutionOptions {
             reading_mode: mode,
             start_readings: start_readings.to_vec(),
+            named_readings: named,
             ..ExecutionOptions::default()
         },
         &k_rust_backend::smt::NoSolver,
@@ -2413,6 +2431,25 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
                 && leaf.readings().is_empty()
         ),
         "{strict:#?}"
+    );
+    // Granted: a strict run under the named reading start-counter=initializer-value takes it at
+    // the start and steps on, recording it; it is the start the default run takes.
+    let granted = k_rust_backend::open_point::NamedReadings::from_ids(&[
+        k_rust_backend::open_point::Parameter::named("start-counter")
+            .unwrap()
+            .reading_id("initializer-value"),
+    ])
+    .unwrap();
+    let strict_granted =
+        run_from_start_under(&definition, start, ReadingMode::Strict, &counter, granted);
+    assert!(
+        matches!(
+            strict_granted.as_slice(),
+            [leaf] if leaf.pattern.term == done
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == counter
+        ),
+        "{strict_granted:#?}"
     );
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         let written = run_from_start(&definition, start, mode, &[]);

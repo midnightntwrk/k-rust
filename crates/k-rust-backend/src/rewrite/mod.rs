@@ -919,6 +919,12 @@ pub struct ExecutionOptions {
     /// (the `open(<parameter>)` halt). The
     /// load of the definition reads no mode.
     pub reading_mode: crate::open_point::ReadingMode,
+    /// The named readings the run runs under (`crate::open_point::NamedReadings`), as
+    /// `crate::search::SearchOptions::named_readings` says: at a point they name the run takes
+    /// their reading, in either mode, and every leaf records them whole. A strict run under a
+    /// named reading of a start reading ([`Self::start_readings`]) takes it at its start and
+    /// steps on. Empty by default.
+    pub named_readings: crate::open_point::NamedReadings,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -967,6 +973,7 @@ impl Default for ExecutionOptions {
             start_readings: Vec::new(),
             probe_rules: ProbeRules::default(),
             reading_mode: crate::open_point::ReadingMode::Default,
+            named_readings: crate::open_point::NamedReadings::default(),
         }
     }
 }

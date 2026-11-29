@@ -236,9 +236,12 @@ fn execute_counted(
     // the request asks for (`crate::evaluation`), and knows whether the run has a console.
     let _evaluation =
         crate::evaluation::EvaluationScope::enter_run(options.evaluation, initial_io.is_some());
-    // Every step of the run reads the parameters of KCore's registry in the request's mode
-    // (`crate::open_point`).
-    let _readings = crate::open_point::ReadingScope::enter(options.reading_mode);
+    // Every step of the run reads the parameters of KCore's registry in the request's mode, under
+    // its named readings (`crate::open_point`).
+    let _readings = crate::open_point::ReadingScope::enter_named(
+        options.reading_mode,
+        options.named_readings.clone(),
+    );
     let _domain = crate::term::domain::DomainScope::enter(definition);
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
     let timeout_controller = StepTimeoutController::new(StepTimeoutOptions {
