@@ -3,6 +3,13 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   An end reached at no model (KSHAPE2; nomodel): sentences added to a text with no model leave it with
+#   none, and the shaped text adds no no-confusion, injectivity or one-value axiom here (each
+#   constructor's facts are written by hand); beside the marks only the no-junk axiom of the
+#   constructors' sort is new, which those constructors satisfy, so the inconsistency the argument names
+#   is still the one the run meets.
 #   The text: c72-nomodel-ids-differ's, with e1's two marks written in the other order, owise{}()
 #   then priority{}("40"). An attribute list's order states nothing of e1's number: t12's convention
 #   reads the number from the marks (kk:t12-eq-priority-owise [ruling.kore], "The number is read from

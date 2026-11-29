@@ -4,6 +4,11 @@
 # beside it from this file.
 module = "C901-CASES3-T34-SET-VALUES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts are go apart from r, r one-to-one and the no-junk axioms of
+SortKItem{} (a and b) and SortS{}; no one-value axiom of cat is added, so the text keeps its model,
+and the sets of a and b are as below.
 kk:t34-collection-values at SET.Set, SET.unit and SET.element (and SET.concat), and at the attribute
 keys concat, element and unit as kompile writes them (kk:t794-collection-sort-keys).
 The text: a sort C declared with hook{}("SET.Set") and the attributes concat{}(cat), element{}(el) and

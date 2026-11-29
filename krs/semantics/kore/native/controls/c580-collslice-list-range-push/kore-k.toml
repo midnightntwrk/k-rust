@@ -3,6 +3,8 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   Node COLLSLICE, lane COLL3: LIST.range and LIST.push at their stated values.
 #   The text: c242's sorts and LIST symbols, with rng hooked LIST.range at (L, N, N) : L and push hooked
 #   LIST.push at (SortKItem{}, L) : L, so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test

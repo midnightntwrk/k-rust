@@ -3,6 +3,10 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+#   SortS{} alone, so none names L's datum or states a rounding at T.
 #   The text: a sort F declared with hook{}("FLOAT.Float"); constants go and c of one argument; the
 #   one-value axioms of go and of every c-term; the apart axiom; and the one rewrite axiom go => c(L), L
 #   a \dv of F under no hook. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).

@@ -4,6 +4,8 @@
 # beside it from this file. It is the mutant sortvar-rule-no-instance's control (MUTATIONS.toml).
 module = "C680-SORTVAR-RULE-INSTANCE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: one sort SortS{}, a constant a of SortS{} stated to denote one element, and one rewrite
 axiom with the sort variable X, axiom{X} \rewrites{X}(V:X, V:X). The start is a.
 The end. A rewrite axiom with sort parameters stands for its instances, and enters the closure

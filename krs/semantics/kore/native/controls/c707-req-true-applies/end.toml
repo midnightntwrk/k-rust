@@ -4,6 +4,8 @@
 # from this file.
 module = "C707-REQ-TRUE-APPLIES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at sort S go of one Int argument and the constants b and c, each term stated to denote
 exactly one element and any two of them apart; Int and Bool the hooked sorts INT.Int and
 BOOL.Bool, and gt the hook INT.gt at (Int, Int) : Bool. Two rewrite axioms at S, as kompile writes

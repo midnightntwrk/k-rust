@@ -1,13 +1,14 @@
 []
 module C652-SETVAR-LHS-NEGATIVE
   sort SortS{} []
-  symbol Lbla{}() : SortS{} []
-  symbol Lblb{}() : SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   // each constant denotes exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
   // no two constants denote one element
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
   // r: a /\ not @X => b, the set variable @X free in its left side, under \not
   axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lbla{}(), \not{SortS{}} (@X:SortS{})), Lblb{}()) []
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

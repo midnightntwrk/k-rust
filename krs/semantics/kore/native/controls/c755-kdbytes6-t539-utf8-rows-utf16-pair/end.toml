@@ -4,6 +4,8 @@
 # this file.
 module = "C755-KDBYTES6-T539-UTF8-ROWS-UTF16-PAIR"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: as c753-kdbytes5-codec-values's, without len and enc, and the one rewrite axiom
 go => c(slen(dec("UTF-8", i2b(27, N8, BE))), slen(dec("UTF-16BE", i2b(4, 3623935746, BE))),
 slen(dec("UTF-16LE", i2b(4, 14156511, BE)))), N8 the integer whose 27 big-endian bytes are 41, DF BF,

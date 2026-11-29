@@ -1,0 +1,380 @@
+[
+ {
+  "case": "../texts/t421-next-control",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" com.runtimeverification.k.kore.parser.ParseError: ERROR: Line 12: Column 42: Expected \\top,\\bottom,\\and,\\or,\\implies,\\iff,\\exists,\\forall,\\ceil,\\floor,\\equals,\\in, but '\\ne'\n  axiom{} \\implies{SortS{}} (Lbla{}(), \\next{SortS{}} (Lblb{}())) []\n                                         ^\n\tat com.runtimeverification.k.kore.parser.TextToKore.error(TextToKore.scala:852)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parsePattern(TextToKore.scala:599)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parsePattern(TextToKore.scala:410)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseDeclarations(TextToKore.scala:307)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseModule(TextToKore.scala:182)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseModules(TextToKore.scala:194)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseDefinition(TextToKore.scala:156)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parse(TextToKore.scala:92)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parse(TextToKore.scala:65)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:23)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c10-t211-owise-premise",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: Mem(SortS{},R,Variable(X0,SortS{}),Variable(Z,SortS{})) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$Mem)\n\tat org.kframework.backend.llvm.matching.Parser$.getPatterns(Parser.scala:264)\n\tat org.kframework.backend.llvm.matching.Parser$.splitFunction(Parser.scala:280)\n\tat org.kframework.backend.llvm.matching.Parser$.$anonfun$parseFunctionAxioms$2(Parser.scala:404)\n\tat org.kframework.backend.llvm.matching.Parser$.parseAxiomSentence(Parser.scala:195)\n\tat org.kframework.backend.llvm.matching.Parser$.$anonfun$parseFunctionAxioms$1(Parser.scala:404)\n\tat scala.collection.immutable.List.flatMap(List.scala:294)\n\tat scala.collection.immutable.List.flatMap(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Parser$.parseFunctionAxioms(Parser.scala:404)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:64)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c18-undefined-premise",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" java.util.NoSuchElementException: key not found: X0\n\tat scala.collection.immutable.Map$Map1.apply(Map.scala:263)\n\tat org.kframework.backend.llvm.matching.Matrix.$anonfun$getLeaf$17(Matrix.scala:773)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Matrix.getLeaf(Matrix.scala:773)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:912)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Generator$.mkDecisionTree(Generator.scala:268)\n\tat org.kframework.backend.llvm.matching.Matching$.$anonfun$writeDecisionTreeToFile$2(Matching.scala:78)\n\tat scala.collection.immutable.List.map(List.scala:251)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:65)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c24-self-equation",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" org.kframework.backend.llvm.matching.MatchingException: Could not find binding for variable while compiling pattern matching.\n\tat org.kframework.backend.llvm.matching.Matrix.liftedTree1$1(Matrix.scala:754)\n\tat org.kframework.backend.llvm.matching.Matrix.getLeaf(Matrix.scala:746)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:912)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Matrix.$anonfun$compiledCases$2(Matrix.scala:616)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases$lzycompute(Matrix.scala:612)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases(Matrix.scala:606)\n\tat org.kframework.backend.llvm.matching.pattern.SymbolS.tree(SortCategory.scala:85)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:907)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Generator$.mkDecisionTree(Generator.scala:268)\n\tat org.kframework.backend.llvm.matching.Matching$.$anonfun$writeDecisionTreeToFile$2(Matching.scala:78)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:65)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c27-and-silent-first",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: Equals(SortS{},R,Application(Lblh{},List(Application(Lblc{},List()))),Application(Lblb{},List())) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$Equals)\n\tat org.kframework.backend.llvm.matching.Parser$.getPatterns(Parser.scala:264)\n\tat org.kframework.backend.llvm.matching.Parser$.getPatterns(Parser.scala:265)\n\tat org.kframework.backend.llvm.matching.Parser$.splitFunction(Parser.scala:291)\n\tat org.kframework.backend.llvm.matching.Parser$.$anonfun$parseFunctionAxioms$2(Parser.scala:404)\n\tat org.kframework.backend.llvm.matching.Parser$.parseAxiomSentence(Parser.scala:195)\n\tat org.kframework.backend.llvm.matching.Parser$.$anonfun$parseFunctionAxioms$1(Parser.scala:404)\n\tat scala.collection.immutable.List.flatMap(List.scala:294)\n\tat scala.collection.immutable.List.flatMap(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Parser$.parseFunctionAxioms(Parser.scala:404)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:64)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c28-and-total-first",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: Equals(SortS{},R,Application(Lblf{},List(Application(Lblc{},List()))),Application(Lblb{},List())) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$Equals)\n\tat org.kframework.backend.llvm.matching.Parser$.getPatterns(Parser.scala:264)\n\tat org.kframework.backend.llvm.matching.Parser$.getPatterns(Parser.scala:265)\n\tat org.kframework.backend.llvm.matching.Parser$.splitFunction(Parser.scala:291)\n\tat org.kframework.backend.llvm.matching.Parser$.$anonfun$parseFunctionAxioms$2(Parser.scala:404)\n\tat org.kframework.backend.llvm.matching.Parser$.parseAxiomSentence(Parser.scala:195)\n\tat org.kframework.backend.llvm.matching.Parser$.$anonfun$parseFunctionAxioms$1(Parser.scala:404)\n\tat scala.collection.immutable.List.flatMap(List.scala:294)\n\tat scala.collection.immutable.List.flatMap(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Parser$.parseFunctionAxioms(Parser.scala:404)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:64)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c341-mintslice-t427-residue",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" java.util.NoSuchElementException: None.get\n\tat scala.None$.get(Option.scala:627)\n\tat scala.None$.get(Option.scala:626)\n\tat org.kframework.backend.llvm.matching.pattern.SortCategory$.getBitwidth(SortCategory.scala:61)\n\tat org.kframework.backend.llvm.matching.pattern.SortCategory$.apply(SortCategory.scala:51)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:180)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$8(Generator.scala:165)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:165)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2154)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "terminate called after throwing an instance of 'std::out_of_range'\n  what():  map::at\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c36-h0b-priority-empty",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" java.lang.NumberFormatException: For input string: \"\"\n\tat java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)\n\tat java.base/java.lang.Integer.parseInt(Integer.java:671)\n\tat java.base/java.lang.Integer.parseInt(Integer.java:777)\n\tat scala.collection.StringOps$.toInt$extension(StringOps.scala:910)\n\tat org.kframework.backend.llvm.matching.Parser$.rulePriority(Parser.scala:161)\n\tat org.kframework.backend.llvm.matching.Parser$.parseAxiomSentence(Parser.scala:210)\n\tat org.kframework.backend.llvm.matching.Parser$.$anonfun$parseTopAxioms$1(Parser.scala:394)\n\tat scala.collection.immutable.List.flatMap(List.scala:294)\n\tat scala.collection.immutable.List.flatMap(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Parser$.parseTopAxioms(Parser.scala:394)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:26)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c403-setvar-rhs-only",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" org.kframework.backend.llvm.matching.MatchingException: Could not find binding for variable while compiling pattern matching.\n\tat org.kframework.backend.llvm.matching.Matrix.liftedTree1$1(Matrix.scala:754)\n\tat org.kframework.backend.llvm.matching.Matrix.getLeaf(Matrix.scala:746)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:912)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Matrix.$anonfun$compiledCases$2(Matrix.scala:616)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases$lzycompute(Matrix.scala:612)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases(Matrix.scala:606)\n\tat org.kframework.backend.llvm.matching.pattern.SymbolS.tree(SortCategory.scala:85)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:907)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:45)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 139,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Segmentation fault      (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c450-lhsand-terms-step",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortExp{},List(Application(Lbld{},List(Variable(VarX,SortExp{}), Variable(Var'Unds'Gen0,SortExp{}))), Application(Lbld{},List(Variable(Var'Unds'Gen1,SortExp{}), Application(Lblb{},List()))))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$8(Generator.scala:165)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:165)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c451-lhsand-operand-apart",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortExp{},List(Application(Lbld{},List(Variable(VarX,SortExp{}), Variable(Var'Unds'Gen0,SortExp{}))), Application(Lbld{},List(Variable(Var'Unds'Gen1,SortExp{}), Application(Lblb{},List()))))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$8(Generator.scala:165)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:165)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c452-lhsand-shared-apart",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortExp{},List(Application(Lbld{},List(Variable(VarX,SortExp{}), Variable(Var'Unds'Gen0,SortExp{}))), Application(Lbld{},List(Variable(Var'Unds'Gen1,SortExp{}), Application(Lblb{},List()))))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$8(Generator.scala:165)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:165)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c651-alias-recursive-beside-fixpoint",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" com.runtimeverification.k.kore.parser.ParseError: ERROR: Line 18: Column 13: Expected \\top,\\bottom,\\and,\\or,\\implies,\\iff,\\exists,\\forall,\\ceil,\\floor,\\equals,\\in, but '\\nu'\n  axiom{} \\nu{} (@X:SortS{}, @X:SortS{}) []\n            ^\n\tat com.runtimeverification.k.kore.parser.TextToKore.error(TextToKore.scala:852)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parsePattern(TextToKore.scala:599)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseDeclarations(TextToKore.scala:307)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseModule(TextToKore.scala:182)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseModules(TextToKore.scala:194)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseDefinition(TextToKore.scala:156)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parse(TextToKore.scala:92)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parse(TextToKore.scala:65)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:23)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 139,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Segmentation fault      (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c652-setvar-lhs-negative",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortS{},List(Application(Lbla{},List()), Not(SortS{},SetVariable(@X,SortS{})))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c680-sortvar-rule-instance",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" java.lang.ClassCastException: class com.runtimeverification.k.kore.implementation$ConcreteClasses$SortVariable cannot be cast to class com.runtimeverification.k.kore.CompoundSort (com.runtimeverification.k.kore.implementation$ConcreteClasses$SortVariable and com.runtimeverification.k.kore.CompoundSort are in unnamed module of loader 'app')\n\tat org.kframework.backend.llvm.matching.Parser$SymLib.sortAtt(Parser.scala:136)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:183)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c705-lhs-top-step",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: Top(SortExp{}) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$Top)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$8(Generator.scala:165)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:165)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c706-lhs-top-and-apart",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortExp{},List(Top(SortExp{}), Application(Lbla{},List()))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$8(Generator.scala:165)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:165)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c707-req-true-applies",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortS{},List(Application(Lblgo{},List(Variable(X,SortN{}))), Equals(SortB{},SortS{},Application(Lblgt{},List(Variable(X,SortN{}), DomainValue(SortN{},0))),DomainValue(SortB{},true)))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c708-req-false-next",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortS{},List(Application(Lblgo{},List(Variable(X,SortN{}))), Equals(SortB{},SortS{},Application(Lblgt{},List(Variable(X,SortN{}), DomainValue(SortN{},0))),DomainValue(SortB{},true)))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c709-req-undefined-next",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortS{},List(Application(Lblgo{},List(Variable(X,SortN{}))), Equals(SortB{},SortS{},Application(Lblgt{},List(Application(Lbltdiv{},List(DomainValue(SortN{},10), Variable(X,SortN{}))), DomainValue(SortN{},0))),DomainValue(SortB{},true)))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2140)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c710-req-larger-not-judged",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortS{},List(Application(Lblgo{},List(Variable(X,SortM{}))), Equals(SortB{},SortS{},Application(Lblloop{},List(Variable(X,SortM{}))),DomainValue(SortB{},true)))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2154)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c711-req-larger-undecided-unjudged",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortS{},List(Application(Lblgo{},List(Variable(X,SortN{}))), Equals(SortB{},SortS{},Application(Lblloop{},List(Variable(X,SortN{}))),DomainValue(SortB{},true)))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2154)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c712-req-judged-after-empty",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" scala.MatchError: And(SortS{},List(Application(Lblgo{},List(Variable(X,SortN{}))), Equals(SortB{},SortS{},Application(Lblgt{},List(Variable(X,SortN{}), DomainValue(SortN{},0))),DomainValue(SortB{},true)))) (of class com.runtimeverification.k.kore.implementation$ConcreteClasses$And)\n\tat org.kframework.backend.llvm.matching.Generator$.genPattern$1(Generator.scala:142)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genPatterns$13(Generator.scala:191)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Generator$.genPatterns(Generator.scala:191)\n\tat org.kframework.backend.llvm.matching.Generator$.$anonfun$genClauseMatrix$11(Generator.scala:239)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:2154)\n\tat scala.collection.immutable.Vector1.map(Vector.scala:385)\n\tat org.kframework.backend.llvm.matching.Generator$.genClauseMatrix(Generator.scala:239)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:33)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 139,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Segmentation fault      (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c840-selfcyc-self-application-final",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" org.kframework.backend.llvm.matching.MatchingException: Could not find binding for variable while compiling pattern matching.\n\tat org.kframework.backend.llvm.matching.Matrix.liftedTree1$1(Matrix.scala:754)\n\tat org.kframework.backend.llvm.matching.Matrix.getLeaf(Matrix.scala:746)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:912)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Matrix.$anonfun$compiledCases$2(Matrix.scala:616)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases$lzycompute(Matrix.scala:612)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases(Matrix.scala:606)\n\tat org.kframework.backend.llvm.matching.pattern.SymbolS.tree(SortCategory.scala:85)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:907)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Generator$.mkDecisionTree(Generator.scala:268)\n\tat org.kframework.backend.llvm.matching.Matching$.$anonfun$writeDecisionTreeToFile$2(Matching.scala:78)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat scala.collection.immutable.List.map(List.scala:79)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:65)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c93-alias-capture-unread",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" org.kframework.backend.llvm.matching.MatchingException: Could not find binding for variable while compiling pattern matching.\n\tat org.kframework.backend.llvm.matching.Matrix.liftedTree1$1(Matrix.scala:754)\n\tat org.kframework.backend.llvm.matching.Matrix.getLeaf(Matrix.scala:746)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:912)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Matrix.$anonfun$compiledCases$2(Matrix.scala:616)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases$lzycompute(Matrix.scala:612)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases(Matrix.scala:606)\n\tat org.kframework.backend.llvm.matching.pattern.SymbolS.tree(SortCategory.scala:85)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:907)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Matching$.$anonfun$writeDecisionTreeToFile$1(Matching.scala:59)\n\tat org.kframework.backend.llvm.matching.Matching$.$anonfun$writeDecisionTreeToFile$1$adapted(Matching.scala:51)\n\tat scala.collection.IterableOnceOps.foreach(IterableOnce.scala:619)\n\tat scala.collection.IterableOnceOps.foreach$(IterableOnce.scala:617)\n\tat scala.collection.AbstractIterator.foreach(Iterator.scala:1303)\n\tat scala.collection.parallel.ParIterableLike$Foreach.leaf(ParIterableLike.scala:938)\n\tat scala.collection.parallel.Task.$anonfun$tryLeaf$1(Tasks.scala:52)\n\tat scala.runtime.java8.JFunction0$mcV$sp.apply(JFunction0$mcV$sp.scala:18)\n\tat scala.util.control.Breaks$$anon$1.catchBreak(Breaks.scala:97)\n\tat scala.collection.parallel.Task.tryLeaf(Tasks.scala:55)\n\tat scala.collection.parallel.Task.tryLeaf$(Tasks.scala:49)\n\tat scala.collection.parallel.ParIterableLike$Foreach.tryLeaf(ParIterableLike.scala:935)\n\tat scala.collection.parallel.AdaptiveWorkStealingTasks$AWSTWrappedTask.compute(Tasks.scala:152)\n\tat scala.collection.parallel.AdaptiveWorkStealingTasks$AWSTWrappedTask.compute$(Tasks.scala:148)\n\tat scala.collection.parallel.AdaptiveWorkStealingForkJoinTasks$AWSFJTWrappedTask.compute(Tasks.scala:304)\n\tat java.base/java.util.concurrent.RecursiveAction.exec(RecursiveAction.java:194)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:387)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1312)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(ForkJoinPool.java:1843)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1808)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:188)\n"
+   },
+   "codegen": {
+    "exit": 139,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Segmentation fault      (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c94-alias-capture-read",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" org.kframework.backend.llvm.matching.MatchingException: Could not find binding for variable while compiling pattern matching.\n\tat org.kframework.backend.llvm.matching.Matrix.liftedTree1$1(Matrix.scala:754)\n\tat org.kframework.backend.llvm.matching.Matrix.getLeaf(Matrix.scala:746)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:912)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Matrix.$anonfun$compiledCases$2(Matrix.scala:616)\n\tat scala.collection.immutable.List.map(List.scala:247)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases$lzycompute(Matrix.scala:612)\n\tat org.kframework.backend.llvm.matching.Matrix.compiledCases(Matrix.scala:606)\n\tat org.kframework.backend.llvm.matching.pattern.SymbolS.tree(SortCategory.scala:85)\n\tat org.kframework.backend.llvm.matching.Matrix.compileInternal(Matrix.scala:907)\n\tat org.kframework.backend.llvm.matching.Matrix.compile(Matrix.scala:868)\n\tat org.kframework.backend.llvm.matching.Matching$.$anonfun$writeDecisionTreeToFile$1(Matching.scala:59)\n\tat org.kframework.backend.llvm.matching.Matching$.$anonfun$writeDecisionTreeToFile$1$adapted(Matching.scala:51)\n\tat scala.collection.IterableOnceOps.foreach(IterableOnce.scala:619)\n\tat scala.collection.IterableOnceOps.foreach$(IterableOnce.scala:617)\n\tat scala.collection.AbstractIterator.foreach(Iterator.scala:1303)\n\tat scala.collection.parallel.ParIterableLike$Foreach.leaf(ParIterableLike.scala:938)\n\tat scala.collection.parallel.Task.$anonfun$tryLeaf$1(Tasks.scala:52)\n\tat scala.runtime.java8.JFunction0$mcV$sp.apply(JFunction0$mcV$sp.scala:18)\n\tat scala.util.control.Breaks$$anon$1.catchBreak(Breaks.scala:97)\n\tat scala.collection.parallel.Task.tryLeaf(Tasks.scala:55)\n\tat scala.collection.parallel.Task.tryLeaf$(Tasks.scala:49)\n\tat scala.collection.parallel.ParIterableLike$Foreach.tryLeaf(ParIterableLike.scala:935)\n\tat scala.collection.parallel.AdaptiveWorkStealingTasks$AWSTWrappedTask.compute(Tasks.scala:152)\n\tat scala.collection.parallel.AdaptiveWorkStealingTasks$AWSTWrappedTask.compute$(Tasks.scala:148)\n\tat scala.collection.parallel.AdaptiveWorkStealingForkJoinTasks$AWSFJTWrappedTask.compute(Tasks.scala:304)\n\tat java.base/java.util.concurrent.RecursiveAction.exec(RecursiveAction.java:194)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:387)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1312)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(ForkJoinPool.java:1843)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:1808)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:188)\n"
+   },
+   "codegen": {
+    "exit": 139,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Segmentation fault      (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ },
+ {
+  "case": "controls/c95-alias-validity-undecided",
+  "build": {
+   "matching": {
+    "exit": 1,
+    "log": "Exception in thread \"main\" com.runtimeverification.k.kore.parser.ParseError: ERROR: Line 12: Column 62: Expected \\top,\\bottom,\\and,\\or,\\implies,\\iff,\\exists,\\forall,\\ceil,\\floor,\\equals,\\in, but '\\mu'\n  alias fix{}(SortS{}) : SortS{} where fix{}(X:SortS{}) := \\mu{} (@Z:SortS{}, X:SortS{}) []\n                                                             ^\n\tat com.runtimeverification.k.kore.parser.TextToKore.error(TextToKore.scala:852)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parsePattern(TextToKore.scala:599)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseDeclarations(TextToKore.scala:298)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseModule(TextToKore.scala:182)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseModules(TextToKore.scala:194)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parseDefinition(TextToKore.scala:156)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parse(TextToKore.scala:92)\n\tat com.runtimeverification.k.kore.parser.TextToKore.parse(TextToKore.scala:65)\n\tat org.kframework.backend.llvm.matching.Matching$.writeDecisionTreeToFile(Matching.scala:23)\n\tat org.kframework.backend.llvm.matching.Matching$.main(Matching.scala:143)\n\tat org.kframework.backend.llvm.matching.Matching.main(Matching.scala)\n"
+   },
+   "codegen": {
+    "exit": 134,
+    "log": "llvm-kompile-codegen: api.c:313: yaml_parser_set_input_file: Assertion `file' failed.\n/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Aborted                 (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ }
+]

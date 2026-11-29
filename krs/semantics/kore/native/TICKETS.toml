@@ -884,8 +884,8 @@ prose = "A host gap (krust), not a point of the text: a Float literal of a forma
 ticket = "KK-WAVE0-S2-FLOAT-POINT-UNREAD"
 family = "KK-WAVE0-S2"
 construct = "a FLOAT hook kore.k reads at some arguments, at an argument it does not read yet"
-function = "ticketFloatPointUnread (fExpoAt, fF2i, fFmtStr)"
-prose = "Open work of kore.k's, never coverage (FLOATREST, 2026-11-29). exponentFloat at a subnormal datum: kk:t728-float-exponent (6) rules no value there under either reading, so this is a gap for the catalogue too. Float2Int at a number: the sentence names the nearest integer (1653-1655), and its ties and krust's Float2Int against them are not read yet. Float2String(Float, format) at a number and any format but \"%Rb\": kk:t797-floatformat-hex-binary rules a and A beside b, and kore.k reads the format string at \"%Rb\" alone. Each closes by a rule of kore.k's own at that point."
+function = "ticketFloatPointUnread (fExpoAt, fF2i, fFmtStr, fTot, fPart, fAtan2Pt, fS2fStr)"
+prose = "Open work of kore.k's, never coverage (FLOATREST, FLOATZERO, 2026-11-29). FLOATZERO: exp, cos, sin and atan at an operand of another format than binary64 (kk:t725-float-exp-sin-cos-atan (8), not ruled); log, tan, asin and acos at binary64 but where the real value is 0 (kk:t531-float-log-tan-asin-acos (4) silences at listed arguments, (6) not ruled); atan2 at a pair outside t532's ordinate-first consequence ((0.0, X) and (X, 0.0), X positive, at binary64); String2Float at a string of Float's syntax (t90's, not read yet). exponentFloat at a subnormal datum: kk:t728-float-exponent (6) rules no value there under either reading, so this is a gap for the catalogue too. Float2Int at a number: the sentence names the nearest integer (1653-1655), and its ties and krust's Float2Int against them are not read yet. Float2String(Float, format) at a number and any format but \"%Rb\": kk:t797-floatformat-hex-binary rules a and A beside b, and kore.k reads the format string at \"%Rb\" alone. Each closes by a rule of kore.k's own at that point."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-FLOAT-UNNAMED"

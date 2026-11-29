@@ -4,6 +4,10 @@
 # file.
 module = "C16-T214-NONEXEC"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: beside the marks only SortS{}'s no-junk axiom is new; it states nothing of n's place in the
+order or of f at a, so both readings, and outside-order's no model, stand.
 The text: at the one sort SortS{}, f a function symbol; n, f(X0) = b where X0 is a, with
 non-executable{}() and no priority mark (50); e, f(X0) = c for every X0, with owise{}() (200);
 the rewrite axiom d => f(a). Each constant denotes one element, and no two share one. It is

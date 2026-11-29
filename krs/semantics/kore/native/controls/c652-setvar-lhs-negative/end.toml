@@ -4,6 +4,8 @@
 # beside it from this file.
 module = "C652-SETVAR-LHS-NEGATIVE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at the one sort SortS{}, the constants a and b, each stated to denote exactly one element,
 and stated to share none; one rewrite axiom r = \and(a, \not(@X)) => b, the set variable @X free in
 its left side alone, under \not. The start is a.

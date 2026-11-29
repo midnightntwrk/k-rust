@@ -4,6 +4,10 @@
 # it from this file.
 module = "C204-STRSLICE-T170-SUBSTR-REVERSED"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: sub's added one-value axiom states one value at each argument and names none; both of t170's
+readings give one ("" or an unnamed string), so it closes neither.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); sub
 declared with hook{}("STRING.substr") at (T, N, N) : T, function{}() and total{}(); constants go and
 c of one argument at T; the one-value axioms of go and of every c-term; the apart axiom
