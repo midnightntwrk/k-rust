@@ -1371,6 +1371,10 @@ mod kink_tier {
             "kink-flow: run: resolving the list's {}",
             plural(rows.len(), "mutation")
         ));
+        // A cold run: the memo settles none, so each mutation is resolved live, counted in order.
+        for made in 1..=rows.len() {
+            expected.push(format!("kink-flow: run: resolved {made} of {}", rows.len()));
+        }
         for (index, row) in rows.iter().enumerate() {
             expected.push(format!(
                 "kink-flow: run: mutation {} of {}, `{}`: {}",

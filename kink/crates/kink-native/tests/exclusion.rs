@@ -1256,7 +1256,14 @@ fn builtin_files_leave_these_hook_values_open() {
 /// `find_range`, `in_keys`, `inclusion`, `lookup`, `lookupOrDefault`, `size`), whose open points
 /// are KCore's `rangemap-*` rows, every one decided and recorded on the run; `keys_list` and
 /// `values` stay unevaluated, on the run list (`choice`: `rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class`).
-const K_RUST_EVALUATED_HOOKS: [&str; 213] = [
+/// k-rust b96573e3ad added `FFI.free`, evaluated only where its declaration's result sort
+/// cannot hold `.K`, the value `ffi.md` states (178): there it answers kk:t207's
+/// hook-at-declared-sort at (7) through the open point, recorded on the run (no value under the
+/// decided `hook-carries`); at `SortK` or a sort above it, it stays unevaluated as before. It is
+/// declared by `hook(FFI.free)` (ffi.md:181) and its file fixes its value (the `fixed` list of
+/// `builtin_files_leave_these_hook_values_open`), so it joins neither
+/// `UNDOCUMENTED_EVALUATED_HOOKS` nor the census.
+const K_RUST_EVALUATED_HOOKS: [&str; 214] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1289,6 +1296,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 213] = [
     "BYTES.substrMInt",
     "BYTES.update",
     "BYTES.updateMInt",
+    "FFI.free",
     "FLOAT.abs",
     "FLOAT.add",
     "FLOAT.ceil",

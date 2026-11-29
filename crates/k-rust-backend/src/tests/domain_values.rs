@@ -263,22 +263,31 @@ fn a_renamed_bytes_sort_has_one_payload_per_value_on_every_route() {
     );
 }
 
-/// A builtin hook's value is a value of its builtin sort: declared at a sort whose hook gives
-/// another kind (a sort hooked `FLOAT.Float` under another name, a token sort for `STRING`'s
-/// results), the application is not evaluated.
+/// A builtin hook's value is a value of its builtin's domain: declared at a sort whose hook gives
+/// another kind (a token sort for `STRING`'s results), the application is not evaluated. The
+/// contrast: at a sort hooked `FLOAT.Float` under another name, the sort is the Float domain
+/// (kk:t405-hook-attribute D), so the value is an element of it and stands there, at the
+/// declared sort (kk:t207-hook-result-sort (1)).
 #[test]
 fn a_builtin_value_at_a_sort_of_another_kind_is_not_applicable() {
     let definition = load(DEFINITION);
-    for pattern in [
+    assert_eq!(
+        evaluated(
+            &definition,
+            r#"LblconcatText{}(\dv{SortString{}}("a"), \dv{SortString{}}("b"))"#
+        ),
+        BuiltinResult::NotApplicable
+    );
+    let BuiltinResult::Value(value) = evaluated(
+        &definition,
         r#"LblInt2MyFloat{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("53"), \dv{SortInt{}}("11"))"#,
-        r#"LblconcatText{}(\dv{SortString{}}("a"), \dv{SortString{}}("b"))"#,
-    ] {
-        assert_eq!(
-            evaluated(&definition, pattern),
-            BuiltinResult::NotApplicable,
-            "{pattern}"
-        );
-    }
+    ) else {
+        panic!("Int2MyFloat(3, 53, 11) is not a value");
+    };
+    assert_eq!(
+        value,
+        term(&definition, r#"\dv{SortMyFloat{}}("3.0000000000000000e+00p53x11")"#)
+    );
 }
 
 /// Internalization and the library constructor read a text by the hook of its sort: `+07` at a

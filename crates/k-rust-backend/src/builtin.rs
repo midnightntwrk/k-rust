@@ -1434,12 +1434,24 @@ fn evaluate_composed(
     )?;
     let result = match result {
         BuiltinResult::Value(value) => {
+            // The builders spell a builtin value at its builtin sort's name (`\dv{SortBool{}}`),
+            // which is that value at the application's declared sort only where the sort is that
+            // name. Where the declared sort is another sort of the value's kind by its hook
+            // (`SortB` hooked `BOOL.Bool`), the value is an element of it, its domain being the
+            // hook's (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1): the value of a
+            // hooked symbol is an element of its declared result sort), and it is placed there.
+            let (value, placed) = match facts
+                .and_then(|facts| at_declared_domain(&value, result_sort, facts))
+            {
+                Some(at_sort) => (at_sort, Some(value)),
+                None => (value, None),
+            };
             // A builtin hook declared at a sort whose hook gives its values another kind (a sort
             // hooked `FLOAT.Float` under another name, a token sort for a `STRING` result) builds
             // a domain value of another kind than the definition gives its sort: no value of the
             // application's sort.
             if let (Some(facts), Some(built)) = (facts, &built)
-                && !built.of_their_sorts_kinds(facts)
+                && !built.of_their_sorts_kinds_but(facts, placed.as_ref())
             {
                 return evaluation.exit(Ok(BuiltinResult::NotApplicable));
             }
@@ -1689,6 +1701,27 @@ fn builtin_value_operands<'a>(
 fn misread_by_name(argument: &Term, facts: &dyn DeclarationFacts<Sort = Sort>) -> bool {
     let sort = argument_sort(argument);
     DomainKind::named(&*sort).is_some_and(|named| facts.domain_kind(&sort) != Some(named))
+}
+
+/// `value`, a domain value a hook's builder spelled at its builtin sort's name, as the same
+/// value at `result_sort`, the application's declared sort, where that is another sort the
+/// definition gives the value's kind by its hook ([`DeclarationFacts::domain_kind`]): the one
+/// value of that kind, an element of the declared sort (kk:t405-hook-attribute D). `None` where
+/// `value` is no such domain value, or already of `result_sort`.
+fn at_declared_domain(
+    value: &Term,
+    result_sort: &Sort,
+    facts: &dyn DeclarationFacts<Sort = Sort>,
+) -> Option<Term> {
+    let TermKind::DomainValue { sort, value: text } = value.kind() else {
+        return None;
+    };
+    if sort == result_sort {
+        return None;
+    }
+    let kind = DomainKind::named(sort)?;
+    (facts.domain_kind(result_sort) == Some(kind))
+        .then(|| Term::domain_value_of_canonical(kind, *result_sort, text.clone()))
 }
 
 /// The sort of `term`, borrowed where the term holds it.
@@ -1953,6 +1986,7 @@ fn evaluate_hook_with_context(
         "IO.write" => {
             return io_write(arguments, result_sort, definition, execution);
         }
+        "FFI.free" => return ffi_free(arguments, result_sort, facts),
         _ => {
             return match HookName::parse(hook).map(HookName::kind) {
                 Some(HookNamespace::List) => {
@@ -1987,6 +2021,45 @@ fn evaluate_hook_with_context(
         }
     }?;
     Ok(result.into())
+}
+
+/// `FFI.free` at a declared result sort that cannot hold its value. K's text states `#free`'s
+/// value, `.K`, at every argument (kk:t778-ffi-hooks-ffitype (2)), an element of `K`. A sort
+/// holds it only where it is `SortK{}` or a sort above it (kk:t405-hook-attribute [ruling.kore]
+/// (2) names `SortK{}` K's sort); at any other declared result sort (`(N) : N`, `N` hooked
+/// `INT.Int`) the library's value lies outside the sort, and the application's value, an element
+/// of that sort or none (kk:t207-hook-result-sort (1)), is the open point hook-at-declared-sort
+/// at (7): under `hook-carries` the operation's graph at the declared sorts holds no pair there,
+/// so the application has no value (the registry row's scope note at (7)); `dedup` is
+/// `hook-carries`' at (7); under `rest` the interpretation gives it an element of the sort or
+/// none, which krust leaves unevaluated. Where the sort can hold `.K` the hook is not
+/// evaluated, as before: krust builds no `.K` here.
+fn ffi_free(
+    arguments: &[Term],
+    result_sort: Option<&Sort>,
+    facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
+) -> HookResult<BuiltinResult> {
+    // Without a declared result sort (the context-free dispatch) nothing is known of the sort,
+    // and the hook stays one the dispatch does not evaluate (`evaluated::NOT_EVALUATED`): only
+    // a declaration's result sort decides the site.
+    let k = Sort::simple("SortK");
+    let holds_k = result_sort.is_none_or(|sort| {
+        *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort))
+    });
+    if holds_k {
+        return Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::NotImplemented,
+        ));
+    }
+    expect_arity("FFI.free", arguments, 1)?;
+    let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
+    let reading = crate::open_point::chosen_reading(point, false);
+    at_open_point(point, &[reading], &arguments[0], || match reading? {
+        crate::open_point::HOOK_CARRIES | crate::open_point::DEDUP => {
+            Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
+        }
+        _ => None,
+    })
 }
 
 fn execution_context(

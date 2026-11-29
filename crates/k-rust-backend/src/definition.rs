@@ -5301,7 +5301,14 @@ impl BackendDefinition {
         let Some(info) = self.sorts.get(name) else {
             return Err(DefinitionError::UnknownSort(name.to_string()));
         };
-        if !info.has_domain_values {
+        // A sort declared with a builtin domain's hook is that domain whether or not it carries
+        // hasDomainValues (kk:t405-hook-attribute [ruling.kore] (3), keyed on the hook alone).
+        if !info.has_domain_values
+            && !info
+                .hook
+                .as_deref()
+                .is_some_and(DomainKind::is_builtin_domain_hook)
+        {
             return Err(DefinitionError::SortWithoutDomainValues {
                 sort: Box::new(externalize::sort(sort)),
             });
