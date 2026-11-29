@@ -2970,6 +2970,16 @@ misunderstanding = "A probe of kk:t740-io-logtofile-trace-unit (settled), no rea
   find = '''rule [t740-log-trace-unit]: unitValue(H) => hDotK requires unitHook(H)'''
   replace = '''rule [t740-log-trace-unit]: unitValue(H) => #if H ==String "IO.traceTerm" #then hUnnamed #else hDotK #fi requires unitHook(H)'''
 
+# --- JSONK (kore.k section 11): kk:t795-json2string-non-json-term's readings off the registry's decided
+# default converted (parameter json2string-non-json-term).
+[[mutation]]
+id = "t795-syntax-taken"
+misunderstanding = "kk:t795-json2string-non-json-term's reading syntax is taken: json.md:8-12 holds at the terms of the unextended JSON sort JSON's syntax has no string for (an infinite or NaN Float, alone or as a part, and an entry standing alone), so JSON2String has no value there, json.md:35-37 notwithstanding (against the registry's decided default converted, kcore/open-points.toml json2string-non-json-term: one string no sentence names). The edit is at the labelled rule t795-json2string-converted (kore.k section 11, JSONK, jsonValue). native/controls/c1531-jsonk-t795-converted kills it: under converted the end is {c(j2s(\"k\" : true), j2s(-Infinity))}, the unnamed applications; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed'''
+  replace = '''rule [t795-json2string-converted]: jsonValue(jNon) => hNoValue'''
+
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
@@ -3098,19 +3108,67 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is tak
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-unchanged-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unchanged is taken at remove-improper-range: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default unsupported(KK-WAVE0-S2-RANGE-REST); taken, the one final r([0, 5) r|-> 1)"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unchanged is taken at remove-improper-range: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, the one final r([0, 5) r|-> 1). The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I'''
+  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
   replace = '''rule [t717-remove-improper-rest]: rmRem(Cx, R:KoreSort, rr(I, _, J, _, _), Is) => rmOut(Cx, R, Is) requires J <=Int I'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I'''
+  replace = '''rule [t717-remove-all-improper-rest]: rmRemOne(Cx, R:KoreSort, rr(I, _, J, _, _), Is, Ss) => rmRemSet(Cx, R, Is, Ss) requires J <=Int I'''
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-no-value-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-no-value is taken at remove-improper-range: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default unsupported(KK-WAVE0-S2-RANGE-REST); taken, done of the empty set"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-no-value is taken at remove-improper-range: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, done of the empty set. The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I'''
+  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
   replace = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => vals(.List) requires J <=Int I'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I'''
+  replace = '''rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
+
+[[mutation]]
+id = "t736-as-written-taken"
+misunderstanding = "kk:t736-rangemap-keys-size's reading as-written is taken: size counts a range map's pairs as written, two contiguous pairs of one value staying two (against the registry's decided default merged, parameter rangemap-adjacent-keys-and-size). The edit is at rule t736-merged (kore.k section 12 (d), rmMerge, RANGE4), so no entries are merged. native/controls/c1412-range4-rangemap-two-maps kills it: under the default size(([0, 1) r|-> 1) [ [1, 2) <- 1 ]) = 1, the final's tenth argument; taken, 2"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, Y:RItem, Rest, kSame) => rmMergeAt(Fa, .List, rmDrop(Y, Done Rest) ListItem(rmJoin(X, Y)))'''
+  replace = '''rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, _:RItem, Rest, kSame) => rmMergeAt(Fa, Done ListItem(X), Rest)'''
+
+[[mutation]]
+id = "t736-rest-taken"
+misunderstanding = "kk:t736-rangemap-keys-size's reading rest is taken: whether contiguous pairs of one value are one pair is one interpretation's, so keys and size at such a map have no stated value, and kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default merged, parameter rangemap-adjacent-keys-and-size). The edit is at rule t736-merged (kore.k section 12 (d), rmMerge, RANGE4), which keys (RANGE5) and size both read. native/controls/c1412-range4-rangemap-two-maps kills it (size(([0, 1) r|-> 1) [ [1, 2) <- 1 ]), its tenth argument), and native/controls/c1413-range5-rangemap-keys-lists (keys of the split writing, its first): under the default the one final; taken, unsupported(KK-WAVE0-S2-HOOK) (direct krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, Y:RItem, Rest, kSame) => rmMergeAt(Fa, .List, rmDrop(Y, Done Rest) ListItem(rmJoin(X, Y)))'''
+  replace = '''rule [t736-merged]: rmMergeJoin(_, _, _:RItem, _:RItem, _, kSame) => decStop(evStop(unsupported(ticketHook())))'''
+
+[[mutation]]
+id = "t469-choice-key-or-range-choice-range-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading choice-range is taken at choice-key-or-range: choice(M) at a range map with a binding is one of its ranges, written as a KItem by the text's injection (against the registry's decided default choice-key, parameter rangemap-choice-key-or-range: a key the map binds). The edit is at rule t469-choice-key (kore.k section 12 (d), RANGE5), the map binding one key, whose one range the reading gives. native/controls/c1413-range5-rangemap-keys-lists kills it: under the default choice([0, 1) r|-> 1), its seventh argument, is 0; taken, inj{SortRange{}, SortKItem{}}([0, 1)) (direct krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-choice-key]: rmChoiceBy(_, decItems(ListItem(X:RItem))) => vals(ListItem(rLow(X))) requires rmKeyCount(ListItem(X)) ==Int 1'''
+  replace = '''rule [t469-choice-key]: rmChoiceBy(Cx, decItems(ListItem(X:RItem))) => rmRangeOne(Cx, rmInjSym(Cx), X) requires rmKeyCount(ListItem(X)) ==Int 1'''
+
+[[mutation]]
+id = "t469-choice-empty-empty-some-value-taken"
+misunderstanding = "kk:t469-rangemap-element-choice-writings's reading empty-some-value is taken at choice-empty: choice(.RangeMap) has one value the text does not name, as kk:t206-collection-order-choice's empty-some-value takes of Map and Set, so it is the unnamed value, the application itself (against the registry's decided default empty-no-value, parameter rangemap-choice-empty). The edit is at rule t469-choice-empty-no-value (kore.k section 12 (d), RANGE5). native/controls/c1414-range5-t469-choice-empty kills it: under the default no final; taken, the one final t(ch(runit())) (direct krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => vals(.List)'''
+  replace = '''rule [t469-choice-empty-no-value]: rmChoiceBy(_, decItems(.List)) => evRangeUnnamed'''
+
+[[mutation]]
+id = "t716-least-first-taken"
+misunderstanding = "kk:t716-rangemap-choice-which-key's reading least-first is taken: choice(M) at a range map binding two or more keys is the least key M binds by Int's order, the lower bound of M's lowest range (against the registry's decided default rest, parameter rangemap-choice-which-key: one bound key per map in each interpretation, the text naming none). The edit is at rule t716-choice-rest (kore.k section 12 (d), RANGE5). native/controls/c1415-range5-t716-choice-rest kills it: under the default the ticket KK-WAVE0-S2-RANGE-REST; taken, the one final t(0) at choice(([10, 11) r|-> 2) ([0, 1) r|-> 1)) (direct krust krun of the mutant, answer.ts)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t716-choice-rest]: rmChoiceBy(_, decItems(L)) => evStop(unsupported(ticketRangeRest())) requires rmKeyCount(L) >Int 1'''
+  replace = '''rule [t716-choice-rest]: rmChoiceBy(_, decItems(ListItem(X:RItem) L)) => vals(ListItem(rLow(rmLeast(X, L)))) requires rmKeyCount(ListItem(X) L) >Int 1'''
 
 [[mutation]]
 id = "t770-exhaustive-taken"

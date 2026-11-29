@@ -17,6 +17,7 @@ const {
   collectionHooks,
   decodeKoreLabel,
   controlExpectedEnd,
+  controlExpectedEnds,
   entryExpectedEnds,
   hookParts,
   hookPartsAll,
@@ -353,6 +354,32 @@ test('a native control gives the end its end.toml states under the set of hypoth
       error.message.includes(applied),
   )
   assert.throws(() => controlExpectedEnd(control('no-such-control')), /no-such-control/)
+})
+
+// c1003's end.toml is frozen under `fixtures/controls` at 2cf88fe19c, after a8's ruling that
+// controls have entries' shape: its strict block is open on t532, the text's end, and its
+// [default_end] is the end under the registry's decided atan2-argument-order.
+test("a native control's ends in an entry's shape: the strict block, then its [default_end]", () => {
+  const control = (name: string): string => path.join(import.meta.dirname, 'fixtures/controls', name)
+  const [strict, defaultEnd, ...rest] = controlExpectedEnds(control('c1003-float-atan2-order'))
+  assert.deepEqual(rest, [])
+  assert.deepEqual(strict, { assignment: null, kind: 'open', ids: ['kk:t532-float-atan2'], finals: 0, patterns: [] })
+  const { patterns, ...end } = defaultEnd
+  assert.deepEqual(end, { assignment: { 'atan2-argument-order': 'ordinate-first' }, kind: 'finals', ids: [], finals: 1 })
+  assert.equal(patterns.length, 1)
+  assert.deepEqual(patterns[0], parseKore('Lblc{}(\\dv{SortB{}}("true"))'))
+  // The strict run still chooses the strict block, the text's end.
+  assert.deepEqual(controlExpectedEnd(control('c1003-float-atan2-order')), {
+    hypotheses: null,
+    kind: 'open',
+    ids: ['kk:t532-float-atan2'],
+    finals: 0,
+  })
+  // A control with no [default_end] has its strict block's end alone, whatever its other blocks.
+  assert.deepEqual(controlExpectedEnds(control('c75-dd-t03-applied-blocks')), [
+    { assignment: null, kind: 'finals', ids: [], finals: 0, patterns: [] },
+  ])
+  assert.throws(() => controlExpectedEnds(control('no-such-control')), /no-such-control/)
 })
 
 test('a hook string splits into the namespace and name krust dispatches by', () => {

@@ -4,7 +4,7 @@
 //! over as JSON, so that the adapter routes the answer and never composes K or KORE text.
 
 use k_rust::backend::ReadingModeArg;
-use k_rust::direct_answer::{Budget, direct_record};
+use k_rust::direct_answer::{Budget, direct_record_under};
 use napi::{Error, Result};
 use napi_derive::napi;
 
@@ -13,7 +13,8 @@ use napi_derive::napi;
 /// `maxBreadth` states of its frontier, in reading mode `readingMode` (`"strict"`, the default,
 /// or `"default"`), as the JSON of
 /// `k_rust::direct_answer::RecordDocument`: `{answer, finals?, reason?, cause?, readings,
-/// picks}`, `answer` one of `finals`, `refused`, `unsupported`, `exhausted`; each final a KORE
+/// parameter?, picks}`, `answer` one of `finals`, `refused`, `unsupported`, `exhausted`,
+/// `could-not-apply` (below); each final a KORE
 /// JSON v1 document (a string); `reason` the entry's full id or the ticket as
 /// `{value, kast, text}` (the K `String` token kore.k's answer holds, as KAST JSON v4 and as K
 /// text); `readings` the full ids (`kk:<entry>#<reading>`, or `kk:<entry>/<point>#<reading>`
@@ -22,7 +23,19 @@ use napi_derive::napi;
 /// `rest`, each `{row, pick}` (the row's registry name, the pick's name), sorted, `[]` when none
 /// (`readings` lists them too).
 ///
-/// A run that gives no answer (a stop of the host, a defect of krust) throws, with the reason.
+/// `readings`, when given and not empty, are named readings, each a reading id
+/// `kk:<entry>#<reading>` or `kk:<entry>/<point>#<reading>`
+/// (`k_rust::direct_answer::direct_record_under`): the run takes each at its point, in either
+/// mode, and reads the points they do not name as `readingMode` says; the record's `readings`
+/// lists them whole beside those the run took, and `picks` names none of them. Where krust
+/// cannot apply one (its code has no path that takes that reading, the definition's load read
+/// the parameter by another reading, or a step at it computes by another reading), `answer` is
+/// `could-not-apply`, with `cause` and `parameter` (the registry parameter's name), and
+/// `readings` is `[]`.
+///
+/// A run that gives no answer (a stop of the host, a defect of krust) throws, with the reason,
+/// as does a malformed `readings`: an id that names no open point or no reading of it, an entry
+/// of several points named without its point, or two readings of one point.
 #[napi]
 pub fn krust_direct_answer_native(
     definition_kore: String,
@@ -31,6 +44,7 @@ pub fn krust_direct_answer_native(
     max_depth: u32,
     max_breadth: u32,
     reading_mode: Option<String>,
+    readings: Option<Vec<String>>,
 ) -> Result<String> {
     let mode = match reading_mode.as_deref() {
         None | Some("strict") => ReadingModeArg::Strict,
@@ -41,7 +55,7 @@ pub fn krust_direct_answer_native(
             )));
         }
     };
-    let record = direct_record(
+    let record = direct_record_under(
         &definition_kore,
         &module_name,
         &start_kore,
@@ -50,6 +64,7 @@ pub fn krust_direct_answer_native(
             max_breadth: usize::try_from(max_breadth).unwrap_or(usize::MAX),
         },
         mode,
+        readings.as_deref().unwrap_or_default(),
     )
     .and_then(|record| record.document())
     .map_err(|failure| Error::from_reason(failure.to_string()))?;
