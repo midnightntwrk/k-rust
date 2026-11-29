@@ -9,9 +9,11 @@
 //! at the collection hooks that decide by term identity; `binder-middle-capture` is no row since
 //! KCore's rel51 settled its point, and its test shows krust computing the text's value there
 //! with no reading of that point). `start-counter` is recorded where a run starts from a
-//! kompiled definition's admitted start (krun's route); the routes that still run the assembled
-//! initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass no start
-//! readings (docs/compatibility.md, pending).
+//! kompiled definition's admitted start (krun's route), and where an execute or search request
+//! passes the readings of the start it runs (`startReadings`, which the napi binding's
+//! `kompiledStart` gives), and in `krust fuzz`'s cases of a source program, which run their
+//! start's admission with its readings; the routes that still run the assembled initializer
+//! application (kink, krs-exec) pass no start readings (docs/compatibility.md, pending).
 //!
 //! `requires-of-several-values-or` and `requires-predicate-at-bool` (can-evaluate-to-true) are
 //! recorded wherever a decision rests on them: a rewrite rule's, a term equation's and a predicate
@@ -33,8 +35,16 @@
 //!    (`SymbolAttributes::constructor_one_value_read`, `Term::constructor_one_value_read`), the
 //!    hooks once that answer is settled (the tests below); ticket
 //!    krust-ctor-value-count-load-reading.
-//! 2. `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
-//!    the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
+//! 2. (none: `float-zero-literal-sign` is now recorded where the collection solver's two
+//!    bindings of one variable, `SET.difference` and the SMT translation of a constructor-like
+//!    term's domain rest on two zero tokens of different written sign being two values: the
+//!    solver and the hook read it as `head::ReadingPair::separates` does, a strict run stopping
+//!    there; the SMT translation states `true` only in a default-mode scope, which records it,
+//!    and elsewhere reads the domain as any term's, which holds in every reading
+//!    (`set_difference_of_the_two_zeros_reads_written_sign` below, and the unit tests
+//!    `two_bindings_of_one_variable_at_the_two_zeros_read_written_sign` and
+//!    `a_domain_resting_on_two_zero_keys_reads_written_sign_symbolically`); ticket
+//!    krust-float-zero-literal-sign.)
 //! 3. `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
 //!    krust-hookless-dv-reading.
 //! 4. `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
@@ -46,8 +56,10 @@
 //!    constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
 //!    map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
 //!    ticket krust-array-value-identity.
-//! 7. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec,
-//!    `krust fuzz`, the napi binding); ticket krust-start-counter-reading.
+//! 7. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec;
+//!    each can pass its start's readings as an execute or search request's `startReadings`), and
+//!    at a pattern search (`searchPattern`, `searchPatternPaths`), whose request takes no
+//!    `startReadings`; ticket krust-start-counter-reading.
 //! 8. `literal-two-token-productions`, `literal-keyword-and-token-production`,
 //!    `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
 //!    `literal-own-prec-in-rule-view`: per-production, per-production-token and literal-first in
@@ -3584,6 +3596,97 @@ fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value(
                 matches!(leaves.as_slice(), [(term, readings, None)]
                     if *term == internal_term(definition, falsity) && !readings.contains(&one_value)),
                 "{mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// float-zero-literal-sign (kk:t290-float-literal-neg-zero, decided `written-sign`) at
+/// `SET.difference`: `SetItem(0.0) -Set SetItem(-0.0)` keeps `0.0` only where the two zero tokens
+/// name two zeros, which `written-sign` gives (under the other reading `0.0` may be the right
+/// operand's element, removed). A default-mode run takes `written-sign`, records it, and gives
+/// `SetItem(0.0)`; a strict run stops at the point. Where no zero pair separates a kept element
+/// from the right operand's (`SetItem(0.0) SetItem(1.0) -Set SetItem(1.0)`, `SetItem(0.0) -Set
+/// SetItem(1.0)`), or the element is removed as the same term (`SetItem(0.0) -Set SetItem(0.0)`),
+/// neither mode reads the row. Moved: the hook kept `0.0` by its text with no record and a strict
+/// run went on (ticket krust-float-zero-literal-sign).
+#[test]
+fn set_difference_of_the_two_zeros_reads_written_sign() {
+    const WRITTEN_SIGN: (&str, &str) = ("float-zero-literal-sign", "written-sign");
+    let definition = load(
+        r#"
+  sort SortKItem{} []
+  hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  axiom{R} \exists{R}(Value:SortKItem{},
+      \equals{SortKItem{}, R}(Value:SortKItem{}, inj{SortFloat{}, SortKItem{}}(From:SortFloat{})))
+      [subsort{SortFloat{}, SortKItem{}}()]
+  hooked-sort SortSet{}
+    [hook{}("SET.Set"), unit{}(Lbl'Stop'Set{}()), element{}(LblSetItem{}()),
+     concat{}(Lbl'Unds'Set'Unds'{}())]
+  hooked-symbol Lbl'Stop'Set{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit")]
+  hooked-symbol LblSetItem{}(SortKItem{}) : SortSet{}
+    [function{}(), total{}(), hook{}("SET.element")]
+  hooked-symbol Lbl'Unds'Set'Unds'{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), hook{}("SET.concat"), assoc{}(), comm{}(), idem{}()]
+  hooked-symbol diffSet{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), total{}(), hook{}("SET.difference")]
+  sort SortC{} []
+  symbol doneS{}(SortSet{}) : SortC{} [constructor{}()]
+  symbol diffS{}(SortSet{}, SortSet{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(diffS{}(L:SortSet{}, R:SortSet{}), \top{SortC{}}()),
+      doneS{}(diffSet{}(L:SortSet{}, R:SortSet{}))) [label{}("diff")]
+"#,
+    );
+    let float = |text: &str| {
+        format!(r#"inj{{SortFloat{{}}, SortKItem{{}}}}(\dv{{SortFloat{{}}}}("{text}"))"#)
+    };
+    let item = |text: &str| format!("LblSetItem{{}}({})", float(text));
+    let both = |left: &str, right: &str| {
+        format!("Lbl'Unds'Set'Unds'{{}}({}, {})", item(left), item(right))
+    };
+    let written_sign = (WRITTEN_SIGN.0.to_owned(), WRITTEN_SIGN.1.to_owned());
+
+    let start = format!("diffS{{}}({}, {})", item("0.0"), item("-0.0"));
+    let end = format!("doneS{{}}({})", item("0.0"));
+    let default = read_leaves(&definition, &start, ReadingMode::Default);
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == internal_term(&definition, &end) && readings.contains(&written_sign)),
+        "{default:#?}"
+    );
+    let strict = read_leaves(&definition, &start, ReadingMode::Strict);
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term != internal_term(&definition, &end)
+                && readings.is_empty()
+                && point == WRITTEN_SIGN.0),
+        "{strict:#?}"
+    );
+
+    let controls = [
+        (
+            format!("diffS{{}}({}, {})", both("0.0", "1.0"), item("1.0")),
+            format!("doneS{{}}({})", item("0.0")),
+        ),
+        (
+            format!("diffS{{}}({}, {})", item("0.0"), item("1.0")),
+            format!("doneS{{}}({})", item("0.0")),
+        ),
+        (
+            format!("diffS{{}}({}, {})", item("0.0"), item("0.0")),
+            "doneS{}(Lbl'Stop'Set{}())".to_owned(),
+        ),
+    ];
+    for (start, end) in &controls {
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = read_leaves(&definition, start, mode);
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == internal_term(&definition, end)
+                        && !readings.contains(&written_sign)),
+                "{start} {mode:?}: {leaves:#?}"
             );
         }
     }

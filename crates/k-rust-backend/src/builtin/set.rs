@@ -84,7 +84,7 @@ pub(super) fn evaluate(
         "SET.element" => element(arguments, result),
         "SET.unit" => unit(arguments, result),
         "SET.in" => contains(arguments, sorts),
-        "SET.difference" => difference(arguments, result),
+        "SET.difference" => difference(arguments, sorts, result),
         "SET.set2list" => to_list(arguments, result),
         "SET.size" => size(arguments),
         "SET.intersection" => intersection(arguments, sorts, result),
@@ -379,7 +379,11 @@ fn absent(
 /// rest of `S1`'s tree: `O(m log n)`. Otherwise the elements of `S1` are each searched in `S2`
 /// and those not found are loaded into a new tree, `O(n log m)` for the `n <= m` elements of
 /// `S1`.
-fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<Term>> {
+fn difference(
+    arguments: &[Term],
+    sorts: Option<&SortGraph>,
+    result: ResultCollection<'_>,
+) -> HookResult<Option<Term>> {
     expect_arity("SET.difference", arguments, 2)?;
     let [left, right] = arguments else {
         unreachable!()
@@ -425,7 +429,27 @@ fn difference(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
                 .collect(),
         )
     };
-    let built = into.build_from(kept, &definition.element_sort, None);
+    // A kept element is one the right operand does not hold as a term, which makes it none of
+    // the right operand's values only where it differs from each of its elements (`absent`).
+    // Two constructor-like terms that differ only at the two zero tokens of a Float format
+    // (`head::ReadingPair`) are different values only under `written-sign` of
+    // float-zero-literal-sign, so each kept element holding such a value, against a right
+    // operand holding one, is compared there, reading the point, once the result is built.
+    let compared: Vec<Term> = if right_elements.summary().extra.holds_reading_pair_key() {
+        kept.iter()
+            .filter(|element| element.holds_reading_float())
+            .cloned()
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let built = into
+        .build_from(kept, &definition.element_sort, None)
+        .filter(|_| {
+            compared
+                .iter()
+                .all(|element| absent(sorts, element, right_elements, &None))
+        });
     // Elements that differ only at hookless literals are different values only under
     // kk:t440-hookless-token-dv's sentence (a), and removing an equal one removes all of its
     // elements only where it denotes at most one element (`Term::at_most_one_element_read`: a
@@ -884,7 +908,7 @@ mod tests {
         let right = set(&["b", "c"]);
 
         assert_eq!(
-            difference(&[left.clone(), right.clone()], into(&sets())),
+            difference(&[left.clone(), right.clone()], None, into(&sets())),
             Ok(Some(set(&["a"])))
         );
         assert_eq!(
