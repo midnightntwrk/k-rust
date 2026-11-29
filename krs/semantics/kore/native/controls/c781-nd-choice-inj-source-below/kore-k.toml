@@ -5,8 +5,9 @@
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane KDCOLL4: SET.choice at two sets, each of two injections into KItem, one from a sort with a sort
-#   below it, where the order kore.k names for kk:t451-collection-member-order's decided default
-#   value-order does not place the members.
+#   below it. Under kk:t451-collection-member-order's decided default value-order, which fixes one
+#   total order on KItem and names none, the member choice gives differs between interpretations, so
+#   the default-mode end is refused naming t451 (k-rust-a8, 2026-11-29; KKCOLLQ2b).
 #   The text: c780's sorts and hooks, read as there, with sorts A, Z and C, constructors a : -> A,
 #   z : -> Z and r2 : KItem, KItem -> S, and five subsort axioms, C < A, C < Z, A < KItem, Z < KItem and
 #   N < KItem. No rewrite axiom. The start is r2(ch(S1), ch(S2)), S1 = cat(it(inj{A, KItem}(a())),

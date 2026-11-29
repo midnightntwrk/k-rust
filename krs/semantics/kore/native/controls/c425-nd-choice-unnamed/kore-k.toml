@@ -4,9 +4,11 @@
 # Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Node NDHOOKS, increment 1: SET.choice at a set of two members one of which is no named value, where
-#   the order kore.k names for kk:t451-collection-member-order's decided default value-order does not
-#   place the members.
+#   Node NDHOOKS, increment 1: SET.choice at a set of two members one of which is no named value. Under
+#   kk:t451-collection-member-order's decided default value-order, which fixes one total order on KItem
+#   and names none, the member choice gives differs between interpretations, so the default-mode end is
+#   refused naming t451 (k-rust-a8, 2026-11-29; KKCOLLQ2b). Whether a member is a named value no longer
+#   matters; what matters is that the two members are apart.
 #   The text: c420's sorts and hooks, read as there (ch is SET.choice at (T) : SortKItem{}), with a sort
 #   P, a constructor j : P -> KItem, and f : -> P, function and functional, with no equation. No axiom.
 #   The start is r(ch(cat(it(k(1)), it(j(f()))))).
