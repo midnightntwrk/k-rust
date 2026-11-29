@@ -1,4 +1,5 @@
 /-
+  This proof uses the literal-equality mutant for the raw compiled requires.
   The tie (C14) of the reading `predicateAtBool` on its construct fixture e3-ml-req-forall:
   `rule <k> go(_) => done ... </k> requires #Forall Y:Int. {f(Y) #Equals Y}`, the text's one rule,
   beside `rule f(X) => X`: a `requires` that is a predicate at sort Bool, equated with `true`, read
@@ -38,6 +39,7 @@
   (the function equations as written, Γ's rule item, the families) with `Γstep` (it has a model,
   `pre_model`): `forall_stuck`: `go(1)` has no successor.
 -/
+import KcoreTests.LiteralRequires
 import KcoreSpec
 
 set_option autoImplicit false
@@ -50,7 +52,7 @@ namespace KCore.NotePredBoolForall
 open KCore ML Faithful KoreAML
 
 kore_term kore from "f2-examples/e3-ml-req-forall.kompile.kore"
-definition_of defn from "f2-examples/e3-ml-req-forall.kompile.kore"
+literal_requires_definition defn from "f2-examples/e3-ml-req-forall.kompile.kore"
 user_axioms U from "f2-examples/e3-ml-req-forall.kompile.kore" module "E3-ML-REQ-FORALL"
 
 noncomputable abbrev c : Semantics := defn.sem

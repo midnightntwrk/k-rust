@@ -298,7 +298,7 @@ theorem frRead_occInv {N : Parse.Names} {eq : Parse.RawEqn} {z : List Clause × 
       ¬ alts.length < 2 ∧
       (∀ i ∈ alts.flatMap (fun a => varOccs a.1 ++ a.2.flatMap (varOccsCond z.2.length)) ++
         (ens.toList ++ ts).flatMap varOccs, i < np) ∧
-      z.1 = Parse.frClauses s vars pats req (Parse.eqnPrio eq).2 (Parse.nonExec eq)
+      z.1 = Parse.frClauses s vars pats req (Parse.eqnPrio eq).2 (Parse.asideEquation eq)
         (alts.map fun a => (a.1, (ens.toList ++ ts).map Parse.isTrueC ++ a.2)) := by
   unfold Parse.frRead at h
   obtain ⟨_, -, h⟩ := bind_ok_FR h
@@ -359,7 +359,7 @@ theorem occ_of_frRead {N : Parse.Names} {eq : Parse.RawEqn} {z : List Clause × 
   obtain ⟨pats0, req0, ens, vs0, np, ts, vs1, alts, s0, vars0, hhead, hal, h2, hb, hz0⟩ := frRead_occInv hrd
   obtain ⟨-, ys, rfl, -⟩ := altsOf_inv (c := semOf N) (tbl := []) (tblT := []) (vars := []) (vsF := [])
     rfl rfl rfl hal
-  have hz1 : z.1 = Parse.frClauses s0 vars0 pats0 req0 (Parse.eqnPrio eq).2 (Parse.nonExec eq)
+  have hz1 : z.1 = Parse.frClauses s0 vars0 pats0 req0 (Parse.eqnPrio eq).2 (Parse.asideEquation eq)
       (frAltsOf (ys.map fun y => (y.1, (ens.toList ++ ts) ++ y.2))) := by
     rw [hz0]
     congr 1

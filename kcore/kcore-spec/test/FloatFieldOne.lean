@@ -18,19 +18,12 @@
     `precisionFloat(roundFloat(1.0, 1, 8)) = 1`, which the text states ("The resulting `Float` will
     yield the specified values when calling `precisionFloat`"), is `hook`'s;
   - the operations on such a value compute (`--Float 1.0p1x8` is `-1.0p1x8`, `1.0p1x8 +Float
-    1.0p1x8` is `2.0p1x8`, `1.0p2x1 *Float 1.0p2x1` is `1.0p2x1`), and an exact result the format
-    does not hold has no value and is silent (`1.0p1x8 +Float 2.0p1x8`, 3, between 2 and 4:
-    `precision_one`; `1.0p2x1 +Float 1.0p2x1`, 2, above the largest finite datum: `exponent_one`).
-  At `p1x1`, whose finite data are the two zeros, `maxValueFloat(1, 1)` and `minValueFloat(1, 1)` (no
-  largest finite value of a sign, no positive one) give no value, nor `roundFloat` and `Int2Float` at
-  a value it does not hold; those points are silent (`silentTable`), so Γ states each such
-  application equal to the interpretation's value of sort Float: ⊥ under the interpretation that
-  gives nothing (`HookParams.none`, `maxValue_11_bot`), and over all interpretations neither ⊥ nor a
-  particular value (`FltAdd.undetermined_four`, at the semantics of
-  `f2-examples/fltadd.kompile.kore`).
-  A literal of a format with a field of 1 (`1.0p1x8`, `NaNp53x1`) is not read (`Parse.floatLit?` gives
-  none, the reader's `literal` refusal), but its data are values (`dvOK`): the encodings in the
-  format's `p + e` bits that are no NaN pattern, and the NaN code `2 ^ (p + e)`; their text is
+    1.0p1x8` is `2.0p1x8`, `1.0p2x1 *Float 1.0p2x1` is `1.0p2x1`).
+    Inexact sums round as well: 3 to 4 at p1x8 and 2 to infinity at p2x1.
+  For p1x1 the raw maximum hook delegates to the interpretation. The admission law requires
+  it to choose one of the two zeros. The tests over unrestricted HookParams exercise both
+  the raw bottom and concrete values.
+  Thin literals read to their data, whose text is
   `1.0p1x8`, `NaNp1x8`, … (`KFloat.text`). `precisionFloat` and `exponentBitsFloat` read such a
   value's format (`precision_one`).
 -/
@@ -61,10 +54,7 @@ def t21 : GroundTerm := .dv Srt.float (.float 2 1 1)
 infinities); the smallest positive datum of `p1x11`, 2^-1022 (the exponent field 1: with no
 significand field there is no subnormal datum). At one exponent bit: `1.0` of `p53x1` and of
 `p24x1` (the significand fields 2^51 and 2^22); the largest finite datum of `p53x1`,
-(2^52 - 1)·2^-51 (the significand field of all ones); the smallest positive datum of `p2x1`, 1. At a
-field of 0 or below, which names no format, and at `p1x1`, whose finite data are the two zeros
-(no largest of a sign, no positive one; 1.0 is none of them), they give no value, and those points
-are silent. -/
+(2^52 - 1)·2^-51 (the significand field of all ones); the smallest positive datum of `p2x1`, 1. A field of 0 or below names no format. At p1x1 the raw extrema are silent and conversion of 1 rounds to infinity. -/
 example : hook floatRound [f64 0x3FF0000000000000, int 1, int 8] = some (some t18) ∧
     hook floatRound [f64 0x3FF0000000000000, int 53, int 1] = some (some one531) ∧
     hook int2Float [int 1, int 1, int 8] = some (some t18) ∧
@@ -75,19 +65,19 @@ example : hook floatRound [f64 0x3FF0000000000000, int 1, int 8] = some (some t1
     hook floatMinValue [int 2, int 1] = some (some t21) ∧
     hook floatMaxValue [int 0, int 8] = some none ∧
     hook floatRound [f64 0x3FF0000000000000, int 2, int 2] = some (some (.dv Srt.float (.float 2 2 2))) ∧
-    hook floatRound [f64 0x3FF0000000000000, int 1, int 1] = some none ∧
-    hook int2Float [int 1, int 1, int 1] = some none ∧
+    hook floatRound [f64 0x3FF0000000000000, int 1, int 1] = some (some (.dv Srt.float (.float 1 1 1))) ∧
+    hook int2Float [int 1, int 1, int 1] = some (some (.dv Srt.float (.float 1 1 1))) ∧
     hook floatMaxValue [int 1, int 1] = some none ∧ hook floatMinValue [int 1, int 1] = some none ∧
     silent floatRound [f64 0x3FF0000000000000, int 1, int 1] = true ∧
     silent int2Float [int 1, int 1, int 1] = true ∧
     silent floatMaxValue [int 1, int 1] = true ∧ silent floatMinValue [int 1, int 1] = true := by
   decide +kernel
 
-/-- No literal of such a format is read; its data are values: at `p1x8` every encoding of the 9 bits
+/-- Literals of such formats are read; its data are values: at `p1x8` every encoding of the 9 bits
 (no pattern of them is a NaN) and the NaN code 512; at `p8x1` the encodings of the 9 bits but the
 NaN patterns (exponent bit set, significand nonzero), and the NaN code 512; nothing at a field of
 0. The text of each reads as its datum. -/
-example : Parse.floatLit? "1.0p1x8" = none ∧ Parse.floatLit? "NaNp53x1" = none ∧
+example : Parse.floatLit? "1.0p1x8" = some (.float 1 8 127) ∧ Parse.floatLit? "NaNp53x1" = some (.float 53 1 (2^54)) ∧
     Parse.floatLit? "1.0p2x2" = some (.float 2 2 2) ∧
     (∀ b < 2 ^ 9, dvOK {} Srt.float (.float 1 8 b) = true) ∧ dvOK {} Srt.float (.float 1 8 512) = true ∧
     dvOK {} Srt.float (.float 1 8 513) = false ∧
@@ -101,25 +91,25 @@ example : Parse.floatLit? "1.0p1x8" = none ∧ Parse.floatLit? "NaNp53x1" = none
 /-- **A value of format `p1x8` has precision 1 and exponent width 8**, is compared by its datum
 (`1.0p1x8 <Float 0.0` is false), and the operations compute on it: `--Float 1.0p1x8` is `-1.0p1x8`
 (the sign bit 8), `1.0p1x8 +Float 1.0p1x8` is `2.0p1x8`; `1.0p1x8 +Float 2.0p1x8`, exactly 3,
-which `p1x8` does not hold, has no value and is silent. -/
+rounds to 4. -/
 theorem precision_one : hook floatPrecision [t18] = some (some (int 1)) ∧
     hook floatExponentBits [t18] = some (some (int 8)) ∧
     hook floatNeg [t18] = some (some (.dv Srt.float (.float 1 8 (256 + 127)))) ∧
     hook floatLt [t18, f64 0] = some (some (bool false)) ∧
     hook floatAdd [t18, t18] = some (some two18) ∧
-    hook floatAdd [t18, two18] = some none ∧ silent floatAdd [t18, two18] = true := by
+    hook floatAdd [t18, two18] = some (some (.dv Srt.float (.float 1 8 129))) ∧ silent floatAdd [t18, two18] = true := by
   decide +kernel
 
 /-- **A value of format `p2x1` has precision 2 and exponent width 1**, is compared by its datum
 (`1.0p2x1 <Float 0.0` is false), and the operations compute on it: `--Float 1.0p2x1` is `-1.0p2x1`
 (the sign bit 2), `1.0p2x1 *Float 1.0p2x1` is `1.0p2x1`; `1.0p2x1 +Float 1.0p2x1`, exactly 2, above
-the largest finite datum 1, has no value and is silent. -/
+the largest finite datum 1, rounds to positive infinity. -/
 theorem exponent_one : hook floatPrecision [t21] = some (some (int 2)) ∧
     hook floatExponentBits [t21] = some (some (int 1)) ∧
     hook floatNeg [t21] = some (some (.dv Srt.float (.float 2 1 5))) ∧
     hook floatLt [t21, f64 0] = some (some (bool false)) ∧
     hook floatMul [t21, t21] = some (some t21) ∧
-    hook floatAdd [t21, t21] = some none ∧ silent floatAdd [t21, t21] = true := by
+    hook floatAdd [t21, t21] = some (some (.dv Srt.float (.float 2 1 2))) ∧ silent floatAdd [t21, t21] = true := by
   decide +kernel
 
 /-- A Float value and two Ints have the sorts `[Float, Int, Int]` in every semantics. -/
@@ -315,17 +305,17 @@ theorem determined_thin (H : HookParams) :
         [f64 0x3FF0000000000000, int 1, int 8] ≡ den (c.withHooks H) t18) :=
   roundFloat_p1_val c H
 
-/-- **`roundFloat(1.0, 1, 1)`, `Int2Float(1, 1, 1)`, `maxValueFloat(1, 1)`, `minValueFloat(1, 1)`
+/-- **`roundFloat(0.0, 1, 1)`, `Int2Float(0, 1, 1)`, `maxValueFloat(1, 1)`, `minValueFloat(1, 1)`
 are undetermined**: over all interpretations Γ entails neither ⊥ nor `0.0` at each. -/
 theorem undetermined_four :
     (¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧ (appP (c.withHooks H) ⟨floatRound, [Srt.float, Srt.int, Srt.int], Srt.float⟩
-        [f64 0x3FF0000000000000, int 1, int 1] ≡ ⊥)) ∧
+        [f64 0, int 1, int 1] ≡ ⊥)) ∧
       ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧ (appP (c.withHooks H) ⟨floatRound, [Srt.float, Srt.int, Srt.int], Srt.float⟩
-        [f64 0x3FF0000000000000, int 1, int 1] ≡ den (c.withHooks H) (f64 0)))) ∧
+        [f64 0, int 1, int 1] ≡ den (c.withHooks H) (f64 0)))) ∧
     (¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧ (appP (c.withHooks H) ⟨int2Float, [Srt.int, Srt.int, Srt.int], Srt.float⟩
-        [int 1, int 1, int 1] ≡ ⊥)) ∧
+        [int 0, int 1, int 1] ≡ ⊥)) ∧
       ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧ (appP (c.withHooks H) ⟨int2Float, [Srt.int, Srt.int, Srt.int], Srt.float⟩
-        [int 1, int 1, int 1] ≡ den (c.withHooks H) (f64 0)))) ∧
+        [int 0, int 1, int 1] ≡ den (c.withHooks H) (f64 0)))) ∧
     (¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧ (appP (c.withHooks H) ⟨floatMaxValue, [Srt.int, Srt.int], Srt.float⟩
         [int 1, int 1] ≡ ⊥)) ∧
       ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧ (appP (c.withHooks H) ⟨floatMaxValue, [Srt.int, Srt.int], Srt.float⟩
@@ -336,7 +326,7 @@ theorem undetermined_four :
         [int 1, int 1] ≡ den (c.withHooks H) (f64 0)))) :=
   ⟨undetermined c coreOK (by decide +kernel) (by decide +kernel) (sortsOf_fii c (by decide) 1 1) (by decide +kernel)
       (by decide +kernel) zero_sorted (fnHyp _) (fnHyp _),
-   undetermined c coreOK (by decide +kernel) (by decide +kernel) (sortsOf_iii c 1 1 1) (by decide +kernel)
+   undetermined c coreOK (by decide +kernel) (by decide +kernel) (sortsOf_iii c 0 1 1) (by decide +kernel)
       (by decide +kernel) zero_sorted (fnHyp _) (fnHyp _),
    undetermined c coreOK (by decide +kernel) (by decide +kernel) (sortsOf_ii c 1 1) (by decide +kernel)
       (by decide +kernel) zero_sorted (fnHyp _) (fnHyp _),

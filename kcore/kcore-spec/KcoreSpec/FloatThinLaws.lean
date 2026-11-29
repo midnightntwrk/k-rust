@@ -236,13 +236,37 @@ theorem tnMin?_eq {p e : Nat} (hp : 1 ≤ p) (he : 1 ≤ e) (h : 2 ≤ p ∨ 2 �
 
 /-! ## Every result is a datum -/
 
-theorem tnRound_datum {p e : Nat} {sg : Sign} {N D : Nat} {u : UnpackedFloat}
-    (h : tnRound p e sg N D = some u) : tnIsDatum p e u = true := by
+theorem tnRound_datum {even : Bool} {p e : Nat} {sg : Sign} {N D : Nat} {u : UnpackedFloat}
+    (h : tnRound p e sg N D even = some u) : tnIsDatum p e u = true := by
   unfold tnRound at h
   dsimp only at h
   rw [Option.bind_eq_some_iff] at h
   obtain ⟨n, -, h⟩ := h
   split at h <;> exact tnMk?_datum h
+
+theorem roundRatio_datum {p e N D : Nat} {sg : Sign} {ev : Bool} {u : UnpackedFloat}
+    (h : roundRatio p e sg N D ev = some u) : tnIsDatum p e u = true := by
+  unfold roundRatio at h
+  split at h
+  · cases h; rfl
+  · split at h
+    · split at h
+      · dsimp only at h
+        split at h
+        · exact tnMk?_datum h
+        · cases h; rfl
+      · dsimp only at h
+        split at h
+        · cases h; rfl
+        · exact tnRound_datum h
+    · cases h; rfl
+
+theorem tnRoundNonzero_datum (p e : Nat) (a q : Int) (u : UnpackedFloat)
+    (h : tnRoundNonzero p e a q = some u) : tnIsDatum p e u = true := by
+  unfold tnRoundNonzero at h
+  split at h
+  · cases h
+  · exact roundRatio_datum h
 
 theorem tnNearest?_datum {p e : Nat} {a q : Int} {u : UnpackedFloat}
     (h : tnNearest? p e a q = some u) : tnIsDatum p e u = true := by
@@ -273,6 +297,10 @@ theorem tnQuot?_datum {p e : Nat} {u v r : UnpackedFloat}
   unfold tnQuot? at h
   rw [Option.filter_eq_some_iff] at h
   exact tnQuotNearest?_datum h.1
+
+theorem tnRoundedQuot_datum {p e : Nat} {u v r : UnpackedFloat}
+    (h : tnRoundedQuot p e u v = some r) : tnIsDatum p e r = true := by
+  cases u <;> cases v <;> first | exact roundRatio_datum h | cases h
 
 theorem tnSqrt?_datum {p e : Nat} {u r : UnpackedFloat}
     (h : tnSqrt? p e u = some r) : tnIsDatum p e r = true := by
@@ -328,10 +356,7 @@ theorem remainderBy_datum (hn : ∀ a q u, nr a q = some u → tnIsDatum p e u =
     (h : remainderBy nr u v = some r) : tnIsDatum p e r = true := by
   unfold remainderBy at h
   split at h
-  · dsimp only at h
-    split at h
-    · cases h
-    · exact hn _ _ _ h
+  · exact hn _ _ _ h
   · cases h
 
 /-- A rounding to an integer of a datum of the format is one: the operand itself, or `nr`'s. -/
@@ -447,12 +472,13 @@ theorem tnIsInf_datum {p e : Nat} (hp : 1 ≤ p) (he : 1 ≤ e) {u mx : Unpacked
 /-! ## The operations of FloatDomain.lean are the formulas at Lean core's rounding -/
 
 theorem held?_eq_heldBy (s : Format) : held? s = heldBy (nearest? s) := rfl
-theorem sum?_eq_sumBy (s : Format) : sum? s = sumBy (held? s) := rfl
-theorem diff?_eq_diffBy (s : Format) : diff? s = diffBy (held? s) := rfl
-theorem prod?_eq_prodBy (s : Format) : prod? s = prodBy (held? s) := rfl
+theorem sum?_eq_sumBy (s : Format) : sum? s = sumBy (roundNonzero s) := rfl
+theorem diff?_eq_diffBy (s : Format) : diff? s = diffBy (roundNonzero s) := rfl
+theorem prod?_eq_prodBy (s : Format) : prod? s = prodBy (roundNonzero s) := rfl
 theorem remainder_eq_remainderBy (s : Format) : remainder s = remainderBy (held? s) := rfl
 theorem roundToIntegral_eq_By (s : Format) (d : Dir) : roundToIntegral s d = roundToIntegralBy (held? s) d := rfl
-theorem convertFormat_eq_convertBy (s : Format) : convertFormat s = convertBy (held? s) := rfl
-theorem ofInt?_eq_ofIntBy (s : Format) : ofInt? s = ofIntBy (held? s) := rfl
+theorem convertFormat_eq_convertBy (s : Format) : convertFormat s = convertBy (roundNonzero s) := by
+  funext u; cases u <;> rfl
+theorem ofInt?_eq_ofIntBy (s : Format) : ofInt? s = ofIntBy (roundNonzero s) := rfl
 
 end KCore.KFloat

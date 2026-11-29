@@ -157,7 +157,7 @@ inductive RefusalReason where
   /-- An `[owise]` equation's exclusion of the other equations not of kompile's form. -/
   | exclusionShape
   /-- The reader cannot form the numbered equations with their written exclusions.
-  The detail identifies the unresolved number, non-executable sibling or argument pattern. -/
+  The detail identifies the unresolved number, overload sibling or argument pattern. -/
   | owisePriority
   /-- A rule's left side or a clause's argument pattern that applies a function symbol (a function
   or sort predicate of the definition, a parameter that is no open generator, a hooked symbol of the
@@ -238,17 +238,10 @@ inductive RefusalReason where
   attribute of a rewrite axiom with a vacuous left side, which no reader of a rule reads. The detail
   names the attribute and why. -/
   | ruleAttribute
-  /-- A rewrite axiom whose marks state two or more numbers, or a `priority` attribute that states
-  none that is read, beside another rewrite axiom standing at its sort that the uniform readings of
-  those marks order differently against it (`Spec.below` answers `unsure`; `priorityGuard`). The
-  two readings give different steps there, and the entries hold them open:
-  kk:t410-two-priority-attributes (two `priority` numbers),
-  kk:t424-rewrite-owise-beside-another-priority (`owise` beside one `priority` number) and
-  kk:t409-priority-not-numeral (a `priority` attribute that is no decimal numeral). Where every
-  pair of the text's rewrite axioms is ordered alike under every reading, the axiom is read at its
-  least stated number (`Spec.Num.least`, `Spec.settled_lt_iff`). The detail cites the entry and the
-  two rules' numbers. Several explicit numbers on an equation also give this refusal when their
-  readings change its order against a sibling (`eqnPriorityGuard`). -/
+  /-- An unstated priority can change the order of competing rewrites or equations
+  (kk:t409-priority-not-numeral). Several explicit numbers on an equation also give this refusal
+  when their readings change its order against a sibling (`eqnPriorityGuard`, kk:t410-two-priority-attributes and
+  kk:t425-eq-owise-beside-another-priority). -/
   | priorityConflict
   /-- A quantifier or a `\floor` of a term over a sort the text may leave unconfined (no sentence
   of the text states which elements it has), in a condition: its truth at given values differs
@@ -804,7 +797,8 @@ inductive ReadingNote where
   (`isPred`: `\ceil`, `\floor`, `\equals`, `\in`, `\top`, `\bottom`, and connectives and
   quantifiers of predicates): B is `\top{SortBool{}}` or `\bottom{SortBool{}}`, and neither is
   `true`: the first holds `false`, which is apart from `true`, the second holds nothing. The
-  condition never holds; it is read as the literal `false`. -/
+  literal equality never holds. A rule's requires tests membership of true instead
+  (kk:t307-req-predicate-at-bool); the reader translates the predicate with `ruleRequiresCnj`. -/
   | predicateAtBool
   /-- A `requires` or `ensures` `\equals{SortBool{},S}(\and{SortBool{}}(B₁, …, Bₙ), true)` of terms:
   `\and{SortBool{}}` is an intersection, `B₁ ∩ … ∩ Bₙ = {true}`. The conjunction `⌈B₁ = true⌉ ∧ … ∧
@@ -1369,30 +1363,22 @@ def decimal? (cs : List Char) : Option (Nat × Int) :=
   if ip.isEmpty && fp.isEmpty then none
   else (digitsVal (ip ++ fp) 0).bind fun m => (expPart? r).map fun x => (m, x - fp.length)
 
-/-- A Float literal's text as the literal of its datum, for a string of one of K's FLOAT-SYNTAX
-productions (domains.md:1495-1497) before a suffix (`floatSuffix`): a decimal, `[+-]?d+(.d*)?` or
-`.d+` (a sign only before a digit), with an optional exponent `[eE][+-]?d+`; `[+-]?Infinity`;
-`NaN` unsigned. A decimal's value is its value rounded to the nearest value of the format where the
-text states which that is (`KFloat.ofDecimal?`, domains.md 1478-1483), the sign applied after
-(rounding is symmetric, and `-0.0` is negative zero), encoded (`KFloat.packBits`); `Infinity` and
-`NaN` are the format's infinity and canonical NaN. `none` for another text (`+.5`, `-.5`, `+NaN`,
-`1.0p24`: no production holds them), a format without a model, and a decimal whose datum the text
-does not state: one halfway between two data of the format, above its largest finite value, or
-nonzero and rounding to zero. -/
+/-- Read the decided literal forms. Apply the written sign after rounding the magnitude. -/
 def floatLit? (text : String) : Option Lit := do
   let (body, p, e) ← floatSuffix text.toList
-  let s ← KFloat.spec? p e
-  let s' ← KFloat.spec? (p + 1) e
+  guard (0 < p && 0 < e)
   let (neg, mag) := match body with
     | '-' :: r => (true, r)
     | '+' :: r => (false, r)
     | r => (false, r)
-  let signed := mag.length != body.length
   let u ← if body == "NaN".toList then some Float.Model.UnpackedFloat.notANumber
     else if mag == "Infinity".toList then some (Float.Model.UnpackedFloat.infinity .positive)
-    else if signed && !((mag.head?.map Char.isDigit).getD false) then none
-    else (decimal? mag).bind fun (m, x) => KFloat.ofDecimal? s s' m x
-  pure (.float p e (KFloat.packBits s (if neg then u.neg else u)))
+    else (decimal? mag).bind fun (m, x) => KFloat.literalDecimal? p e m x
+  let datum := if neg then u.neg else u
+  let bits := match KFloat.spec? p e with
+    | some s => KFloat.packBits s datum
+    | none => KFloat.tnPack p e datum
+  pure (.float p e bits)
 
 /-- A literal of sort `s`, read from its text. -/
 def lit? (s : Srt) (text : String) : Option Lit :=
@@ -1921,7 +1907,8 @@ reader reads those so, each with its note (`ReadingNote`), and refuses the other
 - `requires` and `ensures` (`predicateAtBool`, `andAtBool`), written `\equals{SortBool{},S}(B,
   true)`: where B is a predicate at sort Bool it is `\top{SortBool{}}` or `\bottom{SortBool{}}`,
   and neither equals `true`: the first holds `false`, which is apart from `true`, the second holds
-  nothing. So the condition never holds, and it is read as the literal `false`. Where B is
+  nothing. A rule's requires reads the predicate as a condition under t307. Other literal
+  equality conditions read false. Where B is
   `\and{SortBool{}}(B₁, …, Bₙ)` of terms, B is the intersection of the Bᵢ (`B ∧ X` of a variable
   among them), which `⌈B₁ = true⌉ ∧ … ∧ ⌈Bₙ = true⌉` entails and is where each Bᵢ has at most one
   element. A rule's is read so conjunct by conjunct, B₁ its `requires` (`ensures`) and the others
@@ -2330,20 +2317,8 @@ mutual
     termination_by structural ps => ps
 end
 
-mutual
-  /-- A predicate: a pattern that is everything or nothing at its sort. -/
-  def isPred : Kore.Pattern → Bool
-    | .ceil .. | .floor .. | .equals .. | .in .. | .top _ | .bottom _ => true
-    | .not _ p | .exist _ _ p | .forall _ _ p => isPred p
-    | .implies _ p q | .iff _ p q => isPred p && isPred q
-    | .and _ ps | .or _ ps => isPredList ps
-    | _ => false
-    termination_by structural p => p
-  def isPredList : List Kore.Pattern → Bool
-    | [] => true
-    | p :: ps => isPred p && isPredList ps
-    termination_by structural ps => ps
-end
+abbrev isPred := Spec.isPred
+abbrev isPredList := Spec.isPredList
 
 mutual
   /-- The element variables free in a pattern, with their sorts, those named in `bound` left out
@@ -2760,7 +2735,7 @@ The disjunct's existential binders may bind its matching variables only. -/
 def exclusionArgsOK (ls : List Kore.Pattern) (d : Kore.Pattern) : Bool :=
   match binders eqnFuel d with
   | (bs, .and _ [_, args]) =>
-    lhsArgsOK_lhs ls args && !bs.any (fun b => ls.contains (.var (.evar b)))
+    lhsArgsOK_lhs ls args && !bs.any (fun b => Kore.memD (.var (.evar b)) ls)
   | _ => false
 
 def rawEqn? (a : Kore.Axiom) : Option RawEqn :=
@@ -3042,15 +3017,12 @@ def overloadSyms? (as : List Kore.AppPattern) : Option (String × String) :=
   | [⟨⟨⟨"symbol-overload"⟩⟩, [], [.app f [] [], .app g [] []]⟩] => some (f.ident.name, g.ident.name)
   | _ => none
 
-/-- An equation that no premise of the text negates, read as an `aside` clause: one declared
-`non-executable`, which kompile's `[owise]` premise does not negate, or a symbol-overload axiom
-(`overloadEqn?`), which states its equation with no premise and which no `[owise]` premise
-negates (the premise's disjuncts are as many as the other equations, `fnFrom`). A symbol-overload
-axiom is an equation whose one attribute is `symbol-overload{}(f(), g())` (`overloadSyms?`), as
-`overloadEqn?` reads it and `ClausePres.overload` records it; an equation `P → f(p̄) = r` that
-carries the attribute beside others states its equation under its premise as any equation does,
-and the attribute adds no sentence. -/
+/-- Equations omitted from kompile's written fallback disjunction. -/
 def nonExec (e : RawEqn) : Bool := hasAttr e.attrs "non-executable" || (overloadSyms? e.attrs).isSome
+
+/-- An overload axiom stands outside the numerical order. A non-executable function
+    equation competes by its number under the selected in-order reading. -/
+def asideEquation (e : RawEqn) : Bool := (overloadSyms? e.attrs).isSome
 
 /-- As `pairExcl`, the equations declared `non-executable` (`nonExec`) with no disjunct: no
 disjunct of an `[owise]` equation's exclusion excludes them. -/
@@ -3095,7 +3067,7 @@ def appendEqns : List RawEqn :=
 
 /-- A symbol-overload axiom as an equation of the overloading symbol `f`:
 `\equals(f(p̄), r) [symbol-overload{}(f(), g())]` states `f(p̄) = r` (`f(inj{Int,Gas}(K)) =
-inj{Int,Gas}(g(K))`). When `f` is a function (`envOf`) it is a clause of `f`, `aside` (`nonExec`)
+inj{Int,Gas}(g(K))`). When `f` is a function (`envOf`) it is a clause of `f`, `aside` (`asideEquation`)
 and of priority 0 (`eqnPrio`): the sentence states `f(p̄) = r` wherever `p̄` matches, with no
 premise, so its clause is the one below which no clause is (`Eval.clause` reads no clause
 before it) and which no other clause's premise negates. -/
@@ -3466,7 +3438,7 @@ def frRead (N : Names) (e : RawEqn) : Rd (Option (List Clause × List Var)) := d
     (alts.flatMap (fun a => varOccs a.1 ++ a.2.flatMap (varOccsCond vs.length)) ++ common.flatMap varOccs)
   let s ← resSort N e
   let alts := alts.map fun a => (a.1, common.map isTrueC ++ a.2)
-  pure (some (frClauses s (← varSorts N vs) pats req (eqnPrio e).2 (nonExec e) alts, vs))
+  pure (some (frClauses s (← varSorts N vs) pats req (eqnPrio e).2 (asideEquation e) alts, vs))
 
 /-- `frRead` reads only a right side that is `rhsSorted`. -/
 theorem frRead_rhsSorted {N : Names} {e : RawEqn} {x : Option (List Clause × List Var)}
@@ -3772,7 +3744,7 @@ def exRead (N : Names) (e : RawEqn) : Rd (Option (List Clause × List Var)) := d
   let (_, vsB) ← varIndex vs (exBinderVar vs B)
   let (balts, _) ← exBinderAlts N (substValList B bv ps) vsB (orAlts (substVal B bv t))
   let balts := balts.map fun a => (a.1, a.2 ++ ens.toList.map isTrueC)
-  pure (some (exClauses s (← varSorts N vs) pats req (eqnPrio e).2 (nonExec e) alts balts, vs))
+  pure (some (exClauses s (← varSorts N vs) pats req (eqnPrio e).2 (asideEquation e) alts balts, vs))
 
 /-- `exRead` reads only a right side whose body under its `\exists` binders is `rhsSorted`. -/
 theorem exRead_rhsSorted {N : Names} {e : RawEqn} {x : Option (List Clause × List Var)}
@@ -4451,7 +4423,7 @@ def ceReadBody (N : Names) (e : RawEqn) : Rd (Clause × List Var × List String 
   let (bs, vs) ← ceilExConds N used vs (ps.filter ceilAndUnder)
   if kept && vs.length != nK then
     fail .patternConnective "\\exists: a variable first numbered after a binder kept in an alternative"
-  pure ({ vars := ← varSorts N vs, pats, req, rhs, ens, prio := (eqnPrio e).2, aside := nonExec e,
+  pure ({ vars := ← varSorts N vs, pats, req, rhs, ens, prio := (eqnPrio e).2, aside := asideEquation e,
           exs := exs ++ zs, post := conjC (cs ++ ms ++ bs) }, vs, used, n)
 
 /-- The last step of `ceRead`: a clause with no existential variable and a right-side predicate
@@ -4861,8 +4833,7 @@ def clauseBody (N : Names) (msrc : String) (e : RawEqn) (excl : Option Kore.Patt
         fail .patternConnective "\\and"
       if ens.toList.length + cs.length > 1 then N.hookEqE kEq
       pure (rhs, if cs.isEmpty then ens else conjTerms (ens.toList ++ cs), vs)
-  -- a `non-executable` equation: a clause that no `[owise]` premise negates (`Clause.aside`)
-  clauseExcl N msrc e excl vs { vars := [], pats, req, rhs, ens, prio := (eqnPrio e).2, aside := nonExec e,
+  clauseExcl N msrc e excl vs { vars := [], pats, req, rhs, ens, prio := (eqnPrio e).2, aside := asideEquation e,
                                 pre := conjC reqCs }
 
 /-- A function's clause from its equation (and the `[owise]` equation's exclusion of it). -/
@@ -5030,8 +5001,7 @@ def fnFrom (N : Names) (msrc : String) (fsrc : Option String) (eqs : List RawEqn
     | e :: es =>
       let n := (eqnPrio e).2
       es.any (fun o => (eqnPrio o).2 != n) || exec.any (fun p => n ≤ (eqnPrio p).2)
-  -- The non-executable open point is independent. Preserve the reader's existing
-  -- treatment at ordinary ranks and require agreement where a marked rank changes.
+  -- Preserve the separate restriction on symbol-overload axioms beside marked ranks.
   let markedRank := own.any fun e =>
     let (explicit, n) := eqnPrio e
     if e.competitors.isSome then n != 200 || explicit.any (· != 200)
@@ -5042,9 +5012,13 @@ def fnFrom (N : Names) (msrc : String) (fsrc : Option String) (eqs : List RawEqn
         Rd.within (.attrs e.attrs) (fail .owisePriority "malformed owise attribute")
       if Spec.numOf e.attrs matches .unread _ then
         Rd.within (.attrs e.attrs) (fail .owisePriority "unresolved equation number")
-    if nonExec e && (markedRank || explicitGuards || (!ows.isEmpty && 200 ≤ (eqnPrio e).2)) &&
+    -- With no sibling, an ordinary equation's premise is independent of its rank.
+    if (Spec.numOf e.attrs matches .unread _) && (own.length > 1 || !doms.isEmpty) then
+      Rd.within (.attrs e.attrs) (fail .priorityConflict
+        "an equation with an unstated natural rank (kk:t409-priority-not-numeral) beside another equation of the same function")
+    if asideEquation e && (markedRank || explicitGuards || (!ows.isEmpty && 200 ≤ (eqnPrio e).2)) &&
         own.any (fun o => (eqnPrio o).2 != (eqnPrio e).2) then
-      Rd.within (.attrs e.attrs) (fail .owisePriority "non-executable sibling at another priority")
+      Rd.within (.attrs e.attrs) (fail .owisePriority "symbol-overload sibling at another priority")
   for e in ows do
     unless (e.competitors.getD []).length == exec.length do
       Rd.within (.attrs e.attrs) (fail .exclusionShape)
@@ -5084,8 +5058,7 @@ def ruleEns? (a : Kore.Axiom) : Option (Option Kore.Pattern) :=
 
 /-- The first attribute of a rewrite axiom that `attrVerdict` refuses at class `rule`
 (`ruleAttribute`), with its name and why. The keys read are its unique id, label, priority, place
-and `owise` (the rule's number is `Spec.numOf`'s, read at its least where the whole text orders its
-rules alike under every reading, `priorityGuard`); the inert ones say nothing of where or how the rule applies, and are kept
+and `owise` (the least stated number, with unstated ranks checked by `priorityGuard`). The inert attributes are kept
 in the presentation (`inertRuleAttrs`, `inertArgAttrs`, with no argument or a string). -/
 def ruleAttrFault? (as : List Kore.AppPattern) : Option String :=
   as.findSome? fun ap =>
@@ -5175,6 +5148,49 @@ def ruleCondTermsCnj (N : Names) (vs : List Var) (b : Kore.Pattern) :
     let (ts, vs) ← terms N vs (boolConj b)
     pure (if ts.isEmpty then [.dv Srt.bool (.bool true)] else ts, [], vs)
 
+/-- Read leading quantifiers after numbering the free variables. Each binder lives
+past the rule variables in the condition. A shadowed reader name is refused. -/
+def rulePredicate (N : Names) (vs : List Var) : Kore.Pattern → Rd Cond
+  | .exist _ x p => do
+    let (i, inner) ← varIndex vs x
+    if i < vs.length then fail .variableName x.var.ident.name
+    pure (.ex (← N.sortE x.sort) (← rulePredicate N inner p))
+  | .forall _ x p => do
+    let (i, inner) ← varIndex vs x
+    if i < vs.length then fail .variableName x.var.ident.name
+    pure (.all (← N.sortE x.sort) (← rulePredicate N inner p))
+  | .floor s _ p => do
+    -- A predicate at the inhabited registry Bool is full exactly when it holds.
+    if decide (s = KoreAML.srt "Bool") && isPred p then return ← rulePredicate N vs p
+    let (t, vars) ← termNoAnd N vs p
+    unless vars.length == vs.length do fail .variableName
+    let sort ← N.sortE s
+    pure (.all sort (.mem sort (.var vs.length) t))
+  | q => do
+    let (c, vars) ← condOf N vs q
+    unless vars.length == vs.length do fail .variableName
+    pure c
+
+/-- When a cut or right-side variable extends the rule, keep its condition's
+local binders above the new last rule variable. -/
+def liftRuleBinders (oldCount newCount : Nat) (c : Cond) : Cond :=
+  if oldCount < newCount && condWritesBinder c then
+    Cond.reindex (fun i => if i < oldCount then i else i + (newCount - oldCount)) c
+  else c
+
+/-- A predicate-valued requires holds wherever true belongs to the predicate.
+For a term, membership in itself expresses definedness and is executable. -/
+def ruleRequiresCnj (N : Names) (vs : List Var) (q : Kore.Pattern) :
+    Rd (List Term × List Cond × List Var) := do
+  if !isPred q then return ← ruleCondTermsCnj N vs q
+  let vs ← numberVarsCE vs (Spec.freeEVars q)
+  let c ← rulePredicate N vs q
+  match c with
+  | .top => pure ([], [], vs)
+  | .bot => pure ([boolT false], [], vs)
+  | .ceil s t => pure ([], [.mem s t t], vs)
+  | _ => pure ([], [c], vs)
+
 /-- The conditions `hoist` lifted out of a rule's right side, as Bool terms: each conjunct of a
 `{B #Equals true}` (`ruleCondTermsCnj`) with its conditions, and the term `sideConds` writes for a
 `t ∧ u` of two terms (`.same`). -/
@@ -5229,7 +5245,7 @@ def ruleBodyAnd (N : Names) (msrc : String) (a : Kore.Axiom) (l r0 : Kore.Patter
     -- the conditions `ruleCondTermsCnj` gives beside them conjuncts of `pre`
     let (reqs, reqCs, vs) ← match ← need (req? r0) .requiresShape with
       | none => pure ([], [], vs)
-      | some q => ruleCondTermsCnj N vs q
+      | some q => ruleRequiresCnj N vs q
     let n0 := vs.length
     let (enss, ensCs, vs) ← match ens with
       | none => pure ([], [], vs)
@@ -5258,14 +5274,12 @@ def ruleBodyAnd (N : Names) (msrc : String) (a : Kore.Axiom) (l r0 : Kore.Patter
     -- membership in the application a conjunct of `pre` (`ovlCut`)
     let (lhs, vs, pre) ← ovlCut N lhs vs
     let pre := ovlCutConj (keys ++ (if pre.isTop then [] else [pre]) ++
-      (if reqs.length ≤ 1 then [] else [ruleEqTrueCnj reqs.tail]) ++ reqCs)
+      (if reqs.length ≤ 1 then [] else [ruleEqTrueCnj reqs.tail]) ++ reqCs.map (liftRuleBinders n0 vs.length))
     let req := reqs.head?
     let rhs := if empty then stripAs lhs else rhs
     let plain := a.attributes.filterMap fun ap =>
       if ap.sorts.isEmpty && ap.args.isEmpty then some ap.head.ident.name else none
-    -- the rule's number as `spec k` reads its marks (`Spec.numOf`), at the least stated one
-    -- (`rulePrio`); `envOf` refuses the text where that is not every uniform reading's order
-    -- (`priorityGuard`)
+    -- The least stated rank. priorityGuard checks any unstated ranks before this read.
     let prio := rulePrio a.attributes
     pure ({ vars := ← varSorts N vs, lhs, req, rhs, ens, prio, exs, pre, post },
           ⟨vs.map (·.name), ← need (ruleInfo? a.attributes) .sentenceInfo, attrStr? a.attributes "label",
@@ -5620,7 +5634,8 @@ def andRuleBody (N : Names) (msrc : String) (a : Kore.Axiom) : Rd (Rule × RuleP
       let kept := match peelExists rxA with
         | (xs, .and _ [r, en]) => exKept xs r en
         | _ => []
-      pure ({ rule with vars := ← varSorts N vs, post := conjC post, exs := exIndices vs 0 kept ++ zs },
+      pure ({ rule with vars := ← varSorts N vs, pre := liftRuleBinders rule.vars.length vs.length rule.pre,
+                        post := conjC post, exs := exIndices vs 0 kept ++ zs },
             { pres with names := vs.map (·.name) })
   | _ => ruleBodyUncut N msrc a
 
@@ -5850,7 +5865,7 @@ def lhsAndRuleBody (N : Names) (msrc : String) (a : Kore.Axiom) : Rd (Rule × Ru
       let (ps, vs) ← condOfList N vs preds
       let (ms, vs) ← lhsAndConds N vs cuts
       pure ({ rule with vars := ← varSorts N vs,
-                        pre := conjC ((if rule.pre.isTop then [] else [rule.pre]) ++ ps ++ ms) },
+                        pre := conjC ((if rule.pre.isTop then [] else [liftRuleBinders rule.vars.length vs.length rule.pre]) ++ ps ++ ms) },
             { pres with names := vs.map (·.name) })
 
 /-- The cut of a left side's conjunction is taken for the axiom (`lhsAndRuleBody`): something is
@@ -5876,6 +5891,11 @@ binder's canonical name (`canonBinderNameGuard`). -/
 def ruleOf (N : Names) (msrc : String) (a : Kore.Axiom) : Rd (Rule × RulePres) :=
   Rd.within (.sentence (.axiom a)) (do
     let x ← lhsAndRuleBody N msrc a
+    -- The singleton instances prove positive steps. Their membership restriction would
+    -- incorrectly bound all successors when the right side ranges over a larger set.
+    if let .rewrites _ _ rhs := a.pattern then
+      if (KoreAML.freeOf [] rhs).any (fun v => v matches .svar ..) then
+        fail .setVariable "kk:t411-rewrite-free-set-variable: a right-side set variable needs a closure over set valuations"
     canonBinderNameGuard x.1.vars.length [x.1.pre, x.1.post] x.2.names
     pure x)
 
@@ -7662,7 +7682,7 @@ def fieldSelector? (ctors : List String) : Kore.Sentence → Option String
     let [.app c [] args] := e.pats | none
     let .var (.evar v) := e.rhs | none
     let vs ← distinctEVars? args
-    guard (ctors.contains c.ident.name && vs.contains v)
+    guard (ctors.contains c.ident.name && evarIn vs v)
     pure f.ident.name
   | _ => none
 
@@ -8297,7 +8317,7 @@ def statedRules (ss : List Kore.Sentence) : List (Spec.Stated × Kore.Axiom) :=
     | .axiom a => match a.pattern with
       | .rewrites S _ _ =>
         if Spec.hasAttr a.attributes "simplification" then none
-        else some (⟨i, !a.sortVars.isEmpty, S, Spec.numOf a.attributes⟩, a)
+        else some (⟨i, !a.sortVars.isEmpty, S, (Spec.numOf a.attributes).prioritySmaller.equationPolicy.unstated⟩, a)
       | _ => none
     | _ => none
 
@@ -8325,11 +8345,8 @@ theorem priorityRefusal_ne_ok (rs : List (Spec.Stated × Kore.Axiom)) (r c : Spe
     priorityRefusal rs r c ≠ .ok u := by
   simp [priorityRefusal, Rd.within, fail]
 
-/-- The whole-text test of the rewrite axioms' numbers (`Spec.firstOpen`, `spec k`'s own test):
-refused `priorityConflict` at the first rewrite axiom with another, standing at its sort, that the
-uniform readings of their marks order differently; at whichever of the two states more than one
-number, or none that is read. A text it passes is read with each rule at its least number
-(`rulePrio`), which is then every reading's order (`Spec.settled_lt_iff`). -/
+/-- Check all same-sort rewrite pairs after selecting the default rank at each axiom.
+An unstated rank may be represented by 50 only when it leaves the order unchanged. -/
 def priorityGuard (m : Kore.Module) : Rd Unit :=
   match Spec.firstOpen ((statedRules m.sentences).map (·.1)) with
   | none => pure ()
