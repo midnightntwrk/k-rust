@@ -1098,11 +1098,12 @@ fn lexeme_key(item: &Item) -> Option<LexemeKey> {
 /// The program grammar of a main syntax module whose imports reach `ID-SYNTAX` publicly holds
 /// `Id`'s regex at `prec(1)` and `#LowerId` and `#UpperId` at `prec(2)` through
 /// `ID-SYNTAX-PROGRAM-PARSING`, as K's text has it (`kk:t438-id-syntax-program-view`, settled for
-/// `Id`), and a halt rests on them there. Known gaps, kept on purpose: a reach of `ID-SYNTAX` only
-/// through a private import and the program view of a module reaching `KVAR-SYNTAX` are not
-/// ruled; krust's program grammar holds those companions there all the same and orders a literal
-/// token production that writes `prec(N)` against their lexemes by `N`, as before, and no halt
-/// rests on them (`programs::program_lexeme_view`), while the module's own regexes still count.
+/// `Id`), and a program parse records literal-first against them there. Known gaps, kept on
+/// purpose: a reach of `ID-SYNTAX` only through a private import and the program view of a module
+/// reaching `KVAR-SYNTAX` are not ruled; krust's program grammar holds those companions there all
+/// the same, the literal is taken ahead of their lexemes as of every regex of its length, and no
+/// record rests on them (`programs::program_lexeme_view`), while the module's own regexes still
+/// count.
 ///
 /// Every production of the text that
 /// mentions a lexeme declares its precedence this way, explicitly or by default; a production

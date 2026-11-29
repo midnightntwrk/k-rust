@@ -3334,7 +3334,7 @@ fn a_literal_given_two_precedences_lexes_in_a_rule_as_the_token_of_the_higher() 
     let body = only_rule_body(
         &resolve_rule_bubbles(&lowered(&source)).unwrap_or_else(|error| panic!("{error}")),
     );
-    assert!(body.contains("#token(\"ab\","), "{source}: {body}");
+    assert!(body.contains("#token(\"ab\",\"Foo\")"), "{source}: {body}");
 }
 
 #[test]
