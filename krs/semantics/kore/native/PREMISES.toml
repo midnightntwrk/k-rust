@@ -66,6 +66,12 @@ t13-any-member-taken = ["defaults"]
 # apart fact; ../SCHEMA.md 2.3, CONDNF): the interim answered again, and the cut branch dropped.
 t423-condnf-interim-taken = ["silent"]
 t423-condnf-cut-dropped = ["silent"]
+# KDCONDEND2: W3, the conditioned end of a requires undecided on t14's unnamed value matched against
+# a literal: the interim answered again, the branch where it does not hold dropped, and the
+# predicate's lookup dropped.
+t14-condreq-interim-taken = ["silent"]
+t14-condreq-not-taken-dropped = ["silent"]
+t14-condreq-lookup-dropped = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]

@@ -672,6 +672,30 @@ misunderstanding = "where the match is undecided as at t423-condnf-interim-taken
   replace = "=> explore(Cx, Rs, Sg, ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),"
 
 [[mutation]]
+id = "t14-condreq-interim-taken"
+misunderstanding = "where the step's one undecided verdict is a rule's requires, judged at its term part's valuation, and the judgment rests on a value no sentence names matched against a literal (kk:t14-total-no-equation's unnamed value, the requires p(3) = true at a total p with no equation), the run has no end kore.k can write, and it answers the interim ticket KK-WAVE0-S2-DV-MATCH (against t14, settled: which element p(3) is, is a fact the theory does not decide, and the end is the same under every hypothesis; kk:t01-rule-applies: the rule applies exactly where its requires holds; kk:t423-unstated-fact-conditional-end and ../SCHEMA.md 2.3, CONDNF's W3, k-rust-a8's ruling of 2026-11-28, which writes that end: the successor under the requires instantiated, and the other rule's successor under its \\not; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t14-condreq-verdict (kore.k section 5b), which makes no split. native/controls/c1890-condreq-unnamed-literal kills it (KK-WAVE0-S2-DV-MATCH against its two conditioned finals), krust krun of the mutant's own kcompile (KDCONDEND2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t14-condreq-verdict]: reqSplitBy(reqEq(S2:KoreSort, P:KorePattern), condSortOf(S:KoreSort), jStop(evStop(A:Answer)), C) => splitReq(P, S, A)"
+  replace = "rule [t14-condreq-verdict]: reqSplitBy(reqEq(S2:KoreSort, P:KorePattern), condSortOf(S:KoreSort), jStop(evStop(A:Answer)), C) => noSplit"
+
+[[mutation]]
+id = "t14-condreq-not-taken-dropped"
+misunderstanding = "where the requires is undecided as at t14-condreq-interim-taken, the run goes on only where the requires holds (the successor under the requires instantiated), and where it does not hold the state gives nothing (against kk:t01-rule-applies, settled: where the requires does not evaluate to true the rule does not apply and the rules of the next number are tried, here go(X) => no(X) of priority 200, kk:t04-rule-priority-owise; the finals are the union of the two branches', ../SCHEMA.md 2.3, CONDNF's W3: no(3) under the requires' \\not beside yes(3) under the requires). The edit drops the state under \\not from the split (rule t14-condreq-split, kore.k section 5b). native/controls/c1890-condreq-unnamed-literal kills it (taken, its one final yes(3) under the requires), krust krun of the mutant's own kcompile (KDCONDEND2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \\not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),"
+  replace = "=> explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),"
+
+[[mutation]]
+id = "t14-condreq-lookup-dropped"
+misunderstanding = "a state under the predicate that a rule's requires holds, the requires instantiated at the state's match (../SCHEMA.md 2.3, CONDNF's W3), is judged as with no predicate, so the requires is undecided there again and the run answers its interim ticket KK-WAVE0-S2-DV-MATCH (against kk:t01-rule-applies, settled: under the predicate the requires holds at that valuation, so the rule applies and gives its right side, here yes(3); a predicate of the state is a fact of every model it holds in). The edit is the labelled rule t14-condreq-taken (kore.k section 5b), which judges the rule as residResults does. native/controls/c1890-condreq-unnamed-literal kills it (KK-WAVE0-S2-DV-MATCH against its two conditioned finals: the split is not made again under its own predicate, condReqKnown), krust krun of the mutant's own kcompile (KDCONDEND2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t14-condreq-taken]: condReqRes(_, _, I, _, R:KorePattern, _, crTaken(Th)) => ListItem(res(I, matched(Th), R))"
+  replace = "rule [t14-condreq-taken]: condReqRes(Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern, crTaken(_)) => residResults(Cx, Sg, ListItem(rl(I, L, R)), T)"
+
+[[mutation]]
 id = "c11-closure-none+undefined-rhs-does-not-block-taken"
 misunderstanding = "kk:c11-fn-no-equation's reading closure-none+undefined-rhs-does-not-block is taken: an application whose value no equation fixes denotes nothing (kk:t13-fn-no-equation's closure-none), and a rule whose left side matches and whose requires holds, but whose right side has no value, has been tried and failed, so the rules of the next number are tried and, where none applies, the configuration is final (kk:t03-applied-rule-blocks's undefined-rhs-does-not-block). It is c11's one reading that is the meeting of two alternatives at once, against both registry defaults (t13's rest, parameter function-application-without-equation, and t03's applied-blocks, parameter rule-blocks-with-undefined-result; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edits are the two labelled rules, [t13-rest] as t13-closure-none-taken has it and [t03-applied-blocks-default] as t03-undefined-rhs-does-not-block-taken has it; neither of those alone takes this reading, since each keeps the other point's default. native/controls/c182-t13-residual-in-successor kills it (d => e(f(c)), f(c) uncovered: the defaults give the residual end {e(f(c))}; taken, f(c) and so d's right side have no value, d's rule is tried and failed, no other rule applies, d is final, the end {d}; under closure-none alone the end is {}, under undefined-rhs-does-not-block alone the residual in the successor answers the conditioned-end interim KK-EQ-SILENT), as does c136-kd4-t13-uninspected (start f(c), no rewrite axiom: the default's {f(c)}; taken, the start has no value, the end {})"
   [[mutation.edit]]
