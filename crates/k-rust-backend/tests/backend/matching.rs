@@ -433,8 +433,25 @@ fn collection_heads_fix_the_source_sort_of_differing_injections() {
     }
 }
 
+/// The overload family with its overload-greater productions `upper` and `common` declared
+/// `constructor{}()`. Each heads its overload axiom, so each is equated
+/// (rel53's `constructors-unless-equated`, a8's left-side test, overload axioms counted) and is
+/// no free constructor: its applications are not decomposed and no lift ends at it. kompile
+/// never writes this shape ([`kompiled_overload_definition`]).
 fn overload_definition() -> BackendDefinition {
-    let syntax = parse_definition(
+    overload_definition_with("constructor{}()")
+}
+
+/// The overload family as kompile writes it: an overload-greater production is no constructor
+/// but `anywhere{}(), functional{}(), injective{}()`, so its overload axioms are its equations.
+fn kompiled_overload_definition() -> BackendDefinition {
+    overload_definition_with("anywhere{}(), functional{}(), injective{}()")
+}
+
+/// The overload family of `upper` over the function `lower` and of `common` over the
+/// constructors `left` and `right`, the overload-greater productions declared `greater`.
+fn overload_definition_with(greater: &str) -> BackendDefinition {
+    let source = [
         r#"[]
             module MAIN
                 sort SortSub{} [hasDomainValues{}()]
@@ -444,10 +461,14 @@ fn overload_definition() -> BackendDefinition {
                 symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
                 symbol lower{}(SortSub{}) : SortSub{}
                     [function{}(), total{}(), injective{}(), no-evaluators{}()]
-                symbol upper{}(SortTop{}) : SortTop{} [constructor{}()]
+                symbol upper{}(SortTop{}) : SortTop{} ["#,
+        greater,
+        r#"]
                 symbol left{}(SortLeft{}) : SortLeft{} [constructor{}()]
                 symbol right{}(SortRight{}) : SortRight{} [constructor{}()]
-                symbol common{}(SortTop{}) : SortTop{} [constructor{}()]
+                symbol common{}(SortTop{}) : SortTop{} ["#,
+        greater,
+        r#"]
                 axiom{R} \exists{R}(Val:SortLeft{},
                     \equals{SortLeft{}, R}(Val:SortLeft{},
                         inj{SortSub{}, SortLeft{}}(From:SortSub{})))
@@ -477,8 +498,9 @@ fn overload_definition() -> BackendDefinition {
                     inj{SortRight{}, SortTop{}}(right{}(Y:SortRight{}))
                 ) [symbol-overload{}(common{}(), right{}())]
             endmodule []"#,
-    )
-    .expect("overload definition should parse");
+    ]
+    .concat();
+    let syntax = parse_definition(&source).expect("overload definition should parse");
     BackendDefinition::internalize(&syntax, "MAIN").expect("overload definition should internalize")
 }
 
@@ -973,7 +995,7 @@ fn overload_lifting_preserves_uninterpreted_applications() {
 
 #[test]
 fn lifts_a_direct_overload_across_a_sort_injection() {
-    let definition = overload_definition();
+    let definition = kompiled_overload_definition();
     let variable = Variable::new("X", Sort::simple("SortTop"));
     let pattern = Term::application(
         definition.symbols()["upper"].clone(),
@@ -991,6 +1013,11 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
         ),
     );
 
+    // `upper` as `ground-overload.kore`'s `exps` is declared, `anywhere{}(), functional{}()`: the
+    // lifted subject `upper(inj(value))` is compared as a rigid normal form of that anywhere
+    // head, which rests on `functional{}()` alone, so beside the overload equation's reading the
+    // default scope records kk:t397's `functional-axiom` (re-expected from the overload reading
+    // alone, which `upper` declared a free constructor gave).
     let scope = ReadingScope::enter(ReadingMode::Default);
     assert_eq!(
         match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
@@ -999,10 +1026,38 @@ fn lifts_a_direct_overload_across_a_sort_injection() {
             Term::injection(Sort::simple("SortSub"), Sort::simple("SortTop"), value,),
         )]))
     );
-    assert_eq!(scope.readings(), [function_overload_equal()]);
+    assert_eq!(
+        scope.readings(),
+        [function_overload_equal(), crate::support::FUNCTIONAL_AXIOM]
+    );
+    drop(scope);
+
+    // `upper` declared a constructor heads its overload axiom, so it is equated (a8's left-side
+    // test counts overload axioms) and no free constructor (rel53's
+    // `constructors-unless-equated`): no lift ends at it, and the pair is left open.
+    let definition = overload_definition();
+    let pattern = Term::application(
+        definition.symbols()["upper"].clone(),
+        Vec::new(),
+        vec![Term::variable(Variable::new("X", Sort::simple("SortTop")))],
+    );
+    let subject = Term::injection(
+        Sort::simple("SortSub"),
+        Sort::simple("SortTop"),
+        Term::application(
+            definition.symbols()["lower"].clone(),
+            Vec::new(),
+            vec![Term::raw_domain_value(Sort::simple("SortSub"), "value")],
+        ),
+    );
+    let _scope = ReadingScope::enter(ReadingMode::Default);
+    assert!(matches!(
+        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
+        MatchResult::Indeterminate { .. }
+    ));
 }
 
-/// The reading the lift of an application of the function `lower` to the constructor `upper`
+/// The reading the lift of an application of the function `lower` to the production `upper`
 /// overloading it rests on: `upper(inj(V)) = inj(lower(V))` is the overload equation at
 /// covered arguments, which `distinct` denies (kk:t330-ovl-fun-ctor, its decided default
 /// `overload-equal`). A default-mode scope, as a run's, takes and records it; outside every
@@ -1162,36 +1217,49 @@ fn keeps_symbolic_and_ordinary_function_overload_membership_indeterminate() {
     }
 }
 
+/// `inj(lower(X))` against `upper(inj(value))`, the lift in the pattern orientation: the subject
+/// is an application of the overload-greater `upper` at arguments `lower` covers, which is
+/// `inj(lower(value))` by `upper`'s overload axiom. That axiom has `upper` on its left, so
+/// `upper` is equated (a8's left-side test counts overload axioms) and the match withholds in
+/// both declarations of it:
+/// - declared a constructor, `upper` is no free constructor (rel53's
+///   `constructors-unless-equated`), so no lift ends at it;
+/// - declared `anywhere{}(), functional{}(), injective{}()` (as `ground-overload.kore`'s `exps`),
+///   the subject is an equation head's application its equation rewrites, no normal form, and
+///   the matcher evaluates nothing.
+///
+/// (Re-expected from `X = value`, which decomposed two applications of `upper` read as a free
+/// constructor. That binding is right by meaning, through the overload axiom and `lower`'s
+/// injectivity, but no lift reaches it at an equated `upper`. In the kompile shape the
+/// pattern-orientation lift at covered arguments has no normal-form subject.)
 #[test]
-fn lifts_a_direct_overload_in_the_pattern_orientation() {
-    let definition = overload_definition();
-    let variable = Variable::new("X", Sort::simple("SortSub"));
-    let pattern = Term::injection(
-        Sort::simple("SortSub"),
-        Sort::simple("SortTop"),
-        Term::application(
-            definition.symbols()["lower"].clone(),
-            Vec::new(),
-            vec![Term::variable(variable.clone())],
-        ),
-    );
-    let value = Term::raw_domain_value(Sort::simple("SortSub"), "value");
-    let subject = Term::application(
-        definition.symbols()["upper"].clone(),
-        Vec::new(),
-        vec![Term::injection(
+fn leaves_a_direct_overload_in_the_pattern_orientation_open_at_an_equated_greater() {
+    for definition in [overload_definition(), kompiled_overload_definition()] {
+        let pattern = Term::injection(
             Sort::simple("SortSub"),
             Sort::simple("SortTop"),
-            value.clone(),
-        )],
-    );
+            Term::application(
+                definition.symbols()["lower"].clone(),
+                Vec::new(),
+                vec![Term::variable(Variable::new("X", Sort::simple("SortSub")))],
+            ),
+        );
+        let subject = Term::application(
+            definition.symbols()["upper"].clone(),
+            Vec::new(),
+            vec![Term::injection(
+                Sort::simple("SortSub"),
+                Sort::simple("SortTop"),
+                Term::raw_domain_value(Sort::simple("SortSub"), "value"),
+            )],
+        );
 
-    let scope = ReadingScope::enter(ReadingMode::Default);
-    assert_eq!(
-        match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
-        MatchResult::Success(Substitution::from([(variable, value)]))
-    );
-    assert_eq!(scope.readings(), [function_overload_equal()]);
+        let _scope = ReadingScope::enter(ReadingMode::Default);
+        assert!(matches!(
+            match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject),
+            MatchResult::Indeterminate { .. }
+        ));
+    }
 }
 
 #[test]
@@ -1247,7 +1315,7 @@ fn defers_sort_aligned_injection_pairs_for_a_supersort_pattern_function() {
 
 #[test]
 fn lifts_incomparable_symbols_to_their_unique_common_overload() {
-    let definition = overload_definition();
+    let definition = kompiled_overload_definition();
     let variable = Variable::new("X", Sort::simple("SortSub"));
     let pattern = Term::injection(
         Sort::simple("SortLeft"),

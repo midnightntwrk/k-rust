@@ -1,0 +1,50 @@
+# The end the native kore.k must give the control c1751-kdt396-t493-and-equated (README.md,
+# "Controls", "A control's default-mode end"; t493's default since KCore's rel44b, k-rust-a8's
+# ruling of 2026-11-29): the module whose theory is read, the ends, and the argument for them from
+# the entries' rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file.
+module = "C1751-KDT396-T493-AND-EQUATED"
+argument = '''
+The text: native/controls/c1660-kdt493new-injective-equated's, with its one equation's left side
+written as a conjunction. One sort S; constants a, b and c, which carry no attribute, and k of S to
+S, which carries injective{}() with no constructor{}(), no functional{}() and no sentence of its
+injectivity, kk:t493-injective-attribute-alone's form; the one-value axioms of a, b, c and of every
+k-term; the apart axiom \not(\and(a, b)); the axiom \equals{S, R}(\and{S}(k(c), \top{S}), a), which
+carries no attribute; and the rewrite axiom k(a) => a. The start is k(b).
+The equation. \top{S} denotes every element of S, so \and(k(c), \top) denotes k(c)'s elements and
+the axiom holds exactly where k(c) = a does: the text has c1660's models, and the step is c1660's.
+The step at k(b). k(b) is one element (k's and b's written axioms). Whether k(a)'s rule applies at
+that element is whether it is k(a)'s (kk:t02-step-successors [ruling.kore] (1) and (2)). a and b are
+apart, so k(a) and k(b) are apart where k is one way (its no confusion with itself,
+introduction-to-matching-logic.tex:1017-1027); no sentence writes that, and k carries no
+constructor{}(), so kk:t396-ctor-attribute-alone's point is not met. Whether injective{}() states
+it is t493's open point (k carries no function{}(), its reason (9)).
+The readings. Under injectivity-axiom the attribute states k's no confusion whatever sentences
+stand. It leaves the text a model (carrier {0, 1, 2}, a = {0}, b = {1}, c = {2}, k(0) = {1}, k(1) =
+{2}, k(2) = {0}: k(c) = a, and k one way), and in every model k(a) and k(b) are apart, so k(b) is
+final and the end is the finals k(b). Under injectivity-unless-equated (the registry's default,
+parameter injective-attribute-meaning) the attribute states the same no confusion except where a
+no-claim sentence of the theory has the symbol at the head of an equation's left side, "an axiom,
+not a simplification, whose body, through a top-level \forall prefix, an \implies premise and a
+left-side \and, is \equals(A, B)" (the reading's statement). This axiom is one: written, no
+simplification attribute (no claim, kk:t217-simp-ens), its body \equals(A, a) with A the conjunction
+\and(k(c), \top), read through to its conjunct k(c), which k heads. So k's injectivity is stated
+nowhere, and the one-way fact of k(a) and k(b) is unstated: in the model above k(b) is final; in
+the model k(0) = k(1) = k(2) = {0}, which satisfies every written sentence, k(b) is k(a)'s element
+and steps to a. Under unique-output and attribute-only the attribute states no injectivity, and the
+ends differ by the same two models. The ends differ by models under the default, and no reading of
+another entry the text reaches decides between them: that is the unstated fact's case,
+kk:t423-unstated-fact-conditional-end's conditioned finals list, which no executor emits before its
+normal form is ruled (../SCHEMA.md 2.3), and the interim answer is unsupported("KK-WAVE0-L3-UNSTATED").
+So t493's point bears, and the strict end is open on it. In default mode the end is the interim
+ticket, the [default_end] below. What this control kills: t493-criterion-and-unread
+(MUTATIONS.toml) does not read through a left-side conjunction, so k heads no equation, k is one way
+and the end is the finals k(b), not the ticket.
+'''
+
+[[end]]
+open = "kk:t493-injective-attribute-alone"
+
+[default_end]
+unsupported = "KK-WAVE0-L3-UNSTATED"
+defaults = { injective-attribute-meaning = "injectivity-unless-equated" }

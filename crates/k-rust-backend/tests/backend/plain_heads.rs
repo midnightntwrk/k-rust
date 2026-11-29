@@ -167,10 +167,14 @@ fn anywhere_definition(w_attributes: &str, rule_left: &str) -> BackendDefinition
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should load")
 }
 
-/// `Cons < Val < Exp`, all below `KItem`; the constant `c` of `Cons`; and the overloaded pair of
-/// free constructors `listExp` of `Exp` and `listVal` of `Val`, related by the axiom
-/// `listExp() = inj{Val, Exp}(listVal())` that K generates for an overload.
-fn overload_definition() -> BackendDefinition {
+/// `Cons < Val < Exp`, all below `KItem`; the constant `c` of `Cons`; and the overloaded pair
+/// `listExp` of `Exp`, declared `list_exp`, over the free constructor `listVal` of `Val`, related
+/// by the axiom `listExp() = inj{Val, Exp}(listVal())` that K generates for an overload. That
+/// axiom has `listExp` on its left, so `listExp` is equated (a8's left-side test, overload
+/// axioms counted): declared `constructor{}()` it is no free constructor (rel53's
+/// `constructors-unless-equated`), and kompile declares it `anywhere{}(), functional{}(),
+/// injective{}()` ([`KOMPILED_LIST_EXP`]), its overload axiom one of its equations.
+fn overload_definition(list_exp: &str) -> BackendDefinition {
     let subsort = |sub: &str, sup: &str| {
         format!(
             r#"
@@ -189,7 +193,10 @@ fn overload_definition() -> BackendDefinition {
             sort SortExp{} []
             symbol inj{From, To}(From) : To [sortInjection{}()]
             symbol c{}() : SortCons{} [constructor{}(), total{}()]
-            symbol listExp{}() : SortExp{} [constructor{}(), total{}()]
+            symbol listExp{}() : SortExp{} ["#
+            .to_owned(),
+        list_exp.to_owned(),
+        r#"]
             symbol listVal{}() : SortVal{} [constructor{}(), total{}()]
             axiom{R} \equals{SortExp{}, R}(listExp{}(), inj{SortVal{}, SortExp{}}(listVal{}()))
               [symbol-overload{}(listExp{}(), listVal{}())]"#
@@ -365,10 +372,15 @@ fn a_plain_anywhere_equation_is_not_decomposed_into_a_refutation() {
 
 /// An overloaded free constructor is the injection of a value of a lower sort only through a
 /// lesser overload whose sort is at or below that sort. `listVal` is only the lesser side of its
-/// overload, so it is no injection at all, and `listExp` is an injection from `Val` (through
-/// `listVal`) but from nothing below `Val`: in every mode and every subsort arm, each is refuted
-/// by its sorts against a `Cons` value. The contrast is `listExp` against a `Val` value, which
-/// its overload axiom may make equal, so no arm refutes the pair by its sorts.
+/// overload, so it is no injection at all: in every mode and every subsort arm it is refuted by
+/// its sorts against a `Cons` value. The contrast is `listExp` against a `Val` value, which its
+/// overload axiom may make equal, so no arm refutes the pair by its sorts.
+///
+/// `listExp` heads its overload axiom, so it is equated, declared a constructor or as kompile
+/// writes it (a8's left-side test counts overload axioms): it states nothing beyond that
+/// equation, which the matcher does not evaluate, so no arm refutes it by its sorts against a
+/// `Cons` value either. (Re-expected from refuted, which read the declared constructor as free
+/// and so as an injection from nothing below `Val`.)
 ///
 /// This is FUN's `fun [] [] -> []`: matching the overload axiom of application, whose function
 /// position is `inj{Cons, Exp}(K)`, against the list value `inj{Val, Exp}([...])`, left the
@@ -380,7 +392,20 @@ fn a_plain_anywhere_equation_is_not_decomposed_into_a_refutation() {
 /// default-mode scope, as a run's, which records the reading; outside every scope they withhold.
 #[test]
 fn an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sorts() {
-    let definition = overload_definition();
+    for list_exp in [CONSTRUCTOR_LIST_EXP, KOMPILED_LIST_EXP] {
+        an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sorts_at(list_exp);
+    }
+}
+
+/// `listExp` declared a constructor, which its overload axiom equates (class A of a8's ruling).
+const CONSTRUCTOR_LIST_EXP: &str = "constructor{}(), total{}()";
+/// `listExp` as kompile writes an overload-greater production.
+const KOMPILED_LIST_EXP: &str = "anywhere{}(), functional{}(), injective{}()";
+
+fn an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sorts_at(
+    list_exp: &str,
+) {
+    let definition = overload_definition(list_exp);
     assert!(definition.overloads().is_overloaded(&"listVal".into()));
     let term = |source: &str| internal_term(&definition, source);
     let lifted = |sort: &str, head: &str| {
@@ -396,18 +421,8 @@ fn an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sort
                 lifted("Val", "listVal"),
             ),
             (
-                "subsort pattern, lesser of another sort",
-                term("inj{SortCons{}, SortKItem{}}(K:SortCons{})"),
-                lifted("Exp", "listExp"),
-            ),
-            (
                 "subsort subject, lesser only",
                 lifted("Val", "listVal"),
-                lifted("Cons", "c"),
-            ),
-            (
-                "subsort subject, lesser of another sort",
-                lifted("Exp", "listExp"),
                 lifted("Cons", "c"),
             ),
             (
@@ -415,20 +430,18 @@ fn an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sort
                 term("K:SortCons{}"),
                 term("listVal{}()"),
             ),
-            (
-                "bare variable, lesser of another sort",
-                term("K:SortCons{}"),
-                term("listExp{}()"),
-            ),
         ];
         for (arm, pattern, subject) in refuted {
             let scope = ReadingScope::enter(ReadingMode::Default);
             let result = match_terms_in_definition(mode, &definition, &pattern, &subject);
-            assert!(is_different_sorts(&result), "{mode:?} {arm}: {result:?}");
+            assert!(
+                is_different_sorts(&result),
+                "{list_exp} {mode:?} {arm}: {result:?}"
+            );
             assert_eq!(
                 scope.readings(),
                 [UNCOVERED_OVERLOAD_EQUAL],
-                "{mode:?} {arm}"
+                "{list_exp} {mode:?} {arm}"
             );
         }
         let kept = [
@@ -443,16 +456,36 @@ fn an_overloaded_constructor_is_an_injection_only_from_its_lesser_overloads_sort
                 lifted("Val", "listVal"),
             ),
             ("bare variable", term("V:SortVal{}"), term("listExp{}()")),
+            // The equated `listExp` against a `Cons` value: re-expected from refuted, which
+            // rested on `listExp`'s freeness as a constructor.
+            (
+                "subsort pattern, equated greater",
+                term("inj{SortCons{}, SortKItem{}}(K:SortCons{})"),
+                lifted("Exp", "listExp"),
+            ),
+            (
+                "subsort subject, equated greater",
+                lifted("Exp", "listExp"),
+                lifted("Cons", "c"),
+            ),
+            (
+                "bare variable, equated greater",
+                term("K:SortCons{}"),
+                term("listExp{}()"),
+            ),
         ];
         for (arm, pattern, subject) in kept {
             let result = match_terms_in_definition(mode, &definition, &pattern, &subject);
-            assert!(!is_different_sorts(&result), "{mode:?} {arm}: {result:?}");
+            assert!(
+                !is_different_sorts(&result),
+                "{list_exp} {mode:?} {arm}: {result:?}"
+            );
             // Rewrite mode compares a rule's pattern as written with an operand whose root is
             // fixed (`matcher_root_policy`), so there the enqueued pair may still clash by head.
             if mode != MatchMode::Rewrite {
                 assert!(
                     !matches!(result, MatchResult::Failed(_)),
-                    "{mode:?} {arm}: {result:?}"
+                    "{list_exp} {mode:?} {arm}: {result:?}"
                 );
             }
         }

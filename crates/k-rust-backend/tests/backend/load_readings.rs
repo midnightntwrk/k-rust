@@ -437,12 +437,8 @@ const STATES_NOTHING: ParameterReading = ParameterReading {
     reading: "states-nothing",
 };
 
-/// `kk:t493-injective-attribute-alone#attribute-only`, the reading krust takes of
-/// `injective{}()` alone.
-const ATTRIBUTE_ONLY: ParameterReading = ParameterReading {
-    parameter: "injective-attribute-meaning",
-    reading: "attribute-only",
-};
+/// The registry row of kk:t493-injective-attribute-alone.
+const INJECTIVE_ATTRIBUTE_MEANING: &str = "injective-attribute-meaning";
 
 /// `t` declared with `t_attributes` and `j` with `j_attributes`, neither under any equation or
 /// written sentence. The rule `ask-t` rewrites `qt` to `m(z)` where `t(z)` is defined, at
@@ -518,27 +514,27 @@ fn stated() -> BackendDefinition {
 }
 
 /// The load of a definition with a symbol declared `total{}()` alone records
-/// `kk:t464-total-attribute-alone#states-nothing`, and one declared `injective{}()` alone records
-/// `kk:t493-injective-attribute-alone#attribute-only`; each is the row's weakest reading, weaker
-/// than its default. A default-mode run over it carries both on its leaves, whichever symbol it
-/// meets; a strict run carries neither and the load's record is the same. The contrast, where
-/// `total{}()` stands beside `function{}()` and `injective{}()` beside `constructor{}()`,
-/// records neither and its runs carry no reading.
+/// `kk:t464-total-attribute-alone#states-nothing`, the row's weakest reading, weaker than its
+/// default. One declared `injective{}()` alone records nothing of kk:t493: the row's default
+/// `injectivity-unless-equated` states no value count, so krust's reading no one value from the
+/// attribute is the default's, and its one way is asked where a step uses it (ruling a8,
+/// 2026-11-29; before it this definition recorded `attribute-only`). A default-mode run over it
+/// carries `states-nothing` on its leaves, whichever symbol it meets; a strict run carries none
+/// and the load's record is the same. The contrast, where `total{}()` stands beside
+/// `function{}()` and `injective{}()` beside `constructor{}()`, records neither and its runs
+/// carry no reading.
 #[test]
 fn an_attribute_read_alone_is_recorded_on_the_load_and_its_contrast_is_not() {
     let weakest = weakest();
-    assert_eq!(weakest.load_readings(), [ATTRIBUTE_ONLY, STATES_NOTHING]);
+    assert_eq!(weakest.load_readings(), [STATES_NOTHING]);
     assert_eq!(
         weakest.load_readings().iter().map(id).collect::<Vec<_>>(),
-        [
-            "kk:t493-injective-attribute-alone#attribute-only",
-            "kk:t464-total-attribute-alone#states-nothing",
-        ]
+        ["kk:t464-total-attribute-alone#states-nothing"]
     );
     let only_total = attribute_definition("total{}()", "constructor{}(), injective{}()");
     assert_eq!(only_total.load_readings(), [STATES_NOTHING]);
     let only_injective = attribute_definition("function{}(), total{}()", "injective{}()");
-    assert_eq!(only_injective.load_readings(), [ATTRIBUTE_ONLY]);
+    assert_eq!(only_injective.load_readings(), []);
     let stated = stated();
     assert_eq!(stated.load_readings(), []);
 
@@ -547,7 +543,7 @@ fn an_attribute_read_alone_is_recorded_on_the_load_and_its_contrast_is_not() {
         !default.is_empty()
             && default
                 .iter()
-                .all(|leaf| leaf.readings() == [ATTRIBUTE_ONLY, STATES_NOTHING]),
+                .all(|leaf| leaf.readings() == [STATES_NOTHING]),
         "{default:#?}"
     );
     let strict = leaves_from(&weakest, "qt{}()", ReadingMode::Strict);
@@ -559,32 +555,21 @@ fn an_attribute_read_alone_is_recorded_on_the_load_and_its_contrast_is_not() {
     assert_eq!(contrast.readings(), [], "{contrast:#?}");
 }
 
-/// `kk:t493-injective-attribute-alone`'s default `unique-output` reads `injective{}()` as the
-/// functional pattern, exactly one value at every argument, at a symbol written without
-/// `function{}()` or with `anywhere{}()` (ruling a8, 2026-11-28). The load records
-/// `attribute-only` wherever such a symbol is not otherwise known to have exactly one value: an
-/// injective plain symbol, with or without `anywhere{}()`, and an injective partial function
-/// written with `anywhere{}()`, which has at most one value but owes definedness.
-/// `function{}()` beside `total{}()`, and `functional{}()`, give exactly one value, so beside
-/// either `injective{}()` records nothing, `anywhere{}()` or not. `t` is a total function in
-/// every row, so only `j` can record.
+/// `kk:t493-injective-attribute-alone`'s default `injectivity-unless-equated` (ruling a8,
+/// 2026-11-29) states no value count at a symbol written without `function{}()` or with
+/// `anywhere{}()`, so the load records nothing of the row at any such symbol, whatever else it
+/// carries; its one way is asked where a step uses it (`src/tests/injective_attribute.rs`).
+/// Before the ruling the first three rows recorded `attribute-only`, the default
+/// `unique-output` stating one value there. `t` is a total function in every row.
 #[test]
-fn an_injective_symbol_in_the_row_scope_records_attribute_only_unless_it_has_one_value() {
+fn an_injective_symbol_in_the_row_scope_records_nothing_at_load() {
     let t = "function{}(), total{}()";
     let plain = attribute_definition(t, "injective{}()");
-    assert_eq!(plain.load_readings(), [ATTRIBUTE_ONLY]);
+    assert_eq!(plain.load_readings(), []);
     let anywhere_plain = attribute_definition(t, "anywhere{}(), injective{}()");
-    assert_eq!(anywhere_plain.load_readings(), [ATTRIBUTE_ONLY]);
+    assert_eq!(anywhere_plain.load_readings(), []);
     let anywhere_partial = attribute_definition(t, "function{}(), anywhere{}(), injective{}()");
-    assert_eq!(anywhere_partial.load_readings(), [ATTRIBUTE_ONLY]);
-    assert_eq!(
-        anywhere_partial
-            .load_readings()
-            .iter()
-            .map(id)
-            .collect::<Vec<_>>(),
-        ["kk:t493-injective-attribute-alone#attribute-only"]
-    );
+    assert_eq!(anywhere_partial.load_readings(), []);
     let anywhere_total =
         attribute_definition(t, "function{}(), total{}(), anywhere{}(), injective{}()");
     assert_eq!(anywhere_total.load_readings(), []);
@@ -697,9 +682,10 @@ fn an_injective_partial_function_without_anywhere_records_nothing_of_the_row() {
     let leaves = leaves_from(&partial, "qj{}()", ReadingMode::Default);
     assert!(
         !leaves.is_empty()
-            && leaves
+            && leaves.iter().all(|leaf| leaf
+                .readings()
                 .iter()
-                .all(|leaf| !leaf.readings().contains(&ATTRIBUTE_ONLY)),
+                .all(|reading| reading.parameter != INJECTIVE_ATTRIBUTE_MEANING)),
         "{leaves:#?}"
     );
 }

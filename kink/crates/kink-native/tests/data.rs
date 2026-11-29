@@ -1213,10 +1213,12 @@ fn the_data_judgement_kink_reads_is_pinned() {
 /// to `BackendRelations`' unifier only where every head that is decomposed on its declaration is
 /// a free constructor; the data judgement reads it through `built_from_data`.
 ///
-/// A declared `injective{}()` states that each application has exactly one value (the decided
-/// unique-output reading, kk:t493, k-rust aa96e98d04). It does not state that two applications
-/// with different arguments have different values, so it licenses no decomposition: `f(X) =
-/// f(Y)` does not give `X = Y`, and `f(z)` and `f(s(z))` may be one value. A `constructor`
+/// At a `function` written without `anywhere{}()` no registry row reaches a declared
+/// `injective{}()` (kk:t493's scope, ruling a8, 2026-11-28; kk:t801 is undecided), and krust
+/// reads nothing from it, so it licenses no decomposition: `f(X) = f(Y)` does not give `X = Y`,
+/// and `f(z)` and `f(s(z))` may be one value. (Where kk:t493's row reaches the attribute,
+/// `relate` concludes nothing through it either: [`relate_concludes_nothing_through_the_injectivity_reading`].)
+/// A `constructor`
 /// declaration is what states K's free term algebra: its applications are equal exactly at
 /// equal arguments, and apart from those of every other constructor.
 ///
@@ -1325,6 +1327,144 @@ fn a_function_declared_injective_is_no_constructor_head() {
         ],
         "a free constructor is decomposed on its declaration"
     );
+}
+
+/// `BackendRelations` concludes nothing through kk:t493's `injectivity-unless-equated` (ruling
+/// a8, 2026-11-29: relate records the reading where it decomposes, or does not decompose).
+///
+/// `Lblinj` is in the row's scope (a function written with `anywhere{}()`), heads no equation and
+/// is total, so k-rust's unifier decomposes `inj(s̄) = inj(t̄)` into `s̄ = t̄` and asks the reading
+/// (`unification.rs`, `injective_decomposition`); `decomposes_freely` admits the head, which it
+/// leaves to k-rust as it leaves every function head. kink decides a relation with the baseline's
+/// definition between terms of two definitions, and whether an equation heads a symbol is a fact
+/// of one definition: a mutant can head `inj` with an equation, and observation admission compares
+/// only free-constructor status (kink-campaign `observation_refusal`). The reading is also no
+/// leaf's, so a verdict resting on it would hold under a reading it does not list (kink
+/// `trust.md`, "What every verdict holds under"). So a decision whose work took the reading is
+/// the one taking no reading: `inj(X)` against `inj(Y)` adds no `X = Y`, and `inj(z)` against
+/// `inj(s(z))` is no clash (`Indeterminate`; `feasible`: `Unknown`); but a clash beside an
+/// injective pair, `pair(inj(X), z)` against `pair(inj(Y), s(z))`, is still `Unequal`
+/// (`Unsat`), in either argument order, as it was before krust read the attribute.
+///
+/// The control: on the same definition a free constructor's pairs still decide (`Lblcons`), so
+/// the withholding is the step's, not the definition's (its load records no reading of the row).
+#[test]
+fn relate_concludes_nothing_through_the_injectivity_reading() {
+    use k_rust_backend::smt::NoSolver;
+    use kink_native::feasibility::{BackendRelations, TestInitialState};
+    use kink_pattern::{
+        ExecutionStop, Feasibility, PathInput, PathStop, RelationDecider, RelationDecision,
+        TermRelation,
+    };
+    const FIXTURE: &str = r"[]
+        module MAIN
+            sort SortNat{} []
+            sort SortState{} []
+            symbol Lblz{}() : SortNat{} [constructor{}(), functional{}()]
+            symbol Lbls{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+            symbol Lblpair{}(SortNat{}, SortNat{}) : SortState{} [constructor{}(), functional{}(), injective{}()]
+            symbol Lblcons{}(SortNat{}) : SortNat{} [constructor{}(), functional{}(), injective{}()]
+            symbol Lblinj{}(SortNat{}) : SortNat{} [function{}(), total{}(), anywhere{}(), injective{}()]
+        endmodule []";
+    let definition =
+        BackendDefinition::internalize(&parse_definition(FIXTURE).unwrap(), "MAIN").unwrap();
+    assert!(
+        definition.load_readings().is_empty(),
+        "{:?}",
+        definition.load_readings()
+    );
+    let nat = |name: &str| support::var(name, "SortNat");
+    let z = || support::app("Lblz", vec![]);
+    let s = |value| support::app("Lbls", vec![value]);
+    let state = support::app("Lblpair", vec![nat("X"), nat("Y")]);
+    let relations =
+        BackendRelations::shared(&definition, &NoSolver, TestInitialState::of_test(&state));
+    let path = PathInput {
+        test_id: "t".into(),
+        path_ordinal: 0,
+        path_key: None,
+        complete: false,
+        stop: PathStop::Terminal,
+        execution_stop: ExecutionStop::DepthLimit,
+        execution_terminal: None,
+        events: Vec::new(),
+        path_predicate: k_rust::kore::ast::Pattern::Top {
+            sort: k_rust::kompile::initial_configuration::kore_sort("SortState"),
+        },
+        equivalences: Vec::new(),
+        inequalities: Vec::new(),
+    };
+    let relate = |name: &str| {
+        let head = |argument| support::app(name, vec![argument]);
+        [
+            relations.relate(&path, &[], &head(nat("X")), &head(nat("X"))),
+            relations.relate(&path, &[], &head(nat("X")), &head(nat("Y"))),
+            relations.relate(&path, &[], &head(z()), &head(s(z()))),
+        ]
+    };
+    let assume = |name: &str| {
+        let head = |argument| support::app(name, vec![argument]);
+        relations.feasible(
+            &path,
+            &[TermRelation {
+                left: head(z()),
+                right: head(s(z())),
+            }],
+        )
+    };
+    assert_eq!(
+        relate("Lblinj"),
+        [
+            RelationDecision::Equal,
+            RelationDecision::Indeterminate,
+            RelationDecision::Indeterminate,
+        ],
+        "no decomposition and no clash through the injectivity reading"
+    );
+    assert_eq!(assume("Lblinj"), Feasibility::Unknown);
+    // A pair whose clash needs no injectivity, beside an injective pair the unifier meets first.
+    let inj = |argument| support::app("Lblinj", vec![argument]);
+    let pair = |left, right| support::app("Lblpair", vec![left, right]);
+    let mixed = [
+        relations.relate(
+            &path,
+            &[],
+            &pair(inj(nat("X")), z()),
+            &pair(inj(nat("Y")), s(z())),
+        ),
+        relations.relate(
+            &path,
+            &[],
+            &pair(z(), inj(nat("X"))),
+            &pair(s(z()), inj(nat("Y"))),
+        ),
+    ];
+    let mixed_feasible = relations.feasible(
+        &path,
+        &[TermRelation {
+            left: pair(inj(nat("X")), z()),
+            right: pair(inj(nat("Y")), s(z())),
+        }],
+    );
+    // The decision is the one taking no reading, so the clash is proved in either order.
+    assert_eq!(
+        mixed,
+        [RelationDecision::Unequal, RelationDecision::Unequal]
+    );
+    assert_eq!(mixed_feasible, Feasibility::Unsat);
+    assert_eq!(
+        relate("Lblcons"),
+        [
+            RelationDecision::Equal,
+            RelationDecision::EqualIf(vec![TermRelation {
+                left: nat("X"),
+                right: nat("Y"),
+            }]),
+            RelationDecision::Unequal,
+        ],
+        "the control: a free constructor still decides"
+    );
+    assert_eq!(assume("Lblcons"), Feasibility::Unsat);
 }
 
 /// What kink's data judgement reads of a symbol's declaration (k-rust-backend

@@ -443,11 +443,11 @@ trigger = "Native kore.k reading world-dependent hooks (native/HOOK-PLAN.md sect
 
 [[edge]]
 id = "t469-rangemap-element-choice-writings"
-subject = "RANGEMAP points the prose leaves: r|-> at an empty or reversed range, as [3, 3) r|-> 1 (empty-range-unit, empty-range-no-value), and the reading of its attribute injective (injective-word, injectivity; injective-gloss, nothing beyond function); choice's key as a range or a key in one, and choice(.RangeMap) (choice-range, choice-key, empty-no-value, empty-some-value); and ([0, 1) r|-> 1) ([1, 2) r|-> 1) against [0, 2) r|-> 1, which keys, size and find_range observe (merged, as-written); each with rest."
+subject = "RANGEMAP points the prose leaves: r|-> at an empty or reversed range, as [3, 3) r|-> 1 (empty-range-unit, empty-range-no-value), and the reading of its attribute injective (injectivity-unless-equated, the default since KCore's rel53, nothing beyond r|->'s equations; injective-word, injectivity; injective-gloss, nothing beyond function); choice's key as a range or a key in one, and choice(.RangeMap) (choice-range, choice-key, empty-no-value, empty-some-value); and ([0, 1) r|-> 1) ([1, 2) r|-> 1) against [0, 2) r|-> 1, which keys, size and find_range observe (merged, as-written); each with rest."
 found = "Ticket GGAP-3 (2026-11-27): native/HOOK-PLAN.md section 7's gap G9, its elementRng and choice points, and a8's ruling 4 on t467"
 ruling = "kk:t469-rangemap-element-choice-writings"
 reason = "A declaration entry with no K text of its own. A text applying a RANGEMAP hook is refused by the encoder: every RANGEMAP hook is outside its hook list (tools/korek.py:182-187, HOOKS). The encoder is retired and gains no hook, so no encoded case can hold the point."
-trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then native controls at size(([0, 1) r|-> 1) ([1, 2) r|-> 1)), 1 under merged and 2 under as-written, and at [3, 3) r|-> 1, .RangeMap under empty-range-unit with injective-gloss (under empty-range-unit with injective-word the text has no model, a claim naming both readings) and no successor under empty-range-no-value."
+trigger = "Native kore.k gaining RANGEMAP with its values (native/HOOK-PLAN.md section 7); then native controls at size(([0, 1) r|-> 1) ([1, 2) r|-> 1)), 1 under merged and 2 under as-written, and at [3, 3) r|-> 1, .RangeMap under empty-range-unit with injective-gloss or injectivity-unless-equated (under empty-range-unit with injective-word the text has no model, a claim naming both readings) and no successor under empty-range-no-value."
 
 [[edge]]
 id = "t470-string2float-off-syntax"

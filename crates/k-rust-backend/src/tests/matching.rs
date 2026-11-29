@@ -3272,7 +3272,7 @@ fn rule_application_does_not_scan_lists() {
 /// arguments would read it as injectivity. Cause: in `Rewrite` and `Implies`, `f` (`function`,
 /// `total`, `injective`) answers exactly as `g`, the same declaration without the attribute:
 /// `f(X)` against `f(b)` binds nothing, and `f(a)` against `f(b)` is not refuted. Contrast: a
-/// free constructor (kk:t396 constructors-for-sort, kk:t400 one-value) and a sort injection
+/// free constructor (kk:t396 constructors-unless-equated, kk:t400 one-value) and a sort injection
 /// (injection injectivity) are still compared by their arguments.
 #[test]
 fn a_declared_injective_function_is_not_matched_by_its_arguments() {
