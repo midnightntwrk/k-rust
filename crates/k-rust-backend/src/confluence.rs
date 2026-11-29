@@ -1007,7 +1007,9 @@ pub struct UnjoinedPair {
     /// [`Predicate::True`] when the pair has no `requires` or the conjunction simplified to
     /// `\top` (then [`UnjoinedReason::DifferentResults`] is kept: the reducts differ wherever
     /// the overlap is defined). `None` when the check reached no condition (no overlap, or a
-    /// per-equation report) or could not simplify it (a failure or a stop).
+    /// per-equation report), could not simplify it (a failure or a stop), or refuted it only as
+    /// the load reads a `requires` encoding in a position that is not positive
+    /// (`Context::conditions`).
     pub conditions: Option<Predicate>,
     pub reason: UnjoinedReason,
     /// The symbols some gate site is asked about (equation heads and overloaded symbols) that the
@@ -1779,7 +1781,41 @@ impl<'d> Context<'d> {
         matches!(self.conditions(rules, substitution), Conditions::Refuted)
     }
 
-    /// What the conjunction of `requires` instantiated by `substitution` says, simplified with no
+    /// What the conjunction of the `requires` of `rules` instantiated by `substitution` says
+    /// ([`Self::slot_conditions`]), keeping only what holds of the `requires` as written.
+    ///
+    /// The load reads a `requires` encoding `\equals{Bool, S}(P, true)`, `P` not a term, as "`P`
+    /// holds", `true` among the values `P` denotes, where the written equality states that `P`
+    /// denotes `true` alone (`rule::RequiresReads`). For an encoding in a positive position the
+    /// instances where the written `requires` holds are among those where the slot's reading
+    /// does, so a refutation, and an equality every instance of the reading has, hold of the
+    /// written `requires` too. For one in a position that is not positive
+    /// (`RequiresReads::negative`) they need not be: `\not(\equals(\top, true))` is refuted by
+    /// the reading and holds everywhere as written. A pair one of whose `requires` holds such an
+    /// encoding is then left open with no equality, which draws no conclusion from the reading;
+    /// the check runs with every reading withheld, so it takes none. Decided here, per pair and
+    /// after the memo, which keys the predicate the load read and not the encoding it came from.
+    ///
+    /// A pair whose conjunction simplified to `\top` stays [`Conditions::Holds`]: that only words
+    /// a non-joined pair's report ([`UnjoinedReason::DifferentResults`] rather than
+    /// [`UnjoinedReason::ConditionOpen`]) and closes nothing.
+    fn conditions(&mut self, rules: &[&RewriteRule], substitution: &Substitution) -> Conditions {
+        let conditions = self.slot_conditions(rules, substitution);
+        if !rules
+            .iter()
+            .any(|rule| rule.computed_attributes.requires_reads.negative)
+        {
+            return conditions;
+        }
+        match conditions {
+            Conditions::Refuted => Conditions::Open(Substitution::new(), None),
+            Conditions::Open(_, conjunction) => Conditions::Open(Substitution::new(), conjunction),
+            Conditions::Holds => Conditions::Holds,
+        }
+    }
+
+    /// What the conjunction of `requires` instantiated by `substitution` says as the load reads
+    /// it, simplified with no
     /// assumption, no solver and every claim withheld (the definition holds
     /// [`ValueClaims::withheld`]): refuted when it simplifies to `\bottom`, its conjuncts are
     /// contradictory (`conditions.rs`), or, where it would otherwise stay open, the conditions as
@@ -1787,7 +1823,11 @@ impl<'d> Context<'d> {
     /// equalities between a variable and a term that
     /// every instance satisfying it has. Each simplification step is an axiom instance that
     /// carries its bindings' definedness, so a `\bottom` holds in every model.
-    fn conditions(&mut self, rules: &[&RewriteRule], substitution: &Substitution) -> Conditions {
+    fn slot_conditions(
+        &mut self,
+        rules: &[&RewriteRule],
+        substitution: &Substitution,
+    ) -> Conditions {
         let mut predicates = Vec::new();
         for rule in rules {
             // A condition whose definedness depends on an impure application in an operand a

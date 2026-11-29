@@ -27,12 +27,13 @@
 //!   krust-claim-unmentioned-counter.
 //! - `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true at a
 //!   claim's `requires`, and where an equation's `requires` is decided outside the simplifier's
-//!   attempts and the definedness analysis: the critical-pair conditions (`confluence`), the
-//!   SMT lemma translation (`smt::translate_smt_lemma`) and the hook-law sampling of every
-//!   equation, a predicate simplification's included (`hook_laws`); a rewrite rule's, a term
-//!   equation's and a predicate simplification's (`PredicateRewriteRule`) at the simplifier's
-//!   attempts, and a ceil equation's at the definedness fold and its conditional ceil lemmas
-//!   (`definedness`'s tests), record both; ticket krust-equation-requires-readings.
+//!   attempts and the definedness analysis: the SMT lemma translation
+//!   (`smt::translate_smt_lemma`) and the hook-law sampling of every equation, a predicate
+//!   simplification's included (`hook_laws`); a rewrite rule's, a term equation's and a predicate
+//!   simplification's (`PredicateRewriteRule`) at the simplifier's attempts, and a ceil
+//!   equation's at the definedness fold and its conditional ceil lemmas (`definedness`'s tests),
+//!   record both; the critical-pair check takes neither and concludes nothing from them
+//!   (`confluence`'s tests); ticket krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
