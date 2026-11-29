@@ -1,0 +1,26 @@
+[]
+module C1890-CONDREQ-UNNAMED-LITERAL
+  sort SortS{} []
+  // N is Int's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblyes{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblno{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // p is a total function symbol of no hook and no equation
+  symbol Lblp{}(SortN{}) : SortB{} [function{}(), total{}(), functional{}()]
+  // p has exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblp{}(K0:SortN{}))) [functional{}()]
+  // every go-, yes- and no-term denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblyes{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblno{}(K0:SortN{}))) [functional{}()]
+  // no element is two of a go-, yes- and no-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblyes{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(X0:SortN{}), Lblno{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblyes{}(X0:SortN{}), Lblno{}(Y0:SortN{}))) [constructor{}()]
+  // r1: go(X) => yes(X) requires p(X) (no priority attribute: 50), as kompile writes it
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(X:SortN{}), \equals{SortB{}, SortS{}} (Lblp{}(X:SortN{}), \dv{SortB{}}("true"))), Lblyes{}(X:SortN{})) []
+  // r2: go(X) => no(X), of priority 200
+  axiom{} \rewrites{SortS{}} (Lblgo{}(X:SortN{}), Lblno{}(X:SortN{})) [priority{}("200")]
+endmodule []

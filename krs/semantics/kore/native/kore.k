@@ -3385,7 +3385,8 @@ module KORE-NATIVE
   // such verdict and a match section 5b splits on (splitAt, undecidedAt): then the end is
   // conditioned (CONDNF).
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, Lo, Q, Seen, Fs, FL)
-        => undecidedAt(splitOnly(openVerdicts(Res, Lo), splitAt(Cx, Sg, Rs, T, Lo)), whyAnswer(relevantWhy(Res, Lo)), Cx, Rs, Sg, T, Q, Seen, Fs, FL) ... </k>
+        => undecidedAt(splitOnly(openVerdicts(Res, Lo), splitOne(splitAt(Cx, Sg, Rs, T, Lo), reqSplitAt(Cx, Sg, Rs, openNum(Res, Lo), T))),
+                       whyAnswer(relevantWhy(Res, Lo)), Cx, Rs, Sg, T, Q, Seen, Fs, FL) ... </k>
     requires relevantWhy(Res, Lo) =/=K noWhy andBool reqStopsAt(Res,Lo) ==K vals(.List)
   rule <k> judged(Cx, Rs, Sg, T:KorePattern, Res, noLeast, Q, Seen, Fs, FL) => explore(Cx, Rs, Sg, Q, Seen, Fs SetItem(T), FL ListItem(T)) ... </k>
     requires relevantWhy(Res, noLeast) ==K noWhy andBool reqStopsAt(Res,noLeast) ==K vals(.List) andBool notBool pCond in_keys(Sg)
@@ -3541,10 +3542,21 @@ module KORE-NATIVE
   // finals are written in CONDNF's normal form (condFinal): the state, then its conditions, the
   // operands of each \and in SCHEMA 2.3's order (patOrder, section 13), one operand alone written
   // as itself (A6); the residual's definedness is not written (absorption).
+  // A requires the theory leaves undecided (W3, rules [t14-condreq-verdict], [t14-condreq-split]):
+  // where the step's one undecided verdict is a rule's requires, judged at the valuation Th of its
+  // term part's match (judgeReqs, section 5), and the judgment rests on a value matched against a
+  // literal (dvMatch's ticket: the requires \equals(g, \dv) where g is one element no sentence
+  // names, kk:t14-total-no-equation's unnamed value, as cases/c42-total-no-equation's even(3)),
+  // the rule applies exactly where its requires holds (kk:t01-rule-applies), and the requires
+  // instantiated by Th, P, is a predicate: in each model it holds or it does not, whichever
+  // element T is. So the run goes on from T twice, under P and under \not{S}(P), both predicates
+  // carried to every successor (unlike W1's cut): under P the rule's verdict is matched at Th
+  // ([t14-condreq-taken]), under \not{S}(P) apart ([t14-condreq-cut]); nothing is evaluated for
+  // either. P is the axiom's own predicate, its sides in SCHEMA 2.3's order (E1; reqInst).
   // Kept as the verdict's ticket: another undecided verdict where the number bears beside it
-  // (openVerdicts), a left side with variables or a requires, one whose head is T's, a verdict
-  // that rests on another fact (a one-way or a one-value fact, an overload family), and a cut T
-  // that steps. The current state's conditions ride in the readings as pCond, which only this
+  // (openVerdicts), a left side with variables or a requires (but W3's), one whose head is T's, a
+  // verdict that rests on another fact (a one-way or a one-value fact, an overload family), and a
+  // cut T that steps. The current state's conditions ride in the readings as pCond, which only this
   // section reads; a run where no split was made never holds it.
   syntax Param ::= "pCond" [symbol(pCond)]
   syntax CondSet ::= conds(KoreSort, List, List, Answer) [symbol(conds)]   // the end's sort, the predicates (sorted), the left sides T is cut by, the ticket a cut T that steps answers
@@ -3552,6 +3564,7 @@ module KORE-NATIVE
   syntax CState ::= cst(KorePattern, CondSet) [symbol(cst)]   // a state of the search under conditions
   syntax Split ::= "noSplit"                         [symbol(noSplit)]
                  | split(KorePattern, KoreSort, Answer) [symbol(split)]   // the left side, the end's sort, the verdict's answer
+                 | splitReq(KorePattern, KoreSort, Answer) [symbol(splitReq)]   // W3: the requires instantiated, the end's sort, the verdict's answer
   syntax CondSort ::= condSortOf(KoreSort) [symbol(condSortOf)]
                     | "noCondSort"          [symbol(noCondSort)]
   syntax KItem ::= undecidedAt(Split, Answer, Ctx, List, Map, KorePattern, List, Set, Set, List) [symbol(undecidedAt)]
@@ -3581,6 +3594,38 @@ module KORE-NATIVE
   rule condRes(conds(S:KoreSort, Ps, Ns, _), _, _, I, L:KorePattern, R:KorePattern, T:KorePattern) => ListItem(res(I, apart, R))
     requires condTaken(L) andBool notBool listHas(Ps, condMeet(S, lhsTerm(L), T)) andBool listHas(Ns, lhsTerm(L))
   rule condRes(_, Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern) => residResults(Cx, Sg, ListItem(rl(I, L, R)), T) [owise]
+  // W3: a rule with a requires whose term part matches T at Th, and whose requires instantiated
+  // by Th (or its \not) is one of the state's predicates.
+  rule condRes(conds(S:KoreSort, Ps, _, _), Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern)
+    => condReqRes(Cx, Sg, I, L, R, T, condReqAt(Ps, S, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T)))
+    requires lhsReq(L) =/=K noReq
+  syntax CondReq ::= crTaken(Map) [symbol(crTaken)]   // the requires holds under the state's predicates, at the match's valuation
+                   | "crCut"      [symbol(crCut)]     // it does not hold
+                   | "crOpen"     [symbol(crOpen)]    // the predicates say nothing of it
+  syntax CondReq ::= condReqAt(List, KoreSort, Req, Match)  [function, total, symbol(condReqAt)]
+                   | condReqBy(List, KoreSort, ReqEq, Map)  [function, total, symbol(condReqBy)]
+  syntax List ::= condReqRes(Ctx, Map, Int, KorePattern, KorePattern, KorePattern, CondReq) [function, total, symbol(condReqRes)]
+  rule condReqAt(Ps, S:KoreSort, req(Q:KorePattern), matched(Th)) => condReqBy(Ps, S, reqInst(Th, Q), Th)
+  rule condReqAt(_, _, _, _) => crOpen [owise]
+  rule condReqBy(Ps, _, reqEq(_, P:KorePattern), Th) => crTaken(Th) requires listHas(Ps, P)
+  rule condReqBy(Ps, S:KoreSort, reqEq(_, P:KorePattern), _) => crCut requires notBool listHas(Ps, P) andBool listHas(Ps, \not { S } ( P ))
+  rule condReqBy(_, _, _, _) => crOpen [owise]
+  rule [t14-condreq-taken]: condReqRes(_, _, I, _, R:KorePattern, _, crTaken(Th)) => ListItem(res(I, matched(Th), R))
+  rule [t14-condreq-cut]: condReqRes(_, _, I, _, R:KorePattern, _, crCut) => ListItem(res(I, apart, R))
+  rule condReqRes(Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern, crOpen) => residResults(Cx, Sg, ListItem(rl(I, L, R)), T)
+
+  // A requires instantiated (W3): \equals{S1, S2}(A, B) at the valuation Th, its two sides in SCHEMA
+  // 2.3's order (E1, patOrder; an order it does not tell keeps the written one), S2 the rule's
+  // sort. Another form (\top, the owise rule's) is none.
+  syntax ReqEq ::= reqEq(KoreSort, KorePattern) [symbol(reqEq)]
+                 | "noReqEq"                    [symbol(noReqEq)]
+  syntax ReqEq ::= reqInst(Map, KorePattern)                                    [function, total, symbol(reqInst)]
+                 | reqEqBy(KoreSort, KoreSort, Ops, KorePattern, KorePattern)   [function, total, symbol(reqEqBy)]
+  rule reqInst(Th, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => reqEqBy(S1, S2, opsSort(ListItem(subst(Th, A)) ListItem(subst(Th, B))), subst(Th, A), subst(Th, B))
+  rule reqInst(_, _) => noReqEq [owise]
+  rule reqEqBy(S1:KoreSort, S2:KoreSort, opsOk(ListItem(X:KorePattern) ListItem(Y:KorePattern)), _, _) => reqEq(S2, \equals { S1 , S2 } ( X , Y ))
+  rule reqEqBy(S1:KoreSort, S2:KoreSort, _, A:KorePattern, B:KorePattern) => reqEq(S2, \equals { S1 , S2 } ( A , B )) [owise]
   // A left side split on: no requires, no variable.
   syntax Bool ::= condTaken(KorePattern) [function, total, symbol(condTaken)]
                 | listHas(List, KItem)   [function, total, symbol(listHas)]
@@ -3626,6 +3671,35 @@ module KORE-NATIVE
   syntax Bool ::= condKnown(CondSet, KoreSort, KorePattern, KorePattern) [function, total, symbol(condKnown)]
   rule condKnown(conds(_, Ps, Ns, _), S:KoreSort, L:KorePattern, T:KorePattern) => listHas(Ps, condMeet(S, L, T)) orBool listHas(Ns, L)
   rule condKnown(_, _, _, _) => false [owise]
+  rule splitOne(splitReq(P:KorePattern, S:KoreSort, A:Answer), _) => splitReq(P, S, A)
+
+  // W3's split: the number of the one open verdict (openNum); a rule of that number with a requires
+  // whose term part matches T at Th, its requires judged again at Th as judgeReqs judged it (with one
+  // open verdict at I, every pend of I was judged: settledBelow names a number below I, which would
+  // make I bear on nothing or add a second open verdict), undecided on a value matched against a
+  // literal, P (its instantiation) at the end's sort and neither P nor \not{S}(P) a predicate of the
+  // state already.
+  syntax Least ::= openNum(List, Least) [function, total, symbol(openNum)]
+  rule openNum(.List, _) => noLeast
+  rule openNum(ListItem(res(I, undecided(_), _)) _, Lo) => least(I) requires relevantAt(I, Lo)
+  rule openNum(ListItem(_) Rs, Lo) => openNum(Rs, Lo) [owise]
+  syntax Split ::= reqSplitAt(Ctx, Map, List, Least, KorePattern)                [function, total, symbol(reqSplitAt)]
+                 | reqSplitWhere(Ctx, Map, Req, Match, KorePattern)              [function, total, symbol(reqSplitWhere)]
+                 | reqSplitBy(ReqEq, CondSort, Jd, CondSet)                      [function, total, symbol(reqSplitBy)]
+  rule reqSplitAt(_, _, .List, _, _) => noSplit
+  rule reqSplitAt(Cx, Sg, ListItem(rl(J, L:KorePattern, _)) Rs, least(I), T:KorePattern)
+    => splitOne(reqSplitWhere(Cx, Sg, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), T), reqSplitAt(Cx, Sg, Rs, least(I), T))
+    requires J ==Int I andBool lhsReq(L) =/=K noReq
+  rule reqSplitAt(Cx, Sg, ListItem(_) Rs, Lo, T:KorePattern) => reqSplitAt(Cx, Sg, Rs, Lo, T) [owise]
+  rule reqSplitWhere(Cx, Sg, req(Q:KorePattern), matched(Th), T:KorePattern)
+    => reqSplitBy(reqInst(Th, Q), stateSort(cxSy(Cx), T), jdg(Cx, Sg, .List, Th, Q), condsOf(Sg))
+  rule reqSplitWhere(_, _, _, _, _) => noSplit [owise]
+  rule [t14-condreq-verdict]: reqSplitBy(reqEq(S2:KoreSort, P:KorePattern), condSortOf(S:KoreSort), jStop(evStop(A:Answer)), C) => splitReq(P, S, A)
+    requires S2 ==K S andBool A ==K unsupported(ticketDvMatch()) andBool notBool condReqKnown(C, S, P)
+  rule reqSplitBy(_, _, _, _) => noSplit [owise]
+  syntax Bool ::= condReqKnown(CondSet, KoreSort, KorePattern) [function, total, symbol(condReqKnown)]
+  rule condReqKnown(conds(_, Ps, _, _), S:KoreSort, P:KorePattern) => listHas(Ps, P) orBool listHas(Ps, \not { S } ( P ))
+  rule condReqKnown(_, _, _) => false [owise]
   // The end's sort: a state's, the result sort of its head's declaration (every state is of the
   // start's sort, section 5).
   syntax CondSort ::= stateSort(Map, KorePattern) [function, total, symbol(stateSort)]
@@ -3648,6 +3722,13 @@ module KORE-NATIVE
   rule condCut(_, S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, .List, ListItem(L), A)) [owise]
   rule condTake(conds(_, Ps, Ns, B:Answer), S:KoreSort, L:KorePattern, T:KorePattern, _) => cst(T, conds(S, condAdd(condMeet(S, L, T), Ps), Ns, B))
   rule condTake(_, S:KoreSort, L:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(condMeet(S, L, T)), .List, A)) [owise]
+  // W3: T under \not{S}(P), where the requires does not hold, and T under P, where it does.
+  rule [t14-condreq-split]: <k> undecidedAt(splitReq(P:KorePattern, S:KoreSort, A:Answer), _, Cx, Rs, Sg, T:KorePattern, Q, Seen, Fs, FL)
+        => explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),
+                   Seen SetItem(condUnder(condsOf(Sg), S, \not { S } ( P ), T, A)) SetItem(condUnder(condsOf(Sg), S, P, T, A)), Fs, FL) ... </k>
+  syntax CState ::= condUnder(CondSet, KoreSort, KorePattern, KorePattern, Answer) [function, total, symbol(condUnder)]
+  rule condUnder(conds(_, Ps, Ns, B:Answer), S:KoreSort, P:KorePattern, T:KorePattern, _) => cst(T, conds(S, condAdd(P, Ps), Ns, B))
+  rule condUnder(_, S:KoreSort, P:KorePattern, T:KorePattern, A:Answer) => cst(T, conds(S, ListItem(P), .List, A)) [owise]
   syntax List ::= condQueue(KoreSort, Answer, List) [function, total, symbol(condQueue)]
   rule condQueue(_, _, .List) => .List
   rule condQueue(S:KoreSort, A:Answer, ListItem(U:KorePattern) Q) => ListItem(cst(U, conds(S, .List, .List, A))) condQueue(S, A, Q)
