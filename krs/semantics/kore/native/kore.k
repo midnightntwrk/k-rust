@@ -10654,11 +10654,15 @@ module KORE-NATIVE
                 | fAtan2Pt(Float, Float)   [function, total, symbol(fAtan2Pt)]   // the ordinate, the abscissa
   rule [t532-ordinate-first]: fAtan2(fVal(Y), fVal(X)) => fAtan2Pt(Y, X)
   rule fAtan2(A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
-  rule [t532-angle-zero-sign-unnamed]: fAtan2Pt(O, A) => hZeroAny(53, 11)
-    requires fB64(O) andBool fB64(A) andBool O ==Float 0.0 andBool notBool signFloat(O) andBool A >Float 0.0
-  rule [t532-quarter-turn-rest]: fAtan2Pt(O, A) => hRest
-    requires fB64(O) andBool fB64(A) andBool A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0
-  rule fAtan2Pt(_, _) => hTicket(ticketFloatPointUnread()) [owise]
+  // Dispatched by Bool (fAtan2By: the angle zero, the angle pi/2), so its cases are apart by their
+  // patterns; every operand of the two tests is defined at two fVal data.
+  syntax HVal ::= fAtan2By(Bool, Bool) [function, total, symbol(fAtan2By)]
+  rule fAtan2Pt(O, A)
+    => fAtan2By(fB64(O) andBool fB64(A) andBool O ==Float 0.0 andBool notBool signFloat(O) andBool A >Float 0.0,
+                fB64(O) andBool fB64(A) andBool A ==Float 0.0 andBool notBool signFloat(A) andBool O >Float 0.0)
+  rule [t532-angle-zero-sign-unnamed]: fAtan2By(true, _) => hZeroAny(53, 11)
+  rule [t532-quarter-turn-rest]: fAtan2By(false, true) => hRest
+  rule fAtan2By(false, false) => hTicket(ticketFloatPointUnread())
   // Float2String (1806-1808, 1813), total: kk:t471-float2string-spelling (settled), exactly one
   // string at every Float, which the text names none of. At a number the unnamed string hF2s(D), whose
   // String2Float is D (rule t471-float2string-unnamed); at a NaN literal and a token one string too,
