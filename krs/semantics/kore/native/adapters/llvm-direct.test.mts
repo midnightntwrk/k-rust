@@ -7,7 +7,9 @@
 //                         backend 0.1.140) on the native controls c320-floatslice-values (kink's
 //                         bisection case: Float literals and FLOAT hooks), c7-t425-disjoint (stated
 //                         facts and two function equations) and c321-floatslice-t143-abs-zero
-//                         (Float finals at both zeros);
+//                         (Float finals at both zeros); c320 re-recorded the same day (lane e1,
+//                         with the run's guard and stack) after the control gained ge and le:
+//                         its end has ten arguments, and its facts sit two sentences later;
 //   codegen-refused       hand-written from kink's bisection log on c320's text with its facts left
 //                         unmarked (v1: an uncaught std::out_of_range from llvm-kompile, exit 134),
 //                         its pid scrubbed as scrubLog does.
@@ -122,13 +124,13 @@ describe("step 0: the text's form", () => {
     const form = formRewrites(binding, c320.def) as Form;
     expect(form.prelude.map((s) => [s.sentence, s.kind, s.name])).toEqual([[0, "sort", "SortK"], [1, "sort", "SortKItem"], [2, "symbol", "inj"], [3, "axiom", null]]);
     expect(form.skipped.map((s) => [s.sentence, s.fact.form, s.fact.symbols, s.already])).toEqual([
-      [15, "one-value", ["Lblgo"], false], [16, "one-value", ["Lblc"], false], [17, "apart", ["Lblgo", "Lblc"], false],
+      [17, "one-value", ["Lblgo"], false], [18, "one-value", ["Lblc"], false], [19, "apart", ["Lblgo", "Lblc"], false],
     ]);
     expect(form.unmarked).toEqual([]);
     const json = JSON.parse(binding.parseKoreDefinitionNative(form.text).toJson());
     const sentences = json.definition.modules[0].sentences as { tag: string; attributes: { name?: string }[] }[];
     const marked = sentences.flatMap((s, i) => (s.attributes.some((a) => a.name === SKIP_ATTRIBUTE) ? [i] : []));
-    expect(marked).toEqual([15, 16, 17]);
+    expect(marked).toEqual([17, 18, 19]);
     // The text run declares the prelude's sentences now, each identical to the prelude's own, so a
     // second pass reuses all four and writes nothing.
     const again = formRewrites(binding, form.text) as Form;
