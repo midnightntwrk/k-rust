@@ -42,10 +42,10 @@
 //   c403-undecided              recorded live (kore-rpc, binding 26bfc65106, 2026-11-29) on the native
 //                               control c403-setvar-rhs-only: the search answers \bottom, the start
 //                               steps to one state at depth 1, which is stuck: could-not-apply
-//                               adapter-refused (c511, c832 and c833 give the same replies);
+//                               backend-internal-error (c511, c832 and c833 give the same replies);
 //   c820-solution-invalid-params  recorded live (same build) on the native control
 //                               c820-kddefcite-t712-chrchar-surrogate: the server answers Invalid
-//                               params to the solution's execute, could-not-apply adapter-refused;
+//                               params to the solution's execute, could-not-apply backend-internal-error;
 //   rewrite-off-spine.kore      a definition with a \rewrites under \not, whose sides step 0
 //                               refuses to write (hand-written);
 //   c100-one-step-search-from-final.kore   kore-exec --searchType ONE --depth 1 from c100's final,
@@ -68,7 +68,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ADAPTER_REFUSED, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
+  ADAPTER_REFUSED, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, REASON_PREFIXES, reasonClass, Failure, formMetrics, formRewrites, FREE_CONSTRUCTORS, internalError, memoryHalt, runLeg,
   INVALID_PARAMS, scrubLog, START_READING, type Answer, type Backend, type Binding, type Form, type Premise, type RpcReply, type SearchReply, type Transcript,
 } from "./reference-k-direct.mts";
 
@@ -380,14 +380,14 @@ describe("no answer of the program", () => {
     expect(answer.reason).not.toContain("backend");
   });
 
-  test("c403: an empty search, the start stepping to one state the server finds stuck, decides no end: could-not-apply adapter-refused; any other reply from that state is no answer", async () => {
+  test("c403: an empty search, the start stepping to one state the server finds stuck: the backend's replies disagree, could-not-apply backend-internal-error; any other reply from that state is no answer", async () => {
     const form = formRewrites(binding, c403.def) as Form;
     const { answer } = await replay("c403-undecided", c403.def, c403.pgm, c403.module, form);
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([START_READING]);
     if (answer.end !== "could-not-apply") return;
-    expect(answer.class).toBe("adapter-refused");
-    expect(answer.reason.startsWith(`${ADAPTER_REFUSED} the backend's replies decide no end: `)).toBe(true);
+    expect(answer.class).toBe("backend-internal-error");
+    expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} the backend's replies disagree on the end: `)).toBe(true);
     // The successor not stuck (cut again at depth 1): the empty result stays unexplained.
     const t = JSON.parse(fixture("c403-undecided.transcript.json")) as Transcript;
     (t[4].reply as RpcReply).result = { ...(t[4].reply as RpcReply).result, reason: "depth-bound", depth: 1 };
@@ -395,13 +395,14 @@ describe("no answer of the program", () => {
     expect((cut as Failure).code).toBe(1);
   });
 
-  test("c820: a solution the server's execute does not take (Invalid params) is could-not-apply adapter-refused; another RPC error on it is no answer", async () => {
+  test("c820: the server refusing its own backend's solution (Invalid params) is could-not-apply backend-internal-error; another RPC error on it is no answer", async () => {
     const form = formRewrites(binding, c820.def) as Form;
     const { answer } = await replay("c820-solution-invalid-params", c820.def, c820.pgm, c820.module, form);
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([START_READING]);
     if (answer.end !== "could-not-apply") return;
-    expect(answer.class).toBe("adapter-refused");
+    expect(answer.class).toBe("backend-internal-error");
+    expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} `)).toBe(true);
     expect(answer.reason).toContain(`{"code":${INVALID_PARAMS},"message":"Invalid params"}`);
     const t = JSON.parse(fixture("c820-solution-invalid-params.transcript.json")) as Transcript;
     (t[3].reply as RpcReply).error = { code: -32603, message: "Internal error" };

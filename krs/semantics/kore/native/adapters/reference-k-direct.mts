@@ -82,15 +82,17 @@
 //      applies to it. The server is the kore backend, the engine that ran the search, so the two
 //      judge the solution by one implementation. Any other answer (`depth-bound`,
 //      `branching`, ...) means the search was cut there, and the case is `exhausted`. A solution
-//      the server's input cannot take (execute answers JSON-RPC Invalid params, code -32602) is
-//      could-not-apply, `adapter-refused:`: the check is this adapter's own, and it cannot be put
-//      to the server. c820, run twice: kore-exec's solution holds a String \dv of U+FFFD (its value
-//      of chr(55296); a surrogate is no Unicode scalar value, and the backend's text holds the
-//      replacement character in its place), which the server refuses as input, and it refuses the
-//      same state in its own execute reply when that is fed back unchanged; so no spelling of the
-//      solution reaches the server, and the check cannot be made. (The server's KORE JSON reader
-//      takes \dv strings of Latin-1 characters only, haskell-backend kore-rpc-types
-//      Kore/Syntax/Json/Types.hs checkLatin1Range; the measurement above is what this rests on.)
+//      the server refuses as input (execute answers JSON-RPC Invalid params, code -32602) is
+//      could-not-apply, `backend-internal-error:`: the backend refuses a state of its own making.
+//      The solution is kore-exec's, the same backend's, passed on as it gave it, so the refusal is
+//      no fault of the adapter's reading or writing: the backend's search produces a configuration
+//      its own server rejects. c820, run twice: kore-exec's solution holds a String \dv of U+FFFD
+//      (its value of chr(55296); a surrogate is no Unicode scalar value, and the backend's text
+//      holds the replacement character in its place), which the server refuses as input, and it
+//      refuses the same state in its own execute reply when that is fed back unchanged, so the
+//      server rejects its own execute state too. (The server's KORE JSON reader takes \dv strings
+//      of Latin-1 characters only, haskell-backend kore-rpc-types Kore/Syntax/Json/Types.hs
+//      checkLatin1Range; the measurement above is what this rests on.)
 //      A FINAL search that answers \bottom (no solution) states no final, which this leg cannot
 //      claim of a ground start; kore-exec answers so on a theory with no rewrite axiom
 //      (c111-guard-hookless-items). So the start itself is then given to the server's `execute` at
@@ -105,12 +107,13 @@
 //      the server finds no rewrite from that state, so by execute it is the run's one final; yet
 //      the FINAL search, which kore-exec defines as every node of out-degree 0 matched by
 //      X:S /\ \top, reports none. (kore-exec run without a search ends at that state too; a STAR
-//      search from the start reports the start alone.) The backend's replies disagree on whether
-//      that state is a final configuration, and nothing in them settles it: done(.Set) would take
-//      the search's side, done(SetItem(state)) execute's, and either is a reading of this
-//      adapter's own. So the end is undecided, and the answer is could-not-apply, `adapter-refused:`
-//      naming the three replies: the adapter cannot state an end the backend's replies do not
-//      decide. Any other answer leaves the empty result unexplained, and the run fails (exit 1).
+//      search from the start reports the start alone.) The backend's two replies disagree on
+//      whether that state is a final configuration: done(.Set) would take the search's side,
+//      done(SetItem(state)) execute's, and choosing either would be a reading of this adapter's
+//      own. The adapter read and wrote each step as for any case; it is the backend that
+//      contradicts itself on the run's end. So the answer is could-not-apply,
+//      `backend-internal-error:` naming the three replies, never an end. Any other answer leaves
+//      the empty result unexplained, and the run fails (exit 1).
 //      A one-step search (kore-exec --searchType ONE) cannot make this check: kore-exec gives a
 //      state no rule rewrites a child, its Remaining node, which is the state itself, so a
 //      one-step search from a final returns the final, never \bottom (fixture
@@ -133,12 +136,13 @@
 //                        never by reading a message: `backend-refused:` the server refused to load
 //                        DEF (it exited before it listened, with no memory bound reached) or an
 //                        RPC error on PGM's simplify; `backend-internal-error:` kore-exec's report
-//                        of an internal error; `adapter-cannot-hold-constrained-final:` a
+//                        of an internal error, the server's refusal of a solution of its own
+//                        backend's search as input (step 4), or the backend's two replies
+//                        disagreeing on the end (UNDECIDED, step 4);
+//                        `adapter-cannot-hold-constrained-final:` a
 //                        constrained solution, the adapter's limit, described without KORE text;
 //                        `adapter-refused:` a DEF or PGM that does not read, a form rewrite the
-//                        binding refuses (step 0), a start that does not read against MODULE, a
-//                        solution the server cannot take for the no-successor check (step 4), or
-//                        backend replies that decide no end (UNDECIDED, step 4).
+//                        binding refuses (step 0), or a start that does not read against MODULE.
 //                        After the prefix the backend's own message is kept raw: never read for
 //                        meaning, because only reading it could tell a refusal of an invalid text
 //                        from one of a form the backend does not take, and that would be a reading
@@ -396,13 +400,13 @@ export type Answer =
 // needs no reason text to group the answers; the prefix stays for people reading the reason.
 //   backend-refused:        the backend refuses the text: the server does not load DEF, or it
 //                           refuses PGM's simplify;
-//   backend-internal-error: the backend's own report of an internal error on the text;
+//   backend-internal-error: the backend's own report of an internal error on the text, or the
+//                           backend contradicting itself: its server refuses a solution its own
+//                           search gave, or its two replies disagree on the end (UNDECIDED);
 //   adapter-cannot-hold-constrained-final: a final the answer vocabulary cannot hold;
 //   adapter-refused:        the adapter's own reading or rewriting of the request stops it before
 //                           any verdict of the backend on it: DEF or PGM that does not read, a form
-//                           rewrite the binding refuses, a start that does not read against MODULE;
-//                           or the adapter's own check cannot conclude: a solution the server
-//                           cannot take as input, or replies that decide no end (UNDECIDED).
+//                           rewrite the binding refuses, a start that does not read against MODULE.
 export const BACKEND_REFUSED = "backend-refused:";
 export const BACKEND_INTERNAL_ERROR = "backend-internal-error:";
 export const ADAPTER_CONSTRAINED_FINAL = "adapter-cannot-hold-constrained-final:";
@@ -599,7 +603,7 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
       if (isHalt(after)) return haltAnswer(after, "the reference's execute of the start's successor at max-depth 1");
       if (after.error === undefined && after.result?.reason === "stuck" && after.result?.depth === 0) {
         return couldNotApply(
-          `${ADAPTER_REFUSED} the backend's replies decide no end: kore-exec's FINAL search at depth ${DEPTH} found no final (\\bottom), ` +
+          `${BACKEND_INTERNAL_ERROR} the backend's replies disagree on the end: kore-exec's FINAL search at depth ${DEPTH} found no final (\\bottom), ` +
             `yet execute at max-depth 1 steps the start to one state at depth 1 ("depth-bound") and answers "stuck" at depth 0 from that state`,
         );
       }
@@ -615,10 +619,10 @@ async function fromStart(r: Run, init: Init, begun: { json: string; by: "simplif
     const json = JSON.stringify(s.configuration);
     const next = await r.backend.execute(json, 1);
     if (isHalt(next)) return haltAnswer(next, `the reference's execute of solution ${i} at max-depth 1`);
-    // The server cannot take the solution as input (header, step 4: c820), so the check cannot be made.
+    // The server refuses, as input, a solution its own backend's search gave (header, step 4: c820).
     if (next.error?.code === INVALID_PARAMS) {
       return couldNotApply(
-        `${ADAPTER_REFUSED} the no-successor check of solution ${i} cannot be put to the server: its execute at max-depth 1 does not take the solution as kore-exec gave it ` +
+        `${BACKEND_INTERNAL_ERROR} the server refuses solution ${i} of kore-exec's own search, passed on as kore-exec gave it: its execute at max-depth 1 answers Invalid params ` +
           `(${JSON.stringify({ code: next.error.code, message: next.error.message })})`,
       );
     }
