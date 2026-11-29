@@ -27,10 +27,10 @@ either sign is a NaN of the format. So no sentence names sign's value there (t29
 application is the unnamed one, written as itself (rule t296-hook-arg-unnamed), one element. c's
 one-value axiom gives the c-term one value and nothing applies to c-terms, so the end is
 {c(sign(neg(NaN)))}.
-The end rests on no decided reading: under neg-nan's other reading, rest, neg(NaN) is likewise one
-datum no sentence names, of either sign, and under nan-literal-identity's rest the literal is still
-one element, so every reading gives the same unnamed application. The rows above name what kore.k
-computes, not what settles the end.
+neg-nan's decided reading does not settle the end: under its other reading, rest, neg(NaN) is
+likewise one datum no sentence names, of either sign, the same unnamed application. That the literal
+is one element rests on nan-literal-identity's one reading, one-positive-nan, whose alternatives are
+probes, not readings (t90 (3)).
 What this control tells. Before KDUNNAMED kore.k answered KK-WAVE0-S2-HOOK-ARG here (a FLOAT hook
 over a value that is no \dv). The probe alternative sign-flips (--Float of a NaN sets its sign;
 mutation t143-nan-sign-after-negation-sign-flips-taken) answers {c(true)}, as K 7.1.337's LLVM backend
