@@ -122,6 +122,7 @@ use crate::{
         CollectionWays, MAX_LIST_PLACEMENTS, MatchMode, MatchResult,
         match_collection_ways_in_definition, match_terms_in_definition,
     },
+    open_point::OpenPoint,
     rewrite::{
         AppliedRule, IndeterminateReason, InitialDefinedness, Pattern, RemainderBranch,
         RewriteResult, TraceEntry, TraceKind, Truth, UndecidedStep, initial_definedness,
@@ -199,6 +200,11 @@ pub struct SearchOptions {
     /// default mode every state of the search records the reading `residue`, and in strict mode
     /// each initial state stops, taking no reading of them (empty by default).
     pub request_literals: Vec<std::sync::Arc<str>>,
+    /// The readings the initial states' own content rests on, as
+    /// [`crate::rewrite::ExecutionOptions::start_readings`] says: in default mode every state of
+    /// the search records them, and in strict mode each initial state stops at
+    /// `open(<parameter>)`, taking no reading of them (empty by default).
+    pub start_readings: Vec<crate::open_point::ParameterReading>,
     /// Whether every state the configuration search reports carries its path's trace
     /// (`SearchState::trace`), as by default. A caller that reads no trace passes `false`: the
     /// search then records no entry, and every state it reports has an empty trace. Nothing the
@@ -227,6 +233,7 @@ impl Default for SearchOptions {
             request_names: RequestNames::default(),
             evaluation: EvaluationMode::Proof,
             request_literals: Vec::new(),
+            start_readings: Vec::new(),
             retain_trace: true,
             reading_mode: crate::open_point::ReadingMode::Default,
             named_readings: crate::open_point::NamedReadings::default(),
@@ -1000,23 +1007,34 @@ fn search_graph_using(
 /// `open(mint-literal-out-of-range)` instead ([`open_initial_state`]). The readings `definition`'s
 /// load rests on (`BackendDefinition::load_readings`) are noted with them, so every path carries
 /// those too; a strict search takes none of them here and still explores, stopping only at a
-/// step that rests on one (`open_point::rests_on_load_reading`).
+/// step that rests on one (`open_point::rests_on_load_reading`). So are the readings the start's
+/// own content rests on (`SearchOptions::start_readings`), where a strict search answers `Err`
+/// with the first one's point.
 fn request_literal_readings(
     definition: &BackendDefinition,
-    literals: &[std::sync::Arc<str>],
-) -> Option<Vec<crate::diagnostic::BackendDiagnostic>> {
-    let (read, facts) = crate::path_facts::collect(|| {
+    options: &SearchOptions,
+) -> Result<Vec<crate::diagnostic::BackendDiagnostic>, OpenPoint> {
+    let (unread, facts) = crate::path_facts::collect(|| {
         crate::open_point::note_load_readings(definition.load_readings());
-        crate::literal::note_request_literals(literals)
+        if !crate::literal::note_request_literals(&options.request_literals) {
+            return Some(OpenPoint::MINT_LITERAL_OUT_OF_RANGE);
+        }
+        crate::open_point::unread_start_reading(&options.start_readings)
     });
-    read.then(|| crate::path_facts::diagnostics(&facts.all()))
+    match unread {
+        None => Ok(crate::path_facts::diagnostics(&facts.all())),
+        Some(point) => Err(point),
+    }
 }
 
 /// The entry of an initial state a strict search does not explore: its request holds an
-/// out-of-range literal, so the state stops, taking no reading of mint-literal-out-of-range (the
-/// `open(mint-literal-out-of-range)` halt).
-fn open_initial_state(state: SearchState) -> IncompleteSearch {
-    let error = crate::literal::open_point_failure(&state.pattern.term);
+/// out-of-range literal, or its start's content rests on a reading, so the state stops at
+/// `point`, taking no reading of it (the `open(<parameter>)` halt).
+fn open_initial_state(state: SearchState, point: OpenPoint) -> IncompleteSearch {
+    let error = crate::simplify::SimplificationError::OpenPoint {
+        point,
+        term: state.pattern.term.clone(),
+    };
     IncompleteSearch::Simplification { state, error }
 }
 
@@ -1091,7 +1109,7 @@ fn search_graph_collecting(
     let initial_count = initial.len();
     let mut initial_without_instance = 0;
     let mut pending = SearchFrontier::with_capacity(initial.len());
-    let request_readings = request_literal_readings(definition, &options.request_literals);
+    let request_readings = request_literal_readings(definition, &options);
     // Invariant: `pending` holds, in input order, the initial states without a surviving macro or
     // alias symbol, and `incomplete` one entry per other initial state.
     for pattern in initial {
@@ -1112,9 +1130,15 @@ fn search_graph_collecting(
             rule: None,
             parent: None,
         };
-        let Some(request_readings) = &request_readings else {
-            incomplete.push(open_initial_state(work.materialize(&observation_log)));
-            continue;
+        let request_readings = match &request_readings {
+            Ok(readings) => readings,
+            Err(point) => {
+                incomplete.push(open_initial_state(
+                    work.materialize(&observation_log),
+                    *point,
+                ));
+                continue;
+            }
         };
         work.diagnostics.extend(request_readings);
         if let Some(symbol) = work.state.pattern.macro_or_alias_symbol() {
@@ -2444,7 +2468,7 @@ fn search_paths_collecting(
 
     // The state keys this search has met, numbered: a path's `visited` holds the numbers.
     let mut state_keys = StateKeyIds::default();
-    let request_readings = request_literal_readings(definition, &options.request_literals);
+    let request_readings = request_literal_readings(definition, &options);
     let mut initial = PathSearchState {
         state: SearchState {
             pattern: initial,
@@ -2465,13 +2489,15 @@ fn search_paths_collecting(
     };
     let mut pending = VecDeque::with_capacity(1);
     // `pending` holds the initial path unless its state has a surviving macro or alias symbol,
-    // or, in a strict search, an out-of-range literal, in which case `incomplete` reports it.
-    if let Some(request_readings) = &request_readings {
+    // or, in a strict search, an out-of-range literal or a start whose content rests on a
+    // reading, in which case `incomplete` reports it.
+    if let Ok(request_readings) = &request_readings {
         initial.diagnostics.extend(request_readings);
     }
-    if request_readings.is_none() {
+    if let Err(point) = request_readings {
         incomplete.push(open_initial_state(
             initial.materialize_state(&observation_log),
+            point,
         ));
     } else if let Some(symbol) = initial.state.pattern.macro_or_alias_symbol() {
         incomplete.push(IncompleteSearch::Indeterminate {
