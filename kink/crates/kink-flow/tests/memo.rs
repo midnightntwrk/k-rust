@@ -147,6 +147,18 @@ fn search_only(
     mode: RunMode,
     only: &[&str],
 ) -> (Value, bool) {
+    search_jobs(dir, list, memo, mode, only, None)
+}
+
+/// [`search_only`] with `--jobs jobs`.
+fn search_jobs(
+    dir: &Path,
+    list: &str,
+    memo: MemoUse,
+    mode: RunMode,
+    only: &[&str],
+    jobs: Option<std::num::NonZeroUsize>,
+) -> (Value, bool) {
     let manifest = FlowManifest::read(&dir.join("FLOW.toml")).unwrap();
     let mutations = MutationList::read(&dir.join(list)).unwrap();
     run_with(
@@ -155,7 +167,7 @@ fn search_only(
         &RunOptions {
             programs: Vec::new(),
             programs_from: None,
-            jobs: None,
+            jobs,
             memory_reserve_kib: None,
             only: only.iter().map(|id| (*id).to_owned()).collect(),
             cache: None,
@@ -954,6 +966,88 @@ mod kink_tier {
                 let path = memo::resolution_path(&cache, other.spec, &other.mutation);
                 assert_ne!(path, base, "{id}");
                 fs::copy(&base, &path).unwrap();
+            }
+        }
+    }
+}
+
+/// RESOLVE: `run --jobs 4` resolves the list on the command's jobs and gives the serial run's
+/// outputs: over calc's statuses list (an unresolvable mutation among them, made again on the
+/// calling thread), cold, then warm over two forged records under exactly their keys with and
+/// without `--only`, and under `--verify` with and without `--only`, each document (wall times
+/// and `admitted_on_reserve` removed), exit, memo file, outcome record, lock and stored report
+/// equal, and `--verify`'s `mismatches` in the same order.
+#[test]
+#[ignore = "kink"]
+fn a_jobs_run_resolves_the_list_as_the_serial_run() {
+    let serial = fixture("calc", "resolve-serial");
+    let parallel = fixture("calc", "resolve-jobs");
+    let forged_ids = ["add-becomes-sub", SURVIVOR];
+    let rounds: [(&str, RunMode, &[&str]); 5] = [
+        ("cold", RunMode::Search, &[]),
+        ("forged --only", RunMode::Search, &["add-unbound"]),
+        ("forged --verify", RunMode::Verify, &[]),
+        ("forged --verify --only", RunMode::Verify, &["add-unbound"]),
+        ("forged", RunMode::Search, &[]),
+    ];
+    for (round, mode, only) in rounds {
+        let run = |dir: &Path, jobs| {
+            let (mut document, ok) = search_jobs(dir, LIST, MemoUse::On, mode, only, jobs);
+            assert_eq!(
+                document
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("admitted_on_reserve"),
+                jobs.map(|_| json!(true)),
+                "{round}"
+            );
+            let cache = dir.join(CACHE_DIRECTORY);
+            let report = fs::read(cache.join("report.json")).ok().map(|bytes| {
+                let mut report = serde_json::from_slice::<Value>(&bytes).unwrap();
+                report
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("admitted_on_reserve");
+                timeless(&report)
+            });
+            (
+                timeless(&document),
+                ok,
+                files(&cache, memo::MEMO_DIRECTORY),
+                stores(&cache),
+                report,
+            )
+        };
+        let one = run(&serial, None);
+        let four = run(&parallel, std::num::NonZeroUsize::new(4));
+        if mode == RunMode::Verify {
+            let mismatched = one.0["mismatches"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|mismatch| mismatch["mutation"].as_str().unwrap())
+                .collect::<Vec<_>>();
+            assert_eq!(mismatched, forged_ids, "{round}: {:#}", one.0);
+        }
+        assert_eq!(four.0, one.0, "{round}: the document");
+        assert_eq!(four.1, one.1, "{round}: the exit");
+        assert_eq!(four.2, one.2, "{round}: the memo files");
+        assert_eq!(four.3, one.3, "{round}: the outcome records and the lock");
+        assert_eq!(four.4, one.4, "{round}: the stored report");
+        if round == "cold" {
+            assert!(!one.2.is_empty(), "the cold run wrote resolution records");
+            // The same lie in both copies, under exactly each record's key.
+            for dir in [&serial, &parallel] {
+                let cache = dir.join(CACHE_DIRECTORY);
+                let store = Store::new(&cache);
+                for id in forged_ids {
+                    let parts = key_parts(dir, LIST, id);
+                    let key =
+                        memo::resolution_key(parts.spec, parts.build, budget(), &parts.mutation);
+                    let path = memo::resolution_path(&cache, parts.spec, &parts.mutation);
+                    let facts = memo::read_facts(&path, &key).expect("the cold run wrote it");
+                    memo::write_facts(&store, &path, &key, &forged(&facts));
+                }
             }
         }
     }

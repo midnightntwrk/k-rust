@@ -2240,7 +2240,7 @@ is there a program of the corpus whose result the mutation changes?
 `--progress` prints a line on stderr before the result cache is brought up to date, naming how many mutations and programs the run has;
 one as the specification's admission starts (its load, compile and checks, `kink-flow: run: admitting the specification (its load, compile and checks)`), and one as the baseline runner's preparation starts (`kink-flow: run: preparing the baseline runner`), the two phases before the first program;
 one as each program gets its baseline row, with its place, its id, its class and `stored` when its record was already in the cache (``kink-flow: run: baseline of program 2 of 20, `t2`: comparable, stored``);
-one before the list's mutations are resolved;
+one before the list's mutations are resolved, one naming how many of them the resolution memo settled when it settled any (`kink-flow: run: 3 of 81 mutations settled from the resolution memo`), and one as each other is resolved, counted in order whatever thread resolved it (`kink-flow: run: resolved 7 of 78`; under `--jobs` they are resolved on the command's jobs before the first mutation runs);
 and one as each mutation gets its row, with its place, its id and its status (``kink-flow: run: mutation 3 of 81, `calc/add-sub`: killed``);
 the command line prints them without the flag when stderr is a terminal.
 The lines depend on the corpus and the cache alone, never on time, and stdout is the document with or without them, so a caller that reads stderr (a CI step, an agent) asks for them, and its other stderr lines stay the refusals and notes.
