@@ -1,0 +1,60 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1080-maplists-t451-one-entry-per-key.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Case plan group map-set-lists-one-entry-per-key (n1/CASEPLAN.toml): MAP.keys_list, MAP.values and
+#   SET.set2list at the points every reading of kk:t451-collection-member-order and
+#   kk:t206-collection-order-choice states, so that no order point is reached.
+#   The text: sorts S and KItem; N declared with INT.Int's sort hook; M with MAP.Map's, its element bind
+#   at (SortKItem{}, SortKItem{}); T with SET.Set's, its element el at (SortKItem{}); L with LIST.List's,
+#   its element li at (SortKItem{}). merge, bind, empty, cat, el, nil, lcat, li and lnil are the
+#   concatenations, elements and units of M, T and L by their hooks. kl at (M) : L is MAP.keys_list and
+#   vals at (M) : L is MAP.values, each function{}() and not total, as K's text declares them
+#   (domains.md:349, 365); s2l at (T) : L is SET.set2list, function{}() and total{}() (domains.md:1069);
+#   so each passes kk:t405-hook-attribute [ruling.kore] (2)'s test. No name is read (t405 [ruling.kore]
+#   (1)). r and k are constructors, K-shaped (one value each, injective, no confusion, no junk), so k(1),
+#   k(2) and k(5) are three elements, pairwise apart. Write a|->b for bind(k(a), k(b)).
+#   The start is r(kl(1|->5), kl(empty), vals((1|->5)(2|->5)), vals(empty), s2l(el(k(1))), s2l(nil)), and
+#   there is no axiom.
+#   The collections (kk:t34-collection-values). 1|->5 is the map of the one pair (k(1), k(5)); empty the
+#   map of none; merge(1|->5, 2|->5) the map of the two pairs (k(1), k(5)) and (k(2), k(5)), its keys
+#   apart, so the concatenation has its value (kk:t36-map-concat not reached). el(k(1)) is the set of k(1),
+#   nil the empty set.
+#   The values. What both entries state under every reading (t206 (2); t451 (1) and (3), restated in each
+#   of its readings value-order, least-first, greatest-first and rest): keys_list(M) is a list of all the
+#   keys of M and values(M) a list of all its values (domains.md:346, 362), keys_list listing each key
+#   once and values each key's value once, a value two keys share once per key, so values(M) has size(M)
+#   items; Set2List(S) is an ordering of the members of S, a list whose set is S, each member once (t451
+#   (2): at two members only the two orderings are admitted; domains.md:1055-1057, "some arbitrary
+#   ordering of elements"; 1051-1052, a List converted to a Set and back has its duplicates removed), with a
+#   value at every set. What is open is the order alone
+#   (t451 (2)), and no point below has two items that differ:
+#   - kl(1|->5): the one key k(1), once: li(k(1));
+#   - kl(empty): the empty map binds no key: lnil;
+#   - vals((1|->5)(2|->5)): one item per key, each k(5): two items k(5), whatever order the keys take,
+#     so lcat(li(k(5)), li(k(5))) (t451 (3) and the answer of each of its readings, ListItem(5) ListItem(5));
+#   - vals(empty): no key, no value: lnil;
+#   - s2l(el(k(1))): the one ordering of a one-member set: li(k(1));
+#   - s2l(nil): the list whose set is empty: lnil.
+#   kl and vals are not total: their value at these maps is the list K's text describes at every map
+#   (t405 (A), the hook gives the operation as K's text states it), and function{}() makes it the one
+#   value. t206 (4), choice of an empty collection, is not met: no choice is written. Each hook gives one
+#   element, and r of values is one element.
+#   The end. One final: r at those values, each List written in SCHEMA 2.3's normal form (right-nested,
+#   its written order kept, the empty list as the unit lnil), and no rule, so the run ends at the start's
+#   value (kk:t06-final-configuration). The two entries are unsettled, but no assignment of their readings
+#   parts this end and its derivation uses only what every reading states: the end is settled at the KORE
+#   level. It tells the ruled end from one that lists a value shared by two keys once (t451's struck
+#   values-once, the probe its kore.k note names), one that lists a key more than once, one with no value
+#   of keys_list or values at the empty map, and one where Set2List repeats a member; no such mutant is in
+#   MUTATIONS.toml yet.
+
+[inputs]
+DEF = { "$file" = "c1080-maplists-t451-one-entry-per-key.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1080-MAPLISTS-T451-ONE-ENTRY-PER-KEY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblli\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbllnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbllcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblli\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblli\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lbllnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblli\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lbllnil\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))))))))" } }]

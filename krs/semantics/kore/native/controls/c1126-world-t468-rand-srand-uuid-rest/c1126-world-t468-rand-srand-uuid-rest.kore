@@ -1,0 +1,23 @@
+[]
+module C1126-WORLD-T468-RAND-SRAND-UUID-REST
+  sort SortS{} []
+  // K by that name, the sort at which K's text states INT.srand
+  sort SortK{} []
+  // N and T are Int's and String's domains by their sort hooks; their names say nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}, SortK{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rand is INT.rand, srand INT.srand and uuid STRING.uuid, at K's signatures (domains.md:1352-1353, 1885), each declared a function and not total, as K's text declares them
+  hooked-symbol Lblrand{}(SortN{}) : SortN{} [function{}(), hook{}("INT.rand")]
+  hooked-symbol Lblsrand{}(SortN{}) : SortK{} [function{}(), hook{}("INT.srand")]
+  hooked-symbol Lbluuid{}() : SortT{} [function{}(), hook{}("STRING.uuid")]
+  // go steps to c(rand(5), srand(1), uuid())
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrand{}(\dv{SortN{}}("5")), Lblsrand{}(\dv{SortN{}}("1")), Lbluuid{}())) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}, Y1:SortK{}, Y2:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortK{}, K2:SortT{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}, X1:SortK{}, X2:SortT{}), Lblc{}(Y0:SortN{}, Y1:SortK{}, Y2:SortT{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}), \and{SortT{}}(X2:SortT{}, Y2:SortT{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, \exists{SortS{}}(X1:SortK{}, \exists{SortS{}}(X2:SortT{}, Lblc{}(X0:SortN{}, X1:SortK{}, X2:SortT{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

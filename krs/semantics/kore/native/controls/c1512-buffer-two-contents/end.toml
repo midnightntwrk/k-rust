@@ -1,0 +1,24 @@
+# The end the native kore.k must give the control c1512-buffer-two-contents (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1512-BUFFER-TWO-CONTENTS"
+argument = '''
+Two buffers of different contents, on a K-shaped text holding STRING-BUFFER-HOOKED's sentences only
+(kk:t474-stringbuffer-modules); written by hand, as that module stands in a concrete compile only.
+The text is c1511's: String with hook{}("STRING.String"); SB with hook{}("BUFFER.StringBuffer")
+(domains.md:1972); empty and concat hooked BUFFER.empty and BUFFER.concat, function and total, with
+their functional axioms (1973-1974); the constructors yes and chk(SB, SB) with the axioms kompile
+writes for them; and one rewrite axiom chk(X, X) => yes, X met twice (kk:t17-nonlinear).
+The start chk(concat(empty(), "ab"), concat(empty(), "ba")): buffers of contents "ab" and "ba" (t474
+(2)). They are two elements: StringBuffer2String, a function (total, t474 (4)), gives them the two
+different strings "ab" and "ba", and a function gives one element one value. So no valuation makes X
+both, chk(X, X) holds no element of the start (chk is a constructor, one way in each argument by its
+injectivity axiom), no rule applies, and the start is final (kk:t06-final-configuration).
+The end writes each buffer as the text's own term, the application itself with its arguments' values
+(k-rust-a8's ruling of 2026-11-29: a StringBuffer value is the text's own buffer term; no sentence
+says which \dv at StringBuffer denotes which buffer, so none is written). The end is that one final.
+'''
+
+[[end]]
+finals = ['Lblchk{}(Lblconcat{}(Lblempty{}(), \dv{SortString{}}("ab")), Lblconcat{}(Lblempty{}(), \dv{SortString{}}("ba")))']

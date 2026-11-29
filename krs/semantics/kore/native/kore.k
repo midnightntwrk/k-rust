@@ -2736,6 +2736,8 @@ module KORE-NATIVE
   // every x of the argument's sort (t124 (2), kk:t10-fn-innermost (2)); as a conjunction's operand,
   // \and(P, \top) is P. The matcher is the equations' too: an argument pattern \top holds every value.
   rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)
+  // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
+  rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
   syntax Bool ::= unitOpen(Facts, KorePattern) [function, total, symbol(unitOpen)]
   rule unitOpen(facts(_, _, _, At, _), `kore'App`(G:KoreSymbolId, Gs:KoreSorts, Gp:KorePatterns))
@@ -3098,7 +3100,14 @@ module KORE-NATIVE
   rule <k> modelOf(Cx, S:KoreSort, P:KorePattern) => modelBy(unitNoModel(cxFa(Cx)), Cx, S, P) </k>
   rule <k> modelBy(true, _, _, _) => .K </k>
        <answer> _ => nomodel(unitLawEntry()) </answer>
-  rule <k> modelBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
+  // Then IOInt's and IOString's either-or sentence (section 18, "the either-or sentence of IOInt and
+  // IOString"), which reads the facts alone too: under t770's decided inclusive it leaves every
+  // theory a model, and the run goes on.
+  rule <k> modelBy(false, Cx, S:KoreSort, P:KorePattern) => ioResultBy(t770NoModel(cxFa(Cx)), Cx, S, P) </k>
+  syntax KItem ::= ioResultBy(Bool, Ctx, KoreSort, KorePattern) [symbol(ioResultBy)]
+  rule <k> ioResultBy(true, _, _, _) => .K </k>
+       <answer> _ => nomodel(t770ClashEntry()) </answer>
+  rule <k> ioResultBy(false, Cx, S:KoreSort, P:KorePattern) => prepared(prepare(Sy, At, Hs, S), Cx, P) </k>
        <symbols> Sy </symbols>
        <attrs> At </attrs>
        <rules> Hs </rules>
@@ -4996,6 +5005,11 @@ module KORE-NATIVE
   rule ticketAddEq()     => "KK-WAVE0-S2-ADD-EQ"
   rule ticketDvMatch()   => "KK-WAVE0-S2-DV-MATCH"
   rule ticketUnbuilt()   => "KK-WAVE0-S2-UNBUILT"
+  // SUBSTSLICE (section 16): a SUBSTITUTION hook's argument holding a value the substitution walk does
+  // not read (an unnamed or residual application, a collection term, a binder of other than two
+  // arguments, kk:t796-binder-middle-nonterminals), or a KVar it cannot decide.
+  syntax String ::= ticketSubstUnread() [function, total, symbol(ticketSubstUnread)]
+  rule ticketSubstUnread() => "KK-WAVE0-S2-SUBST-UNREAD"
 
   // Which construct the gate reads out. allFormed (prepareAt, section 2) and fnTerm at the start
   // (groundChecked, section 5) are Bool, and kore.k decides by them as before; on their false
@@ -6349,8 +6363,8 @@ module KORE-NATIVE
   // lexicographically); chr and ord, substr, find, rfind, findChar, rfindChar, replace, replaceAll,
   // replaceFirst and countAllOccurrences, and the conversions String2Int, Int2String, Base2String
   // and String2Base, each guarded by the domain its entries rule, as H2's are (strDom predicates below, h2Value's rows). replace and
-  // countAllOccurrences are computed by their library equations (domains.md:1896-1899, 1911-1916),
-  // the prefix before an occurrence and the rest after it being the described strings, never
+  // countAllOccurrences are computed by their library equations (domains.md:1896-1899, 1911-1916;
+  // the count only where no two occurrences of the needle overlap, [t733-count-overlap-rest]), the prefix before an occurrence and the rest after it being the described strings, never
   // substrString at an empty range (kk:t171-substr-empty-range's point).
   syntax HVal ::= hStr(String)     [symbol(hStr)]
   syntax DvLit ::= dvLitStr(String) [symbol(dvLitStr)]
@@ -6705,7 +6719,48 @@ module KORE-NATIVE
   // (n + 1), t176-below-length-taken (n, "" counted at each index below n) and t176-1898-holds-taken
   // (no value). None reaches countN, whose recursion meets the empty needle at 0 without end.
   rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""
+  // countAllOccurrences(S, T) at a non-empty T two of whose occurrences in S overlap:
+  // kk:t733-string-count-overlap, row string-count-overlapping-occurrences, decided rest (kind depart;
+  // native/DEFAULTS.toml). T occurs in S at i where S is u T v with u of length i (t733 (2)). The
+  // entry's two readings part exactly there: every-index (the prose, each index at which T occurs one
+  // time it occurs) counts every occurrence, left-to-right (the equations 1896-1899, each step resuming
+  // past the whole occurrence it found) skips each occurrence that overlaps one counted before it. The
+  // equations' count is a set of occurrences pairwise apart, so where two overlap it misses one, and
+  // where none overlap it misses none, the count both readings give, kk:t732-string-count-replace-
+  // ordinary's settled value (h2In, countN). Rest asserts no value, so it contradicts neither reading,
+  // and the application stays a residual ([t733-count-overlap-rest], h2Rest). Whether two occurrences
+  // overlap is decided on the host strings (overlapIn below): two occurrences at i < j overlap where
+  // j < i + |T|, and then T's suffix from j - i is its prefix of length |T| - (j - i), a proper suffix
+  // that is a prefix; a needle with no such suffix has no overlapping occurrences in any haystack, and
+  // one with such a suffix may have none in S (t732: cnt("aab", "aa") = 1). The alternatives, taken
+  // (MUTATIONS.toml), the readings: t733-every-index-taken (countEach, every index) and
+  // t733-left-to-right-taken (countN, the equations). replaceAll(S, T, R) at such a needle is not
+  // ruled (t733 (6)) and does not pass through this rule (replaceAllDom).
+  rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)
   rule countDom(_) => h2In [owise]
+  // Whether two occurrences of T in S overlap: the occurrences taken in order, each found by findString
+  // one past the first character of the one before it (firstAt), so that an occurrence overlapping it is
+  // found; two overlap exactly where some consecutive two do. overlapNext's R is the haystack after the
+  // first character of an occurrence, which stood at R's index -1 and so covers R's indices up to
+  // |T| - 2, and J the first occurrence of T in R (-1 where none): the next occurrence overlaps that
+  // one where J < |T| - 1. Each step drops at least one character, so the recursion ends at every T,
+  // the empty one included (firstAt("", T) = -1).
+  syntax Bool ::= overlapIn(String, String)          [function, total, symbol(overlapIn)]
+                | overlapNext(String, String, Int)   [function, total, symbol(overlapNext)]   // R, T, J
+  rule overlapIn(S, T) => false requires firstAt(S, T) <Int 0
+  rule overlapIn(S, T) => overlapNext(suffixFrom(S, firstAt(S, T) +Int 1), T, firstAt(suffixFrom(S, firstAt(S, T) +Int 1), T)) requires firstAt(S, T) >=Int 0
+  rule overlapNext(_, _, J) => false requires J <Int 0
+  rule overlapNext(_, T, J) => true requires J >=Int 0 andBool J <Int lengthString(T) -Int 1
+  rule overlapNext(R, T, J) => overlapNext(suffixFrom(R, J +Int 1), T, firstAt(suffixFrom(R, J +Int 1), T))
+    requires J >=Int 0 andBool J >=Int lengthString(T) -Int 1
+  // every-index's count, the number of indices at which T, not empty, occurs in S: each next search
+  // one past the first character of the occurrence found. It is read by t733-every-index-taken only
+  // (MUTATIONS.toml); kore.k's own answers never reach it.
+  syntax Int ::= countEach(String, String, Int)        [function, total, symbol(countEach)]        // the count so far
+               | countEachAt(String, String, Int, Int) [function, total, symbol(countEachAt)]      // S, T, its first occurrence, the count
+  rule countEach(S, T, C) => countEachAt(S, T, firstAt(S, T), C)
+  rule countEachAt(_, _, I, C) => C requires I <Int 0
+  rule countEachAt(S, T, I, C) => countEach(suffixFrom(S, I +Int 1), T, C +Int 1) requires I >=Int 0
 
   // The second STRING hooks (HOOK-PLAN 6.1 (c), "Left"): rfind, findChar, rfindChar, replaceAll and
   // replaceFirst. Each open point has one rule, shared by every hook that meets it, so that a reading
@@ -6783,14 +6838,16 @@ module KORE-NATIVE
   // most I.
   rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)
   // replaceAll(S, T, R) is replace(S, T, R, countAllOccurrences(S, T)) (domains.md:1917): at a
-  // non-empty T the count's value, and replace's at it (h2In). At the empty T the count is
+  // non-empty T the count's value, and replace's at it (h2In). Not countDom there: at a needle two of
+  // whose occurrences in S overlap the count is [t733-count-overlap-rest]'s rest, but replaceAll at such a
+  // needle is not ruled (kk:t733-string-count-overlap (6)), and its answer is unchanged. At the empty T the count is
   // kk:t176-count-empty-needle's point, which t176's reason names replaceAll's too ("shares the
   // point"), so countDom answers, and replaceAllAt carries its answer to replace's at that count:
   // under the decided rest the count is a residual, and replaceAll stays one (h2Rest); a count
   // C that a reading states (t176's mutants) is replace(S, "", R, C), t186's point at C
   // (replaceEmpty); no count, no replacement (h2None).
   syntax HDom ::= replaceAllAt(HDom, String, String) [function, total, symbol(replaceAllAt)]   // the count's answer, S, R
-  rule replaceAllDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(_))) => countDom(ListItem(hStr(S)) ListItem(hStr(T)))
+  rule replaceAllDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hStr(_))) => h2In
     requires T =/=String ""
   rule replaceAllDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => replaceAllAt(countDom(ListItem(hStr(S)) ListItem(hStr(T))), S, R)
     requires T ==String ""
@@ -7686,6 +7743,8 @@ module KORE-NATIVE
                     | "collInt"   [symbol(collInt)]
                     | "collBool"  [symbol(collBool)]
                     | "collMInt"  [symbol(collMInt)]   // lane KDLIST: an MInt index place, a sort hooked MINT.MInt
+                    | "collBuf"   [symbol(collBuf)]   // a StringBuffer place (section 12 (e))
+                    | "collStr"   [symbol(collStr)]   // a String place (section 12 (e))
   syntax CollSig  ::= csig(List, CollSort) [symbol(csig)]   // the argument places, the result's
                     | "noCSig"             [symbol(noCSig)]
   syntax CollSig  ::= cSigOf(String) [function, total, symbol(cSigOf)]
@@ -7731,6 +7790,12 @@ module KORE-NATIVE
   rule cSigOf("SET.set2list")     => csig(ListItem(collSet), collList)
   rule cSigOf("MAP.keys_list")    => csig(ListItem(collMap), collList)
   rule cSigOf("MAP.values")       => csig(ListItem(collMap), collList)
+  // BUFFER (section 12 (e)): the three operations at the signatures STRING-BUFFER-HOOKED declares
+  // (domains.md:1973-1975); a StringBuffer place is a sort declared with BUFFER.StringBuffer's sort
+  // hook (1972), a String place one declared with STRING.String's.
+  rule cSigOf("BUFFER.empty")     => csig(.List, collBuf)
+  rule cSigOf("BUFFER.concat")    => csig(ListItem(collBuf) ListItem(collStr), collBuf)
+  rule cSigOf("BUFFER.toString")  => csig(ListItem(collBuf), collStr)
   rule cSigOf(_) => noCSig [owise]
   syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
   rule c1Hook(H) => cSigOf(H) =/=K noCSig
@@ -7754,10 +7819,12 @@ module KORE-NATIVE
   rule collSortsAre(_, _, _, _) => false [owise]
   rule collSortIs(_, _, S:KoreSort, collKItem) => S ==K kitemSort()
   rule collSortIs(Sy, At, `kore'Sort'App`(N:KoreId, .KoreSorts), D) => collSortBy(hookIs(At, N, collDomain(D)), Sy, At, N, D)
-    requires D =/=K collKItem andBool D =/=K collInt andBool D =/=K collBool andBool D =/=K collMInt
+    requires D =/=K collKItem andBool D =/=K collInt andBool D =/=K collBool andBool D =/=K collMInt andBool D =/=K collBuf andBool D =/=K collStr
   rule collSortIs(_, At, S:KoreSort, collInt) => domainSort(At, S, "INT.Int")
   rule collSortIs(_, At, S:KoreSort, collBool) => domainSort(At, S, "BOOL.Bool")
   rule collSortIs(_, At, S:KoreSort, collMInt) => domainSort(At, S, "MINT.MInt")   // MInt{W}, one parameter (domainSort)
+  rule collSortIs(_, At, S:KoreSort, collBuf) => domainSort(At, S, "BUFFER.StringBuffer")   // by its sort hook, as a collection's (section 12 (e))
+  rule collSortIs(_, At, S:KoreSort, collStr) => domainSort(At, S, "STRING.String")
   rule collSortIs(_, _, _, _) => false [owise]
   rule collSortBy(true, Sy, At, N:KoreId, D) => elemPasses(Sy, elemOf({At:Map [ N ]}:>List, noElem), D) requires N in_keys(At)
   rule collSortBy(_, _, _, _, _) => false [owise]
@@ -7775,6 +7842,8 @@ module KORE-NATIVE
   rule collDomain(collBool)  => "BOOL.Bool"
   rule collDomain(collMInt)  => "MINT.MInt"
   rule collDomain(collKItem) => ""
+  rule collDomain(collBuf)   => "BUFFER.StringBuffer"
+  rule collDomain(collStr)   => "STRING.String"
   // The sort t405 [ruling.kore] (2) names at a collection's elements.
   syntax KoreSort ::= kitemSort() [function, total, symbol(kitemSort)]
   rule kitemSort() => `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts)
@@ -7875,12 +7944,14 @@ module KORE-NATIVE
   rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires listOp(H)
-  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => choiceAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, Ps) requires choiceOp(H)   // section 12b
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => choiceAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires choiceOp(H)   // section 12b
   rule collAt("LIST.push", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => pushAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // the list is the second place
   rule collAt("LIST.make", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => makeAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // no list place (KDLIST)
   rule collAt("LIST.in", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => inAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)       // the list is the second place (KDLIST)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
     requires queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (c); the hook sets are disjoint, written so the pairs with the two rules above are refuted
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => bufAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
+    requires bufOp(H) andBool notBool queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (e); disjoint from the hook sets above, as written
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns)
     => standing(dec(collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)), collKindOf(H), Cx, Sg, Stk, Th, `kore'App`(F, .KoreSorts, Ps)) [owise]
   rule lookupAt(false, _, _, _, _, _, _) => evStop(unsupported(eqTicket("MAP.lookup")))
@@ -8785,6 +8856,94 @@ module KORE-NATIVE
   rule unwrittenTicket(collList) => ticketListUnwritten()
   rule unwrittenTicket(_) => ticketCollUnwritten() [owise]
 
+  // ================================================================ 12 (e). BUFFER (lane BUFFER)
+  //
+  // kk:t474-stringbuffer-modules (settled), and k-rust-a8's ruling of 2026-11-29 (DECISIONS, "RANGEMAP
+  // and BUFFER values are the text's own terms"): a StringBuffer value is the text's own buffer term.
+  // No sentence says which \dv at a StringBuffer sort denotes which buffer, so kore.k writes none (a
+  // \dv there stays the gate's), and kore.k never calls krust, the implementation under test.
+  //   - Admission. A symbol hooked BUFFER.empty at () : B, BUFFER.concat at (B, S) : B or
+  //     BUFFER.toString at (B) : S, B a sort declared with BUFFER.StringBuffer's sort hook and S one
+  //     declared with STRING.String's (cSigOf rows, collBuf and collStr, collSortIs: by the hook
+  //     attributes, as a collection's sort is told; domains.md:1972-1975). A sentence of the text that
+  //     applies the symbol is KK-WAVE0-S2-HOOK-EQ's (plainHook, eqTicket), as at every hook.
+  //   - The content. t474 (2) describes the three operations by the buffer's content: .StringBuffer
+  //     "creates a new StringBuffer with current content equal to the empty string" (domains.md:1945-1946),
+  //     +String "appends the String to the end of the StringBuffer" (1947-1948), and StringBuffer2String
+  //     gives that content (1949-1951). So a buffer term's content (bufContent) is read through its own
+  //     symbols by their hooks: the unit's is the empty string (rule t474-empty-content), and that of
+  //     B +String S is B's content followed by S's text (t474-concat-appends), S a String literal
+  //     decoded as every String literal is (litOf). A term no such reading reaches (a constructor at
+  //     the buffer sort, kk:t103-ctor-hooked-sort's question; an unnamed value; a String place whose
+  //     value is no literal; a left side's buffer pattern holding a variable) has no content read here:
+  //     KK-WAVE0-S2-BUFFER-ARG.
+  //   - The written form. An application of BUFFER.empty or BUFFER.concat whose content is read is a
+  //     value written as itself, its arguments' values in place (bufStand): that term is the buffer
+  //     between applications, in a configuration and in an end, and a rule's match binds it as it
+  //     stands. StringBuffer2String's value at a buffer of content C is C, written as every String
+  //     value is (strDv; rule t474-to-string-content). An argument with no value leaves none
+  //     (kk:t30-hooks-strict).
+  //   - Equality. Each production is function and total, so each application is one element (t474
+  //     (4)); and two buffer terms of one content are one element (t474 (3): the paragraph gives the
+  //     sort axiomatically by the module over String, and the hooked operations as an implementation of
+  //     its string concatenation). Two of different contents are two elements, since StringBuffer2String,
+  //     a function, gives them different values. So where kore.k compares two buffer terms, in the
+  //     matcher (match, section 4, and through it keyBy, KEQUAL.eq and a variable met twice), the
+  //     verdict is read through their contents (bufSame, rule t474-one-content-one-element), never from
+  //     their spelling.
+  syntax Bool ::= bufOp(String) [function, total, symbol(bufOp)]
+  rule bufOp(H) => H ==String "BUFFER.empty" orBool H ==String "BUFFER.concat" orBool H ==String "BUFFER.toString"
+  syntax String ::= ticketBufArg() [function, total, symbol(ticketBufArg)]   // a buffer term whose content is not read
+  rule ticketBufArg() => "KK-WAVE0-S2-BUFFER-ARG"
+  // A buffer term's content: bufC(C), or bufNo where no reading of its symbols reaches it.
+  syntax BufC ::= bufC(String) [symbol(bufC)]
+                | "bufNo"      [symbol(bufNo)]
+  syntax BufC ::= bufContent(Facts, KorePattern)                         [function, total, symbol(bufContent)]
+                | bufContentBy(String, Facts, KorePatterns)              [function, total, symbol(bufContentBy)]
+                | bufApp(BufC, DvLit)                                    [function, total, symbol(bufApp)]
+  syntax DvLit ::= bufStrLit(Map, KorePattern)                           [function, total, symbol(bufStrLit)]
+  rule bufContent(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => bufContentBy(hookOf(At, G), facts(Fu, Di, In, At, Sy), Ps)
+    requires c1Sym(Sy, At, G)
+  rule bufContent(_, _) => bufNo [owise]
+  rule [t474-empty-content]: bufContentBy("BUFFER.empty", _, .KorePatterns) => bufC("")
+  rule bufContentBy("BUFFER.concat", facts(Fu, Di, In, At, Sy), `kore'Patterns`(B:KorePattern, `kore'Patterns`(S:KorePattern, .KorePatterns)))
+    => bufApp(bufContent(facts(Fu, Di, In, At, Sy), B), bufStrLit(At, S))
+  rule bufContentBy(_, _, _) => bufNo [owise]   // toString, or a collection hook: no buffer term
+  rule [t474-concat-appends]: bufApp(bufC(C), dvLitStr(T)) => bufC(C +String T)
+  rule bufApp(_, _) => bufNo [owise]
+  rule bufStrLit(At, \dv { S:KoreSort } ( L:KoreString )) => litOf(At, S, L) requires domainSort(At, S, "STRING.String")
+  rule bufStrLit(_, _) => dvLitNone [owise]
+  // The hooks: an empty or concat application stands as written, its arguments' values in place; toString
+  // gives the content.
+  syntax EvRes ::= bufAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(bufAt)]
+                 | bufBy(String, Ctx, KoreSymbolId, EvArgs)                          [function, total, symbol(bufBy)]
+                 | bufStand(BufC, KorePattern)                                       [function, total, symbol(bufStand)]
+                 | bufStr(BufC, KoreSort)                                            [function, total, symbol(bufStr)]
+  rule bufAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule bufAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => bufBy(H, Cx, F, evArgs(Cx, Sg, Stk, Th, Ps))
+  rule bufBy(_, _, _, argNone) => vals(.List)
+  rule bufBy(_, _, _, argStop(E)) => E
+  rule bufBy("BUFFER.toString", Cx, F:KoreSymbolId, argVals(`kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => bufStr(bufContent(cxFa(Cx), B), resultAt(cxSy(Cx), F))
+  rule bufBy(H, Cx, F:KoreSymbolId, argVals(Vs:KorePatterns))
+    => bufStand(bufContent(cxFa(Cx), `kore'App`(F, .KoreSorts, Vs)), `kore'App`(F, .KoreSorts, Vs))
+    requires H =/=String "BUFFER.toString"
+  rule bufBy(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one place at toString, by the signature: none reaches it
+  rule bufStand(bufC(_), P:KorePattern) => vals(ListItem(P))
+  rule bufStand(bufNo, _) => evStop(unsupported(ticketBufArg()))
+  rule [t474-to-string-content]: bufStr(bufC(C), R:KoreSort) => vals(ListItem(strDv(R, C)))
+  rule bufStr(bufNo, _) => evStop(unsupported(ticketBufArg()))
+  // Two buffer terms compared (match, section 4): one element where their contents are one string,
+  // two where they differ; a term whose content is not read leaves the verdict to the ticket.
+  syntax Bool ::= bufHead(Facts, KorePattern) [function, total, symbol(bufHead)]
+  rule bufHead(facts(_, _, _, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns))
+    => (hookOf(At, G) ==String "BUFFER.empty" orBool hookOf(At, G) ==String "BUFFER.concat") andBool c1Sym(Sy, At, G)
+  rule bufHead(_, _) => false [owise]
+  syntax Match ::= bufSame(BufC, BufC) [function, total, symbol(bufSame)]
+  rule [t474-one-content-one-element]: bufSame(bufC(A), bufC(B)) => #if A ==String B #then matched(.Map) #else apart #fi
+  rule bufSame(_, _) => undecided(unsupported(ticketBufArg())) [owise]
+
   // ================================================================ 12b. the hooks whose value K's text leaves open (NDHOOKS)
   //
   // Node NDHOOKS, increment 1: SET.choice and MAP.choice, by their own hook attribute (hookOf) at
@@ -8828,23 +8987,31 @@ module KORE-NATIVE
   syntax CollSort ::= choiceKind(String) [function, total, symbol(choiceKind)]
   rule choiceKind("MAP.choice") => collMap
   rule choiceKind(H) => collSet requires H =/=String "MAP.choice"
-  syntax EvRes ::= choiceAt(String, Bool, Ctx, Map, List, Map, KorePatterns) [function, total, symbol(choiceAt)]
-                 | choiceBy(Ctx, CollSort, Dec)                              [function, total, symbol(choiceBy)]
-                 | choiceOf(Ctx, List)                                       [function, total, symbol(choiceOf)]  rule choiceAt(H, false, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
-  rule choiceAt(H, true, Cx, Sg, Stk, Th, `kore'Patterns`(C:KorePattern, .KorePatterns))
-    => choiceDec(Sg, Cx, choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
-  rule choiceAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
+  // choiceAt carries the symbol F, and choiceDec, choiceBy and choiceIn the application F(C) as written
+  // (C the collection's argument pattern, not its value), so that the answer at no member can be the
+  // application itself (unnamedValue's shape): kore.k's own answers do not read it; the mutant
+  // t206-empty-some-value-taken does (MUTATIONS.toml). choiceIn answers at no member and passes one
+  // member or more to choiceOf.
+  syntax EvRes ::= choiceAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(choiceAt)]
+                 | choiceBy(Ctx, KorePattern, CollSort, Dec)                               [function, total, symbol(choiceBy)]
+                 | choiceIn(Ctx, KorePattern, List)                                        [function, total, symbol(choiceIn)]
+                 | choiceOf(Ctx, List)                                                     [function, total, symbol(choiceOf)]
+  rule choiceAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule choiceAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(C:KorePattern, .KorePatterns))
+    => choiceDec(Sg, Cx, `kore'App`(F, .KoreSorts, `kore'Patterns`(C, .KorePatterns)), choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
+  rule choiceAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
   // The chosen member, where it holds each residual of unknown definedness the collection holds
   // (keptOf, section 12): a key the choice drops carries the collection's definedness with it.
-  syntax EvRes ::= choiceDec(Map, Ctx, CollSort, Dec) [function, total, symbol(choiceDec)]
-  rule choiceDec(Sg, Cx, K, D) => keptOf(decResids(Sg, D), choiceBy(Cx, K, D))
-  rule choiceBy(_, _, decNone) => vals(.List)
-  rule choiceBy(_, _, decStop(E)) => E
-  rule choiceBy(Cx, K, decItems(L)) => choiceOf(Cx, keysOf(K, L))
-  rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)
+  syntax EvRes ::= choiceDec(Map, Ctx, KorePattern, CollSort, Dec) [function, total, symbol(choiceDec)]
+  rule choiceDec(Sg, Cx, A, K, D) => keptOf(decResids(Sg, D), choiceBy(Cx, A, K, D))
+  rule choiceBy(_, _, _, decNone) => vals(.List)
+  rule choiceBy(_, _, _, decStop(E)) => E
+  rule choiceBy(Cx, A, K, decItems(L)) => choiceIn(Cx, A, keysOf(K, L))
+  rule [t206-choice-empty-no-value]: choiceIn(_, _, .List) => vals(.List)
+  rule choiceIn(Cx, _, ListItem(M) Ms) => choiceOf(Cx, ListItem(M) Ms)
   rule choiceOf(_, ListItem(M:KorePattern)) => vals(ListItem(M))
   rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))
-  rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns: none reaches it
+  rule choiceOf(_, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's items are patterns, and choiceIn passes one or more: none reaches it
 
   // Lane KDCOLLQ2: SET.set2list, MAP.keys_list and MAP.values, by their own hook attribute (hookOf) at
   // t405 [ruling.kore] (2)'s signature, (Set) : List and (Map) : List (cSigOf, section 12; domains.md:
@@ -11207,9 +11374,13 @@ module KORE-NATIVE
   // INTB2 (t405-hook-anywhere).
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => iteAt(Cx, Sg, Stk, Th, P)
     requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool iteApp(cxSy(Cx), cxAt(Cx), P)
-  // KDPARAM: a silent hook at an instance (below), wherever it stands, as section 11 reads it.
+  // KDPARAM: a silent hook at an instance (below), wherever it stands, as section 11 reads it. A
+  // SUBSTITUTION hook (SUBSTSLICE, substApp) is one K's text describes, outside undClass and
+  // worldClass, so silentParamApp admits none; the guard states that apartness in the rule, so the
+  // two rules are disjoint by their conditions (their right sides differ).
   rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => silentAt(Cx, Sg, P, evArgs(Cx, Sg, Stk, Th, iteArgs(P)))
-    requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool silentParamApp(cxSy(Cx), cxAt(Cx), P)
+    requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool notBool substApp(cxSy(Cx), cxAt(Cx), P)
+             andBool silentParamApp(cxSy(Cx), cxAt(Cx), P)
   // kk:t405-hook-attribute (D), [ruling.kore] (3): a literal of a domain is one element wherever it
   // stands, so a \dv is read in an equation's premise and right side as at the start (INTB2;
   // before, only where Stk was empty, else KK-EQ-S1).
@@ -11228,6 +11399,344 @@ module KORE-NATIVE
   syntax KorePattern ::= injWrap(KorePattern, KorePattern) [function, total, symbol(injWrap)]
   rule injWrap(`kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), V:KorePattern) => `kore'App`(F, Ss, `kore'Patterns`(V, .KorePatterns))
   rule injWrap(_, V:KorePattern) => V [owise]   // evParam passes an injection application only
+
+  // ---------------------------------------------------------------- SUBSTSLICE: SUBSTITUTION.substOne and substMany at an instance
+  //
+  // kk:t742-kvar-sort (settled); kk:t476-substitution-capture-aware (unsettled; registry rows
+  // substitution-variable-position, default variable-last, and substitution-uncovered-argument,
+  // default uncovered-rest); kk:t454-sort-parametric-hook-signature; HOOK-PLAN gap G13. k-rust-a8's
+  // ruling (2026-11-29): the value is computed by kore.k in K over the text's own terms, as RANGEMAP's
+  // and BUFFER's are; no host evaluator is called.
+  //
+  // KVar. A sort declared with hook{}("KVAR.KVar") is KVar's domain (t742, its statement; in a written
+  // text the sort hook carries that domain, its (7)): its elements are the texts of the form
+  // [A-Za-z_][A-Za-z0-9_]*, each one element given by its text, two texts two elements, and no other
+  // element. So a \dv of such a sort whose decoded string is such a text is one KVar, written in its
+  // one spelling (strDv), and two of different texts are apart: dvLitTok with both facts (rule
+  // t742-kvar-domain), read as TOKENSLICE reads a hookless token. A \dv of another string writes the
+  // text of no KVar: a \dv with no literal (dvLitNone, the missing fact's answer, as at Int's).
+  //
+  // The symbols. F{V}(A1, ..., An) : R declared with hook{}("SUBSTITUTION.substOne") or
+  // hook{}("SUBSTITUTION.substMany"), one sort parameter, applied at S, passes t405 [ruling.kore] (2)'s
+  // test per instance (t454 (2)) where the instance's sorts are the library's (substitution.md:95-96):
+  // (S, KItem, KItem) : S for substOne, (S, M) : S for substMany, M a Map sort as section 12's
+  // collSortIs reads one (substApp). There, where no sentence of the text applies F (plainHook; else
+  // eqTicket, as at every hook), the arguments are evaluated (one with no value leaves none,
+  // kk:t10-fn-innermost) and the value is t476's:
+  //   - The KVar of T[A / B] is B, and A the KItem put in its place (t476 (6), registry default
+  //     variable-last; rule t476-variable-last). The keys of T[M] are M's keys, each with its value
+  //     (mapPairs reads the map value's standing term, its keys pairwise two by the evaluation that
+  //     built it, section 12's dec).
+  //   - Which argument is a KVar (kvarOf): a KItem value inj{K, KItem}(\dv{K}(L)), K a KVar sort and L
+  //     a KVar's text, is that KVar. A value the matcher finds apart from inj{K, KItem}(X:K) at each
+  //     KVar sort K of the text (match, section 4: an injection from a sort with no sort below both,
+  //     t401 (2); a constructor, t401 (1)) is no KVar, the argument t476 (7) names. Anything else (no
+  //     KVar sort declared, not exactly one injection symbol, a match not apart) is not read.
+  //   - The walk (sw): T with each free occurrence of a key replaced by its value, all at once
+  //     (t476 (2), "atomically": a value put in is not walked again), and nothing else of T changed.
+  //     An occurrence of a KVar is a \dv of a KVar sort, at its own sort or injected,
+  //     inj{K, S}(\dv{K}(L)) at S. A constructor application (ctorSym) is walked argument by
+  //     argument, and an injection of any other value inside. A constructor declared with binder{}()
+  //     of two arguments binds the KVar of its first (substitution.md:65-68, as t476 (2) reads binder):
+  //     in its second that KVar's occurrences are bound and stay (rule t476-bound-stays), and the
+  //     binding occurrence itself is never walked. A \dv of any other sort holds no KVar.
+  //   - Placement (place): the value V, a KItem, put at the occurrence's sort S is the element it is
+  //     there: V itself at KItem, W where V is inj{S, KItem}(W), inj{Q, S}(W) where V is
+  //     inj{Q, KItem}(W) with Q < S in the closed relation (the triangle at Q < S < KItem). Otherwise
+  //     the term the description names is no term of T's sort: the ill-sorted replacement t476 (7)
+  //     names.
+  //   - Capture: where V has a free KVar that a binder the walk crossed to reach the occurrence binds,
+  //     the operation prevents the capture and its value is one term no sentence names (t476 (3),
+  //     kk:t14-total-no-equation's shape; rule t476-capture-prevented): the unnamed application
+  //     F{S}(Vs) itself, one element (rule t476-capture-unnamed), as section 11's unnamed values are.
+  //     So no bound variable is renamed, and every value without a capture is the walk's term.
+  //   - Uncovered (a KVar place or key holding no KVar, or an ill-sorted replacement at an occurrence):
+  //     t476 (7), registry default uncovered-rest: none or one element, as each interpretation gives;
+  //     the application stays a residual of unknown definedness (rule t476-uncovered-rest), as
+  //     [t13-rest] leaves an uncovered function. An uncovered argument decides before a capture or a
+  //     part not read: the description names no term of T's sort there, whatever else the walk meets.
+  // Not read (ticketSubstUnread): a value the walk meets that is no constructor application,
+  // injection or \dv (an unnamed or residual application, a collection term), a binder of other than
+  // two arguments (kk:t796-binder-middle-nonterminals) or whose first argument is no KVar \dv, a KVar
+  // \dv with no literal, and a KVar argument the facts do not decide. The symbol in a left side
+  // keeps the gate's ticketParam.
+  syntax Bool ::= kvarText(String)  [function, total, symbol(kvarText)]
+                | kvarChars(String) [function, total, symbol(kvarChars)]
+  rule kvarText(T) => false requires T ==String ""
+  rule kvarText(T) => findString("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_", substrString(T, 0, 1), 0) >=Int 0
+                      andBool kvarChars(substrString(T, 1, lengthString(T)))
+    requires T =/=String ""
+  rule kvarChars(T) => true requires T ==String ""
+  rule kvarChars(T) => findString("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_", substrString(T, 0, 1), 0) >=Int 0
+                       andBool kvarChars(substrString(T, 1, lengthString(T)))
+    requires T =/=String ""
+  rule dvRead(At, S:KoreSort) => true requires domainSort(At, S, "KVAR.KVar") [priority(40)]
+  syntax DvLit ::= kvarLit(DecLit) [function, total, symbol(kvarLit)]
+  rule [t742-kvar-domain]: litOf(At, S:KoreSort, L:KoreString) => kvarLit(decodeLit(unquote(kstring(L))))
+    requires domainSort(At, S, "KVAR.KVar") andBool notBool domainSort(At, S, "STRING.String")
+             andBool notBool domainSort(At, S, "BYTES.Bytes") andBool notBool domainSort(At, S, "FLOAT.Float")
+             andBool notBool tokenSort(At, S) [priority(40)]
+  rule kvarLit(decOk(T)) => dvLitTok(true, true, T) requires kvarText(T)
+  rule kvarLit(decOk(T)) => dvLitNone requires notBool kvarText(T)
+  rule kvarLit(decBad) => dvLitEsc   // reached by no lexed text, as at strLit
+
+  // The symbols at a passing instance.
+  syntax Bool ::= substApp(Map, Map, KorePattern)                         [function, total, symbol(substApp)]
+                | substSigOf(Map, Map, String, SymDecl, KoreSorts)        [function, total, symbol(substSigOf)]
+                | substInst(Map, Map, String, Inst, KoreSorts, KoreSort)  [function, total, symbol(substInst)]
+                | substSortsOk(Map, Map, String, KoreSorts, KoreSort)     [function, total, symbol(substSortsOk)]
+  rule substApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns)) => substSigOf(Sy, At, hookOf(At, F), {Sy:Map [ F ]}:>SymDecl, Ss)
+    requires F in_keys(Sy)
+  rule substApp(_, _, _) => false [owise]
+  rule substSigOf(Sy, At, H, sym(`kore'SortVars`(V:KoreId, .KoreSortVars), As:KoreSorts, R:KoreSort, _), Ss:KoreSorts)
+    => substInst(Sy, At, H, instOf(`kore'SortVars`(V, .KoreSortVars), Ss, .Map), As, R)
+  rule substSigOf(_, _, _, _, _) => false [owise]   // another number of sort parameters, or an alias
+  rule substInst(Sy, At, H, theta(Th), As:KoreSorts, R:KoreSort) => substSortsOk(Sy, At, H, substSorts(Th, As), substSort(Th, R))
+  rule substInst(_, _, _, _, _, _) => false [owise]   // another number of sort arguments (paramCount)
+  rule substSortsOk(_, _, H, `kore'Sorts`(T:KoreSort, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts))), R:KoreSort)
+    => H ==String "SUBSTITUTION.substOne" andBool T ==K R andBool A ==K kitemSort() andBool B ==K kitemSort()
+  rule substSortsOk(Sy, At, H, `kore'Sorts`(T:KoreSort, `kore'Sorts`(M:KoreSort, .KoreSorts)), R:KoreSort)
+    => H ==String "SUBSTITUTION.substMany" andBool T ==K R andBool collSortIs(Sy, At, M, collMap)
+  rule substSortsOk(_, _, _, _, _) => false [owise]
+  // The gate and the value, beside section 16's injections and KEQSLICE's ite.
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool substApp(Sy, At, P)
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool substApp(Sy, At, P)
+  rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => substAt(Cx, Sg, P, evArgs(Cx, Sg, Stk, Th, iteArgs(P)))
+    requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool substApp(cxSy(Cx), cxAt(Cx), P)
+
+  // The walk's results, the worse first where two meet (sWorse, as worseEv): an uncovered argument,
+  // then a part not read (the lesser ticket), then a capture.
+  syntax SRes ::= sOk(KorePattern)   [symbol(sOk)]
+                | sOks(KorePatterns) [symbol(sOks)]
+                | "sCapture"         [symbol(sCapture)]   // t476 (3): a capture prevented
+                | "sUncov"           [symbol(sUncov)]     // t476 (7): an argument the description does not cover
+                | sUnread(String)    [symbol(sUnread)]
+                | sStop(EvRes)       [symbol(sStop)]      // the map argument's own answer (dec)
+  syntax Int ::= sRank(SRes) [function, total, symbol(sRank)]
+  rule sRank(sStop(_)) => 4
+  rule sRank(sUncov) => 3
+  rule sRank(sUnread(_)) => 2
+  rule sRank(sCapture) => 1
+  rule sRank(_) => 0 [owise]
+  syntax SRes ::= sWorse(SRes, SRes) [function, total, symbol(sWorse)]
+                | sCons(SRes, SRes)  [function, total, symbol(sCons)]
+                | swWrap(KoreSymbolId, KoreSorts, SRes) [function, total, symbol(swWrap)]
+  rule sWorse(R1, R2) => R1 requires sRank(R1) >Int sRank(R2)
+  rule sWorse(R1, R2) => R2 requires sRank(R1) <Int sRank(R2)
+  rule sWorse(sUnread(T1), sUnread(T2)) => sUnread(T1) requires notBool T2 <String T1
+  rule sWorse(sUnread(T1), sUnread(T2)) => sUnread(T2) requires T2 <String T1
+  rule sWorse(R1, _) => R1 [owise]
+  rule sCons(sOk(P:KorePattern), sOks(Ps:KorePatterns)) => sOks(`kore'Patterns`(P, Ps))
+  rule sCons(R1, R2) => sWorse(R1, R2) [owise]
+  rule swWrap(F:KoreSymbolId, Ss:KoreSorts, sOks(Ps:KorePatterns)) => sOk(`kore'App`(F, Ss, Ps))
+  rule swWrap(_, _, R) => R [owise]
+
+  // The application's value, its residual mark read back first (as hookAtBy reads one, section 11).
+  syntax EvRes ::= substAt(Ctx, Map, KorePattern, EvArgs)    [function, total, symbol(substAt)]
+                 | substBy(KorePattern, Bool, String, SRes) [function, total, symbol(substBy)]
+  rule substAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
+    requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
+  rule substAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
+    => substBy(`kore'App`(F, Ss, Vs), plainHook(Cx, F), hookOf(cxAt(Cx), F), substVal(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))
+    requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
+  rule substAt(_, _, _, argNone) => vals(.List)
+  rule substAt(_, _, _, argStop(E)) => E
+  rule substAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // substApp admits a declared symbol only
+  rule substBy(_, false, H, _) => evStop(unsupported(eqTicket(H)))
+  rule substBy(_, true, _, sOk(V:KorePattern)) => vals(ListItem(V))
+  rule [t476-capture-unnamed]: substBy(P:KorePattern, true, _, sCapture) => vals(ListItem(P))
+  rule [t476-uncovered-rest]: substBy(P:KorePattern, true, _, sUncov) => evNeeds(pResid(P), ListItem(resUnknown))
+  rule substBy(_, true, _, sUnread(T)) => evStop(unsupported(T))
+  rule substBy(_, true, _, sStop(E)) => E
+  rule substBy(_, true, _, sOks(_)) => evStop(unsupported(ticketUnbuilt()))   // the walk of one value gives one
+
+  // The head's one value (section 12's headValueAt, at sort arguments): the application at a prevented
+  // capture is one element, read from the same answer the value is (substVal's sCapture), as headGuard
+  // reads an H1 hook's unnamed value; elsewhere the written facts' Why stands. Every term the readers
+  // meet here is a value the evaluation built, so a symbol a sentence applies (eqTicket) is not met.
+  syntax Why ::= substHead(Why, Facts, KoreSymbolId, KorePatterns) [function, total, symbol(substHead)]
+  rule headValueAt(Fa, F:KoreSymbolId, `kore'Sorts`(S:KoreSort, Ss:KoreSorts), Ps:KorePatterns) => substHead(oneValueAt(Fa, F, `kore'Sorts`(S, Ss)), Fa, F, Ps)
+    requires substApp(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, `kore'Sorts`(S, Ss), Ps))
+  rule substHead(noWhy, _, _, _) => noWhy
+  rule substHead(W, Fa, F:KoreSymbolId, Ps:KorePatterns) => #if substVal(Fa, hookOf(cxAtOf(Fa), F), Ps) ==K sCapture #then noWhy #else W #fi
+    requires W =/=K noWhy
+  // The pairs of a map value: the standing term of its unit, element and concatenation symbols
+  // (section 12), whose keys the evaluation that built it found pairwise two (dec).
+  syntax Dec ::= mapPairs(Facts, KorePattern)                [function, total, symbol(mapPairs)]
+               | mapPairsBy(Facts, CollRole, KorePatterns)    [function, total, symbol(mapPairsBy)]
+               | pairsJoin(Dec, Dec)                          [function, total, symbol(pairsJoin)]
+  rule mapPairs(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => mapPairsBy(facts(Fu, Di, In, At, Sy), collRole(collMap, hookOf(At, G)), Ps)
+    requires c1Sym(Sy, At, G)
+  rule mapPairs(_, _) => decStop(evStop(unsupported(ticketCollArg()))) [owise]
+  rule mapPairsBy(_, roleUnit, .KorePatterns) => decItems(.List)
+  rule mapPairsBy(_, roleElem, `kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))) => decItems(ListItem(pr(K, V)))
+  rule mapPairsBy(Fa, roleConcat, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))) => pairsJoin(mapPairs(Fa, A), mapPairs(Fa, B))
+  rule mapPairsBy(_, _, _) => decStop(evStop(unsupported(ticketCollArg()))) [owise]
+  rule pairsJoin(decItems(A), decItems(B)) => decItems(A B)
+  rule pairsJoin(decStop(E), _) => decStop(E)
+  rule pairsJoin(decItems(_), decStop(E)) => decStop(E)
+  rule pairsJoin(_, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // mapPairs gives no decNone
+
+  syntax SRes ::= substVal(Facts, String, KorePatterns)                    [function, total, symbol(substVal)]
+                | substOneBy(Facts, KorePattern, KorePattern, KorePattern) [function, total, symbol(substOneBy)]
+                | substKV(Facts, KorePattern, KvOf, KorePattern)          [function, total, symbol(substKV)]
+                | substMap(Facts, KorePattern, Dec)                       [function, total, symbol(substMap)]
+                | substPairs(Facts, KorePattern, List, Map, SRes)         [function, total, symbol(substPairs)]
+                | substPair(Facts, KorePattern, KvOf, KorePattern, List, Map, SRes) [function, total, symbol(substPair)]
+  rule substVal(Fa, "SUBSTITUTION.substOne", `kore'Patterns`(T:KorePattern, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
+    => substOneBy(Fa, T, A, B)
+  rule substVal(Fa, "SUBSTITUTION.substMany", `kore'Patterns`(T:KorePattern, `kore'Patterns`(M:KorePattern, .KorePatterns)))
+    => substMap(Fa, T, mapPairs(Fa, M))
+  rule substVal(_, _, _) => sUnread(ticketUnbuilt()) [owise]   // substApp admits these two shapes only
+  // kk:t476-substitution-capture-aware (6), registry parameter substitution-variable-position, decided
+  // default variable-last: B, after the slash, is the KVar replaced, A the KItem put in its place.
+  rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)
+  rule substKV(Fa, T, kvIs(X:KorePattern), V:KorePattern) => sw(Fa, X |-> V, .Set, T)
+  rule substKV(_, _, kvNone, _) => sUncov
+  rule substKV(_, _, kvBad(Q), _) => sUnread(Q)
+  rule substMap(Fa, T, decItems(L)) => substPairs(Fa, T, L, .Map, sOks(.KorePatterns))
+  rule substMap(_, _, decStop(E)) => sStop(E)
+  rule substMap(_, _, decNone) => sStop(vals(.List))   // the map has no value: evArgs gave it one, so none is reached
+  rule substPairs(Fa, T, .List, M, sOks(_)) => sw(Fa, M, .Set, T)
+  rule substPairs(_, _, .List, _, R) => R [owise]
+  rule substPairs(Fa, T, ListItem(pr(K:KorePattern, V:KorePattern)) L, M, R) => substPair(Fa, T, kvarOf(Fa, K), V, L, M, R)
+  rule substPairs(_, _, ListItem(_) _, _, _) => sUnread(ticketUnbuilt()) [owise]   // dec gives a Map's pairs
+  rule substPair(Fa, T, kvIs(X:KorePattern), V, L, M, R) => substPairs(Fa, T, L, M [ X <- V ], R)
+  rule substPair(Fa, T, kvNone, _, L, M, R) => substPairs(Fa, T, L, M, sWorse(sUncov, R))
+  rule substPair(Fa, T, kvBad(Q), _, L, M, R) => substPairs(Fa, T, L, M, sWorse(sUnread(Q), R))
+
+  // Which value is a KVar: kvIs of its \dv in its one spelling, kvNone where apart from every KVar.
+  syntax KvOf ::= kvIs(KorePattern) [symbol(kvIs)]
+                | "kvNone"          [symbol(kvNone)]
+                | kvBad(String)     [symbol(kvBad)]
+  syntax Bool ::= kvarSort(Facts, KoreSort)   [function, total, symbol(kvarSort)]
+                | kvarInj(Facts, KorePattern) [function, total, symbol(kvarInj)]
+  rule kvarSort(Fa, S:KoreSort) => domainSort(cxAtOf(Fa), S, "KVAR.KVar")
+  rule kvarInj(Fa, `kore'App`(F:KoreSymbolId, `kore'Sorts`(K:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { K2:KoreSort } ( _:KoreString ), .KorePatterns)))
+    => injIs(Fa, F) andBool K ==K K2 andBool kvarSort(Fa, K)
+  rule kvarInj(_, _) => false [owise]
+  syntax KvOf ::= kvarOf(Facts, KorePattern)                       [function, total, symbol(kvarOf)]
+                | kvarOfBy(Facts, Bool, KorePattern)               [function, total, symbol(kvarOfBy)]
+                | kvKey(Facts, KoreSort, KoreString)               [function, total, symbol(kvKey)]
+                | kvKeyBy(KoreSort, DvLit)                         [function, total, symbol(kvKeyBy)]
+                | kvApart(Facts, List, List, KorePattern)          [function, total, symbol(kvApart)]      // the KVar sorts, the injection symbols, the value
+                | kvApartAll(Facts, List, KoreSymbolId, KorePattern) [function, total, symbol(kvApartAll)]
+                | kvApartBy(Match, Facts, List, KoreSymbolId, KorePattern) [function, total, symbol(kvApartBy)]
+  rule kvarOf(Fa, B:KorePattern) => kvarOfBy(Fa, kvarInj(Fa, B), B)
+  rule kvarOfBy(Fa, true, `kore'App`(_:KoreSymbolId, `kore'Sorts`(K:KoreSort, _:KoreSorts), `kore'Patterns`(\dv { _:KoreSort } ( L:KoreString ), .KorePatterns))) => kvKey(Fa, K, L)
+  rule kvarOfBy(Fa, false, B:KorePattern) => kvApart(Fa, kvarSorts(cxAtOf(Fa), keys_list(cxAtOf(Fa))), injSyms(cxAtOf(Fa), keys_list(cxSyOf(Fa))), B)
+  rule kvarOfBy(_, _, _) => kvBad(ticketUnbuilt()) [owise]   // kvarInj gives true at that shape only
+  rule kvKey(Fa, K:KoreSort, L:KoreString) => kvKeyBy(K, litOf(cxAtOf(Fa), K, L))
+  rule kvKeyBy(K:KoreSort, dvLitTok(true, _, T)) => kvIs(strDv(K, T))
+  rule kvKeyBy(_, _) => kvBad(ticketSubstUnread()) [owise]
+  rule kvApart(_, .List, _, _) => kvBad(ticketSubstUnread())   // the text declares no KVar sort
+  rule kvApart(Fa, ListItem(K:KoreSort) Ks, ListItem(F:KoreSymbolId), B:KorePattern) => kvApartAll(Fa, ListItem(K) Ks, F, B)
+  rule kvApart(_, _, _, _) => kvBad(ticketSubstUnread()) [owise]   // not exactly one injection symbol
+  rule kvApartAll(_, .List, _, _) => kvNone
+  rule kvApartAll(Fa, ListItem(K:KoreSort) Ks, F:KoreSymbolId, B:KorePattern)
+    => kvApartBy(match(Fa, `kore'App`(F, `kore'Sorts`(K, `kore'Sorts`(kitemSort(), .KoreSorts)), `kore'Patterns`(`kore'ElemVar`(#token("VarKVar", "KoreId"), K), .KorePatterns)), B), Fa, Ks, F, B)
+  rule kvApartAll(_, ListItem(_) _, _, _) => kvBad(ticketUnbuilt()) [owise]   // kvarSorts gives sorts
+  rule kvApartBy(apart, Fa, Ks, F:KoreSymbolId, B:KorePattern) => kvApartAll(Fa, Ks, F, B)
+  rule kvApartBy(_, _, _, _, _) => kvBad(ticketSubstUnread()) [owise]   // matched (a KVar not written as a token) or undecided
+  syntax List ::= kvarSorts(Map, List) [function, total, symbol(kvarSorts)]
+  rule kvarSorts(_, .List) => .List
+  rule kvarSorts(At, ListItem(N:KoreId) L) => ListItem(`kore'Sort'App`(N, .KoreSorts)) kvarSorts(At, L)
+    requires domainSort(At, `kore'Sort'App`(N, .KoreSorts), "KVAR.KVar")
+  rule kvarSorts(At, ListItem(_) L) => kvarSorts(At, L) [owise]
+
+  // The walk: facts, each key's value, the KVars bound where the walk stands, a value.
+  syntax SKind ::= "skInjVar" [symbol(skInjVar)]   // inj{K, S}(\dv{K}(L)), K a KVar sort
+                 | "skInj"    [symbol(skInj)]      // another injection
+                 | "skCtor"   [symbol(skCtor)]
+                 | "skBinder" [symbol(skBinder)]   // a constructor declared with binder{}()
+                 | "skOther"  [symbol(skOther)]
+  syntax SKind ::= skindOf(Facts, KorePattern) [function, total, symbol(skindOf)]
+  rule skindOf(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => #if injApp(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(F, Ss, Ps))
+       #then #if kvarInj(Fa, `kore'App`(F, Ss, Ps)) #then skInjVar #else skInj #fi
+       #else #if Ss ==K .KoreSorts andBool ctorSym(cxSyOf(Fa), cxAtOf(Fa), F)
+             #then #if symHasNamed(cxAtOf(Fa), F, #token("binder", "KoreId")) #then skBinder #else skCtor #fi
+             #else skOther #fi #fi
+  rule skindOf(_, _) => skOther [owise]
+  syntax SRes ::= sw(Facts, Map, Set, KorePattern)                          [function, total, symbol(sw)]
+                | swAll(Facts, Map, Set, KorePatterns)                      [function, total, symbol(swAll)]
+                | swHead(Facts, Map, Set, SKind, KorePattern)               [function, total, symbol(swHead)]
+                | swVar(Facts, Map, Set, KoreSort, KvOf, KorePattern)       [function, total, symbol(swVar)]
+                | swPut(Facts, Set, KoreSort, KorePattern)                  [function, total, symbol(swPut)]
+                | swCap(FvRes, Set, SRes)                                   [function, total, symbol(swCap)]
+                | swBind(Facts, Map, Set, KoreSymbolId, KorePattern, KvOf, KorePattern) [function, total, symbol(swBind)]
+                | place(Facts, KoreSort, KorePattern)                       [function, total, symbol(place)]
+                | placeBy(Facts, KoreSymbolId, KoreSort, KoreSort, KorePattern) [function, total, symbol(placeBy)]
+  rule sw(Fa, M, Bd, \dv { S:KoreSort } ( L:KoreString ))
+    => #if kvarSort(Fa, S) #then swVar(Fa, M, Bd, S, kvKey(Fa, S, L), \dv { S } ( L )) #else sOk(\dv { S } ( L )) #fi
+  rule sw(Fa, M, Bd, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => swHead(Fa, M, Bd, skindOf(Fa, `kore'App`(F, Ss, Ps)), `kore'App`(F, Ss, Ps))
+  rule sw(_, _, _, _) => sUnread(ticketSubstUnread()) [owise]
+  rule swAll(_, _, _, .KorePatterns) => sOks(.KorePatterns)
+  rule swAll(Fa, M, Bd, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => sCons(sw(Fa, M, Bd, P), swAll(Fa, M, Bd, Ps))
+  rule swHead(Fa, M, Bd, skInjVar, `kore'App`(F:KoreSymbolId, `kore'Sorts`(K:KoreSort, `kore'Sorts`(S:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { K2:KoreSort } ( L:KoreString ), .KorePatterns)))
+    => swVar(Fa, M, Bd, S, kvKey(Fa, K, L), `kore'App`(F, `kore'Sorts`(K, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(\dv { K2 } ( L ), .KorePatterns)))
+  rule swHead(Fa, M, Bd, skInj, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)))
+    => swWrap(F, Ss, sCons(sw(Fa, M, Bd, P), sOks(.KorePatterns)))
+  rule swHead(Fa, M, Bd, skCtor, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => swWrap(F, Ss, swAll(Fa, M, Bd, Ps))
+  rule swHead(Fa, M, Bd, skBinder, `kore'App`(F:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(Bo:KorePattern, .KorePatterns))))
+    => swBind(Fa, M, Bd, F, \dv { K } ( L ), #if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, Bo)
+  rule swHead(_, _, _, _, _) => sUnread(ticketSubstUnread()) [owise]   // skOther; a binder of other than two arguments or with no \dv first
+  // An occurrence of the KVar X at the sort S: replaced where X is a key, else kept.
+  rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)
+  rule swVar(_, M, _, _, kvIs(X:KorePattern), O:KorePattern) => sOk(O) requires notBool X in_keys(M)
+  rule swVar(_, _, _, _, kvBad(T), _) => sUnread(T)
+  rule swVar(_, _, _, _, kvNone, _) => sUnread(ticketUnbuilt())   // kvKey gives no kvNone
+  rule swPut(Fa, Bd, S:KoreSort, V:KorePattern) => swCap(fvOf(Fa, V), Bd, place(Fa, S, V))
+  rule swCap(fvs(Fs), Bd, R) => R requires intersectSet(Fs, Bd) ==K .Set
+  rule [t476-capture-prevented]: swCap(fvs(Fs), Bd, R) => sWorse(sCapture, R) requires intersectSet(Fs, Bd) =/=K .Set
+  rule swCap(fvBad(T), _, R) => sWorse(sUnread(T), R)
+  rule place(_, S:KoreSort, V:KorePattern) => sOk(V) requires S ==K kitemSort()
+  rule place(Fa, S:KoreSort, `kore'App`(F:KoreSymbolId, `kore'Sorts`(Q:KoreSort, `kore'Sorts`(_:KoreSort, .KoreSorts)), `kore'Patterns`(W:KorePattern, .KorePatterns)))
+    => placeBy(Fa, F, Q, S, W)
+    requires S =/=K kitemSort() andBool injIs(Fa, F)
+  rule place(_, _, _) => sUncov [owise]   // a KItem that is no injection, put at a sort below KItem
+  rule placeBy(_, _, Q:KoreSort, S:KoreSort, W:KorePattern) => sOk(W) requires Q ==K S
+  rule placeBy(facts(Fu, _, _, _, _), F:KoreSymbolId, Q:KoreSort, S:KoreSort, W:KorePattern)
+    => sOk(`kore'App`(F, `kore'Sorts`(Q, `kore'Sorts`(S, .KoreSorts)), `kore'Patterns`(W, .KorePatterns)))
+    requires Q =/=K S andBool subBelow(Q, S) in Fu
+  rule placeBy(_, _, _, _, _) => sUncov [owise]   // Q not below S: the ill-sorted replacement of t476 (7)
+  // kk:t476 (2): in a binder's bound term its KVar's occurrences are bound, so that KVar is no key there.
+  rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
+    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))
+  rule swBind(_, _, _, _, _, kvBad(T), _) => sUnread(T)
+  rule swBind(_, _, _, _, _, kvNone, _) => sUnread(ticketUnbuilt())   // kvKey gives no kvNone
+
+  // The free KVars of a value (fvOf): its occurrences of KVars not bound by a binder above them.
+  syntax FvRes ::= fvs(Set)       [symbol(fvs)]
+                 | fvBad(String)  [symbol(fvBad)]
+  syntax FvRes ::= fvOf(Facts, KorePattern)          [function, total, symbol(fvOf)]
+                 | fvHead(Facts, SKind, KorePattern) [function, total, symbol(fvHead)]
+                 | fvAll(Facts, KorePatterns)        [function, total, symbol(fvAll)]
+                 | fvUnion(FvRes, FvRes)             [function, total, symbol(fvUnion)]
+                 | fvKey(KvOf)                       [function, total, symbol(fvKey)]
+                 | fvBind(KvOf, FvRes)               [function, total, symbol(fvBind)]
+  rule fvOf(Fa, \dv { S:KoreSort } ( L:KoreString )) => #if kvarSort(Fa, S) #then fvKey(kvKey(Fa, S, L)) #else fvs(.Set) #fi
+  rule fvOf(Fa, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => fvHead(Fa, skindOf(Fa, `kore'App`(F, Ss, Ps)), `kore'App`(F, Ss, Ps))
+  rule fvOf(_, _) => fvBad(ticketSubstUnread()) [owise]
+  rule fvHead(Fa, skInjVar, `kore'App`(_:KoreSymbolId, `kore'Sorts`(K:KoreSort, _:KoreSorts), `kore'Patterns`(\dv { _:KoreSort } ( L:KoreString ), .KorePatterns))) => fvKey(kvKey(Fa, K, L))
+  rule fvHead(Fa, skInj, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns))) => fvOf(Fa, P)
+  rule fvHead(Fa, skCtor, `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns)) => fvAll(Fa, Ps)
+  rule fvHead(Fa, skBinder, `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(\dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(Bo:KorePattern, .KorePatterns))))
+    => fvBind(#if kvarSort(Fa, K) #then kvKey(Fa, K, L) #else kvBad(ticketSubstUnread()) #fi, fvOf(Fa, Bo))
+  rule fvHead(_, _, _) => fvBad(ticketSubstUnread()) [owise]
+  rule fvAll(_, .KorePatterns) => fvs(.Set)
+  rule fvAll(Fa, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => fvUnion(fvOf(Fa, P), fvAll(Fa, Ps))
+  rule fvUnion(fvs(A), fvs(B)) => fvs(A |Set B)
+  rule fvUnion(fvBad(T), _) => fvBad(T)
+  rule fvUnion(fvs(_), fvBad(T)) => fvBad(T)
+  rule fvKey(kvIs(X:KorePattern)) => fvs(SetItem(X))
+  rule fvKey(_) => fvBad(ticketSubstUnread()) [owise]
+  rule fvBind(kvIs(X:KorePattern), fvs(A)) => fvs(A -Set SetItem(X))
+  rule fvBind(_, fvBad(T)) => fvBad(T)
+  rule fvBind(_, _) => fvBad(ticketSubstUnread()) [owise]
 
   // ================================================================ 17. the unit law's symbols
   //
@@ -11514,5 +12023,48 @@ module KORE-NATIVE
     => ctorExcluded(At, C)
        orBool symHasNamed(At, C, #token("idem", "KoreId")) orBool symHasNamed(At, C, #token("unit", "KoreId"))
        orBool overloadNamed(C) in Fu
+
+  // ---- the either-or sentence of IOInt and IOString (T770)
+  //
+  // kk:t770-io-result-error-sorts (1) states under every reading that every Int and every IOError is
+  // an IOInt and every String and every IOError an IOString; a text states those inclusions by its
+  // subsort axioms, which this section's closure reads. By kk:t798-hookless-library-sort-recognition
+  // [ruling.kore] (5) a text's sort whose declared name, whole, is SortIOInt{} or SortIOString{} is
+  // K's sort of that name whether or not a hooked symbol takes it, so t770's sentences reach it by
+  // that name; one declared with a hook attribute is not ruled there ((4)) and is not read here.
+  // Whether the either-or sentence of domains.md:2505-2506 exhausts the two sorts' carriers is
+  // t770's open point (4), the registry's parameter io-result-sort-membership, decided by KCore at
+  // the default inclusive. The readings part only at a text that gives such a sort S an element
+  // other than an injected one (t770 (4)), which t770Point reads: a symbol c that t401's scope test
+  // selects at S (t401Selected: by t401 (1), rule t401-inj-ctor-apart, c's terms are apart from
+  // every injection into S from a sort strictly below it), S with a sort below it in the closed
+  // relation (sortHasBelow), and c's term with a value (valuedAt, section 3, as NOMODEL's case (a)
+  // reads it), so that c's element is an element of S beside the injected ones.
+  // Under inclusive (rule t770-io-result-inclusive) the sentence names what the sorts contain and
+  // says nothing of other elements: c's element is one no sentence excludes, the meeting adds no
+  // fact, and the run goes on (ioResultBy, after the unit law's check). Under exhaustive every
+  // element of S would be an injected Int, String or IOError, and c's element is apart from every
+  // injection: the theory would have no model, ruled by t401 (1)'s apart fact, which the reading
+  // meets (t770ClashEntry). That reading is the mutation t770-exhaustive-taken (MUTATIONS.toml),
+  // killed by native/controls/c1065-sort-io-result-sorts.
+  syntax Bool ::= t770NoModel(Facts)                      [function, total, symbol(t770NoModel)]
+                | t770NoModelIn(Facts, List)              [function, total, symbol(t770NoModelIn)]
+                | t770Excludes(Bool)                      [function, total, symbol(t770Excludes)]
+                | t770Point(Facts, KoreSymbolId)          [function, total, symbol(t770Point)]
+                | t770PointAt(Facts, KoreSymbolId, KoreId) [function, total, symbol(t770PointAt)]
+  syntax String ::= t770ClashEntry() [function, total, symbol(t770ClashEntry)]
+  rule t770ClashEntry() => "kk:t401-inj-ctor-distinct"
+  rule t770NoModel(facts(Fu, Di, In, At, Sy)) => t770NoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
+  rule t770NoModelIn(_, .List) => false
+  rule t770NoModelIn(Fa, ListItem(C:KoreSymbolId) L) => t770Excludes(t770Point(Fa, C)) orBool t770NoModelIn(Fa, L)
+  rule t770NoModelIn(Fa, ListItem(_) L) => t770NoModelIn(Fa, L) [owise]
+  rule [t770-io-result-inclusive]: t770Excludes(_:Bool) => false
+  rule t770Point(Fa, C:KoreSymbolId)
+    => t770PointAt(Fa, C, #token("SortIOInt", "KoreId")) orBool t770PointAt(Fa, C, #token("SortIOString", "KoreId"))
+  rule t770PointAt(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, N:KoreId)
+    => notBool symHasNamed(At, N, #token("hook", "KoreId"))
+       andBool t401Selected(Sy, At, Fu, C, `kore'Sort'App`(N, .KoreSorts))
+       andBool sortHasBelow(`kore'Sort'App`(N, .KoreSorts)) in Fu
+       andBool valuedAt(facts(Fu, Di, In, At, Sy), C)
 
 endmodule

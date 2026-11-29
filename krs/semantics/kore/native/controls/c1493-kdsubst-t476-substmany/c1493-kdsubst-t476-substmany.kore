@@ -1,0 +1,42 @@
+[]
+module C1493-KDSUBST-T476-SUBSTMANY
+  sort SortS{} []
+  sort SortExp{} []
+  sort SortVal{} []
+  sort SortKItem{} []
+  // KVar is the KVar domain by its sort hook, as K writes syntax KVar [token, hook(KVAR.KVar)] (substitution.md:44)
+  hooked-sort SortKVar{} [hasDomainValues{}(), hook{}("KVAR.KVar"), token{}()]
+  // M is Map's domain by its sort hook, its unit, element and concatenation named
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the subsort pairs KVar < Exp, Val < Exp, and each of KVar, Val, Exp below KItem
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, inj{SortKVar{}, SortExp{}} (From:SortKVar{}))) [subsort{SortKVar{}, SortExp{}}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, inj{SortVal{}, SortExp{}} (From:SortVal{}))) [subsort{SortVal{}, SortExp{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortExp{}, SortKItem{}} (From:SortExp{}))) [subsort{SortExp{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortKVar{}, SortKItem{}} (From:SortKVar{}))) [subsort{SortKVar{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortVal{}, SortKItem{}} (From:SortVal{}))) [subsort{SortVal{}, SortKItem{}}()]
+  // merge, bind and empty are MAP.concat, MAP.element and MAP.unit by their hooks, each declared as K's text declares its hook
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  // lambda is the file's binder production, syntax Val ::= "lambda" KVar "." Exp [binder] (substitution.md:70); app a constructor of two Exps
+  symbol Lbllambda{}(SortKVar{}, SortExp{}) : SortVal{} [binder{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblapp{}(SortExp{}, SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortExp{}, SortExp{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // T[M] as K's library declares it (substitution.md:96)
+  hooked-symbol Lblsubsts{Sort}(Sort, SortM{}) : Sort [function{}(), hook{}("SUBSTITUTION.substMany"), impure{}()]
+  // go and every lambda-, app- and c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortVal{}, \equals{SortVal{}, R} (Val:SortVal{}, Lbllambda{}(K0:SortKVar{}, K1:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, Lblapp{}(K0:SortExp{}, K1:SortExp{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortExp{}, X1:SortExp{}))) [constructor{}()]
+  // go steps to c of app(x, y)[x |-> y y |-> z] and (lambda y . app(x, y))[x |-> z y |-> z]
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(
+    Lblsubsts{SortExp{}}(Lblapp{}(inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y"))),
+      Lblmerge{}(Lblbind{}(inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y"))), Lblbind{}(inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("z"))))),
+    Lblsubsts{SortExp{}}(inj{SortVal{}, SortExp{}}(Lbllambda{}(\dv{SortKVar{}}("y"), Lblapp{}(inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("y"))))),
+      Lblmerge{}(Lblbind{}(inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("z"))), Lblbind{}(inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("z"))))))) []
+endmodule []
