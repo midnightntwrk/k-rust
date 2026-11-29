@@ -274,14 +274,32 @@ impl Facts<'_, '_> {
     }
 }
 
+/// Whether a sentence of `modules` carries `overload{}(..)` or `symbol-overload{}(..)`: the
+/// theory holds an overload family, whose members are apart by no fact at covered arguments
+/// (kk:t407-overload-uncovered, kk:t197-overload-ctor: the written no confusion is false there,
+/// and kk:t396's apart gives way), so the check reads no apartness in such a theory at all.
+fn holds_overload(modules: &[&Module]) -> bool {
+    modules
+        .iter()
+        .flat_map(|module| &module.sentences)
+        .any(|sentence| match sentence {
+            Sentence::Axiom { attributes, .. } => ["overload", "symbol-overload"]
+                .iter()
+                .any(|key| attribute(attributes, key).is_some()),
+            _ => false,
+        })
+}
+
 /// The first unit law of the theory of `module` (in symbol order) that meets the facts in one of
 /// [`NoModelCase`]'s four ways, leaving the theory no model; `None` where none does, which says
-/// nothing of whether the theory has a model.
+/// nothing of whether the theory has a model. A theory that holds an overload family is not read
+/// ([`holds_overload`]).
 #[must_use]
 pub fn unit_law_no_model<'a>(definition: &'a Definition, module: &str) -> Option<UnitNoModel<'a>> {
-    let declarations = declared(&closure(definition, module));
+    let modules = closure(definition, module);
+    let declarations = declared(&modules);
     let laws = unit_laws_of(&declarations);
-    if laws.is_empty() {
+    if laws.is_empty() || holds_overload(&modules) {
         return None;
     }
     let facts = Facts {
@@ -363,6 +381,16 @@ mod tests {
             no_model(&text).as_deref(),
             Some("the unit law of Lblc with Lble (kk:t100-ctor-unit) meets Lblc apart from Lble")
         );
+        // Beside an overload axiom no apartness is read: a family's members are apart by no fact
+        // at covered arguments (kk:t407-overload-uncovered).
+        let overloaded = module(&format!(
+            "  symbol Lble{{}}() : SortS{{}} [constructor{{}}()]\n  {C_UNIT_E}\n  \
+             symbol Lblf{{}}(SortS{{}}) : SortS{{}} [constructor{{}}()]\n  \
+             symbol Lblg{{}}(SortS{{}}) : SortS{{}} [constructor{{}}()]\n  \
+             axiom{{R}} \\equals{{SortS{{}}, R}} (Lblf{{}}(X:SortS{{}}), Lblg{{}}(X:SortS{{}})) \
+             [symbol-overload{{}}(Lblf{{}}(), Lblg{{}}())]"
+        ));
+        assert_eq!(no_model(&overloaded), None);
     }
 
     #[test]

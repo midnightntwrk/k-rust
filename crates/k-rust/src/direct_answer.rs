@@ -140,7 +140,8 @@ pub mod tickets {
     /// another model the end may differ.
     pub const CHOSEN_VALUE: &str = "KK-KRUST-L3-CHOSEN-VALUE";
     /// The run found a claim of the definition contradicted by its own equations: the theory may
-    /// have no model there, an answer krust does not give (k-rust's ticket
+    /// have no model there, an answer krust gives only where it reads a unit law's no model
+    /// before the search ([`super::DirectAnswer::NoModel`]), not here (k-rust's ticket
     /// `krust-no-model-unsupported`).
     pub const NO_MODEL: &str = "KK-KRUST-L3-NO-MODEL";
     /// The run used the strict definedness of an operand a short-circuiting reading skips.
