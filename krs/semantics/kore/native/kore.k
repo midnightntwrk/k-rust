@@ -1783,7 +1783,9 @@ module KORE-NATIVE
   // predicate operand has noReq. The gate reads one predicate form, \equals of two terms a right
   // side may hold (reqRead), whose variables P binds (an equality holds at a valuation where its two
   // sides denote the same set, tex:880-885; a variable P does not bind would range over its whole
-  // sort, and the requires would be another sentence, kk:t122-rule-lhs-exists's kind).
+  // sort, and the requires would be another sentence, kk:t122-rule-lhs-exists's kind). Since KDDEFGAPS
+  // it also reads \equals(E, true) with E a predicate at Bool (reqAtBool), t307's point, judged by
+  // the registry's decided default (section 5, rule t307-req-predicate-default).
   syntax Req ::= "noReq"          [symbol(noReq)]
                | req(KorePattern) [symbol(req)]
   syntax KorePattern ::= lhsTerm(KorePattern) [function, total, symbol(lhsTerm)]
@@ -1799,12 +1801,30 @@ module KORE-NATIVE
     requires isPred(Q) andBool notBool isPred(P)
   rule lhsReq(_) => noReq [owise]
   syntax Bool ::= reqRead(Map, Map, Req, KorePattern) [function, total, symbol(reqRead)]   // the requires, the term part
+                | eqReqRead(Bool, Map, Map, KorePattern, KorePattern) [function, total, symbol(eqReqRead)]   // reqAtBool's verdict, .., the \equals, the term part
   rule reqRead(_, _, noReq, _) => true
   rule reqRead(_, _, req(\top { _:KoreSort } ( )), _) => true   // \top holds at every valuation (a left side \and(\top, P), read as before KDREQ)
   rule reqRead(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
+    => eqReqRead(reqAtBool(At, \equals { S1 , S2 } ( A , B )), Sy, At, \equals { S1 , S2 } ( A , B ), P)
+  rule reqRead(_, _, _, _) => false [owise]
+  rule eqReqRead(false, Sy, At, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern)
     => fnTerm(Sy, At, A, true) andBool fnTerm(Sy, At, B, true)
        andBool freeVars(\equals { S1 , S2 } ( A , B ), .Set) <=Set freeVars(P, .Set)
-  rule reqRead(_, _, _, _) => false [owise]
+  // A predicate requires at Bool (t307's point; section 5, rule t307-req-predicate-default): read
+  // where its variables are the term part's. What the predicate holds of is judged at the match's
+  // valuation (jdg), and a connective or term jdg does not read answers its ticket there.
+  rule eqReqRead(true, _, _, Q:KorePattern, P:KorePattern) => freeVars(Q, .Set) <=Set freeVars(P, .Set)
+  rule eqReqRead(_, _, _, _, _) => false [owise]
+
+  // A requires that is a predicate at Bool (kk:t307-req-predicate-at-bool): \equals(E, true), E a
+  // predicate (isPred, section 6) and true the Bool literal (litOf, section 11), the form kompile
+  // writes for a K requires that is #Ceil, #Floor, #Equals, #Top, a quantifier or #Implies (t307
+  // [ruling.kore]). E at Bool denotes nothing where it fails and the whole of Bool, true and false,
+  // where it holds (t307 (1); domains.md:1084), never true alone.
+  syntax Bool ::= reqAtBool(Map, KorePattern) [function, total, symbol(reqAtBool)]
+  rule reqAtBool(At, \equals { _:KoreSort , _:KoreSort } ( E:KorePattern , \dv { S:KoreSort } ( L:KoreString ) ))
+    => isPred(E) andBool litOf(At, S, L) ==K dvLitBool(true)
+  rule reqAtBool(_, _) => false [owise]
 
   syntax Bool ::= ctorSym(Map, Map, KoreSymbolId)            [function, total, symbol(ctorSym)]
                 | ctorTerm(Map, Map, KorePattern, Bool)      [function, total, symbol(ctorTerm)]   // variables allowed
@@ -3258,9 +3278,23 @@ module KORE-NATIVE
   rule judgeNext(Cx, Sg, Rs, least(N)) => judgeReqs(Cx, Sg, judgeAt(Cx, Sg, Rs, N)) requires notBool settledBelow(Rs, N)
   rule [t01-requires-larger-unjudged]: judgeNext(_, _, Rs, least(N)) => Rs requires settledBelow(Rs, N)
   rule judgeAt(_, _, .List, _) => .List
-  rule [t01-requires-judged]: judgeAt(Cx, Sg, ListItem(pend(I, Q:KorePattern, Th, R:KorePattern)) Rs, N) => ListItem(reqBy(I, Th, jdg(Cx, Sg, .List, Th, Q), R)) judgeAt(Cx, Sg, Rs, N)
+  rule [t01-requires-judged]: judgeAt(Cx, Sg, ListItem(pend(I, Q:KorePattern, Th, R:KorePattern)) Rs, N) => ListItem(reqBy(I, Th, reqJdg(reqAtBool(cxAt(Cx), Q), Cx, Sg, Th, Q), R)) judgeAt(Cx, Sg, Rs, N)
     requires I ==Int N
   rule judgeAt(Cx, Sg, ListItem(E) Rs, N) => ListItem(E) judgeAt(Cx, Sg, Rs, N) [owise]
+  // The requires judged (reqAtBool's verdict first). A requires that is a predicate E at Bool,
+  // \equals(E, true) (section 2, reqAtBool), is kk:t307-req-predicate-at-bool's point: E denotes
+  // nothing where it fails and both Booleans where it holds, never true alone, so whether the rule
+  // applies where E holds is whether a requires that denotes true among other values evaluates to
+  // true (t307 (4); kk:t125-req-or's question). The registry decides it, requires-predicate-at-bool,
+  // default can-evaluate-to-true (kk:t307-req-predicate-at-bool [default]): a requires holds where
+  // true is among the values it denotes. Under it the requires holds exactly where E holds, so it is
+  // judged as E (jdg: jHolds, jFails or no verdict). The alternative evaluates-to-true (the requires
+  // holds where it denotes true alone) holds nowhere: t307-evaluates-to-true-taken, jFails. Every
+  // other requires is judged as written.
+  syntax Jd ::= reqJdg(Bool, Ctx, Map, Map, KorePattern) [function, total, symbol(reqJdg)]
+  // requires-predicate-at-bool: kk:t307-req-predicate-at-bool#can-evaluate-to-true.
+  rule [t307-req-predicate-default]: reqJdg(true, Cx, Sg, Th, \equals { _:KoreSort , _:KoreSort } ( E:KorePattern , _:KorePattern )) => jdg(Cx, Sg, .List, Th, E)
+  rule reqJdg(_, Cx, Sg, Th, Q:KorePattern) => jdg(Cx, Sg, .List, Th, Q) [owise]
   // A verdict below N that applies or leaves the answer open.
   syntax Bool ::= settledBelow(List, Int) [function, total, symbol(settledBelow)]
   rule settledBelow(.List, _) => false
@@ -5965,9 +5999,15 @@ module KORE-NATIVE
   rule reqGate(_, _, noReq, _) => formed
   rule reqGate(_, _, req(\top { _:KoreSort } ( )), _) => formed
   rule reqGate(Sy, At, req(\equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern )), P:KorePattern)
+    => eqReqGate(reqAtBool(At, \equals { S1 , S2 } ( A , B )), Sy, At, \equals { S1 , S2 } ( A , B ), P)
+  rule reqGate(_, _, _, _) => notRead(ticketSide()) [owise]
+  // As eqReqRead: \equals of two terms, or a predicate at Bool (reqAtBool) whose variables P binds.
+  syntax Gate ::= eqReqGate(Bool, Map, Map, KorePattern, KorePattern) [function, total, symbol(eqReqGate)]
+  rule eqReqGate(false, Sy, At, \equals { S1:KoreSort , S2:KoreSort } ( A:KorePattern , B:KorePattern ), P:KorePattern)
     => rhsGate(Sy, At, A, true) &&G rhsGate(Sy, At, B, true)
        &&G reqVarsGate(freeVars(\equals { S1 , S2 } ( A , B ), .Set) <=Set freeVars(P, .Set))
-  rule reqGate(_, _, _, _) => notRead(ticketSide()) [owise]
+  rule eqReqGate(true, _, _, Q:KorePattern, P:KorePattern) => reqVarsGate(freeVars(Q, .Set) <=Set freeVars(P, .Set))
+  rule eqReqGate(_, _, _, _, _) => notRead(ticketSide()) [owise]
   rule reqVarsGate(true) => formed
   rule reqVarsGate(false) => notRead(ticketSide())
   rule rulesGate(Sy, At, ListItem(_) Rs) => rulesGate(Sy, At, Rs) [owise]

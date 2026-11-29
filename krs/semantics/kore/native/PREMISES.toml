@@ -570,3 +570,5 @@ t470-mpfr-read-evidence = ["hooks"]
 t38-list-order-ignored-taken = ["collections"]
 t38-list-frame-wrong-end-taken = ["collections"]
 t38-list-no-frame-prefix-taken = ["collections"]
+# KDDEFGAPS: t307's evaluates-to-true at a predicate requires at Bool (the requires never holds).
+t307-evaluates-to-true-taken = ["defaults"]

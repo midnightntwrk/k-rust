@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c1722-kddefgaps-t307-ceil-defined (README.md,
+# "Controls"; KDDEFGAPS, k-rust-a8's ruling 2 of 2026-11-30): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file. It kills
+# t307-evaluates-to-true-taken (MUTATIONS.toml).
+module = "C1722-KDDEFGAPS-T307-CEIL-DEFINED"
+argument = '''
+Deliberately unmarked (KK-KSHAPE; the end rests on a decided default of an open point, where added
+sentences may close what the argument holds open).
+The text: at sort S go of one Int argument and the constants b and c, each term stated to denote
+exactly one element and any two of them apart; Int and Bool the hooked sorts INT.Int and
+BOOL.Bool, and tdiv the hook INT.tdiv at (Int, Int) : Int, declared function and not total. Two
+rewrite axioms at S, as kompile writes a rule with a requires: r1 =
+\and(go(X), \equals(\ceil{Int, Bool}(tdiv(1, X)), true)) => b (no priority attribute, 50), the rule
+go(X) => b requires #Ceil(1 /Int X), and r2 = go(X) => c [priority(60)]. The start is go(1).
+r1's left side is go(X) with the predicate \equals(e, true), e = #Ceil(1 /Int X) at sort Bool:
+kk:t307-req-predicate-at-bool's gc. The left side matches go(1) at X = 1. 1 /Int 1 has the value 1
+(kk:t31-int-division), so its \ceil denotes the whole carrier of Bool, true and false
+(introduction-to-matching-logic.tex:840-845; domains.md:1084): the requires denotes two values,
+true among them (t307 (1), (2)). The rule applies where its requires evaluates to true
+(kk:t01-rule-applies [ruling]), and whether such a requires does is t307's open point (t307 (4)):
+under evaluates-to-true r1 does not apply and r2 (kk:t08-priority-order) steps go(1) to c: {c};
+under can-evaluate-to-true go(1) steps to b and r2 is not tried (kk:t02-step-successors): {b}.
+b and c are in no left side: each is final (kk:t06-final-configuration).
+The strict end. The readings give different ends: open on kk:t307-req-predicate-at-bool (the
+written equality alone holds nowhere, t307 [ruling.kore]; the registry's row departs from it).
+The end under the registry's decided default can-evaluate-to-true (kk:t307-req-predicate-at-bool
+[default]; parameter requires-predicate-at-bool), the definedness reading of #Ceil: r1's requires
+holds where 1 /Int X has a value, at X = 1, and the end is {b}. Before KDDEFGAPS kore.k answered the
+side-form ticket KK-WAVE0-S2-SIDE at r1's requires.
+'''
+
+[[end]]
+open = "kk:t307-req-predicate-at-bool"
+
+[default_end]
+finals = ["Lblb{}()"]
+defaults = { requires-predicate-at-bool = "can-evaluate-to-true" }

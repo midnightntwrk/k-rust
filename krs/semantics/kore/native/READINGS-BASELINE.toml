@@ -150,8 +150,12 @@ strict = false
 "kk:t260-cell-collection-subsort#one-cell-collection" = { status = "uncovered", waits_on = "S2" }
 "kk:t290-float-literal-neg-zero#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t290-float-literal-neg-zero#written-sign" = { status = "uncovered", waits_on = "FLOATSLICE" }
-"kk:t307-req-predicate-at-bool#can-evaluate-to-true" = { status = "equivalent" }
-"kk:t307-req-predicate-at-bool#evaluates-to-true" = { status = "equivalent" }
+# KDDEFGAPS (a8's ruling 2, 2026-11-30): t307's equivalence exemption is gone, the readings parting
+# on a predicate requires at Bool; can-evaluate-to-true is computed (rule t307-req-predicate-default,
+# DEFAULTS.toml) and t307-evaluates-to-true-taken is killed by c1721 and c1722 by their arguments
+# (kore.k answers both ends, krust krun); the mutant's own run is not yet measured nor recorded.
+"kk:t307-req-predicate-at-bool#can-evaluate-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t307-req-predicate-at-bool#evaluates-to-true" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t330-ovl-fun-ctor#distinct" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t330-ovl-fun-ctor#overload-equal" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t332-ovl-fun-lhs-int#rest" = { status = "uncovered", waits_on = "MUTCOV" }

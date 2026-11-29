@@ -98,8 +98,3 @@ reason = "No reading of the point adds a sentence to the written theory, and kor
 parameter = "requires-of-several-values-or"
 class = "equivalence"
 reason = "The written axiom, the same under both readings, decides the point, and kore.k reads it (native/EQUIVALENT.toml, kk:t125-req-or#evaluates-to-true)."
-
-[[exempt]]
-parameter = "requires-predicate-at-bool"
-class = "equivalence"
-reason = "The written axioms, the same under both readings, decide the point, and kore.k reads them (native/EQUIVALENT.toml, kk:t307-req-predicate-at-bool#evaluates-to-true)."
