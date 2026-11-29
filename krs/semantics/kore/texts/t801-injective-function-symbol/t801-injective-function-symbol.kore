@@ -1,0 +1,23 @@
+[]
+module T801-INJECTIVE-FUNCTION-SYMBOL
+  sort SortA{} []
+  // a, b and c carry no attribute: their one value and their apartness are the sentences below
+  symbol Lbla{}() : SortA{} []
+  symbol Lblb{}() : SortA{} []
+  symbol Lblc{}() : SortA{} []
+  // f carries function and injective: no anywhere, no total, no functional, and no axiom of its injectivity
+  symbol Lblf{}(SortA{}) : SortA{} [function{}(), injective{}()]
+  // a, b and c each denote exactly one element
+  axiom{R} \exists{R}(V:SortA{}, \equals{SortA{}, R}(V:SortA{}, Lbla{}())) []
+  axiom{R} \exists{R}(V:SortA{}, \equals{SortA{}, R}(V:SortA{}, Lblb{}())) []
+  axiom{R} \exists{R}(V:SortA{}, \equals{SortA{}, R}(V:SortA{}, Lblc{}())) []
+  // no two of a, b and c share an element
+  axiom{} \not{SortA{}}(\and{SortA{}}(Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortA{}}(\and{SortA{}}(Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortA{}}(\and{SortA{}}(Lblb{}(), Lblc{}())) []
+  // f sends a and b, two different elements, to one element, a's
+  axiom{R} \equals{SortA{}, R}(Lblf{}(Lbla{}()), Lbla{}()) []
+  axiom{R} \equals{SortA{}, R}(Lblf{}(Lblb{}()), Lbla{}()) []
+  // f has no value at c
+  axiom{R} \equals{SortA{}, R}(Lblf{}(Lblc{}()), \bottom{SortA{}}()) []
+endmodule []

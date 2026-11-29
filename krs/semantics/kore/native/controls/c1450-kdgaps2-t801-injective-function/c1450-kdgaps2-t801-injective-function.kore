@@ -1,0 +1,18 @@
+[]
+module C1450-KDGAPS2-T801-INJECTIVE-FUNCTION
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // k carries function{}() and injective{}(): no anywhere{}(), no total{}(), no functional{}(), no
+  // hook, and no axiom of its value; function{}() leaves k out of kk:t400-ctor-functional's test
+  symbol Lblk{}(SortS{}) : SortS{} [function{}(), injective{}()]
+  // a and b each denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // no element is both a and a k-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblk{}(K0:SortS{}))) []
+  // k has no value at b
+  axiom{R} \equals{SortS{}, R} (Lblk{}(Lblb{}()), \bottom{SortS{}}()) []
+  // a steps to k(b)
+  axiom{} \rewrites{SortS{}} (Lbla{}(), Lblk{}(Lblb{}())) []
+endmodule []

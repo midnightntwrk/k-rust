@@ -23,18 +23,19 @@
 #   taken at the declared sorts ([ruling.kore] (2): the library operation's graph at the declared sorts).
 #   No one end follows from the text: the end is open on kk:t207-hook-result-sort and
 #   kk:t03-applied-rule-blocks.
-#   The end under the registry's decided default, hook-at-declared-sort's hook-carries
-#   (kcore/open-points.toml). The library operation's value at every argument is .K, of sort K, and N holds
-#   no such element. t207 does not say what the operation's graph at the declared sorts holds where the
-#   library's value lies outside the declared result sort: fr(5) with no value (the operation has no
-#   integer to give), or no sentence at all (the graph at (N) : N has no pair, which leaves fr(5) an
-#   integer or none, as rest). The two give different ends ({}, against c(fr(5)) under t03's
-#   applied-blocks), and neither the entry nor t405 decides between them. So no end follows from the
-#   entries under the decided default, and the end is the ticket that names this remainder,
-#   KK-T207-FFI-FREE-SIG (native/TICKETS.toml), until t207 rules hook-carries at a signature whose result
-#   sort cannot hold the library's value.
-#   What this control tells. It pins that remainder of KK-HOOK-WORLD under t207. Before KDPARAM kore.k
-#   answered the gate's KK-WAVE0-S2-HOOK here.
+#   The end under the registry's decided defaults, hook-at-declared-sort's hook-carries
+#   (kcore/open-points.toml) and rule-blocks-with-undefined-result's applied-blocks. The library
+#   operation's value at every argument is .K, of sort K, and N holds no such element (t207 (1): a value
+#   outside the declared sort is never the application's). The row's scope at (7) (KCore rel35,
+#   2026-11-29): hook-carries is the library operation's graph at the declared sorts, and that graph holds
+#   no pair at fr(5); K's text states the operation's value there (kk:t778-ffi-hooks-ffitype (2)), so the
+#   point is not silent, and the absence of a pair is the absence of a value, as at an argument where an
+#   operation has none. So fr(5) has no value, c(fr(5)) denotes nothing (kk:t10-fn-innermost (2)), go's
+#   rule applies and gives no successor under applied-blocks, and go has no final: the end {} (kore.k
+#   section 11, [t207-free-off-sort-no-value]).
+#   What this control tells. t207-free-off-sort-rest-taken, rest's reading at (7) (an integer or none per
+#   interpretation), gives {c(fr(5))}, the residual. Before KDGAPS2 kore.k answered the ticket
+#   KK-T207-FFI-FREE-SIG here, and before KDPARAM the gate's KK-WAVE0-S2-HOOK.
 
 [inputs]
 DEF = { "$file" = "c1203-kdparam-t207-free-other-sig.kore" }
@@ -43,4 +44,4 @@ MODULE = "C1203-KDPARAM-T207-FREE-OTHER-SIG"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-T207-FFI-FREE-SIG\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

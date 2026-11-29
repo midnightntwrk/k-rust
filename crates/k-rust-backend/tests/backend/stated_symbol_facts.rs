@@ -540,3 +540,66 @@ fn an_apart_pair_with_a_possibly_undefined_argument_is_no_refutation() {
         );
     }
 }
+
+/// Plain constants `a` and `b` and a plain `c` of one argument (no attribute), each with one
+/// value and `a` and `b` stated apart, and `c` stated one way (form F3) where `one_way` holds.
+fn one_way_text(one_way: bool) -> String {
+    let mut sentences = vec![
+        one_value("a"),
+        one_value("b"),
+        r"axiom{R} \exists{R}(V:SortS{}, \equals{SortS{}, R}(V:SortS{}, c{}(X0:SortS{}))) []"
+            .to_owned(),
+        apart("a", "b"),
+    ];
+    if one_way {
+        sentences.push(
+            r"axiom{} \implies{SortS{}}(\and{SortS{}}(c{}(X0:SortS{}), c{}(Y0:SortS{})), c{}(\and{SortS{}}(X0:SortS{}, Y0:SortS{}))) []"
+                .to_owned(),
+        );
+    }
+    format!(
+        r#"[]
+    module MAIN
+        sort SortS{{}} []
+        symbol a{{}}() : SortS{{}} []
+        symbol b{{}}() : SortS{{}} []
+        symbol c{{}}(SortS{{}}) : SortS{{}} []
+        {}
+    endmodule []"#,
+        sentences.join("\n        ")
+    )
+}
+
+/// `c` applied `depth` times to `leaf`.
+fn nested_c(depth: usize, leaf: &str) -> String {
+    (0..depth).fold(format!("{leaf}{{}}()"), |inner, _| {
+        format!("c{{}}({inner})")
+    })
+}
+
+/// A written one-way sentence (F3) of `c` states that `c(x)` and `c(y)` meet only in `c` of
+/// the meet of `x` and `y`, and an application at an empty argument is empty, so `c(a)` and
+/// `c(b)` share no element where `a` and `b` share none, which a sentence states. Each has one
+/// value, so `\equals(c(a), c(b))` is false and the two are distinct values, at any depth of
+/// `c`, below the recursion's levels and past them on the work list. The contrast differs only
+/// in the one-way sentence: a symbol with no attribute may map two elements to one, so the
+/// equation stays as written.
+#[test]
+fn applications_of_a_symbol_stated_one_way_are_apart_at_apart_arguments() {
+    let stated = internalize(&one_way_text(true)).expect("the text loads");
+    assert!(stated.symbols()["c"].attributes.stated_facts().one_way());
+    for depth in [1, 12] {
+        let (left, right) = (nested_c(depth, "a"), nested_c(depth, "b"));
+        assert_eq!(
+            equality_of_patterns(&stated, &left, &right),
+            (Predicate::False, Predicate::True, true),
+            "depth {depth}"
+        );
+    }
+    let unstated = internalize(&one_way_text(false)).expect("the text loads");
+    let (equation, _, distinct) = equality_of_patterns(&unstated, "c{}(a{}())", "c{}(b{}())");
+    assert!(
+        matches!(equation, Predicate::Equals(..)) && !distinct,
+        "{equation:?}"
+    );
+}

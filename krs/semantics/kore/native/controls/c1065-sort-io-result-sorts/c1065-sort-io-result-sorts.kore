@@ -55,6 +55,5 @@ module C1065-SORT-IO-RESULT-SORTS
   axiom{} \or{SortIOError{}}(LblEOF{}(), \exists{SortIOError{}}(X0:SortInt{}, LblunknownIOError{}(X0:SortInt{})), \bottom{SortIOError{}}()) [constructor{}()]
   axiom{} \or{SortIOFile{}}(\exists{SortIOFile{}}(X0:SortString{}, \exists{SortIOFile{}}(X1:SortInt{}, LbltempFile{}(X0:SortString{}, X1:SortInt{}))), \exists{SortIOFile{}}(Val:SortIOError{}, inj{SortIOError{}, SortIOFile{}}(Val:SortIOError{})), \bottom{SortIOFile{}}()) [constructor{}()]
   axiom{} \or{SortIOInt{}}(Lblextra{}(), \exists{SortIOInt{}}(Val:SortIOError{}, inj{SortIOError{}, SortIOInt{}}(Val:SortIOError{})), \exists{SortIOInt{}}(ValV2:SortInt{}, inj{SortInt{}, SortIOInt{}}(ValV2:SortInt{})), \bottom{SortIOInt{}}()) [constructor{}()]
-  axiom{} \or{SortIOString{}}(\exists{SortIOString{}}(Val:SortIOError{}, inj{SortIOError{}, SortIOString{}}(Val:SortIOError{})), \exists{SortIOString{}}(ValV2:SortString{}, inj{SortString{}, SortIOString{}}(ValV2:SortString{})), \bottom{SortIOString{}}()) [constructor{}()]
   axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortIOInt{}, \exists{SortS{}}(X1:SortIOFile{}, Lblc{}(X0:SortIOInt{}, X1:SortIOFile{}))), LblisInt{}(), LblisErr{}(), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

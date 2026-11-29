@@ -785,8 +785,10 @@ fn allocation(term: &Term) -> usize {
     std::sync::Arc::as_ptr(&term.0).addr()
 }
 
-/// The argument slices of two applications of one free symbol with equal sort arguments and
-/// arity: the only source of argument pairs for a decomposition by a fixed root.
+/// The argument slices of two applications of one symbol with equal sort arguments and arity
+/// that are apart wherever a pair of their arguments is: of one free symbol, by a fixed root
+/// ([`compare_roots`]), or of one symbol a written sentence states one way
+/// ([`Self::of_stated_one_way`]).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct SameApplication<'t> {
     left: &'t [Term],
@@ -797,6 +799,45 @@ impl<'t> SameApplication<'t> {
     /// The argument pairs, left argument first, in argument order.
     pub(crate) fn pairs(self) -> impl Iterator<Item = (&'t Term, &'t Term)> {
         self.left.iter().zip(self.right)
+    }
+
+    /// Two applications of one symbol, with equal sort arguments and arity, that a written
+    /// sentence of the definition states one way: form F3 of `k_rust_kore::kore::stated_facts`,
+    /// `\implies(\and(f(X̄), f(Ȳ)), f(\and(X1, Y1), ..., \and(Xn, Yn)))`, which the load records
+    /// in the symbol's [`super::StatedSymbolFacts`]. By the meaning of implication and
+    /// conjunction (introduction-to-matching-logic.tex:732-736) every element of both `f(x̄)`
+    /// and `f(ȳ)` is one of `f` at the meets of the arguments, and an application denotes the
+    /// union of its values at its arguments' elements (tex:704-715), so it is empty where one
+    /// argument is: `f(s̄)` and `f(t̄)` share no element where some `si` and `ti` share none.
+    /// The sentence says nothing of how many elements an application denotes, and this needs
+    /// nothing of it. A symbol of no argument is one way with no sentence, and has no argument
+    /// pair to decide. Read only as stated: a symbol no sentence states one way is no source of
+    /// argument pairs here, whatever its name or attributes.
+    #[must_use]
+    pub(crate) fn of_stated_one_way(left: &'t Term, right: &'t Term) -> Option<Self> {
+        let (
+            TermKind::Application {
+                symbol: left_symbol,
+                sort_arguments: left_sorts,
+                arguments: left_arguments,
+            },
+            TermKind::Application {
+                symbol: right_symbol,
+                sort_arguments: right_sorts,
+                arguments: right_arguments,
+            },
+        ) = (left.kind(), right.kind())
+        else {
+            return None;
+        };
+        (left_symbol.name == right_symbol.name
+            && left_symbol.attributes.stated_facts().one_way()
+            && sort_list_relation(left_sorts, right_sorts) == SortRelation::Equal
+            && left_arguments.len() == right_arguments.len())
+        .then_some(Self {
+            left: left_arguments,
+            right: right_arguments,
+        })
     }
 }
 
@@ -1146,7 +1187,8 @@ impl Apart {
         }
     }
 
-    /// Two applications of one free symbol are apart when a pair of their arguments is.
+    /// Two applications of one free symbol, or of one symbol a written sentence states one way
+    /// ([`SameApplication::of_stated_one_way`]), are apart when a pair of their arguments is.
     pub(crate) fn through_argument(_same: SameApplication<'_>, _argument: Apart) -> Self {
         Self(())
     }

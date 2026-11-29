@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1450-kdgaps2-t801-injective-function.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; k's attributes are the point: kompileShape's marks would add
+#   sentences of k's value).
+#   The text: c132's, with k carrying function{}() and injective{}() in place of anywhere{}() and
+#   injective{}(), and one equation axiom more. One sort S; constants a and b, each denoting exactly
+#   one element (their one-value axioms); k of S to S carrying function{}() and injective{}(), with no
+#   anywhere{}(), no total{}(), no functional{}(), no hook and no sentence of its injectivity; the apart
+#   axiom \not(\and(a, k(K0))); the equation k(b) = \bottom; and the rewrite axiom a => k(b). The run
+#   starts at a.
+#   The point. By the equation k(b) has no value (function{}() bounds it to at most one, kk:t244's
+#   convention, which the equation keeps). Whether that is all depends on what injective{}() states at
+#   k, a function symbol without anywhere{}() and not RangeMap's r|->: kk:t801-injective-function-symbol's
+#   open point, which kk:t493-injective-attribute-alone's registry row does not reach (that row holds
+#   only at a symbol without function{}() or with anywhere{}()). Under unique-output k has exactly one
+#   value at every argument, against the equation: the text has no model. Under injective-word,
+#   injective-gloss and rest the text has a model in which k(b) is empty (t801 (5)'s model, restricted),
+#   and then a's one rule gives no successor where its right side denotes nothing, under
+#   kk:t03-applied-rule-blocks's applied-blocks ({}), or leaves a final under its other reading. So no
+#   end follows from the text: open on t801 and t03.
+#   The end under the decisions. t801 has no registry row, so kore.k takes none of its readings: where
+#   the run needs k's one value or its absence (section 7, settled: no value by the equations), it
+#   answers the ticket KK-T801-INJECTIVE-FUNCTION (native/TICKETS.toml). Before KDGAPS2 kore.k read
+#   t493's unique-output at k too and answered no model.
+
+[inputs]
+DEF = { "$file" = "c1450-kdgaps2-t801-injective-function.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1450-KDGAPS2-T801-INJECTIVE-FUNCTION"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-T801-INJECTIVE-FUNCTION\\\"\",\"String\"))" } }]

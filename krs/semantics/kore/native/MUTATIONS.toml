@@ -1151,7 +1151,7 @@ id = "t493-attribute-only-taken"
 misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only is taken: injective{}() states no sentence, so a symbol carrying it alone has no one-value fact (against the registry's decided default unique-output, parameter injective-attribute-meaning: the attribute states the functional pattern for the symbol, introduction-to-matching-logic.tex:960-964, and no injectivity). native/controls/c132-kd400-t493-injective-unselected kills it: c114's text with k also carrying anywhere{}(), so that kk:t400-ctor-functional's reader's test does not select k (at c114's k, which the test selects, t400's default one-value gives k(b) its one value under every reading of t493, and c114 no longer tells them apart); under the default a steps to k(b), the end {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
   replace = '''rule [t493-one-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
 
 [[mutation]]
@@ -1159,7 +1159,7 @@ id = "t493-injectivity-axiom-taken"
 misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). native/controls/c132-kd400-t493-injective-unselected (c114's text with k also carrying anywhere{}(), which kk:t400-ctor-functional's reader's test does not select) kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. native/controls/c116-kdefaults-t493-one-way-unstated kills it by its one-way half: c86's text with k carrying injective{}() and k's one value written, so the step at k(b) against k(a) => a reads k's one-way fact alone; under the default it is unstated and the end is c86's, KK-WAVE0-L3-UNSTATED; taken, k(a) and k(b) are apart and the end is {k(b)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
   replace = '''rule [t493-one-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
   [[mutation.edit]]
   file = "kore.k"
@@ -1514,6 +1514,14 @@ misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (5): K's
   file = "kore.k"
   find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
   replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decStop(evStop(unsupported(ticketHook())))'''
+
+[[mutation]]
+id = "t207-free-off-sort-rest-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (7), FFI.free at one argument and a declared result sort other than SortK{}: K's text states no value of the hooked symbol at sorts where it does not state the hook, each interpretation giving its own element of the declared sort or none, so the application is a residual of unknown definedness (against the registry's decided default hook-carries, parameter hook-at-declared-sort, its scope at (7) by KCore rel35: the library operation's graph at the declared sorts, which holds no pair where the library's value .K is no element of the declared result sort, so no value). The edit is at the labelled rule t207-free-off-sort-no-value (kore.k section 11, KKWORLD, encodeH at hDotK). dedup is hook-carries' at (7) and has no mutant here. native/controls/c1203-kdparam-t207-free-other-sig kills it: go => c(fr(5)) at fr : (N) : N, N hooked INT.Int; under the default fr(5) has no value and go has no final (t03's decided default applied-blocks), {}; taken, {c(fr(5))}, the residual"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => vals(.List)'''
+  replace = '''rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => evHookRest'''
 
 [[mutation]]
 id = "t356-from-back-update-taken"
@@ -2061,7 +2069,7 @@ misunderstanding = "A residual whose definedness is decided (resDefined: the liv
 
 [[mutation]]
 id = "hook-unnamed-one-value-unread"
-misunderstanding = "The one value a registry row decides with the value 'some' at a hook's point (../SCHEMA.md 2.2: exactly one value, none named) is not read, against k-rust-a8's ruling (2026-11-28): kore.k writes the row once, in the hook's value (hUnnamed, rule t143-zero-result-sign-rest), and headValueWhy reads the head's one value from that answer. The edit is at headGuard's case for an H1 hook (kore.k, section 12, 'the decided row's one value'), which then keeps oneValueWhy's answer. native/controls/c506-floatslice-t145-two-formats kills it (since KDFLOATM, where c508's zero results are named zeros): c(add(1.0p24x8, 1.0p53x11)) under kore.k, the unnamed application of t145's some-value; unread, add declared function{}() alone, the step to the application meets KK-WAVE0-L3-UNSTATED (krust krun of the mutant). native/controls/c811-kdfloat7-unnamed-defined kills it too: {d} under kore.k; unread, KK-WAVE0-L3-UNSTATED"
+misunderstanding = "The one value a registry row decides with the value 'some' at a hook's point (../SCHEMA.md 2.2: exactly one value, none named) is not read, against k-rust-a8's ruling (2026-11-28): kore.k writes the row once, in the hook's value (hUnnamed, rule t145-mixed-formats-some-value), and headValueWhy reads the head's one value from that answer. The edit is at headGuard's case for an H1 hook (kore.k, section 12, 'the decided row's one value'), which then keeps oneValueWhy's answer. native/controls/c506-floatslice-t145-two-formats kills it (since KDFLOATM, where c508's zero results are named zeros): c(add(1.0p24x8, 1.0p53x11)) under kore.k, the unnamed application of t145's some-value; unread, add declared function{}() alone, the step to the application meets KK-WAVE0-L3-UNSTATED (krust krun of the mutant). native/controls/c811-kdfloat7-unnamed-defined kills it too: {d} under kore.k; unread, KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))'''
@@ -3108,7 +3116,7 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is tak
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-unchanged-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unchanged is taken at remove-improper-range: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, the one final r([0, 5) r|-> 1). The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
+misunderstanding = "kk:t717-rangemap-update-improper-range (2)'s value, the registry's text column at remove-improper-range (mutant remove-unchanged; no reading of the entry), is taken: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, the one final r([0, 5) r|-> 1). The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
@@ -3120,7 +3128,7 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unch
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-no-value-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-no-value is taken at remove-improper-range: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, done of the empty set. The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
+misunderstanding = "the registry's llvm column at kk:t717-rangemap-update-improper-range's remove-improper-range (mutant remove-no-value; no reading of the entry, (2)) is taken: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, done of the empty set. The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
