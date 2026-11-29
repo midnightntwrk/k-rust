@@ -2992,6 +2992,24 @@ fn assert_hook_reads_one_value(
         ),
         "{start}: no scope: {outside:?}"
     );
+    // The control: the same evaluation in a default-mode scope gives the value, reading
+    // `one-value`, so the application left above is left for want of that reading alone.
+    let default = ReadingScope::enter(ReadingMode::Default);
+    let inside = k_rust_backend::builtin::evaluate_hook(hook, &arguments);
+    assert!(
+        matches!(
+            inside,
+            Ok(Ok(k_rust_backend::builtin::BuiltinResult::Value(_)))
+        ),
+        "{start}: default scope: {inside:?}"
+    );
+    assert!(
+        default
+            .readings()
+            .iter()
+            .any(|reading| (reading.parameter, reading.reading) == ONE_VALUE_READING),
+        "{start}: default scope"
+    );
 }
 
 /// The hook's application from `start` gives no answer, whatever `c()` denotes, for a cause
@@ -3069,12 +3087,10 @@ fn lookup_or_default_and_map_inclusion_read_a_constructors_one_value() {
 /// Where a later binding leaves the hook undecided the answer rests on nothing, and the
 /// reading is not asked: `MAP.difference` with a binding removed at `c()` beside one whose
 /// values `V` and `W` may or may not be equal (both orders of the two keys, so that the removal
-/// is decided before and after the undecided binding), and `MAP.updateAll` replacing `c()`'s
-/// binding with updates whose opaque rest leaves the untouched binding of `e()` undecided (at
-/// the hook: a run without a solver halts before it, at the step's definedness). Both modes
-/// leave the application, record nothing, and a strict run does not stop. Moved: the
-/// hooks asked at the removal and at the shared key, before the later binding, so that a strict
-/// run stopped and a default-mode one recorded `one-value` where the hook then gave no answer.
+/// is decided before and after the undecided binding). Both modes leave the application,
+/// record nothing, and a strict run does not stop. Moved: the hook asked at the removal, before
+/// the later binding, so that a strict run stopped and a default-mode one recorded `one-value`
+/// where the hook then gave no answer.
 #[test]
 fn map_difference_and_update_all_read_a_constructors_one_value_only_where_they_answer() {
     let definition = load(IDENTITY_MAP_TEXT);
@@ -3109,6 +3125,18 @@ fn map_difference_and_update_all_read_a_constructors_one_value_only_where_they_a
             &format!("doneM{{}}(diffMap{{}}({left}, {right}))"),
         );
     }
+}
+
+/// `MAP.updateAll` replacing `c()`'s binding with updates whose opaque rest leaves the untouched
+/// binding of `e()` undecided gives no answer, so its answer rests on nothing and the reading
+/// is not asked: in a default-mode scope it records nothing, in a strict one it does not stop
+/// (at the hook: a run without a solver halts before it, at the step's definedness). Moved: the
+/// hook asked at the shared key `c()`, before it knew the update could not be applied.
+#[test]
+fn map_update_all_left_undecided_by_an_opaque_rest_asks_no_one_value() {
+    let definition = load(IDENTITY_MAP_TEXT);
+    let (c, d, e, f) = (p_item("c"), p_item("d"), p_item("e"), p_item("f"));
+    let both = map_of(&[(&c, &d), (&e, &f)], None);
     let open_update = map_of(&[(&c, &e)], Some("Rest:SortMap{}"));
     assert_hook_asks_nothing(&definition, "MAP.updateAll", &[&both, &open_update]);
 }
