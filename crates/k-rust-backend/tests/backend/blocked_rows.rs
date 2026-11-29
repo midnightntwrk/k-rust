@@ -2,7 +2,8 @@
 //! small text. When krust's behaviour at a row is changed to record its reading, the test of that
 //! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
 //! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
-//! `binder-middle-capture` and `bytes-pad-added-length`, below).
+//! `binder-middle-capture`, `substitution-variable-position` and `bytes-pad-added-length`,
+//! below).
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
@@ -17,8 +18,6 @@
 //!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
 //! - `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
 //!   krust-hookless-dv-reading.
-//! - `substitution-variable-position`: variable-last in `substOne`; ticket
-//!   krust-substitution-variable-position.
 //! - `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
 //!   krust-claim-without-path-attribute.
 //! - `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
@@ -2117,8 +2116,9 @@ fn names_point(reason: &IndeterminateReason, point: &str) -> bool {
 /// decided variable-last): `(let x = x in x)[y / x]`. The middle `x` lies outside the bound term
 /// and is replaced, the last is bound and kept; which argument is the KVar decides the value
 /// (`variable-first` gives the term unchanged). A default-mode run takes `variable-last`,
-/// records it, and steps to `done(let x = y in x)`; a strict run stops before the step at the
-/// point. Moved: krust gave the value with no record and a strict run stepped too (ticket
+/// records it beside substitution-variable-position's `variable-last`, on which the point rests
+/// (its registry row's members), and steps to `done(let x = y in x)`; a strict run stops before
+/// the step at the point. Moved: krust gave the value with no record and a strict run stepped too (ticket
 /// krust-binder-middle-substitution).
 #[test]
 fn a_binder_middle_substitution_records_its_variable_position() {
@@ -2134,10 +2134,13 @@ fn a_binder_middle_substitution_records_its_variable_position() {
             default.as_slice(),
             [leaf] if leaf.pattern.term == replaced
                 && matches!(leaf.halt_reason, HaltReason::Stuck)
-                && leaf.readings() == [ParameterReading {
-                    parameter: "binder-middle-variable-position",
-                    reading: "variable-last",
-                }]
+                && leaf.readings() == [
+                    ParameterReading {
+                        parameter: "binder-middle-variable-position",
+                        reading: "variable-last",
+                    },
+                    SUBSTITUTION_VARIABLE_LAST,
+                ]
         ),
         "{default:#?}"
     );
@@ -2159,7 +2162,8 @@ fn a_binder_middle_substitution_records_its_variable_position() {
 /// holding the binder's bound variable free. The default `rest` names no value, so a
 /// default-mode run gives none: its one leaf holds the application unevaluated, not the text's
 /// `let y = y in y` nor a renamed term, and records `rest` (beside `variable-last`, under which
-/// the case arises). A strict run stops before the step at the point. Moved: krust gave `let y = y in y`
+/// the case arises, and substitution-variable-position's, on which that rests). A strict run
+/// stops before the step at the point. Moved: krust gave `let y = y in y`
 /// with no record and a strict run stepped to it (ticket krust-binder-middle-substitution).
 #[test]
 fn a_binder_middle_capture_gives_no_value() {
@@ -2200,9 +2204,51 @@ fn a_binder_middle_capture_gives_no_value() {
                         parameter: "binder-middle-variable-position",
                         reading: "variable-last",
                     },
+                    SUBSTITUTION_VARIABLE_LAST,
                 ]
         ),
         "{default:#?}"
+    );
+}
+
+/// The reading `substitution-variable-position#variable-last`.
+const SUBSTITUTION_VARIABLE_LAST: ParameterReading = ParameterReading {
+    parameter: "substitution-variable-position",
+    reading: "variable-last",
+};
+
+/// substitution-variable-position (kk:t476-substitution-capture-aware, point kvar-position,
+/// decided variable-last): `x[y / x]` is `y` under `variable-last` and `x` under
+/// `variable-first`. A default-mode run takes `variable-last`, records it, and steps to
+/// `done(y)`; a strict run stops before the step at the point. Moved: krust gave `y` with no
+/// record and a strict run stepped too (ticket krust-substitution-variable-position). Contrast:
+/// where neither `KVar` occurs free in the body the readings agree and no row is read, as at
+/// `(let x = w in x)[y / x]` (below).
+#[test]
+fn a_substitution_records_its_variable_position() {
+    let body = exp_var("x");
+    let definition = binder_middle_text(&exp_var("y"), "x");
+    let replaced = internal_term(&definition, &format!("done{{}}({})", exp_var("y")));
+    let default = executing(&definition, &body, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == replaced
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [SUBSTITUTION_VARIABLE_LAST]
+        ),
+        "{default:#?}"
+    );
+    let strict = executing(&definition, &body, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &go(&body))
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "substitution-variable-position"))
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
     );
 }
 

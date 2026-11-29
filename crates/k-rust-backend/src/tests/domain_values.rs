@@ -378,13 +378,19 @@ fn a_renamed_kvar_token_is_a_token_of_its_own_sort() {
         r#"lambda{{}}(\dv{{SortKVar{{}}}}("y0"), {})"#,
         variable("y")
     );
-    assert_eq!(
-        with_evaluation(EvaluationMode::Execution, || evaluated(
-            &definition,
-            &application
-        )),
-        BuiltinResult::Value(term(&definition, &expected))
-    );
+    // The value is `variable-last`'s of substitution-variable-position
+    // (kk:t476-substitution-capture-aware), which a default-mode run takes: `x` is free in the
+    // body.
+    {
+        let _run = crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
+        assert_eq!(
+            with_evaluation(EvaluationMode::Execution, || evaluated(
+                &definition,
+                &application
+            )),
+            BuiltinResult::Value(term(&definition, &expected))
+        );
+    }
     assert!(matches!(
         evaluated(&definition, &application),
         BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified { defined: true, .. })
