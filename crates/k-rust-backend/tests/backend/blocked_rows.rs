@@ -11,8 +11,6 @@
 //!   (`SymbolAttributes::constructor_one_value_read`), not yet at the collection hooks that
 //!   decide by term identity (`SET.in`, `SET.union`, `MAP.inclusion`, ...; no count rests on it,
 //!   ruling a8); ticket krust-ctor-value-count-load-reading.
-//! - `constructor-attribute-meaning`: no confusion at a free constructor a unit law or an
-//!   equation headed by it equates (`term::head::compare_roots`); same ticket.
 //! - `start-counter`: initializer-value at a run's start; ticket krust-start-counter-reading.
 //! - `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
 //!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.

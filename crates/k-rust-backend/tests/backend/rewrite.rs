@@ -143,6 +143,10 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // left out too): a free constructor's one way is kk:t396's and an
                         // injection's its own, not the attribute's, so nothing reads it there.
                         | "injective_unequated: false,"
+                        // `SymbolAttributes::constructor_equated`, added later (kk:t396's
+                        // `constructors-unless-equated`). Its unset line is left out: no
+                        // constructor of these pins' definitions heads an equation.
+                        | "constructor_equated: false,"
                         // `TermAttributes`' `reading_float`, added later: whether a term holds
                         // a Float domain value whose identity rests on a reading (a zero token or
                         // an above-range literal); these pins' definitions have no Float value.

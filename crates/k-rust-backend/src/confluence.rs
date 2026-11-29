@@ -1324,12 +1324,11 @@ pub enum ViolationKind {
     OverloadShape(Name),
     /// Two members of one family with a common upper bound and no unique least one.
     NoLeastCommonOverload(Name, Name),
-    /// A total symbol the model cannot collapse (an algebraic or residual one) into a hooked
-    /// sort whose argument sorts can hold equation heads: no model of the construction
-    /// interprets it on new elements, so those heads get no value claims (the symbol table,
-    /// `symbols.rs`). The name is historical: a declared `injective` no longer pins, since krust
-    /// reads no injectivity from it (kk:t493 does not reach a function without `anywhere`, and
-    /// its unique-output elsewhere states one value per application).
+    /// A total symbol the model cannot collapse (an algebraic or residual one, or one whose
+    /// `injective{}()` states its injectivity: kk:t493's and kk:t801's default
+    /// `injectivity-unless-equated` where no equation heads it) into a hooked sort whose argument
+    /// sorts can hold equation heads: no model of the construction interprets it on new
+    /// elements, so those heads get no value claims (the symbol table, `symbols.rs`).
     PinnedByInjectiveTotal(Name),
 }
 
@@ -2823,8 +2822,12 @@ fn check_pass(
     for equation in &equations {
         let violation = match &equation.group.index {
             TermIndex::Symbol(name) => definition.symbols().get(name).and_then(|symbol| {
-                (symbol.attributes.head_role() == HeadRole::FreeConstructor)
-                    .then(|| ViolationKind::ConstructorHeaded(name.clone()))
+                // A constructor that heads an equation is no free constructor
+                // (`SymbolAttributes::constructor_equated`), and its equations stay outside the
+                // check's reasoning, as every constructor's.
+                (symbol.attributes.head_role() == HeadRole::FreeConstructor
+                    || symbol.attributes.constructor_equated())
+                .then(|| ViolationKind::ConstructorHeaded(name.clone()))
             }),
             TermIndex::Injection => Some(ViolationKind::InjectionHeaded),
             index @ (TermIndex::Map | TermIndex::List | TermIndex::Set | TermIndex::Variable) => {

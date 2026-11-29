@@ -497,13 +497,19 @@ pub struct SymbolAttributes {
     /// step that uses it records both ([`Self::one_value_rests_on_constructor_reading`]). Read
     /// from the definition's sentences as `functional_axiom_alone` is, false until then.
     pub(crate) functional_constructor: bool,
-    /// The symbol carries `injective{}()` in the scope of the registry row
-    /// `injective-attribute-meaning` ([`Self::injective_in_attribute_row_scope`]) and heads the
-    /// left side of no `\equals` in any axiom of the theory (`definition::equation_left_heads`).
-    /// Read by [`Self::one_way_rests_on_injective_attribute`]. Not part of the declaration: it
-    /// is read from the definition's axioms once every symbol is known, so it is false until
+    /// The symbol carries `injective{}()` and heads the left side of no equation of the theory
+    /// (`definition::equation_left_heads`). Read by
+    /// [`Self::one_way_rests_on_injective_attribute`] (in the scope of kk:t493's row) and by
+    /// [`Self::injectivity_stated_by_attribute`] (at any symbol). Not part of the declaration:
+    /// it is read from the definition's axioms once every symbol is known, so it is false until
     /// then.
     pub(crate) injective_unequated: bool,
+    /// The symbol is a constructor (declared `constructor{}()`, [`SymbolType::Constructor`])
+    /// that heads the left side of an equation of the theory, by the test of
+    /// `definition::equation_left_heads`. Read by [`Self::head_role`] through
+    /// [`Self::constructor_equated`]. Read from the definition's axioms as
+    /// `injective_unequated` is, false until then.
+    pub(crate) constructor_equated: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -574,6 +580,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             functional_axiom_alone: false,
             functional_constructor: false,
             injective_unequated: false,
+            constructor_equated: false,
         }
     }
 }
@@ -607,6 +614,7 @@ impl SymbolAttributes {
             functional_axiom_alone: false,
             functional_constructor: false,
             injective_unequated: false,
+            constructor_equated: false,
         }
     }
 
@@ -716,6 +724,25 @@ impl SymbolAttributes {
     #[must_use]
     pub(crate) fn injective_in_attribute_row_scope(&self) -> bool {
         self.injective && (!self.declared_function || self.anywhere)
+    }
+
+    /// The symbol is declared `injective{}()`, whatever else it carries.
+    #[must_use]
+    pub(crate) fn declares_injective(&self) -> bool {
+        self.injective
+    }
+
+    /// The default of the row that reaches the symbol's `injective{}()` states its no confusion
+    /// with itself: kk:t493's `injectivity-unless-equated` in that row's scope, kk:t801's
+    /// `injectivity-unless-equated` at a function written without `anywhere{}()` (registry row
+    /// `injective-function-symbol-meaning`), both where no equation of the theory has the
+    /// symbol's application as its left side. For a reader that must not contradict that
+    /// injectivity, such as a model that would collapse the symbol's applications
+    /// (`confluence::symbols::Class::of`); no step decomposes by it but where
+    /// [`Self::one_way_rests_on_injective_attribute`] holds, so it asks no reading.
+    #[must_use]
+    pub(crate) fn injectivity_stated_by_attribute(&self) -> bool {
+        self.injective && self.injective_unequated
     }
 
     /// Applications of the symbol are equal only at equal arguments by the registry row
@@ -972,12 +999,18 @@ impl SymbolAttributes {
             return HeadRole::EquationHead;
         }
         match self.symbol_type {
+            // A constructor that heads the left side of an equation of the theory has no no
+            // confusion by kk:t396's default `constructors-unless-equated`
+            // ([`Self::constructor_equated`]): read as an algebraic constructor is, by
+            // syntactic identity alone.
+            SymbolType::Constructor if self.constructor_equated() => HeadRole::Uninterpreted,
             SymbolType::Constructor => HeadRole::FreeConstructor,
             SymbolType::Function(_) => {
-                // `injective{}()` is not read. At a `function{}()` without `anywhere{}()` the
+                // No role reads `injective{}()`. At a `function{}()` without `anywhere{}()` the
                 // row kk:t493 does not reach it ([`Self::injective_in_attribute_row_scope`]) and
-                // krust reads nothing from it; beside `anywhere{}()` the row's unique-output
-                // states exactly one value per application, which the role does not depend on.
+                // krust reads nothing from it; elsewhere the one way kk:t493's default states,
+                // where no equation heads the symbol, is read beside the role, by the step that
+                // uses it ([`Self::one_way_rests_on_injective_attribute`]).
                 if self.declared_function {
                     HeadRole::Function {
                         declared: true,
@@ -987,9 +1020,36 @@ impl SymbolAttributes {
                     HeadRole::Uninterpreted
                 }
             }
-            // `injective{}()` on a plain symbol states nothing; one way is a written sentence.
+            // The role reads no one way: a written sentence's
+            // ([`StatedSymbolFacts::one_way`]), or kk:t493's default's at an injective plain
+            // symbol no equation heads ([`Self::one_way_rests_on_injective_attribute`]), is read
+            // beside it.
             SymbolType::Plain => HeadRole::Plain,
         }
+    }
+
+    /// The symbol is declared `constructor{}()`, has the constructor type, and heads the left
+    /// side of an equation of the theory that is no claim and no simplification
+    /// (`definition::equation_left_heads`, ruling a8 2026-11-29). By kk:t396-ctor-attribute-alone's
+    /// default `constructors-unless-equated` the attribute then states neither the symbol's
+    /// injectivity nor its distinctness from the other constructors of its sort: that explicit
+    /// sentence is what the text says of its terms, and the label adds nothing
+    /// (kore-syntax.md:223-228). So the symbol is no free constructor ([`Self::head_role`] gives
+    /// it [`HeadRole::Uninterpreted`]): no consumer decomposes two of its applications, clashes
+    /// one against another root, or reads one as built by it alone. Distinctness then holds
+    /// between two constructors only where neither heads such an equation.
+    ///
+    /// Withholding there takes no reading of the row and records none: every reading of
+    /// kk:t396 states at least what the default states (`constructors-for-sort` and
+    /// `no-confusion` state the no confusion here too, pairwise `stated-laws-only` at an
+    /// equation whose other side is no constructor), so what krust concludes without the no
+    /// confusion holds in each. Nor does krust record the row where a free constructor
+    /// decomposes or clashes: every reading states that no confusion between constructors no
+    /// equation heads. The no junk the default keeps is not read at such a symbol, which is
+    /// weaker.
+    #[must_use]
+    pub(crate) fn constructor_equated(&self) -> bool {
+        self.constructor_equated
     }
 
     /// An [`HeadRole::EquationHead`] whose normal forms are rigid: a normal-form application
@@ -1077,6 +1137,8 @@ impl SymbolAttributes {
             functional_constructor: _,
             // Read from the definition's axioms, not declared by this symbol.
             injective_unequated: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            constructor_equated: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,

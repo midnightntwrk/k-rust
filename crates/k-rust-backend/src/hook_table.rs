@@ -224,10 +224,10 @@ static UNIDENTIFIED: Resolution = Resolution::Unidentified;
 ///   (`confluence::certified_root`), by which apartness and structural distinctness separate two
 ///   applications with different arguments, which is sound only when they have different values.
 ///
-/// `injective` is not among them: the backend reads no law from it (at a function without
-/// `anywhere` kk:t493 does not reach it and krust reads nothing from it; elsewhere the row's
-/// unique-output states one value per application, which krust records as attribute-only and
-/// never uses to decompose), so a served symbol declaring it binds.
+/// `injective` is not among them: the one way kk:t493's default states is read only at a
+/// symbol with no hook (`SymbolAttributes::one_way_rests_on_injective_attribute`), and at a
+/// function without `anywhere` kk:t493 does not reach it and krust reads nothing from it, so a
+/// served symbol declaring it binds.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum LawAttribute {
     Overload,

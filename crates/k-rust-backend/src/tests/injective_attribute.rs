@@ -9,7 +9,7 @@ use k_rust_kore::kore::parser::{parse_definition, parse_pattern};
 use crate::definition::BackendDefinition;
 use crate::open_point::{INJECTIVITY_UNLESS_EQUATED, OpenPoint, ReadingMode, ReadingScope};
 use crate::substitution::Substitution;
-use crate::term::Term;
+use crate::term::{HeadRole, Term};
 use crate::unification::{UnificationResult, unify_term_pairs};
 
 /// `k : Nat -> S` declared with `attributes`, a written one-value sentence of it (form F1, so
@@ -35,11 +35,27 @@ module MAIN
         .unwrap_or_else(|error| panic!("{error}\n{text}"))
 }
 
-/// The simplification `left = right`, which counts as an equation headed by `left`'s symbol.
-fn simplification(left: &str, right: &str) -> String {
+/// The axiom `left = right` at `SortS` in kompile's spelling, under a requires clause and beside
+/// an ensures clause, carrying `attributes`.
+fn axiom(premise: &str, left: &str, right: &str, attributes: &str) -> String {
     format!(
-        "  axiom{{R}} \\implies{{R}}(\\top{{R}}(), \\equals{{SortS{{}}, R}}({left}, \\and{{SortS{{}}}}({right}, \\top{{SortS{{}}}}()))) [simplification{{}}()]\n"
+        "  axiom{{R}} \\implies{{R}}({premise}, \\equals{{SortS{{}}, R}}({left}, \\and{{SortS{{}}}}({right}, \\top{{SortS{{}}}}()))) [{attributes}]\n"
     )
+}
+
+/// The requires clause and argument binder of an equation whose left side is `f(X0)`.
+const BINDS_X0: &str =
+    r"\and{R}(\top{R}(), \and{R}(\in{SortNat{}, R}(X0:SortNat{}, X:SortNat{}), \top{R}()))";
+
+/// The equation `head(X0) = right`, an axiom that is no simplification (an anywhere equation,
+/// or a function's where `attributes` is empty): it counts as an equation headed by `head`.
+fn equation(head: &str, right: &str, attributes: &str) -> String {
+    axiom(BINDS_X0, &format!("{head}{{}}(X0:SortNat{{}})"), right, attributes)
+}
+
+/// The simplification `left = right`, a lemma outside the main semantics, which heads nothing.
+fn simplification(left: &str, right: &str) -> String {
+    axiom(r"\top{R}()", left, right, "simplification{}()")
 }
 
 fn one_way(definition: &BackendDefinition, symbol: &str) -> bool {
@@ -83,26 +99,42 @@ fn an_injective_symbol_no_equation_heads_is_one_way() {
     ));
 }
 
+/// The attributes of an injective `k` that may head an equation the load reads (an anywhere
+/// symbol: the load refuses an equation that is no simplification at a symbol that is neither
+/// a function nor `anywhere{}()`).
+const ANYWHERE_INJECTIVE: &str = "anywhere{}(), injective{}()";
+
 /// An equation headed by the symbol narrows it, whether it collapses two arguments
-/// (`k(z) = k(s(z))`, and t330's plusExp shape `p(X, Y) = c`, at which `p(0, 3)` and `p(1, 2)` are
-/// one value) or identifies none (`k(z) = c`): krust's syntactic test is the row's, and counts
-/// simplifications too, so that a symbol some equation heads is never read as injective. An
-/// equation that has the symbol only on its right side (`g(X) = k(X)`), as a functional sentence
-/// does, narrows nothing.
+/// (`k(X) = k(s(z))`, the shape of t330's plusExp, at which `k(0)` and `k(1)` are one value) or
+/// gives each application a value of another root (`k(X) = c`): krust's syntactic test is the
+/// row's. An equation that has the symbol only on its right side (`g(X) = k(X)`), as a functional
+/// sentence does, narrows nothing.
 #[test]
 fn an_equation_headed_by_the_symbol_narrows_it_and_a_right_side_does_not() {
-    let collapsing = definition("injective{}()", &simplification(K_Z, K_SZ));
+    let collapsing = definition(ANYWHERE_INJECTIVE, &equation("k", K_SZ, "anywhere{}()"));
     assert!(!one_way(&collapsing, "k"));
-    let non_collapsing = definition("injective{}()", &simplification(K_Z, r"c{}()"));
+    let non_collapsing = definition(ANYWHERE_INJECTIVE, &equation("k", r"c{}()", "anywhere{}()"));
     assert!(!one_way(&non_collapsing, "k"));
-    let plus_exp = definition(
-        "injective{}()",
-        &simplification(r"p{}(X:SortNat{}, Y:SortNat{})", r"c{}()"),
+    assert!(one_way(&non_collapsing, "p"));
+    let right_side = definition(
+        ANYWHERE_INJECTIVE,
+        &equation("g", r"k{}(X0:SortNat{})", ""),
     );
-    assert!(!one_way(&plus_exp, "p"));
-    assert!(one_way(&plus_exp, "k"));
-    let right_side = definition("injective{}()", &simplification(r"g{}(X:SortNat{})", K_X));
     assert!(one_way(&right_side, "k"));
+}
+
+/// Only an equation the theory states marks its left side's symbol (ruling a8, 2026-11-29): a
+/// simplification is a lemma outside the main semantics, and an `\equals` under `\exists` (the
+/// functional sentence, spelled with `k` on the left) states no value of the symbol's terms, so
+/// neither narrows `k`.
+#[test]
+fn a_simplification_or_an_equals_under_an_exists_narrows_nothing() {
+    assert!(one_way(
+        &definition("injective{}()", &simplification(K_Z, K_SZ)),
+        "k"
+    ));
+    let functional = "  axiom{R} \\exists{R}(Y:SortS{}, \\equals{SortS{}, R}(k{}(K1:SortNat{}), Y:SortS{})) []\n";
+    assert!(one_way(&definition("injective{}()", functional), "k"));
 }
 
 /// Where the symbol is one way and its applications are defined, a default-mode unification
@@ -146,8 +178,8 @@ fn the_unifier_decomposes_and_refutes_at_a_one_way_injective_symbol() {
 #[test]
 fn the_unifier_keeps_the_equation_at_a_narrowed_symbol() {
     for narrowed in [
-        definition("injective{}()", &simplification(K_Z, K_SZ)),
-        definition("injective{}()", &simplification(K_Z, r"c{}()")),
+        definition(ANYWHERE_INJECTIVE, &equation("k", K_SZ, "anywhere{}()")),
+        definition(ANYWHERE_INJECTIVE, &equation("k", r"c{}()", "anywhere{}()")),
     ] {
         let scope = ReadingScope::enter(ReadingMode::Default);
         let UnificationResult::Unified(unified) = unify(&narrowed, K_Z, K_SZ) else {
@@ -155,5 +187,101 @@ fn the_unifier_keeps_the_equation_at_a_narrowed_symbol() {
         };
         assert_eq!(unified.constraints.len(), 1, "{unified:#?}");
         assert_eq!(scope.readings(), []);
+    }
+}
+
+/// kk:t396-ctor-attribute-alone's default `constructors-unless-equated` (ruling a8, 2026-11-29),
+/// by the same left-side test: a constructor that heads an equation of the theory is no free
+/// constructor (`SymbolAttributes::constructor_equated`), so its role is that of an algebraic
+/// constructor, by which no consumer decomposes, clashes or separates its applications; it takes
+/// and records no reading, since every reading of the row states at least what the default
+/// does. (The load refuses an equation at a constructor that is no simplification and carries
+/// no algebraic or overload attribute, `verify::verify_function_head`, so a loaded text reaches
+/// the flag through an overload axiom only.) A simplification headed by the constructor `d`
+/// narrows nothing: it stays free, and `d(z)` still clashes with the constructor `c`, recording
+/// nothing of the row.
+#[test]
+fn a_constructor_that_heads_an_equation_is_no_free_constructor() {
+    let mut attributes = crate::term::SymbolAttributes::constructor();
+    assert_eq!(attributes.head_role(), HeadRole::FreeConstructor);
+    attributes.constructor_equated = true;
+    assert_eq!(attributes.head_role(), HeadRole::Uninterpreted);
+
+    let lemma = definition(
+        "injective{}()",
+        &format!(
+            "  symbol d{{}}(SortNat{{}}) : SortS{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]\n{}",
+            simplification(r"d{}(z{}())", r"c{}()")
+        ),
+    );
+    let d = &lemma.symbols()["d"].attributes;
+    assert!(!d.constructor_equated());
+    assert_eq!(d.head_role(), HeadRole::FreeConstructor);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let scope = ReadingScope::enter(mode);
+        assert!(
+            matches!(
+                unify(&lemma, r"d{}(z{}())", r"c{}()"),
+                UnificationResult::Bottom(_)
+            ),
+            "{mode:?}: an unequated d(z) clashes with c"
+        );
+        assert_eq!(scope.opened(), None, "{mode:?}");
+        assert!(
+            !scope
+                .readings()
+                .iter()
+                .any(|reading| reading.parameter == "constructor-attribute-meaning"),
+            "{mode:?}: {:?}",
+            scope.readings()
+        );
+    }
+}
+
+/// A survey, run by hand: for each kompiled `definition.kore` of `KRUST_EQUATED_SURVEY`
+/// (paths separated by `:`), loaded with its last module as the main one, the constructors the
+/// left-side test withholds (`constructor_equated`), the injective symbols of kk:t493's scope it
+/// narrows, and the role of `kseq` and `dotk`. It asserts nothing.
+#[test]
+#[ignore = "a survey over kompiled definitions named by KRUST_EQUATED_SURVEY"]
+fn survey_the_symbols_the_left_side_test_withholds() {
+    let Ok(paths) = std::env::var("KRUST_EQUATED_SURVEY") else {
+        return;
+    };
+    for path in paths.split(':') {
+        let text = std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{path}: {error}"));
+        let parsed = parse_definition(&text).unwrap_or_else(|error| panic!("{path}: {error}"));
+        let main = parsed.modules.last().expect("a module").name.clone();
+        let loaded = BackendDefinition::internalize(&parsed, &main)
+            .unwrap_or_else(|error| panic!("{path}: {error}"));
+        let mut withheld_constructors = Vec::new();
+        let mut narrowed_injective = Vec::new();
+        let mut one_way_injective = Vec::new();
+        for (name, symbol) in loaded.symbols() {
+            let attributes = &symbol.attributes;
+            if attributes.constructor_equated() {
+                withheld_constructors.push(name.to_string());
+            }
+            if attributes.injective_in_attribute_row_scope() {
+                if attributes.injective_unequated {
+                    if attributes.one_way_rests_on_injective_attribute() {
+                        one_way_injective.push(name.to_string());
+                    }
+                } else {
+                    narrowed_injective.push(name.to_string());
+                }
+            }
+        }
+        let role = |name: &str| loaded.symbols().get(name).map(|s| s.attributes.head_role());
+        println!(
+            "{path} (main {main}):\n  withheld constructors ({}): {withheld_constructors:?}\n  \
+             narrowed injective of t493's scope ({}): {narrowed_injective:?}\n  \
+             one way by t493's default ({}): {one_way_injective:?}\n  kseq {:?}, dotk {:?}",
+            withheld_constructors.len(),
+            narrowed_injective.len(),
+            one_way_injective.len(),
+            role("kseq"),
+            role("dotk"),
+        );
     }
 }

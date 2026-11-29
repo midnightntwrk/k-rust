@@ -1448,34 +1448,39 @@ fn load_readings(
     readings
 }
 
-/// Add to `heads` the symbol of every application that is the left side of an `\equals` at any
-/// depth of `pattern`, an axiom's pattern: kk:t493's syntactic test of a sentence that equates
-/// the symbol's terms (`term::SymbolAttributes::one_way_rests_on_injective_attribute`). A
-/// conjunction on the left counts each of its operands, so that no spelling of a left side
-/// escapes the test; a variable, a domain value or any other connective there heads nothing.
-/// Equations below `\implies`, `\and`, `\forall` or any other connective count as much as one
-/// at the top: a rule's equation is written under its requires clause, and an equation of a
-/// requires clause counts too, which only narrows more.
+/// Add to `heads` the symbol `pattern`, an axiom's pattern that is no claim, gives values to:
+/// kk:t493's and kk:t396's one syntactic test of a sentence that equates the symbol's terms
+/// (ruling a8, 2026-11-29; `term::SymbolAttributes::one_way_rests_on_injective_attribute` and
+/// `term::SymbolAttributes::constructor_equated`). The axiom's body, read through the premise of
+/// an `\implies` and as the left operand of an `\and` (the spellings of an equation under its
+/// requires clause and beside its ensures clause), is `\equals(A, B)` with `A` an application:
+/// `A`'s symbol is the one marked. Equality is symmetric in matching logic, so the side is the
+/// text's convention: its equations put the term they give a value to on the left.
+///
+/// Nothing else marks. An `\equals` under `\or`, `\exists` or `\not` is no equation the theory
+/// states of the symbol's terms (the functional sentence `∃y. f(x̄) = y` among them), a rewrite
+/// axiom gives no value, and the caller passes no simplification: a simplification is a lemma
+/// outside the main semantics (user_manual.md:1388), so it narrows nothing (else the prelude's
+/// `kseq(project:KItem(X), dotk) = X` would take `kseq`'s no confusion away). The unit law a
+/// convention adds at a symbol with `unit{}()` does mark; it is no written axiom, and a symbol
+/// with an algebraic attribute is left out of both rows' one way where those are read.
 fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
-    fn left_heads(left: &kore::Pattern, heads: &mut BTreeSet<Name>) {
-        match left {
+    match pattern {
+        kore::Pattern::Implies { right, .. } => equation_left_heads(right, heads),
+        kore::Pattern::And { arguments, .. } => {
+            if let Some(first) = arguments.first() {
+                equation_left_heads(first, heads);
+            }
+        }
+        kore::Pattern::Equals { left, .. } => match left.as_ref() {
             kore::Pattern::Application { symbol, .. }
             | kore::Pattern::AssociativeApplication { symbol, .. } => {
                 heads.insert(Name::from(symbol.name.as_str()));
             }
-            kore::Pattern::And { arguments, .. } => {
-                for argument in arguments {
-                    left_heads(argument, heads);
-                }
-            }
             _ => {}
-        }
+        },
+        _ => {}
     }
-    k_rust_kore::kore::walk::for_each_post_order(pattern, |node| {
-        if let kore::Pattern::Equals { left, .. } = node {
-            left_heads(left, heads);
-        }
-    });
 }
 
 /// Whether `symbol`, declared `functional{}()` (and `total{}()` too where `declared_total`), has
@@ -4059,9 +4064,12 @@ impl BackendDefinition {
         // Before any term is built from these symbols, as above: an injective symbol of
         // kk:t493's scope that heads the left side of no equation of the theory is one way by
         // the row's default `injectivity-unless-equated`
-        // (`SymbolAttributes::one_way_rests_on_injective_attribute`). Every axiom of the theory
-        // counts but the errata left out of it and the sentences read as stated facts, whose
-        // forms (`k_rust_kore::kore::stated_facts`) equate no two applications of a symbol.
+        // (`SymbolAttributes::one_way_rests_on_injective_attribute`), and a constructor that
+        // heads one has no no confusion by kk:t396's default `constructors-unless-equated`
+        // (`SymbolAttributes::constructor_equated`). One test serves both rows
+        // (`equation_left_heads`): every axiom of the theory counts but the errata left out of
+        // it, the sentences read as stated facts, whose forms (`k_rust_kore::kore::stated_facts`)
+        // equate no two applications of a symbol, and the simplifications.
         let mut equated = BTreeSet::new();
         for module in ordered {
             for (index, sentence) in module.sentences.iter().enumerate() {
@@ -4069,14 +4077,26 @@ impl BackendDefinition {
                 if left_out.contains(&position) || stated_sentences.contains(&position) {
                     continue;
                 }
-                if let kore::Sentence::Axiom { pattern, .. } = sentence {
+                if let kore::Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } = sentence
+                    && !attributes.has(KoreAttribute::Simplification)
+                {
                     equation_left_heads(pattern, &mut equated);
                 }
             }
         }
         for (name, symbol) in &mut symbols {
-            if symbol.attributes.injective_in_attribute_row_scope() && !equated.contains(name) {
+            if symbol.attributes.declares_injective() && !equated.contains(name) {
                 Arc::make_mut(symbol).attributes.injective_unequated = true;
+            }
+            if symbol.attributes.declares_constructor()
+                && symbol.attributes.is_constructed()
+                && equated.contains(name)
+            {
+                Arc::make_mut(symbol).attributes.constructor_equated = true;
             }
         }
         for name in declared_with(KoreAttribute::Functional) {

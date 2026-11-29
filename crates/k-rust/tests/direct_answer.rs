@@ -440,11 +440,18 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
 /// by a written sentence that is no erratum, and `x`, which has a value, apart from `.E`) rests
 /// on none, in either mode; c125 (`c` one way by kk:t396's constructors-for-sort, and valued, `r`
 /// and `x` apart and valued; `r` by kk:t400's reader's test alone, which rests on neither of its
-/// readings) and c170 (`c` and `e` apart by constructors-for-sort) rest on kk:t396's default,
-/// which a default run records and at which a strict run stops (`KK-KRUST-E2-OPEN-SET`). c125's
-/// second request, under constructors-for-sort named, answers nomodel in either mode, listing
-/// it. (c172, c170's text beside a rule pair, is refused by the load before the check: its
-/// rules' priority `-1` is a step krust does not compute.)
+/// readings) and c170 (`c` and `e` apart by constructors-for-sort) rest on constructors-for-sort,
+/// which is not the row's default; krust has no run that computes under it, so a request that
+/// names it is not applied (`could not apply`). The default `constructors-unless-equated` states
+/// no no confusion at `c`, whose unit law
+/// has it on its left side (ruling a8, 2026-11-29), so a default run gives no nomodel there and
+/// records nothing of kk:t396; each is then refused before the search, its law meeting a fact
+/// that keeps the fragment's model out (beside a rewrite axiom in c125; in c170, whose end under
+/// the default is `e`, beside `c` and `e` apart, which the fragment test still reads as
+/// constructors-for-sort states it, the most facts any reading gives). A strict run
+/// stops at the point (`KK-KRUST-E2-OPEN-SET`), the answer depending on the row. (c172, c170's
+/// text beside a rule pair, is refused by the load before the check: its rules' priority `-1` is
+/// a step krust does not compute.)
 #[test]
 fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
     const T396: &str = "kk:t396-ctor-attribute-alone#constructors-for-sort";
@@ -485,8 +492,33 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
         "c125-kdefaults-t396-unit-one-way",
         "c170-nomodel-t396-unit-ctor",
     ] {
-        nomodel(control, &[ReadingModeArg::Default], &[], &[T396]);
         let (text, start, module) = inputs(control);
+        // No run of krust's computes under constructors-for-sort: the backend reads the
+        // default, so a request that names it is not applied.
+        for mode in both {
+            let named = direct_record_under(&text, &module, &start, BUDGET, mode, &[T396]).unwrap();
+            match &named.answer {
+                DirectAnswer::CouldNotApply { parameter, .. } => {
+                    assert_eq!(*parameter, "constructor-attribute-meaning", "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+        // The default `constructors-unless-equated` states no no confusion at `c`, whose unit
+        // law has it on its left side: no nomodel, and nothing of kk:t396 recorded.
+        let default =
+            direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
+        match &default.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::DECLARATION, "{control}: {cause}");
+            }
+            other => panic!("{control} Default: {other:?}"),
+        }
+        assert!(
+            !default.readings.iter().any(|reading| reading == T396),
+            "{control}: {:?}",
+            default.readings
+        );
         let record = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Strict).unwrap();
         match &record.answer {
             DirectAnswer::Unsupported { ticket, cause } => {
@@ -504,7 +536,6 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
             record.readings
         );
     }
-    nomodel("c125-kdefaults-t396-unit-one-way", &both, &[T396], &[T396]);
 }
 
 /// A theory with a symbol declared, unhooked, with `unit{}(e())` states its unit law

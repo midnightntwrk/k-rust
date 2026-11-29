@@ -492,11 +492,12 @@ impl SortReach {
 }
 
 /// Test switch `collapse_every_total`: revision 2's reading (3.13 (l)), which keeps an edge only
-/// for constructors and equation heads. Revision 2 also kept one for a declared total injective
-/// function into a sort that is not a builtin carrier; that rests on reading `injective` as
-/// injectivity, which krust does nowhere (kk:t493 does not reach a function without
-/// `anywhere`, and beside `anywhere` its unique-output states one value per application), so
-/// such a function collapses like any other total one.
+/// for constructors and equation heads, and collapses every other total symbol. (Revision 2
+/// also kept one for a declared total injective function into a sort that is not a builtin
+/// carrier; the check itself keeps such a symbol from collapsing where the row that reaches its
+/// `injective{}()` states its injectivity, kk:t493's and kk:t801's `injectivity-unless-equated`
+/// where no equation heads it, `symbols::Class::of`. This switch, a test of revision 2's
+/// sort reach, does not.)
 fn revision_two_reading(symbol: &Symbol) -> OnNewArguments {
     if matches!(
         symbol.attributes.head_role(),

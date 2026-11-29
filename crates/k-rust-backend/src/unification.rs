@@ -163,8 +163,8 @@ pub enum UnificationFailure {
 /// Unify all `pairs` under an existing partial substitution.
 ///
 /// Bindings are symmetric: variables from either side may be solved. An equal-name application
-/// pair is replaced by its argument pairs when its head is a free constructor (kk:t396
-/// constructors-for-sort, kk:t400 one-value) or an equation head whose two applications are
+/// pair is replaced by its argument pairs when its head is a free constructor (one no equation
+/// heads: kk:t396 constructors-unless-equated, kk:t400 one-value) or an equation head whose two applications are
 /// normal on every instance (derived from the definition's equations), or a symbol whose one way
 /// rests on `injective{}()` under kk:t493's default `injectivity-unless-equated` with one side
 /// defined (`injective_decomposition`). Every other application of a symbol declared
@@ -572,7 +572,7 @@ enum Decomposition<'t> {
 /// (open question Q4: an instance-normal equation head against another root stays an
 /// equation). Two fixed roots of one symbol decompose; with different numbers of arguments they
 /// are an ill-formed pair. A free constructor's applications are equal exactly when their
-/// arguments are by the constructor readings krust takes (kk:t396 constructors-for-sort,
+/// arguments are by the constructor readings krust takes (kk:t396 constructors-unless-equated,
 /// kk:t400 one-value); an instance-normal equation head's by its normal forms. A function
 /// application, declared `injective{}()` or not, is no fixed root, so it keeps its equation
 /// (krust reads no injectivity from the attribute, kk:t493). A collection is left to the
@@ -1045,7 +1045,7 @@ mod tests {
     /// Cause: `f` (`function`, `total`, `injective`) keeps every equation exactly as `g`, the same
     /// declaration without `injective`, does; `f(a) = f(b)` over two distinct constructors is
     /// neither decomposed nor refuted. Contrast: a free constructor `c` (kk:t396
-    /// constructors-for-sort, kk:t400 one-value) and a sort injection (injection injectivity)
+    /// constructors-unless-equated, kk:t400 one-value) and a sort injection (injection injectivity)
     /// still decompose, and `c(a) = c(b)` is refuted.
     #[test]
     fn keeps_a_declared_injective_function_and_decomposes_constructors_and_injections() {

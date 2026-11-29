@@ -45,10 +45,10 @@ pub(crate) enum Class {
     /// A declared partial function without a hook.
     PartialFunction,
     /// Any other total symbol: a declared total function, a `functional` uninterpreted symbol, a
-    /// total residual. `collapsible` when it has no algebraic axiom and is not a residual: then
-    /// nothing but its totality constrains its value on new arguments. A declared `injective`
-    /// does not constrain it: krust reads no injectivity from it (kk:t493 does not reach a
-    /// function without `anywhere`, and its unique-output elsewhere states one value).
+    /// total residual. `collapsible` when it has no algebraic axiom, is not a residual, and its
+    /// `injective{}()`, if any, states no injectivity (kk:t493's and kk:t801's default
+    /// `injectivity-unless-equated`, where an equation heads the symbol): then nothing but its
+    /// totality constrains its value on new arguments.
     Total { collapsible: bool },
     /// Any other partial symbol: a partial uninterpreted or residual symbol.
     OtherPartial,
@@ -76,16 +76,20 @@ impl Class {
         match role {
             HeadRole::FreeConstructor | HeadRole::EquationHead => unreachable!("decided above"),
             HeadRole::Function { declared: true, .. } if !total => Self::PartialFunction,
-            // A declared `injective` puts no constraint on the model (krust reads no injectivity
-            // from it: kk:t493 does not reach a function without `anywhere`, and beside
-            // `anywhere` its unique-output states one value per application, which totality
-            // already gives), so it may collapse.
-            HeadRole::Function { .. } if total => Self::Total {
-                collapsible: attributes.algebraic_axioms().is_empty(),
-            },
-            HeadRole::Uninterpreted | HeadRole::Plain if total => Self::Total {
-                collapsible: attributes.algebraic_axioms().is_empty(),
-            },
+            // A collapse maps applications at distinct new arguments to one old element, so it
+            // is a model only where nothing states the symbol's injectivity. The default of
+            // kk:t493 (and of kk:t801 at a function without `anywhere`),
+            // `injectivity-unless-equated`, states it at an injective symbol no equation heads
+            // (`SymbolAttributes::injectivity_stated_by_attribute`): such a symbol is not
+            // collapsible, which holds in every reading (the formal or pinned interpretation
+            // claims less). Where an equation heads it, a declared `injective` states nothing
+            // beyond the equations, and the symbol may collapse.
+            HeadRole::Function { .. } | HeadRole::Uninterpreted | HeadRole::Plain if total => {
+                Self::Total {
+                    collapsible: attributes.algebraic_axioms().is_empty()
+                        && !attributes.injectivity_stated_by_attribute(),
+                }
+            }
             HeadRole::Residual if total => Self::Total { collapsible: false },
             HeadRole::Function { .. }
             | HeadRole::Uninterpreted
