@@ -3090,19 +3090,35 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is tak
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-unchanged-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unchanged is taken at remove-improper-range: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default unsupported(KK-WAVE0-S2-RANGE-REST); taken, the one final r([0, 5) r|-> 1)"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unchanged is taken at remove-improper-range: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, the one final r([0, 5) r|-> 1). The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I'''
+  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
   replace = '''rule [t717-remove-improper-rest]: rmRem(Cx, R:KoreSort, rr(I, _, J, _, _), Is) => rmOut(Cx, R, Is) requires J <=Int I'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I'''
+  replace = '''rule [t717-remove-all-improper-rest]: rmRemOne(Cx, R:KoreSort, rr(I, _, J, _, _), Is, Ss) => rmRemSet(Cx, R, Is, Ss) requires J <=Int I'''
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-no-value-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-no-value is taken at remove-improper-range: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default unsupported(KK-WAVE0-S2-RANGE-REST); taken, done of the empty set"
+misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-no-value is taken at remove-improper-range: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, done of the empty set. The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I'''
+  find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
   replace = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => vals(.List) requires J <=Int I'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I'''
+  replace = '''rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I'''
+
+[[mutation]]
+id = "t736-as-written-taken"
+misunderstanding = "kk:t736-rangemap-keys-size's reading as-written is taken: size counts a range map's pairs as written, two contiguous pairs of one value staying two (against the registry's decided default merged, parameter rangemap-adjacent-keys-and-size). The edit is at rule t736-merged (kore.k section 12 (d), rmMerge, RANGE4), so no entries are merged. native/controls/c1412-range4-rangemap-two-maps kills it: under the default size(([0, 1) r|-> 1) [ [1, 2) <- 1 ]) = 1, the final's tenth argument; taken, 2"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, Y:RItem, Rest, kSame) => rmMergeAt(Fa, .List, rmDrop(Y, Done Rest) ListItem(rmJoin(X, Y)))'''
+  replace = '''rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, _:RItem, Rest, kSame) => rmMergeAt(Fa, Done ListItem(X), Rest)'''
 
 [[mutation]]
 id = "t770-exhaustive-taken"

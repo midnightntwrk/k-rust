@@ -7800,6 +7800,11 @@ module KORE-NATIVE
   rule cSigOf("RANGEMAP.find_range")      => csig(ListItem(collRMap) ListItem(collKItem), collRange)
   rule cSigOf("RANGEMAP.updateRng")       => csig(ListItem(collRMap) ListItem(collRange) ListItem(collKItem), collRMap)
   rule cSigOf("RANGEMAP.removeRng")       => csig(ListItem(collRMap) ListItem(collRange), collRMap)
+  rule cSigOf("RANGEMAP.difference")      => csig(ListItem(collRMap) ListItem(collRMap), collRMap)   // RANGE4
+  rule cSigOf("RANGEMAP.updateAll")       => csig(ListItem(collRMap) ListItem(collRMap), collRMap)
+  rule cSigOf("RANGEMAP.inclusion")       => csig(ListItem(collRMap) ListItem(collRMap), collBool)
+  rule cSigOf("RANGEMAP.removeAll")       => csig(ListItem(collRMap) ListItem(collSet), collRMap)
+  rule cSigOf("RANGEMAP.size")            => csig(ListItem(collRMap), collInt)
   // KDCOLLQ2 (section 12b): the listings of kk:t451, at (Set) : List and (Map) : List (domains.md:349, 365, 1069).
   rule cSigOf("SET.set2list")     => csig(ListItem(collSet), collList)
   rule cSigOf("MAP.keys_list")    => csig(ListItem(collMap), collList)
@@ -8926,13 +8931,15 @@ module KORE-NATIVE
   // of two), as at MAP.lookup; each value holds every residual its arguments hold, else silentAnswer
   // (keptOf). A unit, element or concatenation term with a value stands as its object term (standTerm,
   // collRole's collRMap rows), as a Map term does. A sentence that applies the symbol is
-  // KK-WAVE0-S2-HOOK-EQ's. Since lane RANGE3, updateRng and removeRng too (rmUpd, rmRem below). The
-  // other RANGEMAP hooks keep the gate's ticket (HOOK-PLAN 5 (e)).
+  // KK-WAVE0-S2-HOOK-EQ's. Since lane RANGE3, updateRng and removeRng too (rmUpd, rmRem below); since
+  // RANGE4 difference, updateAll, inclusion, removeAll and size (rmOn below). The other RANGEMAP hooks
+  // keep the gate's ticket (HOOK-PLAN 5 (e)).
   syntax Bool ::= rangeOp(String) [function, total, symbol(rangeOp)]
   rule rangeOp(H) => H ==String "RANGEMAP.unit" orBool H ==String "RANGEMAP.elementRng" orBool H ==String "RANGEMAP.concat"
                      orBool H ==String "RANGEMAP.in_keys" orBool H ==String "RANGEMAP.lookupOrDefault"
                      orBool H ==String "RANGEMAP.lookup" orBool H ==String "RANGEMAP.find_range"
                      orBool H ==String "RANGEMAP.updateRng" orBool H ==String "RANGEMAP.removeRng"
+                     orBool rmOnOp(H)
   syntax String ::= ticketRangeArg()   [function, total, symbol(ticketRangeArg)]     // a range, bound or key no Int literal, or no constructor of Range's
                   | ticketRangeMarks() [function, total, symbol(ticketRangeMarks)]   // a range whose constructor's two marks part (t790's rest, unbuilt)
                   | ticketRangeRest()  [function, total, symbol(ticketRangeRest)]    // a RANGEMAP point decided rest, its residual unbuilt on this path
@@ -9032,7 +9039,9 @@ module KORE-NATIVE
     => rmBy("RANGEMAP.in_keys", Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, `kore'Patterns`(K, .KorePatterns)))
   rule rmAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(M:KorePattern, Ps:KorePatterns))
     => rmBy(H, Cx, Sg, F, rmDec(Cx, Sg, Stk, Th, M), evArgs(Cx, Sg, Stk, Th, Ps))
-    requires collRole(collRMap, H) ==K roleOther andBool H =/=String "RANGEMAP.in_keys"
+    requires collRole(collRMap, H) ==K roleOther andBool H =/=String "RANGEMAP.in_keys" andBool notBool rmOnOp(H)
+  rule rmAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => rmOn(H, Cx, Sg, Stk, Th, F, evArgs(Cx, Sg, Stk, Th, Ps))
+    requires collRole(collRMap, H) ==K roleOther andBool H =/=String "RANGEMAP.in_keys" andBool rmOnOp(H)
   rule rmAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // the places agree with the signature: none reaches it
   rule rmStand(decItems(_), Cx, Sg, Stk, Th, P:KorePattern) => vals(ListItem(standTerm(collRMap, Cx, Sg, Stk, Th, P)))
   rule rmStand(decNone, _, _, _, _, _) => vals(.List)
@@ -9056,7 +9065,6 @@ module KORE-NATIVE
   rule rmVal("RANGEMAP.find_range", Cx, _, Is, `kore'Patterns`(K:KorePattern, .KorePatterns)) => rmFindRange(rmGrow(cxFa(Cx), rmFind(rmKey(Cx, K), Is), Is))
   rule rmVal("RANGEMAP.updateRng", Cx, R:KoreSort, Is, `kore'Patterns`(Q:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns)))
     => rmUpd(Cx, R, rmRng(Cx, Q), Is, V)
-  rule rmVal("RANGEMAP.removeRng", Cx, R:KoreSort, Is, `kore'Patterns`(Q:KorePattern, .KorePatterns)) => rmRem(Cx, R, rmRng(Cx, Q), Is)
   rule rmVal(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list per signature: none reaches it
   // A Range argument read as written, its bounds and their terms: rr(A, A', B, B', G) of G(A', B'), at
   // every A and B, so that a range that holds no key reaches the operation's own rule (kk:t717), not
@@ -9081,9 +9089,9 @@ module KORE-NATIVE
   // the ranges (find_range, keys, size), so the result keeps the parts as written. At a range that
   // holds no key, kk:t717-rangemap-update-improper-range's two points: the update at the registry's
   // decided default update-no-value (parameter rangemap-update-improper-range), no value; the removal
-  // at its decided default rest (parameter rangemap-remove-improper-range), whose residual is not
-  // built on this path (section 12's hooks do not read the residual mark the rerun sets, as hookAtBy
-  // does for H1's), KK-WAVE0-S2-RANGE-REST.
+  // at its decided default rest (parameter rangemap-remove-improper-range): the marker evRangeRest,
+  // which rmOn (below) turns into the application's residual of unknown definedness, the rerun's
+  // mark read back first (since lane RANGE4).
   syntax EvRes ::= rmUpd(Ctx, KoreSort, RRng, List, KorePattern) [function, total, symbol(rmUpd)]
                  | rmRem(Ctx, KoreSort, RRng, List)              [function, total, symbol(rmRem)]
                  | rmOut(Ctx, KoreSort, List)                    [function, total, symbol(rmOut)]
@@ -9093,7 +9101,7 @@ module KORE-NATIVE
   rule [t717-update-improper-no-value]: rmUpd(_, _, rr(I, _, J, _, _), _, _) => vals(.List) requires J <=Int I
   rule rmUpd(_, _, rrStop(E), _, _) => E
   rule [t359-remove]: rmRem(Cx, R:KoreSort, rr(I, A:KorePattern, J, B:KorePattern, _), Is) => rmOut(Cx, R, rmCut(Is, I, A, J, B)) requires I <Int J
-  rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evStop(unsupported(ticketRangeRest())) requires J <=Int I
+  rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I
   rule rmRem(_, _, rrStop(E), _) => E
   // A RangeMap value written in the result sort's own unit, element and concatenation symbols (collOut,
   // section 12 (c)), its entries in the order kept.
@@ -9170,6 +9178,147 @@ module KORE-NATIVE
   rule rmBefore(ri(A, AP:KorePattern, B, BP:KorePattern, V:KorePattern, G:KoreSymbolId), ListItem(ri(C, CP:KorePattern, D, DP:KorePattern, W:KorePattern, H:KoreSymbolId)) Is)
     => #if D ==Int A #then rHit(ri(C, CP, D, DP, W, H)) #else rmBefore(ri(A, AP, B, BP, V, G), Is) #fi
   rule rmBefore(X, ListItem(_) Is) => rmBefore(X, Is) [owise]
+  // Lane RANGE4: removeRng, difference, updateAll, inclusion, removeAll and size, each computed from its
+  // arguments' values (rmOn), so that a second collection is read with the run's facts and readings.
+  // The application F(Vs) the readings marked a residual is its own value, its mark read back first
+  // (as substAt and H1's hookAtBy read one); a point decided rest gives the marker evRangeRest, which
+  // rmOn turns into that residual, of unknown definedness (residual, section 7).
+  //   - M1 -RangeMap M2 (kk:t737-rangemap-difference-update-all (2)): M1's entries less, for each entry
+  //     of M2 meeting one of M1 whose value is one element with its value (keyBy, the matcher's verdict;
+  //     an undecided pair answers its own answer), the keys of M2's range ([t737-difference]).
+  //   - updateRangeMap(M1, M2) (t737 (3)): M1's entries less the keys of every range of M2, then M2's
+  //     entries ([t737-update-all]).
+  //   - M1 <=RangeMap M2 (kk:t467-rangemap-inclusion): whether M1 -RangeMap M2 binds no key, which is
+  //     every key of M1 bound in M2 to the same value ([t467-inclusion]).
+  //   - removeAll(M, S) (kk:t359-rangemap-remove-absent (2)): M less the keys of each range of S, each
+  //     Set member a Range under its injection into KItem; a range of S that holds no key is t717's
+  //     remove rest ([t717-remove-all-improper-rest]).
+  //   - size(M) (kk:t736-rangemap-keys-size): the number of M's entries with contiguous entries of one
+  //     value merged, the registry's decided default merged (parameter rangemap-adjacent-keys-and-size),
+  //     by its own rule [t736-merged], whichever way the map was built.
+  // Nothing is merged in a written value; the parts are written from the entries' and ranges' bound terms.
+  syntax Bool ::= rmOnOp(String) [function, total, symbol(rmOnOp)]
+  rule rmOnOp(H) => H ==String "RANGEMAP.removeRng" orBool H ==String "RANGEMAP.difference" orBool H ==String "RANGEMAP.updateAll"
+                    orBool H ==String "RANGEMAP.inclusion" orBool H ==String "RANGEMAP.removeAll" orBool H ==String "RANGEMAP.size"
+  syntax EvRes ::= "evRangeRest" [symbol(evRangeRest)]
+  syntax EvRes ::= rmOn(String, Ctx, Map, List, Map, KoreSymbolId, EvArgs)       [function, total, symbol(rmOn)]
+                 | rmOnBy(String, Ctx, Map, List, Map, KoreSort, KorePatterns)   [function, total, symbol(rmOnBy)]
+                 | rmRestOf(KoreSymbolId, KorePatterns, EvRes)                   [function, total, symbol(rmRestOf)]
+                 | rmRemD(Ctx, KoreSort, RRng, Dec)                              [function, total, symbol(rmRemD)]
+                 | rmTwo(String, Ctx, KoreSort, Dec, Dec)                        [function, total, symbol(rmTwo)]
+                 | rmTwoVal(String, Ctx, KoreSort, List, List)                   [function, total, symbol(rmTwoVal)]
+                 | rmDiffOut(Ctx, KoreSort, Dec)                                 [function, total, symbol(rmDiffOut)]
+                 | rmInclBy(KoreSort, Dec)                                       [function, total, symbol(rmInclBy)]
+                 | rmRemAll(Ctx, KoreSort, Dec, Dec)                             [function, total, symbol(rmRemAll)]
+                 | rmRemSet(Ctx, KoreSort, List, List)                           [function, total, symbol(rmRemSet)]
+                 | rmRemOne(Ctx, KoreSort, RRng, List, List)                     [function, total, symbol(rmRemOne)]
+                 | rmSizeBy(KoreSort, Dec)                                       [function, total, symbol(rmSizeBy)]
+  rule rmOn(_, _, Sg, _, _, F:KoreSymbolId, argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
+    requires pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
+  rule rmOn(H, Cx, Sg, Stk, Th, F:KoreSymbolId, argVals(Vs:KorePatterns))
+    => rmRestOf(F, Vs, keptOf(unknownResidsAll(Sg, Vs), rmOnBy(H, Cx, Sg, Stk, Th, resultAt(cxSy(Cx), F), Vs)))
+    requires notBool pResid(`kore'App`(F, .KoreSorts, Vs)) in_keys(Sg)
+  rule rmOn(_, _, _, _, _, _, argNone) => vals(.List)
+  rule rmOn(_, _, _, _, _, _, argStop(E)) => E
+  rule rmOn(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // evArgs's three forms: none reaches it
+  rule rmRestOf(F:KoreSymbolId, Vs:KorePatterns, evRangeRest) => residual(F, Vs, resUnknown)
+  rule rmRestOf(_, _, E) => E [owise]
+  rule rmOnBy("RANGEMAP.removeRng", Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(M:KorePattern, `kore'Patterns`(Q:KorePattern, .KorePatterns)))
+    => rmRemD(Cx, R, rmRng(Cx, Q), rmDec(Cx, Sg, Stk, Th, M))
+  rule rmOnBy("RANGEMAP.size", Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(M:KorePattern, .KorePatterns))
+    => rmSizeBy(R, rmMerge(cxFa(Cx), rmDec(Cx, Sg, Stk, Th, M)))
+  rule rmOnBy("RANGEMAP.removeAll", Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(M:KorePattern, `kore'Patterns`(S:KorePattern, .KorePatterns)))
+    => rmRemAll(Cx, R, rmDec(Cx, Sg, Stk, Th, M), dec(collSet, Cx, Sg, Stk, Th, S))
+  rule rmOnBy(H, Cx, Sg, Stk, Th, R:KoreSort, `kore'Patterns`(M1:KorePattern, `kore'Patterns`(M2:KorePattern, .KorePatterns)))
+    => rmTwo(H, Cx, R, rmDec(Cx, Sg, Stk, Th, M1), rmDec(Cx, Sg, Stk, Th, M2))
+    requires H ==String "RANGEMAP.difference" orBool H ==String "RANGEMAP.updateAll" orBool H ==String "RANGEMAP.inclusion"
+  rule rmOnBy(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one list per signature: none reaches it
+  // A read that has no value or answers: both arguments are values, so a read has items or answers.
+  rule rmRemD(Cx, R:KoreSort, Q:RRng, decItems(Is)) => rmRem(Cx, R, Q, Is)
+  rule rmRemD(_, _, _, decStop(E)) => E
+  rule rmRemD(_, _, _, _) => vals(.List) [owise]
+  rule rmTwo(H, Cx, R:KoreSort, decItems(L1), decItems(L2)) => rmTwoVal(H, Cx, R, L1, L2)
+  rule rmTwo(_, _, _, decStop(E), _) => E
+  rule rmTwo(_, _, _, decItems(_), decStop(E)) => E
+  rule rmTwo(_, _, _, _, _) => vals(.List) [owise]
+  rule rmTwoVal("RANGEMAP.difference", Cx, R:KoreSort, L1, L2) => rmDiffOut(Cx, R, rmDiff(cxFa(Cx), L1, L2))
+  rule [t737-update-all]: rmTwoVal("RANGEMAP.updateAll", Cx, R:KoreSort, L1, L2) => rmOut(Cx, R, rmCutAll(L1, L2) L2)
+  rule rmTwoVal("RANGEMAP.inclusion", Cx, R:KoreSort, L1, L2) => rmInclBy(R, rmDiff(cxFa(Cx), L1, L2))
+  rule rmTwoVal(_, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // rmOnBy's three: none reaches it
+  rule rmDiffOut(Cx, R:KoreSort, decItems(L)) => rmOut(Cx, R, L)
+  rule rmDiffOut(_, _, D) => rmDecEnd(D) [owise]
+  rule [t467-inclusion]: rmInclBy(R:KoreSort, decItems(L)) => vals(ListItem(boolDv(R, L ==K .List)))
+  rule rmInclBy(_, D) => rmDecEnd(D) [owise]
+  rule rmRemAll(Cx, R:KoreSort, decItems(Is), decItems(Ss)) => rmRemSet(Cx, R, Is, Ss)
+  rule rmRemAll(_, _, decStop(E), _) => E
+  rule rmRemAll(_, _, decItems(_), decStop(E)) => E
+  rule rmRemAll(_, _, _, _) => vals(.List) [owise]
+  rule [t359-remove-all]: rmRemSet(Cx, R:KoreSort, Is, .List) => rmOut(Cx, R, Is)
+  rule rmRemSet(Cx, R:KoreSort, Is, ListItem(P:KorePattern) Ss) => rmRemOne(Cx, R, rmSetRng(Cx, P), Is, Ss)
+  rule rmRemSet(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // dec's Set items are patterns: none reaches it
+  rule rmRemOne(Cx, R:KoreSort, rr(I, A:KorePattern, J, B:KorePattern, _), Is, Ss) => rmRemSet(Cx, R, rmCut(Is, I, A, J, B), Ss) requires I <Int J
+  rule [t717-remove-all-improper-rest]: rmRemOne(_, _, rr(I, _, J, _, _), _, _) => evRangeRest requires J <=Int I
+  rule rmRemOne(_, _, rrStop(E), _, _) => E
+  rule [t736-size]: rmSizeBy(R:KoreSort, decItems(L)) => vals(ListItem(intDv(R, size(L))))
+  rule rmSizeBy(_, D) => rmDecEnd(D) [owise]
+  syntax EvRes ::= rmDecEnd(Dec) [function, total, symbol(rmDecEnd)]
+  rule rmDecEnd(decStop(E)) => E
+  rule rmDecEnd(_) => vals(.List) [owise]
+  // A Set member read as a Range: its argument under an injection, read as written (rmRng).
+  syntax RRng ::= rmSetRng(Ctx, KorePattern) [function, total, symbol(rmSetRng)]
+  rule rmSetRng(Cx, P:KorePattern) => rmRng(Cx, injArg(P)) requires injApp(cxSy(Cx), cxAt(Cx), P)
+  rule rmSetRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  syntax List ::= rmCutAll(List, List) [function, total, symbol(rmCutAll)]
+  rule rmCutAll(L1, .List) => L1
+  rule rmCutAll(L1, ListItem(ri(I, A:KorePattern, J, B:KorePattern, _, _)) L2) => rmCutAll(rmCut(L1, I, A, J, B), L2)
+  rule rmCutAll(L1, ListItem(_) L2) => rmCutAll(L1, L2) [owise]
+  // M1's entries less the keys of each entry of M2 that meets one and binds it to the same value.
+  syntax Dec ::= rmDiff(Facts, List, List)          [function, total, symbol(rmDiff)]
+               | rmDiffNext(Facts, Dec, List)       [function, total, symbol(rmDiffNext)]
+               | rmDiffBy(Facts, List, RItem)       [function, total, symbol(rmDiffBy)]
+               | rmDiffOne(Facts, RItem, RItem)     [function, total, symbol(rmDiffOne)]
+               | rmDiffKey(RItem, RItem, KeyV)      [function, total, symbol(rmDiffKey)]
+               | rmDiffCons(Dec, Dec)               [function, total, symbol(rmDiffCons)]
+  rule rmDiff(_, L1, .List) => decItems(L1)
+  rule rmDiff(Fa, L1, ListItem(Y:RItem) L2) => rmDiffNext(Fa, rmDiffBy(Fa, L1, Y), L2)
+  rule rmDiff(Fa, L1, ListItem(_) L2) => rmDiff(Fa, L1, L2) [owise]
+  rule rmDiffNext(Fa, decItems(L), L2) => rmDiff(Fa, L, L2)
+  rule rmDiffNext(_, D, _) => D [owise]
+  rule rmDiffBy(_, .List, _) => decItems(.List)
+  rule rmDiffBy(Fa, ListItem(X:RItem) L, Y) => rmDiffCons(rmDiffOne(Fa, X, Y), rmDiffBy(Fa, L, Y))
+  rule rmDiffBy(Fa, ListItem(_) L, Y) => rmDiffBy(Fa, L, Y) [owise]
+  rule rmDiffOne(Fa, X, Y) => rmDiffKey(X, Y, keyBy(Fa, rVal(X), rVal(Y))) requires rmMeet(X, Y)
+  rule rmDiffOne(_, X, Y) => decItems(ListItem(X)) requires notBool rmMeet(X, Y)
+  rule [t737-difference]: rmDiffKey(X:RItem, ri(C, CP:KorePattern, D, DP:KorePattern, _, _), kSame) => decItems(rmCutOne(X, C, CP, D, DP))
+  rule rmDiffKey(X:RItem, _, kApart) => decItems(ListItem(X))
+  rule rmDiffKey(_, _, kUndec(why(A:Answer))) => decStop(evStop(A))
+  rule rmDiffKey(_, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // keyBy's verdicts: none reaches it
+  rule rmDiffCons(decItems(A), decItems(B)) => decItems(A B)
+  rule rmDiffCons(decStop(E), _) => decStop(E)
+  rule rmDiffCons(decItems(_), decStop(E)) => decStop(E)
+  rule rmDiffCons(_, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // rmDiffOne gives items or answers: none reaches it
+  // A read range map's entries with each two contiguous entries of one value merged into one, the
+  // range written from the outer bound terms, until no two are (t736's merged, rule [t736-merged]).
+  syntax Dec ::= rmMerge(Facts, Dec)                                  [function, total, symbol(rmMerge)]
+               | rmMergeAt(Facts, List, List)                         [function, total, symbol(rmMergeAt)]
+               | rmMergeTry(Facts, List, RItem, List, RHit)           [function, total, symbol(rmMergeTry)]
+               | rmMergeJoin(Facts, List, RItem, RItem, List, KeyV)   [function, total, symbol(rmMergeJoin)]
+  rule rmMerge(Fa, decItems(L)) => rmMergeAt(Fa, .List, L)
+  rule rmMerge(_, D) => D [owise]
+  rule rmMergeAt(_, Done, .List) => decItems(Done)
+  rule rmMergeAt(Fa, Done, ListItem(X:RItem) Rest) => rmMergeTry(Fa, Done, X, Rest, rmAfter(X, Done Rest))
+  rule rmMergeAt(Fa, Done, ListItem(_) Rest) => rmMergeAt(Fa, Done, Rest) [owise]
+  rule rmMergeTry(Fa, Done, X:RItem, Rest, rHit(Y:RItem)) => rmMergeJoin(Fa, Done, X, Y, Rest, keyBy(Fa, rVal(X), rVal(Y)))
+  rule rmMergeTry(Fa, Done, X:RItem, Rest, _) => rmMergeAt(Fa, Done ListItem(X), Rest) [owise]
+  rule [t736-merged]: rmMergeJoin(Fa, Done, X:RItem, Y:RItem, Rest, kSame) => rmMergeAt(Fa, .List, rmDrop(Y, Done Rest) ListItem(rmJoin(X, Y)))
+  rule rmMergeJoin(Fa, Done, X:RItem, _, Rest, kApart) => rmMergeAt(Fa, Done ListItem(X), Rest)
+  rule rmMergeJoin(_, _, _, _, _, kUndec(why(A:Answer))) => decStop(evStop(A))
+  rule rmMergeJoin(_, _, _, _, _, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // keyBy's verdicts: none reaches it
+  syntax RItem ::= rmJoin(RItem, RItem) [function, total, symbol(rmJoin)]
+  rule rmJoin(ri(A, AP:KorePattern, _, _, V:KorePattern, G:KoreSymbolId), ri(_, _, B, BP:KorePattern, _, _)) => ri(A, AP, B, BP, V, G)
+  syntax List ::= rmDrop(RItem, List) [function, total, symbol(rmDrop)]
+  rule rmDrop(_, .List) => .List
+  rule rmDrop(Y, ListItem(Z) L) => #if Z ==K Y #then L #else ListItem(Z) rmDrop(Y, L) #fi
 
   // ================================================================ 12 (e). BUFFER (lane BUFFER)
   //

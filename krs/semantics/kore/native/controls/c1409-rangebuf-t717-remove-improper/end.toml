@@ -11,12 +11,16 @@ The text: as c1408's, with rem at (R, Range) : R (RANGEMAP.removeRng, not total)
 n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and [a, b) for LblRangeMap'Coln'Range{}(a, b).
 The start is r(([0, 5) r|-> 1) [ [4, 2) <- undef ]): [4, 2) holds no key (t717 (1)).
 The value. Under rest the removal is the map unchanged or has no value, as each interpretation gives
-(the text's M and the measured abort have no common outcome): a residual of unknown definedness. kore.k
-does not build that residual on section 12's path (the rerun's residual mark is read by H1's hookAtBy
-only), so the answer is the ticket KK-WAVE0-S2-RANGE-REST (native/TICKETS.toml).
-The end: that ticket. It kills t717-remove-improper-range-remove-unchanged-taken (the one final
-r([0, 5) r|-> 1)) and t717-remove-improper-range-remove-no-value-taken (done of the empty set).
+(the text's M and the measured abort have no common outcome): a residual of unknown definedness, the
+application itself at its arguments' values (since lane RANGE4, kore.k section 12 (d)'s rmOn reads the
+rerun's residual mark, as substAt does). Each argument is a value already written as it is, so the
+residual is the start's rem term, and the r-term holding it is the start, final: no rewrite axiom is
+written. Under t03's applied-blocks a residual of unknown definedness inside a final passes (residual,
+section 7).
+The end: the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]). It kills
+t717-remove-improper-range-remove-unchanged-taken (the one final r([0, 5) r|-> 1)) and
+t717-remove-improper-range-remove-no-value-taken (done of the empty set).
 '''
 
 [[end]]
-unsupported = "KK-WAVE0-S2-RANGE-REST"
+finals = ['''Lblr{}(Lblrem{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("4")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")))))''']

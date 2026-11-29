@@ -931,16 +931,26 @@ point = "update-improper-range"
 reading = "kk:t717-rangemap-update-improper-range/update-improper-range#update-no-value"
 labels = ["KORE-NATIVE.t717-update-improper-no-value"]
 
-# RANGE3: the removal at a range that holds no key, decided rest; its residual is not built on section
-# 12's path, so the rule answers KK-WAVE0-S2-RANGE-REST (kore.k section 12 (d), rmRem). Alternatives:
-# remove-unchanged, t717-remove-improper-range-remove-unchanged-taken; remove-no-value,
+# RANGE3: the removal at a range that holds no key, decided rest; since RANGE4 the application's
+# residual of unknown definedness, the rerun's mark read back by rmOn (kore.k section 12 (d), rmRem,
+# and removeAll's rmRemOne). Alternatives: remove-unchanged,
+# t717-remove-improper-range-remove-unchanged-taken; remove-no-value,
 # t717-remove-improper-range-remove-no-value-taken. Control: native/controls/c1409-rangebuf-t717-remove-improper.
 [[default]]
 entry = "kk:t717-rangemap-update-improper-range"
 parameter = "rangemap-remove-improper-range"
 point = "remove-improper-range"
 reading = "kk:t717-rangemap-update-improper-range/remove-improper-range#rest"
-labels = ["KORE-NATIVE.t717-remove-improper-rest"]
+labels = ["KORE-NATIVE.t717-remove-improper-rest", "KORE-NATIVE.t717-remove-all-improper-rest"]
+
+# RANGE4: size of a range map counts its entries with contiguous entries of one value merged, however
+# the map was built (kore.k section 12 (d), rmMerge). Alternative as-written: t736-as-written-taken
+# (native/controls/c1412-range4-rangemap-two-maps, size 2 at the update-built adjacency).
+[[default]]
+entry = "kk:t736-rangemap-keys-size"
+parameter = "rangemap-adjacent-keys-and-size"
+reading = "kk:t736-rangemap-keys-size#merged"
+labels = ["KORE-NATIVE.t736-merged"]
 
 [[default]]
 entry = "kk:t476-substitution-capture-aware"
