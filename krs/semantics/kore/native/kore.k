@@ -6931,7 +6931,7 @@ module KORE-NATIVE
   // number: chrChar is not total, and no string of one code point of that number exists, so it has no
   // value there (no-value; row chrchar-surrogate-number decided so by a8's ruling on KCore's rel51,
   // 2026-11-29; h2None, no host call). Alternatives: rest, t712-rest-taken (the application a
-  // residual, the decision this replaces, as [t176-count-empty-rest] leaves one); fffd-substitution,
+  // residual, the decision this replaces, as t176-rest-taken leaves one); fffd-substitution,
   // t712-fffd-substitution (an implementation's U+FFFD). surrogate-string stands only
   // with t802's surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
@@ -7030,9 +7030,9 @@ module KORE-NATIVE
   // residual, h2Rest, the decision this replaces), t245-length-not-at-length-taken and
   // t245-length-un-rebased-offset-taken (an implementation's offset; it names no rfind value, which
   // stays a residual). countAllOccurrences(S, "") and replace(S, "", R, k) at k > n turn on the same
-  // choice, but each has its own registry row (count-empty-needle, replace-empty-needle), still
-  // decided rest there, and is read by that row's rule (countDom, replaceEmptyPick), not through
-  // this one: re-reading those rows with this point is theirs (rel47's composition note).
+  // choice, and each has its own registry row (count-empty-needle, replace-empty-needle), decided
+  // description with it by a8's ruling on KCore's rel51 (n + 1 occurrences), and is read by that
+  // row's rule (countDom, replaceEmptyPick), not through this one.
   syntax LenPick ::= "lenOccurs" [symbol(lenOccurs)]
                    | "lenNotAt"  [symbol(lenNotAt)]
                    | "lenOffset" [symbol(lenOffset)]
@@ -7724,7 +7724,7 @@ module KORE-NATIVE
   // at I < 0 or I > L. The #False sentence gives no value there (letter) and the description dest
   // (the vacuous replacement), and no outcome satisfies both, so the text states nothing: each
   // interpretation gives its own Bytes or none, and the application stays a residual of unknown
-  // definedness (h2Rest, as [t176-count-empty-rest]). Alternatives: letter, t448-letter-taken (no
+  // definedness (h2Rest, as [t733-count-overlap-rest]). Alternatives: letter, t448-letter-taken (no
   // value); description, t448-description-taken (dest).
   rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
   // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
@@ -7762,7 +7762,7 @@ module KORE-NATIVE
   // the value is dest at every index, dest as it is (h2Dest, the host not asked): at I = L
   // ([t459-memset-empty-end-description]) and at I < 0 or I > L
   // ([t459-memset-empty-off-description]), one rule per site, apart by I ==Int L and its negation.
-  // The alternatives, taken (MUTATIONS.toml): t459-end-no-value-taken and t459-off-no-value-taken
+  // The alternatives, taken (MUTATIONS.toml): t459-no-value-taken-end and t459-no-value-taken-off
   // (no value at the site, the policy valid-end-else-none this replaces took it off the range),
   // t459-rest-taken (the ticket at both).
   rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2Dest

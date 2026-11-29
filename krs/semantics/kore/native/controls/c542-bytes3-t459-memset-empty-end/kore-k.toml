@@ -27,7 +27,7 @@
 #   (2158-2160), and at count 0 none is written, so the value is dest at every index. The [default_end]
 #   is {c(258)}, under memset-empty-off-range at description; the application has a value, so t03's
 #   point is not met.
-#   What this control tells. Under no-value at this index the end is {} (t459-end-no-value-taken); under
+#   What this control tells. Under no-value at this index the end is {} (t459-no-value-taken-end); under
 #   rest the run is not run to one end (t459-rest-taken answers KK-WAVE0-S2-MEMSET-EMPTY-OFF). Either
 #   differs from {c(258)}.
 

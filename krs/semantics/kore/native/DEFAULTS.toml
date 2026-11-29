@@ -259,7 +259,7 @@ reading = "kk:t478-memset-empty-in-range#letter"
 labels = ["KORE-NATIVE.t478-memset-empty-value-letter"]
 
 # t459, decided description at v within -128..127 (R51A, rel51: dest at every index): alternatives
-# t459-end-no-value-taken (c542), t459-off-no-value-taken (c543, the policy valid-end-else-none's
+# t459-no-value-taken-end (c542), t459-no-value-taken-off (c543, the policy valid-end-else-none's
 # pick this replaces), t459-rest-taken (both). Off dest with v outside the range no entry rules:
 # KK-WAVE0-S2-MEMSET-EMPTY-OFF.
 [[default]]

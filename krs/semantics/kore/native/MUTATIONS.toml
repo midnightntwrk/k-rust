@@ -1757,7 +1757,7 @@ misunderstanding = "kk:t478-memset-empty-in-range's point (4) is read by rest, o
   replace = '''rule [t478-memset-empty-value-letter]: msDom(L, I, C, V) => h2Open(ticketMemsetEmptyValue())'''
 
 [[mutation]]
-id = "t459-end-no-value-taken"
+id = "t459-no-value-taken-end"
 misunderstanding = "kk:t459-memset-empty-off-range's point at an index equal to dest's length (memset of count 0 there, v within -128..127) is read by no-value, the empty run asking a position of dest at its start; the registry's decided default description gives dest there (kcore/open-points.toml memset-empty-off-range). The edit is at the labelled rule t459-memset-empty-end-description (kore.k BYTESSLICE). native/controls/c542-bytes3-t459-memset-empty-end kills it: c(258) under description; {} under no-value"
   [[mutation.edit]]
   file = "kore.k"
@@ -1765,7 +1765,7 @@ misunderstanding = "kk:t459-memset-empty-off-range's point at an index equal to 
   replace = '''rule [t459-memset-empty-end-description]: msDom(L, I, C, V) => h2None'''
 
 [[mutation]]
-id = "t459-off-no-value-taken"
+id = "t459-no-value-taken-off"
 misunderstanding = "kk:t459-memset-empty-off-range's point at an index below 0 or past dest's length (memset of count 0 there, v within -128..127) is read by no-value, the pick of the registry row memset-empty-off-range's policy valid-end-else-none before a8's ruling on KCore's rel51 (an implementation's throw there; against the decided default description: at count 0 no byte is written, so the value is dest at every index). The edit is at the labelled rule t459-memset-empty-off-description (kore.k BYTESSLICE). native/controls/c543-bytes3-t459-memset-empty-off kills it: c(258) under description; {} under no-value"
   [[mutation.edit]]
   file = "kore.k"
