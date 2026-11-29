@@ -1,7 +1,7 @@
 //! ```toml algorithm
 //! id = "backend.float.canonical"
 //! name = "exact Float literal rounding and canonical decimal encoding"
-//! sites = ["canonical_float_text", "float_canonical_bits_estimate", "binary_above_range_text", "Literal::parse", "Magnitude::parse", "Other::plan", "Other::remote", "Other::range", "Plan::text", "Plan::named", "dyadic", "round", "exact_decimal", "kore_k_float_text", "kore_k_text"]
+//! sites = ["canonical_float_text", "float_canonical_bits_estimate", "binary_above_range_text", "Literal::parse", "Magnitude::parse", "Other::plan", "Other::remote", "Other::range", "Plan::text", "Plan::named", "dyadic", "round", "round_ratio", "range_of", "exact_decimal", "kore_k_float_text", "kore_k_text"]
 //! variable = "B = input bytes; O = output bytes; e = decimal input exponent; q = rounded binary quantum; w = largest bigint operand size in bits; A(w) = cost bound for a bigint arithmetic operation at that size; D(w) = bigint decimal parsing/formatting cost"
 //! counters = []
 //! no_counter = "This procedure has no dedicated counter; its callees retain their own measurements."
@@ -180,7 +180,10 @@ impl std::fmt::Display for KoreKFloatRefusal {
                 "the literal is above range and names no value of its format (float-literal-above-range)"
             ),
             Self::Unreadable(refusal) => {
-                write!(formatter, "the literal has no canonical Float text: {refusal:?}")
+                write!(
+                    formatter,
+                    "the literal has no canonical Float text: {refusal:?}"
+                )
             }
         }
     }
@@ -828,14 +831,25 @@ impl Other<'_> {
     }
 
     fn range(&self, e2_low: &BigInt, e2_high: &BigInt) -> Range {
-        let reach = e2_low.bits().max(e2_high.bits()) + self.precision.bits() + 4;
-        if self.exponent_bits > BigUint::from(reach) + 1_u8 {
-            return Range::Unbounded;
-        }
-        let emax = (BigInt::one() << (self.exponent_bits.to_u64().expect("small") - 1)) - 1;
-        let emin = 1 - &emax;
-        Range::Bounded { emax, emin }
+        range_of(&self.precision, &self.exponent_bits, e2_low, e2_high)
     }
+}
+
+/// The exponent range of the format of `precision` and `exponent_bits` for a value whose binary
+/// exponent lies in `[e2_low, e2_high]` ([`Range`]).
+fn range_of(
+    precision: &BigUint,
+    exponent_bits: &BigUint,
+    e2_low: &BigInt,
+    e2_high: &BigInt,
+) -> Range {
+    let reach = e2_low.bits().max(e2_high.bits()) + precision.bits() + 4;
+    if *exponent_bits > BigUint::from(reach) + 1_u8 {
+        return Range::Unbounded;
+    }
+    let emax = (BigInt::one() << (exponent_bits.to_u64().expect("small") - 1)) - 1;
+    let emin = 1 - &emax;
+    Range::Bounded { emax, emin }
 }
 
 /// The value a literal of a format other than binary32 and binary64 names, its sign aside.
@@ -847,7 +861,10 @@ enum Named {
     AboveRange,
     /// The nonzero finite value `digits * 10^exponent`, exactly: `digits` a decimal integer
     /// without leading or trailing zeros.
-    Decimal { digits: String, exponent: BigInt },
+    Decimal {
+        digits: String,
+        exponent: BigInt,
+    },
 }
 
 impl Plan<'_> {
@@ -938,11 +955,25 @@ enum Rounded {
 fn round(digits: BigUint, exponent: &BigInt, precision: u64, range: &Range) -> Rounded {
     let power = exponent.magnitude().to_u32().expect("within the bound");
     let tens = BigUint::from(10_u8).pow(power);
-    let (mut numerator, mut denominator) = if exponent.is_negative() {
+    let (numerator, denominator) = if exponent.is_negative() {
         (digits, tens)
     } else {
         (digits * tens, BigUint::one())
     };
+    round_ratio(numerator, denominator, precision, range)
+}
+
+/// The positive rational `numerator / denominator` rounded to nearest, ties to even, with
+/// `precision` significant bits in `range`, with subnormals; above range where
+/// [`exceeds_largest_finite`] says. This is the one rounding of an exact rational to a format:
+/// a literal's decimal ([`round`]) and every conversion of `value` ([`value::round_to_format`])
+/// go through it.
+fn round_ratio(
+    mut numerator: BigUint,
+    mut denominator: BigUint,
+    precision: u64,
+    range: &Range,
+) -> Rounded {
     // `e2 = floor(log2(numerator / denominator))`.
     let mut e2 = numerator.bits() as i64 - denominator.bits() as i64;
     let at_least = |e2: i64| {
@@ -1045,6 +1076,8 @@ fn floor_div(x: &BigInt, divisor: u64) -> BigInt {
         quotient
     }
 }
+
+pub mod value;
 
 #[cfg(test)]
 mod tests;

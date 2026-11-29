@@ -849,6 +849,90 @@ fn range_map_keys_list_and_values_at_two_pairs_take_krusts_ascending_order() {
     }
 }
 
+/// kk:t471-float2string-spelling: `Float2String(F)` is one string of Float's syntax that reads
+/// back as `F`, and the text names none, no registry point. A default-mode execution takes
+/// krust's canonical text, records no reading, and marks the class `float-spelling`, which names
+/// no registry row and cites t471. A strict execution takes no spelling: the application is left
+/// unevaluated, with no reading and no mark. At a zero token the string rests on
+/// float-zero-literal-sign too: a default-mode execution records `written-sign` beside the mark,
+/// and a strict one stops at that point, before the spelling is asked.
+#[test]
+fn float_to_string_takes_krusts_spelling_only_in_a_default_mode_execution() {
+    use k_rust_backend::builtin::ChosenClass;
+    const FLOAT_SPELLING: &str = r#"
+  hooked-sort SortFloat{} [hook{}("FLOAT.Float"), hasDomainValues{}()]
+  hooked-symbol float2String{}(SortFloat{}) : SortString{}
+    [function{}(), total{}(), hook{}("STRING.float2string")]
+"#;
+    let float = |text: &str| format!(r#"\dv{{SortFloat{{}}}}("{text}")"#);
+    let string = |text: &str| format!(r#"\dv{{SortString{{}}}}("{text}")"#);
+    for (token, text, readings) in [
+        ("1.5", "1.5000000000000000e+00p53x11", vec![]),
+        ("1.5p20x8", "15e-1p20x8", vec![]),
+        (
+            "-0.0",
+            "-0e+00p53x11",
+            vec![("float-zero-literal-sign", "written-sign")],
+        ),
+    ] {
+        let application = format!("float2String{{}}({})", float(token));
+        let definition = definition(&format!(
+            "{FLOAT_SPELLING}{}",
+            go("go{}()", "doneS", &application)
+        ));
+        let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
+        let default = execution(&definition, "go{}()", ReadingMode::Default);
+        assert_eq!(
+            leaves(&default),
+            [(
+                printed(&format!("doneS{{}}({})", string(text))),
+                readings,
+                None
+            )],
+            "{token}: default"
+        );
+        let [chosen] = default.implementation_chosen_values.as_slice() else {
+            panic!(
+                "{token}: default: {:?}",
+                default.implementation_chosen_values
+            );
+        };
+        assert_eq!(
+            (&*chosen.hook, chosen.class),
+            ("STRING.float2string", ChosenClass::FloatSpelling)
+        );
+        assert_eq!(chosen.class.name(), "float-spelling");
+        assert_eq!(chosen.class.ruling(), Some("kk:t471-float2string-spelling"));
+        assert_eq!(
+            k_rust_backend::registry_rows::chosen_row("STRING.float2string", chosen.class),
+            None
+        );
+        let strict = execution(&definition, "go{}()", ReadingMode::Strict);
+        assert!(
+            strict.implementation_chosen_values.is_empty(),
+            "{token}: strict"
+        );
+        let [(term, readings, point)] = strict_leaves(&strict)
+            .try_into()
+            .unwrap_or_else(|leaves: Vec<Leaf>| panic!("{token}: strict: {leaves:?}"));
+        assert!(readings.is_empty(), "{token}: strict");
+        if token == "-0.0" {
+            assert_eq!(
+                point,
+                Some(OpenPoint::FLOAT_ZERO_LITERAL_SIGN),
+                "{token}: strict"
+            );
+        } else {
+            assert_eq!(
+                term,
+                printed(&format!("doneS{{}}({application})")),
+                "{token}: strict"
+            );
+            assert_eq!(point, None, "{token}: strict");
+        }
+    }
+}
+
 /// Outside an execution no reading is taken: the applications at the rows' points are left
 /// unevaluated.
 #[test]
@@ -3918,7 +4002,7 @@ fn float_bounds_off_the_point_name_no_row() {
         })
     };
     for symbol in ["minValueFloat", "maxValueFloat"] {
-        for [precision, exponent_bits] in [[24, 8], [53, 11]] {
+        for [precision, exponent_bits] in [[24, 8], [53, 11], [11, 5]] {
             for outcome in refusal(symbol, precision, exponent_bits) {
                 assert_eq!(outcome, (1, None), "{symbol}({precision}, {exponent_bits})");
             }
@@ -3928,7 +4012,8 @@ fn float_bounds_off_the_point_name_no_row() {
     for outcome in refusal("maxValueFloat", 1, 1) {
         assert_eq!(outcome, (1, None), "maxValueFloat(1, 1)");
     }
-    for (symbol, precision, exponent_bits, format) in [("minValueFloat", 113, 15, "p113x15")] {
+    // A format with a field of 1 other than p1x1 is refused, naming no row.
+    for (symbol, precision, exponent_bits, format) in [("minValueFloat", 24, 1, "p24x1")] {
         for (depth, detail) in refusal(symbol, precision, exponent_bits) {
             let detail = detail.expect("refused");
             assert_eq!(depth, 0, "{detail}");

@@ -200,6 +200,7 @@ implemented = [
   "STRING.countAllOccurrences",
   "STRING.eq",
   "STRING.find",
+  "STRING.float2string",
   "STRING.ge",
   "STRING.gt",
   "STRING.int2string",
@@ -211,6 +212,7 @@ implemented = [
   "STRING.replaceAll",
   "STRING.rfind",
   "STRING.string2base",
+  "STRING.string2float",
   "STRING.string2int",
   "STRING.string2token",
   "STRING.substr",
@@ -339,13 +341,11 @@ hooks = [
 ]
 
 [[unsupported]]
-reason = "Unicode properties, floating conversion, and UUID generation are not implemented"
+reason = "Unicode properties, formatted floating conversion, and UUID generation are not implemented"
 hooks = [
   "STRING.category",
   "STRING.directionality",
-  "STRING.float2string",
   "STRING.floatFormat",
-  "STRING.string2float",
   "STRING.uuid",
 ]
 

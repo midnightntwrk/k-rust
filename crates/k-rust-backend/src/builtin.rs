@@ -570,6 +570,13 @@ pub enum ChosenClass {
     /// lower bound; a default-mode execution takes that order and marks it, and every other
     /// evaluation, a strict execution's included, leaves the application unevaluated, defined.
     RangeMapOrder,
+    /// The string `Float2String(F)` is (`STRING.float2string`): exactly one string of Float's
+    /// syntax that `String2Float` reads back as `F`, and which one K's text does not name, no
+    /// candidate given and no registry row reading it (kk:t471-float2string-spelling,
+    /// [`Self::ruling`]). krust's is the canonical text the literal reader writes; a default-mode
+    /// execution takes it and marks it, and every other evaluation, a strict execution's
+    /// included, leaves the application unevaluated, defined.
+    FloatSpelling,
 }
 
 impl ChosenClass {
@@ -586,15 +593,18 @@ impl ChosenClass {
             Self::FloatRounding => "float-rounding",
             Self::OutsideDomain => "outside-domain",
             Self::RangeMapOrder => "rangemap-order",
+            Self::FloatSpelling => "float-spelling",
         }
     }
 
     /// The ruling that leaves a class's value open where no registry row names it
     /// (`registry_rows::chosen_row` gives none): kk:t566-rangemap-keys-list-values for
-    /// [`Self::RangeMapOrder`]. `None` for every other class.
+    /// [`Self::RangeMapOrder`], kk:t471-float2string-spelling for [`Self::FloatSpelling`]. `None`
+    /// for every other class.
     pub fn ruling(self) -> Option<&'static str> {
         match self {
             Self::RangeMapOrder => Some("kk:t566-rangemap-keys-list-values"),
+            Self::FloatSpelling => Some("kk:t471-float2string-spelling"),
             _ => None,
         }
     }
@@ -797,6 +807,10 @@ pub enum HookOutcome<'a> {
 ///   the listing where the outcome gives it, and on `M`'s written pieces otherwise): K's text
 ///   states no order (kk:t566-rangemap-keys-list-values (3)), no registry row reads it, and only
 ///   a default-mode execution takes krust's ascending order ([`ChosenClass::withheld_in_strict`]).
+/// - `FloatSpelling`: `Float2String(F)` wherever the evaluator writes a string for `F`
+///   (`float::spells_a_float`): it is one string of Float's syntax that reads back as `F`, which
+///   K's text does not name (kk:t471-float2string-spelling), no registry row reads it, and only a
+///   default-mode execution takes krust's canonical text ([`ChosenClass::withheld_in_strict`]).
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
@@ -854,6 +868,9 @@ pub fn chosen_value(
             ChosenClass::FreshName,
             substitution::substitutes_under_a_binder(arguments),
         ),
+        "STRING.float2string" => {
+            fires(ChosenClass::FloatSpelling, float::spells_a_float(arguments))
+        }
         "FLOAT.float2int" => fires(ChosenClass::FloatRounding, float::float2int_tie(arguments)),
         "FLOAT.root" => fires(
             ChosenClass::OutsideDomain,
@@ -891,6 +908,12 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
              text does not state ({}, no registry row), which only a default-mode execution \
              reads",
             ChosenClass::RangeMapOrder.ruling().unwrap_or_default()
+        ),
+        ChosenClass::FloatSpelling => format!(
+            "{hook} of a Float is one string of the Float sort's syntax that reads back as it, \
+             which K's text does not name ({}, no registry row), which only a default-mode \
+             execution reads",
+            ChosenClass::FloatSpelling.ruling().unwrap_or_default()
         ),
         ChosenClass::Order => several("lists them in an order"),
         ChosenClass::Item => several("gives one of them, which"),
@@ -6565,10 +6588,10 @@ mod tests {
                 99_999_999_999_i64
             )))))
         );
-        assert_uncomputed_format(
-            evaluate_hook("FLOAT.abs", &[float_term("1.0p2x8")]),
-            &["FLOAT.abs", "p2x8"],
-            "abs(1.0p2x8)",
+        // absFloat is exact at every format whose fields are at least 2.
+        assert_eq!(
+            evaluate_hook("FLOAT.abs", &[float_term("-1.0p2x8")]),
+            Ok(Ok(BuiltinResult::Value(float_term("1e0p2x8"))))
         );
         assert_uncomputed_format(
             evaluate_hook(
@@ -6578,10 +6601,10 @@ mod tests {
             &["FLOAT.div", "p113x15"],
             "div(1.0p113x15, 1.0p113x15)",
         );
-        assert_uncomputed_format(
+        // A value the literal reader holds exactly at a huge precision is negated exactly.
+        assert_eq!(
             evaluate_hook("FLOAT.neg", &[float_term("1.0p99999999999x8")]),
-            &["FLOAT.neg", "p99999999999x8"],
-            "neg(1.0p99999999999x8)",
+            Ok(Ok(BuiltinResult::Value(float_term("-1e0p99999999999x8"))))
         );
         // A field of 1 names a format k-rust does not compute, for every hook.
         for token in ["1.0p1x8", "1.0p8x1", "NaNp1x1"] {
@@ -6609,17 +6632,15 @@ mod tests {
                 &format!("div({left}, {right})"),
             );
         }
-        for hook in ["FLOAT.lt", "FLOAT.eq"] {
-            assert_uncomputed_format(
-                evaluate_hook(hook, &[float_term("1.0"), float_term("1.0p113x15")]),
-                &[hook, "p113x15"],
-                &format!("{hook}(1.0, 1.0p113x15)"),
-            );
-            assert_uncomputed_format(
-                evaluate_hook(hook, &[float_term("1.0p113x15"), float_term("1.0p24x200")]),
-                &[hook, "p113x15", "p24x200"],
-                &format!("{hook}(1.0p113x15, 1.0p24x200)"),
-            );
+        // A comparison has a value over any two formats, computed exactly as real numbers.
+        for (hook, holds) in [("FLOAT.lt", false), ("FLOAT.eq", true)] {
+            for (left, right) in [("1.0", "1.0p113x15"), ("1.0p113x15", "1.0p24x200")] {
+                assert_eq!(
+                    evaluate_hook(hook, &[float_term(left), float_term(right)]),
+                    Ok(Ok(boolean(holds))),
+                    "{hook}({left}, {right})"
+                );
+            }
         }
         // The decided mixed rule rounds to the operand format that contains the other: for
         // p113x15 and binary64 that is p113x15, which the backend does not compute; for p113x15
@@ -6636,7 +6657,12 @@ mod tests {
                 "FLOAT.add",
                 &[float_term("1.0p113x15"), float_term("1.0p24x200")],
             ),
-            &["FLOAT.add", "p113x15", "p24x200", "neither"],
+            &[
+                "FLOAT.add",
+                "p113x15",
+                "p24x200",
+                "krust-float-arbitrary-format-arithmetic",
+            ],
             "add(1.0p113x15, 1.0p24x200)",
         );
         // A field of 0 names no format.
@@ -7032,17 +7058,55 @@ mod tests {
         };
         let symbolic = Term::variable(Variable::new("F", Sort::simple("SortFloat")));
         let symbolic_int = Term::variable(Variable::new("I", Sort::simple("SortInt")));
-        let uncomputed = [
+        // Every format whose fields are at least 2 is a destination the backend computes.
+        let computed = [
             (
                 "FLOAT.round",
                 vec![float_term("1.0"), int(2), int(8)],
-                "p2x8",
+                "1e0p2x8",
             ),
             (
                 "FLOAT.round",
                 vec![float_term("1.0"), int(113), int(15)],
-                "p113x15",
+                "1e0p113x15",
             ),
+            (
+                "FLOAT.round",
+                vec![float_term("1.0p113x15"), int(53), int(11)],
+                "1.0000000000000000e+00p53x11",
+            ),
+            (
+                "FLOAT.round",
+                vec![float_term("0.1"), int(11), int(5)],
+                "999755859375e-13p11x5",
+            ),
+            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "1e0p11x5"),
+            (
+                "FLOAT.int2float",
+                vec![int(70_000), int(11), int(5)],
+                "Infinityp11x5",
+            ),
+            (
+                "FLOAT.int2float",
+                vec![int(-2049), int(11), int(5)],
+                "-2048e0p11x5",
+            ),
+        ];
+        for (hook, arguments, expected) in computed {
+            assert_eq!(
+                evaluate_hook(hook, &arguments),
+                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
+                "{}",
+                case(hook, &arguments)
+            );
+        }
+        for hook in ["FLOAT.maxValue", "FLOAT.minValue"] {
+            assert!(matches!(
+                evaluate_hook(hook, &[int(113), int(15)]),
+                Ok(Ok(BuiltinResult::Value(_)))
+            ));
+        }
+        let uncomputed = [
             (
                 "FLOAT.round",
                 vec![float_term("1.0"), int(1), int(8)],
@@ -7058,14 +7122,8 @@ mod tests {
                 vec![float_term("1.0"), int(1 << 40), int(8)],
                 "p1099511627776x8",
             ),
-            (
-                "FLOAT.round",
-                vec![float_term("1.0p113x15"), int(53), int(11)],
-                "p113x15",
-            ),
-            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "p11x5"),
-            ("FLOAT.maxValue", vec![int(113), int(15)], "p113x15"),
-            ("FLOAT.minValue", vec![int(113), int(15)], "p113x15"),
+            ("FLOAT.int2float", vec![int(1), int(11), int(1)], "p11x1"),
+            ("FLOAT.maxValue", vec![int(2), int(1)], "p2x1"),
             ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
         ];
         for (hook, arguments, format) in uncomputed {
@@ -7243,14 +7301,23 @@ mod tests {
         }
     }
 
-    /// A finite Float of a format the backend does not compute has a nearest integer, which
-    /// `Float2Int` does not compute.
+    /// A finite Float of any format whose fields are at least 2 has a nearest integer, which
+    /// `Float2Int` computes exactly (the tie 1.5 to the even 2); one of a format with a field of
+    /// 1 is still not read.
     #[test]
-    fn float_to_int_of_a_finite_uncomputed_format_is_unsupported() {
-        assert_uncomputed_format(
+    fn float_to_int_of_a_finite_generic_format_is_its_nearest_integer() {
+        assert_eq!(
             evaluate_hook("FLOAT.float2int", &[float_term("1.5p113x15")]),
-            &["FLOAT.float2int", "p113x15"],
-            "float2int(1.5p113x15)",
+            Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(2)))))
+        );
+        assert_eq!(
+            evaluate_hook("FLOAT.float2int", &[float_term("-1234.75p20x8")]),
+            Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(-1235)))))
+        );
+        assert_uncomputed_format(
+            evaluate_hook("FLOAT.float2int", &[float_term("1.5p2x1")]),
+            &["FLOAT.float2int", "p2x1"],
+            "float2int(1.5p2x1)",
         );
     }
 
@@ -8112,6 +8179,7 @@ mod tests {
                 ChosenClass::FloatRounding,
                 ChosenClass::OutsideDomain,
                 ChosenClass::RangeMapOrder,
+                ChosenClass::FloatSpelling,
             ]
             .map(ChosenClass::name),
             [
@@ -8125,7 +8193,51 @@ mod tests {
                 "float-rounding",
                 "outside-domain",
                 "rangemap-order",
+                "float-spelling",
             ]
+        );
+    }
+
+    /// `Float2String(F)` is one string the text does not name (kk:t471-float2string-spelling):
+    /// the class `float-spelling` wherever the evaluator writes a string for `F`, at binary64 and
+    /// at another format whose fields are at least 2, and nowhere it writes none (a format with a
+    /// field of 1, a non-ground argument). It names no row, is withheld in a strict execution,
+    /// and the detail of its withheld application cites t471.
+    #[test]
+    fn the_float_spelling_cites_its_ruling() {
+        let class = ChosenClass::FloatSpelling;
+        assert!(class.withheld_in_strict() && !class.may_be_undefined());
+        let chosen = |argument: Term| {
+            chosen_value(
+                "STRING.float2string",
+                &[argument],
+                HookOutcome::Unknown,
+                true,
+            )
+            .map(|chosen| chosen.class)
+        };
+        for token in [
+            "1.5",
+            "1.0f",
+            "-Infinity",
+            "NaN",
+            "1.5p20x8",
+            "1.e400p53x11",
+        ] {
+            assert_eq!(chosen(float_term(token)), Some(class), "{token}");
+        }
+        assert_eq!(chosen(float_term("1.0p1x8")), None);
+        assert_eq!(
+            chosen(Term::variable(Variable::new(
+                "F",
+                Sort::simple("SortFloat")
+            ))),
+            None
+        );
+        let detail = chosen_detail(&ChosenValue::new("STRING.float2string".into(), class), &[]);
+        assert!(
+            detail.contains("kk:t471-float2string-spelling") && detail.contains("no registry row"),
+            "{detail}"
         );
     }
 
