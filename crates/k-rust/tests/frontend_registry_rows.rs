@@ -6,16 +6,17 @@
 //!   literal token production and a regex matching it at its whole length, both at `prec(2)`.
 //!   The program parser lexes `abc` as the literal by the default, parsing `kw(abc)` and
 //!   failing to parse `name(abc)` as an ordinary failure, and records the reading on both
-//!   answers (`ParsedProgram::readings`, `ProgramParseError::readings`); views that carry no
-//!   record still stop at the tie, so krust answers fewer texts than literal-first does.
+//!   answers (`ParsedProgram::readings`, `ProgramParseError::readings`), as it does by
+//!   `literal-own-prec-below-regex` (`kk:t433-literal-own-prec-before-regex`, default
+//!   literal-first since KCore's rel51) beside a regex at a higher precedence.
 //! - `literal-two-token-productions` (`kk:t430-literal-two-prec`, default `per-production` since
-//!   KCore's rel51): one literal in two token productions at two precedences. A program every
-//!   reading parses alike parses with no reading recorded, and one where they part stops at the
-//!   literal, the halt naming the row, its default, which the frontend does not compute yet, and
-//!   its ticket `krust-rel51-pending-<row>` ([`REFUSED`]),
-//!   as at `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`) and
-//!   `literal-own-prec-below-regex` (`kk:t433-literal-own-prec-before-regex`), whose texts
-//!   keep their stops.
+//!   KCore's rel51): one literal in two token productions at two precedences. The program
+//!   parser lexes the literal as the token of the higher, so `bar(abc)` parses and `foo(abc)`
+//!   fails as an ordinary failure, each recording the reading, as
+//!   `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`, default
+//!   `per-production-token`) lexes `abc` as `Foo`'s token at `prec(1)` above the keyword's
+//!   default zero. Two tokens at the highest precedence, which neither row orders, still stop
+//!   at the literal, the halt naming the rows ([`REFUSED`]).
 //! - `kk:t112-prio-owise-written-rejected`, settled at sentences-as-written, so no registry row:
 //!   krust loads and compiles the text kompile rejects (the control that kills the evidence
 //!   mutant `t112-not-a-definition-evidence`), and its run reads the rule's two marks as
@@ -26,7 +27,7 @@ use k_rust::{
     backend::{Backend, BackendOptions, ExecuteRequest, KoreExecutionResult, ReadingModeArg},
     builtin::embedded,
     definition::ResolvedDefinition,
-    inner::{LITERAL_FIRST, ParseError, ProgramParser},
+    inner::{LITERAL_FIRST, PER_PRODUCTION, PER_PRODUCTION_TOKEN, ParseError, ProgramParser},
     k_rust_backend::{
         open_point::{Parameter, ParameterReading},
         registry_rows::{
@@ -74,8 +75,10 @@ fn load(file: &str, source: &str, module: &str) -> LoadedDefinition {
     .unwrap_or_else(|error| panic!("{file}: the text loads: {error}"))
 }
 
-/// The frontend rows, decided rest, where the frontend's choice is to refuse: a lexing halt at
-/// the row's point names the row (`inner::HaltReason`).
+/// The frontend rows whose halts name the row with its default and the ticket of the work left
+/// (`inner::HaltReason`): the program parser takes the defaults at these rows' texts, and the
+/// halts left are the cases it does not compute (two tokens at the highest precedence, a
+/// literal beside the layout, the generated Bison scanner).
 const REFUSED: [&str; 3] = [
     LITERAL_TWO_TOKEN_PRODUCTIONS,
     LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
@@ -143,10 +146,8 @@ fn outcomes(
                     {
                         assert!(
                             message.contains(&format!("{} ({halt_entry}, default ", row.name))
-                                && message.contains(&format!(
-                                    "ticket krust-rel51-pending-{}",
-                                    row.name
-                                ))
+                                && message
+                                    .contains(&format!("ticket krust-rel51-pending-{}", row.name))
                                 && message.contains(
                                     "krust does not compute the default yet, and refuses \
                                      rather than lex the token another way"
@@ -190,11 +191,13 @@ const T434_PROGRAMS: [&str; 3] = ["kw(abc)", "name(abc)", "name(cab)"];
 /// `kw` of the `Kw` token, and fails to parse `name(abc)` as an ordinary failure that names no
 /// entry, recording the reading at both, whose answers rest on it (under prec-order the lexer
 /// may give `Name`'s token, and the answers swap); the control `name(cab)`, a `Name` under every
-/// reading, parses with no reading recorded. krust still answers fewer texts than literal-first
-/// does, contradicting none: the record reaches a caller of the program parser only, the rule and configuration views and the Bison exporter
-/// still stop at the tie, and so does a literal at `prec(0)` level with the layout. The contrast
-/// at the cause: the regex at `prec(3)`, one above the literal's, where lexing still stops at
-/// `abc`, citing `kk:t433-literal-own-prec-before-regex`, in both programs that write it.
+/// reading, parses with no reading recorded. The record reaches a caller of the program parser
+/// only; the rule and configuration views take the literal too, recording nothing, and the
+/// Bison exporter and a literal at `prec(0)` level with the layout still stop. The contrast at
+/// the cause: the regex at `prec(3)`, one above the literal's, the pairing of
+/// `literal-own-prec-below-regex` (`kk:t433-literal-own-prec-before-regex`), whose default
+/// literal-first gives the same answers, recording that row instead. Moved: lexing stopped at
+/// `abc` there, the row's default not computed (cause: literal-first implemented).
 #[test]
 fn a_literal_level_with_a_regex_lexes_by_literal_first_and_records_it() {
     let row = Parameter::named(LITERAL_EQUAL_PREC_REGEX);
@@ -215,12 +218,20 @@ fn a_literal_level_with_a_regex_lexes_by_literal_first_and_records_it() {
     let higher = "module T434-LITERAL-EQUAL-PREC-REGEX\n  syntax Name ::= r\"[a-c]+\" \
                   [token, prec(3)]\n  syntax Kw ::= \"abc\" [token, prec(2)]\n  syntax Pgm ::= \
                   kw(Kw) | name(Name)\n  configuration <k> $PGM:Pgm </k>\nendmodule\n";
-    let t433 = "kk:t433-literal-own-prec-before-regex";
+    let below = vec![ParameterReading {
+        parameter: LITERAL_OWN_PREC_BELOW_REGEX,
+        reading: LITERAL_FIRST,
+    }];
     assert_eq!(
-        outcomes(higher, T434_MODULE, &T434_PROGRAMS, t433),
+        outcomes(
+            higher,
+            T434_MODULE,
+            &T434_PROGRAMS,
+            "kk:t433-literal-own-prec-before-regex"
+        ),
         [
-            Outcome::Halt(t433),
-            Outcome::Halt(t433),
+            Outcome::Parses(applied_to_token("kw", "Kw", "abc"), below.clone()),
+            Outcome::NoParse(below),
             Outcome::Parses(applied_to_token("name", "Name", "cab"), Vec::new()),
         ]
     );
@@ -253,26 +264,52 @@ fn t430_with(bar: &str, extra: &str, pgm: &str) -> String {
     )
 }
 
-/// At `kk:t430-literal-two-prec`'s text (unsettled), `Foo ::= "abc" [token, prec(1)]` beside
-/// `Bar ::= "abc" [token, prec(2)]`, the readings differ only in which productions may take the
-/// token `abc`: per-production lexes it as `Bar`, the higher precedence, and one-terminal gives
-/// one token the parse takes for either. Both parse `bar(abc)` alike, so krust parses it, to
-/// `$PGM`'s `bar` of the `Bar` token, with no reading recorded, as none is taken; at `foo(abc)`,
-/// which per-production refuses and one-terminal parses, lexing stops at `abc`, citing the
-/// entry. A program that fails to parse under one-terminal, `bar(abc`, fails under both, and is
-/// an ordinary failure naming no entry.
+/// The readings recorded at a program of a pairing of rows: `parameter` at `reading`, then the
+/// literal-first rows given.
+fn recorded(
+    parameter: &'static str,
+    reading: &'static str,
+    literal_first: &[&'static str],
+) -> Vec<ParameterReading> {
+    std::iter::once(ParameterReading { parameter, reading })
+        .chain(literal_first.iter().map(|parameter| ParameterReading {
+            parameter,
+            reading: LITERAL_FIRST,
+        }))
+        .collect()
+}
+
+/// Whether `outcome` parses, to a pattern whose printing names `named`, recording `readings`.
+fn parses_naming(outcome: &Outcome, named: &str, readings: &[ParameterReading]) -> bool {
+    matches!(outcome, Outcome::Parses(pattern, recorded)
+        if Printer::compact().print_pattern(pattern).contains(named) && recorded == readings)
+}
+
+/// At `kk:t430-literal-two-prec`'s text, `Foo ::= "abc" [token, prec(1)]` beside
+/// `Bar ::= "abc" [token, prec(2)]`, the row `literal-two-token-productions` decides
+/// per-production (KCore's rel51): the two productions write two tokens, and `Bar`'s, at the
+/// higher precedence, is tried first. So krust parses `bar(abc)`, to `$PGM`'s `bar` of the `Bar`
+/// token, and fails to parse `foo(abc)` as an ordinary failure naming no entry, `Foo`'s
+/// production yielding no token, as `bar(abc` fails; each records the reading, the answer
+/// resting on it (krust records it at every program that lexes such a token, `bar(abc)` too,
+/// which one-terminal parses alike). Moved: `foo(abc)` stopped at `abc`, citing the entry, and
+/// `bar(abc)` and `bar(abc` recorded nothing (cause: per-production implemented).
 ///
-/// The contrasts, which keep the stop at `bar(abc)` and at `abc` as a `Pgm`: a regex that
-/// matches `abc`, at a precedence above, between, level with or below the literal's, which
-/// pairs it with a regex (`kk:t433-literal-own-prec-before-regex`'s matter, no part of either
-/// reading); `Bar`'s production without `prec`; a third token production at `prec(2)`, two
-/// sorts at the top, where per-production has no one token; and `Pgm ::= Foo | Bar`, at whose
-/// `abc` one-terminal's parse is ambiguous and per-production's is `Bar`. The catalogue's
-/// texts of a keyword beside a literal token production (`kk:t431-literal-keyword-and-token`)
-/// and of a literal token production beside a higher regex
-/// (`kk:t433-literal-own-prec-before-regex`) keep their stops.
+/// The contrasts at the cause: a regex that matches `abc`, above, level with, between or below
+/// the literals' precedences, where the literal is taken still (literal-first, recorded at a
+/// regex at `Bar`'s `prec(2)` or above); `Bar`'s production without `prec`, at the default
+/// zero below `Foo`'s 1, where `abc` is `Foo`'s token and `bar(abc)` fails; and `Pgm ::= Foo |
+/// Bar`, whose `abc` is `Bar`'s token alone, no ambiguity. A third token production at
+/// `prec(2)` puts two sorts at the top, which neither row orders, and lexing still stops there,
+/// citing the entry. The catalogue's text of a keyword beside a literal token production
+/// (`kk:t431-literal-keyword-and-token`), decided per-production-token, lexes `abc` as `Foo`'s
+/// token at `prec(1)` above the keyword's default zero, and as the keyword at `prec(-1)`; that
+/// of a literal token production beside a higher regex
+/// (`kk:t433-literal-own-prec-before-regex`) lexes it as the literal, literal-first.
 #[test]
-fn a_literal_at_two_precedences_parses_where_every_reading_parses_alike() {
+fn a_literal_at_two_precedences_lexes_as_the_token_of_the_higher() {
+    let per_production =
+        |rows: &[&'static str]| recorded(LITERAL_TWO_TOKEN_PRODUCTIONS, PER_PRODUCTION, rows);
     assert_eq!(
         outcomes(
             T430_TEXT,
@@ -281,54 +318,71 @@ fn a_literal_at_two_precedences_parses_where_every_reading_parses_alike() {
             T430_ENTRY
         ),
         [
-            Outcome::Parses(applied_in(T430_MODULE, "bar", "Bar", "abc"), Vec::new()),
-            Outcome::Halt(T430_ENTRY),
-            Outcome::NoParse(Vec::new()),
+            Outcome::Parses(
+                applied_in(T430_MODULE, "bar", "Bar", "abc"),
+                per_production(&[])
+            ),
+            Outcome::NoParse(per_production(&[])),
+            Outcome::NoParse(per_production(&[])),
         ]
     );
 
     let (bar, pgm) = ("token, prec(2)", "foo(Foo) | bar(Bar)");
-    assert_eq!(
-        outcomes(
-            &t430_with(bar, "", pgm),
-            T430_MODULE,
-            &["bar(abc)"],
-            T430_ENTRY
-        ),
-        [Outcome::Parses(
-            applied_in(T430_MODULE, "bar", "Bar", "abc"),
-            Vec::new()
-        )],
-        "the module the contrasts vary is the catalogue's"
-    );
-    let mut contrasts = [3, 2, 1, 0]
-        .map(|prec| {
-            (
-                t430_with(
-                    bar,
-                    &format!("  syntax Name ::= r\"[a-c]+\" [token, prec({prec})]\n"),
-                    pgm,
-                ),
-                "bar(abc)",
-            )
-        })
-        .to_vec();
-    contrasts.extend([
-        (t430_with("token", "", pgm), "bar(abc)"),
-        (
-            t430_with(bar, "  syntax Baz ::= \"abc\" [token, prec(2)]\n", pgm),
-            "bar(abc)",
-        ),
-        (t430_with(bar, "", "foo(Foo) | bar(Bar) | Foo | Bar"), "abc"),
-    ]);
-    for (source, program) in contrasts {
+    let with_regex = |prec: i32| {
+        t430_with(
+            bar,
+            &format!("  syntax Name ::= r\"[a-c]+\" [token, prec({prec})]\n"),
+            pgm,
+        )
+    };
+    for (prec, rows) in [
+        (3, &[LITERAL_OWN_PREC_BELOW_REGEX][..]),
+        (2, &[LITERAL_EQUAL_PREC_REGEX][..]),
+        (1, &[][..]),
+        (0, &[][..]),
+    ] {
+        let source = with_regex(prec);
         assert_eq!(
-            outcomes(&source, T430_MODULE, &[program], T430_ENTRY),
-            [Outcome::Halt(T430_ENTRY)],
+            outcomes(&source, T430_MODULE, &["bar(abc)"], T430_ENTRY),
+            [Outcome::Parses(
+                applied_in(T430_MODULE, "bar", "Bar", "abc"),
+                per_production(rows)
+            )],
             "{source}"
         );
     }
+    let source = t430_with("token", "", pgm);
+    assert_eq!(
+        outcomes(&source, T430_MODULE, &["bar(abc)", "foo(abc)"], T430_ENTRY),
+        [
+            Outcome::NoParse(per_production(&[])),
+            Outcome::Parses(
+                applied_in(T430_MODULE, "foo", "Foo", "abc"),
+                per_production(&[])
+            ),
+        ],
+        "{source}"
+    );
+    let source = t430_with(bar, "", "foo(Foo) | bar(Bar) | Foo | Bar");
+    let [outcome] = &outcomes(&source, T430_MODULE, &["abc"], T430_ENTRY)[..] else {
+        panic!("one program");
+    };
+    assert!(
+        parses_naming(outcome, "SortBar", &per_production(&[])),
+        "{source}: {outcome:?}"
+    );
+    let source = t430_with(bar, "  syntax Baz ::= \"abc\" [token, prec(2)]\n", pgm);
+    assert_eq!(
+        outcomes(&source, T430_MODULE, &["bar(abc)"], T430_ENTRY),
+        [Outcome::Halt(T430_ENTRY)],
+        "{source}"
+    );
 
+    let per_production_token = recorded(
+        LITERAL_KEYWORD_AND_TOKEN_PRODUCTION,
+        PER_PRODUCTION_TOKEN,
+        &[],
+    );
     assert_eq!(
         outcomes(
             T431_TEXT,
@@ -336,16 +390,42 @@ fn a_literal_at_two_precedences_parses_where_every_reading_parses_alike() {
             &["exp(abc)", "foo(abc)"],
             T431_ENTRY
         ),
-        [Outcome::Halt(T431_ENTRY), Outcome::Halt(T431_ENTRY)]
+        [
+            Outcome::NoParse(per_production_token.clone()),
+            Outcome::Parses(
+                applied_in(T431_MODULE, "foo", "Foo", "abc"),
+                per_production_token.clone()
+            ),
+        ]
     );
-    assert_eq!(
-        outcomes(
-            T433_TEXT,
-            T433_MODULE,
-            &["kw(abc)", "name(abc)"],
-            T433_ENTRY
-        ),
-        [Outcome::Halt(T433_ENTRY), Outcome::Halt(T433_ENTRY)]
+    let keyword_above = "module T431-LITERAL-KEYWORD-AND-TOKEN\n  syntax Exp ::= \"abc\"\n  \
+                         syntax Foo ::= \"abc\" [token, prec(-1)]\n  syntax Pgm ::= exp(Exp) | \
+                         foo(Foo)\n  configuration <k> $PGM:Pgm </k>\nendmodule\n";
+    let keyword = outcomes(
+        keyword_above,
+        T431_MODULE,
+        &["exp(abc)", "foo(abc)"],
+        T431_ENTRY,
+    );
+    assert!(
+        parses_naming(
+            &keyword[0],
+            "Lblabc'Unds'T431-LITERAL-KEYWORD-AND-TOKEN'Unds'Exp{}()",
+            &per_production_token
+        ) && keyword[1] == Outcome::NoParse(per_production_token.clone()),
+        "{keyword_above}: {keyword:?}"
+    );
+
+    let below = recorded(LITERAL_OWN_PREC_BELOW_REGEX, LITERAL_FIRST, &[]);
+    let t433 = outcomes(
+        T433_TEXT,
+        T433_MODULE,
+        &["kw(abc)", "name(abc)"],
+        T433_ENTRY,
+    );
+    assert!(
+        parses_naming(&t433[0], "SortKw", &below) && t433[1] == Outcome::NoParse(below.clone()),
+        "{t433:?}"
     );
 
     for row in REFUSED {
