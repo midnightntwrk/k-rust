@@ -328,8 +328,6 @@ strict = false
 "kk:t716-rangemap-choice-which-key#least-first" = { status = "uncovered", waits_on = "NDHOOKS" }
 "kk:t716-rangemap-choice-which-key#rest" = { status = "uncovered", waits_on = "NDHOOKS" }
 "kk:t716-rangemap-choice-which-key#value-order" = { status = "uncovered", waits_on = "NDHOOKS" }
-"kk:t717-rangemap-update-improper-range/remove-improper-range#remove-no-value" = { status = "uncovered", waits_on = "COLLSLICE" }
-"kk:t717-rangemap-update-improper-range/remove-improper-range#remove-unchanged" = { status = "uncovered", waits_on = "COLLSLICE" }
 "kk:t717-rangemap-update-improper-range/update-improper-range#rest" = { status = "uncovered", waits_on = "COLLSLICE" }
 "kk:t717-rangemap-update-improper-range/update-improper-range#update-no-value" = { status = "uncovered", waits_on = "COLLSLICE" }
 "kk:t717-rangemap-update-improper-range/update-improper-range#update-unchanged" = { status = "uncovered", waits_on = "COLLSLICE" }

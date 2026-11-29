@@ -4,8 +4,8 @@
 # beside it from this file. It kills t790-by-kywd-taken and t790-by-id-taken (MUTATIONS.toml).
 module = "C798-KD790-T790-ID-RENAMED"
 argument = '''
-Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-derivation below uses only the hand-written sentences, which the shaped text keeps.
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c796: i2b's added
+one-value axiom gives i2b(2, 258, le) a value, which t790's reading rest leaves possibly none.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), a plain sort E;
 one constant le at E declared with symbol'Kywd'{}("littleEndianBytes"), LE's attribute
 (domains.md:2043), whose id, Lblle, is none of the ids kompile writes for BYTES' constants (Lbl

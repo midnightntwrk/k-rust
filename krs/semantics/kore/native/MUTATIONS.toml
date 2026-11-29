@@ -3108,7 +3108,7 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is tak
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-unchanged-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unchanged is taken at remove-improper-range: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, the one final r([0, 5) r|-> 1). The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
+misunderstanding = "kk:t717-rangemap-update-improper-range (2)'s value, the registry's text column at remove-improper-range (mutant remove-unchanged; no reading of the entry), is taken: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, the one final r([0, 5) r|-> 1). The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
@@ -3120,7 +3120,7 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unch
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-no-value-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-no-value is taken at remove-improper-range: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, done of the empty set. The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
+misunderstanding = "the registry's llvm column at kk:t717-rangemap-update-improper-range's remove-improper-range (mutant remove-no-value; no reading of the entry, (2)) is taken: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, done of the empty set. The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''

@@ -3033,6 +3033,22 @@ thread_local! {
     /// the kill search, call after call.
     pub(crate) static HELD_MUTANT_RUNS: std::cell::RefCell<Vec<usize>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// The runs each lead made ahead may make and the runs every lead together may hold
+    /// (`search::Search::lead_runs`), in place of the command's.
+    pub(crate) static LEAD_RUNS: std::cell::Cell<Option<(usize, usize)>> =
+        const { std::cell::Cell::new(None) };
+    /// What each lead made ahead that a call of the kill search took had read (`run --jobs`,
+    /// `search::ahead::CallRead`): whether the mutant was refused, whether a test it ran
+    /// killed, how many tests it ran, and how many its call's order holds.
+    pub(crate) static LEAD_READS: std::cell::RefCell<Vec<(bool, bool, usize, usize)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// How many leads made ahead no call of their mutation took (`run --jobs`): dropped unread.
+    pub(crate) static UNFOLLOWED_LEADS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+    /// The last `run --jobs` command's most mutant runs its leads drew at once, and the most one
+    /// lead kept (`jobs::Admission::lead_runs_most`).
+    pub(crate) static HELD_LEAD_RUNS: std::cell::Cell<(usize, usize)> =
+        const { std::cell::Cell::new((0, 0)) };
     /// The command stops (panics with [`STOPPED`]) once this many slices of full rows wrote
     /// their records, as a kill stops it mid-mutation.
     pub(crate) static STOP_AFTER_SLICES: std::cell::Cell<Option<usize>> =
