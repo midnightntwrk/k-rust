@@ -114,16 +114,21 @@ pub(super) fn evaluate(
     result: ResultCollection<'_>,
 ) -> HookResult<BuiltinResult> {
     type Build = fn(&[Term], Option<&SortGraph>, &RangeMapSymbols) -> HookResult<BuiltinResult>;
-    let built = |build: Build| match &symbols {
-        Some(symbols) => build(arguments, sorts, symbols),
-        None => Ok(BuiltinResult::NotApplicable),
+    // The arity is the hook's own, checked before the definition's symbols are asked for: an
+    // application of the wrong arity is wrong whether or not the definition writes range maps.
+    let built = |build: Build, arity: usize| {
+        expect_arity(hook, arguments, arity)?;
+        match &symbols {
+            Some(symbols) => build(arguments, sorts, symbols),
+            None => Ok(BuiltinResult::NotApplicable),
+        }
     };
     match hook {
-        "RANGEMAP.updateRng" => built(update),
-        "RANGEMAP.removeRng" => built(remove),
-        "RANGEMAP.removeAll" => built(remove_all),
-        "RANGEMAP.difference" => built(difference),
-        "RANGEMAP.updateAll" => built(update_all),
+        "RANGEMAP.updateRng" => built(update, 3),
+        "RANGEMAP.removeRng" => built(remove, 2),
+        "RANGEMAP.removeAll" => built(remove_all, 2),
+        "RANGEMAP.difference" => built(difference, 2),
+        "RANGEMAP.updateAll" => built(update_all, 2),
         "RANGEMAP.elementRng" => element(arguments),
         "RANGEMAP.concat" => concat(arguments),
         "RANGEMAP.lookup" => lookup(arguments),
@@ -437,11 +442,15 @@ fn size(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<BuiltinResu
     split_writing(&arguments[0], count, int_term(BigInt::from(pieces.len())))
 }
 
+/// A range map's written pieces, sorted by their lower bounds, and its ranges, each with whether
+/// it fuses written pieces ([`pairs`]).
+type Pairs = (Vec<Piece>, Vec<(Piece, bool)>);
+
 /// The range/value pairs of a ground range map argument as [`size`] counts them: its written
 /// pieces, sorted by their lower bounds, and its ranges ([`merged`]), each with whether it fuses
 /// written pieces. `None` where the argument is not read here or two contiguous values' equality
 /// is not decided.
-fn pairs(map: &Term, sorts: Option<&SortGraph>) -> Option<(Vec<Piece>, Vec<(Piece, bool)>)> {
+fn pairs(map: &Term, sorts: Option<&SortGraph>) -> Option<Pairs> {
     let pieces = read(map)?;
     let ranges = merged(&pieces, sorts)?;
     Some((pieces, ranges))

@@ -881,7 +881,9 @@ fn range_map_builders_compute_the_bindings_they_describe() {
             item(value)
         )
     };
-    let cases: Vec<(String, Vec<(i64, i64, i64)>)> = vec![
+    // A case: the application's text and the `[low, high) r|-> value` pieces of its value.
+    type Case = (String, Vec<(i64, i64, i64)>);
+    let cases: Vec<Case> = vec![
         // domains.md:564-566: the update binds the range to its value over the map.
         (
             update(&two, 1, 6, 3),
