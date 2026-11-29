@@ -728,6 +728,19 @@ point = "abs-nan"
 reading = "kk:t143-float-special-operands/abs-nan#abs-nan"
 labels = ["KORE-NATIVE.t143-abs-nan-of-format"]
 
+# KDFOLLOWD (kore.k, FLOATSLICE, fNeg; q-hookprobe's measured row): --Float at a NaN literal is a NaN
+# of its format (fNegNaN), whose datum nan-sign-after-negation's rest leaves unnamed (hNaNAny, rule
+# t143-nan-sign-after-negation-rest); the comparisons read it as a NaN. Alternative: rest,
+# t143-neg-nan-rest-taken (the unnamed application, nothing read back), killed by
+# native/controls/c1786-kdfollowd-t143-neg-nan-compare (c980-kdweaker-keq-neg-nan-number rests on this
+# row too, its expectation waived).
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-neg-nan"
+point = "neg-nan"
+reading = "kk:t143-float-special-operands/neg-nan#neg-nan"
+labels = ["KORE-NATIVE.t143-neg-nan-of-format"]
+
 # KDFLOATM (kore.k, FLOATSLICE, fArithZero and fSumZero; q-floatm's measured row, policy per-case):
 # an exact zero sum or difference is the negative zero where both addends are negative zeros
 # (nan-and-negative-zero; the host's sum there), else the positive zero of the format (signed-limits,

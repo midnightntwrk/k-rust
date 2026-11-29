@@ -13086,14 +13086,24 @@ module KORE-NATIVE
   // decides rest (parameter float-nan-sign-after-negation, a departure: no measured sense survives),
   // whose value is some: --Float is declared total (domains.md:1562) and the operand is one element
   // (t90-nan-literal-one-element, KDNANK), so the result is one datum, a NaN of the operand's format
-  // by neg-nan, which no sentence names. That is the unnamed application (hUnnamed, as at
-  // t296-range-neg-unnamed), never the host's --Float, whose sign would be its own choice. The probe
+  // by neg-nan, which no sentence names. That is the unnamed application, never the host's --Float,
+  // whose sign would be its own choice. Two rules, one per point (KDFOLLOWD): neg-nan makes the
+  // value a NaN of the literal's format N, M (fNegNaN(N, M), rule t143-neg-nan-of-format), and
+  // nan-sign-after-negation's rest leaves which NaN datum it is unnamed (rule
+  // t143-nan-sign-after-negation-rest): hNaNAny(N, M), KDFOLLOWB's carrier, written as the unnamed
+  // application and read as one element as hUnnamed is, and read back by the comparisons as a NaN of
+  // its format, false at every NaN whichever datum (kk:t144-float-comparisons (2)); signFloat, --Float
+  // and ==K at it keep the unnamed argument, as at hUnnamed. Alternative of neg-nan: the reading rest,
+  // one Float the interpretation gives that no sentence states to be a NaN, of which nothing is read
+  // back (hUnnamed; t143-neg-nan-rest-taken, control c1786-kdfollowd-t143-neg-nan-compare). The probe
   // alternative sign-kept (the literal's element) is t143-nan-sign-after-negation-sign-kept-taken;
   // sign-flips (a new element with the sign set) has no carrier in kore.k, which holds no negative
   // NaN (a signed NaN is no literal, fBody), so it is built where it shows: signFloat over the
   // unnamed NaN answers true (t143-nan-sign-after-negation-sign-flips-taken, an edit of rule
   // t296-hook-arg-unnamed, section 11, KDUNNAMED; control c950).
-  rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(_, _)) => hUnnamed
+  syntax HVal ::= fNegNaN(Int, Int) [function, total, symbol(fNegNaN)]   // --Float at a NaN literal of the format N, M: a NaN of that format (neg-nan)
+  rule [t143-neg-nan-of-format]: fNeg(fNaN(N, M)) => fNegNaN(N, M)
+  rule [t143-nan-sign-after-negation-rest]: fNegNaN(N, M) => hNaNAny(N, M)
   // At a token Infinity: kk:t143-float-special-operands's point neg-infinity, decided neg-infinity
   // (parameter float-neg-infinity, measured): the datum with the other sign, the one the token of
   // the other sign of the operand's format writes (domains.md:1496, whose tokens carry an optional

@@ -2286,6 +2286,14 @@ misunderstanding = "kk:t143-float-special-operands's point abs-nan is taken at i
   replace = '''rule [t143-abs-nan-of-format]: fAbs(fNaN(_, _)) => hUnnamed'''
 
 [[mutation]]
+id = "t143-neg-nan-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point neg-nan is taken at its reading rest: --Float at a NaN is the value an interpretation gives, one Float (--Float is total, domains.md:1562) that no sentence names and none states to be a NaN, the unnamed application of which nothing is read back (hUnnamed), against the registry's decided default neg-nan (parameter float-neg-nan, measured: a NaN of the operand's format, its datum left unnamed by nan-sign-after-negation's rest). The edit is at the rule t143-neg-nan-of-format (kore.k, FLOATSLICE, fNeg). native/controls/c1786-kdfollowd-t143-neg-nan-compare kills it: {c(false)} under the default, ==Float being false at every NaN (kk:t144-float-comparisons (2)); taken, eq at the unnamed argument keeps the ticket KK-WAVE0-S2-HOOK-ARG (krust krun of the mutant's own kcompile and answer.ts, KDFOLLOWD). native/controls/c980-kdweaker-keq-neg-nan-number rests on the same default but does not kill it: ==K over the unnamed value is the unnamed application under both, its expectation waived (KK-UNNAMED-DATA)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-neg-nan-of-format]: fNeg(fNaN(N, M)) => fNegNaN(N, M)'''
+  replace = '''rule [t143-neg-nan-of-format]: fNeg(fNaN(_, _)) => hUnnamed'''
+
+[[mutation]]
 id = "t143-zero-result-sign-signed-limits-taken"
 misunderstanding = "kk:t143-float-special-operands's pick signed-limits is taken at every case of its point zero-result-sign: an exact zero sum or difference is the positive zero of the format, also where both addends are negative zeros, against the registry's decided per-case policy (parameter float-zero-result-sign, measured: (-0.0) +Float (-0.0) and (-0.0) -Float 0.0 are -0.0, nan-and-negative-zero's pick there). The edit is at the rule t143-zero-result-sign-nan-and-negative-zero (kore.k, FLOATSLICE, fSumZero). native/controls/c508-floatslice-t143-zero-result-sign kills it: c(0.0p53x11, -0.0p24x8) under the default; taken, c(0.0p53x11, 0.0p24x8)"
   [[mutation.edit]]
@@ -3102,11 +3110,11 @@ misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k not
 
 [[mutation]]
 id = "t143-nan-sign-after-negation-sign-kept-taken"
-misunderstanding = "A probe, no reading (kk:t143-float-special-operands's kore.k note): --Float of a NaN literal is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true, against t143's point nan-sign-after-negation, decided rest (parameter float-nan-sign-after-negation, a departure): one NaN datum of the operand's format that no sentence names. The edit is at the rule t143-nan-sign-after-negation-rest (kore.k, FLOATSLICE, fNeg): the literal's element written in kore.k's spelling. native/controls/c933-kdnank-t143-nan-neg-rest kills it: {c(neg(NaN))} under kore.k; taken, {c(NaNp53x11)} (krust krun of the mutant's own kcompile, KDNANK). sign-flips, the other probe, is t143-nan-sign-after-negation-sign-flips-taken (KDUNNAMED)"
+misunderstanding = "A probe, no reading (kk:t143-float-special-operands's kore.k note): --Float of a NaN literal is the literal's element, so signFloat(--Float NaN) is false and (--Float NaN) ==K NaN true, against t143's point nan-sign-after-negation, decided rest (parameter float-nan-sign-after-negation, a departure): one NaN datum of the operand's format that no sentence names. The edit is at the rule t143-nan-sign-after-negation-rest (kore.k, FLOATSLICE, fNegNaN, the NaN neg-nan gives; KDFOLLOWD split it from rule t143-neg-nan-of-format): the literal's element written in kore.k's spelling. native/controls/c933-kdnank-t143-nan-neg-rest kills it: {c(neg(NaN))} under kore.k; taken, {c(NaNp53x11)} (krust krun of the mutant's own kcompile, KDNANK). sign-flips, the other probe, is t143-nan-sign-after-negation-sign-flips-taken (KDUNNAMED)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(_, _)) => hUnnamed'''
-  replace = '''rule [t143-nan-sign-after-negation-rest]: fNeg(fNaN(N, M)) => hStr("NaN" +String fSuf(N, M))'''
+  find = '''rule [t143-nan-sign-after-negation-rest]: fNegNaN(N, M) => hNaNAny(N, M)'''
+  replace = '''rule [t143-nan-sign-after-negation-rest]: fNegNaN(N, M) => hStr("NaN" +String fSuf(N, M))'''
 
 [[mutation]]
 id = "t143-nan-sign-after-negation-sign-flips-taken"
