@@ -372,6 +372,103 @@ fn a_refused_mutation_runs_nothing_and_writes_nothing() {
     );
 }
 
+/// RESOLVE: under `run --jobs 4` a refused mutation is resolved on the command's jobs beside
+/// the others, once, for `untargeted_rules` alone: as in the serial run it gets its refusal's row,
+/// no memo record and no call, every other mutation its memo record, and the rows, the
+/// untargeted rules and the cache's files are the serial run's. The progress says `run: resolved
+/// n of N`, n rising to N, the live resolutions after those the resolution memo settled.
+#[test]
+fn a_refused_mutation_resolved_on_the_jobs_writes_nothing() {
+    let list = MutationList::read(&flow("calc").join("MUTATIONS.toml")).unwrap();
+    let total = list.mutations.len();
+    let outputs = ["1", "4"].map(|jobs| {
+        let dir = calc(&format!("refused-jobs-{jobs}"));
+        let lines = std::sync::Mutex::new(Vec::<String>::new());
+        let progress = |line: &str| lines.lock().unwrap().push(line.to_owned());
+        let mut runs = Vec::new();
+        for round in ["cold", "warm"] {
+            lines.lock().unwrap().clear();
+            let front = FrontEnd {
+                progress: Some(&progress),
+                ..refusing("sub-off-by-one")
+            };
+            let (document, _) = command(&dir, "run", mutations(&dir), &["--jobs", jobs], front);
+            let refused = row(&document, "sub-off-by-one");
+            assert_eq!(refused["status"], "invalid-mutation", "{refused:#}");
+            assert_eq!(refused["reason"], "generated-only");
+            assert_eq!(refused["calls"], json!([]));
+            let cache = dir.join(".kink-flow");
+            let spec = Sha256Digest::parse(document["spec"]["digest"].as_str().unwrap()).unwrap();
+            for mutation in &list.mutations {
+                assert_eq!(
+                    resolution_path(&cache, spec, mutation).is_file(),
+                    mutation.id != "sub-off-by-one",
+                    "--jobs {jobs} {round}: {}",
+                    mutation.id
+                );
+            }
+            let untargeted = document["untargeted_rules"].clone();
+            assert!(
+                !untargeted
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|rule| rule["start_line"] == 23),
+                "{untargeted:#?}"
+            );
+            let lines = lines.lock().unwrap().clone();
+            let from_memo = lines
+                .iter()
+                .find_map(|line| {
+                    line.strip_prefix("run: ")?
+                        .strip_suffix(&format!(
+                            " of {total} mutations settled from the resolution memo"
+                        ))?
+                        .parse::<usize>()
+                        .ok()
+                })
+                .unwrap_or(0);
+            let live = total - from_memo;
+            let resolved = lines
+                .iter()
+                .filter_map(|line| line.strip_prefix("run: resolved "))
+                .map(|counted| {
+                    let (n, of) = counted.split_once(" of ").expect("n of N");
+                    assert_eq!(of, live.to_string(), "--jobs {jobs} {round}: {lines:?}");
+                    n.parse::<usize>().unwrap()
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                resolved.first(),
+                Some(&1),
+                "--jobs {jobs} {round}: {lines:?}"
+            );
+            assert_eq!(
+                resolved.last(),
+                Some(&live),
+                "--jobs {jobs} {round}: {lines:?}"
+            );
+            assert!(resolved.is_sorted(), "{lines:?}");
+            let rows = document["mutations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| {
+                    (
+                        row["id"].clone(),
+                        row["status"].clone(),
+                        row["reason"].clone(),
+                        row["killer"].clone(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            runs.push((rows, untargeted, files(&cache)));
+        }
+        runs
+    });
+    assert_eq!(outputs[1], outputs[0]);
+}
+
 /// A fuzz kill job of a mutation the front end refused is refused before anything runs, with the
 /// front end's next step.
 #[test]
