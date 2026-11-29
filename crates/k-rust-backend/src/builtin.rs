@@ -3309,11 +3309,16 @@ pub(crate) fn builtin_power_ceil_equation(
 /// takes at its base ([`negative_power`]): `None` for any other term and for an exponent that
 /// is a non-negative integer.
 ///
-/// The point is the hook's, at integers: `None` too where an argument's sort is not read as
-/// the integers in `definition` ([`BackendDefinition::reads_as`]), as at a `SortInt` declared
-/// without the hook `INT.Int` (kk:t405-hook-attribute D). The hook does not compute there (the
-/// evaluation entry declines such arguments), and the exponent's text, `-1` included, is a
-/// value of a sort with no hook, no negative integer.
+/// The point is the hook's, at integers: it is found wherever the hook computes, at every
+/// argument sort `definition` gives the integers by its hook
+/// ([`BackendDefinition::has_domain`]), the builtin's name or another (`SortN` hooked
+/// `INT.Int`), since the hook's evaluation reads its arguments there ([`reads_as_builtin`]) and
+/// its answer at a negative exponent rests on the point there as at `SortInt`. The literals
+/// are read as that evaluation reads them, in the definition's sorts ([`HookSorts`]). `None`
+/// where an argument's sort is not the integers, as at a `SortInt` declared without the hook
+/// `INT.Int` (kk:t405-hook-attribute D): the hook does not compute there (the evaluation entry
+/// declines such arguments), and the exponent's text, `-1` included, is a value of a sort with
+/// no hook, no negative integer.
 pub(crate) fn power_point(
     definition: &crate::definition::BackendDefinition,
     term: &Term,
@@ -3332,10 +3337,11 @@ pub(crate) fn power_point(
     };
     if !arguments
         .iter()
-        .all(|argument| definition.reads_as(&argument.sort(), DomainKind::Int))
+        .all(|argument| definition.has_domain(&argument.sort(), DomainKind::Int))
     {
         return None;
     }
+    let _sorts = HookSorts::enter(Some(definition.sort_table()));
     if read_int(&arguments[1]).is_some_and(|exponent| exponent.sign() != Sign::Minus) {
         return None;
     }
@@ -4551,10 +4557,13 @@ fn k_sequence_head(term: &Term) -> Option<&Term> {
 /// declares `SortN` with `hook{}("INT.Int")`, `\dv{SortN{}}("3")` is the integer 3, the same
 /// element `\dv{SortInt{}}("3")` is where `SortInt` carries that hook. A hook whose description
 /// reads an Int argument, a bound, a key or an index, reads that integer, so it reads it at
-/// `SortN` as at `SortInt`. Outside a hook evaluation, and under one whose facts are no loaded
-/// definition's (the frontend's constant fold), only the name is read, as before: no other
-/// sort's kind is known there (the SMT encoding, which maps sorts by name, reads through these
-/// readers too, and is not reached).
+/// `SortN` as at `SortInt`. The test of the other sort is the definition's
+/// (`BackendDefinition::has_domain`, over the same table of sorts), so a site that states what a
+/// hook evaluation computes asks that and agrees with these readers; one that reads the
+/// arguments as the evaluation reads them opens a [`HookSorts`] scope itself ([`power_point`]).
+/// Outside such a scope, and under one whose facts are no loaded definition's (the frontend's
+/// constant fold), only the name is read, as before: no other sort's kind is known there (the
+/// SMT encoding, which maps sorts by name, reads through these readers too, and is not reached).
 ///
 /// The fast path is the name; the definition is consulted only for another sort. A sort of the
 /// builtin's name that the definition declares without the builtin's hook is still read by its
@@ -4565,7 +4574,7 @@ fn reads_as_builtin(sort: &Sort, builtin: BuiltinSort, kind: DomainKind) -> bool
         || HOOK_SORTS.with_borrow(|sorts| {
             sorts
                 .as_ref()
-                .is_some_and(|sorts| crate::definition::domain_kind_in(sorts, sort) == Some(kind))
+                .is_some_and(|sorts| crate::definition::has_domain_in(sorts, sort, kind))
         })
 }
 

@@ -1274,6 +1274,9 @@ const HOOKED_INT_DEFINITION: &str = indoc! {r#"
             [function{}(), functional{}(), total{}(), hook{}("INT.lt")]
         hooked-symbol LblandB{}(SortB{}, SortB{}) : SortB{}
             [function{}(), functional{}(), total{}(), hook{}("BOOL.and")]
+        hooked-symbol LblpowN{}(SortN{}, SortN{}) : SortN{} [function{}(), hook{}("INT.pow")]
+        hooked-symbol LbliteN{}(SortB{}, SortN{}, SortN{}) : SortN{}
+            [function{}(), functional{}(), total{}(), hook{}("KEQUAL.ite")]
         hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
         hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
         hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
@@ -1407,4 +1410,55 @@ fn a_fused_range_maps_size_at_a_sort_hooked_int_is_the_merged_count() {
         result,
         BuiltinResult::Value(term(&definition, r#"\dv{SortN{}}("1")"#))
     );
+}
+
+/// `INT.pow` computes at `SortN`, hooked `INT.Int`, as at `SortInt`, and its answer at a negative
+/// exponent rests on int-pow-negative there too: the point is found wherever the hook reads its
+/// arguments (`builtin::power_point`, `BackendDefinition::has_domain`). Its literals are read as
+/// the evaluation reads them, in the definition's sorts: `X ^ -1` is at the point with the
+/// readings of an unknown base, `1 ^ X` with the one reading of a unit base, and `X ^ 2`, whose
+/// exponent is a non-negative integer, at none.
+#[test]
+fn a_power_at_a_sort_hooked_int_under_another_name_is_at_its_open_point() {
+    use crate::open_point::{OpenPoint, chosen_reading};
+    let definition = load(HOOKED_INT_DEFINITION);
+    let point = OpenPoint::INT_POW_NEGATIVE;
+    let power =
+        |pattern: &str| crate::builtin::power_point(&definition, &term(&definition, pattern));
+    let mut unknown_base = vec![chosen_reading(point, true), chosen_reading(point, false)];
+    unknown_base.dedup();
+    assert_eq!(
+        power(r#"LblpowN{}(X:SortN{}, \dv{SortN{}}("-1"))"#),
+        Some((point, unknown_base))
+    );
+    assert_eq!(
+        power(r#"LblpowN{}(\dv{SortN{}}("1"), X:SortN{})"#),
+        Some((point, vec![chosen_reading(point, true)]))
+    );
+    assert_eq!(power(r#"LblpowN{}(X:SortN{}, \dv{SortN{}}("2"))"#), None);
+}
+
+/// The hook `KEQUAL.ite` reads its condition at `SortB`, hooked `BOOL.Bool`, as a Boolean, so a
+/// literal condition there selects one operand, and the definedness of the one it discards is
+/// what is deferred (`deferred::deferred_positions`, through `deferred::bool_literal`): the
+/// `else` operand under `true`, the `then` operand under `false`. A symbolic condition decides
+/// nothing, and both operands stay deferred.
+#[test]
+fn a_literal_condition_at_a_sort_hooked_bool_under_another_name_selects_its_operand() {
+    let definition = load(HOOKED_INT_DEFINITION);
+    for (condition, deferred) in [
+        (r#"\dv{SortB{}}("true")"#, vec![2]),
+        (r#"\dv{SortB{}}("false")"#, vec![1]),
+        ("C:SortB{}", vec![1, 2]),
+    ] {
+        let conditional = term(
+            &definition,
+            &format!("LbliteN{{}}({condition}, X:SortN{{}}, Y:SortN{{}})"),
+        );
+        assert_eq!(
+            crate::deferred::deferred_positions(&definition, &conditional),
+            deferred,
+            "{condition}"
+        );
+    }
 }

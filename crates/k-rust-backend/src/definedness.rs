@@ -1374,13 +1374,38 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
                 Some(crate::smt::SmtType::Hook(crate::smt::SExpr::Atom(operator))) if operator == ">=")
             && candidate.argument_sorts == [exponent.sort(), exponent.sort()]
     })?;
-    let natural = Predicate::Term(Term::application(
+    // The point is found at every sort the definition gives the integers by its hook
+    // (`builtin::power_point`), `SortN` hooked `INT.Int` included, so the region's literals are
+    // the integers at their operand's sort: `\dv{SortInt{}}("0")` beside an exponent of `SortN`
+    // would be a term of another sort, equal to none of the exponent's values.
+    let integer = |at: &Term, value: &str| definition.domain_value(at.sort(), value).ok();
+    let comparison = Term::application(
         at_least.clone(),
         Vec::new(),
-        vec![exponent.clone(), Term::int(0)],
-    ));
-    let nonzero = modulus
-        .map(|modulus| Predicate::Not(Arc::new(Predicate::Equals(modulus.clone(), Term::int(0)))));
+        vec![exponent.clone(), integer(exponent, "0")?],
+    );
+    // `Predicate::Term` is its term's equality with the Boolean `true` of the builtin's name
+    // (`BackendDefinition::reads_as`); a comparison whose result sort is the Booleans under
+    // another name states its truth by that sort's own `true`.
+    let comparison_sort = comparison.sort();
+    let boolean = crate::term::DomainKind::Bool;
+    let natural = if definition.has_domain(&comparison_sort, boolean)
+        && !definition.reads_as(&comparison_sort, boolean)
+    {
+        Predicate::Equals(
+            comparison,
+            definition.domain_value(comparison_sort, "true").ok()?,
+        )
+    } else {
+        Predicate::Term(comparison)
+    };
+    let nonzero = match modulus {
+        Some(modulus) => Some(Predicate::Not(Arc::new(Predicate::Equals(
+            modulus.clone(),
+            integer(modulus, "0")?,
+        )))),
+        None => None,
+    };
     let with_modulus = |region: Predicate| match &nonzero {
         Some(nonzero) => Predicate::And(vec![region, nonzero.clone()].into()),
         None => region,
@@ -1395,8 +1420,8 @@ fn power_region(definition: &BackendDefinition, term: &Term) -> Option<OpenRegio
     };
     let unit_base = Predicate::Or(
         vec![
-            Predicate::Equals(base.clone(), Term::int(1)),
-            Predicate::Equals(base.clone(), Term::int(-1)),
+            Predicate::Equals(base.clone(), integer(base, "1")?),
+            Predicate::Equals(base.clone(), integer(base, "-1")?),
         ]
         .into(),
     );
