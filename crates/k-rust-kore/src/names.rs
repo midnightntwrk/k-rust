@@ -202,10 +202,16 @@ pub enum KoreAttribute {
     /// The spelling of `symbol-overload` in older generated definitions; the backend reads
     /// it beside `SymbolOverload`, the emitter never writes it.
     Overload,
+    /// On a claim: the readings of KCore's open parameters (`kcore/open-points.toml`) the
+    /// frontend took in writing the claim's KORE, at points of the K text the KORE no longer
+    /// shows (the modality of a claim with no path attribute, the right side's generated counter
+    /// a claim does not mention). String arguments in pairs, each a parameter's registry name
+    /// followed by the reading. What the claim states rests on them, so its proof does.
+    ClaimReadings,
 }
 
 impl KoreAttribute {
-    pub const ALL: [Self; 61] = [
+    pub const ALL: [Self; 62] = [
         Self::Label,
         Self::Concrete,
         Self::Symbolic,
@@ -267,16 +273,18 @@ impl KoreAttribute {
         Self::Subsort,
         Self::TopCellInitializer,
         Self::Overload,
+        Self::ClaimReadings,
     ];
 
-    /// The variants no K attribute key produces: the four markers the emitter or the prelude
+    /// The variants no K attribute key produces: the five markers the emitter or the prelude
     /// writes by hand, and the legacy `overload` the backend only reads.
-    pub const WITHOUT_KEY: [Self; 5] = [
+    pub const WITHOUT_KEY: [Self; 6] = [
         Self::ValueProduction,
         Self::SortInjection,
         Self::Subsort,
         Self::TopCellInitializer,
         Self::Overload,
+        Self::ClaimReadings,
     ];
 
     /// The KORE identifier as written in `definition.kore`.
@@ -343,6 +351,7 @@ impl KoreAttribute {
             Self::Subsort => "subsort",
             Self::TopCellInitializer => "topCellInitializer",
             Self::Overload => "overload",
+            Self::ClaimReadings => "kRustClaimReadings",
         }
     }
 }

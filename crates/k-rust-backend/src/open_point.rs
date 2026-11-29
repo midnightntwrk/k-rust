@@ -106,6 +106,21 @@ open_points! {
     /// ([`unread_start_reading`]).
     pub const START_COUNTER: Self = Self::at("start-counter");
 
+    /// kk:t230-claim-reading, point claim-modality: the claim type of a claim written with
+    /// neither `one-path` nor `all-path`, on it or on its module. The frontend writes the
+    /// claim's modality into its KORE and lists the reading it took there on the claim
+    /// (`k_rust_kore::names::KoreAttribute::ClaimReadings`); the claim states what it states
+    /// under that reading only, so its proof answers the point before its first step
+    /// ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+    pub const CLAIM_WITHOUT_PATH_ATTRIBUTE: Self = Self::at("claim-without-path-attribute");
+
+    /// kk:t230-claim-reading, point unmentioned-counter: the generated counter on the right side
+    /// of a claim that does not mention it. The frontend writes the claim's counter into its
+    /// KORE, bound by an existential, and lists the reading it took there on the claim, beside
+    /// [`Self::CLAIM_WITHOUT_PATH_ATTRIBUTE`]'s; the proof answers it before its first step
+    /// ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+    pub const CLAIM_UNMENTIONED_COUNTER: Self = Self::at("claim-unmentioned-counter");
+
     /// kk:t425-eq-owise-beside-another-priority: the number of a function equation marked
     /// `owise{}()` beside a priority of another number N, where at an application it and an
     /// equation of its function whose number lies between N and 200 both may apply
@@ -1097,6 +1112,16 @@ pub const DISTINCT_ELEMENTS: &str = "distinct-elements";
 /// answers the point at its start ([`unread_start_reading`]).
 pub const START_COUNTER_INITIALIZER_VALUE: ParameterReading =
     ParameterReading::at(OpenPoint::START_COUNTER, "initializer-value");
+/// kk:t230-claim-reading's reading `claim-all-path`: a claim with no path attribute, on it or its
+/// module, is an all-path claim, which the frontend writes with the all-path modality and lists
+/// on the claim ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+pub const CLAIM_ALL_PATH: ParameterReading =
+    ParameterReading::at(OpenPoint::CLAIM_WITHOUT_PATH_ATTRIBUTE, "claim-all-path");
+/// kk:t230-claim-reading's reading `counter-any`: the generated counter a claim does not mention
+/// ends its path with any value, which the frontend writes as the right side's counter bound by an
+/// existential and lists on the claim ([`crate::claim::ReachabilityClaim::frontend_readings`]).
+pub const CLAIM_COUNTER_ANY: ParameterReading =
+    ParameterReading::at(OpenPoint::CLAIM_UNMENTIONED_COUNTER, "counter-any");
 /// kk:t411-rewrite-free-set-variable's reading `model-condition`: a step is an instance of a rule
 /// at some valuation, set variables included, so a rewrite axiom's left-side set variable bound
 /// to the matched element gives a successor, and the closure admits others the text does not
@@ -1940,6 +1965,16 @@ fn named_reading(point: OpenPoint) -> Option<&'static str> {
             .as_ref()
             .and_then(|record| record.named.reading_of(point.parameter))
     })
+}
+
+/// Whether the innermost scope's named readings ([`NamedReadings`]) name each of `readings`,
+/// taking and recording nothing: `true` for none. A strict proof asks it of a circularity that
+/// rests on readings ([`crate::claim::ReachabilityClaim::frontend_readings`]) to decide whether
+/// the claim is an assumption there.
+pub(crate) fn names_readings(readings: &[ParameterReading]) -> bool {
+    readings
+        .iter()
+        .all(|reading| named_reading(OpenPoint::at(reading.parameter)) == Some(reading.reading))
 }
 
 /// An open reading mode: steps on this thread read their parameters in its mode until it is

@@ -4718,6 +4718,8 @@ impl Backend {
                     moving_average_timeout: request.moving_average_timeout,
                     reading_mode: request.reading_mode.into(),
                 },
+                // A prove request names no readings, as an execute request names none.
+                &k_rust_backend::open_point::NamedReadings::default(),
                 solver,
             )
             .map_err(|failure| match failure {

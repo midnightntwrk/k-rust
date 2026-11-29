@@ -231,7 +231,8 @@ pub const fn execution_role(attribute: KoreAttribute) -> ExecutionRole {
         | KoreAttribute::SortInjection
         | KoreAttribute::Subsort
         | KoreAttribute::TopCellInitializer
-        | KoreAttribute::Overload => ExecutionRole::Semantic,
+        | KoreAttribute::Overload
+        | KoreAttribute::ClaimReadings => ExecutionRole::Semantic,
     }
 }
 

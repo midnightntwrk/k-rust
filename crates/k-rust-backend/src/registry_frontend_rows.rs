@@ -33,22 +33,14 @@ pub const LITERAL_OWN_PREC_BELOW_REGEX: &str = "literal-own-prec-below-regex";
 /// matching it, in the view of a rule, a context, a claim or a configuration.
 pub const LITERAL_OWN_PREC_IN_RULE_VIEW: &str = "literal-own-prec-in-rule-view";
 
-/// The registry row of `kk:t230-claim-reading`, point claim-modality: the claim type of a claim
-/// written with neither one-path nor all-path. The frontend writes the claim's KORE, its type
-/// included, so no backend step reads the point.
-pub const CLAIM_WITHOUT_PATH_ATTRIBUTE: &str = "claim-without-path-attribute";
-
-/// The registry row of `kk:t230-claim-reading`, point unmentioned-counter: a cell a claim does
-/// not mention, the generated counter, on the claim's right side. The frontend writes the
-/// claim's KORE, the right side's cells included, so no backend step reads the point.
-pub const CLAIM_UNMENTIONED_COUNTER: &str = "claim-unmentioned-counter";
-
 /// The registry rows krust's frontend answers ([`FrontendRow`]), in the registry's order: an
 /// explicit list, never a name pattern. Its source is KRS's frontend index,
 /// `krs/semantics/kore/FRONTEND-TESTS.toml` (branch `kdfrontcov`, not on main yet), whose
-/// entries are the lexer points kompile rejects the texts of, which have no KORE (the two claim
-/// rows of `kk:t230-claim-reading` join them: kompile rejects that text, and the claim's KORE is
-/// the frontend's writing); the
+/// entries are the lexer points kompile rejects the texts of, which have no KORE. The two claim
+/// rows of `kk:t230-claim-reading` are not among them: the frontend lists the reading it takes
+/// at each on the claim's KORE (`k_rust_kore::names::KoreAttribute::ClaimReadings`), and the
+/// claim's proof records it, so each is a parameter
+/// ([`crate::claim::ReachabilityClaim::frontend_readings`]). The
 /// cross-check of this list against that index waits until the index is on main. Until then
 /// `tests/backend/open_points.rs` checks each row here against the registry file and the
 /// catalogue: a registry row with this entry, whose text kompile rejects (`[text] kompile =
@@ -74,13 +66,5 @@ pub const FRONTEND_ROWS: &[FrontendRow] = &[
     FrontendRow {
         name: LITERAL_OWN_PREC_IN_RULE_VIEW,
         entry: "kk:t435-literal-rule-view",
-    },
-    FrontendRow {
-        name: CLAIM_WITHOUT_PATH_ATTRIBUTE,
-        entry: "kk:t230-claim-reading",
-    },
-    FrontendRow {
-        name: CLAIM_UNMENTIONED_COUNTER,
-        entry: "kk:t230-claim-reading",
     },
 ];

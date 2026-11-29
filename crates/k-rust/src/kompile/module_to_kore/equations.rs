@@ -49,6 +49,12 @@ pub(super) struct RuleEmissionContext<'a, 'definition> {
     pub injector: &'a SortInjector<'definition, 'definition>,
     pub converter: &'a TermConverter<'definition, 'definition>,
     pub module_rules: &'a [Sentence],
+    /// The modality the emitted module's own `one-path` or `all-path` attribute gives its claims.
+    pub module_reachability: Option<ReachabilityMode>,
+    /// The modality of a claim that neither it nor the module marks
+    /// ([`ModuleToKoreOptions::default_claims_to_all_path`]): krust's reading of
+    /// `claim-without-path-attribute`, which the claim then lists
+    /// ([`KoreAttribute::ClaimReadings`]).
     pub default_reachability: Option<ReachabilityMode>,
     /// The claims of every production of `productions`; the equation-head check reads them.
     pub roles: &'a SymbolRoles,
@@ -68,6 +74,7 @@ pub(super) fn emit_rule_or_claim(
         injector,
         converter,
         module_rules,
+        module_reachability,
         default_reachability,
         roles,
         condition_form,
@@ -219,7 +226,27 @@ pub(super) fn emit_rule_or_claim(
             Ok(free_names([&left, &right]))
         })?
     };
-    if let Some(mode) = reachability_mode(attributes).or(*default_reachability) {
+    // The readings of KCore's open parameters this emission takes at points of the K text the
+    // KORE does not show, which the claim lists for its proof ([`KoreAttribute::ClaimReadings`]).
+    let mut readings = Vec::new();
+    let written_reachability = reachability_mode(attributes).or(*module_reachability);
+    // A claim neither it nor its module marks one-path or all-path states no claim type of its
+    // own (kk:t230-claim-reading (d)); the modality written here is the reading
+    // `claim-all-path` of `claim-without-path-attribute`, so the claim states what it states
+    // under that reading only.
+    if claim
+        && written_reachability.is_none()
+        && *default_reachability == Some(ReachabilityMode::AllPath)
+    {
+        readings.push(k_rust_backend::open_point::CLAIM_ALL_PATH);
+    }
+    // A claim that does not mention the generated counter says nothing of it (kk:t230-claim-reading
+    // (e)); the right side's counter bound by an existential, which `resolve_fresh_constants`
+    // wrote and marked, is the reading `counter-any` of `claim-unmentioned-counter`.
+    if claim && attributes.has(AttributeKey::ClaimUnmentionedCounter) {
+        readings.push(k_rust_backend::open_point::CLAIM_COUNTER_ANY);
+    }
+    if let Some(mode) = written_reachability.or(*default_reachability) {
         right = Pattern::Application {
             symbol: Symbol {
                 name: match mode {
@@ -251,7 +278,11 @@ pub(super) fn emit_rule_or_claim(
             right: Box::new(right),
         }
     };
-    let attributes = emit_attributes(attributes.semantic_entries(), valued, &attribute_overrides);
+    let mut attributes =
+        emit_attributes(attributes.semantic_entries(), valued, &attribute_overrides);
+    if !readings.is_empty() {
+        attributes.0.push(claim_readings_attribute(&readings));
+    }
     Ok(if claim {
         KoreSentence::Claim {
             parameters: sort_variables.names().map(str::to_owned).collect(),
@@ -265,6 +296,22 @@ pub(super) fn emit_rule_or_claim(
             attributes,
         }
     })
+}
+
+/// The [`KoreAttribute::ClaimReadings`] of a claim whose emission took `readings`: string
+/// arguments in pairs, each a parameter's registry name followed by the reading.
+fn claim_readings_attribute(readings: &[k_rust_backend::open_point::ParameterReading]) -> Pattern {
+    Pattern::Application {
+        symbol: Symbol {
+            name: KoreAttribute::ClaimReadings.as_str().into(),
+            sort_parameters: Vec::new(),
+        },
+        arguments: readings
+            .iter()
+            .flat_map(|reading| [reading.parameter, reading.reading])
+            .map(|text| Pattern::String(text.into()))
+            .collect(),
+    }
 }
 
 /// The axiom `m(params) = right` of a macro rule. A macro is textual substitution, so a `?`
