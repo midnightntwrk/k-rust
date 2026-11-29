@@ -1359,6 +1359,26 @@ misunderstanding = "kk:t176-count-empty-needle's reading 1898-holds is taken: th
   find = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""'''
   replace = '''rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2None requires T ==String ""'''
 
+# --- overlapping occurrences (KDGAPS): kk:t733-string-count-overlap's row
+# string-count-overlapping-occurrences (decided rest, kind depart). Each reading is a -taken mutant of
+# the labelled rule; rest, the default, is no mutant.
+
+[[mutation]]
+id = "t733-every-index-taken"
+misunderstanding = "kk:t733-string-count-overlap's reading every-index is taken: the prose with the total declaration holds where two occurrences of a non-empty needle overlap, and countAllOccurrences(S, T) is the number of indices at which T occurs in S (domains.md:1848-1849, kk:t185-find-empty-needle (2)), the equations 1896-1899 yielding there (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: go => c(cnt(\"aaa\", \"aa\"), cnt(\"aabaa\", \"aa\")) ends at {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(2, 2)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countEach(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+
+[[mutation]]
+id = "t733-left-to-right-taken"
+misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is taken: the equations 1896-1899 hold where two occurrences of a non-empty needle overlap, countAllOccurrences(S, T) counting the occurrences a search from index 0 finds, each next search resuming past the whole of the last, none overlapping one counted before it, and the prose 1848-1849 read in its second sense (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: the end is {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(1, 2)}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+
 [[mutation]]
 id = "t186-rest-taken"
 misunderstanding = "kk:t186-replace-empty-needle's pick rest is taken at the whole point: replace(S, \"\", R, k) stays a residual at 1 <= k <= n too (against the registry's policy description-within-length-else-rest, row replace-empty-needle, which picks description there). native/controls/c562-strslice-t186-replace-empty-description kills it: go => c(rpl(\"ab\", \"\", \"x\", 1), rpl(\"ab\", \"\", \"x\", 2)) ends {c(\"xab\", \"xaxb\")}; taken, the two residuals"
@@ -2220,6 +2240,14 @@ misunderstanding = "kk:t206-collection-order-choice's reading rest is taken at (
   file = "kore.k"
   find = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)'''
   replace = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t206-empty-some-value-taken"
+misunderstanding = "kk:t206-collection-order-choice's reading empty-some-value is taken at (4): choice of an empty Set or Map has a value, an element of KItem the text does not name, so the application is its own value, the unnamed value (kk:t14-total-no-equation's shape, as unnamedValue writes it) (against the registry's decided default empty-no-value, parameter collection-order-and-choice: no value). The edit is at choiceOf's rule for no member (rule t206-choice-empty-no-value, kore.k section 12b), whose first argument is the application F(C) choiceAt builds, C the collection's argument as written (not its value: at an argument that is no unit term the value written is that application as written). native/controls/c421-nd-t206-choice-empty kills it: r(ch(nil)) has no value under the default, done of the empty set; taken, {r(ch(nil))}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)'''
+  replace = '''rule [t206-choice-empty-no-value]: choiceOf(A, .List) => vals(ListItem(A))'''
 
 [[mutation]]
 id = "t451-rest-taken"

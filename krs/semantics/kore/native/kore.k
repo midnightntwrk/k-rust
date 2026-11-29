@@ -6645,7 +6645,48 @@ module KORE-NATIVE
   // (n + 1), t176-below-length-taken (n, "" counted at each index below n) and t176-1898-holds-taken
   // (no value). None reaches countN, whose recursion meets the empty needle at 0 without end.
   rule [t176-count-empty-rest]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2Rest requires T ==String ""
+  // countAllOccurrences(S, T) at a non-empty T two of whose occurrences in S overlap:
+  // kk:t733-string-count-overlap, row string-count-overlapping-occurrences, decided rest (kind depart;
+  // native/DEFAULTS.toml). T occurs in S at i where S is u T v with u of length i (t733 (2)). The
+  // entry's two readings part exactly there: every-index (the prose, each index at which T occurs one
+  // time it occurs) counts every occurrence, left-to-right (the equations 1896-1899, each step resuming
+  // past the whole occurrence it found) skips each occurrence that overlaps one counted before it. The
+  // equations' count is a set of occurrences pairwise apart, so where two overlap it misses one, and
+  // where none overlap it misses none, the count both readings give, kk:t732-string-count-replace-
+  // ordinary's settled value (h2In, countN). Rest asserts no value, so it contradicts neither reading,
+  // and the application stays a residual ([t733-count-overlap-rest], h2Rest). Whether two occurrences
+  // overlap is decided on the host strings (overlapIn below): two occurrences at i < j overlap where
+  // j < i + |T|, and then T's suffix from j - i is its prefix of length |T| - (j - i), a proper suffix
+  // that is a prefix; a needle with no such suffix has no overlapping occurrences in any haystack, and
+  // one with such a suffix may have none in S (t732: cnt("aab", "aa") = 1). The alternatives, taken
+  // (MUTATIONS.toml), the readings: t733-every-index-taken (countEach, every index) and
+  // t733-left-to-right-taken (countN, the equations). replaceAll(S, T, R) at such a needle is not
+  // ruled (t733 (6)) and does not pass through this rule (replaceAllDom).
+  rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)
   rule countDom(_) => h2In [owise]
+  // Whether two occurrences of T in S overlap: the occurrences taken in order, each found by findString
+  // one past the first character of the one before it (firstAt), so that an occurrence overlapping it is
+  // found; two overlap exactly where some consecutive two do. overlapNext's R is the haystack after the
+  // first character of an occurrence, which stood at R's index -1 and so covers R's indices up to
+  // |T| - 2, and J the first occurrence of T in R (-1 where none): the next occurrence overlaps that
+  // one where J < |T| - 1. Each step drops at least one character, so the recursion ends at every T,
+  // the empty one included (firstAt("", T) = -1).
+  syntax Bool ::= overlapIn(String, String)          [function, total, symbol(overlapIn)]
+                | overlapNext(String, String, Int)   [function, total, symbol(overlapNext)]   // R, T, J
+  rule overlapIn(S, T) => false requires firstAt(S, T) <Int 0
+  rule overlapIn(S, T) => overlapNext(suffixFrom(S, firstAt(S, T) +Int 1), T, firstAt(suffixFrom(S, firstAt(S, T) +Int 1), T)) requires firstAt(S, T) >=Int 0
+  rule overlapNext(_, _, J) => false requires J <Int 0
+  rule overlapNext(_, T, J) => true requires J >=Int 0 andBool J <Int lengthString(T) -Int 1
+  rule overlapNext(R, T, J) => overlapNext(suffixFrom(R, J +Int 1), T, firstAt(suffixFrom(R, J +Int 1), T))
+    requires J >=Int 0 andBool J >=Int lengthString(T) -Int 1
+  // every-index's count, the number of indices at which T, not empty, occurs in S: each next search
+  // one past the first character of the occurrence found. It is read by t733-every-index-taken only
+  // (MUTATIONS.toml); kore.k's own answers never reach it.
+  syntax Int ::= countEach(String, String, Int)        [function, total, symbol(countEach)]        // the count so far
+               | countEachAt(String, String, Int, Int) [function, total, symbol(countEachAt)]      // S, T, its first occurrence, the count
+  rule countEach(S, T, C) => countEachAt(S, T, firstAt(S, T), C)
+  rule countEachAt(_, _, I, C) => C requires I <Int 0
+  rule countEachAt(S, T, I, C) => countEach(suffixFrom(S, I +Int 1), T, C +Int 1) requires I >=Int 0
 
   // The second STRING hooks (HOOK-PLAN 6.1 (c), "Left"): rfind, findChar, rfindChar, replaceAll and
   // replaceFirst. Each open point has one rule, shared by every hook that meets it, so that a reading
@@ -6723,14 +6764,16 @@ module KORE-NATIVE
   // most I.
   rule [t245-direction-at-or-before]: rfindDir(_, B, _) => h2Val(B)
   // replaceAll(S, T, R) is replace(S, T, R, countAllOccurrences(S, T)) (domains.md:1917): at a
-  // non-empty T the count's value, and replace's at it (h2In). At the empty T the count is
+  // non-empty T the count's value, and replace's at it (h2In). Not countDom there: at a needle two of
+  // whose occurrences in S overlap the count is [t733-count-overlap-rest]'s rest, but replaceAll at such a
+  // needle is not ruled (kk:t733-string-count-overlap (6)), and its answer is unchanged. At the empty T the count is
   // kk:t176-count-empty-needle's point, which t176's reason names replaceAll's too ("shares the
   // point"), so countDom answers, and replaceAllAt carries its answer to replace's at that count:
   // under the decided rest the count is a residual, and replaceAll stays one (h2Rest); a count
   // C that a reading states (t176's mutants) is replace(S, "", R, C), t186's point at C
   // (replaceEmpty); no count, no replacement (h2None).
   syntax HDom ::= replaceAllAt(HDom, String, String) [function, total, symbol(replaceAllAt)]   // the count's answer, S, R
-  rule replaceAllDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(_))) => countDom(ListItem(hStr(S)) ListItem(hStr(T)))
+  rule replaceAllDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hStr(_))) => h2In
     requires T =/=String ""
   rule replaceAllDom(ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => replaceAllAt(countDom(ListItem(hStr(S)) ListItem(hStr(T))), S, R)
     requires T ==String ""
@@ -7804,7 +7847,7 @@ module KORE-NATIVE
   rule hookAt(true, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => collAt(hookOf(cxAt(Cx), F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt("MAP.lookup", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => lookupAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => listAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires listOp(H)
-  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => choiceAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, Ps) requires choiceOp(H)   // section 12b
+  rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => choiceAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps) requires choiceOp(H)   // section 12b
   rule collAt("LIST.push", Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => pushAt(plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)   // the list is the second place
   rule collAt(H, Cx, Sg, Stk, Th, F:KoreSymbolId, Ps:KorePatterns) => queryAt(H, plainHook(Cx, F), Cx, Sg, Stk, Th, F, Ps)
     requires queryOp(H) andBool notBool listOp(H) andBool notBool choiceOp(H)   // section 12 (c); the hook sets are disjoint, written so the pairs with the two rules above are refuted
@@ -8623,19 +8666,24 @@ module KORE-NATIVE
   syntax CollSort ::= choiceKind(String) [function, total, symbol(choiceKind)]
   rule choiceKind("MAP.choice") => collMap
   rule choiceKind(H) => collSet requires H =/=String "MAP.choice"
-  syntax EvRes ::= choiceAt(String, Bool, Ctx, Map, List, Map, KorePatterns) [function, total, symbol(choiceAt)]
-                 | choiceBy(Ctx, CollSort, Dec)                              [function, total, symbol(choiceBy)]
-                 | choiceOf(Ctx, List)                                       [function, total, symbol(choiceOf)]  rule choiceAt(H, false, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
-  rule choiceAt(H, true, Cx, Sg, Stk, Th, `kore'Patterns`(C:KorePattern, .KorePatterns))
-    => choiceDec(Sg, Cx, choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
-  rule choiceAt(_, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
+  // choiceAt carries the symbol F, and choiceDec, choiceBy and choiceOf the application F(C) as written
+  // (C the collection's argument pattern, not its value), so that an answer at the collection can be
+  // the application itself (unnamedValue's shape): kore.k's own answers do not read it; the mutant
+  // t206-empty-some-value-taken does (MUTATIONS.toml).
+  syntax EvRes ::= choiceAt(String, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(choiceAt)]
+                 | choiceBy(KorePattern, CollSort, Dec)                                    [function, total, symbol(choiceBy)]
+                 | choiceOf(KorePattern, List)                                             [function, total, symbol(choiceOf)]
+  rule choiceAt(H, false, _, _, _, _, _, _) => evStop(unsupported(eqTicket(H)))
+  rule choiceAt(H, true, Cx, Sg, Stk, Th, F:KoreSymbolId, `kore'Patterns`(C:KorePattern, .KorePatterns))
+    => choiceDec(Sg, `kore'App`(F, .KoreSorts, `kore'Patterns`(C, .KorePatterns)), choiceKind(H), dec(choiceKind(H), Cx, Sg, Stk, Th, C))
+  rule choiceAt(_, _, _, _, _, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // one argument, by the signature: none reaches it
   // The chosen member, where it holds each residual of unknown definedness the collection holds
   // (keptOf, section 12): a key the choice drops carries the collection's definedness with it.
-  syntax EvRes ::= choiceDec(Map, Ctx, CollSort, Dec) [function, total, symbol(choiceDec)]
-  rule choiceDec(Sg, Cx, K, D) => keptOf(decResids(Sg, D), choiceBy(Cx, K, D))
+  syntax EvRes ::= choiceDec(Map, KorePattern, CollSort, Dec) [function, total, symbol(choiceDec)]
+  rule choiceDec(Sg, A, K, D) => keptOf(decResids(Sg, D), choiceBy(A, K, D))
   rule choiceBy(_, _, decNone) => vals(.List)
   rule choiceBy(_, _, decStop(E)) => E
-  rule choiceBy(Cx, K, decItems(L)) => choiceOf(Cx, keysOf(K, L))
+  rule choiceBy(A, K, decItems(L)) => choiceOf(A, keysOf(K, L))
   rule [t206-choice-empty-no-value]: choiceOf(_, .List) => vals(.List)
   rule choiceOf(_, ListItem(M:KorePattern)) => vals(ListItem(M))
   rule [t451-choice-order-refused]: choiceOf(_, ListItem(_:KorePattern) ListItem(_:KorePattern) _) => evStop(refused(memberOrder()))
