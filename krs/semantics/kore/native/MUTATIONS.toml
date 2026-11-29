@@ -2434,6 +2434,88 @@ misunderstanding = "range(L, A, B) is read wherever A + B <= size(L), a negative
   find = '''=> vals(.List) requires A <Int 0 orBool B <Int 0 orBool N <Int A +Int B'''
   replace = '''=> vals(.List) requires N <Int A +Int B'''
 
+# --- the total MAP and SET operations (kore.k section 12 (c), lane KKCOLLQ)
+
+[[mutation]]
+id = "c1-map-inclusion-keys-only"
+misunderstanding = "M1 <=Map M2 is read as inclusion of M1's keys in M2's, whatever values the two maps bind them to, against kk:t455-map-inclusion (2): only keys bound to the same value count as equal (domains.md:380), so the inclusion is of the pairs. The edit is at rule [t455-map-inclusion] (kore.k section 12 (c)): each pair's key is tested against M2's keys (qKeyIn) in place of the pair against M2's pairs (qPairIn). native/controls/c290-kkcollq-map-inclusion-updateall kills it: incl(1|->2, (1|->5)(3|->4)) is false; taken, true"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''ListItem(M2:List)) => inclOut(R, qAll(Fa, qPairIn, M1, M2))'''
+  replace = '''ListItem(M2:List)) => inclOut(R, qAll(Fa, qKeyIn, M1, keysOf(collMap, M2)))'''
+
+[[mutation]]
+id = "c1-map-update-all-first-wins"
+misunderstanding = "updateMap(M1, M2) keeps M1's value at a key both maps bind, against kk:t502-map-update-all (2): \"the value from the second map overwrites the value in the first\" (domains.md:319-320). The edit is at rule [t502-map-update-all] (kore.k section 12 (c)): the pairs of M2 whose key M1 does not bind, then M1's pairs. native/controls/c290-kkcollq-map-inclusion-updateall kills it: upd((1|->2)(3|->4), (3|->5)(6|->7)) is (1|->2)(3|->5)(6|->7); taken, (1|->2)(3|->4)(6|->7)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M1, keysOf(collMap, M2)), M2)'''
+  replace = '''    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M2, keysOf(collMap, M1)), M1)'''
+
+[[mutation]]
+id = "c1-map-difference-keys-only"
+misunderstanding = "M1 -Map M2 removes every pair of M1 whose key M2 binds, whatever the value, against kk:t501-map-difference-removeall (4): \"only keys whose value is the same in both maps are removed\" (domains.md:306-307), removeAll(M1, keys(M2)) being the way to remove every key. The edit is at rule [t501-map-difference] (kore.k section 12 (c)): each pair's key is tested against M2's keys (qKeyIn) in place of the pair against M2's pairs. native/controls/c291-kkcollq-map-difference-removeall-keys kills it: diff((1|->2)(3|->4), (1|->2)(3|->5)(6|->7)) is 3|->4; taken, the empty map"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collMap, R, qSelect(Fa, qPairIn, false, M1, M2), .List)'''
+  replace = '''    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M1, keysOf(collMap, M2)), .List)'''
+
+[[mutation]]
+id = "c1-map-difference-operands-swapped"
+misunderstanding = "M1 -Map M2 is the pairs of M2 that are not pairs of M1, the paragraph's \"a map\" and \"another map\" read the other way, against kk:t501-map-difference-removeall (4) and (5): the heading Map difference, the operator and 306-308's contrast with removeAll(M1, keys(M2)) all name M1 as the map removed from. The edit is at rule [t501-map-difference] (kore.k section 12 (c)): the operands of the selection exchanged. native/controls/c291-kkcollq-map-difference-removeall-keys kills it: diff((1|->2)(3|->4), (1|->2)(3|->5)(6|->7)) is 3|->4; taken, (3|->5)(6|->7)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collMap, R, qSelect(Fa, qPairIn, false, M1, M2), .List)'''
+  replace = '''    => selOut(Cx, collMap, R, qSelect(Fa, qPairIn, false, M2, M1), .List)'''
+
+[[mutation]]
+id = "c1-map-remove-all-unbound-no-value"
+misunderstanding = "removeAll(M, S) has no value where S holds a member M does not bind, against kk:t501-map-difference-removeall (3): the description names one map at every M and S, total says there is one value (domains.md:333), and no sentence puts a condition on the keys being bound. The edit is at rule [t501-map-remove-all] (kore.k section 12 (c)): the value is given only where every member of S is one of M's keys, no value otherwise. native/controls/c291-kkcollq-map-difference-removeall-keys kills it: rmAll((1|->2)(3|->4), el(k(1)) el(k(6))) is 3|->4; taken, no value, and the run has no final"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M, S), .List)'''
+  replace = '''    => #if qAll(Fa, qItemIn, S, keysOf(collMap, M)) ==K kSame #then selOut(Cx, collMap, R, qSelect(Fa, qKeyIn, false, M, S), .List) #else vals(.List) #fi'''
+
+[[mutation]]
+id = "c1-map-keys-empty-no-value"
+misunderstanding = "keys(.Map) has no value, there being no key to collect, against kk:t501-map-difference-removeall (2): the set of the keys of the map with zero elements is .Set, and keys is total (domains.md:341). The edit is at rule [t501-map-keys] (kore.k section 12 (c)): no value at a map with no pair. native/controls/c291-kkcollq-map-difference-removeall-keys kills it: keys(empty) is nil; taken, no value, and the run has no final"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''ListItem(M:List)) => collOut(Cx, collSet, R, keysOf(collMap, M))'''
+  replace = '''ListItem(M:List)) => #if M ==K .List #then vals(.List) #else collOut(Cx, collSet, R, keysOf(collMap, M)) #fi'''
+
+[[mutation]]
+id = "c1-set-difference-operands-swapped"
+misunderstanding = "S1 -Set S2 is the items of S2 not in S1, against kk:t503-set-difference-intersection (2): \"the set of elements in the first set that are not present in the second set\" (domains.md:764-766). The edit is at rule [t503-set-difference] (kore.k section 12 (c)): the operands of the selection exchanged. native/controls/c292-kkcollq-set-difference-intersection-inclusion-list2set kills it: sdiff({1, 2}, {2, 3}) is {1}; taken, {3}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S1, S2), .List)'''
+  replace = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S2, S1), .List)'''
+
+[[mutation]]
+id = "c1-set-intersection-as-difference"
+misunderstanding = "intersectSet(S1, S2) keeps the items of S1 that are not items of S2, against kk:t503-set-difference-intersection (3): \"all the elements present in both sets\" (domains.md:755-756). The edit is at rule [t503-set-intersection] (kore.k section 12 (c)): the selection keeps the items apart from every item of S2. native/controls/c292-kkcollq-set-difference-intersection-inclusion-list2set kills it: inter({1, 2}, {2, 3}) is {2}; taken, {1}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, true, S1, S2), .List)'''
+  replace = '''    => selOut(Cx, collSet, R, qSelect(Fa, qItemIn, false, S1, S2), .List)'''
+
+[[mutation]]
+id = "c1-set-inclusion-strict-at-equal"
+misunderstanding = "S1 <=Set S2 is false at two equal sets, the paragraph's \"strict subset\" read at a set and itself, against kk:t205-set-inclusion-equal (3): the paragraph speaks of a set and another set, and inclusion, which the heading and the name state, is true of a set and itself. The edit is at rule [t205-set-inclusion] (kore.k section 12 (c)): where S2's items are all S1's too, false. native/controls/c292-kkcollq-set-difference-intersection-inclusion-list2set kills it: sincl({1, 2}, {1, 2}) is true; taken, false"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''ListItem(S2:List)) => inclOut(R, qAll(Fa, qItemIn, S1, S2))'''
+  replace = '''ListItem(S2:List)) => inclOut(R, #if qAll(Fa, qItemIn, S2, S1) ==K kSame #then kApart #else qAll(Fa, qItemIn, S1, S2) #fi)'''
+
+[[mutation]]
+id = "c1-list2set-keeps-repeats"
+misunderstanding = "List2Set(L) is written with one item per place of L, a repeated item twice, against kk:t504-list-membership-list2set (3): the members of List2Set(L) are exactly the items of L, a repeated item once, a set holding no item twice (domains.md:705, 1051-1053). The edit is at rule [t504-list2set] (kore.k section 12 (c)): the list's items written as they are, no item dropped. native/controls/c292-kkcollq-set-difference-intersection-inclusion-list2set kills it: l2s(li(k(1)) li(k(2)) li(k(1))) is {1, 2}; taken, a Set term of three items"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t504-list2set]: queryVal("SET.list2set", Cx, Fa, R:KoreSort, ListItem(L:List)) => selOut(Cx, collSet, R, qDedup(Fa, L, .List), .List)'''
+  replace = '''rule [t504-list2set]: queryVal("SET.list2set", Cx, _, R:KoreSort, ListItem(L:List)) => selOut(Cx, collSet, R, selOk(L), .List)'''
+
 [[mutation]]
 id = "inj-same-sort-identity"
 misunderstanding = "A probe, no reading: inj{S,S}(x), an injection of a sort into itself, is read as x. No sentence of a text states it and no implementation reads it (under \"Readings need evidence\" it is no reading of an entry): kk:t413-inj-no-subsort-pair rules inj applied at any sort parameters, S and S among them, a well-sorted application of a declared symbol whose theory is the written sentences, and kk:t399-inj-coherence-convention's conventions hold along the written subsort relation only. The edit is at the one site where kore.k gives an injection application its value (injWrap, kore.k section 16, reached by evParam for the start and every right side): at sort arguments S, S the argument's value is returned in place of inj{S,S} of it. It is one rule, injWrap's rule that wraps the value, its left side written at two sort arguments: evParam reaches injWrap only through injApp, which holds at an application of two sort arguments and one argument alone, so at every other pair the rule wraps as before. Matching a left side inj{S,S}(P) is not edited, so the probe is the value reading alone. native/controls/c470-inj-same-sort-not-identity kills it (the start inj{SortS{}, SortS{}}(a) with no rewrite axiom is final, {inj{SortS{}, SortS{}}(a)}; taken, {a})"

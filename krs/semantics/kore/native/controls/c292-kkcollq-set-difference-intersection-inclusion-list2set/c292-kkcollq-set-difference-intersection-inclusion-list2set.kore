@@ -1,0 +1,27 @@
+[]
+module C292-KKCOLLQ-SET-DIFFERENCE-INTERSECTION-INCLUSION-LIST2SET
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain and B Bool's by their sort hooks; T is Set's domain by its sort hook, its element
+  // el at KItem; L is List's domain by its sort hook, its element li at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  hooked-sort SortL{} [concat{}(Lbllcat{}()), element{}(Lblli{}()), hook{}("LIST.List"), unit{}(Lbllnil{}())]
+  // r and k are constructors; each k-term is one element, k(m) and k(n) apart at apart m and n
+  symbol Lblr{}(SortT{}, SortT{}, SortT{}, SortT{}, SortT{}, SortB{}, SortB{}, SortB{}, SortT{}, SortT{}, SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // cat, el, nil, lcat, li, lnil, sdiff, inter, sincl and l2s are SET.concat, SET.element, SET.unit,
+  // LIST.concat, LIST.element, LIST.unit, SET.difference, SET.intersection, SET.inclusion and
+  // SET.list2set by their hooks; their names say nothing
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lbllcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblli{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lbllnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblsdiff{}(SortT{}, SortT{}) : SortT{} [function{}(), functional{}(), hook{}("SET.difference"), total{}()]
+  hooked-symbol Lblinter{}(SortT{}, SortT{}) : SortT{} [function{}(), functional{}(), hook{}("SET.intersection"), total{}()]
+  hooked-symbol Lblsincl{}(SortT{}, SortT{}) : SortB{} [function{}(), functional{}(), hook{}("SET.inclusion"), total{}()]
+  hooked-symbol Lbll2s{}(SortL{}) : SortT{} [function{}(), functional{}(), hook{}("SET.list2set"), total{}()]
+endmodule []
