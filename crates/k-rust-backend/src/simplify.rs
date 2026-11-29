@@ -3752,6 +3752,14 @@ fn simplify_and_decide_predicate(
 /// items at each position are equal, so with one side defined the lists are equal exactly when
 /// their item patterns are, and a list of one item is `ListItem`'s image, total and one way.
 /// Two such lists of different lengths are apart, which `terms_apart` decides before this.
+/// The pairs [`decompose_free_application`] splits an equality into: the arguments of two
+/// applications of one symbol, or the items of two written lists of one length.
+#[derive(Clone, Copy)]
+enum SamePairs<'t> {
+    Arguments(crate::term::head::SameApplication<'t>),
+    Items(crate::term::head::WrittenLists<'t>),
+}
+
 fn decompose_free_application(
     left: &Term,
     right: &Term,
@@ -3761,38 +3769,41 @@ fn decompose_free_application(
     let mut equalities = Vec::new();
     let mut decomposed = false;
     while let Some((left, right, left_defined, right_defined)) = pending.pop() {
-        let pairs: Option<Vec<(&Term, &Term)>> = if let (
-            Head::Fixed(left_head),
-            Head::Fixed(right_head),
-        ) = (
+        let pairs = if let (Head::Fixed(left_head), Head::Fixed(right_head)) = (
             classify_value(left, &mut CertifiedOnly),
             classify_value(right, &mut CertifiedOnly),
-        ) && let RootComparison::SameApplication(same) =
-            compare_roots(left_head, right_head)
+        ) && let RootComparison::SameApplication(same) = compare_roots(left_head, right_head)
             // Equal applications of an overloaded production have equal arguments only by its
             // injectivity at uncovered arguments (kk:t407-overload-uncovered), which its
             // family's reading decides.
             && crate::open_point::separates_overloaded(left, right)
         {
-            Some(same.pairs().collect())
+            Some(SamePairs::Arguments(same))
         } else {
             crate::term::head::WrittenLists::of(left, right)
                 .filter(|lists| lists.same_length())
-                .map(|lists| lists.pairs().collect())
+                .map(SamePairs::Items)
         };
         if let Some(pairs) = pairs {
-            let unary = pairs.len() == 1;
+            let unary = match pairs {
+                SamePairs::Arguments(same) => same.pairs().count() == 1,
+                SamePairs::Items(lists) => lists.get(0).is_some() && lists.get(1).is_none(),
+            };
             let left_defined = left_defined || (!unary && !right_defined && defined(left));
             let right_defined = right_defined || (!unary && !left_defined && defined(right));
             if unary || left_defined || right_defined {
                 decomposed = true;
                 let start = pending.len();
-                pending.extend(
-                    pairs
-                        .into_iter()
-                        .filter(|(left, right)| left != right)
-                        .map(|(left, right)| (left, right, left_defined, right_defined)),
-                );
+                let differing = |(left, right): &(&Term, &Term)| left != right;
+                let marked = |(left, right)| (left, right, left_defined, right_defined);
+                match pairs {
+                    SamePairs::Arguments(same) => {
+                        pending.extend(same.pairs().filter(differing).map(marked));
+                    }
+                    SamePairs::Items(lists) => {
+                        pending.extend(lists.pairs().filter(differing).map(marked));
+                    }
+                }
                 // Visit arguments in their original order with the LIFO work list.
                 pending[start..].reverse();
                 continue;
