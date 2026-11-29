@@ -15,13 +15,14 @@ go => c(1.0e39f, -1.0e309), each literal a \dv of F. No name is read (kk:t405-ho
 The literals. 1.0e39f is 10^39 in binary32 and -1.0e309 is -10^309 in binary64 (domains.md:1478-1490;
 kk:t90-float-literal-forms (2)), each of both of t90's literal forms. Each magnitude is above its
 format's overflow threshold T (binary32's T = 2^128 - 2^103, about 3.4 * 10^38; binary64's
-T = 2^1024 - 2^970, about 1.8 * 10^308): t90's point out-of-range-literal (3), which the registry
-decides rest (parameter float-literal-above-range, the threshold where IEEE 754 overflows, T at both
-formats). The reading rest's value is some: the literal sentence rounds each literal to a value of
-its format (1481-1483), so in each interpretation it names one datum of the format, and the text
-names none. Each \dv is one element (rule t90-out-of-range-one-value), held as written: kore.k writes
-no datum for it. c's one-value axiom gives the c-term one value and nothing applies to c-terms, so
-the end is {c(1.0e39f, -1.0e309)}.
+T = 2^1024 - 2^970, about 1.8 * 10^308): t90's point out-of-range-literal (3). Both of its readings
+have the value some: the literal sentence rounds each literal to a value of its format (1481-1483),
+so in each interpretation it names one datum of the format. Under rest the text names none; under
+overflow-to-infinity (the registry's decided default, parameter float-literal-above-range, KCore's
+rel51) 1.0e39f names binary32's positive infinity and -1.0e309 binary64's negative one. Either way
+each \dv is one element, held as written. c's one-value axiom gives the c-term one value and nothing
+applies to c-terms, so the end is {c(1.0e39f, -1.0e309)} under both readings: no reading is one the
+end rests on, and the strict end states it.
 What this control tells. A reader that does not take such a literal for one element (the probe
 t90-out-of-range-one-value-unread, the literal's ticket as before KDFLOAT8) answers
 KK-WAVE0-S2-FLOAT-RANGE at the c-term's arguments.

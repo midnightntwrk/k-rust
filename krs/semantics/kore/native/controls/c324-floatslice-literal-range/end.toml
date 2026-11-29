@@ -11,26 +11,33 @@ go => c(abs(1.0e39f)), the literal a \dv of F. No name is read (kk:t405-hook-att
 (1) to (3)).
 The literal is of both of kk:t90-float-literal-forms's readings' forms, in binary32 (the suffix f).
 Its rational value is 10^39, above binary32's rounding threshold T = 2^128 - 2^103 (its largest
-value (2^24 - 1) * 2^104, about 3.4 * 10^38, plus half its unit in the last place). t90 (3): what a
-magnitude at or above T rounds to is stated by no sentence (the point out-of-range-literal, decided
-rest, parameter float-literal-above-range), and the implementations part there (one reads it as a
-finite value outside the format, another as an infinity, another gives none). The reading rest's
-value is some: in each interpretation the literal names one datum of its format, and the text names
-none. So the \dv is one element (rule t90-out-of-range-one-value), and kore.k computes no datum for
-it: no host call builds it.
-The application. kk:t296-total-silent-hook, settled: a hooked symbol declared total has exactly one
-value at every argument of its sorts, also where no sentence and no prose states which. abs is
-declared total, and no sentence states which datum the literal names, so none states its magnitude.
-So abs(1.0e39f) has exactly one value and none is named: the unnamed application, written as itself
-(rule t296-range-abs-unnamed), one element in every model (kore.k section 12, "the decided row's one
-value"), decided with no value the host chooses. c's one-value axiom gives the c-term one value and
-nothing applies to c-terms, so the end is {c(abs(1.0e39f))}.
-What this control tells. A reader that keeps the literal's ticket at abs (the probe
-t296-range-abs-unread, the state before KDFLOAT10) answers KK-WAVE0-S2-FLOAT-RANGE. One that builds
-the literal on the host as if in range (mutation float-literal-range-host-read) reads the host's
-overflow value, an infinity, which kore.k writes in no term (KK-WAVE0-S2-FLOAT-INFINITY): its run
-reads a value the host chooses, where this end reads none (kink-flow's determinacy slot).
+value (2^24 - 1) * 2^104, about 3.4 * 10^38, plus half its unit in the last place): t90's point
+out-of-range-literal (3). Under both of its readings the literal names one datum of binary32 in each
+interpretation (value some), so the \dv is one element.
+Under the reading rest the datum is named by no sentence. By kk:t296-total-silent-hook, settled, abs,
+declared total, has exactly one value there, and none states which: the unnamed application, the end
+{c(abs(1.0e39f))}.
+Under the reading overflow-to-infinity the literal names binary32's positive infinity (the reading's
+answer at 2^128 at binary32, Infinityf; 10^39 is above T likewise), the datum the token Infinityf
+writes (the reading's consequence: ==K the Infinity literal of its sign and format). abs at an
+infinity is kk:t143-float-special-operands's point abs-infinity: under its reading abs-infinity,
+absFloat of either infinity is the datum the token Infinity of the operand's format writes, so
+abs(1.0e39f) is Infinityf, written in its one spelling Infinityp24x8; under t143's rest it is one
+datum no sentence names, the unnamed application. c's one-value axiom gives the c-term one value and
+nothing applies to c-terms.
+The ends differ by reading at both points, so the strict end is open on t143 and t90. The registry
+decides overflow-to-infinity (parameter float-literal-above-range, KCore's rel51) and abs-infinity
+(parameter float-abs-infinity), the two readings the end rests on: in default mode the end is
+{c(Infinityp24x8)}, the [default_end] below.
+What this control tells. The reading rest at t90 (mutation t90-out-of-range-literal-rest-taken)
+gives the unnamed application c(abs(1.0e39f)); rest at abs-infinity (t143-abs-infinity-rest-taken)
+an unnamed application of abs in place of the token; a hook that does not read the literal as the
+infinity it names keeps the literal's ticket, KK-WAVE0-S2-FLOAT-RANGE.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lblabs{}(\dv{SortF{}}("1.0e39f")))']
+open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("Infinityp24x8"))']
+defaults = { float-literal-above-range = "overflow-to-infinity", float-abs-infinity = "abs-infinity" }

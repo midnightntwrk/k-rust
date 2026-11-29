@@ -17,11 +17,12 @@ rounding threshold T itself: MAX = (2^24 - 1) * 2^104 plus half its unit in the 
 so T = 2^128 - 2^103. t90 (3): at T the two values of the precision nearest are MAX and 2^128 at one
 distance, the second no finite datum of the format, so T is no midway between two data, and what a
 magnitude at or above T rounds to, T included, is stated by no sentence: the point
-out-of-range-literal, which the registry decides rest (parameter float-literal-above-range, the
-threshold where IEEE 754 overflows, T at binary32), whose value is some: in each interpretation the
-literal names one datum of its format, and the text names none. So L is one element (rule
-t90-out-of-range-one-value), held as written, with no hook and no host call read. c's one-value
-axiom gives the c-term one value and nothing applies to c-terms, so the end is {c(L)}, decided.
+out-of-range-literal, whose readings both have the value some: in each interpretation the literal
+names one datum of its format (under rest none named; under overflow-to-infinity, the registry's
+decided default, parameter float-literal-above-range, KCore's rel51, binary32's positive infinity,
+T included). So L is one element, held as written, with no hook read. c's one-value axiom gives the
+c-term one value and nothing applies to c-terms, so the end is {c(L)} under both readings, the
+strict end.
 What this control tells. A reader that leaves T out of the point (mutation
 float-literal-range-threshold-excluded) reads L as a mantissa midway between two data, whose value
 which tie rule picks is open with no one-value fact, and answers KK-WAVE0-S2-FLOAT-ROUND: no end,
