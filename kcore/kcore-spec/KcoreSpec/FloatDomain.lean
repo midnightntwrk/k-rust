@@ -180,9 +180,10 @@ def minValue (s : Format) : UnpackedFloat := round s .positive 1 s.minExponent
 /-- The value `a·2^q` rounded to the format `s`, to the nearest of its values, a tie to the one of
 even significand (`normalize`), where the value is not zero, its magnitude is at most the format's
 largest finite value (`maxValue`, 1601-1602) and the rounding is a nonzero datum. `none` elsewhere.
-No operation's value is this rounding: the text names no rounding for an arithmetic result
-(1556-1559). It is the search for the datum of a value the format holds (`held?`), which keeps its
-result only where that is the value itself. -/
+No operation's value is this bounded rounding: the arithmetic hooks round by `UnpackedFloat`'s
+operations, with signed overflow and underflow (kk:t804-float-inexact-arithmetic). It is the search
+for the datum of a value the format holds (`held?`), which keeps its result only where that is the
+value itself. -/
 def nearest? (s : Format) (a q : Int) : Option UnpackedFloat :=
   match exact (maxValue s) with
   | some (M, Q) =>
@@ -274,11 +275,10 @@ def quotExact (u v r : UnpackedFloat) : Bool :=
   | some (a, qa), some (b, qb), some (c, qc) => cmpScaled (c * b) (qc + qb) a qa == .eq
   | _, _, _ => false
 
-/-- The finite quotient used by `/Float` after `divWithZero` handles a zero divisor. At two finite
-nonzero data: their exact quotient, where the format holds it (`quotNearest?`, kept where it is the
-quotient itself, `quotExact`). `none` elsewhere: a quotient the format does not hold (the text names
-no rounding), an infinity or NaN, a zero divisor, a zero dividend (a zero quotient has no sign in
-the text). -/
+/-- The exact quotient of two finite nonzero data, where the format holds it (`quotNearest?`, kept
+where it is the quotient itself, `quotExact`). `none` elsewhere: a quotient the format does not
+hold, an infinity or NaN, a zero divisor, a zero dividend. `/Float` does not use it: after
+`divWithZero` handles a zero divisor, it rounds (`roundedQuot`, kk:t804-float-inexact-arithmetic). -/
 def quot? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat :=
   (quotNearest? s u v).filter (quotExact u v)
 

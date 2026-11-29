@@ -346,10 +346,10 @@ labels = ["KORE-NATIVE.t13-rest"]
 # KDRULESITE, at a rewrite axiom beside another at the start's sort (prepareAt, badBears), the
 # classes of the rule's number, each run from the start (ruleOrders's rule [t409-unstated-rule]),
 # their ends combined by orderEnds (refused naming t409 where two differ). Alternatives:
-# t409-nonnegative-numeral-unread-taken (every signed form unstated; c1731, c1732),
-# t409-minus-zero-unstated-taken ("-0" unstated; c1732), as-integer at a negative integer,
+# t409-unstated-taken-signed (every signed form unstated; c1731, c1732),
+# t409-unstated-taken-minuszero ("-0" unstated; c1732), as-integer at a negative integer,
 # t409-as-integer-taken (c21); unread-is-50, which the policy never picks, t409-unread-is-50-taken
-# (c21) and t409-rule-unread-is-50-taken (c185).
+# (c21) and t409-unread-is-50-taken-rule (c185).
 [[default]]
 entry = "kk:t409-priority-not-numeral"
 parameter = "priority-not-a-numeral"

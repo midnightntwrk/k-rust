@@ -7,7 +7,9 @@
 
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::fresh::FreshCounter;
-use k_rust_backend::open_point::{OpenPoint, ParameterReading, ReadingMode, ReadingScope};
+use k_rust_backend::open_point::{
+    NamedReadings, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+};
 use k_rust_backend::rewrite::{
     ExecutionOptions, HaltReason, IndeterminateReason, Pattern, RewriteResult, rewrite_step,
 };
@@ -106,6 +108,17 @@ fn run(
     second: Option<&str>,
     mode: ReadingMode,
 ) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
+    run_under(first, second, mode, NamedReadings::default())
+}
+
+/// [`run`] under the named readings `named` (`ExecutionOptions::named_readings`).
+#[allow(clippy::type_complexity)]
+fn run_under(
+    first: &str,
+    second: Option<&str>,
+    mode: ReadingMode,
+    named: NamedReadings,
+) -> Vec<(String, Vec<(&'static str, &'static str)>, Option<OpenPoint>)> {
     let definition = load(first, second).expect("the text loads");
     let subject = Pattern {
         term: internal_term(&definition, "Lbla{}()"),
@@ -117,6 +130,7 @@ fn run(
         ExecutionOptions {
             max_depth: 1,
             reading_mode: mode,
+            named_readings: named,
             ..ExecutionOptions::default()
         },
         &k_rust_backend::smt::NoSolver,
@@ -360,6 +374,38 @@ fn a_plus_signed_priority_whose_order_bears_stops_strict_and_records_as_integer(
         step(PLUS_FIVE, Some(r#"priority{}("5")"#)),
         Ok(OpenPoint::PRIORITY_NOT_A_NUMERAL)
     );
+}
+
+/// Naming the decided reading `kk:t409-priority-not-numeral#as-integer` grants it to a strict
+/// run: the load's record of `as-integer` is taken as named, so the run passes the stop before
+/// its first step (`open_point::unread_load_verdict_reading`) and the step whose order rests on
+/// the pick (`rule_order`'s verdict), steps a to b (5 before 50), and lists the reading. Without
+/// it the strict run still stops at a (above); the row's other pick, `unstated`, which krust does
+/// not compute, stays refused as a hypothesis krust cannot apply.
+#[test]
+fn a_strict_run_naming_as_integer_steps_past_its_halts_and_lists_it() {
+    let named = NamedReadings::from_ids(&["kk:t409-priority-not-numeral#as-integer"])
+        .expect("as-integer is a reading krust takes");
+    let b = printed((PLUS_FIVE, Some("")), "Lblb");
+    let a = printed((PLUS_FIVE, Some("")), "Lbla");
+    for mode in [ReadingMode::Strict, ReadingMode::Default] {
+        assert_eq!(
+            run_under(PLUS_FIVE, Some(""), mode, named.clone()),
+            [(
+                b.clone(),
+                vec![("priority-not-a-numeral", "as-integer")],
+                None
+            )],
+            "{mode:?}"
+        );
+    }
+    assert_eq!(
+        run(PLUS_FIVE, Some(""), ReadingMode::Strict),
+        [(a, vec![], Some(OpenPoint::PRIORITY_NOT_A_NUMERAL))]
+    );
+    let unstated = NamedReadings::from_ids(&["kk:t409-priority-not-numeral#unstated"])
+        .expect_err("krust does not compute unstated");
+    assert!(unstated.could_not_apply(), "{unstated}");
 }
 
 /// An axiom whose number `as-integer` read alone at its sort is ordered against nothing, so no

@@ -2333,7 +2333,22 @@ fn same_node<'o, 'r>(
 
 /// The rank of a rule among the equations of its head: its `priority`, else
 /// [`k_rust::names::OWISE_RULE_PRIORITY`] for `owise`, else the default rank. `None` for a
-/// `priority` the reading does not accept (fail closed).
+/// `priority` that is not a numeral of digits only (fail closed): [`Weakening`] then gives no
+/// support.
+///
+/// That covers a signed priority such as `"+5"`, `"+0"` or `"-0"`, though the registry row
+/// priority-not-a-numeral decides one. Its policy `nonnegative-numeral-else-unstated` reads such
+/// a priority `as-integer`, as the integer it names. k-rust's load takes that pick and records it
+/// where an order rests on the number (`k_rust_backend::open_point::priority_numeral_digits`,
+/// `PRIORITY_AS_INTEGER`, since KRS's kdvalue4, the former ticket
+/// krust-priority-numeral-pick-recorded), so every default-mode run of such a definition lists
+/// it. The rank condition here reads ranks outside any run. Taking the pick here would be sound
+/// only where every verdict resting on the weakening lists the reading, that is, only where
+/// this condition compares a signed rank exactly where k-rust's load finds an order resting on
+/// it. That is not shown, so the pick is not taken here. The refusal costs only the support of a
+/// weakening whose head has a signed priority. kink-flow's
+/// `a_signed_priority_gives_no_weakening` pins this; when it moves, read why, as a signal, not a
+/// pin to hold.
 fn rule_rank(sentence: &Sentence) -> Option<u64> {
     let attributes = sentence.attributes();
     if let Some(priority) = attributes.string(AttributeKey::Priority) {
