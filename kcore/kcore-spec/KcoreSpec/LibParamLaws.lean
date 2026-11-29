@@ -3,7 +3,7 @@ import KcoreSpec.Collections
 import KcoreSpec.RangeMapHooks
 
 /-! # LibParamLaws
-Ground-value laws for the twelve library collection parameters.
+Ground-value laws for the twelve library collection parameters and the ruled domain of FLOAT.atan2.
 The canonical carriers give equal collections a single representation.
 -/
 
@@ -177,5 +177,14 @@ theorem not_collectionParamLaws_none : ¬ CollectionParamLaws HookParams.none :=
   intro h
   obtain ⟨_, _, hchoice⟩ := h.choice.setChoice [kint 0] rfl (by simp)
   cases hchoice
+
+/-- The ordinate is the first argument of FLOAT.atan2 (t532). At (+0, x) for positive
+finite x in the same format, the angle is zero and either zero encoding is allowed. -/
+def Atan2OrdinateFirst (H : HookParams) : Prop :=
+  ∀ p e b, KFloat.ok p e b = true →
+    (asDatum (.dv Srt.float (.float p e b))).any (fun u => u matches .finite .positive ..) = true →
+    let zero := GroundTerm.dv Srt.float (.float p e 0)
+    let answer := H.app 249 [zero, .dv Srt.float (.float p e b)]
+    answer = some zero ∨ answer = some (.dv Srt.float (.float p e (2 ^ (p - 1 + e))))
 
 end KCore

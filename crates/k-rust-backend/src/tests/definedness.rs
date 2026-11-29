@@ -799,6 +799,78 @@ fn grouped_disequalities_are_the_pairwise_ones() {
     coverage.assert_covered();
 }
 
+/// Keys holding hookless literals (a reading group) state the pairwise disequalities, record
+/// the pairwise readings, stop where the pairwise checks stop and leave unread what they leave
+/// unread, in every mode and with no scope: the grouping asks `distinct-elements` at the first
+/// pair whose own search asks it and at no pair after it. Keys separated by an Int at every pair
+/// ask nothing in either route; in default mode the other key lists make fewer checks grouped.
+#[test]
+fn reading_groups_state_and_record_what_the_pairwise_checks_do() {
+    use crate::open_point::{ReadingMode, ReadingScope};
+    let definition = definition();
+    let (id, int, kitem) = (
+        Sort::simple("SortId"),
+        Sort::simple("SortInt"),
+        Sort::simple("SortKItem"),
+    );
+    let literal = |text: &str| Term::domain_value_of(crate::term::DomainKind::Token, id, text);
+    assert!(literal("a").holds_hookless_literal());
+    let pair = Arc::new(Symbol::constructor("pair", vec![int, id], kitem));
+    let paired = |number: usize, text: &str| {
+        Term::application(
+            pair.clone(),
+            vec![],
+            vec![
+                Term::raw_domain_value(int, number.to_string()),
+                literal(text),
+            ],
+        )
+    };
+    let bare = ["a", "b", "c", "d", "e", "b", "f"]
+        .map(|text| Term::injection(id, kitem, literal(text)))
+        .to_vec();
+    let by_int = (0..6).map(|number| paired(number, "k")).collect::<Vec<_>>();
+    let mixed = vec![
+        paired(0, "k"),
+        paired(1, "k"),
+        paired(1, "j"),
+        paired(0, "j"),
+        paired(2, "k"),
+        paired(1, "k"),
+        paired(3, "j"),
+    ];
+    for (name, keys) in [("bare", bare), ("by_int", by_int), ("mixed", mixed)] {
+        let keys = keys.iter().collect::<Vec<_>>();
+        let run = |mode: Option<ReadingMode>, grouped: bool| {
+            let scope = mode.map(ReadingScope::enter);
+            let mark = crate::hookless::unread_mark();
+            let pair_mark = crate::term::head::unread_pair_mark();
+            crate::definedness::APARTNESS_CHECKS.set(0);
+            let disequalities =
+                crate::definedness::collection_disequalities(&definition, &keys, grouped);
+            let checks = crate::definedness::APARTNESS_CHECKS.get();
+            let unread = (
+                crate::hookless::unread_since(mark),
+                crate::term::head::unread_pair_since(pair_mark),
+            );
+            let record = scope.map(|scope| (scope.readings(), scope.opened()));
+            (disequalities, unread, record, checks)
+        };
+        for mode in [None, Some(ReadingMode::Default), Some(ReadingMode::Strict)] {
+            let (pairwise, pairwise_unread, pairwise_record, all) = run(mode, false);
+            let (grouped, grouped_unread, grouped_record, made) = run(mode, true);
+            assert_eq!(grouped, pairwise, "{name} {mode:?}: disequalities");
+            assert_eq!(grouped_unread, pairwise_unread, "{name} {mode:?}: unread");
+            assert_eq!(grouped_record, pairwise_record, "{name} {mode:?}: record");
+            if mode == Some(ReadingMode::Default) {
+                let read = pairwise_record.is_some_and(|(readings, _)| !readings.is_empty());
+                assert_eq!(read, name != "by_int", "{name}: readings");
+                assert_eq!(made < all, read, "{name}: {made} of {all} checks");
+            }
+        }
+    }
+}
+
 /// The grouping states the pairwise disequalities on each generated key beside its one-edit
 /// neighbours (`generators::one_edit_neighbours`: a collection's rest or definition, one sort, a
 /// variable's name, one symbol or one domain value changed at any depth), keys that agree on

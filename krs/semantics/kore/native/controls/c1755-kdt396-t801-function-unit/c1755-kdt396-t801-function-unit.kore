@@ -1,0 +1,15 @@
+[]
+module C1755-KDT396-T801-FUNCTION-UNIT
+  sort SortS{} []
+  symbol Lble{}() : SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  // k carries function{}(), injective{}() and unit{}(e()): no anywhere{}(), no total{}(), no functional{}(), no hook
+  symbol Lblk{}(SortS{}, SortS{}) : SortS{} [function{}(), injective{}(), unit{}(Lble{}())]
+  // e, a and b denote exactly one element each
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lble{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  // a and b are apart; no sentence states whether k is injective, and no rewrite axiom stands
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+endmodule []

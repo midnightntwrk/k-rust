@@ -84,7 +84,7 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c402-setvar-rhs-both-sides": "the added injectivity axioms and the no-junk axiom of SortS{} state what the argument says the text says nothing of: whether b is injective and what else SortS{} holds",
   // KSHAPE5 (2026-11-29), the test stated: a reading of a point the end rests on gives no value at
   // element arguments of a symbol whose one-value axiom the shaped text adds.
-  "c796-kd790-t790-endian-swapped": "i2b's added one-value axiom gives i2b(2, 258, LblbigEndianBytes) a value, which t790's decided reading rest (some-or-none) leaves possibly none at those element arguments; the argument holds its definedness unknown",
+  "c796-kd790-t790-endian-swapped": "i2b's added one-value axiom gives i2b(2, 258, LblbigEndianBytes) a value, which t790's reading rest (some-or-none, the mutant t790-rest-taken this control kills) leaves possibly none at those element arguments",
   "c797-kd790-t790-sign-swapped": "as c796: b2i's added one-value axiom gives b2i(<FF FE>, BE, LblsignedBytes) a value, which t790's reading rest leaves possibly none",
   "c798-kd790-t790-id-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, le) a value, which t790's reading rest leaves possibly none",
   "c799-kd790-t790-kywd-renamed": "as c796: i2b's added one-value axiom gives i2b(2, 258, LbllittleEndianBytes) a value, which t790's reading rest leaves possibly none",

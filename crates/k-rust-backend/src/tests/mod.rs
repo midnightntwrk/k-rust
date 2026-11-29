@@ -12,6 +12,7 @@ mod domain_values;
 mod externalize;
 pub(crate) mod generators;
 mod guards;
+mod injective_attribute;
 mod left_out_errata;
 mod matching;
 mod matching_oracle;

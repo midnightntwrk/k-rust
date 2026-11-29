@@ -61,7 +61,6 @@ pub const CASES: &[(&str, &str)] = &[
     ("IO.system", r#"#system("true")"#),
     ("IO.mkstemp", r#"#mkstemp("tXXXXXX")"#),
     ("IO.remove", r#"#remove("f")"#),
-    ("STRING.float2string", "Float2String(1.0)"),
     ("STRING.floatFormat", r#"Float2String(1.0, "%g")"#),
     ("STRING.category", r#"categoryChar("a")"#),
     ("STRING.directionality", r#"directionalityChar("a")"#),

@@ -24,6 +24,10 @@
 //! calling thread's stack there. A stack stop depends on the thread's stack and on the stack the
 //! other threads hold (the simplifier's process-wide budget), which is why its answer is outside
 //! the promise and why the caller makes such a job again alone.
+//!
+//! When a pool of two or more worker threads has ended, the heap they freed is given back to the
+//! kernel ([`crate::heap::release_freed`]), so the memory later pools are admitted against is not
+//! narrowed by memory no object holds. That changes no answer.
 
 use crate::compare::jobs::{Memory, MemoryReader, admits, memory_reader, peak_kib, reserve_of};
 use kink_corpus::cli::DEFINITION_STACK_BYTES;
@@ -300,7 +304,9 @@ impl Admission {
     }
 
     /// [`Self::enter`] for work ahead (a lead made for a mutation to come): it starts only where
-    /// the memory holds it beside every job in flight and every load held, each load held also
+    /// the memory holds it beside every job in flight and twice the reserve ([`ahead_reserve`]:
+    /// the second is kept for the jobs of the call running now), every load held being in the
+    /// memory read already, each load held also
     /// counted against the ceiling, unless nothing at all is running or held; never while a job
     /// of a call's own pool waits for admission; and only where the leads' runs drawn are fewer
     /// than `runs.budget`. It draws the most runs the lead may make: `runs.cap`, or what is left
@@ -399,13 +405,20 @@ impl Admission {
             // already, so it is counted in neither ([`InFlight::held`]). A job running is counted
             // at its declared peak, since what it has yet to allocate is not in the read.
             let ceiling_full = in_flight.count >= self.jobs.ceiling.get();
+            // Work ahead keeps the reserve free twice over (LEADMEM): the second reserve is the
+            // room left for the call the calling thread runs now, whose jobs are admitted down to
+            // the reserve alone. A lead's load is held until its turn, so leads admitted down to
+            // the reserve would leave a call's jobs only the idle escape, one at a time.
             let memory_holds = || {
                 let read: Option<Memory> = (self.memory)();
                 read.is_none_or(|memory| {
                     memory.available_kib
                         >= peak_kib
                             .saturating_add(in_flight.kib)
-                            .saturating_add(reserve_of(self.jobs.reserve_kib, memory))
+                            .saturating_add(ahead_reserve(reserve_of(
+                                self.jobs.reserve_kib,
+                                memory,
+                            )))
                 })
             };
             let admitted = ahead_free
@@ -483,6 +496,14 @@ impl Admission {
     }
 }
 
+/// The memory work ahead keeps free beside the jobs in flight ([`Admission::enter_ahead`]): the
+/// reserve, and as much again for the jobs of the call the calling thread runs now, which are
+/// admitted down to the reserve alone (LEADMEM, record31: leads admitted down to the reserve held
+/// their loads until their turns, and the turn's own jobs ran one at a time).
+const fn ahead_reserve(reserve_kib: u64) -> u64 {
+    reserve_kib.saturating_mul(2)
+}
+
 /// `work` of every input, up to `jobs.ceiling` at once on worker threads as memory admits them,
 /// each answer at its input's place: the answers are read once every job has ended. A job that
 /// panics panics the command, as it would on the calling thread. Where no worker thread can be
@@ -539,10 +560,14 @@ pub fn run_admitted<T: Send, R: Send>(
                     .ok()
             })
             .collect::<Vec<_>>();
+        let parallel = workers.len() > 1;
         for worker in workers {
             if let Err(panic) = worker.join() {
                 std::panic::resume_unwind(panic);
             }
+        }
+        if parallel {
+            crate::heap::release_freed();
         }
     });
     // Jobs no worker took (none could be started) are made here, one after another.
@@ -752,6 +777,68 @@ mod tests {
         let stats = admission.ahead_stats();
         assert_eq!((stats.admitted, stats.ceiling), (2, 0));
         assert!(stats.memory >= 1, "{stats:?}");
+        crate::compare::jobs::TEST_MEMORY.with(|memory| memory.set(None));
+    }
+
+    /// Work ahead keeps twice the reserve free, a call's own job the reserve once (LEADMEM): with
+    /// the memory between the two, a call's job starts beside a job running and a lead does not,
+    /// and the lead's refusal is counted as the memory's.
+    #[test]
+    fn work_ahead_leaves_a_reserve_for_the_calls_own_jobs() {
+        use std::sync::Arc;
+        let runs = LeadRuns {
+            cap: 1,
+            budget: 100,
+        };
+        // 3 MiB available, a reserve of 2 MiB and no declared peak: a call's job fits the
+        // reserve once, work ahead does not fit it twice.
+        crate::compare::jobs::TEST_MEMORY.with(|memory| {
+            memory.set(Some(|| {
+                Some(Memory {
+                    available_kib: 3072,
+                    total_kib: 1 << 20,
+                })
+            }));
+        });
+        let admission = Arc::new(Admission::new(
+            Jobs::of(NonZeroUsize::new(4), Some(2048), None).unwrap(),
+        ));
+        let running = admission.enter();
+        // Not idle (a job runs), so both read the memory: the call's job is admitted.
+        let call = admission.enter();
+        std::thread::scope(|scope| {
+            let lead = scope.spawn(|| {
+                let (entered, _) = admission.enter_ahead(runs);
+                drop(entered);
+            });
+            while admission.ahead_stats().memory == 0 {
+                std::thread::yield_now();
+            }
+            assert_eq!(admission.ahead_stats().admitted, 0);
+            // Nothing running and nothing held: the lead's idle escape lets it start.
+            drop(call);
+            drop(running);
+            lead.join().unwrap();
+        });
+        let stats = admission.ahead_stats();
+        assert_eq!((stats.admitted, stats.ceiling), (1, 0));
+        assert!(stats.memory >= 1, "{stats:?}");
+        // 5 MiB: twice the reserve and more, so work ahead starts beside a running job.
+        crate::compare::jobs::TEST_MEMORY.with(|memory| {
+            memory.set(Some(|| {
+                Some(Memory {
+                    available_kib: 5120,
+                    total_kib: 1 << 20,
+                })
+            }));
+        });
+        let admission = Arc::new(Admission::new(
+            Jobs::of(NonZeroUsize::new(4), Some(2048), None).unwrap(),
+        ));
+        let _running = admission.enter();
+        let (entered, _) = admission.enter_ahead(runs);
+        drop(entered);
+        assert_eq!(admission.ahead_stats().admitted, 1);
         crate::compare::jobs::TEST_MEMORY.with(|memory| memory.set(None));
     }
 

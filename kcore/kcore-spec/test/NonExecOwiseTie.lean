@@ -10,7 +10,10 @@
   Axiom numbers are `AxiomDecl.index` (the `U.axN` constants); the fixture's `kore.txt` numbers the
   sentences of the user module (`//@ N`) and its account the sentences of the text.
 
-  ## NX: e5-owise-nonexec, a text with no model
+  The proofs below concern the outside-order mutant. Under the decided in-order
+  reading the non-executable clause blocks the fallback at (b, a).
+
+  ## NX: e5-owise-nonexec under outside-order, with no model
 
   ```
   rule choose(a, Y) => Y                    // axiom 97  (kore.txt //@ 194)
@@ -366,7 +369,12 @@ theorem cutΓ {G T : Premises KoreAML.Sym} {ψ : P} (h : ∀ φ, G φ → T ⊧ 
 namespace NX
 
 kore_term kore from "f2-examples/owisenx.kompile.kore"
-definition_of defn from "f2-examples/owisenx.kompile.kore"
+definition_of inOrder from "f2-examples/owisenx.kompile.kore"
+
+/-- The outside-order mutant puts this fixture's non-executable clause aside. -/
+noncomputable abbrev defn : Definition :=
+  { inOrder with sem.fns := inOrder.sem.fns.modify 0 fun f =>
+      { f with clauses := f.clauses.modify 1 fun cl => { cl with aside := true } } }
 user_axioms U from "f2-examples/owisenx.kompile.kore" module "E5-OWISE-NONEXEC"
 
 noncomputable abbrev c : Semantics := defn.sem
@@ -703,7 +711,12 @@ end NX
 namespace AG
 
 kore_term kore from "f2-examples/owisenxagree.kompile.kore"
-definition_of defn from "f2-examples/owisenxagree.kompile.kore"
+definition_of inOrder from "f2-examples/owisenxagree.kompile.kore"
+
+/-- The outside-order mutant puts this fixture's non-executable clause aside. -/
+noncomputable abbrev defn : Definition :=
+  { inOrder with sem.fns := inOrder.sem.fns.modify 0 fun f =>
+      { f with clauses := f.clauses.modify 0 fun cl => { cl with aside := true } } }
 user_axioms U from "f2-examples/owisenxagree.kompile.kore" module "E5-OWISE-NONEXEC-AGREE"
 
 noncomputable abbrev c : Semantics := defn.sem

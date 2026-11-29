@@ -67,6 +67,6 @@ text = "The pinned Kore registers no evaluator for STRING.rfind (kore/src/Kore/B
 [[default]]
 parameter = "rfind-below-zero"
 point = "below-zero"
-reading = "rest"
+reading = "bound-at-or-before"
 decided_by = "KCore"
-reason = "Text against an implementation (a8, 2026-11-28). Under the decided direction (rfind-direction, at-or-before) the text gives -1 below 0: no occurrence starts at or before a negative index (kk:t494-rfind-out-of-range). LLVM's gs throws at a negative index (strings.cpp:72-77, called at :128): rfindString(\"abc\", \"b\", -1) throws [measured: HOOKPROBE case 34], and an LLVM throw counts as no-value (owner's evidence ruling via a8, 2026-11-28). Haskell has no STRING.rfind evaluator. The two disagree, so the decision is rest: each interpretation gives its own value or none. rfindChar takes the same answer through its equation (1893). Past the length the entry has no row: its answer is rfind-direction's pick (at-or-before, the last occurrence), on which the text and LLVM agree. A default names a hypothesis; it discharges nothing."
+reason = '''Under rfind-direction's at-or-before, rfindString(S, T, I) is the last occurrence of T at a position of at most I. Below 0 no position is, so the value is -1, the "not found" of domains.md:1763-1765: rfindString("abc", "b", -1) = -1 (kk:t494-rfind-out-of-range). The index bounds the search on its direction's side only, as a negative index bounds nothing away at findString (kk:t184-find-negative-index, settled): it is a search position, not an invalid argument, and no sentence makes rfindString partial there. rfindChar takes the same answer through its equation (1893).'''

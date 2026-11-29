@@ -131,24 +131,21 @@ fn the_parameters_are_the_registry_rows_but_the_frontend_rows() {
     }
 }
 
-/// Every default and policy pick is one of its entry's readings at its point, but on a
-/// departure row ([`RowKind::Departure`]), whose default or pick may be `rest`, the decision's
-/// reserved outcome, or a value a measured implementation shows and agrees with (the registry's
-/// checker holds a departure to that). A failure lists every row's problem.
+/// Every default and policy pick is one of its entry's readings at its point, or, on a
+/// departure row ([`RowKind::Departure`]), `rest`, the decision's reserved outcome. A failure
+/// lists every row's problem.
 #[test]
-fn every_default_and_pick_is_a_reading_of_its_entry_but_a_departures() {
+fn every_default_and_pick_is_a_reading_of_its_entry_or_a_departures_rest() {
     let mut problems = Vec::new();
     for parameter in PARAMETERS {
-        if matches!(parameter.kind, RowKind::Departure { .. }) {
-            continue;
-        }
+        let departure = matches!(parameter.kind, RowKind::Departure { .. });
         let chosen: Vec<&str> = match &parameter.choice {
             Choice::Default(default) => vec![*default],
             Choice::Policy { picks, .. } => picks.to_vec(),
             Choice::Undecided => Vec::new(),
         };
         for reading in chosen {
-            if !parameter.readings.contains(&reading) {
+            if !parameter.readings.contains(&reading) && !(departure && reading == "rest") {
                 problems.push(format!(
                     "{}: {reading} is not one of {}'s readings {:?}",
                     parameter.name, parameter.entry, parameter.readings
@@ -407,8 +404,10 @@ fn the_pending_rows_file_is_exactly_pending_rows() {
 ///   entry takes that reading's class; any other is an implementation's outcome, which the
 ///   registry gives no class, so it is read by the registry's spellings of a sense with no value
 ///   (the reserved `rest`, `no-value`, no value, `\bottom`, an abort, a throw or a refusal), none of
-///   which it may take; krust's own column names its pick at the row, which the backend computes
-///   as an infinity (the `FLOAT` hooks' and the term layer's tests).
+///   which it may take; krust's own column either names its pick at a row that gives `rest`, or,
+///   since KCore's rel51 decided the default `overflow-to-infinity`, names none and agrees with
+///   that default, which the backend computes as an infinity and records as no pick (the `FLOAT`
+///   hooks' and the term layer's tests).
 #[test]
 fn every_sense_of_float_literal_above_range_is_a_value() {
     const ROW: &str = "float-literal-above-range";
@@ -510,14 +509,28 @@ fn every_sense_of_float_literal_above_range_is_a_value() {
             None => {}
         }
         if source == "krust" {
-            let mutant = string(column, "mutant");
-            let pick = mutant.is_some_and(|mutant| {
-                Parameter::named(ROW).is_some_and(|parameter| parameter.krust_pick(mutant))
-            });
-            if !pick {
-                problems.push(format!(
-                    "{ROW}: krust's column ({mutant:?}) is no pick the backend takes there"
-                ));
+            let parameter = Parameter::named(ROW).expect("a registry row");
+            match string(column, "mutant") {
+                // A column naming a mutant names krust's pick at a row that gives `rest`.
+                Some(mutant) => {
+                    if !parameter.krust_pick(mutant) {
+                        problems.push(format!(
+                            "{ROW}: krust's column ({mutant}) is no pick the backend takes there"
+                        ));
+                    }
+                }
+                // A column naming none agrees with the decided default (KCore's rel51): krust
+                // computes the default's value, which is no pick of its own.
+                None => {
+                    let agrees = string(column, "relation") == Some("agrees");
+                    let default = string(row, "default");
+                    if !agrees || default.is_some_and(|default| parameter.krust_pick(default)) {
+                        problems.push(format!(
+                            "{ROW}: krust's column names no pick, so it must agree with the \
+                             decided default {default:?}, which krust computes as no pick"
+                        ));
+                    }
+                }
             }
         }
     }

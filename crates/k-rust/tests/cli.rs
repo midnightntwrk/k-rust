@@ -2415,7 +2415,7 @@ fn kprove_proves_nothing_through_two_spellings_of_one_wide_float_value() {
 const WIDE_FLOAT_KEYS: &str = r#"
 module WIDE-SYNTAX
   imports FLOAT-SYNTAX
-  syntax Pgm ::= sz() | ssz() | dv(Float, Float) | ab(Float) | done() | bad()
+  syntax Pgm ::= sz() | ssz() | dv(Float, Float) | ab(Float) | fl(Float) | done() | bad()
 endmodule
 module WIDE
   imports WIDE-SYNTAX
@@ -2427,6 +2427,7 @@ module WIDE
   rule <k> ssz() => r(size(SetItem(1.0p11x5) SetItem(1.0001p11x5))) ... </k>
   rule <k> dv(X, Y) => r(X /Float Y) ... </k>
   rule <k> ab(X) => r(absFloat(X)) ... </k>
+  rule <k> fl(X) => r(floorFloat(X)) ... </k>
 endmodule
 "#;
 
@@ -2444,7 +2445,7 @@ fn kprove_does_not_count_one_wide_float_key_twice() {
     }
 }
 
-/// A definition whose first step writes `absFloat` of its argument into a cell no later rule
+/// A definition whose first step writes `floorFloat` of its argument into a cell no later rule
 /// reads, and whose second step ends the program: the application stays in the final
 /// configuration.
 const WIDE_FLOAT_AT_THE_END: &str = r#"
@@ -2457,22 +2458,29 @@ module WIDEEND
   imports DOMAINS
   imports FLOAT
   configuration <k> $PGM:Pgm </k> <out> 0.0 </out>
-  rule <k> go(X) => next() ... </k> <out> _ => absFloat(X) </out>
+  rule <k> go(X) => next() ... </k> <out> _ => floorFloat(X) </out>
   rule <k> next() => done() ... </k>
 endmodule
 "#;
 
-/// A Float of a format the backend does not compute (p113x15) has a value the definition
-/// gives: `/Float` of two such values halts with the unsupported-hook error naming the hook and
-/// the format, not a builtin error, on the canonical text of its operands as on the written one.
-/// `absFloat` is total, so its application is left unevaluated where it is computed and the run
-/// goes on (`next()` reaches `done()`); it is refused only at the end, where the final
-/// configuration holds it.
+/// A Float of a format the backend does not compute has a value the definition gives: `/Float`
+/// of two p113x15 values (inexact arithmetic there, under the ticket
+/// krust-float-arbitrary-format-arithmetic) halts with the unsupported-hook error naming the hook
+/// and the format, not a builtin error, on the canonical text of its operands as on the written
+/// one, and so does `floorFloat` there. `floorFloat` is total, so its application is left
+/// unevaluated where it is computed and the run goes on (`next()` reaches `done()`); it is
+/// refused only at the end, where the final configuration holds it.
+///
+/// Re-pinned (cause: the exact operations at every format whose fields are at least 2): the
+/// total hook was `absFloat`, which is now computed exactly at p113x15 (`ab(-1.0p113x15)` ends in
+/// `r(1e0p113x15)`). A format with a field of 1 cannot stand in, since a program's literal of one
+/// is refused at load. `floorFloat` at p113x15 is still refused, an exact operation not yet
+/// computed there; computing it moves this pin again.
 #[test]
 fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
     for (program, hook) in [
         ("dv(1.0p113x15, 3.0p113x15)", "FLOAT.div"),
-        ("ab(1.0p113x15)", "FLOAT.abs"),
+        ("fl(1.5p113x15)", "FLOAT.floor"),
     ] {
         let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", program);
         assert!(!output.status.success(), "{program}");
@@ -2486,11 +2494,22 @@ fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
             "{program}: {stderr}"
         );
     }
-    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(1.0p113x15)");
+    let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", "ab(-1.0p113x15)");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("1e0p113x15"),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(1.5p113x15)");
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("unsupported hook 'FLOAT.abs'") && stderr.contains("p113x15"),
+        stderr.contains("unsupported hook 'FLOAT.floor'") && stderr.contains("p113x15"),
         "{stderr}"
     );
     assert!(
@@ -3268,9 +3287,8 @@ fn krun_evaluates_mint_division_remainder_and_shifts_on_literals() {
 }
 
 /// `1p8 /uMInt 0p8` is the open point mint-division-by-zero (kk:t441-mint-division-by-zero):
-/// K's text states neither a value nor its absence at a zero divisor. The parameter is decided by
-/// the policy `stated-value-else-none`, whose pick at a quotient, which no pick states, is
-/// `no-value`. `kore-simplify` reads it as a run does: in default mode it takes that pick, the
+/// K's text states neither a value nor its absence at a zero divisor. The parameter's default is
+/// `no-value`. `kore-simplify` reads it as a run does: in default mode it takes that reading, the
 /// application has no value (`\bottom`), and its readings report names the reading, a decided
 /// one, so nothing is warned of; with
 /// `--strict-readings` it takes no reading and stops naming the point, writing no pattern.
@@ -3988,7 +4006,9 @@ endmodule
 /// `krust kcompile` compiles a function rule marked both `owise` and `priority(40)`
 /// (`kk:t212-eq-owise-prio40`'s marks) beside `f(5) => 5` of 50, and `krust krun` on the
 /// compiled definition gives `f(5) = 5` and `f(-5) = 0` in the default mode and under
-/// `--strict-readings` alike: the equation's premise states that no other equation of `f`
+/// `--strict-readings` alike, the strict run granted only start-counter's `initializer-value`
+/// (`--reading`, [`START_COUNTER_GRANT`]), the reading its start rests on, so that it reaches
+/// the equations: the equation's premise states that no other equation of `f`
 /// applies, so the two equations never both apply and the number its marks leave open
 /// (equation-owise-beside-priority) bears on no application, as at KRS's
 /// `krs/semantics/kore/cases/c59-eq-owise-prio40`. That no reading is recorded is checked on the
@@ -4024,7 +4044,9 @@ fn krun_runs_a_function_rule_marked_owise_and_priority_as_its_premise_states() {
             "go(5)",
         ]);
         if strict {
-            command.arg("--strict-readings");
+            // Without the grant a strict krun stops at its admitted start, at start-counter
+            // (`krun_grants_named_readings_and_refuses_others`); granted it, it runs through.
+            command.arg("--strict-readings").args(START_COUNTER_GRANT);
         }
         let output = command.output().unwrap();
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -9017,14 +9039,17 @@ fn reference_hook_string_index_boundaries_follow_domains_md() {
     // `rest`, `occurs-at-length` and `from-start` (cause: the owner's ruling, relayed by a8
     // 2026-11-28, that krust picks its own value at a `rest` row in default mode); each is
     // recorded by name (the report; no decided reading, so `readings::warns` holds of each).
+    // Moved again (cause: KCore's rel51): `occurs-at-length` is search-at-length's default, a
+    // decided reading and no pick, and find-negative-index is no row, its entry settled at the
+    // search from 0, so 0 rests on no reading.
     assert_eq!(actual, expected, "{stdout}");
-    // Each is marked a pick in the report (`"pick":true`).
-    for reading in [
-        "search-at-length=occurs-at-length (krust pick)",
-        "find-negative-index=from-start (krust pick)",
-    ] {
+    assert!(
+        readings.contains(&"search-at-length=occurs-at-length".to_owned()),
+        "{readings:?}"
+    );
+    for reading in &readings {
         assert!(
-            readings.contains(&reading.to_owned()),
+            !reading.contains("krust pick") && !reading.starts_with("find-negative-index="),
             "{reading}: {readings:?}"
         );
     }
@@ -9112,19 +9137,21 @@ fn krun_executes_hook_edges_to_the_backend_results() {
 
 /// Whether a String holds a surrogate code point the definition does not settle (K's string
 /// syntax writes one, KORE's literals cannot): `chrChar(55296)` is the open point
-/// chrchar-surrogate-number, decided `rest`. A default-mode run takes krust's own pick
-/// `no-value` there and records it by name, so the rule that writes `chrChar(55296)` applies
+/// chrchar-surrogate-number, whose default is `no-value`. A default-mode run takes it and
+/// records it, so the rule that writes `chrChar(55296)` applies
 /// with no value on its right-hand side. That step takes rule-blocks-with-undefined-result's
 /// default `applied-blocks` (kk:t03-applied-rule-blocks), a decided reading the run records
 /// too: `surrogate` has no successor and is not final, so the run has no final state and
 /// prints `\bottom` (under `undefined-rhs-does-not-block` it would end at `surrogate`). Moved:
 /// the run kept the application unevaluated, with an unsupported-hook warning, recording
 /// nothing (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value
-/// at a `rest` row in default mode).
+/// at a `rest` row in default mode). Moved again: `no-value` was krust's pick at the row decided
+/// `rest`, and is now its default, the same value, no pick (cause: KCore's rel51).
 #[test]
 fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference/hooks");
-    let (output, readings) = output_with_readings(Command::new(env!("CARGO_BIN_EXE_krust")).args([
+    let (output, readings) =
+        output_with_readings(Command::new(env!("CARGO_BIN_EXE_krust")).args([
             "krun",
             fixtures.join("hook-boundaries.k").to_str().unwrap(),
             "--main-module",
@@ -9152,8 +9179,9 @@ fn krun_takes_krusts_pick_no_value_at_chr_of_a_surrogate() {
     assert_eq!(
         readings,
         [
-            "chrchar-surrogate-number=no-value (krust pick)",
-            APPLIED_BLOCKS_READING
+            "chrchar-surrogate-number=no-value",
+            APPLIED_BLOCKS_READING,
+            START_COUNTER_READING
         ],
         "{stdout}"
     );
@@ -9267,17 +9295,30 @@ endmodule
     assert!(stdout.contains("LblFloat2Int"), "{stdout}");
     assert_eq!(
         readings,
-        ["float-to-int-non-finite=unspecified (krust pick)"],
+        [
+            "float-to-int-non-finite=unspecified (krust pick)",
+            START_COUNTER_READING
+        ],
         "{stdout}"
     );
-    let (strict, strict_readings) = run(&["--strict-readings"]);
+    // A strict krun granted only the reading its start rests on, start-counter's
+    // `initializer-value`, steps from the start and stops at the application, at
+    // float-to-int-non-finite, taking no pick; it records the grant alone.
+    let mut strict_args = vec!["--strict-readings"];
+    strict_args.extend(START_COUNTER_GRANT);
+    let (strict, strict_readings) = run(&strict_args);
     let strict_text = format!(
         "{}{}",
         String::from_utf8_lossy(&strict.stdout),
         String::from_utf8_lossy(&strict.stderr)
     );
-    assert!(strict_text.contains("float-to-int-non-finite"), "{strict_text}");
-    assert!(strict_readings.is_empty(), "{strict_readings:?}");
+    assert!(!strict.status.success(), "{strict_text}");
+    assert!(
+        strict_text.contains("float-to-int-non-finite")
+            && !strict_text.contains("stopped at a step depending on start-counter"),
+        "{strict_text}"
+    );
+    assert_eq!(strict_readings, [START_COUNTER_READING], "{strict_text}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -9347,23 +9388,28 @@ endmodule
             readings,
         )
     };
-    // Each pick is reported by name, marked a pick (`"pick":true`); none is a decided reading.
+    // Each default is reported by name, a decided reading and no pick. Moved: each was krust's
+    // pick at a row decided `rest`, marked so, and replaceAll's was named
+    // `description-past-length`; the values are now the rows' defaults (cause: KCore's rel51).
+    // The run's start records start-counter's decided reading beside them.
     for (program, value, picks) in [
         (
             "count",
             r#"inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("3"))"#,
             &[
-                "count-empty-needle=description (krust pick)",
-                "search-at-length=occurs-at-length (krust pick)",
+                "count-empty-needle=description",
+                "search-at-length=occurs-at-length",
+                START_COUNTER_READING,
             ][..],
         ),
         (
             "replace",
             r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("xaxbx"))"#,
             &[
-                "count-empty-needle=description (krust pick)",
-                "replace-empty-needle=description-past-length (krust pick)",
-                "search-at-length=occurs-at-length (krust pick)",
+                "count-empty-needle=description",
+                "replace-empty-needle=description",
+                "search-at-length=occurs-at-length",
+                START_COUNTER_READING,
             ][..],
         ),
     ] {
@@ -9488,8 +9534,10 @@ endmodule
         )
         .unwrap();
         // The hook takes no reading at `tchr(-1)`: a strict run does not stop there, and runs
-        // as the default-mode run does.
-        for mode in [&[][..], &["--strict-readings"][..]] {
+        // as the default-mode run does. It is granted only the reading its start rests on,
+        // start-counter's `initializer-value`, without which it stops at the start.
+        let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+        for mode in [&[][..], &strict[..]] {
             let output = output_with_stdin(
                 Command::new(env!("CARGO_BIN_EXE_krust"))
                     .args([
@@ -9510,13 +9558,19 @@ endmodule
             );
             let stdout = String::from_utf8_lossy(&output.stdout);
             let stderr = String::from_utf8_lossy(&output.stderr);
-            assert!(output.status.success(), "{order} {mode:?}: {stdout}{stderr}");
+            assert!(
+                output.status.success(),
+                "{order} {mode:?}: {stdout}{stderr}"
+            );
             assert!(
                 stdout.contains(r#"inj{SortString{}, SortKItem{}}(\dv{SortString{}}("65"))"#),
                 "{order} {mode:?}: {stdout}"
             );
             assert!(!stderr.contains("E1 wrote"), "{order} {mode:?}: {stderr}");
-            assert!(!stderr.contains("took the reading"), "{order} {mode:?}: {stderr}");
+            assert!(
+                !stderr.contains("took the reading"),
+                "{order} {mode:?}: {stderr}"
+            );
             // The two equations are at `STRING.chr`, a hook the evaluator applies before any
             // equation and for which the critical-pair check has no written meaning: each is
             // named as not shown to agree with its hook (`UnmodelledHook`), and nothing else is
@@ -10533,6 +10587,22 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Int",
         &[&[r#""-fF""#, "16"], &[r#""z""#, "36"]],
     ),
+    // A string of Float's syntax names the value its literal names, in its own format, so the
+    // fold writes the literal's canonical text.
+    (
+        "STRING.string2float",
+        &["String"],
+        "Float",
+        &[&[r#""1.5""#], &[r#""0.1p11x5""#], &[r#""2.5e-1f""#]],
+    ),
+    // kk:t471-float2string-spelling: which string `Float2String(F)` is, the text does not name
+    // (the class `float-spelling`), so the fold leaves every case ([`FOLD_LEAVES`]).
+    (
+        "STRING.float2string",
+        &["Float"],
+        "String",
+        &[&["1.5"], &["1.5p20x8"]],
+    ),
     (
         "STRING.string2int",
         &["String"],
@@ -10565,7 +10635,14 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
     ),
     // t143 float-abs-zero: `absFloat(-0.0)` is the point abs-zero, recorded in a run and left as
     // written by the fold, so a finite nonzero operand stands in.
-    ("FLOAT.abs", &["Float"], "Float", &[&["-2.5"], &["-1.5f"]]),
+    // `-1.5p20x8` is of a format other than binary32 and binary64, which the backend reads
+    // exactly.
+    (
+        "FLOAT.abs",
+        &["Float"],
+        "Float",
+        &[&["-2.5"], &["-1.5f"], &["-1.5p20x8"]],
+    ),
     (
         "FLOAT.add",
         &["Float", "Float"],
@@ -10712,6 +10789,9 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
             &["0.1f", "53", "11"],
             &["-0.0", "24", "8"],
             &["1.401298464324817e-45", "24", "8"],
+            // To and from formats other than binary32 and binary64, exact.
+            &["1.5", "11", "5"],
+            &["1.0p113x15", "53", "11"],
         ],
     ),
     (
@@ -10821,13 +10901,21 @@ endmodule
 /// fold leaves ([`FOLD_LEAVES`]); `chrChar(128000)` and `lengthString("héllo\U0001f980")` are
 /// replaced by neighbours every reading determines alike (`chrChar(233)`,
 /// `lengthString("héllo")`, beside `ordChar("\xff")`), and `chrChar` above 255 is pinned
-/// unfolded in `kompile_passes` (`folds_string_chr_only_for_unicode_scalar_values`).
+/// unfolded in `kompile_passes` (`folds_string_chr_only_for_unicode_scalar_values`). Moved:
+/// KCore's rel51 dropped the row, its entry settled at code points, so the fold computes
+/// `chrChar(955)` and `ordChar("\U0001f980")`, which stay cases, now folded, and
+/// `kompile_passes` pins `chrChar` above 255 folded.
 ///
 /// float-zero-literal-sign re-pin: the fold is work that must hold in every reading, so it leaves
 /// as written the cases whose result rests on which zero a zero token names.
 ///
+/// float-spelling: which string `Float2String(F)` is, K's text does not name
+/// (kk:t471-float2string-spelling), so the fold leaves every `Float2String` case as written; a run
+/// takes krust's canonical text.
+///
 /// The fold leaves as written exactly the cases of [`FOLD_LEAVES`]. Both runs evaluate each of
-/// them to its value there, taking the reading it names and recording it (`--report-readings`).
+/// them to its value there, taking the reading it names, if any, and recording it
+/// (`--report-readings`).
 #[test]
 fn folded_and_evaluated_applications_agree() {
     let manifest: toml::Value =
@@ -10961,6 +11049,10 @@ fn folded_and_evaluated_applications_agree() {
     // Both runs take, and record, the reading each case the fold leaves rests on, and take the
     // same readings.
     for (hook, case, reading, _) in FOLD_LEAVES {
+        // A value of a class no registry row reads (`float-spelling`) records no reading.
+        let Some(reading) = reading else {
+            continue;
+        };
         assert!(
             literal.1.iter().any(|taken| taken == reading),
             "{hook} of {case:?}: {reading} not among {:?}",
@@ -10980,60 +11072,55 @@ fn folded_and_evaluated_applications_agree() {
 ///   sign); a run takes written-sign. (`-0.0 +Float 0.0` is no case: it is also the t143 point
 ///   zero-result-sign, and `FLOAT.add`'s cases replace it by `-0.0 +Float 1.5`, which rests on no
 ///   zero's sign.)
-/// - string-code-point-above-255 (decided `rest`), where the byte sense holds no string of one
-///   character above 255: `chrChar(955)` and `ordChar("\U0001f980")`; a run takes krust's pick
-///   code-points, the string of the one character U+03BB and the code point 0x1F980 = 129408.
 /// - string-count-overlapping-occurrences (decided `rest`), where counting at every index and
 ///   counting disjoint matches left to right differ: `countAllOccurrences("aaaa", "aa")`, 3 or 2;
-///   a run takes krust's pick left-to-right, 2.
-/// - string-replace-overlapping-occurrences (decided `rest`), where two occurrences of the needle
-///   share a character: `replaceAll("aaa", "aa", "")`; a run takes the text's sense,
-///   consume-disjoint-matches, `"a"`.
+///   a run takes krust's pick left-to-right, 2, which the report marks `(krust pick)`.
 ///
-/// The readings at the three rows decided `rest` are krust's picks, so the report marks them
-/// `(krust pick)`.
-const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
+/// Beside them, the cases whose value is of a class no registry row reads, with no reading:
+/// `Float2String(1.5)` and `Float2String(1.5p20x8)`, one string each that reads back as the Float,
+/// which K's text does not name (kk:t471-float2string-spelling, the class `float-spelling`); a
+/// default-mode run takes krust's canonical text and marks the class.
+///
+/// Moved: `chrChar(955)`, `ordChar("\U0001f980")` (string-code-point-above-255) and
+/// `replaceAll("aaa", "aa", "")` (string-replace-overlapping-occurrences) were left too; KCore's
+/// rel51 dropped both rows, their entries settled at the values krust computes (code points,
+/// disjoint matches), so the fold computes them with no reading.
+const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
     (
         "FLOAT.mul",
         &["-0.0", "1.0"],
-        "float-zero-literal-sign=written-sign",
+        Some("float-zero-literal-sign=written-sign"),
         r#"\dv{SortFloat{}}("-0e+00p53x11")"#,
     ),
     (
         "FLOAT.round",
         &["-0.0", "24", "8"],
-        "float-zero-literal-sign=written-sign",
+        Some("float-zero-literal-sign=written-sign"),
         r#"\dv{SortFloat{}}("-0e+00p24x8")"#,
     ),
     (
         "FLOAT.sign",
         &["-0.0"],
-        "float-zero-literal-sign=written-sign",
+        Some("float-zero-literal-sign=written-sign"),
         r#"\dv{SortBool{}}("true")"#,
-    ),
-    (
-        "STRING.chr",
-        &["955"],
-        "string-code-point-above-255=code-points (krust pick)",
-        r#"\dv{SortString{}}("λ")"#,
-    ),
-    (
-        "STRING.ord",
-        &[r#""\U0001f980""#],
-        "string-code-point-above-255=code-points (krust pick)",
-        r#"\dv{SortInt{}}("129408")"#,
     ),
     (
         "STRING.countAllOccurrences",
         &[r#""aaaa""#, r#""aa""#],
-        "string-count-overlapping-occurrences=left-to-right (krust pick)",
+        Some("string-count-overlapping-occurrences=left-to-right (krust pick)"),
         r#"\dv{SortInt{}}("2")"#,
     ),
     (
-        "STRING.replaceAll",
-        &[r#""aaa""#, r#""aa""#, r#""""#],
-        "string-replace-overlapping-occurrences=consume-disjoint-matches (krust pick)",
-        r#"\dv{SortString{}}("a")"#,
+        "STRING.float2string",
+        &["1.5"],
+        None,
+        r#"\dv{SortString{}}("1.5000000000000000e+00p53x11")"#,
+    ),
+    (
+        "STRING.float2string",
+        &["1.5p20x8"],
+        None,
+        r#"\dv{SortString{}}("15e-1p20x8")"#,
     ),
 ];
 
@@ -16273,7 +16360,11 @@ endmodule
 /// a strict proof decides none of them. Moved: the three were undecided in both modes, the
 /// application keeping a value of unknown definedness (cause: krust's picks at the rows decided
 /// `rest`, owner ruling relayed by a8 2026-11-28); likewise `vac-fnd`, whose `requires` the pick
-/// `from-start` makes false. `findString` past the length is -1 with no reading (no occurrence starts there,
+/// `from-start` makes false. Moved again (cause: KCore's rel51): find-negative-index is no row,
+/// its entry settled at the search from 0, so `fnd-negative` and `fch-negative` rest on no
+/// reading and a strict proof proves them too; rfind-below-zero's default is
+/// `bound-at-or-before`, decided, so it is recorded and warned of nowhere, and `rfnd-negative`
+/// stays a default-mode proof. `findString` past the length is -1 with no reading (no occurrence starts there,
 /// kk:t172-find-out-of-range), proven in both modes (`fnd-past`), and from a start in
 /// `0..=length` it is determined (`fnd-end`, `*-in-range`). `rfindString` past the length and
 /// at it (`rfnd-past`, `rfnd-end`) is the open point rfind-direction, whose default
@@ -16373,10 +16464,15 @@ endmodule
         "ss-empty",
         "rfnd-past",
         "rfnd-end",
-        "fnd-negative",
         "rfnd-negative",
-        "fch-negative",
     ];
+    for claim in ["fnd-negative", "fch-negative"] {
+        assert_eq!(
+            claim_verdict(&verdicts, claim, &output),
+            "proven",
+            "{claim}: {output}"
+        );
+    }
     for claim in read_in_default_mode {
         assert_eq!(
             claim_verdict(&verdicts, claim, &output),
@@ -16391,24 +16487,21 @@ endmodule
         ("bytes-negative-start", "no-value"),
         ("substr-empty-range-inside", "empty-range"),
         ("rfind-direction", "at-or-before"),
-        // krust's two picks, which the report marks as such.
-        ("find-negative-index", "from-start (krust pick)"),
-        ("rfind-below-zero", "bound-at-or-before (krust pick)"),
+        ("rfind-below-zero", "bound-at-or-before"),
     ] {
         assert!(
             readings.contains(&format!("{parameter}={reading}")),
             "{parameter}: {readings:?}"
         );
     }
-    // The decided readings are warned of nowhere; krust's two picks, which no registry choice
-    // admits, are the only readings a proof is warned to have taken.
-    for line in output.lines().filter(|line| line.contains("took the reading")) {
-        assert!(
-            line.contains("from-start of the open parameter find-negative-index")
-                || line.contains("bound-at-or-before of the open parameter rfind-below-zero"),
-            "{line}: {output}"
-        );
-    }
+    assert!(
+        !readings
+            .iter()
+            .any(|reading| reading.starts_with("find-negative-index=")),
+        "{readings:?}"
+    );
+    // Every reading taken is decided, and the decided readings are warned of nowhere.
+    assert!(!output.contains("took the reading"), "{output}");
     // The open-point stop stays the strict utility: a strict proof stops at each of these steps,
     // `rpl-negative`'s at bytes-negative-start included, and proves none of their claims.
     let (strict, strict_output) =
@@ -16430,11 +16523,13 @@ endmodule
         assert_undecided(&verdicts, claim, &output);
     }
     assert!(!output.contains("find-past-end"), "{output}");
-    assert_eq!(
-        claim_verdict(&strict, "fnd-past", &strict_output),
-        "proven",
-        "{strict_output}"
-    );
+    for claim in ["fnd-past", "fnd-negative", "fch-negative"] {
+        assert_eq!(
+            claim_verdict(&strict, claim, &strict_output),
+            "proven",
+            "{claim}: {strict_output}"
+        );
+    }
     for claim in [
         "upd-some",
         "upd-in-range",
@@ -17088,16 +17183,16 @@ endmodule
 /// GAP A2: a nonzero Float literal rounding to a zero names the zero of its sign, so the zero
 /// `-1.0e-400` rounds to is negative and `tiny` is proven.
 ///
-/// float-literal-above-range re-pin (krust's pick): `1.0e400`, where IEEE 754 overflows, is the
-/// open point float-literal-above-range (kk:t90-float-literal-forms, decided `rest`): the senses
-/// of the value sentence part there (the format's nearest value, the largest finite one, against
-/// +Infinity). A default-mode proof takes krust's pick `overflow-to-infinity` where it separates
-/// such a literal from another Float, and says so: `g(1.0e400) = 1` does not apply at the
-/// largest finite value, so `gidx`, `grhs` and `gctor` are proven under the pick, each naming
-/// it, and not saved (`tiny` is not saved either: its circularities are those proofs). The
-/// destination check at `r(1.0e400)` against `r(Infinity)`, which the pick reads as one
-/// infinity but the term layer does not identify, stays undecided (`big-inf`, `eq-inf`,
-/// `id-lit`).
+/// float-literal-above-range: `1.0e400`, where IEEE 754 overflows, is the open point
+/// float-literal-above-range (kk:t90-float-literal-forms): the senses of the value sentence part
+/// there (the format's nearest value, the largest finite one, against +Infinity). A default-mode
+/// proof takes the reading `overflow-to-infinity` where it separates such a literal from another
+/// Float: `g(1.0e400) = 1` does not apply at the largest finite value, so `gidx`, `grhs` and
+/// `gctor` are proven under it, and the readings report lists it. Moved: it was krust's pick at
+/// the row's `rest`, warned of and not saved (cause: KCore's rel51 makes it the row's default, a
+/// decided reading, which is warned of nowhere). The destination check at `r(1.0e400)` against
+/// `r(Infinity)`, which the reading makes one infinity but the term layer does not identify,
+/// stays undecided (`big-inf`, `eq-inf`, `id-lit`).
 #[test]
 fn kprove_proves_claims_through_every_float_literal_on_its_one_element() {
     let source = format!(
@@ -17114,7 +17209,7 @@ module LIT-SPEC
 endmodule
 "
     );
-    let (verdicts, output) = order_claim_verdicts(&source, "LIT", "LIT-SPEC");
+    let (verdicts, output, readings) = claim_verdicts_and_readings(&source, "LIT", "LIT-SPEC", &[]);
     assert_eq!(
         claim_verdict(&verdicts, "tiny", &output),
         "proven",
@@ -17129,14 +17224,12 @@ endmodule
             "proven",
             "{claim}: {output}"
         );
-        assert!(
-            output.contains(&format!(
-                "the proof of claim LIT-SPEC.{claim} took the reading overflow-to-infinity of \
-                 the open parameter float-literal-above-range"
-            )),
-            "{claim}: {output}"
-        );
     }
+    assert!(
+        readings.contains(&"float-literal-above-range=overflow-to-infinity".to_owned()),
+        "{readings:?}"
+    );
+    assert!(!output.contains("took the reading"), "{output}");
 }
 
 /// GAP K3 fix round 1: two rewrite rules holding an open literal, beside rules that hold none,
@@ -19087,9 +19180,12 @@ fn unconstrained_final(item: &str) -> String {
 const ANYWHERE_VALUE_READING: &str = "anywhere-production-value=is-value";
 
 /// Whether `stderr` holds no warning and `readings`, the run's report, is
-/// [`ANYWHERE_VALUE_READING`] alone.
+/// [`ANYWHERE_VALUE_READING`] beside [`START_COUNTER_READING`], which every default krun of a
+/// kompiled definition takes at its admitted start. Moved: the report held the anywhere reading
+/// alone, before the run recorded its start's reading (ticket krust-start-counter-reading).
 fn takes_only_the_anywhere_value_reading(stderr: &str, readings: &[String]) -> bool {
-    !stderr.lines().any(|line| line.starts_with("warning:")) && readings == [ANYWHERE_VALUE_READING]
+    !stderr.lines().any(|line| line.starts_with("warning:"))
+        && readings == [ANYWHERE_VALUE_READING, START_COUNTER_READING]
 }
 
 /// `(S1 ; a) ; S3 => S1 ; S3` nests `seq` on its own left-hand side, and every pair it makes
@@ -21388,11 +21484,11 @@ endmodule
     let headline = |at: &str| {
         format!(
             "stopped at the token \"ab\"{at}, whose lexing may depend on \
-             literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest): a \
-             literal token production writes it at prec(-1), and the regex r\"[a-z]+\" at \
-             precedence 0 (its production writes no prec), a higher precedence, matches it at its \
-             whole length; the frontend's choice there is to refuse, as kompile refuses the row's \
-             text"
+             literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, default \
+             literal-first; ticket krust-rel51-pending-literal-own-prec-below-regex): a literal \
+             token production writes it at prec(-1), and the regex r\"[a-z]+\" at precedence 0 \
+             (its production writes no prec), a higher precedence, matches it at its whole \
+             length; {REFUSE_AS_KOMPILE}"
         )
     };
     let (root, parser) = generate_parser(&definition(", prec(-1)"), "PREC-SYNTAX", &[]);
@@ -25425,27 +25521,31 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
     // terms holding `dotk` as at most one element: no sentence of a kompiled text states `dotk`'s
     // one value (form F1), so that rests on constructor-term-value-count's `one-value`
     // (kk:t400-ctor-functional), and with it on `functional-axiom` for `dotk`'s
-    // `functional{}()`; the default run takes and records both.
+    // `functional{}()`; the default run takes and records both. It starts from the admitted
+    // start and records start-counter's reading too.
     assert_eq!(
         readings,
         [
             CONSTRUCTOR_ONE_VALUE_READING,
             FUNCTIONAL_AXIOM_READING,
             SET_CELL_READING,
-            APPLIED_BLOCKS_READING
+            APPLIED_BLOCKS_READING,
+            START_COUNTER_READING
         ],
         "{stderr}"
     );
     assert!(!stderr.contains("took the reading"), "{stderr}");
-    // The contrast: a strict run takes no reading of the point, so it halts at the first step
-    // that depends on it, naming the parameter, and gives no configuration: strict's contract of
-    // withholding at every open point, here hook-at-declared-sort. That is the first step: the
-    // rule that applies there matches its `<task>` beside the collection's frame, which takes
-    // the collection's other tasks only under `hook-carries` (under `dedup` it may hold the
-    // matched task again). A rule whose `<task>` matches no task of the collection reads the
-    // point too, since its frame may hold that task again, an overlap whose value the reading
-    // `rest` leaves to the interpretation.
-    let (success, stdout, stderr, readings) = set_cell_run(&["--strict-readings"]);
+    // The contrast: a strict run takes no reading it is not granted, so it halts at the first
+    // step that depends on one, naming the parameter, and gives no configuration: strict's
+    // contract of withholding at every open point, here hook-at-declared-sort. It is granted only
+    // start-counter's `initializer-value`, the reading its admitted start rests on (without it,
+    // it stops at the start). That is the first step: the rule that applies there matches its
+    // `<task>` beside the collection's frame, which takes the collection's other tasks only under
+    // `hook-carries` (under `dedup` it may hold the matched task again). A rule whose `<task>`
+    // matches no task of the collection reads the point too, since its frame may hold that task
+    // again, an overlap whose value the reading `rest` leaves to the interpretation.
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = set_cell_run(&strict);
     assert!(!success, "strict Set-cell variant: {stdout}");
     assert!(
         stderr.contains("halted at depth 0")
@@ -25454,8 +25554,8 @@ fn krun_completes_star_cell_heating_with_one_or_two_cells() {
             ),
         "{stderr}"
     );
-    // The halted run still writes its report, of no reading.
-    assert!(readings.is_empty(), "{readings:?}");
+    // The halted run still writes its report, of the grant alone.
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     assert_eq!(stdout.trim(), "", "{stdout}");
     fs::remove_dir_all(root).unwrap();
 }
@@ -25475,6 +25575,113 @@ const APPLIED_BLOCKS_READING: &str = "rule-blocks-with-undefined-result=applied-
 /// (kk:t400-ctor-functional) and on functional-attribute-meaning's `functional-axiom`.
 const CONSTRUCTOR_ONE_VALUE_READING: &str = "constructor-term-value-count=one-value";
 const FUNCTIONAL_AXIOM_READING: &str = "functional-attribute-meaning=functional-axiom";
+
+/// The readings report's row of start-counter's default reading (kk:t439-kompiled-start), which
+/// every default krun of a kompiled definition takes before its first step: its admitted start
+/// writes the `<generatedCounter>` content the counter cell's initializer equation states, one
+/// configuration only under `initializer-value`. A strict krun stops at that start instead,
+/// unless it is granted the reading ([`START_COUNTER_GRANT`]).
+const START_COUNTER_READING: &str = "start-counter=initializer-value";
+
+/// krun's grant of start-counter's `initializer-value` (`--reading`, a reading id of
+/// krust-direct's vocabulary): a strict run so granted takes the reading at its admitted start,
+/// records it, and steps on, so it stops only at a point of its own.
+const START_COUNTER_GRANT: [&str; 2] = ["--reading", "kk:t439-kompiled-start#initializer-value"];
+
+/// krun's `--reading` grants a named reading in the vocabulary of krust-direct's named readings
+/// (`k_rust_backend::open_point::NamedReadings`). A strict run of a kompiled definition stops at
+/// its admitted start, at start-counter, taking no reading; granted start-counter's
+/// `initializer-value` it takes that reading there, records it, and runs to its end. An id that
+/// names no registry row, one that is no reading of its row, an id not in the `kk:` form, and two
+/// readings of one row are each refused before the run, naming the problem.
+#[test]
+fn krun_grants_named_readings_and_refuses_others() {
+    let (root, definition) = fixture();
+    fs::write(
+        &definition,
+        "module MAIN\n  syntax Cmd ::= \"go\" | \"done\"\n  configuration <k> $PGM:Cmd </k>\n  rule <k> go => done </k>\nendmodule\n",
+    )
+    .unwrap();
+    let run = |extra: &[&str]| {
+        let (output, readings) = output_with_readings(
+            Command::new(env!("CARGO_BIN_EXE_krust"))
+                .args([
+                    "krun",
+                    definition.to_str().unwrap(),
+                    "-m",
+                    "MAIN",
+                    "-s",
+                    "Cmd",
+                    "-e",
+                    "go",
+                ])
+                .args(extra)
+                .env_remove("KRUST_READING_MODE")
+                .stdin(Stdio::null()),
+        );
+        (
+            output.status.success(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+            readings,
+        )
+    };
+    let (success, done, stderr, readings) = run(&[]);
+    assert!(success && done.contains("done"), "{stderr}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    // Strict and ungranted: the run stops at its start, taking no reading.
+    let (success, stdout, stderr, readings) = run(&["--strict-readings"]);
+    assert!(!success && stdout.trim().is_empty(), "{stderr}");
+    assert!(
+        stderr.contains("halted at depth 0")
+            && stderr
+                .contains("stopped at a step depending on start-counter, taking no reading of it"),
+        "{stderr}"
+    );
+    assert!(readings.is_empty(), "{readings:?}");
+    // Strict and granted: the run takes the grant at its start, records it, and ends as the
+    // default run does.
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = run(&strict);
+    assert!(success && stdout == done, "{stderr}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
+    assert!(!stderr.contains("took the reading"), "{stderr}");
+    // Refused before the run, naming the problem.
+    for (ids, problem) in [
+        (
+            &["kk:t000-no-such-entry#initializer-value"][..],
+            "names no open point of krust's registry",
+        ),
+        (
+            &["kk:t439-kompiled-start#no-such-reading"][..],
+            "names no reading of its point: its readings are kk:t439-kompiled-start#",
+        ),
+        (
+            &["start-counter=initializer-value"][..],
+            "is not kk:<entry>#<reading>",
+        ),
+        (
+            &[
+                "kk:t439-kompiled-start#initializer-value",
+                "kk:t439-kompiled-start#counter-unstated",
+            ][..],
+            "are two readings of one point",
+        ),
+    ] {
+        let mut extra = vec!["--strict-readings"];
+        for id in ids {
+            extra.extend(["--reading", id]);
+        }
+        let (success, stdout, stderr, _) = run(&extra);
+        assert!(!success && stdout.is_empty(), "{ids:?}: {stderr}");
+        assert!(
+            stderr.contains("--reading: ") && stderr.contains(problem),
+            "{ids:?}: {stderr}"
+        );
+        assert!(!stderr.contains("halted at depth"), "{ids:?}: {stderr}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
 
 #[test]
 fn krun_surface_pattern_projects_set_typed_star_cell() {
@@ -25523,10 +25730,11 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
                 output.status.success(),
                 "{program}, {surface_pattern}: {stderr}"
             );
-            // The run's readings, the match's among them, are reported once per point.
+            // The run's readings, the match's and its start's among them, are reported once per
+            // point.
             assert_eq!(
                 readings,
-                [SET_CELL_READING],
+                [SET_CELL_READING, START_COUNTER_READING],
                 "{program}, {surface_pattern}: {stderr}"
             );
             let actual = parse_pattern(&String::from_utf8(output.stdout).unwrap()).unwrap();
@@ -25575,8 +25783,11 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
         )
     };
     // The contrast: a strict run's match withholds, taking no reading, so the match is
-    // undecided and the run fails naming the point, printing no match.
-    let (success, stdout, stderr, readings) = depth_zero(&["--strict-readings"]);
+    // undecided and the run fails naming the point, printing no match. The run is granted only
+    // start-counter's `initializer-value`, the reading its admitted start rests on, so that it
+    // reaches the match (without it, it stops at the start); it records that grant alone.
+    let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+    let (success, stdout, stderr, readings) = depth_zero(&strict);
     assert!(!success, "strict --pattern match: {stdout}");
     assert!(
         stderr.contains(
@@ -25584,12 +25795,16 @@ fn krun_surface_pattern_projects_set_typed_star_cell() {
         ),
         "{stderr}"
     );
-    assert!(readings.is_empty(), "{readings:?}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     assert_eq!(stdout.trim(), "", "{stdout}");
     // A default run's match takes `hook-carries` and reports it with the run's readings.
     let (success, stdout, stderr, readings) = depth_zero(&[]);
     assert!(success, "{stderr}");
-    assert_eq!(readings, [SET_CELL_READING], "{stderr}");
+    assert_eq!(
+        readings,
+        [SET_CELL_READING, START_COUNTER_READING],
+        "{stderr}"
+    );
     assert!(!stderr.contains("took the reading"), "{stderr}");
     let actual = parse_pattern(&stdout).unwrap();
     let binding = pattern_binding(&actual, "VarKK").expect("KK binding");
@@ -25696,7 +25911,8 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
                 FUNCTIONAL_AXIOM_READING,
                 "hook-at-declared-sort=hook-carries",
                 "hookless-token-literal=distinct-elements",
-                APPLIED_BLOCKS_READING
+                APPLIED_BLOCKS_READING,
+                START_COUNTER_READING
             ],
             "{program}: {stderr}"
         );
@@ -25709,9 +25925,12 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
                 && stderr.contains(r"\ceil{SortTaskCellSet{}"),
             "{program}: {stderr}"
         );
-        // The contrast: a strict run takes no reading, so it halts at the first step that
-        // depends on a point, naming the parameter, and gives no configuration.
-        let (output, readings) = run_readings(program, &["--strict-readings"]);
+        // The contrast: a strict run takes no reading it is not granted, so it halts at the
+        // first step that depends on a point, naming the parameter, and gives no configuration.
+        // It is granted only start-counter's `initializer-value`, the reading its admitted start
+        // rests on (without it, it stops at the start), and records that grant alone.
+        let strict = [&["--strict-readings"][..], &START_COUNTER_GRANT[..]].concat();
+        let (output, readings) = run_readings(program, &strict);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(!output.status.success(), "strict {program}: {stderr}");
         assert!(
@@ -25721,7 +25940,11 @@ fn krun_solves_map_keys_bound_by_a_star_set_cell_before_nested_sets() {
                 ),
             "strict {program}: {stderr}"
         );
-        assert!(readings.is_empty(), "strict {program}: {readings:?}");
+        assert_eq!(
+            readings,
+            [START_COUNTER_READING],
+            "strict {program}: {stderr}"
+        );
         assert_eq!(
             String::from_utf8_lossy(&output.stdout).trim(),
             "",
@@ -27002,23 +27225,29 @@ fn two_precedences_halt_headline(token: &str, at: &str, entry: &str, given: &str
     )
 }
 
-/// The close of a halt at a registry row decided rest where the frontend's choice is to refuse.
+/// The close of a halt at a registry row whose default (KCore's rel51) the frontend does not
+/// compute yet, where it refuses. Moved: the row was decided rest, the refusal the frontend's
+/// choice, "as kompile refuses the row's text" (cause: KCore's rel51).
 const REFUSE_AS_KOMPILE: &str =
-    "the frontend's choice there is to refuse, as kompile refuses the row's text";
+    "krust does not compute the default yet, and refuses rather than lex the token another way";
 
-/// The registry row, and its catalogue entry, of two literal token productions at two
-/// precedences.
-const TWO_LITERAL_TOKENS_ENTRY: &str =
-    "literal-two-token-productions (kk:t430-literal-two-prec, decided rest)";
+/// The registry row, its catalogue entry, its default and its ticket, of two literal token
+/// productions at two precedences.
+const TWO_LITERAL_TOKENS_ENTRY: &str = "literal-two-token-productions \
+     (kk:t430-literal-two-prec, default per-production; ticket \
+     krust-rel51-pending-literal-two-token-productions)";
 
-/// The registry row, and its catalogue entry, of a keyword beside a literal token production.
+/// The registry row, its catalogue entry, its default and its ticket, of a keyword beside a
+/// literal token production.
 const KEYWORD_AND_LITERAL_TOKEN_ENTRY: &str = "literal-keyword-and-token-production \
-     (kk:t431-literal-keyword-and-token, decided rest, which rests on kk:t430-literal-two-prec)";
+     (kk:t431-literal-keyword-and-token, default per-production-token, which rests on \
+     kk:t430-literal-two-prec; ticket krust-rel51-pending-literal-keyword-and-token-production)";
 
-/// The registry row, and its catalogue entry, of a literal token production beside a regex at a
-/// higher precedence, in a program view.
-const LITERAL_BELOW_REGEX_ENTRY: &str =
-    "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest)";
+/// The registry row, its catalogue entry, its default and its ticket, of a literal token
+/// production beside a regex at a higher precedence, in a program view.
+const LITERAL_BELOW_REGEX_ENTRY: &str = "literal-own-prec-below-regex \
+     (kk:t433-literal-own-prec-before-regex, default literal-first; ticket \
+     krust-rel51-pending-literal-own-prec-below-regex)";
 
 /// A literal that one production gives `prec(-1)` and another mentions without `prec` is given
 /// two precedences: two token productions of the literal, or a token production and an ordinary
@@ -27387,8 +27616,9 @@ fn a_literal_token_with_its_own_prec_stops_a_program_of_a_module_reaching_id_syn
     };
     for (prec, entry, relation) in [(
         "1",
-        "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, decided rest, with \
-             kk:t438-id-syntax-program-view as the view's basis)",
+        "literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, default \
+             literal-first, with kk:t438-id-syntax-program-view as the view's basis; ticket \
+             krust-rel51-pending-literal-own-prec-below-regex)",
         "a higher precedence",
     )] {
         let source = source("", prec);
@@ -27485,11 +27715,16 @@ fn a_literal_token_with_its_own_prec_and_no_higher_regex_in_view_compiles_and_le
 /// literal token production writing `prec(literal_prec)` beside K's `#LowerId` at `prec(2)` in
 /// the rule view (`kk:t437-lexemes-in-rule-view`), at line `line` of the source.
 fn rule_view_halt_headline(literal_prec: i32, line: u32) -> String {
-    let (entry, relation) = if literal_prec < 2 {
+    // Moved: a higher precedence cited kk:t433-literal-own-prec-before-regex, unsettled, and
+    // krust took no reading of it; the row literal-own-prec-in-rule-view now has the default
+    // literal-first, which krust does not compute yet (cause: KCore's rel51).
+    let (entry, relation, close) = if literal_prec < 2 {
         (
-            "kk:t433-literal-own-prec-before-regex (unsettled, with \
-             kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view)",
+            "literal-own-prec-in-rule-view (kk:t435-literal-rule-view, default literal-first, \
+             with kk:t437-lexemes-in-rule-view as the view's basis, by kk:t435-literal-rule-view; \
+             ticket krust-rel51-pending-literal-own-prec-in-rule-view)",
             "a higher precedence",
+            REFUSE_AS_KOMPILE,
         )
     } else {
         (
@@ -27497,13 +27732,13 @@ fn rule_view_halt_headline(literal_prec: i32, line: u32) -> String {
              kk:t433-literal-own-prec-before-regex, with kk:t437-lexemes-in-rule-view as the \
              view's basis, by kk:t435-literal-rule-view)",
             "the same precedence",
+            "krust takes no reading of it",
         )
     };
     format!(
         "stopped at the token \"abc\" ({line}:{{column}}), whose lexing may depend on {entry}: a \
          literal token production writes it at prec({literal_prec}), and the regex \
-         r\"[a-z][a-zA-Z0-9]*\" at prec(2), {relation}, matches it at its whole length; krust \
-         takes no reading of it"
+         r\"[a-z][a-zA-Z0-9]*\" at prec(2), {relation}, matches it at its whole length; {close}"
     )
 }
 
@@ -27674,8 +27909,9 @@ fn the_catalogue_texts_capitalized_name_in_a_rule_is_a_variable() {
 
 /// A configuration variable's text is read with the syntax module's grammar first, then the main
 /// module's. Where the syntax module's parse stops at a halt of lexing, that grammar's reading of
-/// the text is undecided (`kk:t433-literal-own-prec-before-regex`: `abc`, a literal token at
-/// `prec(1)`, beside the syntax module's `Name ::= r"[a-c]+"` at `prec(2)`), so the bind stops
+/// the text is one krust does not compute (`kk:t433-literal-own-prec-before-regex`: `abc`, a
+/// literal token at `prec(1)`, beside the syntax module's `Name ::= r"[a-c]+"` at `prec(2)`,
+/// whose rel51 default `literal-first` krust refuses, naming its ticket), so the bind stops
 /// there with the halt, though the main module's grammar, which holds no such regex, would read
 /// `kw(abc)`: trying it would decide the point without saying so. With the syntax module's regex
 /// at `prec(0)`, below the literal, both readings give the literal and the value binds.
@@ -27711,12 +27947,11 @@ fn a_configuration_value_whose_syntax_module_parse_halts_is_not_read_by_the_main
         assert_eq!(output.status.success(), !halts, "prec({prec}): {stderr}");
         if halts {
             assert!(
-                stderr.contains(
+                stderr.contains(&format!(
                     "configuration variable `$V` at sort Val: program as Val with module \
                      \"MAIN-SYNTAX\": stopped at the token \"abc\" (1:4), whose lexing may depend \
-                     on literal-own-prec-below-regex (kk:t433-literal-own-prec-before-regex, \
-                     decided rest)"
-                ),
+                     on {LITERAL_BELOW_REGEX_ENTRY}"
+                )),
                 "{stderr}"
             );
             assert!(!stderr.contains("could not parse"), "{stderr}");
@@ -30176,13 +30411,15 @@ endmodule []
 /// Two sets sharing an element (`krs/semantics/kore/cases/c131-set-overlap-library-and-cell`),
 /// each beside a rule of the same priority whose result always has a value. (a) At the library
 /// Set sort, `S SetItem(1)` at `S = SetItem(1)`: `SET.concat` is stated there, the overlap has no
-/// value, and `a(SetItem(1))` reaches `doneA` in both modes taking no reading. (b) At the cell
-/// collection `<x multiplicity="*" type="Set">`, a sort hooked `SET.Set` that is not the
-/// library's, two equal `<x> 1 </x>` instances: whether the hook's concatenation is the
+/// value, and `a(SetItem(1))` reaches `doneA` in both modes taking no reading of its own. (b) At
+/// the cell collection `<x multiplicity="*" type="Set">`, a sort hooked `SET.Set` that is not
+/// the library's, two equal `<x> 1 </x>` instances: whether the hook's concatenation is the
 /// operation there is the open point hook-at-declared-sort. Default mode takes its default
 /// `hook-carries`, under which the join has no value, so `b(1)` reaches `doneB` with the
 /// collection empty and reports the reading, a decided one it does not warn of;
-/// `--strict-readings` stops at the step.
+/// `--strict-readings` stops at the step. Every run starts from the admitted start, whose
+/// counter content rests on start-counter's `initializer-value`: a default run records it, and
+/// a strict run is granted it ([`START_COUNTER_GRANT`]) so that it reaches the steps.
 #[test]
 fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_library_set_does_not()
 {
@@ -30203,7 +30440,7 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
             .env_remove("KRUST_READING_MODE")
             .stdin(Stdio::null());
         if strict {
-            command.arg("--strict-readings");
+            command.arg("--strict-readings").args(START_COUNTER_GRANT);
         }
         let (output, readings) = output_with_readings(&mut command);
         (
@@ -30220,15 +30457,19 @@ fn a_set_overlap_at_a_cell_collection_reads_hook_at_declared_sort_and_at_the_lib
         let (success, stdout, stderr, readings) = run("a(SetItem(1))", strict);
         assert!(success && stdout == done_a, "{stderr}");
         assert!(!stderr.contains("hook-at-declared-sort"), "{stderr}");
-        assert!(readings.is_empty(), "{readings:?}");
+        assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     }
     let (success, stdout, stderr, readings) = run("b(1)", false);
     assert!(success && stdout == done_b, "{stderr}");
-    assert_eq!(readings, ["hook-at-declared-sort=hook-carries"], "{stderr}");
+    assert_eq!(
+        readings,
+        ["hook-at-declared-sort=hook-carries", START_COUNTER_READING],
+        "{stderr}"
+    );
     assert!(!stderr.contains("took the reading"), "{stderr}");
     let (success, stdout, stderr, readings) = run("b(1)", true);
     assert!(!success && stdout.is_empty(), "{stderr}");
-    assert!(readings.is_empty(), "{readings:?}");
+    assert_eq!(readings, [START_COUNTER_READING], "{stderr}");
     assert!(
         stderr.contains(
             "stopped at a step depending on hook-at-declared-sort, taking no reading of it \

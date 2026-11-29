@@ -69,15 +69,20 @@ pub(super) fn evaluate(
         "MINT.sle" => order(hook, arguments, Reading::Signed, Ordering::is_le),
         "MINT.sgt" => order(hook, arguments, Reading::Signed, Ordering::is_gt),
         "MINT.sge" => order(hook, arguments, Reading::Signed, Ordering::is_ge),
-        "MINT.udiv" => unsigned_division(hook, arguments, false, |left, right| left / right),
-        "MINT.urem" => unsigned_division(hook, arguments, true, |left, right| left % right),
-        "MINT.sdiv" => {
-            signed_division(hook, "/sMInt", arguments, false, |left, right| left / right)
-        }
-        "MINT.srem" => signed_division(hook, "%sMInt", arguments, true, |left, right| left % right),
+        "MINT.udiv" => unsigned_division(hook, arguments, |left, right| left / right),
+        "MINT.urem" => unsigned_division(hook, arguments, |left, right| left % right),
+        "MINT.sdiv" => signed_division(hook, "/sMInt", arguments, |left, right| left / right),
+        "MINT.srem" => signed_division(hook, "%sMInt", arguments, |left, right| left % right),
         "MINT.shl" => shift_left(arguments),
         "MINT.lshr" => shift_right(hook, ">>lMInt", arguments, Reading::Unsigned),
         "MINT.ashr" => shift_right(hook, ">>aMInt", arguments, Reading::Signed),
+        "MINT.smax" => extremum(hook, arguments, Reading::Signed, Ordering::is_gt),
+        "MINT.smin" => extremum(hook, arguments, Reading::Signed, Ordering::is_lt),
+        "MINT.umax" => extremum(hook, arguments, Reading::Unsigned, Ordering::is_gt),
+        "MINT.umin" => extremum(hook, arguments, Reading::Unsigned, Ordering::is_lt),
+        "MINT.pow" => power(arguments, total),
+        "MINT.round" => round(arguments, result_sort, total),
+        "MINT.MInt2bytes" => to_bytes(arguments, total),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),
@@ -331,45 +336,38 @@ fn wrapping_unary(
     })
 }
 
-/// A quotient (`modulus` false) or a modulus (`modulus` true) of `dividend` at the zero divisor
-/// `divisor`, the open point mint-division-by-zero (kk:t441-mint-division-by-zero): K's text
-/// states neither a value nor its absence there, for any of `/sMInt`, `%sMInt`, `/uMInt` and
-/// `%uMInt` ((3), (4)). Under `modulus-dividend` a modulus by 0, the residue of the dividend
-/// modulo 0, is the dividend ((6)), and a quotient is as `rest` leaves it ([`Stated::Nothing`]);
-/// under `no-value` none of the four has a value. The policy `stated-value-else-none` picks `modulus-dividend` at a modulus
-/// and `no-value` at a quotient; the reading is taken as `super::at_open_point` says (a
+/// A quotient or a modulus at the zero divisor `divisor`, the open point mint-division-by-zero
+/// (kk:t441-mint-division-by-zero): K's text states neither a value nor its absence there, for
+/// any of `/sMInt`, `%sMInt`, `/uMInt` and `%uMInt` ((3), (4)). The registry's default is
+/// `no-value`: none of the four has a value at a zero divisor, as `/Int` and `%Int`, whose machine
+/// counterparts they are, have none. The reading is taken as `super::at_open_point` says (a
 /// default-mode run takes and records it, a strict run stops, work that holds in every reading
 /// leaves the application unevaluated).
-fn by_zero(divisor: &Term, modulus: bool, dividend: &Word) -> HookResult<BuiltinResult> {
+fn by_zero(divisor: &Term) -> HookResult<BuiltinResult> {
     let point = OpenPoint::MINT_DIVISION_BY_ZERO;
-    let reading = open_point::chosen_reading(point, modulus);
+    // The parameter has a default, which reads no fact of the instance.
+    let reading = open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], divisor, || match reading? {
-        open_point::MODULUS_DIVIDEND if modulus => Some(Stated::Answer(BuiltinResult::Value(
-            word_term(&dividend.sort, &dividend.residue),
-        ))),
-        // A quotient under `modulus-dividend`: "/sMInt and /uMInt there are as rest leaves
-        // them" (t441-mint-division-by-zero/entry.toml:107).
-        open_point::MODULUS_DIVIDEND => Some(Stated::Nothing),
         open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
-        // `some-value` (:113) states a value it does not name, which the application left
-        // unevaluated with its definedness unknown does not give.
+        // No other reading reaches this site: mint-division-by-zero is not among the parameters
+        // whose sites compute by a named reading (`open_point::ALTERNATIVE_READINGS`), so the
+        // reading is the registry's default. Were one to, krust computes no value for it.
         _ => None,
     })
 }
 
-/// `/uMInt` and `%uMInt` (`modulus`): floor division and remainder of the residues; a zero
+/// `/uMInt` and `%uMInt` (`apply`): floor division and remainder of the residues; a zero
 /// divisor is the open point [`by_zero`]. Both results are below the dividend, so below `2^W`.
 fn unsigned_division(
     hook: &str,
     arguments: &[Term],
-    modulus: bool,
     apply: impl FnOnce(&BigUint, &BigUint) -> BigUint,
 ) -> HookResult<BuiltinResult> {
     let Some((left, right)) = read_pair(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if right.residue.is_zero() {
-        return by_zero(&arguments[1], modulus, &left);
+        return by_zero(&arguments[1]);
     }
     Ok(BuiltinResult::Value(word_term(
         &left.sort,
@@ -377,21 +375,20 @@ fn unsigned_division(
     )))
 }
 
-/// `/sMInt` and `%sMInt` (`modulus`): the quotient truncated toward zero, and the remainder with
+/// `/sMInt` and `%sMInt` (`apply`): the quotient truncated toward zero, and the remainder with
 /// the dividend's sign, of the two's-complement readings, reduced modulo `2^W`; a zero divisor is
 /// the open point [`by_zero`]. `MIN /sMInt -1` is the quotient `2^(W-1)` reduced, `MIN`.
 fn signed_division(
     hook: &str,
     operation: &str,
     arguments: &[Term],
-    modulus: bool,
     apply: impl FnOnce(BigInt, BigInt) -> BigInt,
 ) -> HookResult<BuiltinResult> {
     let Some((left, right)) = read_pair(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if right.residue.is_zero() {
-        return by_zero(&arguments[1], modulus, &left);
+        return by_zero(&arguments[1]);
     }
     // A negative quotient or remainder needs a negative operand, whose residue has `W` bits, so
     // the bound is at least `2W` and its wrap is always computed; `wrap` checks it all the same.
@@ -527,6 +524,186 @@ fn order(
         .into())
 }
 
+/// `sMaxMInt`, `sMinMInt`, `uMaxMInt` and `uMinMInt` (kk:t560-mint-min-max): the operand whose
+/// value under `reading` is the greater (`wins` is `is_gt`) or the lesser (`is_lt`). Each reading
+/// is one-to-one from the bits, so at one value the operands are one machine integer, which is
+/// the result; the result is always an operand, so no value lies outside the width.
+fn extremum(
+    hook: &str,
+    arguments: &[Term],
+    reading: Reading,
+    wins: fn(Ordering) -> bool,
+) -> HookResult<BuiltinResult> {
+    Ok(read_pair(hook, arguments)?
+        .map(|(left, right)| {
+            let order = match reading {
+                Reading::Unsigned => right.residue.cmp(&left.residue),
+                Reading::Signed => right.signed().cmp(&left.signed()),
+            };
+            let kept = if wins(order) { right } else { left };
+            word_term(&kept.sort, &kept.residue)
+        })
+        .into())
+}
+
+/// The bound on the work of a power modulo `2^W`: the product of the width and the exponent's
+/// bit length, each step of square-and-multiply costing about one product of `W`-bit numbers.
+const POWER_WORK_BITS: u64 = MAX_INT_RESULT_BITS;
+
+/// `^MInt` (kk:t561-mint-pow): both operands read unsigned, so the exponent is never negative,
+/// and the result is the machine integer congruent modulo `2^W` to the integer power `u(m)^u(n)`,
+/// its residue, also where the power is `2^W` or more. At exponent 0 the power is the empty
+/// product 1, at base 0 too. A base whose factor `2^k` reaches `2^W` within the exponent gives 0
+/// without computing. Elsewhere the residue is computed by square-and-multiply modulo `2^W`,
+/// refused where the width times the exponent's bit length exceeds [`POWER_WORK_BITS`], and at a
+/// width beyond `u64`. A width of 0 is refused ([`width_zero`]).
+fn power(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
+    let Some((base, exponent)) = read_pair("MINT.pow", arguments)? else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let sort = base.sort;
+    let value = |residue: BigUint| Ok(BuiltinResult::Value(word_term(&sort, &residue)));
+    let width = base.width;
+    if width == Some(0) {
+        return Ok(width_zero("^MInt at width 0", total));
+    }
+    if exponent.residue.is_zero() || base.residue.is_one() {
+        return value(BigUint::one());
+    }
+    if base.residue.is_zero() {
+        return value(BigUint::zero());
+    }
+    let Some(width) = width else {
+        return Ok(too_large("^MInt", &sort, POWER_WORK_BITS));
+    };
+    // `base = 2^k * odd`: the power has the factor `2^(k * exponent)`, so 0 modulo `2^W` once
+    // `k * exponent >= W`.
+    let twos = base.residue.trailing_zeros().unwrap_or(0);
+    if BigUint::from(twos) * &exponent.residue >= BigUint::from(width) {
+        return value(BigUint::zero());
+    }
+    if width.saturating_mul(exponent.residue.bits()) > POWER_WORK_BITS {
+        return Ok(too_large("^MInt", &sort, POWER_WORK_BITS));
+    }
+    let modulus = BigUint::one() << width;
+    value(base.residue.modpow(&exponent.residue, &modulus))
+}
+
+/// The width of a machine-integer sort with a numeral width, also beyond `u64`; `None` at a sort
+/// without one.
+fn numeral_width(sort: &Sort) -> Option<BigUint> {
+    match mint_width(sort)? {
+        MIntWidth::Bits(width) => Some(BigUint::from(width)),
+        MIntWidth::Unrepresentable => mint_width_digits(sort)?.parse().ok(),
+        MIntWidth::NoWidth => None,
+    }
+}
+
+/// The application left unevaluated where `total` gives it exactly one value that no sentence
+/// names (kk:t14-total-no-equation's shape): defined where the symbol is declared `total` and
+/// every argument is defined, its definedness unknown elsewhere.
+fn unnamed(detail: String, total: bool) -> BuiltinResult {
+    BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
+        detail,
+        defined: total && super::arguments_defined(),
+        defined_at_defined_arguments: total,
+        point: None,
+    })
+}
+
+/// The ticket under which a `MINT` or `LIST` MInt hook refuses a width of 0.
+pub(super) const WIDTH_ZERO_TICKET: &str = "MINTLIST-WIDTH-ZERO";
+
+/// The refusal of `application` at a machine-integer sort of width 0, left unevaluated as
+/// [`unnamed`] leaves it. No entry rules that width: kk:t800-mint-kore-width (8) leaves the width
+/// sort `Sort0{}` unruled, and kk:t562-mint-round (6) the width 0 of `roundMInt`, so a value
+/// computed there, `0p0` among them, would rest on a width the text does not give the sort.
+pub(super) fn width_zero(application: &str, total: bool) -> BuiltinResult {
+    unnamed(
+        format!(
+            "{application}: a width of 0 is not ruled (kk:t800-mint-kore-width (8)); ticket \
+             {WIDTH_ZERO_TICKET}"
+        ),
+        total,
+    )
+}
+
+/// `roundMInt` (kk:t562-mint-round) from `MInt{N2}`, its operand's sort, to `MInt{N1}`, the
+/// application's sort (kk:t454-sort-parametric-hook-signature (3)). At `N1 < N2` the result keeps
+/// the low `N1` bits, unsigned value `u(m) mod 2^N1`; at `N1 > N2` it is zero-extended, unsigned
+/// value `u(m)`, whatever the operand's top bit. At `N1 = N2` neither sentence speaks: the text
+/// states exactly one value and names none (t562 (4)), so the application is left unevaluated,
+/// not read as the identity. A width of 0 at either side is not ruled (t562 (6)): refused
+/// ([`width_zero`]), left unevaluated likewise.
+fn round(arguments: &[Term], result_sort: Option<&Sort>, total: bool) -> HookResult<BuiltinResult> {
+    expect_arity("MINT.round", arguments, 1)?;
+    let Some(sort) = result_sort else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let target = match mint_width(sort) {
+        None => return Ok(BuiltinResult::NotApplicable),
+        Some(MIntWidth::NoWidth) => return Ok(no_width("roundMInt", total)),
+        Some(_) => numeral_width(sort).expect("a numeral width"),
+    };
+    let Some(word) = read_mint(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    let source = word.width_value();
+    if target.is_zero() || source.is_zero() {
+        return Ok(width_zero(
+            &format!("roundMInt from width {source} to width {target} (kk:t562-mint-round (6))"),
+            total,
+        ));
+    }
+    if target == source {
+        return Ok(unnamed(
+            format!(
+                "roundMInt at one width, {target}: the text states one value and names none \
+                 (kk:t562-mint-round (4))"
+            ),
+            total,
+        ));
+    }
+    // Narrower: the low `N1` bits. A residue of more than `N1` bits has at most `N2` bits, so
+    // `N1` is then below a `u64` bit count.
+    let residue = match target.to_u64() {
+        Some(target) if word.residue.bits() > target => {
+            &word.residue & ((BigUint::one() << target) - 1u8)
+        }
+        _ => word.residue,
+    };
+    Ok(BuiltinResult::Value(word_term(sort, &residue)))
+}
+
+/// The one width, in bits, at which `MInt2Bytes`'s value is stated: 256, written as 32 bytes.
+const MINT2BYTES_WIDTH: u64 = 256;
+
+/// `MInt2Bytes` (kk:t473-mint-bytes-conversion): at width 256, the 32 bytes of the operand's
+/// bits, most significant byte first. At every other width the symbol, declared `total`, has
+/// exactly one value and no sentence names it, so the application is left unevaluated.
+fn to_bytes(arguments: &[Term], total: bool) -> HookResult<BuiltinResult> {
+    expect_arity("MINT.MInt2bytes", arguments, 1)?;
+    let Some(word) = read_mint(&arguments[0]) else {
+        return Ok(BuiltinResult::NotApplicable);
+    };
+    if word.width != Some(MINT2BYTES_WIDTH) {
+        return Ok(unnamed(
+            format!(
+                "MInt2Bytes at width {}: the text names a value at width 256 only \
+                 (kk:t473-mint-bytes-conversion)",
+                word.width_value()
+            ),
+            total,
+        ));
+    }
+    let length = usize::try_from(MINT2BYTES_WIDTH / 8).expect("32 fits");
+    // At least one byte, 0 for the zero residue, and at most 32: the residue has 256 bits.
+    let digits = word.residue.to_bytes_be();
+    let mut bytes = vec![0_u8; length - digits.len()];
+    bytes.extend_from_slice(&digits);
+    Ok(BuiltinResult::Value(super::bytes::bytes_term(&bytes)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -560,26 +737,18 @@ mod tests {
 
     /// kk:t441-mint-division-by-zero: each of `/sMInt`, `%sMInt`, `/uMInt` and `%uMInt` at a zero
     /// divisor is the open point mint-division-by-zero. A strict run stops there; a default-mode
-    /// run takes the policy's pick and records it: `modulus-dividend` at a modulus, the dividend
-    /// (`7p8 %uMInt 0p8 = 7p8`, `255p8 %sMInt 0p8 = 255p8`), and `no-value` at a quotient.
+    /// run takes the default `no-value` and records it: none of the four has a value
+    /// (`7p8 %uMInt 0p8` and `255p8 %sMInt 0p8` have none, as `7p8 /uMInt 0p8` has none).
     #[test]
     fn a_division_by_zero_is_the_point_mint_division_by_zero() {
         use crate::builtin::open_point_scopes::assert_reads;
-        use crate::open_point::{MODULUS_DIVIDEND, NO_VALUE};
+        use crate::open_point::NO_VALUE;
         let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("Sort8")]);
         let literal = |text: &str| Term::raw_domain_value(sort, text);
         let point = OpenPoint::MINT_DIVISION_BY_ZERO;
         for dividend in ["7p8", "255p8", "0p8"] {
             let operands = [literal(dividend), literal("0p8")];
-            for hook in ["MINT.urem", "MINT.srem"] {
-                assert_reads(
-                    point,
-                    MODULUS_DIVIDEND,
-                    &BuiltinResult::Value(literal(dividend)),
-                    || evaluate(hook, &operands, None, false),
-                );
-            }
-            for hook in ["MINT.udiv", "MINT.sdiv"] {
+            for hook in ["MINT.urem", "MINT.srem", "MINT.udiv", "MINT.sdiv"] {
                 assert_reads(
                     point,
                     NO_VALUE,

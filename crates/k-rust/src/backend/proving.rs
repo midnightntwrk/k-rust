@@ -249,6 +249,13 @@ pub fn definition_digest(definition: &Definition, spec_module: &str) -> String {
 ///   was `\bottom` where K satisfies it at every `X` but 0, and a claim whose constraints held
 ///   such an operand could be proven vacuously, or a branch pruned; every proof saved under the
 ///   previous reading is set aside.
+/// - `equation-requires-readings-recorded-7`: an equation's `requires` read at its condition slot
+///   records `requires-predicate-at-bool` and `requires-of-several-values-or` where the step rests
+///   on them, so a strict proof that applies such an equation now stops at the row, and a
+///   default-mode proof lists the reading. The previous reading took both silently, so a saved
+///   strict `proven` could stand where a fresh proof stops, and a saved default-mode proof lists
+///   no reading where a fresh one lists it; a cache must give what a fresh run gives in every
+///   mode, so every proof saved under the previous reading is set aside (ruling a8).
 ///
 /// The backend gives a claim its reading when it internalizes it
 /// (`k_rust_backend::claim::internalize_reachability_claim` and
@@ -259,7 +266,7 @@ pub fn definition_digest(definition: &Definition, spec_module: &str) -> String {
 /// solver's reading of a predicate, or to the facts the solver is given. A change that only
 /// proves more (a completeness gain) need not, since every answer the previous reading gave
 /// still holds.
-const CLAIM_READING: &str = "discarded-operand-conjunction-definedness-6";
+const CLAIM_READING: &str = "equation-requires-readings-recorded-7";
 
 /// The provider of a definition's hook table that computes some of its provided hooks
 /// (`k_rust_backend::hook_table`), by its identity: what a proof that evaluated one of its hooks
@@ -1360,19 +1367,20 @@ mod tests {
     /// At a row decided `rest`, the value krust picks for itself in default mode (owner ruling,
     /// relayed by a8 2026-11-28) is no registry decision: it is not decided, so a proof resting
     /// on it is not saved and a run that takes it warns of it. The row's own `rest` is decided.
+    ///
+    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, chrchar-surrogate-number
+    /// and replace-empty-needle gave `rest` with krust's pick; the value krust computed there is
+    /// now each row's default, decided and no pick, and find-negative-index is no row (cause:
+    /// KCore's rel51). Moved: replaceat-empty-off-range gave `rest` with krust's picks `letter`
+    /// and `unspecified`; it is decided `description`, and `letter` is no decision (cause:
+    /// KCore's rel44a).
     #[test]
     fn krust_picks_at_rest_rows_are_not_decided() {
         for (parameter, pick) in [
-            ("find-negative-index", "from-start"),
-            ("rfind-below-zero", "bound-at-or-before"),
-            ("search-at-length", "occurs-at-length"),
-            ("count-empty-needle", "description"),
-            ("replaceat-empty-off-range", "letter"),
-            ("chrchar-surrogate-number", "no-value"),
-            ("replace-empty-needle", "description-past-length"),
+            // The mutant id of the row's krust column, a reading the row's `rest` does not admit.
+            ("string-count-overlapping-occurrences", "left-to-right"),
+            ("rangemap-choice-which-key", "least-first"),
             // krust's answer at a `total` symbol, the value the declaration gives, none named.
-            ("replaceat-empty-off-range", "unspecified"),
-            ("chrchar-surrogate-number", "unspecified"),
             ("float-to-int-non-finite", "unspecified"),
             // krust's own pick at `--Float` of a NaN, the format's one NaN.
             ("float-nan-sign-after-negation", "sign-kept"),
@@ -1394,9 +1402,32 @@ mod tests {
                 "{parameter} rest"
             );
         }
+        for (parameter, default) in [
+            ("rfind-below-zero", "bound-at-or-before"),
+            ("search-at-length", "occurs-at-length"),
+            ("count-empty-needle", "description"),
+            ("chrchar-surrogate-number", "no-value"),
+            ("replace-empty-needle", "description"),
+        ] {
+            let row = Parameter::named(parameter).expect("a registry row");
+            assert!(!row.krust_pick(default), "{parameter} {default}");
+            assert!(
+                is_decided(ParameterReading {
+                    parameter: row.name,
+                    reading: default,
+                }),
+                "{parameter} {default}"
+            );
+        }
+        // replaceat-empty-off-range, decided `description` since rel44a: its default is decided,
+        // and krust's former pick there, `letter`, is no decision.
         assert!(is_decided(ParameterReading {
-            parameter: "replace-empty-needle",
+            parameter: "replaceat-empty-off-range",
             reading: "description",
+        }));
+        assert!(!is_decided(ParameterReading {
+            parameter: "replaceat-empty-off-range",
+            reading: "letter",
         }));
     }
 

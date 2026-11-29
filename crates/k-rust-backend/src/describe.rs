@@ -610,6 +610,13 @@ impl Display for UndecidedReason {
                 "the match fails only at two Float values whose separation rests on {point}, \
                  and no reading of it separating them was taken"
             ),
+            Self::RangeMapWriting(pattern, subject) => write!(
+                formatter,
+                "the range map writings {} and {} may denote one map, which was neither shown \
+                 nor refuted",
+                compact_term(pattern),
+                compact_term(subject)
+            ),
             Self::UnstatedFact(fact) => write!(
                 formatter,
                 "the match needs {fact}, which no sentence states (the named silence {})",

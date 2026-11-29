@@ -440,11 +440,18 @@ fn a_no_model_that_rests_on_t400s_one_value_records_it() {
 /// by a written sentence that is no erratum, and `x`, which has a value, apart from `.E`) rests
 /// on none, in either mode; c125 (`c` one way by kk:t396's constructors-for-sort, and valued, `r`
 /// and `x` apart and valued; `r` by kk:t400's reader's test alone, which rests on neither of its
-/// readings) and c170 (`c` and `e` apart by constructors-for-sort) rest on kk:t396's default,
-/// which a default run records and at which a strict run stops (`KK-KRUST-E2-OPEN-SET`). c125's
-/// second request, under constructors-for-sort named, answers nomodel in either mode, listing
-/// it. (c172, c170's text beside a rule pair, is refused by the load before the check: its
-/// rules' priority `-1` is a step krust does not compute.)
+/// readings) and c170 (`c` and `e` apart by constructors-for-sort) rest on constructors-for-sort,
+/// which is not the row's default; krust has no run that computes under it, so a request that
+/// names it is not applied (`could not apply`). The default `constructors-unless-equated` states
+/// no no confusion at `c`, whose unit law
+/// has it on its left side (ruling a8, 2026-11-29), so a default run gives no nomodel there and
+/// records nothing of kk:t396; each is then refused before the search, its law meeting a fact
+/// that keeps the fragment's model out (beside a rewrite axiom in c125; in c170, whose end under
+/// the default is `e`, beside `c` and `e` apart, which the fragment test still reads as
+/// constructors-for-sort states it, the most facts any reading gives). A strict run
+/// stops at the point (`KK-KRUST-E2-OPEN-SET`), the answer depending on the row. (c172, c170's
+/// text beside a rule pair, is refused by the load before the check: its rules' priority `-1` is
+/// a step krust does not compute.)
 #[test]
 fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
     const T396: &str = "kk:t396-ctor-attribute-alone#constructors-for-sort";
@@ -485,8 +492,36 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
         "c125-kdefaults-t396-unit-one-way",
         "c170-nomodel-t396-unit-ctor",
     ] {
-        nomodel(control, &[ReadingModeArg::Default], &[], &[T396]);
         let (text, start, module) = inputs(control);
+        // No run of krust's computes under constructors-for-sort: the backend reads the
+        // default, so a request that names it is not applied.
+        for mode in both {
+            let named = direct_record_under(&text, &module, &start, BUDGET, mode, &[T396]).unwrap();
+            match &named.answer {
+                DirectAnswer::CouldNotApply { parameter, .. } => {
+                    assert_eq!(
+                        *parameter, "constructor-attribute-meaning",
+                        "{control} {mode:?}"
+                    );
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+        // The default `constructors-unless-equated` states no no confusion at `c`, whose unit
+        // law has it on its left side: no nomodel, and nothing of kk:t396 recorded.
+        let default =
+            direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Default).unwrap();
+        match &default.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::DECLARATION, "{control}: {cause}");
+            }
+            other => panic!("{control} Default: {other:?}"),
+        }
+        assert!(
+            !default.readings.iter().any(|reading| reading == T396),
+            "{control}: {:?}",
+            default.readings
+        );
         let record = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Strict).unwrap();
         match &record.answer {
             DirectAnswer::Unsupported { ticket, cause } => {
@@ -504,7 +539,6 @@ fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
             record.readings
         );
     }
-    nomodel("c125-kdefaults-t396-unit-one-way", &both, &[T396], &[T396]);
 }
 
 /// A theory with a symbol declared, unhooked, with `unit{}(e())` states its unit law
@@ -1124,9 +1158,15 @@ fn a_record_without_readings_does_not_read() {
     let error = RecordDocument::from_json(&without.to_string()).unwrap_err();
     assert!(error.to_string().contains("readings"), "{error}");
     let picked = json!({"answer": "exhausted", "cause": "the depth bound", "readings": [],
-        "picks": [{"row": "chrchar-surrogate-number", "pick": "no-value"}]});
+        "picks": [{"row": "string-count-overlapping-occurrences", "pick": "left-to-right"}]});
     let document = RecordDocument::from_json(&picked.to_string()).unwrap();
-    assert_eq!(document.picks, [pick("chrchar-surrogate-number", "no-value")]);
+    assert_eq!(
+        document.picks,
+        [pick(
+            "string-count-overlapping-occurrences",
+            "left-to-right"
+        )]
+    );
 }
 
 const PICKS: &str = r#"
@@ -1157,39 +1197,34 @@ fn pick(row: &str, pick: &str) -> PickOutput {
 }
 
 /// A default run's record names, beside its readings, krust's own picks at rows whose choice
-/// gives `rest`, by row and pick: `no-value` at chrChar of a surrogate's number
-/// (chrchar-surrogate-number), `unspecified` at a `total` symbol hooked to chrChar there and at
-/// `Float2Int` of NaN (float-to-int-non-finite, the hook declared `total`), and `from-start` at
-/// a find from a negative index (find-negative-index). A run reading only decided rows
-/// (chr-ord-off-range's `no-value` at chrChar(-1), the same name as a pick elsewhere, and the
-/// `applied-blocks` of rule-blocks-with-undefined-result its step then takes, kk:t03) and a
-/// strict run record none, and the document writes `picks` as `[]`.
+/// gives `rest`, by row and pick: `unspecified` at `Float2Int` of NaN (float-to-int-non-finite,
+/// the hook declared `total`). A run reading only decided rows (chr-ord-off-range's `no-value`
+/// at chrChar(-1), and the `applied-blocks` of rule-blocks-with-undefined-result its step then
+/// takes, kk:t03; chrchar-surrogate-number's default `no-value` at chrChar(55296)) and a strict
+/// run record none, and the document writes `picks` as `[]`. A find from a negative index
+/// searches from 0 and reads no row. Moved: chrChar(55296) recorded the pick `no-value` and
+/// find(-1) the pick `from-start` of find-negative-index; the first is now the row's default,
+/// the second the value of a settled entry, no row (cause: KCore's rel51).
 #[test]
 fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
-    for (program, row, name) in [
-        ("chr(55296)", "chrchar-surrogate-number", "no-value"),
-        ("tchr(55296)", "chrchar-surrogate-number", "unspecified"),
-        ("nan", "float-to-int-non-finite", "unspecified"),
-        ("find(-1)", "find-negative-index", "from-start"),
-    ] {
-        let (definition, start) = compile(PICKS, program);
-        let record =
-            direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
-        assert_eq!(record.picks, [pick(row, name)], "{program}: {record:?}");
-        let id = k_rust_backend::open_point::Parameter::named(row)
-            .unwrap()
-            .reading_id(name);
-        assert!(record.readings.contains(&id), "{program}: {record:?}");
-        let document = serde_json::to_value(record.document().unwrap()).unwrap();
-        assert_eq!(
-            document["picks"],
-            json!([{"row": row, "pick": name}]),
-            "{program}"
-        );
-        let strict =
-            direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Strict).unwrap();
-        assert!(strict.picks.is_empty(), "{program}: {strict:?}");
-    }
+    let (program, row, name) = ("nan", "float-to-int-non-finite", "unspecified");
+    let (definition, start) = compile(PICKS, program);
+    let record =
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
+    assert_eq!(record.picks, [pick(row, name)], "{program}: {record:?}");
+    let id = k_rust_backend::open_point::Parameter::named(row)
+        .unwrap()
+        .reading_id(name);
+    assert!(record.readings.contains(&id), "{program}: {record:?}");
+    let document = serde_json::to_value(record.document().unwrap()).unwrap();
+    assert_eq!(
+        document["picks"],
+        json!([{"row": row, "pick": name}]),
+        "{program}"
+    );
+    let strict =
+        direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Strict).unwrap();
+    assert!(strict.picks.is_empty(), "{program}: {strict:?}");
     let (definition, start) = compile(PICKS, "chr(-1)");
     let decided =
         direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
@@ -1201,6 +1236,19 @@ fn a_default_runs_record_names_krusts_picks_and_a_decided_run_none() {
     assert!(decided.picks.is_empty(), "{decided:?}");
     let document = serde_json::to_value(decided.document().unwrap()).unwrap();
     assert_eq!(document["picks"], json!([]));
+    for (program, readings) in [
+        (
+            "chr(55296)",
+            &[APPLIED_BLOCKS, "kk:t712-chrchar-surrogate#no-value"][..],
+        ),
+        ("find(-1)", &[][..]),
+    ] {
+        let (definition, start) = compile(PICKS, program);
+        let decided =
+            direct_record(&definition, "MAIN", &start, BUDGET, ReadingModeArg::Default).unwrap();
+        assert_eq!(decided.readings, readings, "{program}: {decided:?}");
+        assert!(decided.picks.is_empty(), "{program}: {decided:?}");
+    }
 }
 
 /// Every ticket is a whole name of the tickets' alphabet (`^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$`,
@@ -1545,9 +1593,8 @@ fn control_default_finals(control: &str) -> Vec<String> {
 /// A strict run of each now stops at that point, its end's open reading. c1403's default run
 /// answers end.toml's `[default_end]`: `[3, 3) r|-> 1` holds no key, so under the decided
 /// default `empty-range-no-value` it has no value, and the start has no final. The default runs
-/// of the others, and both runs of the settled c1400 and c1401, are refused where a range map
-/// built by `elementRng`, `concat` or `.RangeMap` is left as the application that denotes it
-/// (the backend has no term of its own for a range map), and are not pinned here.
+/// of the others, and both runs of the settled c1400 and c1401, are pinned by
+/// `rangemap_controls_reach_their_ends`.
 #[test]
 fn rangemap_controls_at_an_int_sort_of_another_name_stop_at_their_open_points() {
     for (control, point) in [
@@ -1595,6 +1642,105 @@ fn rangemap_controls_at_an_int_sort_of_another_name_stop_at_their_open_points() 
         "{:?}",
         record.readings
     );
+}
+
+/// The finals end.toml states for `control` in `mode`: the one `[[end]]`'s where it states
+/// finals (both modes), else `[default_end]`'s in the default mode; `None` where the end is open
+/// in that mode.
+fn control_end_in(control: &str, mode: ReadingModeArg) -> Option<Vec<String>> {
+    let end: toml::Table =
+        fs::read_to_string(catalogue().join(format!("native/controls/{control}/end.toml")))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let finals = |table: &toml::Value| {
+        table.get("finals").map(|finals| {
+            finals
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|final_| compact(final_.as_str().unwrap()))
+                .collect()
+        })
+    };
+    finals(&end["end"].as_array().unwrap()[0]).or_else(|| match mode {
+        ReadingModeArg::Default => end.get("default_end").and_then(finals),
+        _ => None,
+    })
+}
+
+/// The native RANGEMAP controls whose runs hold a range map built by `elementRng`, `concat` or
+/// `.RangeMap` reach their ends: such a writing is the range map's normal form (k-rust-a8's
+/// ruling of 2026-11-29), which stands in a configuration, in an argument and in a final as the
+/// map it denotes, and which the observers read. Before, a run that held one was refused there.
+/// Each pinned mode's end is end.toml's: its one `[[end]]` where it states finals (c1400, c1401,
+/// c1406, c1407, c1409 and c1411 in both modes), else `[default_end]` in the default mode, the
+/// others' strict runs stopping at their open points (`rangemap_controls_at_an_int_sort_of_another_name_stop_at_their_open_points`).
+/// Moved: c1409 was pinned in the default mode only, its strict run stopping at
+/// rangemap-remove-improper-range (cause: KCore's rel51 dropped the row, kk:t717 settled at the
+/// text's `M`, which `removeRng` computes with no reading in both modes).
+///
+/// Not pinned: c1413's default run lists `keys_list` and `values` in krust's order (class
+/// `rangemap-order`), refused as a chosen value; c1415's default run takes krust's pick
+/// `least-first` (`t(0)`), where end.toml's `[default_end]` keeps the application under `rest`.
+#[test]
+fn rangemap_controls_reach_their_ends() {
+    let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
+    let default = [ReadingModeArg::Default];
+    for (control, modes) in [
+        ("c1400-rangebuf-rangemap-in-keys-or-default", &both[..]),
+        ("c1401-rangebuf-rangemap-lookup-find-range", &both[..]),
+        ("c1402-rangebuf-t469-merged-find-range", &default[..]),
+        ("c1403-rangebuf-t469-empty-range-element", &default[..]),
+        ("c1404-rangebuf-t355-lookup-off-domain", &default[..]),
+        ("c1405-rangebuf-t355-concat-overlap", &default[..]),
+        ("c1406-rangebuf-t565-update", &both[..]),
+        ("c1407-rangebuf-t359-remove", &both[..]),
+        ("c1408-rangebuf-t717-update-improper", &default[..]),
+        ("c1409-rangebuf-t717-remove-improper", &both[..]),
+        ("c1410-rangebuf-t355-find-range-off-domain", &default[..]),
+        ("c1411-rangebuf-rangemap-stands", &both[..]),
+        ("c1412-range4-rangemap-two-maps", &default[..]),
+        ("c1414-range5-t469-choice-empty", &default[..]),
+    ] {
+        for &mode in modes {
+            let expected = control_end_in(control, mode)
+                .unwrap_or_else(|| panic!("{control} {mode:?}: end.toml states no finals"));
+            match control_record(control, mode).answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(&finals), expected, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
+        }
+    }
+}
+
+/// c1415's default run answers by krust's own pick `least-first` at rangemap-choice-which-key, a
+/// row whose choice gives `rest`: `choice` of `([10, 11) r|-> 2) ([0, 1) r|-> 1)`, which binds two
+/// keys, is its least key 0, so the one final is `t(0)` (end.toml's argument: "Under
+/// t716-least-first-taken it is t(0)"), where `[default_end]` keeps the application under
+/// `rest`. The answer is krust's, not the registry's, so the record names the pick by its row and
+/// name, and lists its reading.
+#[test]
+fn c1415_default_run_names_krusts_least_first_pick() {
+    let (row, name) = ("rangemap-choice-which-key", "least-first");
+    let record = control_record("c1415-range5-t716-choice-rest", ReadingModeArg::Default);
+    assert_eq!(record.picks, [pick(row, name)], "{record:?}");
+    let id = k_rust_backend::open_point::Parameter::named(row)
+        .unwrap()
+        .reading_id(name);
+    assert!(record.readings.contains(&id), "{record:?}");
+    match &record.answer {
+        DirectAnswer::Finals(finals) => assert_eq!(
+            printed(finals),
+            [compact(
+                r#"Lblt{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")))"#
+            )],
+            "{record:?}"
+        ),
+        other => panic!("{other:?}"),
+    }
 }
 
 /// c56-h3-keq-true: `KEQUAL.eq` at `(K, K) : B`, `B` hooked `BOOL.Bool` under another name than

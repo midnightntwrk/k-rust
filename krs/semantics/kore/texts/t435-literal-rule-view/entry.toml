@@ -196,6 +196,6 @@ text = '''kompile 7.1.337 refuses the text (kompile.txt) with "Inconsistent toke
 
 [default]
 parameter = "literal-own-prec-in-rule-view"
-reading = "rest"
+reading = "literal-first"
 decided_by = "KCore"
-reason = '''The entry's two readings are those of kk:t433-literal-own-prec-before-regex, read where K's lexemes are in view (kk:t435-literal-rule-view (1)-(4)). They part on the text's validity: under literal-first the rule kw(abc) parses, and under prec-order #LowerId takes abc and the rule does not parse. No evaluating backend lexes, and no implementation behaves at the point. By composition this rest is row literal-own-prec-below-regex's rest, the same choice and not a wildcard: its live readings are literal-first and prec-order, coupled to that row, and a decision there decides here. Under rest the text states no definition, and a consumer refuses it, naming kk:t435-literal-rule-view. A default names a hypothesis; it discharges nothing.'''
+reason = '''The entry's readings are those of kk:t433-literal-own-prec-before-regex, read where K's lexemes are in view (kk:t435-literal-rule-view (1)-(4)), and the ground is the same: the prec order does not place a literal against a regular expression (kk:t432-literal-before-regex (5)), so Kw's own prec cannot make its literal abc lose to #LowerId. So the rule kw(abc) parses and the text is valid. The two rows are one choice, and literal-own-prec-below-regex takes literal-first too.'''

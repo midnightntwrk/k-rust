@@ -18,9 +18,11 @@
 //!   (kk:t100-ctor-unit [ruling.kore] (2)) that meets the theory's facts in one of the ways
 //!   `kore::unit_law::unit_law_no_model` reads, each of which leaves the theory no model
 //!   ([`DirectAnswer::NoModel`]). Where the meeting reads a fact of `constructor{}()`, the answer
-//!   rests on kk:t396's `constructors-for-sort`, and where it reads `e` one element by kk:t400's
-//!   `one-value` alone, on that reading; each is recorded, and a strict run, which takes no
-//!   reading, stops there (`unit_law_answer`). Where it finds nothing, the theory is run only
+//!   rests on kk:t396's `constructors-for-sort`, which is not the row's default
+//!   (`constructors-unless-equated` states nothing at a symbol its unit law heads), so only a
+//!   request that names it answers so, and a default run goes on as where nothing is found; where
+//!   it reads `e` one element by kk:t400's `one-value` alone, it rests on that default. Each is
+//!   recorded, and a strict run, which takes no reading, stops there (`unit_law_answer`). Where it finds nothing, the theory is run only
 //!   inside a fragment where it has a model and the run meets no application of the law's symbol
 //!   (`unit_law_run`).
 //!
@@ -233,7 +235,8 @@ pub enum DirectAnswer<K = Pattern> {
     /// model of it; `entry` is the full id of the catalogue entry whose ruling the absence
     /// follows from, `cause` how. Decided from the theory before any search
     /// (`kore::unit_law::unit_law_no_model`); the record lists kk:t396's `constructors-for-sort`
-    /// where the derivation reads a fact of `constructor{}()` (`unit_law_answer`).
+    /// where the derivation reads a fact of `constructor{}()`, given only where the request
+    /// names that reading (`unit_law_answer`).
     NoModel {
         entry: &'static str,
         cause: String,
@@ -1358,9 +1361,12 @@ pub fn direct_record_under<S: AsRef<str>>(
     // A unit law that meets the theory's facts in a way that leaves the theory no model
     // (`kore::unit_law::unit_law_no_model`, kk:t100-ctor-unit [ruling.kore] (3)): no model is
     // the theory's, not the start's, so it is answered before the search, whatever the start
-    // holds ([`unit_law_answer`]).
-    if let Some(found) = unit_law_no_model(&definition, module_name) {
-        return unit_law_answer(&found, mode, &named, ids.clone());
+    // holds ([`unit_law_answer`]). Where the meeting rests on a reading no default gives and
+    // the request names not, a default run goes on as where none is found.
+    if let Some(found) = unit_law_no_model(&definition, module_name)
+        && let Some(record) = unit_law_answer(&found, mode, &named, ids.clone())?
+    {
+        return Ok(record);
     }
     // A theory that carries `unit{}(..)` unhooked is run only inside a fragment where it has a
     // model and where the run never meets the law ([`unit_law_run`]); elsewhere it is refused
@@ -1474,10 +1480,13 @@ pub fn direct_record_under<S: AsRef<str>>(
     })
 }
 
-/// kk:t396-ctor-attribute-alone's decided default, `constructors-for-sort` of
+/// kk:t396-ctor-attribute-alone's reading `constructors-for-sort` of
 /// `constructor-attribute-meaning`, checked against the registry at compile time: the reading
 /// under which `constructor{}()` states its symbol's no confusion at a symbol that also carries
-/// `unit{}()` ([ruling.kore] (4) there), which that entry's `stated-laws-only` does not state.
+/// `unit{}()` ([ruling.kore] (4) there). The row's default `constructors-unless-equated` does not
+/// state it there: the unit law the convention adds has the symbol on its left side, so the
+/// attribute yields to it (ruling a8, 2026-11-29), as `stated-laws-only` does. So it is no
+/// default a run takes, and is read only where a request names it ([`unit_law_answer`]).
 const CONSTRUCTORS_FOR_SORT: ParameterReading = ParameterReading::at(
     OpenPoint::at("constructor-attribute-meaning"),
     "constructors-for-sort",
@@ -1498,16 +1507,19 @@ const ONE_VALUE: ParameterReading =
 /// element by kk:t400's `one-value` alone ([`UnitNoModel::one_value_reading`], [`ONE_VALUE`]),
 /// and a fact of `constructor{}()` ([`UnitNoModel::constructor_facts`]), which rests on kk:t396's
 /// `constructors-for-sort` ([`CONSTRUCTORS_FOR_SORT`]). Each reading it rests on is then
-/// recorded: a default run takes the decided default, as at every decided point, and a run under
-/// named readings that name it takes it in either mode. A strict run that names it not takes no
-/// reading, so it stops at the point, `unsupported` as at every strict stop
-/// ([`tickets::STRICT_STOP`]).
+/// recorded: a default run takes a reading that is its row's decided default, as at every
+/// decided point, and a run under named readings that name it takes it in either mode. A
+/// default run that names it not takes no reading that is not its row's default
+/// (`constructors-for-sort`, since kk:t396's default is `constructors-unless-equated`): the
+/// derivation does not hold under the run's readings, so the answer is `None` and the caller
+/// goes on as where no meeting is found. A strict run that names it not takes no reading, so it
+/// stops at the point, `unsupported` as at every strict stop ([`tickets::STRICT_STOP`]).
 fn unit_law_answer(
     found: &UnitNoModel<'_>,
     mode: ReadingModeArg,
     named: &NamedReadings,
     mut ids: Vec<String>,
-) -> Result<DirectRecord, DirectFailure> {
+) -> Result<Option<DirectRecord>, DirectFailure> {
     let cause = format!("{found}: the theory has no model");
     let rested_on = [
         (found.one_value_reading, ONE_VALUE),
@@ -1524,16 +1536,16 @@ fn unit_law_answer(
             // `NamedReadings::from_ids` refuses another reading of the point before the run (no
             // code path takes it); a set that holds one anyway is not taken here either.
             Some(asked) => {
-                return Ok(could_not_apply(
+                return Ok(Some(could_not_apply(
                     parameter,
                     format!(
                         "krust cannot apply the hypothesis {}: {cause} only by {id}",
                         reading_id(parameter, asked)?
                     ),
-                ));
+                )));
             }
             None if mode == ReadingModeArg::Strict => {
-                return Ok(DirectRecord {
+                return Ok(Some(DirectRecord {
                     answer: DirectAnswer::Unsupported {
                         ticket: tickets::STRICT_STOP,
                         cause: format!(
@@ -1543,22 +1555,25 @@ fn unit_law_answer(
                     },
                     readings: ids,
                     picks: Vec::new(),
-                });
+                }));
             }
+            // A default run takes its rows' defaults only: under them the theory may have a
+            // model, which the caller's run then answers for.
+            None if !reading.is_decided() => return Ok(None),
             None => {}
         }
         ids.push(id);
         ids.sort();
         ids.dedup();
     }
-    Ok(DirectRecord {
+    Ok(Some(DirectRecord {
         answer: DirectAnswer::NoModel {
             entry: UNIT_LAW_ENTRY,
             cause,
         },
         readings: ids,
         picks: Vec::new(),
-    })
+    }))
 }
 
 /// The unit laws of a theory that carries `unit{}(..)` unhooked, and `start` in their normal

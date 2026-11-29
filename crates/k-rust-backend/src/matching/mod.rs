@@ -288,6 +288,13 @@ pub enum UndecidedReason {
     /// the work took none: the scope stopped there or withholds the point, or no reading
     /// separates the pair.
     ReadingPair(crate::open_point::OpenPoint),
+    /// A range map's writing in the pattern against one in the subject (`.RangeMap`, `R r|-> V`
+    /// and their concatenation), not the same ground term, whose maps are neither shown one nor
+    /// shown different ([`crate::builtin::same_range_map`]): a writing with a variable, or one
+    /// not read as a ground range map, or a comparison that rests on an undecided value or
+    /// reading. Two writings may denote one map in another order or split, so the pattern may
+    /// match where the writings differ as terms.
+    RangeMapWriting(Term, Term),
     /// The match needs a fact of a symbol that no sentence of the definition states: the named
     /// silence [`Silence::UNSTATED_SYMBOL_FACT`] ([`MissingFact::silence`]). The theory decides
     /// neither the fact nor its negation, so the match is neither established nor refuted.
@@ -1782,6 +1789,11 @@ struct Matcher<'a> {
     /// with its route; one a reading may separate is kept over one none does. Matching goes on
     /// past it, as past `hookless_clash`.
     float_clash: Option<(FailReason, ReadingPair)>,
+    /// The first pair of range map writings that split one binding into ranges differently
+    /// ([`crate::builtin::MapComparison::SplitApart`]): matched only under
+    /// rangemap-contiguous-split-writing's `merged`, asked when the match concludes, so that a
+    /// refutation of another pair, which holds in every reading, takes none.
+    split_writings: Option<(Term, Term)>,
     /// Whether a variable was bound twice to one term holding a hookless literal: both bindings
     /// name one element only where the literal denotes at most one.
     hookless_shared: bool,
@@ -1937,6 +1949,7 @@ impl<'a> Matcher<'a> {
             undecided: None,
             hookless_clash: None,
             float_clash: None,
+            split_writings: None,
             hookless_shared: false,
             constructor_shared: None,
             tentative_arguments: false,
@@ -2130,6 +2143,34 @@ impl<'a> Matcher<'a> {
         if let Some(reason) = self.undecided {
             return (MatchResult::Undecided(reason), Bindings::Forced);
         }
+        // Two writings that split one binding differently match only under
+        // rangemap-contiguous-split-writing's `merged`, asked here, where every other pair has
+        // had its chance to refute the problem in every reading. Past a tentative decomposition
+        // a refutation refutes nothing, so the pair is left undecided there.
+        if let Some((pattern, subject)) = self.split_writings.take() {
+            let undecided = || {
+                (
+                    MatchResult::Undecided(UndecidedReason::RangeMapWriting(
+                        pattern.clone(),
+                        subject.clone(),
+                    )),
+                    Bindings::Forced,
+                )
+            };
+            if self.tentative_arguments {
+                return undecided();
+            }
+            match crate::builtin::split_writings_are_one() {
+                Some(true) => {}
+                Some(false) => {
+                    return (
+                        MatchResult::Failed(FailReason::DifferentValues(pattern, subject)),
+                        Bindings::Forced,
+                    );
+                }
+                None => return undecided(),
+            }
+        }
         if self.tentative_arguments && !self.indeterminate.is_empty() {
             return tentative();
         }
@@ -2231,6 +2272,57 @@ impl<'a> Matcher<'a> {
         }
     }
 
+    /// A range map's writing in the pattern against one in the subject
+    /// ([`crate::builtin::range_map_writing`]): `.RangeMap`, `R r|-> V` and their concatenation,
+    /// the terms a range map has. A writing denotes the map its parts describe, and two writings
+    /// in another order or split may denote one map, so the pair is compared by the maps the two
+    /// denote, never by the writings as terms: matched where the two are one ground term or
+    /// denote one map, refuted where they denote different maps
+    /// ([`crate::builtin::compare_range_maps`]). Two writings that split one binding into ranges
+    /// differently are one map only under rangemap-contiguous-split-writing's `merged`: the pair
+    /// is taken as matched and the reading asked when the match concludes
+    /// ([`Matcher::split_writings`]). Neither shown, the pattern may match: a rule's
+    /// left-hand side leaves the pair undecided ([`UndecidedReason::RangeMapWriting`]), so the
+    /// step is indeterminate there and no state is taken as one no rule rewrites. Comparing the
+    /// writings by their roots and arguments, or leaving the pair to a path condition, would
+    /// split the step on an equation the solver reads with the writing's symbols uninterpreted,
+    /// and keep a successor where the two maps differ although they do not. An equation's
+    /// left-hand side and an implication's pattern go on to the arms below, which never refute
+    /// such a pair (a function's application is no fixed root), and leave it to the equation
+    /// scan or an obligation. `None` for every other pair.
+    fn match_range_map_writings(
+        &mut self,
+        pattern: &Term,
+        subject: &Term,
+    ) -> Option<Result<(), FailReason>> {
+        use crate::builtin::MapComparison;
+        if !(crate::builtin::range_map_writing(pattern)
+            && crate::builtin::range_map_writing(subject))
+        {
+            return None;
+        }
+        if pattern == subject && pattern.attributes().variables.is_empty() {
+            return Some(Ok(()));
+        }
+        // A ground range map read here has no variable, so a match binds nothing.
+        match crate::builtin::compare_range_maps(pattern, subject, Some(self.sorts)) {
+            MapComparison::Same => Some(Ok(())),
+            MapComparison::SplitApart => {
+                self.split_writings
+                    .get_or_insert_with(|| (pattern.clone(), subject.clone()));
+                Some(Ok(()))
+            }
+            MapComparison::Different => Some(Err(FailReason::DifferentValues(
+                pattern.clone(),
+                subject.clone(),
+            ))),
+            MapComparison::Undecided if self.mode == MatchMode::Rewrite => Some(self.undecided(
+                UndecidedReason::RangeMapWriting(pattern.clone(), subject.clone()),
+            )),
+            MapComparison::Undecided => None,
+        }
+    }
+
     fn match_one(&mut self, pattern: Term, subject: Term) -> Result<(), FailReason> {
         measure::bump(Counter::MatchingPairs);
         if self.mode == MatchMode::Implies && pattern == subject {
@@ -2290,6 +2382,9 @@ impl<'a> Matcher<'a> {
         }
         if matches!(subject.kind(), TermKind::Variable(_)) {
             return self.defer(pattern, subject);
+        }
+        if let Some(result) = self.match_range_map_writings(&pattern, &subject) {
+            return result;
         }
         if let Some(result) = self.match_cell_injection_with_collection(&pattern, &subject) {
             return result;
@@ -4419,15 +4514,15 @@ fn compares_applications(
         return false;
     }
     // Two free-constructor applications are equal exactly when their symbols and arguments are
-    // (kk:t396 constructors-for-sort, kk:t400 one-value).
+    // (kk:t396 constructors-unless-equated, kk:t400 one-value).
     (is_free_constructor(pattern) && is_free_constructor(subject))
         // An equation-head pattern against an application of its own symbol, whose root is fixed
         // (the gate), so that its arguments are those of the normal form it denotes; the pattern
         // is read as written, although its instances need not be normal forms (Q1). A function
-        // declared `injective` is not compared by its arguments here: krust reads no
-        // injectivity from the attribute (kk:t493 does not reach a function without
-        // `anywhere`, and beside `anywhere` its unique-output states one value per
-        // application, not that equal values have equal arguments).
+        // declared `injective` is not compared by its arguments here: kk:t493 does not reach a
+        // function without `anywhere`, and the one way its default states at an injective
+        // symbol of its scope no equation heads is read by apartness and the unifier only; the
+        // matcher, reading none, keeps the weaker answer.
         || (is_equation_head(pattern) && facts.same_name())
         || match mode {
             // A rule's left-hand side is matched as written: its fixed or residual root against

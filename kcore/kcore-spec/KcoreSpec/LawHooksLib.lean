@@ -2,8 +2,8 @@
   KCore. `lawHooks c H` is an interpretation the text admits wherever H is and gives `_RangeMap_` no
   value (`libAdmitted_lawHooks`).
 
-  `lawHooks c H` differs from H only at the `raw` parameters. The conditions of `libAdmitted` but
-  the last read the interpretation only through `fallback` at interpreted symbols (registry symbols,
+  `lawHooks c H` differs from H only at the `raw` parameters. The conditions of `libAdmitted` other than
+  `rangeMapAssocEq` read the interpretation only through `fallback` at interpreted symbols (registry symbols,
   `hookSigs`) and at `rootFloat`, a registry symbol too (`sqrtFloatEq`), and the sorts only at the
   argument and result sorts of those symbols: Int, Bool, Float, String, Bytes, Endianness and
   Signedness (`lawLibSorts`). So those conditions carry over from H to `lawHooks c H` where
@@ -15,7 +15,7 @@
     `totalSilentKeys` and no symbol the library's other sentences read takes an argument of a sort
     that holds a raw application.
 
-  The last, `rangeMapAssocEq`, reads RangeMap, whose values hold KItems, and a KItem can hold a raw
+  `rangeMapAssocEq` reads RangeMap, whose values hold KItems, and a KItem can hold a raw
   application: such a value can have its sort under `lawHooks c H` and none under H (`keepsRaw`), so
   H's condition does not reach it, and H's values of `_RangeMap_` at it are unconstrained. The
   condition is therefore not carried over; it holds under `lawHooks c H` wherever H gives
@@ -136,7 +136,7 @@ theorem libAdmitted_lawHooks_of (hreg : ∀ k ∈ c.params, k.raw = true → nRe
     (hl : c.lawLibRawFree) (H : HookParams) (ha : (c.withHooks H).libAdmitted)
     (hrm : ∀ vs, H.app rmConcat vs = none) :
     (c.withHooks (lawHooks c H)).libAdmitted := by
-  obtain ⟨h1, h3, h4, h5, h6, h7, -⟩ := ha
+  obtain ⟨h1, h3, h4, h5, h6, h7, -, hmx, hmix⟩ := ha
   have e : ∀ f, (lookupSig hookSigs f).all (fun k => lawLibSorts.contains k.result) = true →
       ∀ vs, (c.withHooks (lawHooks c H)).hv f vs = (c.withHooks H).hv f vs :=
     fun f hr vs => lawLib_hv hreg hl H hr vs
@@ -166,7 +166,7 @@ theorem libAdmitted_lawHooks_of (hreg : ∀ k ∈ c.params, k.raw = true → nRe
   have eCa := e stringCountAll (by decide +kernel)
   have eRp := e stringReplace (by decide +kernel)
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_,
-    rangeMapAssocEq_of_app_none fun vs => (lawLib_app_reg hreg H (by decide) vs).trans (hrm vs)⟩
+    rangeMapAssocEq_of_app_none fun vs => (lawLib_app_reg hreg H (by decide) vs).trans (hrm vs), ?_, ?_⟩
   · intro k hk hkey vs hvs hh hs
     have hvs' := lawLib_sortsOf hl (lawHooks c H) H (lawLib_totalSilentKeys_sorts k hk hkey) hvs
     rw [lawLib_fallback hreg hl H (by
@@ -201,6 +201,12 @@ theorem libAdmitted_lawHooks_of (hreg : ∀ k ∈ c.params, k.raw = true → nRe
     have hs' := lawLib_sortsOf hl (lawHooks c H) H (by decide) hs
     simp only [eRa, eCa, eRp]
     exact h7 s n r hs' hh
+  · simpa only [Semantics.max11Zero, eMx] using hmx
+  · intro f hf a b ha hb hm
+    have hr : ∀ g ∈ mixedFloatKeys, (lookupSig hookSigs g).all (fun k => lawLibSorts.contains k.result) = true := by
+      decide +kernel
+    rw [e f (hr f hf)]
+    exact hmix f hf a b ((lawLib_sortOf hl _ _ (by decide)).mp ha) ((lawLib_sortOf hl _ _ (by decide)).mp hb) hm
 
 /-- Where no parameter is raw, no value applies one. -/
 theorem lawLibRawFree_of_noRaw (hr : ∀ k ∈ c.params, k.raw = false) : c.lawLibRawFree :=

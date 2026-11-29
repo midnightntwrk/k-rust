@@ -11,9 +11,8 @@
 //!   exponent an `Int`, exact at every size (`-0` is the Int 0); every other number the binary64
 //!   `Float` nearest it; a string its decoded code points; an object's members and an array's
 //!   elements in their written order.
-//! - `String2JSON` at a string not written in valid JSON has no value (t475 (6)), the registry's
-//!   departure row string2json-invalid-json deciding `rest`: a default-mode run takes krust's pick
-//!   `no-value`, the text column's mutant, and a strict run stops.
+//! - `String2JSON` at a string not written in valid JSON has no value (t475 (6)): the text's
+//!   answer, which no registry row reads, so nothing is recorded and no mode stops.
 //! - `JSON2String` at a term JSON's syntax has a string for has one string no sentence names.
 //!   krust's string ([`write`], class `json-text`): no whitespace, members and elements in the
 //!   term's order, a string escaping `"`, `\` and the control characters only, a binary64 Float
@@ -50,7 +49,7 @@ use super::{
 };
 use crate::{
     definition::BackendDefinition,
-    open_point::{CONVERTED, NO_VALUE, OpenPoint, REST, chosen_or_picked, chosen_reading},
+    open_point::{CONVERTED, OpenPoint, REST, chosen_reading},
     term::{Sort, Symbol, Term, TermKind},
 };
 use k_rust_kore::names::BuiltinSort;
@@ -633,7 +632,7 @@ fn refused(hook: &str, refusal: Refusal) -> BuiltinResult {
         Refusal::TooDeep => format!(
             "{hook} is not evaluated at a nesting deeper than {MAX_DEPTH} levels in this backend"
         ),
-        Refusal::Invalid => unreachable!("an invalid text is the open point's"),
+        Refusal::Invalid => unreachable!("an invalid text has no value, refused by no ticket"),
     };
     BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { detail })
 }
@@ -668,18 +667,10 @@ fn string2json(
     };
     let node = match parse(text) {
         Ok(node) => node,
-        Err(Refusal::Invalid) => {
-            // The row is a departure decided `rest` on main, and krust picks `no-value`, its
-            // text column. KCore's rel51 drops the row as settled at `no-value`; when it lands
-            // the record of the pick goes, and this arm gives `\bottom` with no point.
-            let point = OpenPoint::STRING2JSON_INVALID_JSON;
-            let own = chosen_or_picked(point, false, NO_VALUE);
-            return at_open_point(point, &[own], &arguments[0], || match own? {
-                REST => Some(Stated::Nothing),
-                NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
-                _ => None,
-            });
-        }
+        // A string not written in valid JSON is outside the strings json.md:34-35 states
+        // `String2JSON` converts, where the text gives no value (t475 (6)): the text's answer,
+        // which no registry row reads, so nothing is recorded and no mode stops.
+        Err(Refusal::Invalid) => return Ok(BuiltinResult::Bottom(Undefinedness::Stated)),
         Err(refusal) => return Ok(refused(HOOK, refusal)),
     };
     let Some(definition) = definition else {

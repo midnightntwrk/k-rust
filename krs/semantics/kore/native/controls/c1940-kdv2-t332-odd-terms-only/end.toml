@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c1940-kdv2-t332-odd-terms-only (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1940-KDV2-T332-ODD-TERMS-ONLY"
+argument = '''
+The text: c1881-kdjsoninj-t332-even-inverts's, kk:t332-ovl-fun-lhs-int's text as kompile writes it (its
+kore.txt), without the configuration cells: Exp with Int below it, the constructor production dblExp at
+(Exp) : Exp and its more specific overload, the total function dblInt at (Int) : Int, their overload
+axiom dblExp(inj{Int, Exp}(K0)) = inj{Int, Exp}(dblInt(K0)), the result-injected form (kore.txt:112),
+dblInt's equation dblInt(I) = 2 *Int I (_*Int_ by its hook attribute INT.mul), Exp's no-junk axiom
+(kore.txt:106), dblExp's same-constructor axiom, run and done at Pgm with their one-value and apart
+axioms, and the two rewrite axioms at Pgm: (1) run(dblExp(V)) => done(0), and (2) run(W) => done(1)
+with owise{}(). The start is run(inj{Int, Exp}(3)), an odd n, where c1881's is the even 4.
+The strict end. (2) is tried at run(inj(3)) only where (1) does not apply (kk:t04-rule-priority-owise),
+so the end turns on whether some element v of Exp has dblExp(v) = inj(3) (t332 (2)). No injected
+integer does: dblExp(inj(i)) = inj(dblInt(i)) = inj(2 *Int i) by the overload axiom and dblInt's
+equation (t332 (1); kk:t11-eq-applies; domains.md:1232), and 2 *Int i is never 3. Whether an element
+of Exp outside the injected integers does, the text does not state (t332 (3): a model whose Exp holds
+v1, v2, ... with dblExp(v1) = inj(3) and dblExp(v(k+1)) = vk keeps dblExp injective and satisfies the
+no-junk axiom). That is t332's open point, and its readings part the end here: terms-only gives
+{done(1)}, (1) applying at no element, and rest gives done(1) in an interpretation where no element of
+Exp is taken to inj(3) and done(0) in one where some element is. So the strict end is open on
+kk:t332-ovl-fun-lhs-int (../SCHEMA.md 2.3); no other entry's point is met (t331, t11, t02, t04 and t06
+are settled).
+The default end. The registry decides overloading-constructor-in-left-side = terms-only (rel51,
+kcore/open-points.toml): under constructor-terms-finite's generated (kk:t710-ctor-terms-finite) an
+element of Exp is built finitely from inj and dblExp, and dblExp(inj(i)) = inj(2 *Int i), so by
+induction every element of Exp is an injected integer and none is taken by dblExp to inj(3). So (1)
+does not apply at run(inj(3)), (2) does (it has no requires, and its right side done(1) is one element
+by done's one-value axiom, 1 a domain value), and run(inj(3)) steps to done(1) alone
+(kk:t02-step-successors). done(1) is apart from every run-term, so no left side holds it, and it is
+final (kk:t06-final-configuration). The [default_end] is {done(1)}.
+What this control tells. Beside c1881 (the even n, {done(0)} under both readings) it pins the odd n,
+where t332's readings part. A reader that takes rest leaves the end open on t332; a reader that applies (1) wherever its left side's head is
+dblExp's family, inverting dblInt as if every Int were even, gives {done(0)}. Neither is {done(1)}.
+kore.k answers KK-WAVE0-L3-UNSTATED today (krust krun of the KDV2 branch's kore.k plus answer.ts,
+2026-11-30), as at c1881: its matcher cannot decide whether run(dblExp(V)) meets run(inj(3)), section 3b
+not reading a family with a function production, so FLOW.toml waives this expectation.
+'''
+
+[[end]]
+open = ["kk:t332-ovl-fun-lhs-int"]
+
+[default_end]
+finals = ['Lbldone{}(\dv{SortInt{}}("1"))']
+defaults = { overloading-constructor-in-left-side = "terms-only" }

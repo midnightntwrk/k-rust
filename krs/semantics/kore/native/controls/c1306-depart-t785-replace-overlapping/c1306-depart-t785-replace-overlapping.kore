@@ -1,0 +1,21 @@
+[]
+module C1306-DEPART-T785-REPLACE-OVERLAPPING
+  sort SortS{} []
+  // T is String's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // rep is STRING.replace, by its hook: function, not total, as K's text declares it (domains.md:1853)
+  hooked-symbol Lblrep{}(SortT{}, SortT{}, SortT{}, SortN{}) : SortT{} [function{}(), hook{}("STRING.replace")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  // go steps to c of replace("aaa", "aa", "b", 2), whose two occurrences of "aa", at 0 and 1, overlap
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrep{}(\dv{SortT{}}("aaa"), \dv{SortT{}}("aa"), \dv{SortT{}}("b"), \dv{SortN{}}("2")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortT{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}), Lblc{}(Y0:SortT{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortT{}, Lblc{}(X0:SortT{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

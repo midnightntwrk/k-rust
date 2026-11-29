@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c1721-kddefgaps-t307-top-at-bool (README.md,
+# "Controls"; KDDEFGAPS, k-rust-a8's ruling 2 of 2026-11-30): the module whose theory is read, the
+# end, and the argument for it from the entries' rulings. Written by hand; it has no catalogue
+# entry. native/tools/expect.ts writes kore-k.toml beside it from this file. It kills
+# t307-evaluates-to-true-taken (MUTATIONS.toml).
+module = "C1721-KDDEFGAPS-T307-TOP-AT-BOOL"
+argument = '''
+Deliberately unmarked (KK-KSHAPE; the end rests on a decided default of an open point, where added
+sentences may close what the argument holds open).
+The text: at sort S go of one Int argument and the constants b and c, each term stated to denote
+exactly one element and any two of them apart; Int and Bool the hooked sorts INT.Int and
+BOOL.Bool. Two rewrite axioms at S, as kompile writes a rule with a requires: r1 =
+\and(go(X), \equals(\top{Bool}, true)) => b (no priority attribute, 50), the rule go(X) => b
+requires #Top, and r2 = go(X) => c [priority(60)]. The start is go(1).
+r1's left side is go(X) with the predicate \equals(e, true), e = \top at sort Bool: kk:t307-req-
+predicate-at-bool's gt, on a head of its own. \top denotes the whole carrier of its sort
+(introduction-to-matching-logic.tex:679-684), the whole of Bool, true and false (domains.md:1084):
+the requires denotes two values, true among them, at every valuation, never true alone (t307 (1),
+(2)). The rule applies where its left side matches and its requires evaluates to true
+(kk:t01-rule-applies [ruling]); the left side matches go(1) at X = 1. Whether a requires that
+denotes true and false evaluates to true is t307's open point (t307 (4); kk:t125-req-or's
+question): under evaluates-to-true it does not, r1 does not apply, r2, tried only where no rule of
+a smaller number applies (kk:t08-priority-order), steps go(1) to c: {c}; under
+can-evaluate-to-true it does, go(1) steps to b and r2 is not tried (kk:t02-step-successors): {b}.
+b and c are in no left side: each is final (kk:t06-final-configuration).
+The strict end. The readings give different ends: open on kk:t307-req-predicate-at-bool. (The
+written equality, read as a matching-logic sentence alone, holds nowhere, the reading
+evaluates-to-true, t307 [ruling.kore]; the registry's row departs from it, kind depart, its kompile
+column the mutant evaluates-to-true.)
+The end under the registry's decided default can-evaluate-to-true (kk:t307-req-predicate-at-bool
+[default]; parameter requires-predicate-at-bool): a requires holds where true is among the values it
+denotes, so r1's holds at X = 1 and the end is {b}. Before KDDEFGAPS kore.k answered the side-form
+ticket KK-WAVE0-S2-SIDE at r1's requires.
+'''
+
+[[end]]
+open = "kk:t307-req-predicate-at-bool"
+
+[default_end]
+finals = ["Lblb{}()"]
+defaults = { requires-predicate-at-bool = "can-evaluate-to-true" }

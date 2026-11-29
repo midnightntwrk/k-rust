@@ -302,6 +302,12 @@ fn subst_one(
     };
     let kvar_sorts = &facts.tokens;
     let Some(target) = read_kvar(variable, kvar_sorts) else {
+        if is_no_kvar(variable, kvar_sorts) {
+            return Ok(super::rel58_pending(
+                UNCOVERED_ARGUMENT_ROW,
+                "a substitution for a KItem that is no KVar",
+            ));
+        }
         return Ok(BuiltinResult::NotApplicable);
     };
     let replacement = peel_injections(replacement);
@@ -386,7 +392,8 @@ enum SubstituteOutcome {
     Bottom,
     /// The substitution puts the replacement into a middle nonterminal of this binder
     /// application, and the replacement holds the binder's bound variable free: the capture case
-    /// of binder-middle-capture ([`MIDDLE_CAPTURE`]), where krust computes no value.
+    /// at kk:t796-binder-middle-nonterminals' point middle-scope, where krust computes no value
+    /// ([`at_middle_capture`]).
     MiddleCapture(Term),
 }
 
@@ -411,10 +418,23 @@ macro_rules! substitution_value {
 /// point. krust computes `variable-last`'s value, `B` the `KVar` and `A` its replacement.
 const MIDDLE_VARIABLE_POSITION: OpenPoint = OpenPoint::at("binder-middle-variable-position");
 
-/// kk:t796-binder-middle-nonterminals, point middle-scope, decided `rest`: a substitution that
-/// puts into a binder's middle nonterminal a replacement holding that binder's bound variable
-/// free. `rest` names no value, so krust computes none there.
-const MIDDLE_CAPTURE: OpenPoint = OpenPoint::at("binder-middle-capture");
+/// kk:t796-binder-middle-nonterminals, point middle-scope: a substitution that puts into a
+/// binder's middle nonterminal a replacement holding that binder's bound variable free. The
+/// point is settled (`middle-free`, substitution.md:67-68: the middle lies outside the bound
+/// term, so the replacement's free variable stays free there), and KCore's rel51 dropped its
+/// registry row; krust does not compute that value yet ([`at_middle_capture`]).
+pub(super) const MIDDLE_CAPTURE_ROW: &str = "binder-middle-capture";
+
+/// kk:t476-substitution-capture-aware, point uncovered-argument, whose default is
+/// `uncovered-no-value` (KCore's rel58): `T[A / B]` where `B`, under `variable-last` the
+/// position of the `KVar`, holds a KItem that is no `KVar`. There is no variable to substitute
+/// for, and `substOne` is not total, so the application has no value. krust does not give that
+/// value yet: at a `B` that is no `KVar` in every instance ([`is_no_kvar`]) it refuses the
+/// application in every mode (`super::rel58_pending`, ticket
+/// krust-rel58-pending-substitution-uncovered-argument), which gives no value and decides
+/// nothing over it; elsewhere it leaves it unevaluated. `T[M]`'s map case is `substMany`, which
+/// krust refuses whole.
+const UNCOVERED_ARGUMENT_ROW: &str = "substitution-uncovered-argument";
 
 /// [`MIDDLE_VARIABLE_POSITION`]'s reading `variable-last`, the one krust computes.
 const VARIABLE_LAST: ParameterReading =
@@ -440,8 +460,8 @@ const POSITION_VARIABLE_LAST: ParameterReading =
 /// Everywhere else they may part: where one of the two occurs free, each reading replaces
 /// another `KVar` (`x[y / x]` is `y` under `variable-last` and `x` under `variable-first`), and
 /// where `A` is no `KVar` `variable-first` puts `B` in place of a KItem that is no `KVar`, the
-/// uncovered argument of kk:t476 (7), at which no reading of this row states `variable-last`'s
-/// value. A middle nonterminal's occurrence counts as free (kk:t796-binder-middle-nonterminals
+/// uncovered argument of kk:t476 (7), where the default of [`UNCOVERED_ARGUMENT_ROW`] gives no
+/// value, not `variable-last`'s. A middle nonterminal's occurrence counts as free (kk:t796-binder-middle-nonterminals
 /// (1), (2)), and a `T` whose free `KVar`s are not known counts as one where they part, so the
 /// test may find a site where the readings agree, never miss one where they part.
 fn variable_position_parts(
@@ -544,28 +564,31 @@ fn at_variable_positions(
     })
 }
 
-/// `substOne` at the capture case of binder-middle-capture at the binder application `at`
-/// ([`SubstituteOutcome::MiddleCapture`]), met under `variable-last`'s reading of
-/// [`MIDDLE_VARIABLE_POSITION`]: the inserted replacement lands in a middle nonterminal, outside
-/// the binder's bound term, holding the bound variable free. The row's default `rest` names no
-/// value, so krust computes none, the text's included: a default-mode run takes `rest` and
+/// `substOne` at the capture case of kk:t796-binder-middle-nonterminals' point middle-scope at
+/// the binder application `at` ([`SubstituteOutcome::MiddleCapture`]), met under
+/// `variable-last`'s reading of [`MIDDLE_VARIABLE_POSITION`]: the inserted replacement lands in
+/// a middle nonterminal, outside the binder's bound term, holding the bound variable free. The
+/// settled point gives the substitution with that variable left free there
+/// ([`MIDDLE_CAPTURE_ROW`]), which krust does not compute yet: a default-mode run takes
 /// `variable-last` (of [`MIDDLE_VARIABLE_POSITION`], and of [`VARIABLE_POSITION`], on which it
-/// rests, where that row's readings part, `position_parts`), records them, and leaves the application unevaluated naming the point, its
-/// definedness unknown, which holds under every interpretation; a strict run stops at the
-/// point; work no run answers with leaves it unevaluated taking no reading
-/// (`super::at_open_points`).
+/// rests, where that row's readings part, `position_parts`), records it, and refuses the
+/// application (`super::rel51_pending`, ticket krust-rel51-pending-binder-middle-capture); a
+/// strict run stops at [`MIDDLE_VARIABLE_POSITION`]; work no run answers with leaves the
+/// application unevaluated taking no reading (`super::at_open_points`).
 fn at_middle_capture(at: &Term, position_parts: bool) -> HookResult<BuiltinResult> {
-    let mut readings = vec![
-        (MIDDLE_CAPTURE, chosen_reading(MIDDLE_CAPTURE, false)),
-        (
-            MIDDLE_VARIABLE_POSITION,
-            chosen_reading(MIDDLE_VARIABLE_POSITION, false),
-        ),
-    ];
+    let mut readings = vec![(
+        MIDDLE_VARIABLE_POSITION,
+        chosen_reading(MIDDLE_VARIABLE_POSITION, false),
+    )];
     if position_parts {
         readings.push((VARIABLE_POSITION, chosen_reading(VARIABLE_POSITION, false)));
     }
-    super::at_open_points(MIDDLE_CAPTURE, &readings, at, || None)
+    super::at_open_points(MIDDLE_VARIABLE_POSITION, &readings, at, || {
+        Some(super::Stated::Answer(super::rel51_pending(
+            MIDDLE_CAPTURE_ROW,
+            "a substitution capturing in a binder's middle nonterminal",
+        )))
+    })
 }
 
 fn substitute(
@@ -1428,6 +1451,26 @@ fn read_kvar(term: &Term, kvar_sorts: &KVarTokens) -> Option<Name> {
     }
 }
 
+/// Whether `term`, which [`read_kvar`] reads as no `KVar` token, denotes a KItem that is no
+/// `KVar` in every instance: it holds no variable and is constructor-like, so it denotes the one
+/// value its normal form names (`TermAttributes::constructor_like`), and neither it nor any
+/// term its injections wrap is at a sort hooked `KVAR.KVar` (or at a sort variable), so that
+/// value is no token of a `KVar` sort. A term this does not hold of may still be or become a
+/// `KVar` (a variable, a function application, an element of a `KVar` sort that is no token),
+/// and krust leaves the application unevaluated there.
+fn is_no_kvar(term: &Term, kvar_sorts: &KVarTokens) -> bool {
+    fn at_kvar_sort(term: &Term, kvar_sorts: &KVarTokens) -> bool {
+        let sort = term.sort();
+        sort.as_variable().is_some()
+            || kvar_sorts.contains_key(sort.name())
+            || matches!(term.kind(), TermKind::Injection { term, .. } if at_kvar_sort(term, kvar_sorts))
+    }
+    let attributes = term.attributes();
+    attributes.variables.is_empty()
+        && attributes.constructor_like
+        && !at_kvar_sort(term, kvar_sorts)
+}
+
 /// `term`, a `KVar` token (possibly injected), re-spelled `new` at its own sort, with the kind
 /// the definition gives that sort.
 fn rename_kvar_token(term: &Term, new: &Name, kvar_sorts: &KVarTokens) -> Option<Term> {
@@ -2131,12 +2174,43 @@ mod tests {
         assert_eq!(scope.readings(), vec![POSITION_VARIABLE_LAST]);
     }
 
+    /// `x[y / lambda y . y]`, whose `B` is no `KVar` in any instance, is the uncovered argument
+    /// of kk:t476-substitution-capture-aware (7), whose default `uncovered-no-value` (KCore's
+    /// rel58) gives no value: krust refuses it in every mode, naming ticket
+    /// krust-rel58-pending-substitution-uncovered-argument, and reads nothing. A `B` that is a
+    /// variable may be a `KVar`, and the application is left unevaluated. Moved: krust left
+    /// the first unevaluated too, an answer `uncovered-rest` admitted (cause: KCore's rel58).
+    #[test]
+    fn a_substitution_for_no_kvar_is_refused() {
+        use crate::open_point::ReadingMode;
+        let closed = Term::injection(val_sort(), exp_sort(), lambda("y", exp_var("y")));
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let (result, readings) =
+                in_mode(mode, &exp_var("x"), &kvar("y"), &closed).expect("the refusal is no stop");
+            assert!(
+                matches!(
+                    &result,
+                    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { detail })
+                        if detail.contains(&crate::builtin::rel58_ticket(UNCOVERED_ARGUMENT_ROW))
+                ),
+                "{mode:?}: {result:?}"
+            );
+            assert!(readings.is_empty(), "{mode:?}: {readings:?}");
+            assert_eq!(
+                in_mode(mode, &exp_var("x"), &kvar("y"), &variable("B", kvar_sort())),
+                Ok((BuiltinResult::NotApplicable, Vec::new())),
+                "{mode:?}"
+            );
+        }
+    }
+
     /// `x[y / x]` is `y` under `variable-last` and `x` under `variable-first`
     /// (kk:t476-substitution-capture-aware (6)): a strict run stops at
     /// substitution-variable-position, and a default-mode run takes `variable-last`, records it
     /// and gives `y`. `x[lambda y . y / x]`, whose `A` is no `KVar`, is `variable-first`'s
-    /// uncovered argument (7), so the readings part there too. They agree, and nothing is read,
-    /// where `A` is `B` (`x[x / x]`) and where neither occurs free in `T`
+    /// uncovered argument (7), where substitution-uncovered-argument's default
+    /// `uncovered-no-value` gives no value, so the readings part there too. They agree, and
+    /// nothing is read, where `A` is `B` (`x[x / x]`) and where neither occurs free in `T`
     /// (`(lambda x . x)[y / x]`, and `w[y / x]`).
     #[test]
     fn the_variable_position_is_read_where_its_readings_part() {
@@ -2281,46 +2355,39 @@ mod tests {
         );
     }
 
-    /// `(let y = x in y)[y / x]`, binder-middle-capture's case: the replacement `y` lands in the
-    /// middle nonterminal and holds the binder's bound variable free. The row's default `rest`
-    /// names no value, so a default-mode run computes none, neither the text's `let y = y in y`
-    /// nor a renamed one: it records `rest` (and `variable-last`, under which the case arises)
-    /// and leaves the application unevaluated, naming the point. A strict run stops there.
+    /// `(let y = x in y)[y / x]`, the capture case of kk:t796-binder-middle-nonterminals' point
+    /// middle-scope: the replacement `y` lands in the middle nonterminal and holds the binder's
+    /// bound variable free. The settled point gives `let y = y in y`, which krust does not
+    /// compute yet: a default-mode run records `variable-last` (under which the case arises) and
+    /// refuses, naming ticket krust-rel51-pending-binder-middle-capture. A strict run stops.
+    /// Moved: the default-mode run recorded the row's `rest` and left the application
+    /// unevaluated naming the point (cause: KCore's rel51 drops the row, the point settled;
+    /// class B, an expected loss until the follow-up computes the settled value).
     #[test]
-    fn a_middle_capture_stops_in_strict_and_gives_no_value_in_default() {
+    fn a_middle_capture_stops_in_strict_and_is_refused_in_default() {
         use crate::open_point::ReadingMode;
         let body = let_in("y", exp_var("x"), exp_var("y"));
         assert_eq!(
             in_mode(ReadingMode::Strict, &body, &kvar("y"), &kvar("x")),
-            Err(MIDDLE_CAPTURE)
+            Err(MIDDLE_VARIABLE_POSITION)
         );
         let (result, readings) = in_mode(ReadingMode::Default, &body, &kvar("y"), &kvar("x"))
-            .expect("a default-mode run takes the row's default");
+            .expect("a default-mode run refuses without stopping");
         assert!(
             matches!(
                 &result,
-                BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                    point: Some(point),
-                    defined: false,
-                    ..
-                }) if *point == MIDDLE_CAPTURE
+                BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { detail })
+                    if detail.contains(&crate::builtin::rel51_ticket(MIDDLE_CAPTURE_ROW))
             ),
             "{result:?}"
         );
-        assert_eq!(
-            readings,
-            vec![
-                ParameterReading::of(MIDDLE_CAPTURE, crate::open_point::REST),
-                VARIABLE_LAST,
-                POSITION_VARIABLE_LAST,
-            ]
-        );
+        assert_eq!(readings, vec![VARIABLE_LAST, POSITION_VARIABLE_LAST]);
         // The same where the bound variable is the target itself: the middle `x` is free and
         // replaced by `x`, which the binder binds in its last nonterminal.
         let body = let_in("x", exp_var("x"), exp_var("x"));
         assert_eq!(
             in_mode(ReadingMode::Strict, &body, &kvar("x"), &kvar("x")),
-            Err(MIDDLE_CAPTURE)
+            Err(MIDDLE_VARIABLE_POSITION)
         );
         // A replacement holding the bound variable only bound, or a middle where the target
         // does not occur free, is no capture.

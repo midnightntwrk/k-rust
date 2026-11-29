@@ -85,10 +85,15 @@ incomplete = true
 # is visible as an unknown whose cause names it. Polls are deterministic and their rate is not, so
 # under load a hang can still reach the clock first, which is no worse than without the bound.
 # memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
-# reserves before admitting a job beside those in flight (kink, 2026-11-28: 2560 MiB). Without it
-# admission keeps only the reserve. It bounds no run and enters no result key.
+# reserves before admitting a job beside those in flight. Its earlier 2560 was a declared guess with
+# no measurement behind it (kink, 2026-11-29). Measured: one baseline run of kore.k peaks at 0.6 to
+# 1.1 GiB on the 8 largest texts, the legacy cases (LEGACYTO, 2026-11-29, bun and the binding
+# included), and a mutation-phase job also loads the mutant's definition, about 0.3 GB more per load
+# of kore.k (kink's RESOLVE measurement). So 2048 is about 1.4 GiB plus headroom. It bounds no run
+# and enters no result key, and admission counts an in-flight job by its actual use plus its
+# declared peak.
 [budget]
-memory_mb = 2560
+memory_mb = 2048
 time_ms = 600000
 max_depth = 100000
 baseline_max_work = 1000
@@ -112,9 +117,9 @@ kind = "accepts"
 # kill trusts"): kore.k's design of record never rests on a host's free choice (HOOK-PLAN: outside
 # the ruled domain it gives the decided answer, never silently the host's choice), so a mutant whose
 # run reads a value the host chooses where kore.k's reads none is a real defect. The slot,
-# `determinacy`, follows every other. KDFLOAT10: float-literal-range-host-read, which builds a
-# past-range Float literal on the host and reads its overflow value, is killed at c324 by it, where
-# kore.k answers the unnamed application with no host read (rule t296-range-abs-unnamed).
+# `determinacy`, follows every other. KDFLOAT10's float-literal-range-host-read, killed at c324 by
+# it, is retired (KDT90B): since KDT90 a past-range literal names the decided infinity, which is the
+# host's overflow value too, so its host read is no free choice.
 [run]
 determinacy = true
 
@@ -142,13 +147,11 @@ cases = "native/controls/*/kore-k.toml"
 [[program]]
 cases = "native/controls/*/kore-k.*.toml"
 
-# The legacy cases (RETIRE-CASES.toml; tools/expect.ts, CASE_TEXTS): DEF a case's kompiled haskell
-# text as krs-gate kore-canonicalize writes it (../SCHEMA.md 1), PGM its start.kore, kk:t439's ground
-# start of that text built by k-rust's start builder through the binding (tools/start.ts, a8's Q1),
-# MODULE its ../kompiled.toml row's --main-module, READINGS readings{}(). A case's llvm document,
-# kore-k-llvm.toml, gets its own [[program]] once a case has an llvm text.
-[[program]]
-cases = "cases/*/kore-k.toml"
+# The legacy cases (cases/*/kore-k.toml; RETIRE-CASES.toml) are no program of this flow: they run in
+# a flow of their own, LEGACY-FLOW.toml beside this file, with its own [budget] and its own corpus
+# record kink-legacy.lock (a8's ruling, on kink's advice, 2026-11-29). A legacy case's baseline run
+# takes up to 6.3M polls and 27 minutes, past this flow's bounds, which stay those of the programs
+# above.
 
 # Waived expectations (kink-flow's README, "Waived expectations"): a program whose expectation
 # states the ruled end, which kore.k does not reach yet. `reaches` is what it reaches today, written
@@ -172,29 +175,46 @@ ticket = "KK-WAVE0-L2"
 reason = "the ruling refuses a start that is no valid pattern in the module's scope, naming this entry; kore.k answers its wave ticket there"
 
 # Conditioned ends (../SCHEMA.md 2.3, CONDNF), written since the binding gives the normal form
-# (KDCONDNF2: tools/expect.ts's WRITTEN_END, which replaced CONDITIONED_END_WAITS). kore.k does not
-# compute a conditioned end yet and answers an interim ticket where one is due. Each `reaches` is
-# kore.k's answer on the program's four inputs by krust krun of main's kompiled kore.k when written
-# (2026-11-28; kink's own run, the record step, confirms it). c13 and c24: the residual f(c), f(a)
-# meets d's left side, an unnamed value inspected (KK-EQ-SILENT). t423: whether the start b is
-# a's element, the apart fact the text leaves unstated (KK-WAVE0-L3-UNSTATED).
-# cases/c42-total-no-equation is written too and has no waiver: its DEF, a kompiled text, exceeds
-# the argument limit of krust krun's -c, so kore.k's answer there was not run when written.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c13-t13-uncovered/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "under t13's decided default rest the residual f(c) stays in the state, and the end is W1's one conditioned final, f(c) cut by d's left side (end.toml's argument); kore.k answers KK-EQ-SILENT where the residual meets d's left side"
+# (KDCONDNF2: tools/expect.ts's WRITTEN_END, which replaced CONDITIONED_END_WAITS). Since KDCONDEND
+# kore.k computes the conditioned end where a ground left side meets a state whose heads differ and
+# the match rests on an inspected unnamed value or on the unstated apart fact (kore.k section 5b),
+# so the waivers of c13 and c24 (KK-EQ-SILENT) and of t423 (KK-WAVE0-L3-UNSTATED) are gone, each
+# measured by krust krun of the branch's kore.k and answer.ts --expect. The waivers below are of
+# conditions 5b does not write: a residual's definedness where a step drops it.
+# cases/c42-total-no-equation (LEGACY-FLOW.toml) is written too and has no waiver: since KDCONDEND2 (W3, kore.k section
+# 5b) kore.k reaches its two conditioned finals, yes(3) under even(3) = true and no(3) under its \not,
+# measured through the binding from krust krun's depth-0 state (--config-file DEF=; 2.0M polls, 42
+# steps); kore.k's Set holds the two finals in the other order than the expectation writes them.
 
+# An overload axiom pairing a constructor with a function, its right side result-injected
+# (kdjsoninj, 2026-11-29): t332's text at an even n, run(inj(4)) against run(dblExp(V)) beside an
+# owise rule. The text settles {done(0)} under both of t332's readings: dblExp(inj(2)) = inj(dblInt(2))
+# = inj(4) (end.toml's argument). Reaching it needs the matcher to find V through dblInt's equation,
+# inverting the function, which kore.k's matcher does not do: section 3b does not read a family with a
+# function production, and the result-injected overload axiom is no fact (TICKETS.toml, the overload
+# prose). `reaches` is kore.k's answer by krust krun of this branch's kore.k plus answer.ts
+# (2026-11-29); run(inj(3)), the odd n, answers the same ticket.
 [[waiver]]
 check = "expectation"
-program = "native/controls/c24-self-equation/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }] }
-cites = "kk:t13-fn-no-equation"
-ticket = "KK-EQ-SILENT"
-reason = "t13 reason (6): the self-equation f(a) = f(a) fixes no value, so under the decided default rest the residual f(a) stays, and the end is W1's one conditioned final, f(a) cut by d's left side (end.toml's argument); kore.k answers KK-EQ-SILENT where the residual meets d's left side"
+program = "native/controls/c1881-kdjsoninj-t332-even-inverts/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "at an even n t332's text settles done(0): the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) makes run(dblExp(inj(2))) denote run(inj(4)) (end.toml's argument); kore.k's matcher cannot invert dblInt to find V, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(4))"
+
+# The odd n of the same text (KDV2, 2026-11-30): run(inj(3)), where t332's readings part. Its default
+# end is {done(1)} under the registry's overloading-constructor-in-left-side = terms-only (rel51: under
+# constructor-terms-finite's generated every element of Exp is an injected integer, none taken by
+# dblExp to inj(3)). kore.k answers the same ticket as at c1881 (krust krun of the KDV2 branch's
+# kore.k plus answer.ts, 2026-11-30): section 3b does not read the family, so its matcher cannot decide
+# whether run(dblExp(V)) meets run(inj(3)).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1940-kdv2-t332-odd-terms-only/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "at an odd n t332's decided default terms-only gives done(1): every element of Exp is an injected integer, so none is taken by dblExp to inj(3) and the owise rule applies (end.toml's argument); kore.k does not read the overload family's restriction at the function, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(3))"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
@@ -315,14 +335,6 @@ cites = "kk:t13-fn-no-equation"
 ticket = "KK-EQ-SILENT"
 reason = "under t13's decided default rest and t03's applied-blocks the end is one conditioned final, q(a) under the definedness of the residual f(c) that MAP.choice drops (end.toml's argument, KDREVB); kore.k writes no such condition and answers KK-EQ-SILENT at choice's value"
 
-[[waiver]]
-check = "expectation"
-program = "texts/t423-unstated-fact-conditional-end/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
-cites = "kk:t423-unstated-fact-conditional-end"
-ticket = "KK-WAVE0-L3-UNSTATED"
-reason = "the ruling's end is one list in every model: the start b where it is not a's element (W1), and c, a => c's result, where it is (W2); kore.k answers the ticket of the unstated apart fact of a and b"
-
 # A \dv at a sort with no hook, in a start no rule applies to (INTEG-D): the start is final as
 # written, a \dv of no domain. kore.k's gate answers the construct ticket of a \dv of a sort not
 # hooked INT.Int or BOOL.Bool there today (TICKETS.toml, KK-WAVE0-S2-DV; unverified by a run when
@@ -353,7 +365,10 @@ reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAV
 # t396-stated-laws-only-taken-apart (t396-stated-laws-only-apart before KDINTEG Q1's rename) had a
 # mutation waiver here (ticket NOMODEL): no program could kill it while kore.k did not detect a
 # theory with no model at a fact. NOMODEL built that check (kore.k section 3, "no model under the
-# unit law"), and native/controls/c170-nomodel-t396-unit-ctor kills it, so the waiver is gone.
+# unit law"), and native/controls/c170-nomodel-t396-unit-ctor kills it, so the waiver is gone. At
+# KCore's rel53 both stated-laws-only mutations are retired (t396's default constructors-unless-equated
+# withholds the facts at a unit law itself); t396-constructors-for-sort-taken, which c170 kills, takes
+# their place (MUTATIONS.toml).
 
 # The order controls c67-c69 and c83 had expectation waivers here (INTEG-G, ticket KK-GUARDED-FACT):
 # dropped by GUARD, which builds the guarded fact (kore.k section 12, headValueWhy), so they hold
@@ -364,19 +379,10 @@ reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAV
 # decided default distinct-elements (kore.k, choice rule t440-distinct-elements), so c111 holds the
 # default's finals.
 
-# The malformed program n16-map-two-frames's point, carried by a control: a rewrite axiom whose left
-# side is a Map pattern of two frame variables, a(concat(M1, M2)) => b(M1), at the map 1 |-> 2,
-# 3 |-> 4. The text is valid and its end is the four finals over every split of the map
-# (kk:t38-collection-patterns [ruling.kore] (3)); kore.k's gate answers the construct ticket of a
-# hooked symbol in a left side (TICKETS.toml, KK-WAVE0-S2-HOOK-LHS) at concat, a run's answer when
-# written.
-[[waiver]]
-check = "expectation"
-program = "native/controls/c278-n16-map-two-frames/kore-k.toml"
-reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LHS\\\"\",\"String\"))" } }] }
-cites = "kk:t38-collection-patterns"
-ticket = "KK-WAVE0-S2-HOOK-LHS"
-reason = "statement (3) of the ruling.kore: a Map pattern of two frames is a valid pattern and denotes every split of the map into two disjoint maps, so a(1 |-> 2 3 |-> 4) has four final successors b(.Map), b(1 |-> 2), b(3 |-> 4) and b(1 |-> 2 3 |-> 4); by (4) an executor that does not match several frames answers unsupported, never refused; kore.k answers the ticket of a hooked symbol in a left side at concat"
+# c278-n16-map-two-frames (a(concat(M1, M2)) => b(M1) at the map 1 |-> 2, 3 |-> 4; t38 [ruling.kore]
+# (3)) had an expectation waiver here at KK-WAVE0-S2-HOOK-LHS: dropped by KDCOLL, which matches a Map
+# pattern at every split (kore.k section 12, "matching a collection pattern"), so c278 ends at its
+# four finals.
 
 # t35's idempotency axiom under \implies{R}(\top{R}(), ..) (KERR): not of the erratum's form, so it
 # stays, and the theory has no model by kk:t35-set-concat-overlap (3) and (4). kore.k answers the
@@ -418,6 +424,18 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t336-ite-own-hook"
 ticket = "KK-ITE-SENTENCE-PER-INSTANCE"
 reason = "the ruling: a sentence of the text's own beside KEQUAL.ite that is true of the hook's value adds no value, so ite{N}(true, 1, 2) is 1, go steps to c(1) and c(1) is final; kore.k answers its interim hook-equation ticket at iteStrict, where a sentence applies ite"
+
+# A sentence of List's right unit form whose right side is the unit (HOOKEQC): false of LIST.concat at
+# every nonempty list, so the text has no model (kk:t340-hook-eq-values). kore.k decides only
+# kk:t34-collection-values [ruling.kore] (2)(b)'s own forms against the hook (ccKeep) and keeps this one
+# on concat's list, so it answers the interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; plainHook).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1619-hookeqc-t34-list-unit-false-kept/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t340-hook-eq-values"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "the ruling: an equation false of a hook's values at some argument leaves the text no model; concat(K, unit()) = unit() states at K = elem(1) that the list of 1 is the list of none; kore.k answers its interim hook-equation ticket at the start's application of concat, where a sentence it does not decide applies concat"
 
 # A BYTES hook kore.k's host does not evaluate (BYTESSLICE increment 2, HOOK-PLAN.md 6.2 (c)): memset
 # of a run ending at the length has the description's value (kk:t449-memset-end-bound, settled), the
@@ -664,6 +682,24 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-S
 cites = "kk:t782-unification-world"
 ticket = "KK-WAVE0-S2-SIDE"
 reason = "t772, t778 and t782: Stream's and FFIType's constructors are apart and MetaVariable has an element in every model, so go's conjunct \\exists X:MetaVariable. \\top holds and the end is c(#istream(0), #sint); kore.k does not read a left side's \\exists and answers the side ticket"
+
+# A settled control kore.k does not reach yet (KDVALUE2D, 2026-11-29; e5's c1304, whose departure row
+# KCore's rel51 drops). `reaches` is kore.k's answer by krust krun of this branch's kompiled kore.k
+# (2026-11-29). c1304: kore.k reads no JSON.string2json, so the symbol keeps the gate's hook ticket,
+# and the measured column nul-terminated-parse has no evidence mutant until it does. (c1309's waiver
+# is gone since KDSUBSTWALK: kore.k's walk reads a binder of any number of arguments from two by
+# kk:t796-binder-middle-nonterminals' scope and reaches its strict end, measured by krust krun.)
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1304-depart-t475-string2json-invalid/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t475-json-string-conversions"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t475 settles no value at String2JSON(\"NaN\"), so go's rule (1) gives no successor and the end is {d} (end.toml's argument); kore.k reads no JSON.string2json and answers the gate's hook ticket"
+
+# c1821's waiver (KDS2F2, KK-WAVE0-S2-FLOAT-INFINITY) is gone since KDINF: kore.k's matcher decides a
+# token Infinity against a past-range literal by t90's overflow-to-infinity (rule
+# t90-out-of-range-match-token) and reaches the default end {e}, measured by krust krun.
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell

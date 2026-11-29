@@ -867,20 +867,21 @@ endmodule
 
 /// No `STRING` search or substring value is marked: each edge is determined or an open point of
 /// KCore's registry, read and recorded, no class. `rfindString` from a negative start is
-/// rfind-below-zero, of default `rest`, left unevaluated (`rfnd("a", -1)`); past the end, and
-/// wherever the last occurrence at or before the start and the last at or after it differ, it
-/// is rfind-direction, whose default `at-or-before` gives the former, recorded (`rfnd("a", 4)`);
-/// `""` at the end is search-at-length, of default `rest` (`rfnd("", 3)`, `fnd("", 3)`).
+/// rfind-below-zero, of default `bound-at-or-before`, recorded (`rfnd("a", -1)`); past the end,
+/// and wherever the last occurrence at or before the start and the last at or after it differ,
+/// it is rfind-direction, whose default `at-or-before` gives the former, recorded
+/// (`rfnd("a", 4)`); `""` at the end is search-at-length, of default `occurs-at-length`
+/// (`rfnd("", 3)`, `fnd("", 3)`).
 /// None of `substrString`'s pairs is marked: the empty ranges at 0 and at the length are fixed
 /// by `domains.md`'s own `replaceFirst` rule (STRING-COMMON) (`sub(0, 0)`, `sub(3, 3)`), a
 /// nonempty range inside the string is described (`sub(1, 2)`), and every other pair is an open
 /// point of KCore's registry, read and recorded, no class (`sub(1, 1)`, `sub(2, 2)`, `sub(2,
 /// 1)`, `sub(-1, 2)`, `sub(0, 5)`). Nor is `findString` off the haystack: past the end it is -1
-/// with no reading, since no occurrence starts there (`fnd("a", 4)`), and below 0
-/// find-negative-index, of default `rest`, left unevaluated (`fnd("a", -1)`). `findChar` has
-/// no evaluator: its prelude equations search
+/// with no reading, since no occurrence starts there (`fnd("a", 4)`), and below 0 it searches
+/// from 0, with no reading either (kk:t184-find-negative-index, settled) (`fnd("a", -1)`).
+/// `findChar` has no evaluator: its prelude equations search
 /// each needle with `findString` from the same start, so a negative start reaches
-/// find-negative-index there (`fch("a", -1)`), and go on with `substrString(NEEDLES, 1,
+/// that search there (`fch("a", -1)`), and go on with `substrString(NEEDLES, 1,
 /// lengthString(NEEDLES))`, the empty range at the length for the last needle, which is fixed
 /// (`fch("a", 0)`).
 ///
@@ -893,6 +894,9 @@ endmodule
 /// `rest`); `rfnd("a", -1)` and `rfnd("a", 4)` were marked `outside-domain` at `STRING.rfind`
 /// (causes: KCore's rows rfind-below-zero, kk:t494-rfind-out-of-range, a departure decided
 /// `rest`, and rfind-direction, kk:t245-rfind-direction, default `at-or-before`, recorded).
+/// Moved again (cause: KCore's rel51): find-negative-index is no row, its entry settled at the
+/// search from 0, and rfind-below-zero's and search-at-length's defaults are the values krust
+/// gave as its picks; none marks anything.
 #[test]
 fn a_string_value_outside_its_description_is_marked() {
     for unmarked in [
@@ -1672,19 +1676,24 @@ fn the_end_of_a_bounded_search_rests_on_its_list() {
 const PLAIN: &str = r#"
 module MAIN
   imports INT
-  imports FLOAT
   imports STRING
-  syntax Pgm ::= s(Float) | done(String)
+  syntax Pgm ::= s(String) | done(String)
   configuration <k> $PGM:Pgm </k>
-  rule s(F) => done(Float2String(F))
+  rule s(S) => done(directionalityChar(S))
 endmodule
 "#;
 
 /// A run that evaluates no open value is as on main: no mark and no
 /// `implementationChosenValues` key, its other diagnostics unchanged.
+///
+/// Re-pinned (cause: `Float2String` is evaluated, its string the class `float-spelling`,
+/// kk:t471-float2string-spelling): the run applied `Float2String(1.0)`, which now reads an open
+/// value (`float_to_string_is_marked_float_spelling_only_in_default_mode`). It applies
+/// `directionalityChar`, which the backend does not evaluate, so the diagnostics are main's with
+/// that hook named in place of `STRING.float2string`.
 #[test]
 fn a_run_without_open_values_has_main_s_diagnostics_and_no_list() {
-    let (kore, initial) = compile(PLAIN, "s(1.0)");
+    let (kore, initial) = compile(PLAIN, r#"s("a")"#);
     for modality in MODALITIES {
         let result = backend(&kore)
             .execute_kore(request(&initial, modality, ExecutionStrategy::All))
@@ -1701,8 +1710,62 @@ fn a_run_without_open_values_has_main_s_diagnostics_and_no_list() {
         // The diagnostics of main 9906372f8.
         assert_eq!(
             serde_json::to_string(&diagnostics).unwrap(),
-            r#"[[{"hook":"STRING.float2string","kind":"unsupported-hook-unevaluated","reason":"no evaluator in this backend, and no equation of the definition applies"}]]"#,
+            r#"[[{"hook":"STRING.directionality","kind":"unsupported-hook-unevaluated","reason":"no evaluator in this backend, and no equation of the definition applies"}]]"#,
             "{modality:?}: {result:#}"
+        );
+    }
+}
+
+const SPELLING: &str = r#"
+module MAIN
+  imports INT
+  imports FLOAT
+  imports STRING
+  syntax Pgm ::= s(Float) | done(String)
+  configuration <k> $PGM:Pgm </k>
+  rule s(F) => done(Float2String(F))
+endmodule
+"#;
+
+/// `Float2String(1.0)` is one string of Float's syntax that reads back as 1.0, which K's text
+/// does not name (kk:t471-float2string-spelling): a default-mode execution takes krust's
+/// canonical text and lists the mark `float-spelling`, which names no row; a strict one leaves
+/// the application unevaluated and lists nothing.
+#[test]
+fn float_to_string_is_marked_float_spelling_only_in_default_mode() {
+    let (kore, initial) = compile(SPELLING, "s(1.0)");
+    for modality in MODALITIES {
+        let run = |mode| {
+            let result = backend(&kore)
+                .execute_kore(ExecuteRequest {
+                    reading_mode: mode,
+                    ..request(&initial, modality, ExecutionStrategy::All)
+                })
+                .unwrap();
+            serde_json::to_value(&result).unwrap()
+        };
+        let default = run(ReadingModeArg::Default);
+        assert_eq!(
+            run_marks(&default),
+            [mark("STRING.float2string", "float-spelling")],
+            "{modality:?}: {default:#}"
+        );
+        assert!(
+            default["implementationChosenValues"][0]
+                .get("row")
+                .is_none(),
+            "{default:#}"
+        );
+        assert!(
+            leaves(&default)
+                .iter()
+                .any(|leaf| printed(leaf).contains("1.0000000000000000e+00p53x11")),
+            "{modality:?}: {default:#}"
+        );
+        let strict = run(ReadingModeArg::Strict);
+        assert!(
+            strict.get("implementationChosenValues").is_none(),
+            "{modality:?}: {strict:#}"
         );
     }
 }
@@ -1710,7 +1773,7 @@ fn a_run_without_open_values_has_main_s_diagnostics_and_no_list() {
 /// The capability is advertised.
 #[test]
 fn the_capability_is_advertised() {
-    let (kore, _) = compile(PLAIN, "s(1.0)");
+    let (kore, _) = compile(PLAIN, r#"s("a")"#);
     let capabilities = serde_json::to_value(backend(&kore).capabilities()).unwrap();
     assert_eq!(capabilities["implementationChosenValues"], true);
 }

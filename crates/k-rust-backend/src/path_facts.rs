@@ -905,6 +905,11 @@ struct State {
     sequence: u64,
     /// Each distinct fact noted, with the sequence number of its latest note.
     stamps: Vec<(PathFact, u64)>,
+    /// The index in `stamps` of the fact noted last, tried before the scan: work notes one
+    /// reading many times in a row. Never stale in effect: `stamps` holds each fact once, so
+    /// the entry there, if equal to the fact noted, is that fact's entry, whatever was cleared
+    /// or pushed since.
+    last_stamped: usize,
 }
 
 impl State {
@@ -947,7 +952,18 @@ impl State {
     fn note(&mut self, fact: PathFact) -> Option<PathFact> {
         self.sequence += 1;
         let sequence = self.sequence;
-        match self.stamps.iter_mut().find(|(stamped, _)| *stamped == fact) {
+        let last = self.last_stamped;
+        let found = if self
+            .stamps
+            .get(last)
+            .is_some_and(|(stamped, _)| *stamped == fact)
+        {
+            Some(last)
+        } else {
+            self.stamps.iter().position(|(stamped, _)| *stamped == fact)
+        };
+        self.last_stamped = found.unwrap_or(self.stamps.len());
+        match found.map(|index| &mut self.stamps[index]) {
             Some((stamped, stamp)) => {
                 // Equal chosen values may differ in `defined` (one hook declared at a `total` and
                 // at a partial symbol). A memo learns the stamped copy (`since`) and replays it
@@ -968,7 +984,9 @@ impl State {
         }
         let on_paths = fact.on_paths();
         let stray = (on_paths && self.run.is_some() && self.sinks.is_empty()).then(|| fact.clone());
+        // The run's last fact first: a fact noted again right after itself needs no scan.
         if let Some(run) = &mut self.run
+            && run.last() != Some(&fact)
             && !run.contains(&fact)
         {
             run.push(fact.clone());

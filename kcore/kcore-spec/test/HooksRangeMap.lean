@@ -1372,9 +1372,9 @@ theorem total_not_silent : ∀ f ∈ totals, ∀ vs : List GroundTerm, silent f 
   fun f hf vs => silent_of_not_silentKey
     ((by decide +kernel : ∀ f ∈ totals, silentKey f = false) f hf) vs
 
-/-- The predicate of the seven keys is `fun _ => true`: it is `hook` giving no value that makes a
-point one where the interpretation is read. -/
-theorem silents_silent : ∀ f ∈ silents, ∀ vs : List GroundTerm, silent f vs = true := by
+/-- Only the element predicate depends on the bounds. -/
+theorem silents_silent : ∀ f ∈ silents, ∀ vs : List GroundTerm,
+    silent f vs = (if f = rmElem then rmElemSilent vs else true) := by
   intro f hf vs
   simp only [silents, List.mem_cons, List.not_mem_nil, or_false] at hf
   rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
@@ -1403,7 +1403,7 @@ theorem covered_elem {c : Semantics} {vs : List GroundTerm}
     (hvs : c.sortsOf vs = some [Srt.range, Srt.kitem]) :
     ∃ r v, vs = [r, v] ∧
       (∀ a b, r = rangeT a b → a < b → hook rmElem vs = some (some (rmV (rmEntries [(a, b, v)])))) ∧
-      ((¬ ∃ a b, r = rangeT a b ∧ a < b) → hook rmElem vs = some none ∧ silent rmElem vs = true) := by
+      ((¬ ∃ a b, r = rangeT a b ∧ a < b) → hook rmElem vs = some none ∧ silent rmElem vs = rmElemSilent vs) := by
   obtain ⟨r, v, rfl, -, -⟩ := sortsOf_two hvs
   refine ⟨r, v, rfl, fun a b hr hab => by subst hr; exact elem_at hab v, fun h => ⟨elem_off ?_ v, rfl⟩⟩
   cases hr : asRange r with
@@ -1528,14 +1528,14 @@ value `v` of the result sort. By `covered_elem` … `covered_concat` those argum
 regions the prose leaves unstated. -/
 theorem silent_undetermined (c : Semantics) (hok : c.coreOK = true) (hr : ∀ k ∈ c.params, k.raw = false)
     {f : Sym} (hf : f ∈ silents) {vs : List GroundTerm} (hvs : c.sortsOf vs = some (sig f).args)
-    (hh : hook f vs = some none) {v : GroundTerm} (hv : c.sortOf v = some (sig f).result)
+    (hh : hook f vs = some none) (hs : silent f vs = true) {v : GroundTerm} (hv : c.sortOf v = some (sig f).result)
     (hfn₀ : FnHyp (c.withHooks HookParams.none)) (hfnv : FnHyp (c.withHooks (constH v))) :
     ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧ (appP (c.withHooks H) (sig f) vs ≡ ⊥)) ∧
     ¬ (∀ H : HookParams, Γ (c.withHooks H) ⊧ (appP (c.withHooks H) (sig f) vs ≡ den (c.withHooks H) v)) := by
   have h := (by decide +kernel : ∀ f ∈ silents, lookupSig hookSigs f = some (sig f)) f hf
   have hname : (sig f).name = f := (lookupSig_spec h).2
   exact undetermined c hok hr (by rw [hname]; exact h) hvs (by rw [hname]; exact hh)
-    (by rw [hname]; exact silents_silent f hf vs) hv hfn₀ hfnv
+    (by rw [hname]; exact hs) hv hfn₀ hfnv
 
 /-- The configuration `<k> K </k>` with the generated counter, as ordinary sorts, constructors and
 subsorts (as test/RangeMapModel.lean's `cR`). -/
@@ -1582,9 +1582,7 @@ result sort (`.RangeMap`, the KItem 0, the range `[0, 1)`). With `M = {[0,3) ↦
 `removeAll(M, {1})` (a member that is no range), `removeAll(M, {[5,3)})`,
 `removeAll(M, {[0,3), [9,9)})` (one member a proper range, one not). -/
 def opens : List Pt :=
-  [⟨rmElem, "RANGEMAP.elementRng", [.r 5 3, .k 7], .rm []⟩,
-   ⟨rmElem, "RANGEMAP.elementRng", [.r 3 3, .k 7], .rm []⟩,
-   ⟨rmLookup, "RANGEMAP.lookup", [.rm [(0, 3, 7), (5, 7, 8)], .k 9], .k 0⟩,
+  [⟨rmLookup, "RANGEMAP.lookup", [.rm [(0, 3, 7), (5, 7, 8)], .k 9], .k 0⟩,
    ⟨rmLookup, "RANGEMAP.lookup", [.rm [(0, 3, 7), (5, 7, 8)], .k 3], .k 0⟩,
    ⟨rmLookup, "RANGEMAP.lookup", [.rm [(0, 3, 7), (5, 7, 8)], .k 4], .k 0⟩,
    ⟨rmLookup, "RANGEMAP.lookup", [.rm [], .k 0], .k 0⟩,
@@ -1609,7 +1607,7 @@ theorem opens_ok : (opens ++ overlaps ++ absents).all (fun p => silents.contains
   decide +kernel
 
 /-- Every one of the seven keys has a point. -/
-theorem opens_rows : silents.all (fun f => (opens ++ overlaps ++ absents).any fun p => p.f == f) = true := by
+theorem opens_rows : silents.all (fun f => f == rmElem || (opens ++ overlaps ++ absents).any fun p => p.f == f) = true := by
   decide +kernel
 
 /-- The points of `opens` lie in the regions the header names (those of `overlaps` and `absents`:
@@ -1637,9 +1635,9 @@ theorem opens_undetermined : ∀ p ∈ opens ++ overlaps ++ absents,
   intro p hp
   have h := List.all_eq_true.mp opens_ok p hp
   simp only [Bool.and_eq_true, beq_iff_eq, List.contains_eq_mem, decide_eq_true_eq] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨hf, -⟩, hargs⟩, hok⟩, hh⟩, -⟩, hvok⟩, hres⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨hf, -⟩, hargs⟩, hok⟩, hh⟩, hs⟩, hvok⟩, hres⟩ := h
   exact silent_undetermined cU cU_coreOK cU_noRaw hf
-    (by rw [hargs]; exact A.sortsOf cU_rangeIn _ hok) hh
+    (by rw [hargs]; exact A.sortsOf cU_rangeIn _ hok) hh hs
     (by rw [hres]; exact A.sorted cU_rangeIn _ hvok) (fnHypU _) (fnHypU _)
 
 /-- A range one bound of which is no Int (`[ [0,1), 3 )`, its lower bound a range injected into
@@ -1653,7 +1651,7 @@ theorem elem_nonInt_undetermined :
       (appP (cU.withHooks H) (sig rmElem) [.ctor rangeCtor [kr 0 1, kint 3], kint 7] ≡
         den (cU.withHooks H) (rmV []))) :=
   ⟨by decide +kernel, silent_undetermined cU cU_coreOK cU_noRaw (f := rmElem) (by decide)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel) (fnHypU _) (fnHypU _)⟩
+    (by decide +kernel)     (by decide +kernel) (by decide +kernel) (by decide +kernel) (fnHypU _) (fnHypU _)⟩
 
 /-! ## Axioms -/
 

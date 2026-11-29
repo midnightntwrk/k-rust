@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c1810-kdoverload-t330-capgas-overload (README.md,
+# "Controls", "A control's default-mode end"): the module whose theory is read, the ends, and the
+# argument for them from the entries' rulings. Written by hand; it has no catalogue entry.
+# native/tools/expect.ts writes kore-k.toml beside it from this file.
+module = "C1810-KDOVERLOAD-T330-CAPGAS-OVERLOAD"
+argument = '''
+The text: kk:t330-ovl-fun-ctor's kompiled text (its kore.txt), the sentences of the cap pair as
+kompile wrote them: capGas of (Gas) to Gas with anywhere{}(), functional{}() and injective{}(), and
+no function{}() or constructor{}() (kore.txt:8); capN of (N) to Gas with function{}() and total{}()
+(:10); the constructors inf of Gas and z of N (:12, :30); the subsort axiom of inj{N, Gas} (:38);
+the functional axioms of capGas, capN, inf and z (:88, :94, :98, :118); capGas's written no
+confusion with itself (:90) and with inf (:92); the no-junk axioms of Gas and N (:124, :128); the
+overload axiom capGas(inj(K0)) = capN(K0) (:132); and capN's equation capN(z) = inf (:134-150). The
+plus pair is left out (c1616 holds it): its sentences are of other symbols and sorts, and under each
+reading of t330 they have a model (t330 reason (4)), so they take no model away and state nothing of
+the start. No rewrite axiom stands. The start is capGas(inj(z)).
+The end is the start's state, no rule applying anywhere (kk:t06-final-configuration). Which element
+it is, is t330's point (parameter constructor-overloading-function):
+- Under overload-equal (the registry's default) the overload axiom holds at the injected argument:
+  capGas(inj(z)) is capN(z), which capN's equation makes inf (t330 reason (1): "capGas(inj(z)) is
+  capN(z), which the equation cap(z) => inf makes inf"; kk:t11-eq-applies, z in z). capGas's
+  constructor sentences, :92 among them, hold at the arguments the overload does not cover (the
+  reading's statement), and :92 as written is "a sentence against the reading" (t330 reason (4)):
+  the theory has a model, and the end is the finals inf.
+- Under distinct the constructor sentences hold at every argument and the overload axiom does not:
+  capGas(inj(z)) is one element (:88) that is not inf (:92; the reading's answer, "capGas(inj(z)) is
+  not inf"). The end is the finals capGas(inj(z)).
+So t330's point bears.
+kk:t493-injective-attribute-alone: capGas carries injective{}() and not function{}(), as plusExp
+does in c1616, and its argument holds here word for word: :90 states capGas's injectivity, and
+under injectivity-unless-equated (the registry's default) the overload axiom :132, a no-claim
+sentence whose left side capGas heads, equates capGas's terms, so the attribute states nothing
+beyond the sentences. t493 does not bear.
+The strict end is open on t330; in default mode the end is the finals inf, the [default_end] below.
+'''
+
+[[end]]
+open = "kk:t330-ovl-fun-ctor"
+
+[default_end]
+finals = ["Lblinf{}()"]
+defaults = { constructor-overloading-function = "overload-equal" }

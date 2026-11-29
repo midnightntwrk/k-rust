@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1591-kdt90-overflow-p24x8.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by hand as native/tools/kshape.ts shapes c832 (no-confusion and no-junk axioms of
+#   SortS{}); the derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   None of the added facts relates two literals of F.
+#   The text: a sort F declared with hook{}("FLOAT.Float"); constants go and e, and d of one argument, a
+#   constructor; the one-value axioms of go, e and every d-term; the apart axioms; and two rewrite axioms,
+#   go => d(340282366920938463463374607431768211456.0p24x8) and d(1.0e39f) => e, each literal a \dv of F.
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals. The first is 2^128 with the suffix p24x8, binary32 (domains.md:1484-1490); 1.0e39f is
+#   10^39 in binary32. Both are above binary32's rounding threshold T = 2^128 - 2^103 (its largest value
+#   2^128 - 2^104 plus half its unit in the last place): kk:t90-float-literal-forms's point
+#   out-of-range-literal (3). go steps to d(2^128 at p24x8); the second axiom applies where the two
+#   literals name one datum (d a constructor).
+#   Under the reading overflow-to-infinity (ruled by a8, KDT90): each names binary32's positive infinity
+#   (the reading's answer: "340282366920938463463374607431768211456.0p24x8, 2^128 at binary32, names
+#   Infinityf"), so they are one datum, the axiom applies, and the end is {e}.
+#   Under the reading rest: each names one datum of binary32 per interpretation, none named, and whether
+#   the two are one is open; the ends differ by model ({e} or {d(2^128 at p24x8)}) and the text fixes
+#   none.
+#   The readings give different ends, so the strict end is t90's open point. The registry decides
+#   overflow-to-infinity (parameter float-literal-above-range, KCore's rel51), the one reading the end
+#   rests on, so the end in default mode is overflow-to-infinity's {e}, the [default_end] below.
+#   What this control tells. The reading rest (mutation t90-out-of-range-literal-rest-taken) answers
+#   KK-WAVE0-S2-FLOAT-RANGE; LLVM's finite value outside the format (mutation
+#   t90-out-of-range-finite-outside-format-taken) tells 2^128 from 10^39, {d(2^128 at p24x8)}.
+
+[inputs]
+DEF = { "$file" = "c1591-kdt90-overflow-p24x8.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1591-KDT90-OVERFLOW-P24X8"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lble\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

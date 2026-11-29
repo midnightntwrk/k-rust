@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c798-kd790-t790-id-renamed.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c796: i2b's added
@@ -16,20 +17,25 @@
 #   The value of i2b(2, 258, le). Its order argument is a symbol whose two marks part: its
 #   symbol'Kywd' names LE and its id names none of the constants, LE's id renamed. That is
 #   kk:t790-hook-constant-recognition's point (5), unsettled, its readings by-kywd (le is LE: the bytes
-#   <02 01>), by-id (le is none of BYTES' constants, a value outside them: kk:t495-bytes-foreign-enum-value's
-#   point, KK-WAVE0-S2-BYTES-ENUM) and rest (the text states the hook convention at a constant only where
-#   both marks name it, so the application has no stated value). The registry decides the point rest
-#   (kcore/open-points.toml, parameter hook-constant-recognition). Rest fixes no value there, so the
-#   application stays a residual of unknown definedness (kore.k BYTESSLICE, [t790-marks-part-rest],
-#   constMark; hookRestBy, as at c207-strslice-t176-count-empty). go's rule has no requires, so it
-#   applies at go under t03's decided default applied-blocks; c(i2b(..)) is go's one successor where the
-#   application is an element, a c-term no rule rewrites, final (kk:t06-final-configuration). The
-#   definedness condition is absorbed, the residual occurring under an application only (../SCHEMA.md
-#   2.3, CONDNF), as at c207: the end is that one final, unconditioned. It holds no Bytes value, only the
-#   application, so G10 does not bear.
-#   What this control tells. t790-by-kywd-taken gives c(<02 01>), an end holding a Bytes value,
-#   KK-WAVE0-S2-BYTES-END (G10); t790-by-id-taken KK-WAVE0-S2-BYTES-ENUM (t495's point); neither is the
-#   residual.
+#   <02 01>), by-id (le is none of BYTES' constants, a value outside them:
+#   kk:t495-bytes-foreign-enum-value's point) and rest (the application has no stated value).
+#   The strict end. The text does not choose, and the readings give different ends: the end is open on
+#   kk:t790-hook-constant-recognition.
+#   The end under the registry's decided default by-id (kk:t790-hook-constant-recognition [default];
+#   parameter hook-constant-recognition). The symbol is the constant its id names, and Lblle names none,
+#   so le is a constructor of E outside BYTES' constants: kk:t495-bytes-foreign-enum-value's point. Its
+#   decided default described (parameter bytes-conversion-added-enum-constructor) treats le as one of
+#   BYTES' two orders, the text not saying which, so the application is <02 01> in some interpretations
+#   and <01 02> in others, and go's one final c(..) holds that Bytes value; kore.k carries no value that
+#   is one of two, and an end holding a Bytes value has no written form besides (gap G10, as at
+#   c301-bytesslice-g10-bytes-end). The default is not computed (KK-WAVE0-S2-BYTES-ENUM): no kore.k
+#   rule computes described, an unsupported end states no end, and its ticket is t495's point itself
+#   (TICKETS.toml; DEFAULTS-EXEMPT.toml lists the row as owed).
+#   What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), one Bytes value,
+#   KK-WAVE0-S2-BYTES-END (G10). t790-rest-taken leaves the application a residual of unknown
+#   definedness, {c(i2b(2, 258, le))}, which holds no Bytes value. t495-rest-taken reads t495's rest at
+#   le: i2b is total, so the application has exactly one value, which no sentence names, and it stays as
+#   the unnamed application, {c(i2b(2, 258, le))}. None of the three is KK-WAVE0-S2-BYTES-ENUM.
 
 [inputs]
 DEF = { "$file" = "c798-kd790-t790-id-renamed.kore" }
@@ -38,4 +44,4 @@ MODULE = "C798-KD790-T790-ID-RENAMED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbli2b\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"258\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblle\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-BYTES-ENUM\\\"\",\"String\"))" } }]

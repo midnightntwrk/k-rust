@@ -2191,7 +2191,7 @@ theorem alias_steps (H : HookParams) :
 
 end DevAlias
 
-/-! ### `predicateAtBool`: a predicate at sort Bool is never `true` -/
+/-! ### `predicateAtBool`: the requires holds when the predicate contains true -/
 
 -- `go(X) => done requires #Ceil(1 /Int X)` beside `go(_) => other [priority(60)]` (the construct
 -- fixture e3-ml-req-ceil).
@@ -2206,33 +2206,35 @@ def other : Sym := 387
 def exp : Srt := 32
 theorem names_ok : c.symName done = "Lbldone" ∧ c.symName go = "Lblgo" ∧ c.symName other = "Lblother" ∧
     c.sortName exp = "Exp" := by decide +kernel
-private theorem hok : c.ok = true := by decide +kernel
-private theorem hsr : c.srReady = true := by decide +kernel
-private theorem hmr : c.matchReady = true := by decide +kernel
+private theorem hready : CExec.execReady c = true := by decide +kernel
 def cfg (e : GroundTerm) : GroundTerm := cfgOf 383 (.inj exp Srt.kitem e)
 def Go1 : Config c := ⟨cfg (.ctor go [int 1]), by decide +kernel⟩
 def Other : Config c := ⟨cfg (.ctor other []), by decide +kernel⟩
 def Done : Config c := ⟨cfg (.ctor done []), by decide +kernel⟩
 
-/-- **`predicateAtBool`, for every interpretation**: `go(1)` steps to `other`, by the rule of
-priority 60: the first rule's `requires`, a predicate at Bool equated with `true`, holds nowhere, so
-it neither steps nor blocks. -/
-theorem ceil_steps (H : HookParams) : Step (c.withHooks H) (cfgH noRaw Go1 H) (cfgH noRaw Other H) :=
-  step_everyH hok hsr hmr noRaw (n := 50) (by decide +kernel) H
+kernel_rfl ceil_withHooks : ∀ H : HookParams,
+  CExec.successorsN (c.withHooks H) 50 Go1.val = CExec.successorsN c 50 Go1.val
 
-/-- The first rule read with the predicate as holding where `1 /Int X` has a value: no `requires`
-at `X = 1`. -/
+/-- The rank-50 rule applies at 1 under every interpretation. -/
+theorem ceil_defined_steps (H : HookParams) : Step (c.withHooks H) (cfgH noRaw Go1 H) (cfgH noRaw Done H) := by
+  have hy : Done.val ∈ CExec.successorsN (c.withHooks H) 50 Go1.val := by
+    rw [ceil_withHooks]; decide +kernel
+  obtain ⟨_, hs⟩ := CExec.successorsN_step_ready ((CExec.execReady_withHooks c H).trans hready)
+    (x := cfgH noRaw Go1 H) hy
+  exact hs
+
+/-- Literal equality to true instead disables the rank-50 rule everywhere. -/
 noncomputable def c1 : Semantics :=
-  { c with rules := c.rules.map fun r => if r.prio = 50 then { r with req := none } else r }
+  { c with rules := c.rules.map fun r => if r.prio = 50 then
+      { r with req := some (.dv Srt.bool (.bool false)), pre := .top } else r }
 theorem noRaw1 : ∀ k ∈ c1.params, k.raw = false := by decide +kernel
 private theorem hok1 : c1.ok = true := by decide +kernel
 private theorem hsr1 : c1.srReady = true := by decide +kernel
 private theorem hmr1 : c1.matchReady = true := by decide +kernel
 def Go11 : Config c1 := ⟨Go1.val, by decide +kernel⟩
-def Done1 : Config c1 := ⟨Done.val, by decide +kernel⟩
+def Other1 : Config c1 := ⟨Other.val, by decide +kernel⟩
 
-/-- **The point is reached**: read so, `go(1)` steps to `done` under every interpretation. -/
-theorem ceil_defined_steps (H : HookParams) : Step (c1.withHooks H) (cfgH noRaw1 Go11 H) (cfgH noRaw1 Done1 H) :=
+theorem ceil_steps (H : HookParams) : Step (c1.withHooks H) (cfgH noRaw1 Go11 H) (cfgH noRaw1 Other1 H) :=
   step_everyH hok1 hsr1 hmr1 noRaw1 (n := 50) (by decide +kernel) H
 
 end DevCeil
@@ -4378,10 +4380,10 @@ def readingNote : ReadingNote → GuardEntry
       note := "an equation's right side \\exists B:Bool, of a function with its functional sentence in a text whose Bool has its literals only, read as the clauses of its two instances and one whose pre keeps the binder (Parse.exRead through Parse.clausesBody). For every semantics holding f(X) => #Exists B:Bool. (B #And {B #Equals notBool X}) with the clauses Parse.exClauses writes (e3-eq-exists-bool-ml's, by the reader tests) and every H: f(b) is notBool(b), the one instance whose condition holds (exCases_everyH; on a hand-built semantics, exCases_values); the companion is the binder read at its first instance alone, where f(true) is a point the clause fails at, true under Ht. The sentence with the functional sentence and the clauses' items entail each other (test/TieEX.lean); where the instances differ Γc has no model (test/ExTwoResults.lean)" }
   | .predicateAtBool =>
     { status := .guarded,
-      guard := [.decl ``KCore.Guards.DevCeil.ceil_steps, .test "test/Connectives.lean" "predicateAtBool"],
-      companion := [.decl ``KCore.Guards.DevCeil.ceil_defined_steps],
+      guard := [.decl ``KCore.Guards.DevCeil.ceil_defined_steps, .test "test/Connectives.lean" "predicateAtBool"],
+      companion := [.decl ``KCore.Guards.DevCeil.ceil_steps],
       invariant := [``KCore.Cert.checkStep_withHooks, ``KCore.Cert.stuckCheck_sound],
-      note := "on e3-ml-req-ceil's text (go(X) => done requires ⌈1 /Int X⌉ beside go(_) => other of priority 60), every H: go(1) steps to other; the companion is the predicate read as holding where 1 /Int X has a value, where go(1) steps to done under every H (no function is at the point)" }
+      note := "on e3-ml-req-ceil, go(1) steps to done under every H because division by one is defined. Literal equality with true disables the first rule and lets go(1) step to other." }
   | .andAtBool =>
     { status := .guarded,
       guard := [.decl ``KCore.Guards.DevAndBool.and_steps, .test "test/Connectives.lean" "andAtBool",

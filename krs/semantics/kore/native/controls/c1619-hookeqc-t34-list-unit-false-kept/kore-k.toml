@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1619-hookeqc-t34-list-unit-false-kept.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1904-kdlistpat-t38-list-head-beside-frame's, with one sentence added:
+#   \equals(concat(K, unit()), unit()) [unit{}()], K an element variable of T. KItem declared with
+#   hook{}("INT.Int"); T with hook{}("LIST.List"), its element symbol elem declared at (KItem); unit, elem
+#   and concat by their LIST hooks, at () : T, (KItem) : T and (T, T) : T, which pass
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test; a at T and b at (KItem, T); their one-value,
+#   no-confusion, apart and no-junk axioms; the rewrite axiom a(concat(elem(X), F)) => b(X, F). The start is
+#   a(concat(elem(1), elem(2))). No name is read, and the sentence's attribute unit{}() is not read either.
+#   The values. By the hook attributes, T's elements are the finite sequences of KItem's elements, unit the
+#   empty one, elem the one of one item and concat their concatenation, the empty sequence its unit
+#   (kk:t405-hook-attribute A and D; kk:t34-collection-values [ruling], reason (3), [ruling.kore] (2)-(3)).
+#   The sentence. It holds at every valuation of K (introduction-to-matching-logic.tex:767-768), so at K the
+#   list of the one item 1, elem(1), it states concat(elem(1), unit()) = unit(). The hook gives the left
+#   side the list of the one item 1, and the right side is the list of no item: two lists
+#   (kk:t34-collection-values [ruling.kore] (2)(c)). A function application has at most one value, so the
+#   text states two values of one application there and has no model (kk:t340-hook-eq-values, settled,
+#   form no-model, its point (3): the list of one element is not the list of none; kk:t193-hook-eq-user
+#   (3)).
+#   The end: no model, nomodel(kk:t340-hook-eq-values). No unsettled entry bears.
+#   kore.k decides only the sentences of kk:t34-collection-values [ruling.kore] (2)(b)'s forms against the
+#   hook (ccKeep, section 9, HOOKEQC); this one is of none of them (its right side is not its variable), so
+#   it stays on concat's list, and the run answers the interim ticket KK-WAVE0-S2-HOOK-EQ (plainHook,
+#   section 12) under an expectation waiver in native/FLOW.toml citing kk:t340-hook-eq-values.
+#   What this control kills. hook-eq-coll-unit-unchecked (MUTATIONS.toml) takes a sentence of the right unit
+#   sentence's form as true of the hook without testing that its right side is its variable (rule
+#   t34-hook-eq-unit-right), so it drops this false sentence, and the run goes on to b(1, elem(2)) where the
+#   text has no model.
+
+[inputs]
+DEF = { "$file" = "c1619-hookeqc-t34-list-unit-false-kept.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1619-HOOKEQC-T34-LIST-UNIT-FALSE-KEPT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "nomodel(#token(\"\\\"kk:t340-hook-eq-values\\\"\",\"String\"))" } }]

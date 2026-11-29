@@ -11,9 +11,9 @@
     `HookParams.lib`. The comparisons are stated at every pair of data and are no keys of
     `silentTable`.
   - The `functional` sentences of FLOAT's interpreted symbols (`LibEv.functional_ev`): a value
-    exists at every Float. `absFloat` 103, `ceilFloat` 108,
+    exists at every Float. `ceilFloat` 108,
     `floorFloat` 119, `truncFloat` 173, `isInfinite` 134, symbols of
-    `totalSilentKeys`, for every H meeting `silentTotal`; `--Float` 25, `exponentBitsFloat` 117, `isNaN` 143 and
+    `totalSilentKeys`, for every H meeting `silentTotal`; `--Float` 25, `absFloat` 103, `exponentBitsFloat` 117, `isNaN` 143 and
     `precisionFloat` 159, of `floatLitTotal`, for every H (`floatShapeOK`, from `coreOK`).
   - 321 (`isInfinite(F) => F >Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F)) orBool
     F <Float --Float maxValueFloat(precisionFloat(F), exponentBitsFloat(F))`, domains.md 1673):
@@ -81,9 +81,9 @@ theorem fun25 (H : HookParams) (hst : (cH H).silentTotal) : EntailsAtValues (cH 
   exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatNeg, [Srt.float], Srt.float⟩) (by decide +kernel) (Or.inr (Or.inr ⟨by decide, floatShapeOKH H⟩))
     (by decide_text_names) U.ax25 (by decide_text_names) (by decide +kernel)
 
-theorem fun103 (H : HookParams) (hst : (cH H).silentTotal) : EntailsAtValues (cH H) U.ax103 (trS U.ax103).pat := by
+theorem fun103 (H : HookParams) : EntailsAtValues (cH H) U.ax103 (trS U.ax103).pat := by
   rw [(by decide +kernel : (trS U.ax103).pat = (trAxiom [] [] U.ax103).pat)]
-  exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatAbs, [Srt.float], Srt.float⟩) (by decide +kernel) (Or.inr (Or.inl ⟨by decide, hst⟩))
+  exact LibEv.functional_ev (coreOKH H) (shapesOKH H) (k := ⟨floatAbs, [Srt.float], Srt.float⟩) (by decide +kernel) (Or.inr (Or.inr ⟨by decide, floatShapeOKH H⟩))
     (by decide_text_names) U.ax103 (by decide_text_names) (by decide +kernel)
 
 theorem fun108 (H : HookParams) (hst : (cH H).silentTotal) : EntailsAtValues (cH H) U.ax108 (trS U.ax108).pat := by

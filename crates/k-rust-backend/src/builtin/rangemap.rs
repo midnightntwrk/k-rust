@@ -5,8 +5,8 @@
 //! whose keys are stored as ranges `[A, B)`, bounded inclusively below and exclusively above, so
 //! `[A, B)` holds the keys `K` with `A <= K < B`. `R r|-> V` binds each key of `R` to `V`,
 //! `.RangeMap` binds none, and the concatenation of two range maps binds the keys of both, each
-//! to its own map's value. The backend has no term of its own for a range map: a range map is
-//! the application of those three symbols, left unevaluated, and each hook here reads such a
+//! to its own map's value. The backend has no other term for a range map: a range map is the
+//! application of those three symbols, its normal form, and each hook here reads such a
 //! term when it is ground, its bounds Int domain values (as `KItem`s) and its value comparisons
 //! decided, as the disjoint ranges it binds ([`read`]). Any other argument (a variable, a bound
 //! of another sort, a value whose equality with a neighbour's is not decided where it matters)
@@ -17,10 +17,14 @@
 //! `keys_list` and `values`. The
 //! range map's own constructors are evaluated only where the text's decided readings give them
 //! no value: `elementRng` at a range that holds no key, and the concatenation of two maps whose
-//! ranges overlap. At their other ground arguments the application is the range map, defined,
-//! and left as the term that denotes it ([`defined_range_map`]); `.RangeMap`, `total`, is left
-//! unevaluated everywhere (`NotImplemented`). So a run that ends on, or branches on, a range map
-//! is still refused there.
+//! ranges overlap. At their other ground arguments, and `.RangeMap` (`total`) everywhere, the
+//! application is the range map, defined, and stands as written as the normal form that denotes
+//! it ([`defined_range_map`], `BuiltinResult::Stands`): an application of a function denotes the
+//! function's value at its arguments' values, so the writing denotes the map wherever its parts
+//! do. A run may end on such a writing, carry it, or hand it to an observer, which reads it; it
+//! is never constructor-like, since two writings may denote one map (the concatenation is
+//! associative and commutative, and contiguous ranges of one value are one range), so no
+//! equality is decided by comparing writings.
 //!
 //! The hooks that build a range map from range maps (`updateRng`, `removeRng`, `difference`,
 //! `updateAll`, `removeAll`) compute the bindings their descriptions state, key by key, and
@@ -58,10 +62,6 @@
 //!
 //! - rangemap-update-improper-range (kk:t717-rangemap-update-improper-range): `M [ R <- V ]` at a
 //!   range that holds no key: `update-no-value` gives none, `update-unchanged` gives `M`.
-//! - rangemap-remove-improper-range (the same entry): `M [ R <- undef ]` and `removeAll(M, S)` at
-//!   such a range (an element of `S`): decided `rest`, where a default-mode run takes krust's own
-//!   pick `remove-unchanged` (the range removes no key, the text's answer, t717 (2)) and records
-//!   it as krust's pick; `remove-no-value` gives none.
 //! - rangemap-adjacent-keys-and-size (kk:t736-rangemap-keys-size): where an update writes a
 //!   range it inserts contiguous to a range of the map it updates, of one value, `merged` gives
 //!   the one range they make. A result whose inserted ranges fuse with none takes no reading.
@@ -70,7 +70,10 @@
 //! of the second bound to the same value. `difference` (domains.md:584-588) unbinds the keys the
 //! second map binds to the value the first binds them to; `updateAll` (596-602) binds the second
 //! map's keys to its values and every other key as the first map does; `removeRng` and
-//! `removeAll` (574-577, 610-613) unbind the keys of the range, of each range of the set.
+//! `removeAll` (574-577, 610-613) unbind the keys of the range, of each range of the set. A
+//! range that holds no key, empty or reversed, unbinds none, so `removeRng` there gives `M` and
+//! `removeAll` the removal of the set's other ranges, with no reading (t717 (2); KCore's rel51
+//! settles the point there and drops its row, rangemap-remove-improper-range).
 
 use num_bigint::BigInt;
 
@@ -82,7 +85,7 @@ use super::{
 use crate::{
     definition::RangeMapSymbols,
     matching::SortGraph,
-    open_point::{OpenPoint, REST, chosen_or_picked, chosen_reading},
+    open_point::{Answer, OpenPoint, REST, answer_readings, chosen_or_picked, chosen_reading},
     term::{Sorts, Symbol, Term, TermKind},
 };
 use std::sync::Arc;
@@ -90,8 +93,6 @@ use std::sync::Arc;
 /// The registry's reading names this module reads.
 const UPDATE_NO_VALUE: &str = "update-no-value";
 const UPDATE_UNCHANGED: &str = "update-unchanged";
-const REMOVE_NO_VALUE: &str = "remove-no-value";
-const REMOVE_UNCHANGED: &str = "remove-unchanged";
 const NO_VALUE: &str = "no-value";
 const EMPTY_RANGE_NO_VALUE: &str = "empty-range-no-value";
 const MERGED: &str = "merged";
@@ -129,6 +130,7 @@ pub(super) fn evaluate(
         "RANGEMAP.removeAll" => built(remove_all, 2),
         "RANGEMAP.difference" => built(difference, 2),
         "RANGEMAP.updateAll" => built(update_all, 2),
+        "RANGEMAP.unit" => unit(arguments),
         "RANGEMAP.elementRng" => element(arguments),
         "RANGEMAP.concat" => concat(arguments),
         "RANGEMAP.lookup" => lookup(arguments),
@@ -277,6 +279,135 @@ fn read(term: &Term) -> Option<Vec<Piece>> {
     sorted(term).ok().flatten()
 }
 
+/// Whether `term` is a ground range map's standing writing: `.RangeMap`, proper elements of
+/// constructor-like values and concatenations of disjoint ones, exactly the applications whose
+/// evaluation is [`BuiltinResult::Stands`]. It is a value a run reads, as a constructor-like term
+/// is, though never constructor-like itself.
+pub(crate) fn ground_range_map(term: &Term) -> bool {
+    read(term).is_some()
+}
+
+/// Whether `term`'s root is a range map's writing: an application of the symbol hooked
+/// `RANGEMAP.unit`, `RANGEMAP.elementRng` or `RANGEMAP.concat`, ground or not. Two different
+/// writings may denote one map (the concatenation is associative and commutative, and contiguous
+/// ranges of one value are one range), so no comparison of two writings as terms tells their
+/// maps apart ([`same_range_map`]).
+pub(crate) fn range_map_writing(term: &Term) -> bool {
+    matches!(
+        hook_of(term),
+        Some((
+            "RANGEMAP.unit" | "RANGEMAP.elementRng" | "RANGEMAP.concat",
+            _
+        ))
+    )
+}
+
+/// How the maps two range map writings denote compare ([`compare_range_maps`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum MapComparison {
+    /// One map in every reading.
+    Same,
+    /// Different maps in every reading.
+    Different,
+    /// One binding of keys to values, split into ranges differently: one map under
+    /// rangemap-contiguous-split-writing's `merged`, two under `as-written`
+    /// ([`split_writings_are_one`]).
+    SplitApart,
+    /// Not decided: either is no ground range map read here ([`read`]), or the answer rests on a
+    /// comparison of values that is not decided.
+    Undecided,
+}
+
+/// How the maps two ground range maps' standing writings denote compare, taking no reading.
+///
+/// A range map is its binding of keys to values, written as disjoint ranges in any order: the
+/// order of a concatenation and its units are no part of it, so two writings with the same
+/// pieces, sorted by their lower bounds, denote one map in every reading. Where their pieces
+/// differ, it rests on contiguous ranges of one value. With every two such pieces fused
+/// ([`merged`], which leaves one writing of each binding), writings whose ranges still differ
+/// bind some key differently, and denote different maps in both readings of
+/// rangemap-contiguous-split-writing; writings whose fused ranges are the same bind every key
+/// alike and differ only in how they split their ranges ([`MapComparison::SplitApart`]).
+pub(crate) fn compare_range_maps(
+    left: &Term,
+    right: &Term,
+    sorts: Option<&SortGraph>,
+) -> MapComparison {
+    let compare = || {
+        let (left, right) = (read(left)?, read(right)?);
+        if same_pieces(left.iter(), right.iter(), sorts)? {
+            return Some(MapComparison::Same);
+        }
+        let (left, right) = (merged(&left, sorts)?, merged(&right, sorts)?);
+        Some(
+            if same_pieces(
+                left.iter().map(|(range, _)| range),
+                right.iter().map(|(range, _)| range),
+                sorts,
+            )? {
+                MapComparison::SplitApart
+            } else {
+                MapComparison::Different
+            },
+        )
+    };
+    compare().unwrap_or(MapComparison::Undecided)
+}
+
+/// Whether two writings of one binding split into ranges differently
+/// ([`MapComparison::SplitApart`]) denote one map: `true` under rangemap-contiguous-split-writing's
+/// `merged`, `false` under `as-written`, each recorded where the work takes it; `None` where it
+/// takes no reading (a strict run stops there).
+pub(crate) fn split_writings_are_one() -> Option<bool> {
+    let point = OpenPoint::RANGEMAP_CONTIGUOUS_SPLIT_WRITING;
+    let reading = chosen_reading(point, false);
+    match answer_readings(point, &[reading]) {
+        Answer::Read => match reading? {
+            MERGED => Some(true),
+            AS_WRITTEN => Some(false),
+            _ => None,
+        },
+        Answer::Withhold | Answer::Open => None,
+    }
+}
+
+/// Whether two ground range maps' standing writings denote one map ([`compare_range_maps`]),
+/// asking rangemap-contiguous-split-writing where they split one binding differently
+/// ([`split_writings_are_one`]): `None` where it is not decided.
+pub(crate) fn same_range_map(left: &Term, right: &Term, sorts: Option<&SortGraph>) -> Option<bool> {
+    match compare_range_maps(left, right, sorts) {
+        MapComparison::Same => Some(true),
+        MapComparison::Different => Some(false),
+        MapComparison::SplitApart => split_writings_are_one(),
+        MapComparison::Undecided => None,
+    }
+}
+
+/// Whether two lists of pieces, each sorted by lower bounds, write the same ranges with the same
+/// values: `Some(false)` at a range only one writes or at two values decided different, `None`
+/// where they are the same but for values whose comparison is not decided.
+fn same_pieces<'p>(
+    left: impl ExactSizeIterator<Item = &'p Piece>,
+    right: impl ExactSizeIterator<Item = &'p Piece>,
+    sorts: Option<&SortGraph>,
+) -> Option<bool> {
+    if left.len() != right.len() {
+        return Some(false);
+    }
+    let mut undecided = false;
+    for (left, right) in left.zip(right) {
+        if left.low != right.low || left.high != right.high {
+            return Some(false);
+        }
+        match evaluate_equality(&left.value, &right.value, sorts) {
+            Some(true) => {}
+            Some(false) => return Some(false),
+            None => undecided = true,
+        }
+    }
+    (!undecided).then_some(true)
+}
+
 /// The ranges of a range map: its written pieces with every two contiguous ones of one value
 /// fused (rangemap-contiguous-split-writing's `merged`), each with whether it fused written
 /// pieces. `None` where two contiguous values' equality is not decided.
@@ -298,25 +429,37 @@ fn merged(pieces: &[Piece], sorts: Option<&SortGraph>) -> Option<Vec<(Piece, boo
 }
 
 /// A constructor's application at arguments its description gives a value: the range map,
-/// defined, left as the term that denotes it, for want of a term of its own. A run that ends on
-/// it, or decides a condition over it, is refused there (`ResultTooLarge`'s contract).
+/// defined, and the application, as written, is the normal form that denotes it
+/// ([`BuiltinResult::Stands`]). The unit, the element and the concatenation are the writing of
+/// a range map, as `K |-> V` and its concatenation are of a map: an application of a function
+/// denotes the function's value at its arguments' values, so the writing denotes the map its
+/// description states wherever its parts denote, and nothing is left to compute. A run may end
+/// on it, carry it, and hand it to an observer, which reads it ([`read`]).
 fn defined_range_map() -> BuiltinResult {
-    BuiltinResult::Unsupported(UnsupportedHookReason::ResultTooLarge {
-        detail: "a range map, for which this backend has no term of its own, is left as the \
-                 application that denotes it"
-            .into(),
-    })
+    BuiltinResult::Stands
+}
+
+/// `.RangeMap`, `total`: the range map binding no key, which its application denotes as written.
+fn unit(arguments: &[Term]) -> HookResult<BuiltinResult> {
+    expect_arity("RANGEMAP.unit", arguments, 0)?;
+    Ok(defined_range_map())
 }
 
 /// `R r|-> V`: at a range that holds no key the application has no value under
-/// rangemap-empty-range-element's `empty-range-no-value`; at a proper range it is the range map
-/// binding the keys of `R` to `V`, left unevaluated.
+/// rangemap-empty-range-element's `empty-range-no-value`; at a proper range and a
+/// constructor-like `V` it is the range map binding the keys of `R` to `V`, which the
+/// application denotes as written. At another `V` (a variable, an application not yet a value)
+/// it is the description of a range map whose value rests on `V`'s, left as it is
+/// (`NotApplicable`), as a symbolic argument leaves any application.
 fn element(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.elementRng", arguments, 2)?;
     let Some((low, high, ..)) = written_range(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if low < high {
+        if !arguments[1].attributes().constructor_like {
+            return Ok(BuiltinResult::NotApplicable);
+        }
         return Ok(defined_range_map());
     }
     absent_at_open_point(
@@ -329,7 +472,7 @@ fn element(arguments: &[Term]) -> HookResult<BuiltinResult> {
 
 /// `M1 M2`: where both are ground range maps whose ranges overlap, the application has no value
 /// under rangemap-off-domain's `no-value`, whatever the values at the overlap; elsewhere it is
-/// the range map of both maps' bindings, left unevaluated.
+/// the range map of both maps' bindings, which the application denotes as written.
 fn concat(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("RANGEMAP.concat", arguments, 2)?;
     let (Some(mut pieces), Some(right)) = (read(&arguments[0]), read(&arguments[1])) else {
@@ -912,27 +1055,10 @@ fn update_all(
     updated(symbols, base, inserted, sorts, &arguments[0])
 }
 
-/// A removal at a range that holds no key, empty or reversed (rangemap-remove-improper-range,
-/// decided `rest`): `remove-unchanged` gives `unchanged`, the removal's answer with that range
-/// unbinding no key, which is what the text gives (kk:t717-rangemap-update-improper-range (2):
-/// such a range contains no key); `remove-no-value` gives none. A default-mode run takes krust's
-/// own pick `remove-unchanged` at the row's `rest` and records it as krust's pick
-/// ([`chosen_or_picked`]); a strict run stops there, and work that must hold in every reading
-/// leaves the removal unevaluated.
-fn removed_at_improper_range(at: &Term, unchanged: BuiltinResult) -> HookResult<BuiltinResult> {
-    let point = OpenPoint::RANGEMAP_REMOVE_IMPROPER_RANGE;
-    let reading = chosen_or_picked(point, false, REMOVE_UNCHANGED);
-    at_open_point(point, &[reading], at, || match reading? {
-        REMOVE_UNCHANGED => Some(Stated::Answer(unchanged)),
-        REMOVE_NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
-        REST => Some(Stated::Nothing),
-        _ => None,
-    })
-}
-
-/// `M [ R <- undef ]` (domains.md:574-577): `M` with the keys of `R` unbound. At a range that
-/// holds no key the answer rests on rangemap-remove-improper-range, whose `remove-unchanged`
-/// gives `M`.
+/// `M [ R <- undef ]` (domains.md:574-577): `M` with the keys of `R` unbound. A range that holds
+/// no key, empty or reversed, unbinds none, so the answer there is `M` itself, in every mode and
+/// with no reading (kk:t717-rangemap-update-improper-range (2), the point KCore's rel51 settles
+/// at `M`).
 fn remove(
     arguments: &[Term],
     _: Option<&SortGraph>,
@@ -943,10 +1069,7 @@ fn remove(
         return Ok(BuiltinResult::NotApplicable);
     };
     if range.0 >= range.1 {
-        return removed_at_improper_range(
-            &arguments[0],
-            BuiltinResult::Value(arguments[0].clone()),
-        );
+        return Ok(BuiltinResult::Value(arguments[0].clone()));
     }
     Ok(BuiltinResult::Value(write(
         symbols,
@@ -955,9 +1078,9 @@ fn remove(
 }
 
 /// `removeAll(M, S)` (domains.md:610-613): `M` with the keys of every range of `S`, a closed set
-/// of ranges (each a `KItem`, the injection of a range or a range), unbound. Where `S` holds a
-/// range that holds no key the answer rests on rangemap-remove-improper-range, whose
-/// `remove-unchanged` gives the removal of `S`'s other ranges.
+/// of ranges (each a `KItem`, the injection of a range or a range), unbound. A range of `S` that
+/// holds no key, empty or reversed, unbinds none, so the answer is the removal of `S`'s other
+/// ranges, with no reading (as at `removeRng`, [`remove`]).
 fn remove_all(
     arguments: &[Term],
     _: Option<&SortGraph>,
@@ -978,7 +1101,6 @@ fn remove_all(
     if elements.symbolic_keys() > 0 {
         return Ok(BuiltinResult::NotApplicable);
     }
-    let mut improper = false;
     for element in elements.iter() {
         let element = match element.kind() {
             TermKind::Injection { term, .. } => term,
@@ -987,17 +1109,11 @@ fn remove_all(
         let Some(range) = written_range(element) else {
             return Ok(BuiltinResult::NotApplicable);
         };
-        if range.0 >= range.1 {
-            improper = true;
-            continue;
+        if range.0 < range.1 {
+            pieces = without(pieces, &cut_of(&range));
         }
-        pieces = without(pieces, &cut_of(&range));
     }
-    let removed = BuiltinResult::Value(write(symbols, &pieces));
-    if improper {
-        return removed_at_improper_range(&arguments[0], removed);
-    }
-    Ok(removed)
+    Ok(BuiltinResult::Value(write(symbols, &pieces)))
 }
 
 /// `M1 -RangeMap M2` (domains.md:584-588): `M1` with the keys unbound that `M2` binds to the value

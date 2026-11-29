@@ -87,7 +87,9 @@
 //!   value the run needs is on the run's `unsupportedHooks` wherever it sits, which excludes that
 //!   run ([`Exclusion::UnsupportedHook`]). So the prelude's stream rules (`#getc`, `#write`,
 //!   `Float2String`) no longer exclude a definition with stream cells; a run that reaches one
-//!   with constructor-like arguments is excluded by its list. Since kink27 R3-CENSUS-RUNLEVEL it
+//!   with constructor-like arguments is excluded by its list (`Float2String` is k-rust's class
+//!   `float-spelling` since k-rust's Float conversions, so a run that takes its string is
+//!   excluded by its `implementationChosenValues` list). Since kink27 R3-CENSUS-RUNLEVEL it
 //!   does not read k-rust's classes either ([`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`]): a run that
 //!   reads one is excluded by its `implementationChosenValues` list
 //!   ([`Exclusion::ImplementationChosenValue`]), so the census reads only the open hooks k-rust
@@ -335,6 +337,22 @@ pub const DEFINITION_EXCLUSION_VERSION: &str = "kink-native/definition-exclusion
 /// and every evaluation outside an execution, leaves the application unevaluated as a defined
 /// value. So the two hooks are k-rust's classes, judged by the run's list, and are neither
 /// census hooks nor run-list hooks.
+///
+/// `Float2String` (with no format) was a kink-side hook ([`DOMAINS_OPEN_HOOKS`], and
+/// [`RUN_LIST_HOOKS`] while k-rust had no evaluator) until k-rust's Float conversions
+/// (krust-float-conversion ed912ba901): k-rust now evaluates it. domains.md says only that the
+/// string is "determined by the backend" (1801-1804), and kk:t471-float2string-spelling rules
+/// that `Float2String(F)` is exactly one string of Float's syntax that `String2Float` reads back
+/// as `F`, and that the text does not name which one, with no registry point. A default-mode execution, as
+/// kink's are, takes krust's canonical text wherever it writes one (binary32, binary64 and every
+/// other format whose fields are at least 2, an above-range literal read first as a literal is)
+/// and marks the class `float-spelling` on the run's list, which names no row. A strict
+/// execution, and every evaluation outside an execution, leaves the application unevaluated as a
+/// defined value; at a zero token a strict execution stops first at `float-zero-literal-sign`. A
+/// format with a field of 1 is the unsupported-hook outcome, and a symbolic operand stays
+/// unevaluated. So the hook is k-rust's class, judged by the run's list, and is neither a census
+/// hook nor a run-list hook. `Float2String` with a format (`STRING.floatFormat`) has no
+/// evaluator and stays kink-side and on the run list.
 pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "MAP.keys_list",
     "MAP.values",
@@ -344,6 +362,7 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "RANGEMAP.choice",
     "RANGEMAP.keys_list",
     "RANGEMAP.values",
+    "STRING.float2string",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
@@ -367,8 +386,7 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// (re-pin R1-PINS) and GAP AM-12 had moved every line after 1394 by two and every line after
 /// 1398 by three, and none of the three changes moved the set of open hooks.
 ///
-/// - `Float2String`'s string is "determined by the backend"; with a format it is what
-///   `mpfr_printf` gives.
+/// - `Float2String`'s string with a format is what `mpfr_printf` gives.
 /// - `randInt`/`srandInt` are pseudorandom on concrete backends and uninterpreted on symbolic
 ///   ones; the deprecated String hooks and the `K-REFLECTION` hooks that read the process or
 ///   the environment are "largely unsupported"; and every I/O hook returns what "the underlying
@@ -383,6 +401,10 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// 628-631, 646-649, which state no order) were here until k-rust's RANGEMAP remainder. k-rust
 /// evaluates them now and classes the order `rangemap-order` (kk:t566-rangemap-keys-list-values),
 /// so they are on [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`].
+///
+/// `Float2String`'s string with no format ("determined by the backend", 1801-1804) was here until
+/// k-rust's Float conversions. k-rust evaluates it now and classes the string `float-spelling`
+/// (kk:t471-float2string-spelling), so it is on [`K_RUST_IMPLEMENTATION_CHOSEN_HOOKS`].
 ///
 /// Not on the list since definition-exclusion v11, though domains.md names no map for it
 /// (2089-2095, "You can convert between a `Bytes` and a `String`"): the pair
@@ -410,11 +432,6 @@ pub const K_RUST_IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// where a Float value is left open, k-rust's classes name it and a run marks it, as at the `rest`
 /// rows of `kk:t143-float-special-operands` since floatrows, so no census entry is needed).
 pub const DOMAINS_OPEN_HOOKS: &[(&str, &str, &str)] = &[
-    (
-        "STRING.float2string",
-        "1801-1804",
-        "by `Float2String` is determined by the backend",
-    ),
     (
         "STRING.floatFormat",
         "1806-1810",
@@ -804,6 +821,7 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "RANGEMAP.choice",
     "RANGEMAP.keys_list",
     "RANGEMAP.values",
+    "STRING.float2string",
     "STRING.base2string",
     "SUBSTITUTION.substOne",
     "IO.read",
@@ -813,7 +831,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
     "FLOAT.div",
     "FLOAT.min",
     "FLOAT.max",
-    "STRING.float2string",
     "STRING.floatFormat",
     "STRING.category",
     "STRING.directionality",
@@ -885,9 +902,10 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// ([`UNDOCUMENTED_EVALUATED_HOOKS`], empty since rtb2 RTB2-1), and until definition-exclusion
 /// v11 the `String2Bytes`/`Bytes2String` pair, whose map KCore's registry decides since.
 ///
-/// The premise is k-rust's contract, `docs/compatibility.md` line 117 ("Backend scope", the
-/// console paragraph), which the kink-native test
-/// `the_console_passage_the_run_list_rests_on_is_pinned` pins by digest; k-rust's test
+/// The premise is k-rust's contract, `docs/compatibility.md` ("Backend scope", the console
+/// paragraph), which the kink-native test
+/// `an_execute_request_takes_no_value_of_a_hook_without_an_evaluator` probes through kink's own
+/// run path (a run-list hook in a right-hand side and in a condition); k-rust's test
 /// `unsupported_hook_positions.rs` checks it in the four positions for every hook of its `CASES`,
 /// which hold every hook here (`the_run_list_hooks_are_k_rusts_unevaluated_open_hooks`, which
 /// also derives this list from k-rust's inventory, its `NOT_EVALUATED` list and its hook
@@ -895,7 +913,6 @@ pub const IMPLEMENTATION_CHOSEN_HOOKS: &[&str] = &[
 /// ([`state_references_implementation_chosen`]): the contract names the positions of a rule or
 /// equation, not the initial state.
 pub const RUN_LIST_HOOKS: &[&str] = &[
-    "STRING.float2string",
     "STRING.floatFormat",
     "STRING.category",
     "STRING.directionality",
@@ -1362,8 +1379,8 @@ impl DefinitionExclusions {
                 }
                 // A rewrite rule counts whatever its source says: the prelude's stream rules are
                 // copied into a definition with stream cells and keep their prelude source (their
-                // hooks, `#getc`, `#write` and `Float2String`, are on the run list, so they no
-                // longer count; a census hook in such a rule would).
+                // hooks, `#getc` and `#write` on the run list and `Float2String` k-rust's class
+                // `float-spelling`, no longer count; a census hook in such a rule would).
                 if !authored(attributes, builtin_prefixes) && !is_rewrite_axiom(sentence) {
                     continue;
                 }

@@ -13,21 +13,33 @@ readings' forms, in binary32 (the suffix f, domains.md:1484). Its rational value
 rounding threshold T itself: its largest finite value MAX = (2^24 - 1) * 2^104 plus half its unit in
 the last place, 2^103, so T = 2^128 - 2^103. t90 (3): at T the two values of the precision nearest
 are MAX and 2^128 at one distance, the second no finite datum of the format, and what a magnitude at
-or above T rounds to, T included, is stated by no sentence: the point out-of-range-literal, which the
-registry decides rest (parameter float-literal-above-range), whose value is some: in each
-interpretation the literal names one datum of its format, which kore.k does not carry. So L is one
-element (rule t90-out-of-range-one-value), and no host call builds it.
-The application. By kk:t296-total-silent-hook, settled, abs, declared total, has exactly one value at
-L, and no sentence states which datum L names, so none states its magnitude: the unnamed application
-abs(L), written as itself (rule t296-range-abs-unnamed), one element in every model. c's one-value
-axiom gives the c-term one value and nothing applies to c-terms, so the end is {c(abs(L))}.
+or above T rounds to, T included, is stated by no sentence: the point out-of-range-literal. Under
+both of its readings L names one datum of binary32 in each interpretation (value some), so L is one
+element.
+Under the reading rest the datum is named by no sentence, and by kk:t296-total-silent-hook, settled,
+abs, declared total, has one value at L, none named: the unnamed application, the end {c(abs(L))}.
+Under the reading overflow-to-infinity L overflows: rounded at binary32's precision with the exponent
+unbounded, T lies midway between MAX, whose last significand bit is 1, and 2^128, so ties to even
+gives 2^128, above MAX, an overflow (the reading's statement: at or above T), and L names binary32's
+positive infinity, the datum the token Infinityf writes. abs there is
+kk:t143-float-special-operands's point abs-infinity: under its reading abs-infinity, the datum the
+token Infinity of the operand's format writes, Infinityf, in its one spelling Infinityp24x8; under
+t143's rest one datum no sentence names, the unnamed application. c's one-value axiom gives the
+c-term one value and nothing applies to c-terms.
+The ends differ by reading at both points, so the strict end is open on t143 and t90. The registry
+decides overflow-to-infinity (parameter float-literal-above-range, KCore's rel51) and abs-infinity
+(parameter float-abs-infinity), the two readings the end rests on: in default mode the end is
+{c(Infinityp24x8)}, the [default_end] below.
 What this control tells. A reader that leaves T out of the point reads it as a midway mantissa and
 answers KK-WAVE0-S2-FLOAT-ROUND (mutation float-literal-range-threshold-excluded: a tie names no
-value either, so the reader names none where this end has one); one that keeps the literal's ticket
-at abs answers KK-WAVE0-S2-FLOAT-RANGE (the probe t296-range-abs-unread); one that builds it on the
-host gets the host's infinity, which kore.k writes in no term, KK-WAVE0-S2-FLOAT-INFINITY (mutation
-float-literal-range-host-read).
+value, where this end has one). The reading rest at t90 (t90-out-of-range-literal-rest-taken) gives
+the unnamed application c(abs(L)); a hook that does not read L as the infinity it names keeps its
+ticket, KK-WAVE0-S2-FLOAT-RANGE.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lblabs{}(\dv{SortF{}}("340282356779733661637539395458142568448.0f")))']
+open = ["kk:t143-float-special-operands", "kk:t90-float-literal-forms"]
+
+[default_end]
+finals = ['Lblc{}(\dv{SortF{}}("Infinityp24x8"))']
+defaults = { float-literal-above-range = "overflow-to-infinity", float-abs-infinity = "abs-infinity" }

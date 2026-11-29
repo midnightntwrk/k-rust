@@ -1,0 +1,55 @@
+# The end the native kore.k must give the control c1880-kdjsoninj-injected-converted (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1880-KDJSONINJ-INJECTED-CONVERTED"
+argument = '''
+The text: c1800-kdt803-json-subsort-null's declarations and axioms (JSON-SYNTAX's sorts and
+productions as at c1530, a sort Foo of the text's own with one constructor foo() and one subsort
+axiom Foo < JSON, syntax JSON ::= Foo, the text's only addition to the JSON sorts; j2s with
+hook{}("JSON.json2string") at (JSON) : String, function and not total, as json.md:43 declares
+JSON2String), with go's rule applying j2s to the injected foo(): go => c(j2s(inj{Foo, JSON}(foo())))
+and c(X) => d. The start is go.
+The sorts and symbols read, as at c1800: SortJSON{} by its whole name
+(kk:t798-hookless-library-sort-recognition [ruling.kore] (2)). inj{Foo, JSON}(foo()) is a term of
+sort JSON: foo() is a term of Foo (its constructor, 02_basics:152-155), and any Foo is also a JSON
+(11_casts:168; kk:t803-json-sort-subsort-only (2)).
+Two points bear. Whether the text is extended is kk:t803-json-sort-subsort-only's point, its text
+exactly (t803 (1)); whether JSON2String has a value at the injected term, under the reading where the
+text is unextended, is kk:t795-json2string-non-json-term's (t803 (5): foo() is none of a JSON value's
+kinds, so the term is t795's class, its (6)).
+- own-sort-productions with converted: json.md:35-37 holds of every term of the unextended sort, the
+  injected ones included, and at a term JSON's syntax has no string for converted gives one string no
+  sentence names (t795's answer). Where t795 (4)(a) is reversed, the term is no instance of t795's
+  conflict and 35-37 decides alone, the same one string (t795 (4)). So j2s(inj{Foo, JSON}(foo())) is
+  one element, c of it one element (c's one-value axiom), go's one successor; c(X) => d holds it at X
+  that element, d is one element, so d is c's one successor and drops no residual; d is apart from go
+  and every c-term, so no left side holds it, and it is final (kk:t06-final-configuration): {d}.
+- own-sort-productions with syntax: json.md:8-12 holds at the term and j2s of it denotes nothing; go's
+  rule applies with a right side that has no value, kk:t03-applied-rule-blocks's question, decided
+  applied-blocks: go has no successor, and there is no final: {}.
+- own-sort-productions with t795's rest: each interpretation gives one of the two.
+- inherited-constructors: the assumption of json.md:35-37 fails for the text, and no sentence states
+  JSON2String's value at any term of it (t803 (5)): kk:t13-fn-no-equation's point at the application,
+  decided rest, one element or none per interpretation, so the end is conditioned on it ({d} where it
+  has a value, none where not, under applied-blocks).
+- t803's rest: each interpretation gives one of the above.
+The readings give different ends, so the strict end is the open set of both points (../SCHEMA.md 2.3,
+`open`). In default mode the registry's json-subsort-extension is decided own-sort-productions (kcore
+rel55) and json2string-non-json-term converted, and the end is {d}, the [default_end] below. It rests
+on those two decided readings and no other: under them the application has one value, so neither t13's
+nor t03's point is met.
+What this control tells. Unlike c1800 the application is at a term of Foo, not at the library's null.
+A reader that gives JSON2String no value at an injected term of such a sort (mutation
+t795-syntax-taken-injected, t795's syntax at this site) gives {}; one that treats the subsort as an
+extension (t803-inherited-constructors-taken) has c(X) => d drop a residual of unknown definedness,
+a conditioned end, not {d}; one that does not read the injection as t795's class answers the ticket
+KK-WAVE0-S2-JSON-ARG.
+'''
+
+[[end]]
+open = ["kk:t795-json2string-non-json-term", "kk:t803-json-sort-subsort-only"]
+
+[default_end]
+finals = ['Lbld{}()']
+defaults = { json-subsort-extension = "own-sort-productions", json2string-non-json-term = "converted" }

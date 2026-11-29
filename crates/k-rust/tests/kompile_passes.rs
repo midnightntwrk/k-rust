@@ -4490,13 +4490,100 @@ fn folds_binary64_float_constants_in_every_build() {
     );
 }
 
+/// The exact Float operations at a format other than binary32 and binary64 whose fields are at
+/// least 2 are determined, and the backend computes them outside an execution, so they fold, in
+/// every build: `roundFloat` to binary128 and to binary16 (rounded once, ties to even, an
+/// overflow to the infinity of the sign: AM-4), `Int2Float` there, `absFloat` and
+/// `minValueFloat`, each to the canonical text of its value; and `String2Float` of a string of
+/// Float's syntax, to the canonical text of the literal that string spells, whatever its format.
+/// `Float2String` does not fold: which string it is, the text does not name
+/// (kk:t471-float2string-spelling, the class `float-spelling`).
+///
+/// Re-pinned (cause: the exact operations at every format whose fields are at least 2):
+/// `minValueFloat(113, 15)` and `roundFloat(1.0, 113, 15)` were pinned unfolded in
+/// `leaves_float_hooks_the_backend_does_not_evaluate_unfolded`.
+#[test]
+fn folds_exact_float_operations_at_every_format() {
+    let applications = [
+        ("roundFloat(1.0, 113, 15)", Some("1e0p113x15")),
+        ("roundFloat(0.1, 11, 5)", Some("999755859375e-13p11x5")),
+        ("Int2Float(70000, 11, 5)", Some("Infinityp11x5")),
+        ("absFloat(-1.5p20x8)", Some("15e-1p20x8")),
+        ("String2Float(\"0.1p11x5\")", Some("999755859375e-13p11x5")),
+        (
+            "String2Float(\"1.5\")",
+            Some("1.5000000000000000e+00p53x11"),
+        ),
+        ("Float2String(1.5)", None),
+        ("Float2String(1.5p20x8)", None),
+        ("String2Float(\"Infinity\")", Some("Infinityp53x11")),
+        ("String2Float(\"NaN\")", Some("NaNp53x11")),
+        ("String2Float(\"-0.0\")", Some("-0e+00p53x11")),
+        ("String2Float(\"1.0e400\")", Some("1.e400p53x11")),
+        ("Int2Float(0, 11, 5)", Some("0e0p11x5")),
+    ];
+    let rules = applications
+        .iter()
+        .enumerate()
+        .map(|(index, (application, _))| format!("  rule go({index}) => res({application})\n"))
+        .collect::<String>();
+    let results = folded_results(&format!(
+        r#"
+module MAIN-SYNTAX
+  imports INT-SYNTAX
+  syntax Op ::= go(Int) [symbol(go)]
+endmodule
+module MAIN
+  imports MAIN-SYNTAX
+  imports DOMAINS
+  imports FLOAT
+  configuration <k> $PGM:Op </k>
+  syntax KItem ::= res(K) [symbol(res)]
+{rules}endmodule
+"#
+    ));
+    assert_eq!(results.len(), applications.len(), "{results:?}");
+    let differing = applications
+        .iter()
+        .zip(&results)
+        .filter(|((_, expected), result)| match expected {
+            Some(text) => **result != format!(r#"res(#token("{text}","Float"))"#),
+            None => result.starts_with("res(#token("),
+        })
+        .map(|((application, _), result)| format!("{application} gave {result}"))
+        .collect::<Vec<_>>();
+    assert!(differing.is_empty(), "{differing:#?}");
+    let least = folded_results(indoc! {r#"
+        module MAIN-SYNTAX
+          syntax Op ::= "go" [symbol(go)]
+        endmodule
+        module MAIN
+          imports MAIN-SYNTAX
+          imports DOMAINS
+          imports FLOAT
+          configuration <k> $PGM:Op </k>
+          syntax KItem ::= res(K) [symbol(res)]
+          rule go => res(minValueFloat(113, 15))
+        endmodule
+    "#});
+    assert!(
+        least[0].starts_with("res(#token(\"") && least[0].ends_with("p113x15\",\"Float\"))"),
+        "{least:?}"
+    );
+}
+
 /// The fold leaves as written every `FLOAT` application the backend does not compute outside an
-/// execution, in every build: the 12 hooks it has no evaluator for, arithmetic and
-/// `minValueFloat` in a format other than binary32 and binary64 (`p1x1`, which has no positive
-/// finite value, included), an operation over a binary32 and a binary64 operand and the sign of
-/// a NaN (values only an execution chooses), and `Float2Int` of a NaN (a value the definition does
-/// not determine). Execution does not compute them either outside a run, so a fold evaluated in
-/// the execution mode, which would write k-rust's choices, fails here.
+/// execution, in every build: the 12 hooks it has no evaluator for, arithmetic in a format other
+/// than binary32 and binary64, `minValueFloat` and `roundFloat` in a format with a field of 1
+/// (`p1x1`, which has no positive finite value, included), an operation over a binary32 and a
+/// binary64 operand and the sign of a NaN (values only an execution chooses), and `Float2Int` of
+/// a NaN (a value the definition does not determine). Execution does not compute them either
+/// outside a run, so a fold evaluated in the execution mode, which would write k-rust's choices,
+/// fails here.
+///
+/// Re-pinned (cause: the exact operations at every format whose fields are at least 2):
+/// `minValueFloat(113, 15)` and `roundFloat(1.0, 113, 15)` fold now
+/// (`folds_exact_float_operations_at_every_format`); their places are taken by p24x1.
 #[test]
 fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
     let applications = [
@@ -4512,10 +4599,10 @@ fn leaves_float_hooks_the_backend_does_not_evaluate_unfolded() {
         "2.0 ^Float 0.5",
         "5.0 %Float 3.0",
         "exponentFloat(1.0)",
-        "minValueFloat(113, 15)",
+        "minValueFloat(24, 1)",
         "minValueFloat(1, 1)",
         "1.0p113x15 +Float 2.0p113x15",
-        "roundFloat(1.0, 113, 15)",
+        "roundFloat(1.0, 24, 1)",
         "1.0f +Float 2.0",
         "signFloat(NaN)",
         "Float2Int(NaN)",
@@ -5052,10 +5139,15 @@ fn folds_string_chr_only_for_unicode_scalar_values() {
     };
     // Moved: 55295, 57344 and 1114111 folded to "\ud7ff", "\ue000" and "\U0010ffff" here (cause:
     // KCore's row string-code-point-above-255, decided rest: the byte sense holds no string of one
-    // such character, so outside a run the value is withheld and the fold writes none; they stay
-    // as written below).
-    {
-        let (codepoint, token, scalar) = ("65", r#""A""#, "A");
+    // such character, so outside a run the value is withheld and the fold writes none; they stayed
+    // as written). Moved again: they fold, a String being code points (cause: KCore's rel51
+    // dropped the row, its entry settled at code-points, so the value rests on no reading).
+    for (codepoint, token, scalar) in [
+        ("65", r#""A""#, "A"),
+        ("55295", r#""\ud7ff""#, "\u{d7ff}"),
+        ("57344", r#""\ue000""#, "\u{e000}"),
+        ("1114111", r#""\U0010ffff""#, "\u{10ffff}"),
+    ] {
         let (transformed, right) = folded(codepoint);
         assert_eq!(
             right,
@@ -5066,17 +5158,19 @@ fn folds_string_chr_only_for_unicode_scalar_values() {
         );
         let kore = term_to_kore(&transformed, "MAIN", &right).unwrap();
         let reparsed = k_rust::kore::parser::parse_pattern(&kore.to_string()).unwrap();
-        assert!(matches!(
-            reparsed,
-            k_rust::kore::ast::Pattern::DomainValue { ref value, .. } if value == scalar
-        ));
+        assert!(
+            matches!(
+                reparsed,
+                k_rust::kore::ast::Pattern::DomainValue { ref value, .. } if value == scalar
+            ),
+            "code point {codepoint}"
+        );
     }
 
-    // A number outside the code points is no character (undefined), and whether a String holds a
-    // surrogate code point the definition does not settle (unspecified): the fold computes
-    // neither, and `chrChar` of one stays as written. Nor does it compute `chrChar` above 255,
-    // which rests on string-code-point-above-255.
-    for codepoint in ["-1", "1114112", "55296", "57343", "55295", "57344", "1114111"] {
+    // A number outside the code points is no character (undefined), and a surrogate's number
+    // is the row chrchar-surrogate-number: the fold computes neither, and `chrChar` of one stays
+    // as written.
+    for codepoint in ["-1", "1114112", "55296", "57343"] {
         let right = constant_folded_right_hand_side(&source(codepoint));
         assert_eq!(
             Printer::new().print_term(&right),

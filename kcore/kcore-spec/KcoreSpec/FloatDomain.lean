@@ -27,13 +27,12 @@
   standard", 1464-1466) names no operation and is taken to state no value, and an `smt-hook`
   attribute (1565-1570) is how a solver query encodes the production and states no value either
   (kk:t140-float-ieee-references, settled as its reading `scoped`).
-  Γ so states less than the IEEE 754 meaning the section probably intends (its heading, the "for
-  example" of 1553, the "because" of 1636-1638): that omission is recorded, by name, in t140. So:
-  finite arithmetic computes an exact result where the format holds it. The measured readings of
+  Finite arithmetic and conversions use nearest-even rounding under the decided rows of kk:t804-float-inexact-arithmetic and kk:t142-float-inexact-rounding.
+  The measured readings of
   kk:t143-float-special-operands also give the signs of zero sums and differences, division at a
   signed zero divisor, floor at either infinity, and negation and absolute value at infinity and NaN.
   The datum of a value is found by Lean core's rounding (`normalize`, `div`, `ofScientific`, on the unpacked datum,
-  `unpack`, `pack`), kept where it is the value itself; the regions and the exact values are written
+  `unpack`, `pack`), with exactness checks for operations that require them. The regions and exact values are written
   here over Nat and Int. Comparisons (`cmpExact`) are by the exact values of two data of any formats.
 
   **Text.** `text p e b` is a literal K reads back to the same datum: the exact decimal value of
@@ -209,11 +208,8 @@ ends of the order, 1541, kk:t144-float-comparisons). At NaN the result is the fo
 (kk:t143-float-special-operands, neg-nan). -/
 def neg? (u : UnpackedFloat) : Option UnpackedFloat := some u.neg
 
-/-- Absolute value at a finite nonzero datum, infinity, or NaN (float-abs-infinity, float-abs-nan).
-The sign at a zero operand remains open here. -/
-def abs? : UnpackedFloat → Option UnpackedFloat
-  | .zero _ => none
-  | u => some u.abs
+/-- Absolute value clears the sign, including at either zero (float-abs-zero). -/
+def abs? (u : UnpackedFloat) : Option UnpackedFloat := some u.abs
 
 theorem unary_nan : neg? .notANumber = some .notANumber ∧ abs? .notANumber = some .notANumber :=
   ⟨rfl, rfl⟩
@@ -240,18 +236,20 @@ theorem negative_zero_results (held : Int → Int → Option UnpackedFloat) :
     sumBy held (.zero .negative) (.zero .negative) = some (.zero .negative) ∧
     diffBy held (.zero .negative) (.zero .positive) = some (.zero .negative) := ⟨rfl, rfl⟩
 
-/-- The exact sum in format `s`. -/
-def sum? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat := sumBy (held? s) u v
+/-- Round a nonzero dyadic to nearest, ties to even. Packing the rounded datum handles overflow. -/
+def roundNonzero (s : Format) (a q : Int) : Option UnpackedFloat :=
+  if a = 0 then none else some (normalize s a q .positive)
 
-/-- The exact difference in format `s`. -/
-def diff? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat := diffBy (held? s) u v
+/-- The sum rounded to format `s`. -/
+def sum? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat := sumBy (roundNonzero s) u v
 
-/-- `*Float` (domains.md 1556) at two zero or finite data: their exact product, where the format
-holds it (`held?`). `none` elsewhere (a product the format does not hold; a zero factor among them:
-a zero product has no sign in the text). -/
+/-- The difference rounded to format `s`. -/
+def diff? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat := diffBy (roundNonzero s) u v
+
+/-- A finite nonzero product rounded to the format. A zero factor leaves the sign open. -/
 def prod? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat :=
   match exact u, exact v with
-  | some (a, qa), some (b, qb) => held? s (a * b) (qa + qb)
+  | some (a, qa), some (b, qb) => roundNonzero s (a * b) (qa + qb)
   | _, _ => none
 
 /-- The rounded quotient of two finite nonzero data `a·2^qa` and `b·2^qb` whose quotient is at most
@@ -284,6 +282,11 @@ the text). -/
 def quot? (s : Format) (u v : UnpackedFloat) : Option UnpackedFloat :=
   (quotNearest? s u v).filter (quotExact u v)
 
+/-- The nearest-even quotient of two finite nonzero operands. -/
+def roundedQuot (s : Format) : UnpackedFloat → UnpackedFloat → Option UnpackedFloat
+  | u@(.finite ..), v@(.finite ..) => some (UnpackedFloat.div s u v)
+  | _, _ => none
+
 /-- The float-zero-divisor reading precedes the finite quotient on both hook paths. -/
 def divWithZero (quot : UnpackedFloat → UnpackedFloat → Option UnpackedFloat)
     (u v : UnpackedFloat) : Option UnpackedFloat :=
@@ -303,24 +306,19 @@ theorem divWithZero_nan (quot) (sx sy : Sign) :
     divWithZero quot (.zero sx) (.zero sy) = some .notANumber ∧
     divWithZero quot .notANumber (.zero sy) = some .notANumber := ⟨rfl, rfl⟩
 
-/-- `%Float` (domains.md 1557-1558: "computed based on rounding the quotient of the two floats to
-the nearest integer") at two finite nonzero data `x` and `y`: `x − y·n` for `n` the integer nearest
-`x / y`, where one integer is nearest and the result is a nonzero datum of the format. Both are
-scaled to the smaller exponent `q`: `|x| = X·2^q`, `|y| = Y·2^q`, `r = X mod Y`; the quotient is
-halfway between two integers when `2·r = Y`; otherwise `|x| − |y|·n'` for `n'` nearest `X / Y` is
-`r` when `2·r < Y` and `r − Y` when `2·r > Y`, and `x − y·n` is that with the sign of `x`, times
-`2^q` (`held?`: kept where the format holds it). `none` elsewhere: an infinity or NaN, a zero
-divisor or dividend, a quotient halfway between two integers (the text names no integer there), a
-zero result (`r = 0`; no sign in the text). -/
-def remainder (s : Format) : UnpackedFloat → UnpackedFloat → Option UnpackedFloat
+/-- IEEE remainder over the format's finite-result function. At a quotient tie, round
+the quotient magnitude to even. Apply the dividend's sign to the resulting difference. -/
+def remainderBy (held : Int → Int → Option UnpackedFloat) : UnpackedFloat → UnpackedFloat → Option UnpackedFloat
   | .finite sx mx qx _, .finite _ my qy _ =>
     let q := min qx qy
     let X := mx * 2 ^ (qx - q).toNat
     let Y := my * 2 ^ (qy - q).toNat
     let r := X % Y
-    if 2 * r = Y then none
-    else held? s (sx.apply (if Y < 2 * r then (r : Int) - Y else r)) q
+    let up := Y < 2 * r ∨ (2 * r = Y ∧ X / Y % 2 = 1)
+    held (sx.apply (if up then (r : Int) - Y else r)) q
   | _, _ => none
+
+def remainder (s : Format) := remainderBy (held? s)
 
 /-- `floorFloat` (`down`), `ceilFloat` (`up`), `truncFloat` (`zero`) (domains.md 1583-1588: "the
 next lowest / next highest / next closest, in the direction of zero, floating-point value which is
@@ -351,20 +349,13 @@ theorem floor_infinity (held) (sg : Sign) :
 /-- Integral rounding in format `s`. -/
 def roundToIntegral (s : Format) (d : Dir) : UnpackedFloat → Option UnpackedFloat := roundToIntegralBy (held? s) d
 
-/-- `roundFloat` (domains.md 1579-1582) to the format `s`: the datum of `s` with the operand's
-value, where `s` holds it (`held?`). `none` elsewhere: a value `s` does not hold (the text gives no
-direction to round in), a zero (`s` holds both zeros, and the sentence picks no sign), an infinity,
-NaN. -/
+/-- Convert a nonzero finite operand to the target format (float-inexact-conversion). -/
 def convertFormat (s : Format) : UnpackedFloat → Option UnpackedFloat
-  | .zero _ => none
-  | .finite sg m q _ => held? s (sg.apply m) q
+  | .finite sg m q _ => roundNonzero s (sg.apply m) q
   | _ => none
 
-/-- `Int2Float` (domains.md 1653-1654) to the format `s`: the datum of `s` with the Int's value,
-where `s` holds it (`held?`). `none` at an Int `s` does not hold (the text gives no direction to
-round in) and at 0 (`held?` gives no zero: the Int 0 has no sign, and the sentence names no zero of
-the format). -/
-def ofInt? (s : Format) (n : Int) : Option UnpackedFloat := held? s n 0
+/-- Convert a nonzero integer. The exact input zero has no sign. -/
+def ofInt? (s : Format) (n : Int) : Option UnpackedFloat := roundNonzero s n 0
 
 /-- `m·10^x` against `M·2^Q`, exactly (naturals `m` and `M`). -/
 def cmpDec (m : Nat) (x : Int) (M : Nat) (Q : Int) : Ordering :=

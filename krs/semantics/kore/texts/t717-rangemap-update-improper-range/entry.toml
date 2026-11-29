@@ -100,11 +100,4 @@ parameter = "rangemap-update-improper-range"
 point = "update-improper-range"
 reading = "update-no-value"
 decided_by = "KCore"
-reason = '''M [ R <- V ] inserts a range/value pair (domains.md:564-569), and a range/value pair is the element R r|-> V that RANGEMAP builds (521-525). At an empty or reversed R that element has no value (row rangemap-empty-range-element, kk:t469-rangemap-element-choice-writings (3)), so there is no pair to insert and the update has none (update-no-value). A removal at the same R is a different operation: it removes the keys R holds, of which there are none, and gives M (kk:t717-rangemap-update-improper-range (2), row rangemap-remove-improper-range). LLVM's abort "Insert empty range in range map" agrees (the entry's note), as evidence only.'''
-
-[[default]]
-parameter = "rangemap-remove-improper-range"
-point = "remove-improper-range"
-reading = "rest"
-decided_by = "KCore"
-reason = '''At K 4a46d12314, domains.md:574-579 removes the part of a range present in M, and 610-616 removes that part for every range in the set. An empty or reversed Int range contains no key. Thus removeRng(M,R) and removeAll(M,SetItem(R)) return M under every catalogue reading (kk:t717-rangemap-update-improper-range (2)). Neither operation needs to construct a range/value pair. Both LLVM hooks call deleted, which rejects start >= end (runtime/collections/rangemaps.cpp:87-94,207-214 and include/runtime/collections/rangemap.h:87,445-448 [source]). For both forms each of [3,3), [4,2), [9,9) and [9,7) reported “Delete empty range from range map” with no result (krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:96 [measured]). Rule 7 counts the abort as no value. The stated M and the observed no-value have no common outcome, so rule 3 decides rest. A default names a hypothesis; it discharges nothing.'''
+reason = '''M [ R <- V ] inserts a range/value pair (domains.md:564-569), and a range/value pair is the element R r|-> V that RANGEMAP builds (521-525). At an empty or reversed R that element has no value (row rangemap-empty-range-element, kk:t469-rangemap-element-choice-writings (3)), so there is no pair to insert and the update has none (update-no-value). A removal at the same R is a different operation: it removes the keys R holds, of which there are none, and gives M (kk:t717-rangemap-update-improper-range (2), which settles the removal, so it takes no row). LLVM's abort "Insert empty range in range map" agrees (the entry's note), as evidence only.'''

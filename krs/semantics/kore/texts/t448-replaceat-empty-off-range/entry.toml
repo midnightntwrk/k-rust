@@ -78,6 +78,6 @@ value = "some-or-none"
 
 [default]
 parameter = "replaceat-empty-off-range"
-reading = "rest"
+reading = "description"
 decided_by = "KCore"
-reason = '''Common-value: letter gives no value (the #False sentence), description gives dest (the vacuous replacement), and no outcome is allowed by both: two sentences of K's text conflict at the point (kk:t448-replaceat-empty-off-range (3)), and no meaning of their words makes both hold there, so the text states nothing and each interpretation gives its own value or none. At index = the length of dest the point is kk:t178-replaceat-end-bound's (row replaceat-end-bound).'''
+reason = '''replaceAtBytes(dest, index, src) gives dest with the N bytes starting at index replaced by src's (domains.md:2143-2147), and its #False sentence is about those replaced positions, as row replaceat-end-bound reads it. At an empty src there is no replaced position, so none lies outside dest and nothing is replaced: the result is dest at every integer index, the law replaceAtBytes(B, I, .Bytes) = B of replacing nothing (kk:t448-replaceat-empty-off-range, description). This is consistent with row bytes-negative-start, where a replaced position outside dest gives no value; letter would refuse an operation that asks nothing of dest, and rest would leave open a value the operation's meaning fixes.'''

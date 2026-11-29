@@ -481,7 +481,7 @@ pub struct SortInfo {
     collection: Option<CollectionSort>,
     /// At a sort hooked `RANGEMAP.RangeMap`, the unit, element and concatenation symbols its
     /// `unit`, `element` and `concat` attributes name ([`BackendDefinition::range_map_symbols`]).
-    /// A range map has no term of its own: it is written with these symbols.
+    /// A range map has no other term: it is written with these symbols, its normal form.
     range_map: Option<CollectionSymbols>,
     /// At a cell collection's sort, its instance sort and how one instance is held
     /// ([`CellCollection`]).
@@ -539,8 +539,8 @@ pub(crate) struct KeyProjection {
 }
 
 /// The unit, element and concatenation symbols of a `RANGEMAP.RangeMap` sort
-/// ([`BackendDefinition::range_map_symbols`]): a range map has no term of its own, and a value
-/// of the sort is written with these.
+/// ([`BackendDefinition::range_map_symbols`]): a range map has no other term, and a value of the
+/// sort is written with these, which stand as its normal form (`builtin::rangemap`).
 #[derive(Clone, Debug)]
 pub(crate) struct RangeMapSymbols {
     pub(crate) unit: Arc<Symbol>,
@@ -1385,33 +1385,21 @@ pub struct DischargeCounts {
 /// This reads the signature, not whether the discharge ever fired: the route answers at run time
 /// too (`definedness::apply_ceil_equation`), so every run over such a definition may rest on it.
 ///
-/// Beside it, two readings weaker than their rows' defaults, which krust takes wherever the
+/// Beside it, a reading weaker than its row's default, which krust takes wherever the
 /// attribute is read alone (`symbol_attributes`), recorded where the signature has such a symbol
-/// whose answers they could change:
+/// whose answers it could change: `kk:t464-total-attribute-alone#states-nothing` where some
+/// symbol of `totals` (declared `total{}()`) owes definedness. With `function{}()`,
+/// `functional{}()` or `constructor{}()` beside it the symbol has exactly one value at every
+/// argument, and a written sentence that states one value states its definedness too, so
+/// neither rests on what `total{}()` alone means.
 ///
-/// - `kk:t464-total-attribute-alone#states-nothing` where some symbol of `totals` (declared
-///   `total{}()`) owes definedness: with `function{}()`, `functional{}()` or `constructor{}()`
-///   beside it the symbol has exactly one value at every argument, and a written sentence that
-///   states one value states its definedness too, so neither rests on what `total{}()` alone
-///   means.
-/// - `kk:t493-injective-attribute-alone#attribute-only` where some symbol carries
-///   `injective{}()` in the row's scope, written without `function{}()` or with `anywhere{}()`
-///   (`term::SymbolAttributes::injective_in_attribute_row_scope`, ruling a8 2026-11-28), and is
-///   not known to have exactly one value at every argument
-///   (`term::SymbolAttributes::exactly_one_value`). The default `unique-output` reads
-///   `injective{}()` there as the functional pattern ∃y. σ(x̄) = y, exactly one value at every
-///   argument; krust's attribute-only states nothing. Exactly one value is known of a
-///   constructor (the built-in one-value reading of kk:t400-ctor-functional), of a symbol
-///   declared `functional{}()` or `function{}()` beside `total{}()`, and of a plain symbol a
-///   written sentence states one of (F1); for those the default adds nothing, so no answer
-///   depends on the reading. Every other injective symbol in the scope records it: a plain
-///   symbol with no such sentence, and a partial function written with `anywhere{}()`, whose
-///   role gives at most one value but no definedness, which the default would state and
-///   attribute-only does not. At a symbol written with `function{}()` and without
-///   `anywhere{}()` the row does not reach the attribute, krust reads nothing from it, and
-///   nothing of the row is recorded. krust reads `injective{}()` as injectivity nowhere
-///   (`term::SymbolAttributes::head_role`), so the row's `injectivity-axiom` reading is taken
-///   nowhere.
+/// Nothing of kk:t493-injective-attribute-alone is listed here. Its default
+/// `injectivity-unless-equated` states no value count, so krust's reading no one value from
+/// `injective{}()` is the default's; and the one way it states at an injective symbol of its
+/// scope whose terms no sentence equates
+/// (`term::SymbolAttributes::one_way_rests_on_injective_attribute`) is asked where a step uses
+/// it (`open_point::rests_on_injectivity_unless_equated`), as kk:t400's `one-value` is, and the
+/// load's own work, which no run encloses, withholds there.
 ///
 /// Each only withholds (`open_point::load_reading_withholds_only`): default-mode runs record it,
 /// and no run stops at it.
@@ -1456,13 +1444,6 @@ fn load_readings(
     if totals.iter().any(owes_definedness) {
         readings.push(crate::open_point::TOTAL_ALONE_STATES_NOTHING);
     }
-    if symbols.values().any(|symbol| {
-        symbol.attributes.injective_in_attribute_row_scope()
-            && !symbol.attributes.exactly_one_value()
-            && !symbol.attributes.one_value_rests_on_functional_axiom()
-    }) {
-        readings.push(crate::open_point::INJECTIVE_ALONE_ATTRIBUTE_ONLY);
-    }
     let covered_constructor_overload = overloads.greater_than.iter().any(|(greater, lessers)| {
         symbols.get(greater).is_some_and(|greater| {
             lessers
@@ -1479,6 +1460,54 @@ fn load_readings(
     }
     readings.sort();
     readings
+}
+
+/// Add to `heads` the symbol `pattern`, an axiom's pattern that is no claim, gives values to:
+/// kk:t493's and kk:t396's one syntactic test of a sentence that equates the symbol's terms
+/// (ruling a8, 2026-11-29; `term::SymbolAttributes::one_way_rests_on_injective_attribute` and
+/// `term::SymbolAttributes::constructor_equated`). The axiom's body, read through the premise of
+/// an `\implies` and as the left operand of an `\and` (the spellings of an equation under its
+/// requires clause and beside its ensures clause), is `\equals(A, B)` with `A` an application:
+/// `A`'s symbol is the one marked. Equality is symmetric in matching logic, so the side is the
+/// text's convention: its equations put the term they give a value to on the left. A prefix of
+/// `\forall` binders at the top of the body is read through first (ruling a8, 2026-11-29): an
+/// axiom holds at every valuation of its free variables, so `∀X. f(X) = t` states what
+/// `f(X) = t` states. Only that prefix is read through; a `\forall` below any other connective
+/// is not.
+///
+/// Nothing else marks. An `\equals` under `\or`, `\exists` or `\not` is no equation the theory
+/// states of the symbol's terms (the functional sentence `∃y. f(x̄) = y` among them), a rewrite
+/// axiom gives no value, and the caller passes no simplification: a simplification is a lemma
+/// outside the main semantics (user_manual.md:1388), so it narrows nothing (else the prelude's
+/// `kseq(project:KItem(X), dotk) = X` would take `kseq`'s no confusion away). The unit law a
+/// convention adds at a symbol with `unit{}()` does mark; it is no written axiom, and a symbol
+/// with an algebraic attribute is left out of both rows' one way where those are read.
+fn equation_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+    let mut body = pattern;
+    while let kore::Pattern::Forall { body: inner, .. } = body {
+        body = inner;
+    }
+    equated_body_left_heads(body, heads);
+}
+
+/// [`equation_left_heads`] below the axiom's `\forall` prefix.
+fn equated_body_left_heads(pattern: &kore::Pattern, heads: &mut BTreeSet<Name>) {
+    match pattern {
+        kore::Pattern::Implies { right, .. } => equated_body_left_heads(right, heads),
+        kore::Pattern::And { arguments, .. } => {
+            if let Some(first) = arguments.first() {
+                equated_body_left_heads(first, heads);
+            }
+        }
+        kore::Pattern::Equals { left, .. } => match left.as_ref() {
+            kore::Pattern::Application { symbol, .. }
+            | kore::Pattern::AssociativeApplication { symbol, .. } => {
+                heads.insert(Name::from(symbol.name.as_str()));
+            }
+            _ => {}
+        },
+        _ => {}
+    }
 }
 
 /// Whether `symbol`, declared `functional{}()` (and `total{}()` too where `declared_total`), has
@@ -4083,6 +4112,44 @@ impl BackendDefinition {
         // (`SymbolAttributes::one_value_rests_on_functional_axiom`). A constructor declared
         // `functional{}()` too gives a step that uses its at most one value both rows' readings
         // to record (`SymbolAttributes::one_value_rests_on_constructor_reading`).
+        // Before any term is built from these symbols, as above: an injective symbol of
+        // kk:t493's scope that heads the left side of no equation of the theory is one way by
+        // the row's default `injectivity-unless-equated`
+        // (`SymbolAttributes::one_way_rests_on_injective_attribute`), and a constructor that
+        // heads one has no no confusion by kk:t396's default `constructors-unless-equated`
+        // (`SymbolAttributes::constructor_equated`). One test serves both rows
+        // (`equation_left_heads`): every axiom of the theory counts but the errata left out of
+        // it, the sentences read as stated facts, whose forms (`k_rust_kore::kore::stated_facts`)
+        // equate no two applications of a symbol, and the simplifications.
+        let mut equated = BTreeSet::new();
+        for module in ordered {
+            for (index, sentence) in module.sentences.iter().enumerate() {
+                let position: SentenceKey = (Name::from(module.name.as_str()), index);
+                if left_out.contains(&position) || stated_sentences.contains(&position) {
+                    continue;
+                }
+                if let kore::Sentence::Axiom {
+                    pattern,
+                    attributes,
+                    ..
+                } = sentence
+                    && !attributes.has(KoreAttribute::Simplification)
+                {
+                    equation_left_heads(pattern, &mut equated);
+                }
+            }
+        }
+        for (name, symbol) in &mut symbols {
+            if symbol.attributes.declares_injective() && !equated.contains(name) {
+                Arc::make_mut(symbol).attributes.injective_unequated = true;
+            }
+            if symbol.attributes.declares_constructor()
+                && symbol.attributes.is_constructed()
+                && equated.contains(name)
+            {
+                Arc::make_mut(symbol).attributes.constructor_equated = true;
+            }
+        }
         for name in declared_with(KoreAttribute::Functional) {
             if let Some(symbol) = symbols.get_mut(&name) {
                 if functional_attribute_alone(symbol, totals.contains(&name)) {
@@ -7088,6 +7155,42 @@ mod tests {
             },
             arguments,
         }
+    }
+
+    /// The symbols `equation_left_heads` marks in the axiom pattern `source`.
+    fn left_heads(source: &str) -> BTreeSet<Name> {
+        let mut heads = BTreeSet::new();
+        equation_left_heads(
+            &parse_pattern(source).expect("the axiom parses"),
+            &mut heads,
+        );
+        heads
+    }
+
+    /// The left-side test reads through the axiom's top-level `\forall` prefix (ruling a8,
+    /// 2026-11-29): an axiom holds at every valuation of its free variables, so
+    /// `∀X0. k(X0) = c` states what `k(X0) = c` states and marks `k`, under one binder or two,
+    /// and so does the prefix above a requires clause. A `\forall` below `\or` or `\not` is no
+    /// part of that prefix, and its equation marks nothing.
+    #[test]
+    fn the_left_side_test_reads_through_a_top_level_forall_only() {
+        let equals = r"\equals{SortS{}, R}(k{}(X0:SortNat{}), c{}())";
+        let forall = format!(r"\forall{{R}}(X0:SortNat{{}}, {equals})");
+        let k = BTreeSet::from([Name::from("k")]);
+        assert_eq!(left_heads(equals), k);
+        assert_eq!(left_heads(&forall), k);
+        assert_eq!(
+            left_heads(&format!(r"\forall{{R}}(X1:SortNat{{}}, {forall})")),
+            k
+        );
+        assert_eq!(
+            left_heads(&format!(
+                r"\forall{{R}}(X0:SortNat{{}}, \implies{{R}}(\top{{R}}(), {equals}))"
+            )),
+            k
+        );
+        assert!(left_heads(&format!(r"\or{{R}}({forall}, \bottom{{R}}())")).is_empty());
+        assert!(left_heads(&format!(r"\not{{R}}({forall})")).is_empty());
     }
 
     /// Adding an application of an attribute to an axiom leaves the digest unchanged exactly

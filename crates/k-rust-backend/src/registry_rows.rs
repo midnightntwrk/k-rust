@@ -61,7 +61,9 @@ pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
 pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
 /// `FLOAT.rem` where the text gives no value.
 pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
-/// `LIST.fill` at a negative length alone.
+/// `LIST.fill` at a negative length alone (kk:t799-list-fill-negative-length, decided
+/// `no-value`: the length counts the elements replaced, and no run holds a negative number of
+/// them). `LIST.fill` has no evaluator yet; when it has one, a negative length gives no value.
 pub const LIST_FILL_NEGATIVE_LENGTH: &str = "list-fill-negative-length";
 /// `KRYPTO.ecdsaPubKey` and `KRYPTO.ecdsaRecover` outside their documented inputs.
 pub const ECDSA_OFF_DOMAIN: &str = "ecdsa-off-domain";
@@ -125,10 +127,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
         point: "%Float where the text gives no value",
     },
     PendingRow {
-        name: LIST_FILL_NEGATIVE_LENGTH,
-        point: "fillList at a negative length alone",
-    },
-    PendingRow {
         name: ECDSA_OFF_DOMAIN,
         point: "ECDSAPubKey and ECDSARecover outside their documented inputs",
     },
@@ -185,12 +183,15 @@ pub fn is_frontend_row(name: &str) -> bool {
 /// `RANGEMAP.choice` rangemap-choice-which-key) and `outside-domain`, whose row is the hook's.
 /// `None` for an `outside-domain` value of a hook the shared set has no row for: a hook a
 /// definition's own table serves outside krust's default table; and for `rangemap-order`,
-/// `json-term` and `json-text`, whose value K's text leaves open with no point
-/// (kk:t566-rangemap-keys-list-values, kk:t475-json-string-conversions, which
-/// `ChosenClass::ruling` names): no row reads it.
+/// `float-spelling`, `json-term` and `json-text`, whose value K's text leaves open with no point
+/// (kk:t566-rangemap-keys-list-values, kk:t471-float2string-spelling,
+/// kk:t475-json-string-conversions, which `ChosenClass::ruling` names): no row reads it.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
-        ChosenClass::RangeMapOrder | ChosenClass::JsonTerm | ChosenClass::JsonText => return None,
+        ChosenClass::RangeMapOrder
+        | ChosenClass::FloatSpelling
+        | ChosenClass::JsonTerm
+        | ChosenClass::JsonText => return None,
         ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
@@ -224,9 +225,10 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// the in-domain applications too, for want of an evaluator. A key ending in `.` names every hook
 /// of that namespace. No `RANGEMAP` refusal names a row: every `RANGEMAP` row's point
 /// (rangemap-off-domain, rangemap-empty-range-element, rangemap-update-improper-range at
-/// `updateRng`, rangemap-remove-improper-range at `removeRng` and `removeAll`) is read by an
-/// evaluator (`builtin::rangemap`), and the one hook still without one (`.RangeMap`) has no row
-/// of its own.
+/// `updateRng`) is read by an evaluator (`builtin::rangemap`), and the one hook still without one
+/// (`.RangeMap`) has no row of its own. `removeRng` and `removeAll` at an improper range give `M`
+/// unchanged, the text's answer at kk:t717-rangemap-update-improper-range's settled point
+/// remove-improper-range (KCore's rel51 dropped its row), which no row reads.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     (
@@ -368,6 +370,15 @@ mod tests {
             Some("kk:t566-rangemap-keys-list-values")
         );
         assert!(!is_known_row(ChosenClass::RangeMapOrder.name()));
+        // Which string Float2String(F) is, is no point either (kk:t471-float2string-spelling).
+        for hook in ["STRING.float2string", "ANY.hook"] {
+            assert_eq!(chosen_row(hook, ChosenClass::FloatSpelling), None, "{hook}");
+        }
+        assert_eq!(
+            ChosenClass::FloatSpelling.ruling(),
+            Some("kk:t471-float2string-spelling")
+        );
+        assert!(!is_known_row(ChosenClass::FloatSpelling.name()));
     }
 
     /// Every hook `builtin::chosen_value` classifies outside-domain names its row; a hook no
@@ -376,7 +387,10 @@ mod tests {
     fn an_outside_domain_value_names_its_hooks_row() {
         // Moved: STRING.substr is classified outside-domain nowhere since its empty range strictly
         // inside became the registry row substr-empty-range-inside (asserted below).
-        assert_eq!(chosen_row("STRING.substr", ChosenClass::OutsideDomain), None);
+        assert_eq!(
+            chosen_row("STRING.substr", ChosenClass::OutsideDomain),
+            None
+        );
         // Moved: STRING.find is classified outside-domain nowhere since its negative start became
         // the registry row find-negative-index; moved too: STRING.rfind off the haystack is the
         // registry rows rfind-below-zero and rfind-direction, no class.
@@ -400,7 +414,13 @@ mod tests {
         // site classifies these hooks outside-domain, and signed-zero names its own row at
         // every hook. (`signFloat` of a NaN is no class either: the registry reading
         // float-nan-literal-identity.)
-        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div", "FLOAT.sign"] {
+        for hook in [
+            "FLOAT.abs",
+            "FLOAT.neg",
+            "FLOAT.floor",
+            "FLOAT.div",
+            "FLOAT.sign",
+        ] {
             assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
         }
         assert_eq!(

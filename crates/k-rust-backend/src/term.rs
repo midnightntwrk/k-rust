@@ -497,6 +497,19 @@ pub struct SymbolAttributes {
     /// step that uses it records both ([`Self::one_value_rests_on_constructor_reading`]). Read
     /// from the definition's sentences as `functional_axiom_alone` is, false until then.
     pub(crate) functional_constructor: bool,
+    /// The symbol carries `injective{}()` and heads the left side of no equation of the theory
+    /// (`definition::equation_left_heads`). Read by
+    /// [`Self::one_way_rests_on_injective_attribute`] (in the scope of kk:t493's row) and by
+    /// [`Self::injectivity_stated_by_attribute`] (at any symbol). Not part of the declaration:
+    /// it is read from the definition's axioms once every symbol is known, so it is false until
+    /// then.
+    pub(crate) injective_unequated: bool,
+    /// The symbol is a constructor (declared `constructor{}()`, [`SymbolType::Constructor`])
+    /// that heads the left side of an equation of the theory, by the test of
+    /// `definition::equation_left_heads`. Read by [`Self::head_role`] through
+    /// [`Self::constructor_equated`]. Read from the definition's axioms as
+    /// `injective_unequated` is, false until then.
+    pub(crate) constructor_equated: bool,
 }
 
 /// Every field of [`SymbolAttributes`] but `cell_collection_instance` (which no declaration
@@ -566,6 +579,8 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
+            injective_unequated: false,
+            constructor_equated: false,
         }
     }
 }
@@ -598,6 +613,8 @@ impl SymbolAttributes {
             apart_from_injections: Arc::default(),
             functional_axiom_alone: false,
             functional_constructor: false,
+            injective_unequated: false,
+            constructor_equated: false,
         }
     }
 
@@ -698,14 +715,75 @@ impl SymbolAttributes {
     /// `function{}()`, or written with `anywhere{}()` (the constructor-like and anywhere symbols;
     /// ruling a8, 2026-11-28). The key is the attributes as written, never where an attribute
     /// came from, so `functional{}()`, a macro or an alias does not count as `function{}()`
-    /// here. There the row's default unique-output states exactly one value at every argument.
-    /// At a symbol written with `function{}()` and without `anywhere{}()` unique-output would
-    /// add totality to a function the text declares partial, so the row does not reach it, and
-    /// what the attribute states there is that symbol's own catalogue entry's; krust reads
+    /// here. There the row's default `injectivity-unless-equated` states the symbol's no
+    /// confusion with itself, unless a sentence of the theory equates its terms
+    /// ([`Self::one_way_rests_on_injective_attribute`]); it states no value count. At a symbol
+    /// written with `function{}()` and without `anywhere{}()` the row does not reach the
+    /// attribute: what it states there is that symbol's own catalogue entry's, krust reads
     /// nothing from it there, and nothing of this row is recorded for it.
     #[must_use]
     pub(crate) fn injective_in_attribute_row_scope(&self) -> bool {
         self.injective && (!self.declared_function || self.anywhere)
+    }
+
+    /// The symbol is declared `injective{}()`, whatever else it carries.
+    #[must_use]
+    pub(crate) fn declares_injective(&self) -> bool {
+        self.injective
+    }
+
+    /// The default of the row that reaches the symbol's `injective{}()` states its no confusion
+    /// with itself: kk:t493's `injectivity-unless-equated` in that row's scope, kk:t801's
+    /// `injectivity-unless-equated` at a function written without `anywhere{}()` (registry row
+    /// `injective-function-symbol-meaning`), both where no equation of the theory has the
+    /// symbol's application as its left side. The row's other readings state no injectivity
+    /// there, so a reader that takes no reading draws nothing from it in either direction: the
+    /// confluence check's model reads such a symbol only by an interpretation valid whether or
+    /// not it is injective (`confluence::symbols::Collapse::Undecided`). No step decomposes by
+    /// it but where [`Self::one_way_rests_on_injective_attribute`] holds, so it asks no reading.
+    #[must_use]
+    pub(crate) fn injectivity_stated_by_attribute(&self) -> bool {
+        self.injective && self.injective_unequated
+    }
+
+    /// Applications of the symbol are equal only at equal arguments by the registry row
+    /// `injective-attribute-meaning`'s default `injectivity-unless-equated`
+    /// (kk:t493-injective-attribute-alone) and by nothing else krust reads: the symbol carries
+    /// `injective{}()` in the row's scope ([`Self::injective_in_attribute_row_scope`]) and the
+    /// theory equates none of its terms, so the attribute states the no confusion of the symbol
+    /// with itself, `f(x̄) ∧ f(ȳ) → f(x̄ ∧ ȳ)` (introduction-to-matching-logic.tex:1017-1027).
+    /// Two applications at arguments of which some pair shares no element then share none, and
+    /// where one of them denotes an element, `f(s̄) = f(t̄)` is `s̄ = t̄`. A step that concludes
+    /// so asks the reading (`open_point::rests_on_injectivity_unless_equated`): a default-mode
+    /// run records it, a strict run stops there, and work that must hold in every reading
+    /// withholds.
+    ///
+    /// krust's test of "the theory equates none of its terms" is syntactic, and the row's own
+    /// (ruling a8, 2026-11-29): no `\equals`, at any depth of any axiom that is no claim, has an
+    /// application of the symbol as its left side (`definition::equation_left_heads`). Every
+    /// equation counts, whatever its attribute: a function or anywhere rule's, an overload
+    /// axiom's (`greater(inj(x̄)) = inj(lesser(x̄))` narrows `greater`), a simplification's, an
+    /// algebraic law's. So t330's `plusExp(inj(I1), inj(I2)) = inj(I1 +Int I2)` and t491's
+    /// `idx(E, .Exps) = E` narrow their symbols, as does an equation that identifies no two
+    /// arguments. Counting simplifications is conservative where they are read as claims that
+    /// equate nothing: a narrowed symbol is one krust reads nothing from. A written functional
+    /// sentence `∃V. V = f(x̄)` has `f` on its right side and narrows nothing. Left out too,
+    /// conservatively, so that only the written axioms' test decides: a symbol that a
+    /// convention keyed on its attributes gives further laws (algebraic axioms, a hook, a
+    /// collection), an overloaded production, a macro or alias; and those whose one way already
+    /// rests on something else, a free constructor (kk:t396) and a symbol a written sentence
+    /// states one way ([`StatedSymbolFacts::one_way`]).
+    #[must_use]
+    pub(crate) fn one_way_rests_on_injective_attribute(&self) -> bool {
+        self.injective_unequated
+            && self.injective_in_attribute_row_scope()
+            && self.algebraic.is_empty()
+            && self.hook.is_none()
+            && self.collection.is_none()
+            && self.overload_family.is_none()
+            && !self.macro_or_alias
+            && !self.stated.one_way()
+            && self.head_role() != HeadRole::FreeConstructor
     }
 
     /// An application may denote no element where its arguments are defined, so its
@@ -922,12 +1000,18 @@ impl SymbolAttributes {
             return HeadRole::EquationHead;
         }
         match self.symbol_type {
+            // A constructor that heads the left side of an equation of the theory has no no
+            // confusion by kk:t396's default `constructors-unless-equated`
+            // ([`Self::constructor_equated`]): read as an algebraic constructor is, by
+            // syntactic identity alone.
+            SymbolType::Constructor if self.constructor_equated() => HeadRole::Uninterpreted,
             SymbolType::Constructor => HeadRole::FreeConstructor,
             SymbolType::Function(_) => {
-                // `injective{}()` is not read. At a `function{}()` without `anywhere{}()` the
+                // No role reads `injective{}()`. At a `function{}()` without `anywhere{}()` the
                 // row kk:t493 does not reach it ([`Self::injective_in_attribute_row_scope`]) and
-                // krust reads nothing from it; beside `anywhere{}()` the row's unique-output
-                // states exactly one value per application, which the role does not depend on.
+                // krust reads nothing from it; elsewhere the one way kk:t493's default states,
+                // where no equation heads the symbol, is read beside the role, by the step that
+                // uses it ([`Self::one_way_rests_on_injective_attribute`]).
                 if self.declared_function {
                     HeadRole::Function {
                         declared: true,
@@ -937,9 +1021,36 @@ impl SymbolAttributes {
                     HeadRole::Uninterpreted
                 }
             }
-            // `injective{}()` on a plain symbol states nothing; one way is a written sentence.
+            // The role reads no one way: a written sentence's
+            // ([`StatedSymbolFacts::one_way`]), or kk:t493's default's at an injective plain
+            // symbol no equation heads ([`Self::one_way_rests_on_injective_attribute`]), is read
+            // beside it.
             SymbolType::Plain => HeadRole::Plain,
         }
+    }
+
+    /// The symbol is declared `constructor{}()`, has the constructor type, and heads the left
+    /// side of an equation of the theory that is no claim and no simplification
+    /// (`definition::equation_left_heads`, ruling a8 2026-11-29). By kk:t396-ctor-attribute-alone's
+    /// default `constructors-unless-equated` the attribute then states neither the symbol's
+    /// injectivity nor its distinctness from the other constructors of its sort: that explicit
+    /// sentence is what the text says of its terms, and the label adds nothing
+    /// (kore-syntax.md:223-228). So the symbol is no free constructor ([`Self::head_role`] gives
+    /// it [`HeadRole::Uninterpreted`]): no consumer decomposes two of its applications, clashes
+    /// one against another root, or reads one as built by it alone. Distinctness then holds
+    /// between two constructors only where neither heads such an equation.
+    ///
+    /// Withholding there takes no reading of the row and records none: every reading of
+    /// kk:t396 states at least what the default states (`constructors-for-sort` and
+    /// `no-confusion` state the no confusion here too, pairwise `stated-laws-only` at an
+    /// equation whose other side is no constructor), so what krust concludes without the no
+    /// confusion holds in each. Nor does krust record the row where a free constructor
+    /// decomposes or clashes: every reading states that no confusion between constructors no
+    /// equation heads. The no junk the default keeps is not read at such a symbol, which is
+    /// weaker.
+    #[must_use]
+    pub(crate) fn constructor_equated(&self) -> bool {
+        self.constructor_equated
     }
 
     /// An [`HeadRole::EquationHead`] whose normal forms are rigid: a normal-form application
@@ -1025,6 +1136,10 @@ impl SymbolAttributes {
             functional_axiom_alone: _,
             // Read from the definition's sentences, not declared by this symbol.
             functional_constructor: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            injective_unequated: _,
+            // Read from the definition's axioms, not declared by this symbol.
+            constructor_equated: _,
         } = self.clone();
         SymbolDeclaration {
             symbol_type,
@@ -3555,7 +3670,7 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
 /// Whether `term` holds an application of a production of a ruled overload family
 /// (`open_point::ruled_overload_family`) at any depth, and if so whether every such family is
 /// closed under meets.
-fn holds_ruled_overload(term: &Term) -> Option<bool> {
+pub(crate) fn holds_ruled_overload(term: &Term) -> Option<bool> {
     let mut held: Option<bool> = None;
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
@@ -3770,11 +3885,13 @@ fn apart_by_recursion(
         ApartStep::Undecided => None,
         // Two applications of one overloaded production are apart through an argument pair only
         // by the production's injectivity at uncovered arguments (kk:t407-overload-uncovered),
-        // which is asked once a pair is found apart, so nothing is read where none is.
+        // and two whose one way rests on `injective{}()` alone by kk:t493's default: each is
+        // asked once a pair is found apart, so nothing is read where none is
+        // (`lifts_apart_argument`).
         ApartStep::Arguments(same) if levels > 0 => same
             .pairs()
             .find_map(|(left, right)| apart_by_recursion(left, right, injections, levels - 1))
-            .filter(|_| crate::open_point::separates_overloaded(left, right))
+            .filter(|_| lifts_apart_argument(left, right))
             .map(|argument| head::Apart::through_argument(same, argument)),
         ApartStep::Operands(left, right) if levels > 0 => {
             apart_by_recursion(left, right, injections, levels - 1)
@@ -3806,13 +3923,15 @@ fn apart_on_work_list(
         if let Some((left, right)) = next.take() {
             let operands = match apart_step(&left, &right, injections) {
                 // Lifted through an application pair of an overloaded production only by its
-                // injectivity at uncovered arguments (kk:t407-overload-uncovered): where the
-                // family's reading does not separate, that pair and every pair inside it is
-                // undecided, and its parent tries its next argument pair.
+                // injectivity at uncovered arguments (kk:t407-overload-uncovered), and through
+                // one whose one way rests on `injective{}()` alone only by kk:t493's default
+                // (`lifts_apart_argument`): where the reading does not separate, that pair and
+                // every pair inside it is undecided, and its parent tries its next argument pair.
                 ApartStep::Apart(witness) => {
-                    match frames.iter().position(|frame| {
-                        !crate::open_point::separates_overloaded(&frame.left, &frame.right)
-                    }) {
+                    match frames
+                        .iter()
+                        .position(|frame| !lifts_apart_argument(&frame.left, &frame.right))
+                    {
                         None => return Some(lift_apart(&frames, witness)),
                         Some(refused) => frames.truncate(refused),
                     }
@@ -3903,8 +4022,9 @@ std::thread_local! {
 enum ApartStep<'t> {
     Apart(head::Apart),
     Undecided,
-    /// Two applications of one free symbol, or of one symbol a written sentence states one way:
-    /// their argument pairs decide.
+    /// Two applications of one free symbol, or of one symbol a written sentence or
+    /// `injective{}()` states one way: their argument pairs decide, through the reading the pair
+    /// asks once one of them is found apart ([`lifts_apart_argument`]).
     Arguments(head::SameApplication<'t>),
     /// Two injections with one source and one target sort: their operands decide.
     Operands(&'t Term, &'t Term),
@@ -3923,8 +4043,37 @@ fn apart_root(term: &Term) -> Option<head::Fixed<'_>> {
     }
 }
 
+/// Whether an argument pair found apart makes `left` and `right`, two applications that
+/// [`apart_step`] found to be of one symbol, apart, asking a reading only where one decides it.
+///
+/// Where both roots are fixed (a free constructor, a certified equation head) or a written
+/// sentence states the symbol one way, the pair is apart by that alone, which asks nothing. Two
+/// applications of an overloaded production are apart only by its injectivity at uncovered
+/// arguments (kk:t407-overload-uncovered, `open_point::separates_overloaded`). Two whose one way
+/// rests on `injective{}()` alone ([`head::SameApplication::of_injective_attribute`], read by
+/// `stated_apart_step` once no reading-free fact decides them) are apart by kk:t493's default
+/// `injectivity-unless-equated`, asked here, where it decides
+/// (`open_point::rests_on_injectivity_unless_equated`): a search that finds no apart argument
+/// pair takes no reading of the row.
+fn lifts_apart_argument(left: &Term, right: &Term) -> bool {
+    crate::open_point::separates_overloaded(left, right)
+        && (!one_way_by_injective_attribute_alone(left, right)
+            || crate::open_point::rests_on_injectivity_unless_equated())
+}
+
+/// Whether `left` and `right` are two applications of one symbol that only
+/// [`head::SameApplication::of_injective_attribute`] reads as one way: their roots are not both
+/// fixed, which would compare them first (`same_application`'s order). A symbol a written
+/// sentence states one way is no such symbol
+/// (`SymbolAttributes::one_way_rests_on_injective_attribute`).
+fn one_way_by_injective_attribute_alone(left: &Term, right: &Term) -> bool {
+    head::SameApplication::of_injective_attribute(left, right).is_some()
+        && (apart_root(left).is_none() || apart_root(right).is_none())
+}
+
 /// The argument pairs of two applications that [`apart_step`] found to be of one free symbol,
-/// or of one symbol a written sentence states one way (`stated_apart_step`).
+/// or of one symbol a written sentence or `injective{}()` states one way (`stated_apart_step`),
+/// each read in that order, so that a fact that asks no reading decides first.
 fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplication<'t> {
     if let (Some(left_root), Some(right_root)) = (apart_root(left), apart_root(right)) {
         let head::RootComparison::SameApplication(same) =
@@ -3935,6 +4084,7 @@ fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplicatio
         return same;
     }
     head::SameApplication::of_stated_one_way(left, right)
+        .or_else(|| head::SameApplication::of_injective_attribute(left, right))
         .expect("an application pair without fixed roots has one symbol stated one way")
 }
 
@@ -3969,6 +4119,12 @@ fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
     if let Some(same) = head::SameApplication::of_stated_one_way(left, right) {
         return ApartStep::Arguments(same);
     }
+    // The same where the one way rests on `injective{}()` alone, kk:t493's default. The reading
+    // is asked only once an argument pair is found apart, where it decides the pair
+    // ([`lifts_apart_argument`]); no other test here decides two applications of one symbol.
+    if let Some(same) = head::SameApplication::of_injective_attribute(left, right) {
+        return ApartStep::Arguments(same);
+    }
     with_one_side_defined(left, right, || {
         head::Apart::of_stated_symbols(left, right)
             .or_else(|| head::Apart::of_convention_injection(left, right))
@@ -3988,7 +4144,7 @@ fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
 /// default run takes and records it, a strict run halts, and work that must hold in every
 /// reading withholds.
 #[inline]
-fn with_one_side_defined<T>(
+pub(crate) fn with_one_side_defined<T>(
     left: &Term,
     right: &Term,
     decide: impl FnOnce() -> Option<T>,

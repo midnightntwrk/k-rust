@@ -1,0 +1,45 @@
+# The end the native kore.k must give the control c1618-hookeqc-t34-set-order-eqs (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane HOOKEQC); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries kk:t34-collection-values [ruling.kore] (2)(b)'s order sentences
+# at a Set sort, beside kk:t35-set-concat-overlap [ruling.kore] (4)'s idempotency erratum.
+module = "C1618-HOOKEQC-T34-SET-ORDER-EQS"
+argument = '''
+The text: c1981-kdcollset-t38-set-elem-beside-frame's, with four sentences added in the form kompile
+7.1.337 writes for _Set_ in every text's prelude (cases/c30-list-positions, its kompiled text's lines
+735-749): \equals(concat(concat(K1, K2), K3), concat(K1, concat(K2, K3))) [assoc],
+\equals(concat(unit(), K), K) [unit], \equals(concat(K, unit()), K) [unit] and
+\equals(concat(K, K), K) [idem], K1, K2, K3 and K element variables of T. KItem declared with
+hook{}("INT.Int"); T with hook{}("SET.Set"), its element symbol elem declared at (KItem); unit, elem and
+concat by their SET hooks at () : T, (KItem) : T and (T, T) : T, which pass kk:t405-hook-attribute
+[ruling.kore] (2)'s test; a at T and b at (KItem, T); their one-value, no-confusion, apart and no-junk
+axioms; the rewrite axiom a(concat(elem(X), F)) => b(X, F). The start is a(concat(elem(1), elem(2))).
+No name is read.
+The idempotency sentence is kk:t35-set-concat-overlap [ruling.kore] (4)'s form exactly (unconditional,
+f hooked SET.concat at (T, T) : T, T passing (2)'s test with its element at SortKItem{}, no cell
+collection's sort): a compiler erratum, no sentence of the theory.
+The three others. By the hook attributes, T's elements are the finite sets of KItem's elements, unit the
+empty one, elem the one of one item, and concat the union of two sets with no item in common, with no
+value at two with an item in common (kk:t405-hook-attribute A and D; kk:t34-collection-values;
+kk:t35-set-concat-overlap [ruling]). The unit sentences hold at every set. Both sides of the
+associativity sentence have a value exactly where K1, K2 and K3 have pairwise no item in common, and
+there they are the one union; elsewhere neither side has a value, so the equality holds there too
+(kk:t34-collection-values [ruling.kore] (2)(b): "for SET.Set and MAP.Map they hold also where one side
+has no value, the other then having none"). So each is one of (2)(b)'s own sentences at T, which the hook
+attribute already adds, and states nothing beside the hook (kk:t193-hook-eq-user (3),
+kk:t341-hook-eq-owise (5)).
+The start, the match and the step are then c1981's (kk:t38-collection-patterns [ruling] reason (6),
+kk:t02-step-successors, kk:t06-final-configuration): elem(1) and elem(2) have no item in common, so the
+start is a(s), s the set of 1 and 2, with two successors, b(1, elem(2)) and b(2, elem(1)), both final.
+The end: the finals b(1, elem(2)) and b(2, elem(1)), each one-item set written as its elem term
+(../SCHEMA.md 2.3's normal form of a library collection, a convention, not a ruling). No unsettled entry
+bears.
+What this control kills. hook-eq-coll-order-ticket-kept (MUTATIONS.toml), kore.k before HOOKEQC, decides
+no such sentence (rule t34-hook-eq-order-sifted), and the run answers concat's KK-WAVE0-S2-HOOK-EQ.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(\dv{SortKItem{}}("1"), Lblelem{}(\dv{SortKItem{}}("2")))''',
+  '''Lblb{}(\dv{SortKItem{}}("2"), Lblelem{}(\dv{SortKItem{}}("1")))''',
+]

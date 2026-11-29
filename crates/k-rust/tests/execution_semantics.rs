@@ -405,12 +405,14 @@ fn a_search_finds_the_renamings_of_one_state_once() {
 }
 
 /// Whether a String holds a surrogate code point is the registry row chrchar-surrogate-number,
-/// decided `rest` (K's string syntax writes one, KORE's literals cannot). There krust, as an
-/// executor, picks no value (`STRING.chr` is not declared total) and records the pick by name:
-/// the rule whose right side is `chrChar(55296)` has no successor, so the default-mode run stays
-/// at its start, with no `\bottom` state, and its leaf records
+/// whose default is `no-value` (K's string syntax writes one, KORE's literals cannot). There
+/// krust, as an executor, gives no value (`STRING.chr` is not declared total) and records the
+/// reading: the rule whose right side is `chrChar(55296)` has no successor, so the default-mode
+/// run stays at its start, with no `\bottom` state, and its leaf records
 /// (chrchar-surrogate-number, no-value). Before the owner's rest-row ruling the run kept the
-/// application unevaluated with an unsupported-hook diagnostic.
+/// application unevaluated with an unsupported-hook diagnostic. Moved: `no-value` was krust's
+/// pick at the row decided `rest`, listed under `picks`; it is now the row's default, the same
+/// value (cause: KCore's rel51).
 #[test]
 fn chr_of_a_surrogate_is_krusts_no_value_pick() {
     let fixtures =
@@ -439,13 +441,9 @@ fn chr_of_a_surrogate_is_krusts_no_value_pick() {
         "{:?}",
         result.leaves.iter().map(|leaf| &leaf.readings).collect::<Vec<_>>()
     );
-    // The leaf names it as krust's pick beside its readings, by row and pick (`picks`).
-    let pick = k_rust::backend::PickOutput {
-        row: "chrchar-surrogate-number".to_owned(),
-        pick: "no-value".to_owned(),
-    };
+    // The reading is the row's default, no pick of krust's (`picks` is empty).
     assert!(
-        result.leaves.iter().all(|leaf| leaf.picks == [pick.clone()]),
+        result.leaves.iter().all(|leaf| leaf.picks.is_empty()),
         "{:?}",
         result.leaves.iter().map(|leaf| &leaf.picks).collect::<Vec<_>>()
     );
@@ -842,7 +840,9 @@ fn run_driver(
             capture_stdout: false,
             execution_input: None,
             request_literals,
+            start_readings: Vec::new(),
             reading_mode: Default::default(),
+            named_readings: Default::default(),
         },
     )
 }

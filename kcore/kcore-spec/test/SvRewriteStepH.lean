@@ -2,7 +2,7 @@
   The steps of the rewrite axiom with a set variable of test/SvRewriteStep.lean, under every
   interpretation of the parameters: K 7.1.337 kompile's text of fixture e3-setvar-rewrite
   (`rule <k> c(@S, @S) => d(@S) ... </k>`, `syntax Exp ::= a() | b() | c(Exp, Exp) | d(Exp)`;
-  `f2-examples/e3-setvar-rewrite.kompile.kore`), read by the reader, each statement over
+  `f2-examples/e3-setvar-rewrite.kompile.kore`), read through its positive instances, each statement over
   `c0.withHooks H` for every `H : HookParams`, `c0` the reading.
   Run from the package root: `lake env lean -j1 test/SvRewriteStepH.lean`.
 
@@ -14,7 +14,7 @@
   matching and evaluation read no hook, and every value has the sort the parsed data gives it
   (`sortOf_eq`). The proofs are those of test/SvRewriteStep.lean with the semantics `c0.withHooks H`.
 
-  The reader reads sentence 104 through its instances at one element per occurrence: the rule `r0`,
+  The fixture reads sentence 104 through its instances at one element per occurrence: the rule `r0`,
   `c(L0, L1) => d(?R0)`, the left occurrences the variables 0 and 1, the right one the existential
   variable 4, with `post := R0 ∈ L0 ∨ R0 ∈ L1` (`r0_shape`); test/TieE3SetvarRewrite.lean ties Γ's
   item of the rule to the sentence (`rule_from_text_sig`).
@@ -32,6 +32,7 @@
     Each of the two is a model of sentence 104 as written: every model of `Γc` with the step's
     closure is, for every H (test/TieE3SetvarRewrite.lean, `rule_in_step_models`, on the same text).
 -/
+import KcoreTests.SetVariableInstances
 import KcoreSpec
 
 set_option autoImplicit false
@@ -42,7 +43,7 @@ open ML Faithful
 
 namespace SvRewriteStepH
 
-definition_of defn from "f2-examples/e3-setvar-rewrite.kompile.kore"
+positive_instance_definition defn from "f2-examples/e3-setvar-rewrite.kompile.kore"
 
 noncomputable abbrev c0 : Semantics := defn.sem
 

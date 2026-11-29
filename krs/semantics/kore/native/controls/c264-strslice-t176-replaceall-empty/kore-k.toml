@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c264-strslice-t176-replaceall-empty.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c207: rpa's added
@@ -14,19 +15,27 @@
 #   String) : String (domains.md:1852).
 #   The value of rpa("ab", "", "x"). replaceAll is replace at countAllOccurrences("ab", "") (1917),
 #   kk:t176-count-empty-needle's instance, and t176's reason names replaceAll's empty needle as sharing
-#   its point. The registry decides that point: row count-empty-needle, rest (kcore/open-points.toml,
-#   kind depart), so the count is one integer no sentence names, each interpretation's own, and
-#   replace at it is each interpretation's too: kore.k computes nothing, and the application stays a
-#   residual of unknown definedness (kore.k section 11, STRSLICE, replaceAllDom through countDom's
-#   [t176-count-empty-rest], replaceAllAt; hookRestBy). go's rule has no requires, so it applies at go
-#   under t03's decided default applied-blocks; c(rpa("ab", "", "x")) is go's one successor where the
-#   application is an element, final (kk:t06-final-configuration). So the pattern denotes exactly the
-#   finals in every model, the definedness condition absorbed under an application (../SCHEMA.md 2.3,
-#   CONDNF), as at c207-strslice-t176-count-empty: the end is that one final, unconditioned.
-#   What this control tells. t176-below-length-taken counts 2, and replace("ab", "", "x", 2) is t186's
-#   pick description at 2 <= n, {c("xaxb")}; t176-1898-holds-taken leaves the count no value, and go no
-#   successor, {}; neither is the residual. t176-description-taken counts 3 > n, where t186's pick is
-#   rest, so it ends at the residual too: c207 kills it.
+#   its point; replace at the empty needle is kk:t186-replace-empty-needle's point. Both are unsettled.
+#   Under t176's description the count is 3 (the empty string at 0, 1 and 2, kk:t185-find-empty-needle
+#   (5)), and replace("ab", "", "x", 3) is t186's: under its description the first 3 occurrences of the
+#   empty string, at 0, 1 and 2, each replaced by "x", "xaxbx"; under its equation "x" three times, then
+#   "ab", "xxxab". Under t176's 1898-holds the count has no value, and so has the replacement (1917): c of
+#   it is none (kk:t10-fn-innermost (2)) and go has no successor, {}; under t176's rest the count is an
+#   integer no sentence names, and the end is the one final c(rpa("ab", "", "x")), the residual's
+#   definedness absorbed under an application (../SCHEMA.md 2.3, CONDNF). Each entry's readings change
+#   the end with the other's fixed (at t176's description, t186's two readings part it), so the strict
+#   end is open on both.
+#   The end under the registry's decided defaults (a8's ruling on KCore's rel51, 2026-11-29). The row
+#   count-empty-needle decides description, so the count is 3, and the row replace-empty-needle decides
+#   description, so the replacement is "xaxbx". go's rule has no requires and its right side has a
+#   value, so kk:t03-applied-rule-blocks's point is not met: go's one successor is c("xaxbx"), a c-term
+#   no rule rewrites, final (kk:t06-final-configuration). The [default_end] is {c("xaxbx")}, under
+#   count-empty-needle and replace-empty-needle at description.
+#   What this control tells. t176-rest-taken leaves the count, and so the application, a residual;
+#   t176-below-length-taken counts 2, and replace("ab", "", "x", 2) is {c("xaxb")};
+#   t176-1898-holds-taken leaves the count no value, and go no successor, {}; none is {c("xaxbx")}.
+#   t186's mutants at the count 3 differ from it too (equation "xxxab", not-past-length "xaxb", the
+#   former policy's rest a residual); c562 and c563 are their killers.
 
 [inputs]
 DEF = { "$file" = "c264-strslice-t176-replaceall-empty.kore" }
@@ -35,4 +44,4 @@ MODULE = "C264-STRSLICE-T176-REPLACEALL-EMPTY"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrpa\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ab\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"xaxbx\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

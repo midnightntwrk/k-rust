@@ -358,12 +358,6 @@ OPEN_POINT_STATUSES = ('decided', 'undecided')
 # (settled_depart_faults), what its line holds by no tool.
 DEPART = 'depart'
 REST = 'rest'
-# an implementation's alternative on a departure row (a8, 2026-11-28, kk:t142-float-inexact-rounding's
-# nearest-even): a default or a pick with no [[reading]] of that name, where a measured column of one of
-# these sources agrees with it (implementation_outcomes); krust's column is never one
-IMPLEMENTATION_SOURCES = ('kompile', 'haskell', 'llvm')
-AGREES = 'agrees'
-UNMEASURED = 'unmeasured'
 TEXT_SOURCE = 'text'
 ENTRY_FILE = 'entry.toml'
 
@@ -1016,8 +1010,7 @@ def points_faults(entry, departs=frozenset()):
     [default], the form of an entry of one point; and each [[default]] table's reading, or each of
     its picks, a reading of the table's point, one whose points name it. At a point of `departs`
     (depart_names, or depart_keys) rest is the decision's reserved outcome and needs no reading
-    there, so such a point may be one no reading names (a8, 2026-11-28), and so does an alternative
-    a measured implementation column of the departure row agrees with (departure_allows). That each
+    there, so such a point may be one no reading names (a8, 2026-11-28; departure_allows). That each
     name of points is a point a [[default]] table or a registry row of the entry declares is
     open_point_faults'."""
     readings = entry.get('reading')
@@ -1066,8 +1059,7 @@ def defaults_faults(value, names, status, departs=frozenset()):
     """The faults of the entry's default, of either form (SCHEMA.md, section 2.4): one [default]
     table with no point, or [[default]], a non-empty array of tables, each with a point, no two of
     one point or of one parameter. A table whose pairing key (its point, none at [default]) is one
-    of `departs` (depart_names, or depart_keys) may give the names `departs` allows there (rest, and
-    an implementation's alternative) with no [[reading]] of them."""
+    of `departs` (depart_names, or depart_keys) may give rest there with no [[reading]] of it."""
     if isinstance(value, dict):
         return default_faults(value, names, status, 'default', DEFAULT_KEYS,
                               departure_of(departs, None))
@@ -1105,9 +1097,9 @@ def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, d
     against the entry alone: its fields, exactly one of reading and policy, picks with a policy
     only, every name it gives one of the entry's [[reading]] names, and an unsettled entry. Where
     `depart` is not None, the table pairs with a departure row of the registry, and `depart` is the
-    names it may give with no [[reading]] (departure_of): rest, the decision's reserved outcome
-    (a8, 2026-11-28), and the alternatives a measured implementation column of the row agrees with
-    (implementation_outcomes); True stands for rest alone. Agreement with KCore's registry is
+    names it may give with no [[reading]] (departure_of): rest alone, the decision's reserved outcome
+    (a8, 2026-11-28; KCore's rel61, 2026-11-30, removed the implementation's alternative); True
+    stands for rest too. Agreement with KCore's registry is
     open_point_faults'. A [[default]] table's point is defaults_faults'."""
     if not isinstance(default, dict):
         return [f'{where} is not a table']
@@ -1119,9 +1111,7 @@ def default_faults(default, names, status, where='default', keys=DEFAULT_KEYS, d
     if depart is not None:
         names = list(names) + sorted(set(depart) - readings)
     # why a name that is no [[reading]] is refused on a departure, where some such names pass
-    unread = '' if depart is None else (
-        ', and neither rest nor an outcome that a measured kompile, haskell or llvm column of its '
-        'departure row agrees with, its evidence an existing file of the checkout')
+    unread = '' if depart is None else ', and not rest'
     out = [f'unknown field {where}.{k}' for k in sorted(set(default) - keys)]
     if status != 'unsettled':
         out.append(f'{where} stands at an unsettled entry only: a settled entry leaves no point open')
@@ -1458,52 +1448,15 @@ def depart_keys(entry, rows):
                      for r in rows if r.get('entry') == own and r.get('kind') == DEPART)
 
 
-def evidence_file(locator, root=REPOSITORY):
-    """Whether a column's evidence names an existing file of the checkout at `root`: a path relative
-    to it, never absolute, inside it once resolved, optionally followed by :LINE, LINE a positive
-    number written without a leading zero. The file is not opened."""
-    if not is_text(locator):
-        return False
-    path, sep, line = locator.partition(':')
-    if sep and not re.fullmatch(r'[1-9][0-9]*', line):
-        return False
-    if os.path.isabs(path):
-        return False
-    base = os.path.realpath(root)
-    target = os.path.realpath(os.path.join(base, path))
-    return os.path.commonpath([base, target]) == base and os.path.isfile(target)
-
-
-def implementation_outcomes(row, root=REPOSITORY):
-    """The outcomes a departure row's measured implementation columns show and agree with: each
-    column of source kompile, haskell or llvm whose relation is agrees, whose outcome is a text other
-    than unmeasured, and whose evidence is an existing file of the checkout (evidence_file). A krust
-    column is none of them: krust is no evidence where it picks for itself. Empty off a departure
-    row, or where its columns are no list."""
-    columns = row.get('columns')
-    if row.get('kind') != DEPART or not isinstance(columns, list):
-        return frozenset()
-    return frozenset(c['outcome'] for c in columns
-                     if isinstance(c, dict) and c.get('source') in IMPLEMENTATION_SOURCES
-                     and c.get('relation') == AGREES and is_text(c.get('outcome'))
-                     and c['outcome'] != UNMEASURED and evidence_file(c.get('evidence'), root))
-
-
-def depart_names(entry, rows, root=REPOSITORY):
+def depart_names(entry, rows):
     """The names a default may give with no [[reading]] of the entry, by the pairing key of each of
-    the entry's departure rows (depart_keys): rest, the decision's reserved outcome, and every
-    outcome the row's measured implementation columns show and agree with (implementation_outcomes;
-    a8, 2026-11-28, kk:t142-float-inexact-rounding's nearest-even). Empty where there is no
-    registry."""
+    the entry's departure rows (depart_keys): rest alone, the decision's reserved outcome. No
+    alternative an implementation shows is admitted (KCore's rel61, a8, 2026-11-30: a default or a
+    pick is one of the entry's [[reading]] names, or, on a departure, rest). Empty where there is
+    no registry."""
     if rows is None:
         return {}
-    own = f'kk:{entry.get("id")}'
-    out = {}
-    for r in rows:
-        if r.get('entry') == own and r.get('kind') == DEPART:
-            key = r.get(POINT) if is_text(r.get(POINT)) else None
-            out[key] = out.get(key, frozenset()) | {REST} | implementation_outcomes(r, root)
-    return out
+    return {key: frozenset({REST}) for key in depart_keys(entry, rows)}
 
 
 def departure_of(departs, key):
@@ -3505,7 +3458,8 @@ def row_takers(loaded, registry):
 # reading to take there: the text's value and each implementation's that the decision departs from
 # are the alternatives, and the row names each one's mutant, a column's `mutant`. Its mutant id is
 # the name rule's (mutant_name) with that name for the reading, <tNNN>[-<point>]-<mutant>-taken (as
-# t184-from-start-taken and t184-no-value-taken at find-negative-index).
+# t96-text-value-taken at a settled kk:t96 in test_check_end_defaults.py; since KCore's rel61 no
+# registry row is a departure at a settled point).
 DEPART_ALTERNATIVES = 'mutant'
 
 

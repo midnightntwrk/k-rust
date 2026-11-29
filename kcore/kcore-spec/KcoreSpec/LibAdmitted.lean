@@ -7,9 +7,9 @@
   on the interpretation; the interpretations the text admits are those meeting every such condition.
 
   - `HookParams.lib`: `HookParams.totals`' values at the silent points of the `total` symbols, and:
-    `maxValueFloat` at a format with a field of 1 that format's NaN; `rootFloat` at a Float and 2 what `hook` gives
+    `maxValueFloat` at p1x1 positive zero; `rootFloat` at a Float and 2 what `hook` gives
     `sqrtFloat` there; `replace` at a silent point its first argument and `replaceAll` at one the
-    value of `replace` at the count; nothing elsewhere.
+    value of `replace` at the count. For mixed-format arithmetic it chooses the first operand.
   - `libSentences`: the library sentences over Γ's symbols, besides the `functional` sentences of
     `totalSilentKeys`, that read the interpretation (test/LibProbe.lean checks the list).
   - `Semantics.libAdmitted c`: `silentTotal` and one condition per sentence of `libSentences`
@@ -18,6 +18,7 @@
     left side is at a silent point, for `sqrtFloat`'s at every Float, its right side being
     `rootFloat`, which no hook interprets, and for `_RangeMap_`'s associativity at every three range
     maps, `_RangeMap_` being silent at every point. The
+    two further conditions, `max11Zero` and `mixedFloatValue`, express t525 and t145. These
     conditions are named, not read off the text: a statement over
     every library sentence would hold the reader's selection of sentences and a meaning of KORE
     patterns at values, and Γ's meaning of a sentence is the reader's translation.
@@ -32,18 +33,9 @@ set_option autoImplicit false
 
 namespace KCore
 
-/-- The value `HookParams.lib` gives `maxValueFloat` at two Ints: at a format with a field of 1
-(`p = 1` or `e = 1`, both positive) its one NaN, `2 ^ (p + e)` (`KFloat.thinOK`); nothing elsewhere.
-It is read only where `hook` gives no value (`Semantics.fallback`): at the format `(1, 1)`, whose
-finite data are the two zeros, since `hook` computes the largest finite datum at every other format
-`thinAt` names. -/
+/-- One witness for the unnamed p1x1 zero in t525. -/
 def libMaxValue (vs : List GroundTerm) : Option GroundTerm :=
-  match vs with
-  | [x, y] => (asInt x).bind fun p => (asInt y).bind fun e =>
-      if 1 ≤ p ∧ 1 ≤ e ∧ (p = 1 ∨ e = 1) then
-        some (.dv Srt.float (.float p.toNat e.toNat (2 ^ (p.toNat + e.toNat))))
-      else none
-  | _ => none
+  if vs == [int 1, int 1] then some (.dv Srt.float (.float 1 1 0)) else none
 
 /-- FLOAT's `rootFloat` (domains.md 1607, `hook(FLOAT.root)`), by its number in the registry
 (`libRootFloat_name`). No hook of Hooks.lean interprets it: where a text uses it, it is a parameter
@@ -69,15 +61,20 @@ def libReplaceAll (vs : List GroundTerm) : Option GroundTerm :=
     some (((hook stringReplace [s, n, r, ((hook stringCountAll [s, n]).join).getD (int 0)]).join).getD s)
   | _ => none
 
+/-- Binary arithmetic at two different Float formats (t145). -/
+def mixedFloatKeys : List Sym := [floatAdd, floatSub, floatMul, floatDiv, floatRem]
+
+def mixedFloatArgs : List GroundTerm → Bool
+  | [.dv Srt.float (.float p e _), .dv Srt.float (.float q d _)] => p != q || e != d
+  | _ => false
+
 /-- **An interpretation under which the library's sentences hold at values**: `replaceAll` at a
 silent point `replace` at the count (`libReplaceAll`) and `replace` at one its first argument;
-`totalsVal` at the other symbols of `totalSilentKeys` (so `countAllOccurrences` 0); `maxValueFloat` at a format with a field of 1 its NaN (`libMaxValue`);
+`totalsVal` at the other symbols of `totalSilentKeys` (so `countAllOccurrences` 0); `maxValueFloat` at p1x1 positive zero (`libMaxValue`);
 `rootFloat` at a
 Float and 2 `hook`'s value of `sqrtFloat` (`libRootVal`); nothing elsewhere.
 At an interpreted symbol it is read only at silent points (`Semantics.fallback`), where `hook` gives
-no value; at `rootFloat`, a parameter symbol, at every argument. At the remaining silent points of abs, floor, ceil and trunc the fallback is the operand
-(`totalsVal`). Sentence 1673 negates a `maxValueFloat`, a NaN at the format `(1, 1)`
-(`libMaxValue`), where the negation hook returns that NaN. -/
+no value; at `rootFloat`, a parameter symbol, at every argument. Mixed-format arithmetic chooses the first operand. At p1x1, `totalsVal` tests the datum for infinity and `libMaxValue` selects positive zero. -/
 def HookParams.lib : HookParams :=
   ⟨fun f vs =>
     if f == stringReplaceAll then libReplaceAll vs
@@ -85,6 +82,7 @@ def HookParams.lib : HookParams :=
     else if totalSilentKeys.contains f then totalsVal f vs
     else if f == floatMaxValue then libMaxValue vs
     else if f == libRootFloat then libRootVal vs
+    else if mixedFloatKeys.contains f && mixedFloatArgs vs then vs.head?
     else Option.none⟩
 
 /-- The library sentences over Γ's symbols, other than the `functional` sentences of
@@ -186,13 +184,23 @@ def rangeMapAssocEq : Prop :=
     ((c.hv rmConcat [m, n]).bind fun x => c.hv rmConcat [x, p]) =
       ((c.hv rmConcat [n, p]).bind fun y => c.hv rmConcat [m, y])
 
+/-- At p1x1 both finite data have value zero. The interpretation selects its sign. -/
+def max11Zero : Prop :=
+  c.hv floatMaxValue [int 1, int 1] = some (.dv Srt.float (.float 1 1 0)) ∨
+  c.hv floatMaxValue [int 1, int 1] = some (.dv Srt.float (.float 1 1 2))
+
+/-- Mixed-format arithmetic has a Float result. Each interpretation supplies its own datum. -/
+def mixedFloatValue : Prop :=
+  ∀ f ∈ mixedFloatKeys, ∀ a b, c.sortOf a = some Srt.float → c.sortOf b = some Srt.float →
+    mixedFloatArgs [a, b] = true → (c.hv f [a, b]).isSome = true
+
 /-- **The interpretations the text admits**: every library sentence over Γ's symbols, the cases below
 excepted, holds at the values where it reads the interpretation: the `functional` sentences of
-`totalSilentKeys` (`silentTotal`) and the sentences of `libSentences`. Each conjunct after the
-first is one sentence of domains.md as a condition on the interpretation:
+`totalSilentKeys` (`silentTotal`) and the sentences of `libSentences`. The following conjuncts express the sentences of domains.md as conditions on the interpretation:
 `isInfiniteEq` (1673), `rfindCharEq` (1893), `findCharEq` (1891) and `replaceAllEq` (1917) where
 the sentence's left side is at a silent point, `sqrtFloatEq` (1671) at every Float,
-`rangeMapAssocEq` (508) at every three range maps. At ("ab", "", "x", 2) equation 1911 also fails: its sides give
+`rangeMapAssocEq` (508) at every three range maps. The final two conjuncts express t525's choice of either signed zero and t145's
+requirement for some Float result at mixed formats. At ("ab", "", "x", 2) equation 1911 also fails: its sides give
 "xaxb" and "xxab". The other
 sentences that are no condition: set idempotence, which the reading of `_Set_` does not hold of;
 and the instance of `countAllOccurrences`' second equation (1898-1899) at the empty needle, which
@@ -203,7 +211,7 @@ or fails for every interpretation alike. Γ does not state it; the statements ov
 every interpretation, admitted or not. -/
 def libAdmitted : Prop :=
   c.silentTotal ∧ c.isInfiniteEq ∧ c.rfindCharEq ∧ c.findCharEq ∧ c.sqrtFloatEq ∧
-    c.replaceAllEq ∧ c.rangeMapAssocEq
+    c.replaceAllEq ∧ c.rangeMapAssocEq ∧ c.max11Zero ∧ c.mixedFloatValue
 
 /-- Where `rootFloat` is the library's parameter symbol, its value at a Float and 2 is `rootAt2`. -/
 theorem paramVal_libRootFloat
@@ -253,7 +261,7 @@ theorem flCmp_none {t t' : Option Ordering → Bool} {vs : List GroundTerm} (h :
     cases ha : asDatum a <;> cases hb : asDatum b <;> simp_all
   | [] | [_] | _ :: _ :: _ :: _ => rfl
 
-/-- The NaN `HookParams.lib` gives `maxValueFloat` at a format with a field of 1 is a Float value. -/
+/-- The canonical NaN of a format with a field of 1 is a Float value. -/
 theorem thin_nan_ok {p e : Nat} (hp : 1 ≤ p) (he : 1 ≤ e) (h1 : p = 1 ∨ e = 1) :
     KFloat.ok p e (2 ^ (p + e)) = true := by
   have hs : KFloat.spec? p e = none := by
@@ -265,11 +273,12 @@ theorem thin_nan_ok {p e : Nat} (hp : 1 ≤ p) (he : 1 ≤ e) (h1 : p = 1 ∨ e 
   simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true, beq_self_eq_true, true_or, and_true]
   omega
 
-/-- `isInfinite`'s sentence holds under `HookParams.lib` where every Float value is a Float literal.
-`isInfinite` is silent only at a Float of the format `(1, 1)` (at a format with a model and at every
-other one `thinAt` names `hook` computes it); there `isInfinite` is `false` (`totalsVal`),
-`maxValueFloat(1, 1)` the format's NaN (`libMaxValue`), both comparisons with it `false` (by `hook`:
-the NaN is unordered, `KFloat.cmpExact`), `--Float` of the NaN the NaN (by the negation hook). -/
+theorem max11_lib (c : Semantics) :
+    (c.withHooks HookParams.lib).hv floatMaxValue [int 1, int 1] = some (.dv Srt.float (.float 1 1 0)) := by
+  apply hv_of_silent (k := ⟨floatMaxValue, [Srt.int, Srt.int], Srt.float⟩) rfl rfl rfl rfl
+  exact sortOf_dv.mpr ⟨by simp [dvOK] <;> decide, rfl⟩
+
+/-- At p1x1, comparison with either signed zero distinguishes both infinities from the zeros and NaN. -/
 theorem isInfiniteEq_lib (c : Semantics) (hfs : c.floatShapeOK = true) :
     (c.withHooks HookParams.lib).isInfiniteEq := by
   intro F hF hh
@@ -298,45 +307,16 @@ theorem isInfiniteEq_lib (c : Semantics) (hfs : c.floatShapeOK = true) :
       by_cases hp2 : 2 ≤ p
       · obtain ⟨_, hm⟩ := KFloat.tnMax?_subnormal hp2; rw [hm] at hmn; cases hmn
       · omega
-  let m : GroundTerm := .dv Srt.float (.float 1 1 (2 ^ (1 + 1)))
-  have hcn : ∀ u, KFloat.cmpExact u .notANumber = none := by intro u; cases u <;> rfl
-  have hdm : asDatum m = some .notANumber := by
-    simp [m, asDatum, hsp, KFloat.tnFormat, KFloat.tnUnpack]
-  have hdF : ∃ u, asDatum (.dv Srt.float (.float 1 1 b)) = some u := by
-    simp [asDatum, hsp, KFloat.tnFormat]
-  obtain ⟨u, hu⟩ := hdF
-  have hms : (c.withHooks HookParams.lib).sortOf m = some Srt.float := by
-    rw [sortOf_dv]; exact ⟨by simp [dvOK, thin_nan_ok (Nat.le_refl 1) (Nat.le_refl 1) (Or.inr rfl)], rfl⟩
-  rw [hv_of_silent (k := ⟨floatIsInfinite, [Srt.float], Srt.bool⟩) rfl hh rfl rfl
-      (sortOf_bool false)]
-  have hpr : hook floatPrecision [.dv Srt.float (.float 1 1 b)] = some (some (int 1)) := by
-    rw [hook_floatPrecision]; simp [flFmt]
-  have hex : hook floatExponentBits [.dv Srt.float (.float 1 1 b)] = some (some (int 1)) := by
-    rw [hook_floatExponentBits]; simp [flFmt]
-  have hmx : hook floatMaxValue [int 1, int 1] = some none := by
-    have h0 : hook floatMaxValue [int 1, int 1] =
-      some (flOr (flAt KFloat.maxValue) (tflAt KFloat.tnMax?) [int 1, int 1]) := rfl
-    rw [h0]; simp [flOr, flAt, tflAt, asInt, int, hsp, ht, hmn]
-  have hmv : HookParams.lib.app floatMaxValue [int 1, int 1] = some m := by
-    show libMaxValue [int 1, int 1] = some m
-    simp [libMaxValue, asInt, int, m]
-  have hgt : hook floatGt [.dv Srt.float (.float 1 1 b), m] = some (some (bool false)) := by
-    rw [show hook floatGt [.dv Srt.float (.float 1 1 b), m] =
-      some (flCmp (fun o => o == some .gt) [.dv Srt.float (.float 1 1 b), m]) from rfl]
-    simp [flCmp, hu, hdm, hcn]
-  have hng : hook floatNeg [m] = some (some m) := rfl
-  have hlt : hook floatLt [.dv Srt.float (.float 1 1 b), m] = some (some (bool false)) := by
-    rw [show hook floatLt [.dv Srt.float (.float 1 1 b), m] =
-      some (flCmp (fun o => o == some .lt) [.dv Srt.float (.float 1 1 b), m]) from rfl]
-    simp [flCmp, hu, hdm, hcn]
-  rw [hv_of_value hpr, Option.bind_some, hv_of_value hex, Option.bind_some,
-    hv_of_silent (k := ⟨floatMaxValue, [Srt.int, Srt.int], Srt.float⟩) rfl hmx rfl hmv
-      hms, Option.bind_some,
-    hv_of_value hgt, Option.bind_some,
-    hv_of_value hng, Option.bind_some,
-    hv_of_value hlt, Option.bind_some,
-    hv_of_value (rfl : hook boolOr [bool false, bool false] = some (some (bool false)))]
-  rfl
+  have hb : b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 ∨ b = 4 := by
+    change (b == 4 || decide (b < 4) && _) = true at hok
+    simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
+    omega
+  have hpr : hook floatPrecision [.dv Srt.float (.float 1 1 b)] = some (some (int 1)) := rfl
+  have hex : hook floatExponentBits [.dv Srt.float (.float 1 1 b)] = some (some (int 1)) := rfl
+  rw [hv_of_value hpr, Option.bind_some, hv_of_value hex, Option.bind_some, max11_lib, Option.bind_some]
+  rcases hb with rfl | rfl | rfl | rfl | rfl <;>
+    rw [hv_of_silent (k := ⟨floatIsInfinite, [Srt.float], Srt.bool⟩) rfl hh rfl rfl (sortOf_bool _)] <;>
+    rfl
 
 theorem lib_asStr_strV (cs : List Char) : asStr (strV cs) = some cs := by
   simp [asStr, strV, String.toList_ofList]
@@ -591,12 +571,36 @@ theorem lib_app_rmConcat_none : ∀ vs, HookParams.lib.app rmConcat vs = none :=
 theorem rangeMapAssocEq_lib (c : Semantics) : (c.withHooks HookParams.lib).rangeMapAssocEq :=
   rangeMapAssocEq_of_app_none lib_app_rmConcat_none
 
+/-- For the unnamed mixed-format result the witness chooses the first operand. -/
+theorem mixedFloatValue_lib (c : Semantics) : (c.withHooks HookParams.lib).mixedFloatValue := by
+  intro f hf a b ha _ hm
+  have tab : ∀ f ∈ mixedFloatKeys,
+      ((hook f []).isSome && (lookupSig hookSigs f == some ⟨f, [Srt.float, Srt.float], Srt.float⟩)) = true := by
+    decide +kernel
+  have facts := tab f hf
+  simp only [Bool.and_eq_true, beq_iff_eq] at facts
+  obtain ⟨hk, hs⟩ := facts
+  have hh : (hook f [a, b]).isSome = true := by simpa only [hook, Option.isSome_map] using hk
+  have fallback : HookParams.lib.app f [a, b] = some a := by
+    simp only [mixedFloatKeys, List.mem_cons, List.not_mem_nil, or_false] at hf
+    rcases hf with rfl | rfl | rfl | rfl | rfl <;>
+      change (if true && mixedFloatArgs [a, b] then _ else _) = _ <;> rw [hm] <;> rfl
+  have sil : silent f [a, b] = true := by
+    simp only [mixedFloatKeys, List.mem_cons, List.not_mem_nil, or_false] at hf
+    rcases hf with rfl | rfl | rfl | rfl | rfl <;> rfl
+  cases he : hook f [a, b] with
+  | none => simp [he, hk] at hh
+  | some r =>
+    cases r with
+    | some v => rw [hv_of_value he]; rfl
+    | none => rw [hv_of_silent (k := ⟨f, [Srt.float, Srt.float], Srt.float⟩) hs he sil fallback ha]; rfl
+
 /-- **`HookParams.lib` is an interpretation the text admits**, in every semantics where every Float
 value is a Float literal. -/
 theorem libAdmitted_lib (c : Semantics) (hfs : c.floatShapeOK = true) :
     (c.withHooks HookParams.lib).libAdmitted := by
   refine ⟨?_, isInfiniteEq_lib c hfs, rfindCharEq_lib c, findCharEq_lib c, sqrtFloatEq_lib c,
-    replaceAllEq_lib c, rangeMapAssocEq_lib c⟩
+    replaceAllEq_lib c, rangeMapAssocEq_lib c, Or.inl (max11_lib c), mixedFloatValue_lib c⟩
   intro k hk hkey vs hvs _ _
   unfold Semantics.fallback
   rw [hookSigs_lookup k hk]

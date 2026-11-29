@@ -22,6 +22,10 @@ mod list;
 mod map;
 mod mint;
 mod rangemap;
+pub(crate) use rangemap::{
+    MapComparison, compare_range_maps, ground_range_map, range_map_writing, same_range_map,
+    split_writings_are_one,
+};
 mod result_collection;
 mod set;
 mod string;
@@ -146,6 +150,18 @@ pub enum BuiltinResult {
     /// The evaluator's `\bottom`, with what makes it one ([`Undefinedness`]).
     Bottom(Undefinedness),
     Effect(BuiltinEffect),
+    /// The application is defined and is itself the normal form that denotes its value: the
+    /// value has no other term in this backend, and the application, left as written, is it.
+    /// A range map is the one such value (`rangemap`): `.RangeMap`, `R r|-> V` at a proper Int
+    /// range and the concatenation of two ground range maps whose ranges do not overlap are the
+    /// writings of the map they denote, as a map's `K |-> V` entries are of a map. An application
+    /// of a function symbol denotes the value of the function at its arguments' values, so it
+    /// denotes something wherever its arguments do and its description gives a value there.
+    /// The simplifier keeps it, scanning the symbol's equations as for any application, and
+    /// neither warns nor refuses a run for holding it; its `\ceil` holds. It is never
+    /// constructor-like: two different writings may denote one map (the concatenation is
+    /// associative and commutative, and contiguous ranges of one value are one range).
+    Stands,
     Unsupported(UnsupportedHookReason),
 }
 
@@ -218,11 +234,6 @@ pub enum UnsupportedHookReason {
     /// An evaluator reports it only where the hook is defined (after its undefinedness checks),
     /// so the simplifier takes the application's `\ceil` to hold, unlike a partial
     /// [`NotImplemented`](Self::NotImplemented) application's.
-    ///
-    /// The `RANGEMAP` constructors report it too, at arguments their description gives a value
-    /// (`r|->` at a proper Int range, the concatenation of two ground range maps whose ranges do
-    /// not overlap): the value is a range map, for which the backend has no term of its own, so
-    /// the application is left as the term that denotes it (`builtin::rangemap`).
     ResultTooLarge {
         detail: String,
     },
@@ -560,6 +571,13 @@ pub enum ChosenClass {
     /// lower bound; a default-mode execution takes that order and marks it, and every other
     /// evaluation, a strict execution's included, leaves the application unevaluated, defined.
     RangeMapOrder,
+    /// The string `Float2String(F)` is (`STRING.float2string`): exactly one string of Float's
+    /// syntax that `String2Float` reads back as `F`, and which one K's text does not name, no
+    /// candidate given and no registry row reading it (kk:t471-float2string-spelling,
+    /// [`Self::ruling`]). krust's is the canonical text the literal reader writes; a default-mode
+    /// execution takes it and marks it, and every other evaluation, a strict execution's
+    /// included, leaves the application unevaluated, defined.
+    FloatSpelling,
     /// The term `String2JSON` gives at a string written in valid JSON: one term of the JSON sort
     /// no sentence names (kk:t475-json-string-conversions (4)), no point open and no registry
     /// row ([`Self::ruling`]). krust's term is `json::parse`'s: an integer literal with no
@@ -592,6 +610,7 @@ impl ChosenClass {
             Self::FloatRounding => "float-rounding",
             Self::OutsideDomain => "outside-domain",
             Self::RangeMapOrder => "rangemap-order",
+            Self::FloatSpelling => "float-spelling",
             Self::JsonTerm => "json-term",
             Self::JsonText => "json-text",
         }
@@ -599,11 +618,13 @@ impl ChosenClass {
 
     /// The ruling that leaves a class's value open where no registry row names it
     /// (`registry_rows::chosen_row` gives none): kk:t566-rangemap-keys-list-values for
-    /// [`Self::RangeMapOrder`], kk:t475-json-string-conversions for [`Self::JsonTerm`] and
-    /// [`Self::JsonText`]. `None` for every other class.
+    /// [`Self::RangeMapOrder`], kk:t471-float2string-spelling for [`Self::FloatSpelling`],
+    /// kk:t475-json-string-conversions for [`Self::JsonTerm`] and [`Self::JsonText`]. `None` for
+    /// every other class.
     pub fn ruling(self) -> Option<&'static str> {
         match self {
             Self::RangeMapOrder => Some("kk:t566-rangemap-keys-list-values"),
+            Self::FloatSpelling => Some("kk:t471-float2string-spelling"),
             Self::JsonTerm | Self::JsonText => Some("kk:t475-json-string-conversions"),
             _ => None,
         }
@@ -807,6 +828,10 @@ pub enum HookOutcome<'a> {
 ///   the listing where the outcome gives it, and on `M`'s written pieces otherwise): K's text
 ///   states no order (kk:t566-rangemap-keys-list-values (3)), no registry row reads it, and only
 ///   a default-mode execution takes krust's ascending order ([`ChosenClass::withheld_in_strict`]).
+/// - `FloatSpelling`: `Float2String(F)` wherever the evaluator writes a string for `F`
+///   (`float::spells_a_float`): it is one string of Float's syntax that reads back as `F`, which
+///   K's text does not name (kk:t471-float2string-spelling), no registry row reads it, and only a
+///   default-mode execution takes krust's canonical text ([`ChosenClass::withheld_in_strict`]).
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
@@ -864,6 +889,9 @@ pub fn chosen_value(
             ChosenClass::FreshName,
             substitution::substitutes_under_a_binder(arguments),
         ),
+        "STRING.float2string" => {
+            fires(ChosenClass::FloatSpelling, float::spells_a_float(arguments))
+        }
         "FLOAT.float2int" => fires(ChosenClass::FloatRounding, float::float2int_tie(arguments)),
         // Every value either gives is one no sentence names (kk:t475-json-string-conversions),
         // so the class fires at each value the evaluator gives; read from the arguments alone,
@@ -913,6 +941,12 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
              text does not state ({}, no registry row), which only a default-mode execution \
              reads",
             ChosenClass::RangeMapOrder.ruling().unwrap_or_default()
+        ),
+        ChosenClass::FloatSpelling => format!(
+            "{hook} of a Float is one string of the Float sort's syntax that reads back as it, \
+             which K's text does not name ({}, no registry row), which only a default-mode \
+             execution reads",
+            ChosenClass::FloatSpelling.ruling().unwrap_or_default()
         ),
         ChosenClass::JsonTerm | ChosenClass::JsonText => format!(
             "{hook} has one {} here that K's text does not name ({}, no registry row), which \
@@ -1291,6 +1325,7 @@ pub(crate) fn evaluated_definedness(
         crate::path_facts::suspend(|| evaluate_in_definition(term, definition))?.map(|result| {
             match result {
                 BuiltinResult::Value(_)
+                | BuiltinResult::Stands
                 | BuiltinResult::Unsupported(
                     UnsupportedHookReason::ResultTooLarge { .. }
                     | UnsupportedHookReason::Unspecified { defined: true, .. },
@@ -1499,8 +1534,8 @@ fn evaluate_composed(
     // This one check stands for every reader and every namespace (`builtin_value_operands` says
     // which arguments each hook reads as builtin values).
     if let Some(facts) = facts
-        && let Some(argument) =
-            builtin_value_operands(hook, arguments).find(|argument| misread_by_name(argument, facts))
+        && let Some(argument) = builtin_value_operands(hook, arguments)
+            .find(|argument| misread_by_name(argument, facts))
     {
         return evaluation.exit(Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::ArgumentSortUnhooked {
@@ -1534,12 +1569,11 @@ fn evaluate_composed(
             // (`SortB` hooked `BOOL.Bool`), the value is an element of it, its domain being the
             // hook's (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1): the value of a
             // hooked symbol is an element of its declared result sort), and it is placed there.
-            let (value, placed) = match facts
-                .and_then(|facts| at_declared_domain(&value, result_sort, facts))
-            {
-                Some(at_sort) => (at_sort, Some(value)),
-                None => (value, None),
-            };
+            let (value, placed) =
+                match facts.and_then(|facts| at_declared_domain(&value, result_sort, facts)) {
+                    Some(at_sort) => (at_sort, Some(value)),
+                    None => (value, None),
+                };
             // A builtin hook declared at a sort whose hook gives its values another kind (a sort
             // hooked `FLOAT.Float` under another name, a token sort for a `STRING` result) builds
             // a domain value of another kind than the definition gives its sort: no value of the
@@ -1775,8 +1809,9 @@ fn reads_builtin_values(hook: &str) -> bool {
 
 /// The arguments of an application of `hook` that its evaluator reads as builtin values, by their
 /// sorts' names: every argument of a hook that reads builtin values ([`reads_builtin_values`]);
-/// of the others, the Boolean condition of `KEQUAL.ite` and the integer index, length or bounds
-/// of `LIST.get`, `LIST.make`, `LIST.range`, `LIST.update` and `LIST.updateAll`. Their other
+/// of the others, the Boolean condition of `KEQUAL.ite`, the integer index, length or bounds
+/// of `LIST.get`, `LIST.make`, `LIST.range`, `LIST.update` and `LIST.updateAll`, and the
+/// machine-integer index of `LIST.getMInt` and `LIST.updateMInt`. Their other
 /// arguments are compared, stored or rebuilt as terms, whatever they denote.
 fn builtin_value_operands<'a>(
     hook: &str,
@@ -1785,7 +1820,7 @@ fn builtin_value_operands<'a>(
     let every = reads_builtin_values(hook);
     let read: &'static [usize] = match hook {
         "KEQUAL.ite" | "LIST.make" => &[0],
-        "LIST.get" | "LIST.update" | "LIST.updateAll" => &[1],
+        "LIST.get" | "LIST.update" | "LIST.updateAll" | "LIST.getMInt" | "LIST.updateMInt" => &[1],
         "LIST.range" => &[1, 2],
         _ => &[],
     };
@@ -2109,7 +2144,7 @@ fn evaluate_hook_with_context(
         _ => {
             return match HookName::parse(hook).map(HookName::kind) {
                 Some(HookNamespace::List) => {
-                    list::evaluate(hook, arguments, sort_graph, result_collection)
+                    list::evaluate(hook, arguments, sort_graph, result_collection, result_sort)
                 }
                 Some(HookNamespace::Map) => {
                     map::evaluate(hook, arguments, sort_graph, result_collection)
@@ -2171,9 +2206,8 @@ fn ffi_free(
     // and the hook stays one the dispatch does not evaluate (`evaluated::NOT_EVALUATED`): only
     // a declaration's result sort decides the site.
     let k = Sort::simple("SortK");
-    let holds_k = result_sort.is_none_or(|sort| {
-        *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort))
-    });
+    let holds_k = result_sort
+        .is_none_or(|sort| *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort)));
     if holds_k {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
@@ -3083,6 +3117,44 @@ fn at_open_points(
     answered_at_open_point(point, readings, at, outcome)
 }
 
+/// The ticket of the krust work that KCore's rel51 (kdvalue2) left at the registry row `row`
+/// (a row it moved to another default, or dropped as settled by its entry) where krust does
+/// not compute the value the registry or the entry now gives: `krust-rel51-pending-<row>`.
+pub(crate) fn rel51_ticket(row: &str) -> String {
+    format!("krust-rel51-pending-{row}")
+}
+
+/// krust's refusal of a hook application at such a row ([`rel51_ticket`]): an unsupported-hook
+/// refusal whose text names the row and the ticket, so that no run answers there the value of a
+/// reading the row no longer takes. It is the evaluator's refusal of these arguments, as a value
+/// krust lacks: a run never decides a condition over the application and never ends on it
+/// (`simplify::refuse_uncomputed_applications`), whatever the symbol's equations state. `what`
+/// names the instance.
+pub(crate) fn rel51_pending(row: &str, what: &str) -> BuiltinResult {
+    release_pending("rel51", row, what, &rel51_ticket(row))
+}
+
+/// The ticket of the krust work that KCore's rel58 left at the registry row `row`, as
+/// [`rel51_ticket`] is rel51's: `krust-rel58-pending-<row>`.
+pub(crate) fn rel58_ticket(row: &str) -> String {
+    format!("krust-rel58-pending-{row}")
+}
+
+/// krust's refusal of a hook application at a row of rel58 ([`rel58_ticket`]), as
+/// [`rel51_pending`] is at rel51's.
+pub(crate) fn rel58_pending(row: &str, what: &str) -> BuiltinResult {
+    release_pending("rel58", row, what, &rel58_ticket(row))
+}
+
+fn release_pending(release: &str, row: &str, what: &str, ticket: &str) -> BuiltinResult {
+    BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange {
+        detail: format!(
+            "{what}: KCore's {release} gives the row {row} a value krust does not compute yet, \
+             and krust refuses rather than give another (ticket {ticket})"
+        ),
+    })
+}
+
 /// Whether the evaluation of the hook application under way at `point` reads only its
 /// definedness (`crate::path_facts::suspended`) where every reading the instance admits gives it
 /// a value: the parameter's entry says so of every reading
@@ -3141,11 +3213,10 @@ fn answered_at_open_point(
             // The reading taken states nothing at this instance ("as rest leaves it"): the
             // application left unevaluated is its answer, as `rest`'s below.
             Some(Stated::Nothing) => unknown(),
-            // The reading taken computes nothing here. Under `rest` (a default's, as at
-            // replaceat-empty-off-range) the application left unevaluated with its definedness
-            // unknown is the reading's answer: `rest` holds of the application only what holds
-            // under every interpretation, which is exactly that. The reading is recorded (above)
-            // and the run goes on.
+            // The reading taken computes nothing here. Under `rest` (a default's) the
+            // application left unevaluated with its definedness unknown is the reading's answer:
+            // `rest` holds of the application only what holds under every interpretation, which
+            // is exactly that. The reading is recorded (above) and the run goes on.
             None => unknown(),
         }),
         crate::open_point::Answer::Withhold => Ok(unknown()),
@@ -3337,6 +3408,7 @@ fn answered_at_the_application(point: crate::open_point::OpenPoint) -> bool {
         OpenPoint::INT_POW_NEGATIVE,
         OpenPoint::INT_POWMOD_NEGATIVE,
         OpenPoint::LIST_OFF_RANGE,
+        OpenPoint::LIST_MINT_VARIANTS_OFF_RANGE,
         OpenPoint::MINT_DIVISION_BY_ZERO,
         OpenPoint::CHR_ORD_OFF_RANGE,
         OpenPoint::CHRCHAR_SURROGATE_NUMBER,
@@ -4839,9 +4911,14 @@ mod tests {
     /// `symbol`, an ordinary constructor, with its one value stated (form F1) as a kompiled text
     /// states it: no equality over it rests on kk:t400-ctor-functional's reading.
     fn stated(mut symbol: Symbol) -> Symbol {
-        symbol.attributes = symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
         symbol
     }
 
@@ -4901,9 +4978,14 @@ mod tests {
             );
         }
         let mut stated = Symbol::constructor("unit", vec![], k);
-        stated.attributes = stated.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        stated.attributes =
+            stated
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
         let stated = term(&Arc::new(stated));
         assert_eq!(evaluate_equality(&stated, &stated, None), Some(true));
     }
@@ -5160,7 +5242,10 @@ mod tests {
             (at(float("0.0"), float("1.0")), false),
             (at(float("0.0"), float("-0.0f")), false),
         ];
-        assert_eq!(in_mode(ReadingMode::Strict, || evaluate(&zeros)), Err(point));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(&zeros)),
+            Err(point)
+        );
         assert_eq!(
             in_mode(ReadingMode::Default, || evaluate(&zeros)),
             Ok((
@@ -5627,8 +5712,8 @@ mod tests {
         for (left, right, expected) in cases {
             for (left, right) in [(&left, &right), (&right, &left)] {
                 let arguments = [left.clone(), right.clone()];
-                let reads_one_value = expected == Some(true)
-                    && left.constructor_resting_on_one_value().is_some();
+                let reads_one_value =
+                    expected == Some(true) && left.constructor_resting_on_one_value().is_some();
                 let result = |hook| {
                     let scope = crate::open_point::ReadingScope::enter(
                         crate::open_point::ReadingMode::Default,
@@ -6587,10 +6672,10 @@ mod tests {
                 99_999_999_999_i64
             )))))
         );
-        assert_uncomputed_format(
-            evaluate_hook("FLOAT.abs", &[float_term("1.0p2x8")]),
-            &["FLOAT.abs", "p2x8"],
-            "abs(1.0p2x8)",
+        // absFloat is exact at every format whose fields are at least 2.
+        assert_eq!(
+            evaluate_hook("FLOAT.abs", &[float_term("-1.0p2x8")]),
+            Ok(Ok(BuiltinResult::Value(float_term("1e0p2x8"))))
         );
         assert_uncomputed_format(
             evaluate_hook(
@@ -6600,10 +6685,10 @@ mod tests {
             &["FLOAT.div", "p113x15"],
             "div(1.0p113x15, 1.0p113x15)",
         );
-        assert_uncomputed_format(
+        // A value the literal reader holds exactly at a huge precision is negated exactly.
+        assert_eq!(
             evaluate_hook("FLOAT.neg", &[float_term("1.0p99999999999x8")]),
-            &["FLOAT.neg", "p99999999999x8"],
-            "neg(1.0p99999999999x8)",
+            Ok(Ok(BuiltinResult::Value(float_term("-1e0p99999999999x8"))))
         );
         // A field of 1 names a format k-rust does not compute, for every hook.
         for token in ["1.0p1x8", "1.0p8x1", "NaNp1x1"] {
@@ -6631,17 +6716,15 @@ mod tests {
                 &format!("div({left}, {right})"),
             );
         }
-        for hook in ["FLOAT.lt", "FLOAT.eq"] {
-            assert_uncomputed_format(
-                evaluate_hook(hook, &[float_term("1.0"), float_term("1.0p113x15")]),
-                &[hook, "p113x15"],
-                &format!("{hook}(1.0, 1.0p113x15)"),
-            );
-            assert_uncomputed_format(
-                evaluate_hook(hook, &[float_term("1.0p113x15"), float_term("1.0p24x200")]),
-                &[hook, "p113x15", "p24x200"],
-                &format!("{hook}(1.0p113x15, 1.0p24x200)"),
-            );
+        // A comparison has a value over any two formats, computed exactly as real numbers.
+        for (hook, holds) in [("FLOAT.lt", false), ("FLOAT.eq", true)] {
+            for (left, right) in [("1.0", "1.0p113x15"), ("1.0p113x15", "1.0p24x200")] {
+                assert_eq!(
+                    evaluate_hook(hook, &[float_term(left), float_term(right)]),
+                    Ok(Ok(boolean(holds))),
+                    "{hook}({left}, {right})"
+                );
+            }
         }
         // The decided mixed rule rounds to the operand format that contains the other: for
         // p113x15 and binary64 that is p113x15, which the backend does not compute; for p113x15
@@ -6658,7 +6741,12 @@ mod tests {
                 "FLOAT.add",
                 &[float_term("1.0p113x15"), float_term("1.0p24x200")],
             ),
-            &["FLOAT.add", "p113x15", "p24x200", "neither"],
+            &[
+                "FLOAT.add",
+                "p113x15",
+                "p24x200",
+                "krust-float-arbitrary-format-arithmetic",
+            ],
             "add(1.0p113x15, 1.0p24x200)",
         );
         // A field of 0 names no format.
@@ -7054,17 +7142,55 @@ mod tests {
         };
         let symbolic = Term::variable(Variable::new("F", Sort::simple("SortFloat")));
         let symbolic_int = Term::variable(Variable::new("I", Sort::simple("SortInt")));
-        let uncomputed = [
+        // Every format whose fields are at least 2 is a destination the backend computes.
+        let computed = [
             (
                 "FLOAT.round",
                 vec![float_term("1.0"), int(2), int(8)],
-                "p2x8",
+                "1e0p2x8",
             ),
             (
                 "FLOAT.round",
                 vec![float_term("1.0"), int(113), int(15)],
-                "p113x15",
+                "1e0p113x15",
             ),
+            (
+                "FLOAT.round",
+                vec![float_term("1.0p113x15"), int(53), int(11)],
+                "1.0000000000000000e+00p53x11",
+            ),
+            (
+                "FLOAT.round",
+                vec![float_term("0.1"), int(11), int(5)],
+                "999755859375e-13p11x5",
+            ),
+            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "1e0p11x5"),
+            (
+                "FLOAT.int2float",
+                vec![int(70_000), int(11), int(5)],
+                "Infinityp11x5",
+            ),
+            (
+                "FLOAT.int2float",
+                vec![int(-2049), int(11), int(5)],
+                "-2048e0p11x5",
+            ),
+        ];
+        for (hook, arguments, expected) in computed {
+            assert_eq!(
+                evaluate_hook(hook, &arguments),
+                Ok(Ok(BuiltinResult::Value(float_term(expected)))),
+                "{}",
+                case(hook, &arguments)
+            );
+        }
+        for hook in ["FLOAT.maxValue", "FLOAT.minValue"] {
+            assert!(matches!(
+                evaluate_hook(hook, &[int(113), int(15)]),
+                Ok(Ok(BuiltinResult::Value(_)))
+            ));
+        }
+        let uncomputed = [
             (
                 "FLOAT.round",
                 vec![float_term("1.0"), int(1), int(8)],
@@ -7080,14 +7206,8 @@ mod tests {
                 vec![float_term("1.0"), int(1 << 40), int(8)],
                 "p1099511627776x8",
             ),
-            (
-                "FLOAT.round",
-                vec![float_term("1.0p113x15"), int(53), int(11)],
-                "p113x15",
-            ),
-            ("FLOAT.int2float", vec![int(1), int(11), int(5)], "p11x5"),
-            ("FLOAT.maxValue", vec![int(113), int(15)], "p113x15"),
-            ("FLOAT.minValue", vec![int(113), int(15)], "p113x15"),
+            ("FLOAT.int2float", vec![int(1), int(11), int(1)], "p11x1"),
+            ("FLOAT.maxValue", vec![int(2), int(1)], "p2x1"),
             ("FLOAT.minValue", vec![int(1), int(8)], "p1x8"),
         ];
         for (hook, arguments, format) in uncomputed {
@@ -7265,14 +7385,23 @@ mod tests {
         }
     }
 
-    /// A finite Float of a format the backend does not compute has a nearest integer, which
-    /// `Float2Int` does not compute.
+    /// A finite Float of any format whose fields are at least 2 has a nearest integer, which
+    /// `Float2Int` computes exactly (the tie 1.5 to the even 2); one of a format with a field of
+    /// 1 is still not read.
     #[test]
-    fn float_to_int_of_a_finite_uncomputed_format_is_unsupported() {
-        assert_uncomputed_format(
+    fn float_to_int_of_a_finite_generic_format_is_its_nearest_integer() {
+        assert_eq!(
             evaluate_hook("FLOAT.float2int", &[float_term("1.5p113x15")]),
-            &["FLOAT.float2int", "p113x15"],
-            "float2int(1.5p113x15)",
+            Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(2)))))
+        );
+        assert_eq!(
+            evaluate_hook("FLOAT.float2int", &[float_term("-1234.75p20x8")]),
+            Ok(Ok(BuiltinResult::Value(int_term(BigInt::from(-1235)))))
+        );
+        assert_uncomputed_format(
+            evaluate_hook("FLOAT.float2int", &[float_term("1.5p2x1")]),
+            &["FLOAT.float2int", "p2x1"],
+            "float2int(1.5p2x1)",
         );
     }
 
@@ -7830,9 +7959,14 @@ mod tests {
         };
         // The free constructors are ordinary ones, their one value stated (form F1).
         let ordinary = |attributes: &mut SymbolAttributes| {
-            *attributes = attributes.clone().with_stated_facts(
-                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-            );
+            *attributes =
+                attributes
+                    .clone()
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        false,
+                        Default::default(),
+                    ));
         };
         let c = symbol("c", 1, &ordinary);
         let d = symbol("d", 1, &ordinary);
@@ -8084,7 +8218,12 @@ mod tests {
         // `signFloat` of a NaN is no class: its sign is the decided registry point
         // nan-literal-identity, read in the evaluator (`float::float_sign`).
         assert_eq!(
-            chosen_value("FLOAT.sign", &[float_term("NaN")], HookOutcome::Unknown, false),
+            chosen_value(
+                "FLOAT.sign",
+                &[float_term("NaN")],
+                HookOutcome::Unknown,
+                false
+            ),
             None
         );
         let zeros = [float_term("0.0"), float_term("-0.0")];
@@ -8124,6 +8263,7 @@ mod tests {
                 ChosenClass::FloatRounding,
                 ChosenClass::OutsideDomain,
                 ChosenClass::RangeMapOrder,
+                ChosenClass::FloatSpelling,
                 ChosenClass::JsonTerm,
                 ChosenClass::JsonText,
             ]
@@ -8139,9 +8279,53 @@ mod tests {
                 "float-rounding",
                 "outside-domain",
                 "rangemap-order",
+                "float-spelling",
                 "json-term",
                 "json-text",
             ]
+        );
+    }
+
+    /// `Float2String(F)` is one string the text does not name (kk:t471-float2string-spelling):
+    /// the class `float-spelling` wherever the evaluator writes a string for `F`, at binary64 and
+    /// at another format whose fields are at least 2, and nowhere it writes none (a format with a
+    /// field of 1, a non-ground argument). It names no row, is withheld in a strict execution,
+    /// and the detail of its withheld application cites t471.
+    #[test]
+    fn the_float_spelling_cites_its_ruling() {
+        let class = ChosenClass::FloatSpelling;
+        assert!(class.withheld_in_strict() && !class.may_be_undefined());
+        let chosen = |argument: Term| {
+            chosen_value(
+                "STRING.float2string",
+                &[argument],
+                HookOutcome::Unknown,
+                true,
+            )
+            .map(|chosen| chosen.class)
+        };
+        for token in [
+            "1.5",
+            "1.0f",
+            "-Infinity",
+            "NaN",
+            "1.5p20x8",
+            "1.e400p53x11",
+        ] {
+            assert_eq!(chosen(float_term(token)), Some(class), "{token}");
+        }
+        assert_eq!(chosen(float_term("1.0p1x8")), None);
+        assert_eq!(
+            chosen(Term::variable(Variable::new(
+                "F",
+                Sort::simple("SortFloat")
+            ))),
+            None
+        );
+        let detail = chosen_detail(&ChosenValue::new("STRING.float2string".into(), class), &[]);
+        assert!(
+            detail.contains("kk:t471-float2string-spelling") && detail.contains("no registry row"),
+            "{detail}"
         );
     }
 
@@ -8866,6 +9050,9 @@ mod tests {
         assert_eq!(positions("LIST.get"), [1]);
         assert_eq!(positions("LIST.update"), [1]);
         assert_eq!(positions("LIST.updateAll"), [1]);
+        assert_eq!(positions("LIST.getMInt"), [1]);
+        assert_eq!(positions("LIST.updateMInt"), [1]);
+        assert!(positions("LIST.sizeMInt").is_empty());
         assert_eq!(positions("LIST.range"), [1, 2]);
         assert!(positions("LIST.element").is_empty());
         assert!(positions("KEQUAL.eq").is_empty());

@@ -97,9 +97,21 @@ pub struct BackendRunOptions {
     /// (`k_rust_backend::definition::Admitted::for_execution`): the run marks every leaf with
     /// each, beside the match target's.
     pub request_literals: Vec<std::sync::Arc<str>>,
+    /// The readings the initial patterns' own content rests on
+    /// (`k_rust_backend::rewrite::ExecutionOptions::start_readings`): krun's admitted start
+    /// writes its `<generatedCounter>` content under `start-counter`'s `initializer-value`
+    /// ([`crate::kompile::AdmittedStart::content_readings`]). A default-mode run records each on
+    /// every path, and a strict run stops at the start unless [`Self::named_readings`] grants
+    /// the reading. Empty for a request's own pattern.
+    pub start_readings: Vec<k_rust_backend::open_point::ParameterReading>,
     /// How the run or search reads the parameters of KCore's registry (`--strict-readings`
     /// asks for strict; `k_rust_backend::open_point`).
     pub reading_mode: k_rust_backend::open_point::ReadingMode,
+    /// The named readings the run, search and `--pattern` match run under, granted readings
+    /// (krun's `--reading`; `k_rust_backend::open_point::NamedReadings`): at a point they name
+    /// the work takes their reading in either mode, so a strict run steps on past it, and every
+    /// path records them whole. Empty for none.
+    pub named_readings: k_rust_backend::open_point::NamedReadings,
 }
 
 pub struct BackendRunOutput {
@@ -1773,11 +1785,12 @@ fn run_backend_in_execution(
                     &options.request_literals,
                     &target.request_literals,
                 ),
+                start_readings: options.start_readings.clone(),
                 // The output below reads each match's substitution, constraints, pattern, depth
                 // and diagnostics, and an incomplete entry's description; none reads a trace.
                 retain_trace: false,
                 reading_mode: options.reading_mode,
-                named_readings: k_rust_backend::open_point::NamedReadings::default(),
+                named_readings: options.named_readings.clone(),
             },
             solver,
         );
@@ -1870,7 +1883,9 @@ fn run_backend_in_execution(
                 .as_ref()
                 .map_or(&[][..], |target| &target.request_literals),
         ),
+        start_readings: options.start_readings.clone(),
         reading_mode: options.reading_mode,
+        named_readings: options.named_readings.clone(),
         ..ExecutionOptions::default()
     };
     let live_io = options.execution_input.is_some();
@@ -2090,8 +2105,11 @@ fn run_backend_in_execution(
         // registry's open parameters as the run's steps do, in a scope of the run's mode (the
         // run's own has closed): a default run takes a parameter's default reading and reports
         // it beside the run's other readings, and a strict run stops the match there, taking
-        // none.
-        let readings = k_rust_backend::open_point::ReadingScope::enter(options.reading_mode);
+        // none. It runs under the run's named readings, as the run's steps did.
+        let readings = k_rust_backend::open_point::ReadingScope::enter_named(
+            options.reading_mode,
+            options.named_readings.clone(),
+        );
         let matches = match_disjunction_with_solver(
             backend,
             &target.pattern,

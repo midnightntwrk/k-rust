@@ -1709,14 +1709,16 @@ impl From<&k_rust_backend::path_facts::UnevaluatedHook> for UnevaluatedHookOutpu
 /// definition leaves open about it (`class`, docs/compatibility.md, "Implementation-chosen hook
 /// values": `order`, `item`, `float-destination`, `signed-zero`,
 /// `fresh-name`, `effect-order`, `fresh-association`, `float-rounding`, `outside-domain`,
-/// `rangemap-order`, `json-term`, `json-text`, `literal`). For `fresh-association`, the
+/// `rangemap-order`, `float-spelling`, `json-term`, `json-text`, `literal`). For
+/// `fresh-association`, the
 /// compiler's association of a rule's two or more `!` names with counter offsets, `hook` is that
 /// rule's `UNIQUE_ID`; for `literal`, the element of a literal the literal rules leave open, the
 /// `UNIQUE_ID` of the rule or equation holding it, or a request's own literal as written.
 /// `row` is the registry row the value names (`registry_rows::chosen_row`), omitted for an
 /// `outside-domain` value of a hook the shared row set has no row for, for `rangemap-order`,
-/// which no row reads (kk:t566-rangemap-keys-list-values), and for `json-term` and `json-text`,
-/// which no row reads (kk:t475-json-string-conversions).
+/// which no row reads (kk:t566-rangemap-keys-list-values), for `float-spelling`, which none
+/// reads either (kk:t471-float2string-spelling), and for `json-term` and `json-text`, which no
+/// row reads (kk:t475-json-string-conversions).
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct ChosenValueOutput {
@@ -3903,8 +3905,12 @@ impl Backend {
                 collect_committed: request.collect_committed,
                 collect_windows: request.collect_windows,
                 request_literals: literals.to_vec(),
+                // A request's own state: its content is as written.
+                start_readings: Vec::new(),
                 probe_rules,
                 reading_mode: request.reading_mode.into(),
+                // An execute request names no readings (a search request may, `readings`).
+                named_readings: k_rust_backend::open_point::NamedReadings::default(),
             };
             let observation = observation_rules
                 .map(|rules| observation_options(definition, rules))
@@ -4950,6 +4956,8 @@ fn bounded_search_options(
         evaluation: EvaluationMode::Execution,
         // Each search sets the open literals its patterns hold.
         request_literals: Vec::new(),
+        // A request's own patterns: their content is as written.
+        start_readings: Vec::new(),
         // The responses carry each reported state's trace.
         retain_trace: true,
         reading_mode: reading_mode.into(),
@@ -6032,6 +6040,7 @@ mod tests {
             ChosenClass::FloatRounding,
             ChosenClass::OutsideDomain,
             ChosenClass::RangeMapOrder,
+            ChosenClass::FloatSpelling,
         ]
         .map(|class| class.name().to_owned())
         .into_iter()

@@ -28,8 +28,40 @@ inductive HexBytes : List Char → List Char → Prop where
       (low : lo = (b.toNat % 16).digitChar ∨ lo = (b.toNat % 16).digitChar.toUpper)
       (tail : HexBytes bs digits) : HexBytes (b :: bs) (hi :: lo :: digits)
 
+/-- UTF-16 needs whole code units and pairs each high surrogate with a low surrogate. -/
+private def validUTF16 (be : Bool) (lowExpected : Bool) : List Char → Bool
+  | [] => !lowExpected
+  | a :: b :: bs =>
+    let u := KBytes.toInt [a, b] be false
+    let high := decide (0xd800 ≤ u ∧ u < 0xdc00)
+    let low := decide (0xdc00 ≤ u ∧ u < 0xe000)
+    low == lowExpected && validUTF16 be high bs
+  | [_] => false
+
+/-- UTF-32 needs whole code units whose values are Unicode scalar values. -/
+private def validUTF32 (be : Bool) : List Char → Bool
+  | [] => true
+  | a :: b :: c :: d :: bs =>
+    let u := KBytes.toInt [a, b, c, d] be false
+    decide (u < 0xd800 ∨ (0xe000 ≤ u ∧ u ≤ 0x10ffff)) && validUTF32 be bs
+  | _ => false
+
+/-- Validity in each named encoding. An unlisted encoding lies outside these two rows. -/
+def decodeBytesValid (encoding : String) (bs : List Char) : Option Bool :=
+  match encoding with
+  | "UTF-8" => some (ByteArray.mk (bs.map (fun c => c.toNat.toUInt8)).toArray).validateUTF8
+  | "UTF-16BE" => some (validUTF16 true false bs)
+  | "UTF-16LE" => some (validUTF16 false false bs)
+  | "UTF-32BE" => some (validUTF32 true bs)
+  | "UTF-32LE" => some (validUTF32 false bs)
+  | _ => none
+
 /-- The conversions between Bytes and String on KCore's byte and code-point carriers. -/
 structure BytesConvLaws (H : HookParams) : Prop where
+  /-- Ill-formed sequences and trailing partial code units have no decoding. -/
+  decodeInvalid : ∀ encoding bs, (∀ c ∈ bs, c.toNat < 256) →
+    decodeBytesValid encoding bs = some false →
+    H.app 297 [strV encoding.toList, bytesV bs] = none
   /-- Bytes2String returns a String for every Bytes value (domains.md:2087–2094).
   K's text leaves the encoding unspecified, and no catalogue entry has ruled on it yet. -/
   bytes2String : ∀ (bs : List Char), (∀ c ∈ bs, c.toNat < 256) → ∃ cs,
@@ -64,8 +96,25 @@ structure Int2BytesLaws (H : HookParams) : Prop where
   /-- Signed −1 gives one byte of all ones (domains.md:2065–2072,2258–2259). -/
   signedNegOne : ∀ be, int2BytesNoLenApp H (-1) be true = (KBytes.ofInt 1 (-1) be).map bytesV
 
-/-- The unconditional StringBuffer and Bytes laws. -/
-def BytesParamLaws (H : HookParams) : Prop := StringBufferLaws H ∧ BytesConvLaws H ∧ Int2BytesLaws H
+/-- A foreign enum value has one treatment throughout the three conversions (t495).
+The two functions choose its byte order and signedness. Each built-in value keeps its own treatment. -/
+def BytesEnumLaws (H : HookParams) : Prop :=
+  ∀ c : Semantics, ∃ (foreignEndian foreignSigned : GroundTerm → Bool),
+    let be e := (asEndian e).getD (foreignEndian e)
+    let sg s := (asSigned s).getD (foreignSigned s)
+    (∀ (bs : List Char) e s, (∀ ch ∈ bs, ch.toNat < 256) →
+      c.sortOf e = some Srt.endianness → c.sortOf s = some Srt.signedness →
+      (asEndian e = none ∨ asSigned s = none) →
+      H.app bytes2Int [bytesV bs, e, s] = some (int (KBytes.toInt bs (be e) (sg s)))) ∧
+    (∀ l i e, c.sortOf e = some Srt.endianness → asEndian e = none →
+      H.app int2Bytes [int l, int i, e] =
+        ((KBytes.ofInt l i (be e)).map bytesV).or
+          (H.app int2Bytes [int l, int i, .ctor (if be e then bigEndianBytes else littleEndianBytes) []])) ∧
+    (∀ i e s, c.sortOf e = some Srt.endianness → c.sortOf s = some Srt.signedness →
+      H.app 306 [int i, e, s] = int2BytesNoLenApp H i (be e) (sg s))
+
+def BytesParamLaws (H : HookParams) : Prop :=
+  StringBufferLaws H ∧ BytesConvLaws H ∧ Int2BytesLaws H ∧ BytesEnumLaws H
 
 /-- At negative unsigned inputs the length-bound reading requires enough bytes for the magnitude
 (domains.md:2077–2079, kk:t444-int2bytes-nolen-unsigned-negative (5)). -/
@@ -99,10 +148,12 @@ def bytesWitness : HookParams where
     | 295, [.inj Srt.string 27 (.dv Srt.string (.tok s)), .dv Srt.string (.tok t)] =>
       some (stringBufferV (s.toList ++ t.toList))
     | 296, [.inj Srt.string 27 (.dv Srt.string (.tok s))] => some (.dv Srt.string (.tok s))
-    | 306, [.dv Srt.int (.int i), e, s] => do
-      let be ← asEndian e
-      let signed ← asSigned s
-      intBytesValue i be signed
+    | bytes2Int, [.dv Srt.bytes (.tok b), e, s] =>
+      some (int (KBytes.toInt b.toList ((asEndian e).getD false) ((asSigned s).getD true)))
+    | int2Bytes, [.dv Srt.int (.int l), .dv Srt.int (.int i), e] =>
+      some (bytesV ((KBytes.ofInt l i ((asEndian e).getD false)).getD []))
+    | 306, [.dv Srt.int (.int i), e, s] =>
+      intBytesValue i ((asEndian e).getD false) ((asSigned s).getD true)
     | 307, [.dv Srt.bytes (.tok b)] => some (.dv Srt.string (.tok b))
     | 308, [.dv Srt.bytes (.tok b)] => some (strV (hexDigits b.toList))
     | 309, [.dv Srt.string (.tok s)] =>
@@ -117,6 +168,7 @@ private theorem stringBufferLaws_witness : StringBufferLaws bytesWitness where
   copy _ := rfl
 
 private theorem bytesConvLaws_witness : BytesConvLaws bytesWitness where
+  decodeInvalid _ _ _ _ := rfl
   bytes2String bs _ := ⟨bs, rfl⟩
   bytes2Hex bs _ := by
     refine ⟨hexDigits bs, ?_, hexDigits_spec bs⟩
@@ -146,8 +198,25 @@ private theorem int2BytesLaws_witness : Int2BytesLaws bytesWitness where
   signedNegOne be := by rw [int2BytesNoLenApp_witness]; rfl
 
 /-- The witness satisfies the unconditional laws for all three families. -/
+private theorem bytesEnumLaws_witness : BytesEnumLaws bytesWitness := by
+  intro c
+  refine ⟨fun _ => false, fun _ => true, ?_, ?_, ?_⟩
+  · intro bs e s _ _ _ _
+    change some (int (KBytes.toInt (String.ofList bs).toList _ _)) = _
+    rw [String.toList_ofList]
+  · intro l i e _ he
+    change some (bytesV ((KBytes.ofInt l i ((asEndian e).getD false)).getD [])) =
+      ((KBytes.ofInt l i ((asEndian e).getD false)).map bytesV).or
+        (bytesWitness.app int2Bytes [int l, int i, .ctor (if (asEndian e).getD false then bigEndianBytes else littleEndianBytes) []])
+    rw [he]
+    change some (bytesV ((KBytes.ofInt l i false).getD [])) =
+      ((KBytes.ofInt l i false).map bytesV).or (some (bytesV ((KBytes.ofInt l i false).getD [])))
+    cases KBytes.ofInt l i false <;> rfl
+  · intro i e s _ _
+    exact (int2BytesNoLenApp_witness i ((asEndian e).getD false) ((asSigned s).getD true)).symm
+
 theorem bytesParamLaws_witness : BytesParamLaws bytesWitness :=
-  ⟨stringBufferLaws_witness, bytesConvLaws_witness, int2BytesLaws_witness⟩
+  ⟨stringBufferLaws_witness, bytesConvLaws_witness, int2BytesLaws_witness, bytesEnumLaws_witness⟩
 
 private theorem ofInt_width (width : Nat) (i : Int) (be : Bool) :
     ∃ bs, KBytes.ofInt width i be = some bs ∧ bs.length = width := by

@@ -12,11 +12,14 @@ constants go and d, and c of three arguments; the one-value axioms of go, of eve
 the three apart axioms; and the two rewrite axioms go => c(sign(1.0e39f), isNaN(1.0e39f),
 neg(-1.0e309)) and c(X, Y, Z) => d, each literal a \dv of F. No name is read (kk:t405-hook-attribute
 [ruling.kore] (1) to (3)).
-Each literal is past its format's range (t90's point out-of-range-literal, decided rest, value some:
-one datum of the format per interpretation, none named) and one element (rule
-t90-out-of-range-one-value). By kk:t296-total-silent-hook, settled, each total hook has exactly one
-value there, none named: the unnamed application (rules t296-range-sign-unnamed,
-t296-range-isnan-unnamed, t296-range-neg-unnamed), one element in every model.
+Each literal is past its format's range (t90's point out-of-range-literal, whose readings both have
+the value some: one datum of the format per interpretation) and one element. By
+kk:t296-total-silent-hook, settled, each total hook has exactly one value there, whichever datum the
+literal names: under t90's rest none is named (the unnamed applications); under overflow-to-infinity
+(the registry's decided default, parameter float-literal-above-range, KCore's rel51) the literals
+name binary32's positive infinity and binary64's negative one, sign and isNaN false there and neg
+the token of the other sign (t143's neg-infinity) or, under t143's rest, an unnamed datum. Under every
+reading each application is one element, so the end below rests on none of these readings.
 The step at go: its right side is one element (c's one-value axiom), so go has that one successor,
 and kk:t03-applied-rule-blocks's point (a right side with no value) is not met. The step at the
 c-term: c(X, Y, Z) holds it at X, Y and Z the three applications' elements, and d denotes one element,
@@ -26,12 +29,11 @@ The end is {d} under each block:
 - Strict (no hypothesis): {Lbld{}()}.
 - Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: the same: {Lbld{}()}.
 What this control tells. Reading the value as 'some or none', the reading t296 rejects (a hook has no
-value where its prose states none), makes each application a residual of unknown definedness (the
-probe t296-range-total-some-unread). Then go's right side has no value in an interpretation where an
-application has none, and the end is conditioned on it under each block (KK-EQ-SILENT): strict, at
-the step c(X, Y, Z) => d, which drops the residual; under undefined-rhs-does-not-block, at go's step.
-A reader that keeps the literal's ticket at a total hook (the probes t296-range-sign-unread,
-t296-range-isnan-unread, t296-range-neg-unread) answers KK-WAVE0-S2-FLOAT-RANGE at go's right side.
+value where its prose states none), would make each application a residual of unknown definedness,
+and the end conditioned on it under each block (KK-EQ-SILENT); since KDT90 the hooks read the
+literals as the infinities they name, so that probe has no rule to edit (retired,
+t296-range-total-some-unread). A hook that does not read the literal as the infinity it names keeps
+its ticket, KK-WAVE0-S2-FLOAT-RANGE at go's right side.
 '''
 
 [[end]]

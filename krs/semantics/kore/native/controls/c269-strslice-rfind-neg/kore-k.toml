@@ -7,7 +7,7 @@
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
 #   KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); rfnd, not total, gains no
-#   one-value axiom, so they state nothing of rfnd("ab", "b", -1), and rest's residual stands.
+#   one-value axiom, so they state nothing of rfnd("ab", "b", -1) beyond what the entries derive.
 #   The text: c267-strslice-t172-findchar-past's, with rfnd declared with hook{}("STRING.rfind") at
 #   (T, T, N) : N, function{}() and no total{}(), in fch's place, and the rewrite axiom
 #   go => c(rfnd("ab", "b", -1)). rfnd passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
@@ -20,20 +20,17 @@
 #   both readings, so kk:t03-applied-rule-blocks's point is not met.
 #   The strict end. {c(-1)} under bound-at-or-before, {c(1)} under bound-at-or-after, apart (t405 D): the
 #   end is open on kk:t494-rfind-out-of-range.
-#   The end under the registry's decided defaults. The row rfind-below-zero (kcore/open-points.toml, kind
-#   depart) decides rest at this point: each interpretation gives the application one integer or none,
-#   rest asserting no value and so contradicting no reading. Where rfnd("ab", "b", -1) is one integer v,
-#   c(v) is go's one successor, final; where it is none, c of it is none (kk:t10-fn-innermost (2)), and
-#   under rule-blocks-with-undefined-result's applied-blocks go's rule applies, gives no successor, and go
-#   is no final configuration (t06). So in every model the pattern c(rfnd("ab", "b", -1)) denotes exactly
-#   the finals; its definedness condition is absorbed, the application occurring under an application
-#   only (../SCHEMA.md 2.3, CONDNF), as at c182-t13-residual-in-successor. The end is that one final,
-#   unconditioned. Under t03's undefined-rhs-does-not-block go would be final where the application has
-#   none, so the end rests on t03's default as well as on rfind-below-zero's.
-#   What this control tells. t494-below-zero-bound-at-or-before-taken gives {c(-1)};
-#   t494-below-zero-below-zero-no-value-taken gives go no successor, {};
-#   t494-below-zero-bound-at-or-after-taken (every position at or after -1, the last occurrence of "b"
-#   in "ab") gives {c(1)}. None is the residual.
+#   The end under the registry's decided default. The row rfind-below-zero decides bound-at-or-before
+#   (a8's ruling on KCore's rel47, 2026-11-29: the text's value under rfind-direction's decided
+#   at-or-before): rfindString(S, T, I) is the last occurrence at a position at most I, and below 0 there
+#   is none, so rfnd("ab", "b", -1) is -1, the "not found" of 1763-1765. go steps to c(-1), final; the
+#   right side has a value, so t03's point is not met. The [default_end] is {c(-1)}, under
+#   rfind-below-zero at bound-at-or-before (kore.k section 11, [t494-below-zero-bound-at-or-before],
+#   rfindBelowZero).
+#   What this control tells. t494-below-zero-rest-taken (the application left a residual) gives
+#   {c(rfnd("ab", "b", -1))}; t494-below-zero-below-zero-no-value-taken gives go no successor under
+#   t03's decided applied-blocks, {}; t494-below-zero-bound-at-or-after-taken (every position at or
+#   after -1, the last occurrence of "b" in "ab") gives {c(1)}. None is {c(-1)}.
 
 [inputs]
 DEF = { "$file" = "c269-strslice-rfind-neg.kore" }
@@ -42,4 +39,4 @@ MODULE = "C269-STRSLICE-RFIND-NEG"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrfnd\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ab\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"b\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
