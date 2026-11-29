@@ -135,6 +135,14 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // (`symbolic_remainder_definition`) declares its constructors
                         // `functional{}()`, were re-taken with it set, their results unchanged.
                         | "functional_constructor: false,"
+                        // `SymbolAttributes::injective_unequated`, added later (kk:t493's
+                        // `injectivity-unless-equated`). Its unset line is left out; the pins T1,
+                        // T2, T7, T8, T9, T12, T13, T15 and T16, whose definitions declare
+                        // `injective{}()` constructors and sort injections no equation heads, were
+                        // re-taken with it set, their results unchanged (checked with the set line
+                        // left out too): a free constructor's one way is kk:t396's and an
+                        // injection's its own, not the attribute's, so nothing reads it there.
+                        | "injective_unequated: false,"
                         // `TermAttributes`' `reading_float`, added later: whether a term holds
                         // a Float domain value whose identity rests on a reading (a zero token or
                         // an above-range literal); these pins' definitions have no Float value.
@@ -839,6 +847,20 @@ fn rewrite_coverage_definition() -> BackendDefinition {
 const REWRITE_COVERAGE_HEADS: [&str; 2] = ["box", "overloadedList"];
 const CELL_COVERAGE_HEADS: [&str; 1] = ["heat"];
 
+/// kk:t400-ctor-functional's `one-value`, as a scope records it.
+const CONSTRUCTOR_ONE_VALUE: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading::at(
+        k_rust_backend::open_point::OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT,
+        "one-value",
+    );
+
+/// kk:t493-injective-attribute-alone's default `injectivity-unless-equated`, as a scope records it.
+const INJECTIVITY_UNLESS_EQUATED: k_rust_backend::open_point::ParameterReading =
+    k_rust_backend::open_point::ParameterReading::at(
+        k_rust_backend::open_point::OpenPoint::INJECTIVE_ATTRIBUTE_MEANING,
+        "injectivity-unless-equated",
+    );
+
 /// The reading `hook-carries` of hook-at-declared-sort, as a scope records it; a named constant,
 /// so `cargo check --tests` checks the reading against the registry row.
 const HOOK_CARRIES: k_rust_backend::open_point::ParameterReading =
@@ -1149,10 +1171,7 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
     assert!(applied.pattern.constraints.is_empty());
 
     let definition = cell_set_coverage_definition();
-    for subject in impossible(&definition)
-        .into_iter()
-        .chain([literal(&definition).0])
-    {
+    for subject in impossible(&definition) {
         // The heating pattern's task beside the frame reads hook-at-declared-sort here too (work
         // taking no reading leaves the match undecided there, at the point); a default-mode step
         // takes `hook-carries` and is then left open at `heat`'s plain head.
@@ -1161,14 +1180,25 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
         });
         assert!(left_open_at(&result, "heat"), "{result:?}");
     }
+    // The literal subject holds `heat(expA(), expB())`, which the undecided match leaves to the
+    // step's unification against `heat(HOLE, K1)`: that decomposes it under `heat`'s injectivity
+    // (moved from `hook-carries` alone with kk:t493's default; the outcome is unchanged).
+    let subject = literal(&definition).0;
+    let result = taking_hook_carries_and_heat_injectivity(|| {
+        rewrite_step(&definition, &subject, &mut FreshCounter::default())
+    });
+    assert!(left_open_at(&result, "heat"), "{result:?}");
 }
 
 /// Two Set elements whose heads are literal `heat` applications, each a candidate of the heating
 /// rule: all mode keeps both, any mode one. The candidates are told apart from each other only
 /// with the rigid `heat` (`functional{}()` beside `anywhere{}()`), so that is the definition the
-/// modes are compared on. Re-expected for the fixture's plain `heat` under the never-rigid ruling
-/// (`anywhere{}()` adds no sentence, `kk:t490`): matching `heat(HOLE, K1)` against either
-/// element is not decomposed, so each mode leaves the step open at the heating rule.
+/// modes are compared on. The fixture's plain `heat` is never rigid (`anywhere{}()` adds no
+/// sentence, `kk:t490`), so matching `heat(HOLE, K1)` against either element is not decomposed;
+/// but it has one value by its written functional sentence and no equation has its application
+/// as its left side, so kk:t493's default `injectivity-unless-equated` states its injectivity,
+/// and the step's unification decomposes both candidates and tells them apart: the modes part
+/// there too (re-expected from open at the heating rule).
 #[test]
 fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     let state = |definition: &BackendDefinition| {
@@ -1190,11 +1220,15 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
         let definition = cell_set_coverage_definition();
         let subject = state(&definition);
         // The heating pattern's task beside the frame reads hook-at-declared-sort, so each mode
-        // steps in a default-mode scope, which takes `hook-carries`, and is then left open at
-        // `heat`'s plain head.
-        let all =
-            taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()));
-        let any = taking_hook_carries(|| {
+        // steps in a default-mode scope, which takes `hook-carries`. Both elements are `heat`
+        // applications, which the match leaves undecided at `heat`'s plain head and the step's
+        // unification decomposes against `heat(HOLE, K1)` under `heat`'s injectivity, so the
+        // modes part as under the rigid `heat` below (moved from open at `heat` with kk:t493's
+        // default).
+        let all = taking_hook_carries_and_heat_injectivity(|| {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        });
+        let any = taking_hook_carries_and_heat_injectivity(|| {
             rewrite_step_sequential_with_solver(
                 &definition,
                 &subject,
@@ -1202,9 +1236,15 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
                 &NoSolver,
             )
         });
-        for result in [&all, &any] {
-            assert!(left_open_at(result, "heat"), "{result:?}");
-        }
+        assert!(
+            matches!(&all, RewriteResult::Branch { branches, .. } if branches.len() == 2),
+            "{all:?}"
+        );
+        assert!(
+            matches!(&any, RewriteResult::Finished(applied)
+                if applied.unique_id == "heat" && applied.pattern.constraints.is_empty()),
+            "{any:?}"
+        );
     }
     let definition = rigid_cell_set_coverage_definition();
     let subject = state(&definition);
@@ -4189,7 +4229,7 @@ fn cascades_a_remainder_through_every_lower_priority_group() {
     assert_be08_capture(
         "T1 complete ExecutionResult",
         &result,
-        "6254dadcf3d5b812ad459260f260d868740ce5d2b1017ee9aafbf36e40d5b69f",
+        "ad160ffb90e606cfda18bd9dd2bd9a62cd7d17e32ce280005a63af37689fa40f",
     );
 }
 
@@ -4230,7 +4270,7 @@ fn stopped_branch_reports_lower_groups_before_the_first_productive_group() {
     assert_be08_capture(
         "T2 complete ExecutionResult",
         &result,
-        "967b9d90a56af538870a5f3ed716b093ad3d0b4c94db0a657e44aaeeb9de8df4",
+        "b93be8e3cd355016b7408c600374ebb2900e8f6f0cf6858ed70acd952eb6e1d6",
     );
 }
 
@@ -4287,7 +4327,7 @@ fn cascade_keeps_the_remainder_when_lower_groups_are_stuck() {
     assert_be08_capture(
         "T7 complete ExecutionResult",
         &result,
-        "64807aa1c129cfb0c9948429ea1794596215110d10da003681dc92a6c447413b",
+        "e5aeccace7802f6e0da5cf15928a31121269fe5719f2d8983283a70f28e4355f",
     );
 }
 
@@ -4348,7 +4388,7 @@ fn any_mode_stopped_branch_uses_the_steps_remainder() {
     assert_be08_capture(
         "T15 complete ExecutionResult",
         &result,
-        "ef787f9c85c83a52831f2238011fde9d152c5f28158ba34fb4fe794d3ca014a4",
+        "ab9bc0dab239f95a465b1deea80876cdc2e92bcc97423445ba16442f882d2d8b",
     );
 }
 
@@ -4421,7 +4461,7 @@ fn later_group_simplification_error_is_reported_on_the_remainder() {
     assert_be08_capture(
         "T8 result and solver transcript",
         &(&result, &transcript),
-        "099d5c57e13deeaa1862243c4740520677816c313ef48f8dae7eeaca840bf72d",
+        "8fc756cade33ff27ac9a9af28db2b042f5a1d3ee5c746e77b2bf74723a5d2b72",
     );
 }
 
@@ -4491,7 +4531,7 @@ fn cancellation_during_lower_group_work_is_observed_after_the_step() {
     assert_be08_capture(
         "T9 result and solver transcript",
         &(&result, &transcript),
-        "2cacf3dd6b5df12c3217922d4416ffaa90717aed6e6fc1c28d8dce00ba28057e",
+        "81136d015a8ffe8f6ac3384bedce5cf1931191be1dc91e1b360271c14856735c",
     );
     assert_eq!(leaf.halt_reason, HaltReason::Stopped(StopCause::Cancelled));
     assert!(result.discarded.is_empty(), "{result:#?}");
@@ -4641,7 +4681,7 @@ fn lower_group_budget_exhaustion_keeps_partial_successors_under_diagnostic_colle
     assert_be08_capture(
         "T12 result, diagnostics, and solver transcript",
         &(&result, &diagnostics, &transcript),
-        "7e813ce93385640f9ba8f5f525609dd3b436825212367efd4aaddcf183eca0e3",
+        "8ebcbb113b0ad5b9251b444ab2b72aefbb4b06e76c2eabef1172bdae3f8bfbc6",
     );
 }
 
@@ -4705,7 +4745,7 @@ fn complete_step_classifies_effects_from_every_group() {
     assert_be08_capture(
         "T13 result and solver transcript",
         &(&result, &transcript),
-        "f6143c486b8defccfa722edcd20f1add157668e575dbaf2780fbdcef76b46461",
+        "bd3722aa1b1b07d22bed1080b13901cf7dd76428d431aac3c3e801b4db44f534",
     );
 }
 
@@ -4830,7 +4870,7 @@ fn cut_point_and_terminal_rules_after_a_cascade_that_leaves_one_survivor() {
             &terminal,
             &*terminal_solver.transcript.borrow(),
         ),
-        "21426cd80e3df24f2ac2b418dd2756a22c4b51a6e32c2ab67c23cb58c07b51c6",
+        "831ab2d9db4e5f2cf9b73994fdf71cbe8736b85c22a69117dba2a0565ac5ec2a",
     );
     assert!(cut_solver.answers.borrow().is_empty());
     assert!(cut_solver.validity.borrow().is_empty());
@@ -14417,15 +14457,38 @@ fn recursively_splits_nested_symbolic_if_then_else() {
 /// that reading (`matching::elements_read_distinct`); under `dedup` a frame may hold an element
 /// the pattern matched again. Taking no reading, such a match is undecided.
 fn taking_hook_carries<T>(step: impl FnOnce() -> T) -> T {
+    taking_readings(&[HOOK_CARRIES], step)
+}
+
+/// `step` run in a default-mode scope, asserting that it took exactly `readings`.
+fn taking_readings<T>(
+    readings: &[k_rust_backend::open_point::ParameterReading],
+    step: impl FnOnce() -> T,
+) -> T {
     let scope = k_rust_backend::open_point::ReadingScope::enter(
         k_rust_backend::open_point::ReadingMode::Default,
     );
     let result = step();
-    assert_eq!(
-        scope.readings(),
-        [HOOK_CARRIES]
-    );
+    assert_eq!(scope.readings(), readings);
     result
+}
+
+/// [`taking_hook_carries`] where the step also unifies the heating pattern's `heat(HOLE, K1)`
+/// with a subject's `heat(..)` of constructor arguments, at the cell-set fixture's plain `heat`
+/// (`[anywhere{}(), injective{}()]`, one value by its written functional sentence): no equation
+/// of the fixture has `heat`'s application as its left side (its functional sentence is a stated
+/// fact, and its rule a rewrite), so kk:t493's default `injectivity-unless-equated` states
+/// `heat`'s no confusion with itself, and the step's unification takes it there, beside kk:t400's
+/// `one-value` for the constructor arguments (matching reads no injectivity from the attribute).
+fn taking_hook_carries_and_heat_injectivity<T>(step: impl FnOnce() -> T) -> T {
+    taking_readings(
+        &[
+            CONSTRUCTOR_ONE_VALUE,
+            HOOK_CARRIES,
+            INJECTIVITY_UNLESS_EQUATED,
+        ],
+        step,
+    )
 }
 
 #[test]

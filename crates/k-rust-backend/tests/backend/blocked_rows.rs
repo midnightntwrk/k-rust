@@ -656,36 +656,53 @@ fn an_overload_family_refutation_follows_the_family_closure() {
     }
 }
 
+/// The reading `injective-attribute-meaning#injectivity-unless-equated`, kk:t493's default.
+const INJECTIVITY_UNLESS_EQUATED: ParameterReading = ParameterReading {
+    parameter: "injective-attribute-meaning",
+    reading: "injectivity-unless-equated",
+};
+
+/// The rule `hold(k(l(X, E))) => done()` of [`under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simplifier_does`],
+/// with `k` declared with `k_attributes`.
+fn held_rule(k_attributes: &str) -> String {
+    format!(
+        r#"
+  symbol hold{{}}(SortExp{{}}) : SortExp{{}} [constructor{{}}(), functional{{}}(), injective{{}}()]
+  symbol k{{}}(SortExp{{}}) : SortExp{{}} [{k_attributes}]
+  axiom{{}} \rewrites{{SortExp{{}}}}(
+      \and{{SortExp{{}}}}(hold{{}}(k{{}}(l{{}}(X:SortInt{{}}, E:SortExp{{}}))), \top{{SortExp{{}}}}()),
+      \and{{SortExp{{}}}}(done{{}}(), \top{{SortExp{{}}}}())
+  ) [label{{}}("held")]
+"#
+    )
+}
+
 /// The separation is consulted only where an answer rests on it. Under `k`, a symbol declared
-/// `functional` and `injective` alone, which is not free (`injective{}()` states one value per
-/// application, kk:t493 unique-output), the rule `hold(k(l(X, E))) => done()` matches
-/// `hold(k(r(c(), one())))` at most by one instance: equal applications of `k` need not have
-/// equal arguments, so a clash of `l(X, E)` against `r(c(), one())` under that instance refutes
-/// nothing, and the attempt's answer is the same whether `l` and `r` are separated there or not.
-/// So in both families and both modes the rule's match takes no reading and names no point, and
-/// in the family without `m`, where `l` and `r` are constructors no equation rewrites, no leaf of
-/// the run records overload-equal or names the point either. In the closed family the run does
-/// take the reading, elsewhere: simplifying the subject's `r(c(), one())` tries `r`'s overload
-/// equation over `m`, `r(inj(X), Y) = m(X, Y)`, which does not apply there only by `r`'s
-/// distinctness at the uncovered arguments `(c(), one())` (site (i)). A default run records
-/// overload-equal for that, beside overload-covered-arguments#overload-equal, which its load
-/// records; a strict one stops there, at the subject.
+/// `functional{}()` alone, which is not free and states nothing of two of its applications at
+/// different arguments, the rule `hold(k(l(X, E))) => done()` matches `hold(k(r(c(), one())))`
+/// at most by one instance: equal applications of `k` need not have equal arguments, so a clash
+/// of `l(X, E)` against `r(c(), one())` under that instance refutes nothing, and the attempt's
+/// answer is the same whether `l` and `r` are separated there or not. So in both families and
+/// both modes the rule's match takes no reading and names no point, and in the family without
+/// `m`, where `l` and `r` are constructors no equation rewrites, no leaf of the run records
+/// overload-equal or names the point either. In the closed family the run does take the reading,
+/// elsewhere: simplifying the subject's `r(c(), one())` tries `r`'s overload equation over `m`,
+/// `r(inj(X), Y) = m(X, Y)`, which does not apply there only by `r`'s distinctness at the
+/// uncovered arguments `(c(), one())` (site (i)). A default run records overload-equal for that,
+/// beside overload-covered-arguments#overload-equal, which its load records; a strict one stops
+/// there, at the subject.
 /// Contrast: in the same text the rule `go(l(X, E)) => done()` at `go(r(c(), one()))`, where
 /// the clash refutes the rule, still takes the reading in the closed family
-/// ([`a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`]).
+/// ([`a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`]); and with `k` declared
+/// `injective{}()` too, which no equation heads, the clash under `k` bears on the run's answer
+/// ([`under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run`]).
 #[test]
 fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simplifier_does() {
-    const WRAPPED: &str = r#"
-  symbol hold{}(SortExp{}) : SortExp{} [constructor{}(), functional{}(), injective{}()]
-  symbol k{}(SortExp{}) : SortExp{} [functional{}(), injective{}()]
-  axiom{} \rewrites{SortExp{}}(
-      \and{SortExp{}}(hold{}(k{}(l{}(X:SortInt{}, E:SortExp{}))), \top{SortExp{}}()),
-      \and{SortExp{}}(done{}(), \top{SortExp{}}())
-  ) [label{}("held")]
-"#;
+    let wrapped = held_rule("functional{}()");
+    let wrapped = wrapped.as_str();
     const HELD: &str = "hold{}(k{}(r{}(c{}(), one{}())))";
     for meet in [true, false] {
-        let definition = overload_family_text_with(meet, WRAPPED);
+        let definition = overload_family_text_with(meet, wrapped);
         let pattern = internal_term(&definition, "hold{}(k{}(l{}(X:SortInt{}, E:SortExp{})))");
         let subject = internal_term(&definition, HELD);
         for mode in [ReadingMode::Default, ReadingMode::Strict] {
@@ -703,7 +720,7 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
             );
         }
     }
-    let open = overload_family_text_with(false, WRAPPED);
+    let open = overload_family_text_with(false, wrapped);
     for mode in [ReadingMode::Default, ReadingMode::Strict] {
         let leaves = run(&open, HELD, mode);
         assert!(!leaves.is_empty(), "{mode:?}");
@@ -713,7 +730,7 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
             "{mode:?}: {leaves:#?}"
         );
     }
-    let closed = overload_family_text_with(true, WRAPPED);
+    let closed = overload_family_text_with(true, wrapped);
     let held = internal_term(&closed, HELD);
     let leaves = run(&closed, HELD, ReadingMode::Default);
     // The closed family's anywhere heads and `k` have their one value from `functional{}()`
@@ -728,7 +745,7 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
     );
     let strict = run(&closed, HELD, ReadingMode::Strict);
     assert!(open_at_overload_row(&strict, &held), "{strict:#?}");
-    let closed = overload_family_text_with(true, WRAPPED);
+    let closed = overload_family_text_with(true, wrapped);
     let subject = internal_term(&closed, "go{}(r{}(c{}(), one{}()))");
     let refuted = run(&closed, "go{}(r{}(c{}(), one{}()))", ReadingMode::Default);
     // As in `a_lift_refuted_at_uncovered_arguments_follows_the_family_closure`: the refutation
@@ -742,6 +759,101 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
         ),
         "{refuted:#?}"
     );
+}
+
+/// Contrast to [`under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simplifier_does`]:
+/// `k` declared `functional{}()` and `injective{}()`, and no equation of the text has an
+/// application of `k` as its left side. kk:t493's default `injectivity-unless-equated` then
+/// states `k`'s no confusion with itself, and `k(r(c(), one()))` denotes one element (by
+/// `functional{}()` alone, kk:t397's `functional-axiom`), so `k(l(X, E)) = k(r(c(), one()))` is
+/// `l(X, E) = r(c(), one())`: the clash under `k` now bears on the rule's answer, and it is
+/// the overload row's question. The match itself still decides nothing and takes no reading
+/// (matching reads no injectivity from the attribute); the run's unification decomposes the pair
+/// under the reading. In the family without `m`, `l` and `r` meet at the uncovered arguments
+/// `(c(), one())` and nothing decides them, so a default run ends
+/// open(overload-uncovered-arguments) at the subject, recording the readings the decomposition
+/// took. In the closed family a default run records the injectivity beside overload-equal and
+/// does not step. In both families a strict run stops at the first point the rule's unification
+/// rests on, the injectivity, open(injective-attribute-meaning) at the subject, taking none:
+/// the decomposition comes before the overload sites the narrowed head's run reaches.
+#[test]
+fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
+    let open_at_injective_row = |leaves: &[ExecutionLeaf], term: &k_rust_backend::term::Term| {
+        matches!(
+            leaves,
+            [leaf] if leaf.pattern.term == *term
+                && matches!(
+                    &leaf.halt_reason,
+                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                        if *point == OpenPoint::INJECTIVE_ATTRIBUTE_MEANING
+                )
+                && leaf.readings().is_empty()
+        )
+    };
+    let wrapped = held_rule("functional{}(), injective{}()");
+    let wrapped = wrapped.as_str();
+    const HELD: &str = "hold{}(k{}(r{}(c{}(), one{}())))";
+    for meet in [true, false] {
+        let definition = overload_family_text_with(meet, wrapped);
+        let pattern = internal_term(&definition, "hold{}(k{}(l{}(X:SortInt{}, E:SortExp{})))");
+        let subject = internal_term(&definition, HELD);
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let scope = ReadingScope::enter(mode);
+            let result =
+                match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
+            assert!(
+                !matches!(result, MatchResult::Failed(_)),
+                "{meet} {mode:?}: {result:?}"
+            );
+            assert_eq!(
+                (scope.readings(), scope.opened()),
+                (Vec::new(), None),
+                "{meet} {mode:?}: {result:?}"
+            );
+        }
+    }
+    let open = overload_family_text_with(false, wrapped);
+    let held = internal_term(&open, HELD);
+    let leaves = run(&open, HELD, ReadingMode::Default);
+    assert!(
+        open_at_overload_row_reading(
+            &leaves,
+            &held,
+            &[
+                FUNCTIONAL_AXIOM,
+                INJECTIVITY_UNLESS_EQUATED,
+                COVERED_OVERLOAD_EQUAL
+            ]
+        ),
+        "Default: {leaves:#?}"
+    );
+    let strict = run(&open, HELD, ReadingMode::Strict);
+    assert!(open_at_injective_row(&strict, &held), "Strict: {strict:#?}");
+
+    let closed = overload_family_text_with(true, wrapped);
+    let held = internal_term(&closed, HELD);
+    // The decomposed `l(X, E) = r(c(), one())` is kept as a constraint: `l` and `r` are
+    // equation heads in the closed family, and `l(X, E)` is no normal form on every instance.
+    // The matcher's family refutation (`go(..)`, above) is not reached from the unifier, so the
+    // default run does not step and leaves the constraint to a solver, which this run has none
+    // of: undecided at the subject, recording the injectivity beside overload-equal.
+    let leaves = run(&closed, HELD, ReadingMode::Default);
+    assert!(
+        matches!(
+            leaves.as_slice(),
+            [leaf] if leaf.pattern.term == held
+                && matches!(leaf.halt_reason, HaltReason::Indeterminate(_))
+                && leaf.readings() == [
+                    FUNCTIONAL_AXIOM,
+                    INJECTIVITY_UNLESS_EQUATED,
+                    COVERED_OVERLOAD_EQUAL,
+                    OVERLOAD_EQUAL
+                ]
+        ),
+        "Default: {leaves:#?}"
+    );
+    let strict = run(&closed, HELD, ReadingMode::Strict);
+    assert!(open_at_injective_row(&strict, &held), "Strict: {strict:#?}");
 }
 
 /// The matcher's decomposition of two applications of one production of the family, site (i):
