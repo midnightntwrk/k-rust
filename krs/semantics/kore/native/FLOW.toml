@@ -682,6 +682,21 @@ cites = "kk:t475-json-string-conversions"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t475 settles no value at String2JSON(\"NaN\"), so go's rule (1) gives no successor and the end is {d} (end.toml's argument); kore.k reads no JSON.string2json and answers the gate's hook ticket"
 
+# A control kore.k does not reach yet (KDS2F2, 2026-11-29): c1821's default end {e} rests on t90's
+# decided overflow-to-infinity alone (end.toml's argument), whose consequence makes a past-range literal
+# ==K the Infinity literal of its sign and format. kore.k writes String2Float's value past range as that
+# token (hInf, rule t470-string2float-above-range-infinity), re-reads it as a token (fInf), and its
+# matcher leaves a token against a past-range literal of other text undecided (fInfMatchWhy), so the
+# match d(Infinityp53x11) against d(1.0e401) answers the token's ticket. `reaches` is krust krun (integ
+# krust) of this branch's kompiled kore.k.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1821-s2f-t470-string2float-above-range/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-FLOAT-INFINITY\\\"\",\"String\"))" } }] }
+cites = "kk:t90-float-literal-forms"
+ticket = "KK-WAVE0-S2-FLOAT-INFINITY"
+reason = "t470 (2) makes s2f(\"1.0e400\") the value of the literal 1.0e400, which t90's decided overflow-to-infinity makes binary64's positive infinity, the value 1.0e401 names too, so the second axiom applies and the default end is {e}; kore.k writes the value as the token Infinityp53x11 and does not decide a token against a past-range literal of other text"
+
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell
 # read back through the k-rust binding. Its identity is the adapter, the pin and kore.k's two files,

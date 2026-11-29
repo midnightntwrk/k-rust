@@ -1,0 +1,54 @@
+# The end the native kore.k must give the control c1821-s2f-t470-string2float-above-range (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1821-S2F-T470-STRING2FLOAT-ABOVE-RANGE"
+argument = '''
+Text K-shaped by hand as c1590 is (no-confusion and no-junk axioms of SortS{}); the derivation below
+uses only the hand-written sentences, which the shaped text keeps. None of the added facts relates
+two elements of F, and s2f, not total, gains no one-value axiom.
+The text: sorts F and T declared with hook{}("FLOAT.Float") and hook{}("STRING.String"); s2f at
+(T) : F declared with hook{}("STRING.string2float"), function and not total, as K's text declares
+String2Float (domains.md:1815); constants go, e and f, and d of one argument, a constructor; the
+one-value axioms of go, e, f and every d-term; the apart axioms; and three rewrite axioms of one
+priority, go => d(s2f("1.0e400")), d(1.0e401) => e and d(-1.0e400) => f, each literal a \dv of its
+sort. No name is read (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The value of s2f("1.0e400"). "1.0e400" is a string of Float's syntax under both readings of
+kk:t90-float-literal-forms: a mantissa with a point and an integer part, an exponent, no suffix (t90
+(1)), so binary64 (domains.md:1478-1490). String2Float of a literal is the Float it denotes
+(kk:t470-string2float-off-syntax (2): "The String will be represented in the syntax of the `Float`
+sort", 1799-1801), so s2f("1.0e400") is whatever the literal 1.0e400 names, in each interpretation.
+The literals. 1.0e400 is 10^400, 1.0e401 is 10^401 and -1.0e400 is -10^400, each in binary64, each
+magnitude above binary64's rounding threshold T = 2^1024 - 2^970 (about 1.8 * 10^308): t90's point
+out-of-range-literal (3), as at c1590.
+Under the reading overflow-to-infinity (ruled by a8, KDT90): each literal names the infinity of
+binary64 with its rational's sign. So s2f("1.0e400") is binary64's positive infinity and has a value:
+go steps to d of it, and go, having a successor, is no final. From d of the positive infinity an axiom
+applies where its d-term and that term are one element; d is a constructor, so where the two
+arguments are one datum. 1.0e401 names the positive infinity too, so the second axiom applies;
+-1.0e400 names the negative infinity, which signFloat, a function, tells from the positive one
+(1532-1536), so the third does not. e is a constructor and no left side; the end is {e}.
+Under the reading rest: each literal names one datum of binary64 per interpretation, none named, and
+s2f("1.0e400") is the datum 1.0e400 names there, so it has a value and go steps to d of it.
+Interpretations where 1.0e400 and 1.0e401 name one datum and -1.0e400 another give {e}; others give
+the d-term itself as the final, {f} or {e, f}. The ends differ by model and the text fixes none.
+The readings give different ends, so the strict end is t90's open point. The registry decides
+overflow-to-infinity (parameter float-literal-above-range, KCore's rel51), the one reading the end
+rests on, so the end in default mode is overflow-to-infinity's {e}, the [default_end] below. The rule
+at go is the only one there and its right side has a value under each reading, so
+kk:t03-applied-rule-blocks's question does not arise and the end rests on no reading of it.
+What this control tells. String2Float at a string past its format's range: a kore.k that gives it no
+value there (a host reader that rejects it) gives go no successor, never {e}; one that keeps a
+ticket answers it;
+one reading it as a finite value outside the format (LLVM's measured literal value, t90's
+finite-outside-format) tells 10^400 from 10^401, {d(...)}; one that drops the string's sign or the
+literal's matches -1.0e400 too, {e, f}. It is c1590's question asked through s2f, so a String2Float
+that reads its string by another reader than the literal's shows here.
+'''
+
+[[end]]
+open = "kk:t90-float-literal-forms"
+
+[default_end]
+finals = ["Lble{}()"]
+defaults = { float-literal-above-range = "overflow-to-infinity" }
