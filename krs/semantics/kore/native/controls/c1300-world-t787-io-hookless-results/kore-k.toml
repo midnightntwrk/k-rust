@@ -44,7 +44,10 @@
 #   point, so the text writes none, and its IOInt and IOString are unclosed, as K's text leaves them.
 #   IOFile's no-junk axiom stays: it lists the text's own constructor tempFile and the one injection into
 #   IOFile, and t770 has no either-or sentence of IOFile's carrier for it to choose between (t770 (4)
-#   reads no sentence of IOFile's elements two ways), so it rests on no open point of t770. The text adds
+#   reads no sentence of IOFile's elements two ways), so it rests on no open point of t770. What it adds
+#   is the text's own: an application of mk, where it has a value, is a tempFile or an injected IOError,
+#   which K's text does not state (t770 (4); kk:t771-io-world-hooks (10), settled, states no element of
+#   IOFile as #mkstemp's value), and the end reads no element of IOFile, so it turns on nothing. The text adds
 #   no constructor at IOInt or IOString, which is what makes a text open on t770 (t770 (4); t798
 #   [ruling.kore] (5)), so no element of the text tells t770's readings apart, and the end below reads no
 #   element of these sorts: under either reading an application at IOInt is, where it has a value, an
