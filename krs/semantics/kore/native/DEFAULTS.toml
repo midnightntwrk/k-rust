@@ -1081,15 +1081,19 @@ labels = ["KORE-NATIVE.t770-io-result-inclusive"]
 # has no string for (an infinite or NaN Float, alone or as a part, an entry standing alone) is one
 # string no sentence names, the unnamed application. Alternative syntax: t795-syntax-taken
 # (c1531-jsonk-t795-converted, {} taken). Control: native/controls/c1531-jsonk-t795-converted.
+# So is an injected term of kk:t803-json-sort-subsort-only's sort, inj{Foo, JSON}(foo()) (jsonVal, rule
+# t795-t803-json2string-injected-converted): syntax there is t795-syntax-taken-injected
+# (c1880-kdjsoninj-injected-converted, {} taken).
 [[default]]
 entry = "kk:t795-json2string-non-json-term"
 parameter = "json2string-non-json-term"
 reading = "kk:t795-json2string-non-json-term#converted"
-labels = ["KORE-NATIVE.t795-json2string-converted"]
+labels = ["KORE-NATIVE.t795-json2string-converted", "KORE-NATIVE.t795-t803-json2string-injected-converted"]
 
 # JSONK (kore.k section 11, jsonSubRead): a text whose only addition to the JSON sort is a subsort
 # production from a sort with a constructor of its own (syntax JSON ::= Foo, syntax Foo ::= foo()) is
-# unextended, and JSON2String holds there as at every unextended text. Alternative
+# unextended, and JSON2String holds there as at every unextended text, an injected foo() being t795's
+# class (row above; c1880-kdjsoninj-injected-converted). Alternative
 # inherited-constructors: t803-inherited-constructors-taken (c1800-kdt803-json-subsort-null,
 # KK-EQ-SILENT taken). Control: native/controls/c1800-kdt803-json-subsort-null.
 [[default]]

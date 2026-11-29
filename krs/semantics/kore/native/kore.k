@@ -6899,8 +6899,13 @@ module KORE-NATIVE
   // [t803-json-subsort-own-sort-productions]). inherited-constructors, the mutation
   // t803-inherited-constructors-taken, sets json.md:35-37 aside for the whole text, so no sentence
   // states JSON2String's value at any term of it, kk:t13-fn-no-equation's point, decided rest: the
-  // residual (jRest, hRest). An injected foo() itself is no term of JSON-SYNTAX's constructors over
-  // literals, and keeps the ticket below.
+  // residual (jRest, hRest). In such a text an injected term of Foo, inj{Foo, JSON}(foo(...)) with foo a
+  // constructor of Foo, is a term of the unextended sort that JSON's syntax has no string for, foo
+  // being none of a JSON value's kinds: t795's class (t803 (5), t795 (4)(a), (6)), decided converted,
+  // one string no sentence names, alone or as a part (rule [t795-t803-json2string-injected-converted],
+  // jNon). Where t795 (4)(a) is reversed nothing contests json.md:35-37 there, which states the same
+  // value. The constructor's arguments do not matter: the term is an element of Foo injected whatever
+  // they are. syntax at this site, the mutant t795-syntax-taken-injected, gives no value there (jNoVal).
   // Not ruled, so the ticket KK-WAVE0-S2-JSON-ARG (jOut): a text whose JSON sort has constructors of its
   // own (t475 (7), json.md:35-36's assumption set aside: jsonExtended); { 1 }, an object holding a value
   // that is no entry, and [ "k" : true ], an entry where a value stands (t795 (6), neither entry reads
@@ -6934,7 +6939,7 @@ module KORE-NATIVE
   // with no value leaves none (hookApp at argNone); a sentence of the text that applies the symbol is
   // eqTicket's (hookBy). The value is stated whether or not a one-value fact is written (t475 (2), the
   // prose). Controls: c1530-jsonk-t475-json2string-unnamed, c1531-jsonk-t795-converted,
-  // c1532-jsonk-object-value-ticket, c1800-kdt803-json-subsort-null.
+  // c1532-jsonk-object-value-ticket, c1800-kdt803-json-subsort-null, c1880-kdjsoninj-injected-converted.
   syntax Bool ::= jsonHook(String)                [function, total, symbol(jsonHook)]
                 | jsonSym(Map, Map, KoreSymbolId) [function, total, symbol(jsonSym)]
                 | jsonDecl(Map, SymDecl)          [function, total, symbol(jsonDecl)]
@@ -7058,10 +7063,14 @@ module KORE-NATIVE
        orBool jsonOwnSubs(Sy, At, Fu, L)
   rule jsonOwnSubs(Sy, At, Fu, ListItem(_) L) => jsonOwnSubs(Sy, At, Fu, L) [owise]
   // The argument's class: jIn, a term JSON's syntax has a string for (t475); jNon, t795's class; jOut,
-  // not ruled. jsonJoin is commutative: jOut over jNon over jIn. jRest, the argument of a text where no
-  // sentence states JSON2String's value (t803's inherited-constructors): no rule of kore.k as written
-  // produces it, and jsonJoin never meets it (jsonSubRead reads the joined class).
+  // not ruled. jsonJoin is commutative: jOut over jNoVal over jNon over jIn. jRest, the argument of a
+  // text where no sentence states JSON2String's value (t803's inherited-constructors): no rule of kore.k
+  // as written produces it, and jsonJoin never meets it (jsonSubRead reads the joined class). jNoVal, a
+  // place JSON2String has no value at (t795's syntax at an injected term of t803's sort, the mutant
+  // t795-syntax-taken-injected): no rule of kore.k as written produces it; a whole holding such a part
+  // has none either.
   syntax JCls ::= "jIn" [symbol(jIn)] | "jNon" [symbol(jNon)] | "jOut" [symbol(jOut)] | "jRest" [symbol(jRest)]
+                | "jNoVal" [symbol(jNoVal)]
   syntax JCls ::= jsonJoin(JCls, JCls)                         [function, total, symbol(jsonJoin)]
                 | jsonTop(Facts, KorePattern)                  [function, total, symbol(jsonTop)]      // the argument: a value, or an entry alone
                 | jsonVal(Facts, KorePattern)                  [function, total, symbol(jsonVal)]      // a place a value stands
@@ -7074,7 +7083,8 @@ module KORE-NATIVE
                 | jsonLit(Map, KoreSort, DvLit)                [function, total, symbol(jsonLit)]
   rule jsonJoin(jOut, _) => jOut
   rule jsonJoin(jIn, C) => C
-  rule jsonJoin(jNon, C) => #if C ==K jOut #then jOut #else jNon #fi
+  rule jsonJoin(jNon, C) => #if C ==K jOut orBool C ==K jNoVal #then C #else jNon #fi
+  rule jsonJoin(jNoVal, C) => #if C ==K jOut #then jOut #else jNoVal #fi
   rule jsonTop(facts(Fu, Di, In, At, Sy), `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(K:KorePattern, `kore'Patterns`(V:KorePattern, .KorePatterns))))
     => jsonJoin(jNon, jsonJoin(jsonKey(facts(Fu, Di, In, At, Sy), K), jsonVal(facts(Fu, Di, In, At, Sy), V)))   // an entry standing alone: t795's
     requires jsonCtor(Sy, At, G) ==K jcEntry
@@ -7084,6 +7094,13 @@ module KORE-NATIVE
   rule jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(\dv { D:KoreSort } ( L:KoreString ), .KorePatterns)))
     => jsonLit(At, A, litOf(At, A, L))
     requires injSym(Sy, At, G) andBool B ==K jsonSort(jsJ) andBool D ==K A andBool subBelow(A, B) in Fu
+  // An injection into SortJSON{} from t803's sort A (jsonOwnSort: a sort with a constructor of its own,
+  // no domain's sort) of a term whose head F is a constructor of A: t795's class, as at an infinite
+  // Float (the comment above, t803 (5)). A text holding such a sort is unextended only by t803's
+  // decided own-sort-productions (jsonSubOwn, jsonSubRead), else jsonArgsBy answers the ticket.
+  rule [t795-t803-json2string-injected-converted]: jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns))) => jNon
+    requires injSym(Sy, At, G) andBool B ==K jsonSort(jsJ) andBool subBelow(A, B) in Fu andBool notBool jsonDomain(At, A)
+     andBool jsonOwnSort(Sy, At, Fu, A) andBool jsonOwnCtors(Sy, At, A, ListItem(F))
   rule jsonVal(_, _) => jOut [owise]
   rule jsonValAt(_, jcNull, .KorePatterns) => jIn
   rule jsonValAt(Fa, jcObject, `kore'Patterns`(M:KorePattern, .KorePatterns)) => jsonItems(Fa, M, true)
@@ -7137,6 +7154,7 @@ module KORE-NATIVE
   rule [t795-json2string-converted]: jsonValue(jNon) => hUnnamed
   rule jsonValue(jOut) => hNone   // jsonArgsBy gives hargsJson at no jOut
   rule jsonValue(jRest) => hRest   // kk:t13-fn-no-equation's point, decided rest: the residual
+  rule jsonValue(jNoVal) => hNoValue   // t795's syntax: no value
   syntax String ::= ticketJsonArg() [function, total, symbol(ticketJsonArg)]   // JSON.json2string at an argument no entry rules
   rule ticketJsonArg() => "KK-WAVE0-S2-JSON-ARG"
 

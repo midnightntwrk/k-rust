@@ -3050,6 +3050,16 @@ misunderstanding = "kk:t803-json-sort-subsort-only's reading inherited-construct
   find = '''rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, C:JCls) => C'''
   replace = '''rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, _:JCls) => jRest'''
 
+# --- JSONK (kore.k section 11): kk:t795-json2string-non-json-term's reading syntax at a second site, an
+# injected term of kk:t803-json-sort-subsort-only's sort (kdjsoninj).
+[[mutation]]
+id = "t795-syntax-taken-injected"
+misunderstanding = "kk:t795-json2string-non-json-term's reading syntax is taken at an injected term of a sort with a constructor of its own below JSON (syntax JSON ::= Foo, kk:t803-json-sort-subsort-only's text, read unextended under the registry's decided own-sort-productions): json.md:8-12 holds there and JSON2String(inj{Foo, JSON}(foo())) has no value, foo() being none of a JSON value's kinds, json.md:35-37 notwithstanding (against the registry's decided default converted, row json2string-non-json-term: one string no sentence names). The edit is at the labelled rule t795-t803-json2string-injected-converted (kore.k section 11, JSONK, jsonVal); t795-syntax-taken is the same reading at t795's other terms. native/controls/c1880-kdjsoninj-injected-converted kills it: under converted j2s(inj{Foo, JSON}(foo())) is one string no sentence names and the end is {d}; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t795-t803-json2string-injected-converted]: jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns))) => jNon'''
+  replace = '''rule [t795-t803-json2string-injected-converted]: jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns))) => jNoVal'''
+
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
