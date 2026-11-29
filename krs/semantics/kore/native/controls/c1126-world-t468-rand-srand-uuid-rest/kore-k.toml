@@ -36,8 +36,7 @@
 #   residual under an application only (../SCHEMA.md 2.3, CONDNF), as at c995. The end is that one final,
 #   unconditioned.
 #   What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
-#   successor, {}; that is not the residual. A reading that names srandInt(1) .K, as the measured LLVM
-#   run gives, states a value no sentence states.
+#   successor, {}; that is not the residual.
 
 [inputs]
 DEF = { "$file" = "c1126-world-t468-rand-srand-uuid-rest.kore" }
