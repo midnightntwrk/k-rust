@@ -13,7 +13,8 @@ entry of the validity family is named. The literal is no pattern of matching log
 the module's theory would hold as an axiom something that is not a pattern, and no theory is this
 module's (t751 (3)); that is not a theory with no model, and the axiom is not left out with the other
 sentences read (t751 (3)-(4)). The request, a run from go in this module's theory, therefore has no
-answer, and the answer names the entry: refused("kk:t751-string-literal-pattern") (t751 (4)). It does
+answer, and the answer names the entry: refused("kk:t751-string-literal-pattern") (t751 (7), its
+refuses = true). It does
 not call the text invalid KORE, read the theory without the axiom (which would give go no successor
 and the end {go}), or give the literal a sort.
 '''

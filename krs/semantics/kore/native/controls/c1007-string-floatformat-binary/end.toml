@@ -24,7 +24,9 @@ itself, one element. Were (2)'s existence claim reversed, whether it has a value
 and no sentence reads it as none: the application would be of unknown definedness, and c of it would
 still denote exactly go's finals, its definedness condition absorbed (../SCHEMA.md 2.3, CONDNF), as at
 c990-kdundesc-t792-sort-rest. Either way c is a constructor, go's rule has no requires and c-terms are
-no left side (kk:t06-final-configuration). The end is {c(ff(1.0, "%Rb"))}, settled.
+no left side (kk:t06-final-configuration). The end is {c(ff(1.0, "%Rb"))}, settled, the Float
+written in its one spelling with its format's suffix, 1.0p53x11, as a Float operand of a kept
+application is written (c742-resid-kept-by-step).
 Why this program and not the plan's. The case plan wrote ff(Infinity, "%Re") and ff(-Infinity, "%RE")
 under kk:t472-floatformat-mpfr-precision, and the alternative ff(Infinity, "%RA"), "INF" under every
 reading of t797 (6), has no point of t472 or t797 open. Both rest on the value the token Infinity
@@ -41,4 +43,4 @@ host's "1" or "1p0") gives c of that string.
 '''
 
 [[end]]
-finals = ['Lblc{}(Lblff{}(\dv{SortF{}}("1.0"), \dv{SortT{}}("%Rb")))']
+finals = ['Lblc{}(Lblff{}(\dv{SortF{}}("1.0p53x11"), \dv{SortT{}}("%Rb")))']

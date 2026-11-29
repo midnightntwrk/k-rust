@@ -23,7 +23,9 @@
 #   and no sentence reads it as none: the application would be of unknown definedness, and c of it would
 #   still denote exactly go's finals, its definedness condition absorbed (../SCHEMA.md 2.3, CONDNF), as at
 #   c990-kdundesc-t792-sort-rest. Either way c is a constructor, go's rule has no requires and c-terms are
-#   no left side (kk:t06-final-configuration). The end is {c(ff(1.0, "%Rb"))}, settled.
+#   no left side (kk:t06-final-configuration). The end is {c(ff(1.0, "%Rb"))}, settled, the Float
+#   written in its one spelling with its format's suffix, 1.0p53x11, as a Float operand of a kept
+#   application is written (c742-resid-kept-by-step).
 #   Why this program and not the plan's. The case plan wrote ff(Infinity, "%Re") and ff(-Infinity, "%RE")
 #   under kk:t472-floatformat-mpfr-precision, and the alternative ff(Infinity, "%RA"), "INF" under every
 #   reading of t797 (6), has no point of t472 or t797 open. Both rest on the value the token Infinity
@@ -45,4 +47,4 @@ MODULE = "C1007-STRING-FLOATFORMAT-BINARY"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblff\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"%Rb\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblff\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"%Rb\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

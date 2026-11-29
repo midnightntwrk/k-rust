@@ -11,22 +11,25 @@ kompile writes for a symbol declared total; constructors go and c of one argumen
 one rewrite axiom go => c(f2i(NaN)), NaN a \dv of F. No name is read (kk:t405-hook-attribute
 [ruling.kore] (1) to (3)).
 The literal. NaN names a NaN of binary64 (kk:t90-float-literal-forms (3)); which NaN, and whether a
-NaN literal denotes one element, is t90's point nan-literal-identity, decided one-positive-nan (one
-element). The written end does not turn on that point: the literal occurs once, in the rule's right
-side, and under the decided reading it is one element; without it, it denotes the NaN data the
-interpretation gives it (some, by (3)), f2i takes each to one integer (below) and c each of those to
-one element, so in every model go's successors are exactly what c(f2i(NaN)) denotes, each final. The
-end is that one pattern either way, as at c990-kdundesc-t792-sort-rest, whose end is one pattern of
-unknown definedness.
-The value of f2i(NaN). No sentence states Float2Int's value at a NaN, which no integer is nearest to;
-the symbol is declared total, and its functional axiom states that f2i(NaN) denotes exactly one
-element: kk:t296-total-silent-hook, settled, whose own instance this is, Float2Int(NaN) is exactly one
-integer and none is named (its statement; the reading that a hook has no value where its prose
-states none is rejected there). So the application is the unnamed one, written as itself, one
-element. c is a constructor, go's rule has no requires and c-terms are no left side, so the end is
+NaN literal denotes one element, is t90's point nan-literal-identity, whose one reading is
+one-positive-nan (one element, its sign positive; the registry's float-nan-literal-identity decides
+that reading, so no default is leaned on). Its probe alternatives are no readings (t90's kore.k
+note), and none would move this end: occurrence-distinct and spelling-distinct need two occurrences
+or two spellings, and the literal occurs once; under negative-nan f2i(NaN) is still an integer none
+names (below).
+The value of f2i(NaN). This is kk:t143-float-special-operands's point float2int-non-finite, whose one
+reading is rest: no sentence states Float2Int's value at a NaN, which no integer is nearest to, and
+the symbol is declared total, so its value there is an integer the text does not name (t143's
+reason; the registry's float-to-int-non-finite decides rest, which is that one reading, so no
+default is leaned on). t143 rests it on kk:t296-total-silent-hook, settled, whose own instance this
+is, Float2Int(NaN) is exactly one integer and none is named (its statement; a reading that gives a
+hook no value where its prose states none is rejected there, by its (4)), and the functional axiom
+the text writes states that f2i(NaN) denotes exactly one element. So the application is the unnamed
+one, written as itself, one element. c is a constructor, go's rule has no requires and c-terms are no left side, so the end is
 {c(f2i(NaN))} (kk:t06-final-configuration), settled.
-What this control tells. The rejected no-value reading gives f2i(NaN) no value and go no successor
-under applied-blocks, {}; a mutant naming an integer there (0, or a host's saturated value) gives c of that integer.
+What this control tells. A no-value answer at the point (t143's no-value mutant, a divergence and no
+reading) gives f2i(NaN) no value and go no successor under applied-blocks, {}; a mutant naming an
+integer there (0, or a host's saturated value) gives c of that integer.
 '''
 
 [[end]]
