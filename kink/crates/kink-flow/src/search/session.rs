@@ -564,7 +564,7 @@ pub(crate) fn run_session(
     // job of a call's own pool is admitted by the command's one admission.
     let leads = search.jobs.clone().map(|admission| {
         let window = admission.jobs().ceiling.get();
-        super::ahead::Leads::new(admission, window)
+        super::ahead::Leads::new(admission, window, search.lead_runs())
     });
     let parts = search.worker_parts();
     std::thread::scope(|scope| {
@@ -614,6 +614,10 @@ pub(crate) fn run_session(
                 }
             };
             // A lead no call of the mutation took is dropped unread.
+            #[cfg(test)]
+            if search.lead.is_some() {
+                crate::results::UNFOLLOWED_LEADS.with(|leads| leads.set(leads.get() + 1));
+            }
             search.lead = None;
             if let Some(mismatch) = resolution_mismatches.remove(&index) {
                 search.mismatches.push(mismatch);
@@ -725,6 +729,10 @@ pub(crate) fn run_session(
             }
         }
     });
+    #[cfg(test)]
+    if let Some(admission) = &search.jobs {
+        crate::results::HELD_LEAD_RUNS.with(|held| held.set(admission.lead_runs_most()));
+    }
     drop(ahead);
     // Re-pin L1-4 fix 1 (review D5): `--verify` resolved every mutation of the list, so a memo
     // record that differs from the live resolution of a mutation it did not search (not selected

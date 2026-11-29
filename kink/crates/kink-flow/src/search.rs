@@ -246,16 +246,17 @@
 //! within the kill search, after the baseline pool has drained.
 //!
 //! Leads are made across mutations too ([`ahead::Leads`]). While the calling thread runs one
-//! mutation, the first program of the first call of each of the next N mutations (N the
-//! ceiling) is run on a worker, on a fork of the command's session, for each that would make a
+//! mutation, the first programs of the first call of each of the next N mutations (N the
+//! ceiling; at most `Search::lead_runs`'s cap each, and every lead's runs held within its
+//! budget) are run on a worker, on a fork of the command's session, for each that would make a
 //! live call given the stores then (`Search::lead_job`: a rule mutation, tier 1 on and not
 //! deciding it, every program of the call with its test already built, since building a test is
 //! the call's own step and its refusal the call's corpus error): the recorded killer alone where
 //! the lock names one with no valid record (first-kill, tier 2), else the first of the call's own
 //! order over every program of O with no valid record. At the mutation's turn its lead is taken
 //! (one still waiting is dropped, one in flight waited for), and only the call over exactly the
-//! lead's programs takes it, as its own lead: its run under the rule above, its reading of the
-//! call (refused, killed) for queueing the rest. A guess the search then does not follow, and a
+//! lead's programs takes it, as its own lead: its runs under the rule above, its reading of the
+//! call (refused, killed, how many tests it ran) for queueing the rest. A guess the search then does not follow, and a
 //! lead of a mutation the run never reaches, are dropped unread, so they change no output. The
 //! leads and the calls' own jobs share one admission ([`crate::jobs::Admission`]).
 //!

@@ -2,14 +2,29 @@
 //! calling thread runs the mutations before it ([`Leads`]).
 
 use super::*;
-use crate::jobs::Admission;
+use crate::jobs::{Admission, Drawn, LeadRuns};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
-/// What a worker's campaign call gave, as the jobs' queueing reads it: the call's order (its
-/// plan's program ids), whether the mutant was refused before any test ran, and whether the
-/// first test it ran killed.
-pub(super) type CallRead = (Vec<String>, bool, bool);
+/// What a worker's campaign call gave, as the jobs' queueing reads it.
+///
+/// A call under a test limit (kink-campaign `BaselineSession::with_mutant_test_limit`) plans the
+/// tests past its limit as `TestRun::SkippedAfterKill`, the variant a first-kill call plans the
+/// tests after its kill with: the plan tells them apart by place alone. Either way the test did
+/// not run, and once one test of a plan is skipped every later one is (the limit and a kill both
+/// hold from then on), so the tests that ran are the plan's prefix before its first skip, and
+/// whether one of them killed is all that is read of their outcomes.
+#[derive(Clone, Debug)]
+pub(super) struct CallRead {
+    /// The call's order: its plan's program ids.
+    pub(super) order: Vec<String>,
+    /// Whether the mutant was refused before any test ran.
+    pub(super) refused: bool,
+    /// Whether some test the call ran killed.
+    pub(super) killed: bool,
+    /// How many tests of `order` the call ran, from its start.
+    pub(super) ran: usize,
+}
 
 /// What every worker's campaign call is made with besides its own inputs: the command's
 /// specification, manifest and depth, the baseline's rule authors, the schedule and the
@@ -76,25 +91,30 @@ pub(super) fn worker_call<'a>(
         let ran = plan
             .tests
             .iter()
-            .find(|test| test.run != kink_campaign::TestRun::SkippedAfterKill);
-        Some((
-            plan.tests.iter().map(|test| test.test_id.clone()).collect(),
-            plan.mutant_failure.is_some(),
-            ran.is_some_and(|test| test.run.kills()),
-        ))
+            .take_while(|test| test.run != kink_campaign::TestRun::SkippedAfterKill)
+            .collect::<Vec<_>>();
+        Some(CallRead {
+            order: plan.tests.iter().map(|test| test.test_id.clone()).collect(),
+            refused: plan.mutant_failure.is_some(),
+            killed: ran.iter().any(|test| test.run.kills()),
+            ran: ran.len(),
+        })
     });
     Some((read, worker.into_session()))
 }
 
 /// A lead made ahead for one mutation ([`Leads`]): the call (its programs, candidate indices in
 /// corpus order) it was made for, what that worker's call gave, and the worker's session, which
-/// keeps the mutant run it made.
+/// keeps the mutant runs it made.
 pub(super) struct Lead<'a> {
     pub(super) order: Vec<usize>,
     pub(super) read: Option<CallRead>,
     pub(super) session: kink_campaign::BaselineSession<'a>,
     /// The admission's count of the mutant's load the session holds, while it is held unadopted.
     pub(super) held: Option<crate::jobs::Held>,
+    /// The runs the session keeps, drawn from the leads' budget until the call that takes them
+    /// ends ([`LeadRuns`]).
+    pub(super) drawn: Option<Drawn>,
 }
 
 /// A lead waiting for a worker: the mutation's turn (its place among the selected mutations),
@@ -121,20 +141,37 @@ struct State<'a, 'r> {
 }
 
 /// The leads of the mutations to come (`run --jobs`): for each of the next `window` selected
-/// mutations that would make a live call given the stores now, the first program of its first
-/// call (the lock's killer alone, when it names one with no valid record, else the first of the
-/// call's own order) is run on a worker thread ([`worker_call`] with a limit of one test), on a
-/// fork of the command's session. At the mutation's turn the calling thread takes its lead
-/// ([`Self::take`]): a lead still waiting is dropped and one in flight is waited for. The call
-/// whose programs are the lead's then adopts the run it kept where it is inside k-rust's promise
-/// (kink-campaign `BaselineSession::adopt_mutant_runs`), as it adopts the runs its own jobs make
-/// ([`Search::run_ahead`]); a lead of a guess the search does not follow is dropped unread.
+/// mutations that would make a live call given the stores now, the first tests of its first
+/// call (the lock's killer alone, when it names one with no valid record, else the call's own
+/// order) are run on a worker thread ([`worker_call`] with a limit of the runs the lead drew, at
+/// most [`LeadRuns::cap`]), on a fork of the command's session. At the mutation's turn the
+/// calling thread takes its lead ([`Self::take`]): a lead still waiting is dropped and one in
+/// flight is waited for. The call whose programs are the lead's then adopts the runs it kept
+/// where they are inside k-rust's promise (kink-campaign `BaselineSession::adopt_mutant_runs`),
+/// as it adopts the runs its own jobs make, and fans out whatever of its order the lead did not
+/// run ([`Search::run_ahead`]); a lead of a guess the search does not follow is dropped unread.
 ///
-/// Every lead is admitted by the command's [`Admission`], beside the jobs of the calls'
-/// own pools, so the command never has more than its ceiling of jobs in flight.
+/// Every lead is admitted by the command's [`Admission`], beside the jobs of the calls' own
+/// pools and after them ([`Admission::enter_ahead`]), so the command never has more than its
+/// ceiling of jobs in flight, and a lead never takes a slot a call's job waits for.
+///
+/// The runs the leads hold. A lead's session keeps every mutant run it made until its turn takes
+/// them, and the command's session then holds them until the call that took them ends. Nothing
+/// else bounds them: a run's evidence and its stepped cache are as large as the run made them,
+/// which no declared peak names (RUNMEM, the `--full` parent that held every program's run of a
+/// row, was this growth). So they are bounded by their count, over every lead in flight, made and
+/// taken: before it starts, a lead draws at most `cap` runs of the one `budget`
+/// ([`LeadRuns`]), and none while the budget is spent; it runs at most what it drew (its test
+/// limit); once made it gives back what its session does not keep ([`Drawn::settle`]: a
+/// first-kill lead that killed early, a refused mutant, a run not kept); and what it keeps is
+/// given back once its turn has taken it and that call has ended, or once it is dropped. The
+/// leads' runs held are then at most `budget` at every moment, whatever the window, the cap, the
+/// corpus's size or the mutations' outcomes. The memory is still read when a lead is admitted,
+/// beside every job in flight and every load held.
 pub(super) struct Leads<'a, 'r> {
     admission: Arc<Admission>,
     window: usize,
+    runs: LeadRuns,
     state: Mutex<State<'a, 'r>>,
     changed: Condvar,
 }
@@ -172,11 +209,12 @@ impl Drop for Running<'_, '_, '_> {
 
 impl<'a, 'r> Leads<'a, 'r> {
     /// The leads of a command whose jobs `admission` admits, made at most `window` mutations
-    /// ahead.
-    pub(super) fn new(admission: Arc<Admission>, window: usize) -> Self {
+    /// ahead, holding at most `runs` ([`LeadRuns`]).
+    pub(super) fn new(admission: Arc<Admission>, window: usize, runs: LeadRuns) -> Self {
         Self {
             admission,
             window,
+            runs,
             state: Mutex::new(State {
                 waiting: VecDeque::new(),
                 running: BTreeSet::new(),
@@ -260,8 +298,11 @@ impl<'a, 'r> Leads<'a, 'r> {
                 }
             }
             // A lead is work ahead: it starts only where the memory holds it beside every job
-            // in flight and every load held, never on the empty-pool rule alone.
-            let entered = self.admission.enter_ahead();
+            // in flight and every load held, never on the empty-pool rule alone, never while a
+            // call's job waits, and with the runs it may make drawn from the leads' budget. It
+            // waits for them before it takes its job, so a turn waiting for a lead in flight
+            // never waits for a lead that waits for runs only a later turn gives back.
+            let (entered, mut drawn) = self.admission.enter_ahead(self.runs);
             let job = {
                 let mut state = self.lock();
                 if state.closed {
@@ -279,12 +320,15 @@ impl<'a, 'r> Leads<'a, 'r> {
                 turn: job.turn,
                 lead: None,
             };
-            running.lead = make_lead(parts, job).map(|mut lead| {
+            running.lead = make_lead(parts, job, drawn.runs()).map(|mut lead| {
                 // The load it keeps counts against admission until the lead is dropped or taken.
                 lead.held = lead
                     .session
                     .holds_mutant_load()
                     .then(|| self.admission.hold());
+                // So do the runs it keeps, against the leads' budget.
+                drawn.settle(lead.session.mutant_runs().len());
+                lead.drawn = Some(drawn);
                 lead
             });
             drop(entered);
@@ -293,9 +337,9 @@ impl<'a, 'r> Leads<'a, 'r> {
     }
 }
 
-/// The lead of `job`, made on this thread ([`Leads`]); `None` when its generation, its runner or
-/// its call could not be made.
-fn make_lead<'a>(parts: &WorkerParts<'a>, job: LeadJob<'a, '_>) -> Option<Lead<'a>> {
+/// The lead of `job`, made on this thread ([`Leads`]), running at most `limit` tests; `None`
+/// when its generation, its runner or its call could not be made.
+fn make_lead<'a>(parts: &WorkerParts<'a>, job: LeadJob<'a, '_>, limit: usize) -> Option<Lead<'a>> {
     let generation = job
         .resolved
         .generation(parts.spec.validator.baseline())
@@ -308,13 +352,14 @@ fn make_lead<'a>(parts: &WorkerParts<'a>, job: LeadJob<'a, '_>) -> Option<Lead<'
         job.tests,
         &job.stops,
         job.session,
-        Some(1),
+        Some(limit),
     )?;
     Some(Lead {
         order: job.order,
         read,
         session,
         held: None,
+        drawn: None,
     })
 }
 
