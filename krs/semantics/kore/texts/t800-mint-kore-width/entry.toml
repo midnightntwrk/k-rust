@@ -1,7 +1,7 @@
 id = "t800-mint-kore-width"
 kind = "text"
 family = "integers"
-subject = "Which width a sort SortMInt{X} of a KORE text writes, X the sort at MInt's parameter Width (kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and (4): \"where X writes a width; which sorts write a width, and which width each writes, is not ruled here\"; kk:t427-mint-literal-width (4)). A text marks the width on the sort in two ways, by X's name and by the KORE key nat on X's declaration (sort Sort64{} [nat{}(\"64\")] marks 64 both ways), and by an MInt literal written at the sort: which mark a reader takes the width from at a sort at which no literal is written, where the sort's two marks part or one of them is missing."
+subject = "Which width a sort SortMInt{X} of a KORE text writes, X the sort at MInt's parameter Width (kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and (4): \"where X writes a width; X writes the width of the MInt literals at SortMInt{X}, and which width a sort that no literal marks writes is not ruled here\"; kk:t427-mint-literal-width (4)). A text marks the width on the sort in two ways, by X's name and by the KORE key nat on X's declaration (sort Sort64{} [nat{}(\"64\")] marks 64 both ways), and by an MInt literal written at the sort: which mark a reader takes the width from at a sort at which no literal is written, where the sort's two marks part or one of them is missing."
 rests_on = ["kk:t405-hook-attribute", "kk:t427-mint-literal-width", "kk:t454-sort-parametric-hook-signature", "kk:t798-hookless-library-sort-recognition"]
 
 [text]
