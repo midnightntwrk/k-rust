@@ -326,6 +326,8 @@ impl Search<'_, '_> {
                 });
             }
             let _taken = self.runner.clear_mutant_runs();
+            #[cfg(test)]
+            crate::results::HELD_MUTANT_RUNS.with(|held| held.borrow_mut().push(_taken.len()));
             drop(held);
             #[cfg(test)]
             crate::results::ADOPTED_MUTANT_RUNS.with(|ids| ids.borrow_mut().extend(_taken));
@@ -681,6 +683,41 @@ impl Search<'_, '_> {
             })
             .collect::<Vec<_>>();
         derive_mutant_report(&plan, &manifest, self.schedule)
+    }
+
+    /// The consecutive slices a full row's live programs `live` (L, corpus order) run in, each
+    /// one campaign call whose records are written once it is done ([`Search::search_full`]):
+    /// every slice holds at most [`Search::full_slice`] programs. L is one slice where tier 1 is
+    /// off (a program's outcome may then depend on the programs before it in the call, and no
+    /// record is written anyway) and for a grammar mutant, whose starts keep its calls whole.
+    ///
+    /// The cut bounds what a mutation holds in flight (the workers' sessions until the pool
+    /// drains, the mutant runs the command's session took for the call, the call's evidence)
+    /// and what a stopped run loses, to one slice. Where L is cut changes no output: each
+    /// record is a function of its key, and the slices fold into the row's one call.
+    pub(super) fn full_slices(&self, live: &[usize]) -> Vec<Vec<usize>> {
+        if self.tier1.is_none() || !self.starts.is_empty() || live.is_empty() {
+            return vec![live.to_vec()];
+        }
+        live.chunks(self.full_slice())
+            .map(<[usize]>::to_vec)
+            .collect()
+    }
+
+    /// The most programs of one slice of a full row ([`Search::full_slices`]):
+    /// [`FULL_SLICE_PER_JOB`] per job the command may run at once, at least [`FULL_SLICE_MIN`].
+    /// A slice ends only once its slowest program has run, so a slice of several rounds of the
+    /// pool keeps its workers busy for most of its time.
+    fn full_slice(&self) -> usize {
+        #[cfg(test)]
+        if let Some(slice) = crate::results::FULL_SLICE.with(std::cell::Cell::get) {
+            return slice;
+        }
+        let ceiling = self
+            .jobs
+            .as_ref()
+            .map_or(1, |admission| admission.jobs().ceiling.get());
+        FULL_SLICE_MIN.max(FULL_SLICE_PER_JOB.saturating_mul(ceiling))
     }
 
     /// The programs O of a mutation (README 5.6 step 2), as candidate indices, before its mutant
@@ -1259,8 +1296,19 @@ impl<'a> Search<'a, '_> {
         };
         let ids = self.ids(order);
         // The lead made ahead for this call, its run already adopted ([`super::ahead::Leads`]), or made now.
-        let read = match led {
-            Some(read) => read,
+        // A later slice of a full row ([`Search::full_slices`]) needs none: the mutant already
+        // ran unrefused in an earlier slice, and a full call's order is `order`, so every program
+        // is queued at once.
+        let (read, lead_ran) = match led {
+            Some(read) => (read, true),
+            None if self.mutant_ran && schedule == ScheduleMode::Full => (
+                (
+                    ids.iter().map(|id| (*id).to_owned()).collect(),
+                    false,
+                    false,
+                ),
+                false,
+            ),
             None => {
                 let all = (0..order.len()).collect::<Vec<_>>();
                 let lead_session = self.runner.fork_session(&ids);
@@ -1276,7 +1324,7 @@ impl<'a> Search<'a, '_> {
                 let Some(read) = read else {
                     return;
                 };
-                read
+                (read, true)
             }
         };
         let (call_order, refused, killed) = read;
@@ -1286,7 +1334,7 @@ impl<'a> Search<'a, '_> {
         // The rest of the call's order, by position in `order`, the lead's program left out.
         let rest = call_order
             .iter()
-            .skip(1)
+            .skip(usize::from(lead_ran))
             .filter_map(|id| ids.iter().position(|known| known == id))
             .collect::<Vec<_>>();
         // The earliest place in `rest` a job killed at (first-kill only).
