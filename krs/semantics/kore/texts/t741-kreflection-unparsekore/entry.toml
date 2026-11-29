@@ -79,7 +79,13 @@ value = "some-or-none"
 
 [[note]]
 implementation = "kcore"
-text = "This entry's point is kk:t468-rand-uuid-results's at a further hook, so it is decided by t468's registry row, random-and-uuid-results, and adds no row of its own. printKORE is not impure and depends on no world; that row's class is to be the hooks that are not total, with no stated value and no one-value fact."
+text = "This entry's point is kk:t468-rand-uuid-results's at a further hook, and it is decided by this entry's own registry row, unparsekore-results, with the outcome random-and-uuid-results gives t468's point. printKORE is not impure and depends on no world: its value depends on its argument alone, which K's text names none of."
+
+[default]
+parameter = "unparsekore-results"
+reading = "rest"
+decided_by = "KCore"
+reason = '''#unparseKORE (KREFLECTION.printKORE), declared function and not total: no sentence of K's text describes it, and its hook states nothing (kk:t405-hook-attribute A and B), so K's text states of each application only that it has at most one value (kk:t741-kreflection-unparsekore (4)). Unlike the world hooks its value depends on its argument alone, but K's text names none. The default should state exactly what the text states and no more: closure-none adds that there is no value at any argument, and any-member that there is one unnamed value at each, sentences K's text does not write. rest adds nothing: in each interpretation each application has its own value or none, and an implementation picks one and records its pick. closure-none and any-member stay readings and mutants. This is kk:t468-rand-uuid-results's point at further hooks. A default names a hypothesis; it discharges nothing.'''
 
 [rules]
 hook = ["KREFLECTION.printKORE"]

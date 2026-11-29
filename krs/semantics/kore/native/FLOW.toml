@@ -197,8 +197,10 @@ ticket = "KK-EQ-SILENT"
 reason = "t13 reason (6): the self-equation f(a) = f(a) fixes no value, so under the decided default rest the residual f(a) stays, and the end is W1's one conditioned final, f(a) cut by d's left side (end.toml's argument); kore.k answers KK-EQ-SILENT where the residual meets d's left side"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
-# with no one-value fact, in go's right side, which c(X) => d then drops. Under t468's row
-# random-and-uuid-results (rest) and t03's applied-blocks the end is the one conditioned final d
+# with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
+# row (io-world-results, kreflection-world-results, timer-results, ffi-world-results,
+# kreflection-sort-getsymbol-results, string-category-results; each rest, decided as t468's
+# random-and-uuid-results) and t03's applied-blocks the end is the one conditioned final d
 # under \ceil of the application, which d does not hold (each end.toml's argument). kore.k answers
 # KK-EQ-SILENT at the step from the c-term (krust krun of this branch's kore.k, 2026-11-29). While
 # waived these programs kill nothing: the any-member mutants they were written to kill

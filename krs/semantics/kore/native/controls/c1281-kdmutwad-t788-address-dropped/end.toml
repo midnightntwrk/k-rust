@@ -30,15 +30,16 @@ The strict end. Under any-member the finals are {d}; under closure-none {}, or {
 undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
 2.3, "Where a point bears", t03's even at a rule with no competitor): the end is open on
 kk:t788-ffi-world-results and kk:t03-applied-rule-blocks.
-The end under the registry's decided defaults, random-and-uuid-results's rest (kcore/open-points.toml,
-whose members include t788's seven hooks) and rule-blocks-with-undefined-result's applied-blocks. Under
+The end under the registry's decided defaults, ffi-world-results's rest (kcore/open-points.toml, t788's
+own row at its seven hooks, decided as t468's row random-and-uuid-results is) and
+rule-blocks-with-undefined-result's applied-blocks. Under
 rest each interpretation gives fa("f") one integer or none; under applied-blocks the finals are {d}
 where fa("f") has a value and {} where it has none. So in every model the finals are exactly what d
 conjoined with the predicate \ceil(fa("f")) denotes. d does not hold fa("f"), so the condition is not
 absorbed (../SCHEMA.md 2.3, CONDNF, absorption): the end is the one conditioned final
 \and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lblfa{}(\dv{SortT{}}("f")))), one list in every model
 while what it denotes varies (as at c13-t13-uncovered). Under undefined-rhs-does-not-block it would
-hold go where fa("f") has none as well, so the end rests on t03's default as well as on t468's row.
+hold go where fa("f") has none as well, so the end rests on t03's default as well as on t788's row.
 What this control tells. t788-any-member-taken (fa("f") one integer the text does not name, at every
 interpretation) gives {d}; t788-closure-none-taken gives {}; neither is this end. c1280, whose end
 holds the residual, cannot tell any-member from rest.
@@ -49,4 +50,4 @@ open = ["kk:t788-ffi-world-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lblfa{}(\dv{SortT{}}("f"))))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { ffi-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

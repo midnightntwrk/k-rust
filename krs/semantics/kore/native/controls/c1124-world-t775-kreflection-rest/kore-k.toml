@@ -32,8 +32,9 @@
 #   The strict end. Under closure-none no application has a value and go has no final; under
 #   any-member and rest the finals hold values no sentence names or none. No one end follows from the
 #   text: the end is open on kk:t775-kreflection-world.
-#   The end under the registry's decided default rest (parameter random-and-uuid-results,
-#   kcore/open-points.toml, whose members include t775's five hooks). Each application is its
+#   The end under the registry's decided default rest (parameter kreflection-world-results,
+#   kcore/open-points.toml, t775's own row at its five hooks, decided as t468's row
+#   random-and-uuid-results is). Each application is its
 #   interpretation's own value or none; nothing computes it, and it stays a residual of unknown
 #   definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go (under
 #   kk:t03-applied-rule-blocks's decided default applied-blocks where its right side has no value).
@@ -42,13 +43,15 @@
 #   (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term of the five
 #   applications denotes exactly the finals, its definedness condition absorbed, each residual under an
 #   application only (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned.
-#   What this control tells. t468-closure-none-taken-world (no value at any argument) gives go no
-#   successor, {}; that is not the residual. t468-any-member-taken-world (one unnamed value at every
+#   What this control tells. t468-closure-none-taken-world (no value at any argument), whose edit at
+#   kore.k's shared world rule reaches KREFLECTION's world hooks, gives go no successor, {}; that is not
+#   the residual, and t775-closure-none-taken, the same edit at those hooks alone, gives {} by its edit
+#   too. t468-any-member-taken-world (one unnamed value at every
 #   argument) has this end's pattern by meaning, rest's definedness condition being absorbed, and is told
 #   apart only by kore.k's stop, KK-WAVE0-L3-UNSTATED (no one-value fact is written). Under t03's
 #   undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) go is final where an
 #   application has none, an end conditioned on the applications' definedness, which kore.k answers
-#   KK-EQ-SILENT; so the end rests on t03's default as well as t468's. Kept apart from getsymbol (KREFLECTION.getKLabel, c990's
+#   KK-EQ-SILENT; so the end rests on t03's default as well as t775's. Kept apart from getsymbol (KREFLECTION.getKLabel, c990's
 #   entry kk:t792-kreflection-sort-getsymbol). c997 holds kompiledDir declared total, the unnamed value;
 #   here it is declared as K's text declares it, not total.
 

@@ -64,8 +64,9 @@ readings (closure-none, any-member, rest); the text does not decide it.
 The strict end. Under closure-none no application has a value and go has no final; under any-member
 and rest the finals hold values no sentence names or none. No one end follows from the text: the end
 is open on kk:t787-io-world-results.
-The end under the registry's decided default rest (parameter random-and-uuid-results,
-kcore/open-points.toml, whose members include t787's sixteen hooks). Each application is its
+The end under the registry's decided default rest (parameter io-world-results,
+kcore/open-points.toml, t787's own row at its sixteen hooks, decided as t468's row
+random-and-uuid-results is). Each application is its
 interpretation's own value or none; nothing computes it, and it stays a residual of unknown
 definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go (under
 kk:t03-applied-rule-blocks's decided default applied-blocks where its right side has no value). Where
@@ -74,10 +75,11 @@ every application is one element, c of the six is go's one successor, which no a
 has no final. So in every model the c-term of the six applications denotes exactly the finals, its
 definedness condition absorbed, each residual under an application only (../SCHEMA.md 2.3, CONDNF).
 The end is that one final, unconditioned.
-What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
-successor, {}; that is not the residual. Under t03's undefined-rhs-does-not-block go is final where
+What this control tells. t468-closure-none-taken-world (no value at any argument), whose edit at
+kore.k's shared world rule reaches the IO hooks, and t787-closure-none-taken, the same edit at the IO
+hooks alone, give go no successor, {}; that is not the residual. Under t03's undefined-rhs-does-not-block go is final where
 an application has none, an end conditioned on the applications' definedness, so the end rests on
-t03's decided default applied-blocks as well as on t468's rest. A reader that does not pass a hooked
+t03's decided default applied-blocks as well as on t787's rest. A reader that does not pass a hooked
 symbol at SortIOInt{}, SortIOString{} or SortIOFile{} (t798 not read, t405 [ruling.kore] (2)'s list
 taken to its letter) puts the six at signatures K's text does not state their hooks at, which is
 kk:t207-hook-result-sort (7)'s point. Under t207's decided default hook-carries the hooked symbol
@@ -93,4 +95,4 @@ open = "kk:t787-io-world-results"
 
 [default_end]
 finals = ['''Lblc{}(Lblop{}(\dv{SortString{}}("f"), \dv{SortString{}}("r")), Lbltl{}(\dv{SortInt{}}("3")), Lblgc{}(\dv{SortInt{}}("3")), Lblrd{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("4")), Lblac{}(\dv{SortInt{}}("3")), Lblmk{}(\dv{SortString{}}("kXXXXXX")))''']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { io-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

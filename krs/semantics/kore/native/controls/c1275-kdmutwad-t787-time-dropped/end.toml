@@ -27,8 +27,9 @@ The strict end. Under any-member the finals are {d}; under closure-none {}, or {
 undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
 2.3, "Where a point bears", t03's even at a rule with no competitor): the end is open on
 kk:t787-io-world-results and kk:t03-applied-rule-blocks.
-The end under the registry's decided defaults, random-and-uuid-results's rest (kcore/open-points.toml,
-whose members include t787's sixteen hooks) and rule-blocks-with-undefined-result's applied-blocks.
+The end under the registry's decided defaults, io-world-results's rest (kcore/open-points.toml, t787's
+own row at its sixteen hooks, decided as t468's row random-and-uuid-results is) and
+rule-blocks-with-undefined-result's applied-blocks.
 Under rest each interpretation gives tm() one integer or none; under applied-blocks the finals are
 {d} where tm() has a value and {} where it has none. So in every model the finals are exactly what d
 conjoined with the predicate \ceil(tm()) denotes: d's element where tm() has a value, nothing where
@@ -36,7 +37,7 @@ it has none. d does not hold tm(), so the condition is not absorbed (../SCHEMA.m
 absorption): the end is the one conditioned final \and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lbltm{}())),
 one list in every model while what it denotes varies (as at c13-t13-uncovered). Under
 undefined-rhs-does-not-block it would hold go where tm() has none as well, so the end rests on t03's
-default as well as on t468's row.
+default as well as on t787's row.
 What this control tells. t787-any-member-taken (tm() one integer the text does not name, at every
 interpretation) gives {d}; t787-closure-none-taken (no value at any argument) gives {}; neither is
 this end. c995-kdworld-t468-time-rest, whose end holds the residual, cannot tell any-member from rest:
@@ -48,4 +49,4 @@ open = ["kk:t787-io-world-results", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lbltm{}()))']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { io-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

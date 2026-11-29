@@ -34,8 +34,9 @@
 #   The strict end. Under closure-none no application has a value and go has no final; under
 #   any-member and rest the finals hold values no sentence names or none. No one end follows from the
 #   text: the end is open on kk:t788-ffi-world-results.
-#   The end under the registry's decided default rest (parameter random-and-uuid-results,
-#   kcore/open-points.toml). Each application is its interpretation's own value or none; nothing
+#   The end under the registry's decided default rest (parameter ffi-world-results,
+#   kcore/open-points.toml, t788's own row, decided as t468's row random-and-uuid-results is). Each
+#   application is its interpretation's own value or none; nothing
 #   computes it, and it stays a residual of unknown definedness. go's one rewrite axiom has no requires
 #   and no competitor, so it applies at go (under kk:t03-applied-rule-blocks's decided default
 #   applied-blocks where its right side has no value). Where every application is one element, c of the

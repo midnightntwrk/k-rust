@@ -39,8 +39,9 @@
 #   The strict end. Under closure-none no application has a value and go has no final; under
 #   any-member and rest the finals hold values no sentence names or none. No one end follows from the
 #   text: the end is open on kk:t789-unification-world-results.
-#   The end under the registry's decided default rest (parameter random-and-uuid-results,
-#   kcore/open-points.toml, whose members include t789's seven hooks). Each application is its
+#   The end under the registry's decided default rest (parameter unification-world-results,
+#   kcore/open-points.toml, t789's own row at its seven hooks, decided as t468's row
+#   random-and-uuid-results is). Each application is its
 #   interpretation's own value or none; nothing computes it, and it stays a residual of unknown
 #   definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go (under
 #   kk:t03-applied-rule-blocks's decided default applied-blocks where its right side has no value).
@@ -56,7 +57,7 @@
 #   apart only by kore.k's stop, KK-WAVE0-L3-UNSTATED (no one-value fact is written). Under t03's
 #   undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) go is final where an
 #   application has none, an end conditioned on the applications' definedness, which kore.k answers
-#   KK-EQ-SILENT; so the end rests on t03's default as well as t468's. A reading that names
+#   KK-EQ-SILENT; so the end rests on t03's default as well as t789's. A reading that names
 #   #variables(.K) the empty set or #unifiable(k5, k5) true, which no sentence states, departs from this
 #   end too: its final holds that value in place of the residual.
 

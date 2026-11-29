@@ -8,7 +8,7 @@ Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and 
 derivation below uses only the hand-written sentences, which the shaped text keeps.
 Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
 SortS{} alone; tm is not total and gains no one-value axiom, so whether tm() has a value stays
-t468's decided rest.
+t787's decided rest.
 The text: c993-kdundesc-t468-sext-rest's shape, with tm declared with hook{}("IO.time") at () : N, N a
 sort hooked INT.Int, function{}() and no total{}(), as K's text declares #time, and the rewrite axiom
 go => c(tm()). No name is read.
@@ -16,8 +16,9 @@ The value of tm(). IO.time is world-dependent: K's text says #time() reads the c
 element of the theory an application is (kk:t771-io-world-hooks (1)). tm is a function, so tm() is one
 integer or nothing, the same at every occurrence in a model; no one-value fact is written. Whether it
 has a value is kk:t468-rand-uuid-results's point (its (5)), which t771 (13) leaves to it and which
-kk:t787-io-world-results (4) takes at the IO hooks with t468's readings. The answer is taken under the
-registry row random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation gives
+kk:t787-io-world-results (4) takes at the IO hooks with t468's readings. The answer is taken under
+t787's own registry row io-world-results (kcore/open-points.toml), decided rest as t468's row
+random-and-uuid-results is: each interpretation gives
 the application its own Int or none, and kore.k computes nothing there, the application staying a
 residual of unknown definedness (kore.k section 11, KKWORLD, [t468-world-rest]). go's rule has no
 requires, so it applies at go under t03's decided default applied-blocks; where tm() is one element v,
@@ -28,11 +29,12 @@ CONDNF), as at c993. The end is that one final, unconditioned.
 The strict end. The text does not decide t787's point at IO.time: under closure-none tm() has no value
 and go has no final, {}; under any-member and rest the final holds a value no sentence names. No one
 end follows from the text, so the strict end is open on kk:t787-io-world-results. The end above is the
-[default_end], under the registry's decided defaults it rests on: rest (parameter
-random-and-uuid-results, kk:t468-rand-uuid-results's row, which t787 (4) takes at the IO hooks) and
-t03's applied-blocks (parameter rule-blocks-with-undefined-result), as at c1120.
-What this control tells. t468-closure-none-taken-world (no value at any argument) gives go no
-successor under applied-blocks, {}; that is not the residual. Before KKWORLD kore.k answered
+[default_end], under the registry's decided defaults it rests on: rest (parameter io-world-results,
+kk:t787-io-world-results's own row) and t03's applied-blocks (parameter
+rule-blocks-with-undefined-result), as at c1120.
+What this control tells. t787-closure-none-taken (no value at the IO hooks), and
+t468-closure-none-taken-world, whose edit at kore.k's shared world rule reaches the IO hooks too, give
+go no successor under applied-blocks, {}; that is not the residual. Before KKWORLD kore.k answered
 KK-WAVE0-S2-HOOK here.
 '''
 
@@ -41,4 +43,4 @@ open = "kk:t787-io-world-results"
 
 [default_end]
 finals = ['Lblc{}(Lbltm{}())']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { io-world-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
