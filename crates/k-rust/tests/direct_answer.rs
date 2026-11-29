@@ -1308,3 +1308,90 @@ fn a_domain_value_at_a_sort_hooked_alone_is_its_hooks_value() {
         );
     }
 }
+
+/// The record of the native control `control` in `mode`.
+fn control_record(control: &str, mode: ReadingModeArg) -> k_rust::direct_answer::DirectRecord {
+    let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
+    let (text, start, module) = case_inputs(&document);
+    direct_record(&text, &module, &start, BUDGET, mode).unwrap()
+}
+
+/// The finals `end.toml` of the native control `control` states as its one end.
+fn control_finals(control: &str) -> Vec<String> {
+    let end: toml::Table = fs::read_to_string(catalogue().join(format!(
+        "native/controls/{control}/end.toml"
+    )))
+    .unwrap()
+    .parse()
+    .unwrap();
+    end["end"].as_array().unwrap()[0]["finals"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|final_| compact(final_.as_str().unwrap()))
+        .collect()
+}
+
+/// c56-h3-keq-true: `KEQUAL.eq` at `(K, K) : B`, `B` hooked `BOOL.Bool` under another name than
+/// `SortBool`. The library's value `true` is a Boolean, an element of `B` (kk:t405-hook-attribute
+/// D), so it stands at the declared sort as `\dv{SortB{}}("true")` (kk:t207-hook-result-sort
+/// (1)), and the end is end.toml's in both modes. Before, the evaluator's `\dv{SortBool{}}` was
+/// dropped as of another sort, and the run stopped at an unevaluated `KEQUAL.eq`.
+#[test]
+fn c56_keq_at_a_bool_sort_of_another_name_answers_its_end() {
+    let control = "c56-h3-keq-true";
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match control_record(control, mode).answer {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), control_finals(control), "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
+// c58-h3-keq-ctors-apart's KEQUAL part with its apartness carried by `constructor{}()`, not by
+// written facts (which krust reads on another branch): `a` and `b` two constructors of KItem.
+const KEQ_CTORS_APART: &str = r#"
+[]
+module M
+  sort SortS{} []
+  sort SortK{} []
+  sort SortKItem{} []
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol kseq{}(SortKItem{}, SortK{}) : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lbleqk{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), functional{}(), hook{}("KEQUAL.eq")]
+  hooked-symbol Lblnek{}(SortK{}, SortK{}) : SortB{} [function{}(), total{}(), functional{}(), hook{}("KEQUAL.ne")]
+  symbol Lbld{}(SortB{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), Lbld{}(Lbleqk{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lblb{}(), dotk{}())), Lblnek{}(kseq{}(Lbla{}(), dotk{}()), kseq{}(Lblb{}(), dotk{}())))) []
+endmodule []
+"#;
+
+/// The KEQUAL part of c58-h3-keq-ctors-apart and c57-h3-keq-literals-apart: `KEQUAL.eq` and
+/// `KEQUAL.ne` of two different sequences at `(K, K) : B`, `B` hooked `BOOL.Bool`. The values
+/// `false` and `true` are Booleans, elements of `B`, and stand at the declared sort
+/// (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1)): the final is
+/// `d(\dv{SortB{}}("false"), \dv{SortB{}}("true"))`, c57's shape with c58's arguments.
+#[test]
+fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match direct_record(KEQ_CTORS_APART, "M", "Lblgo{}()", BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Finals(finals) => assert_eq!(
+                printed(&finals),
+                [compact(
+                    r#"Lbld{}(\dv{SortB{}}("false"), \dv{SortB{}}("true"))"#
+                )],
+                "{mode:?}"
+            ),
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}

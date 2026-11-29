@@ -67,10 +67,23 @@ impl BuiltDomainValues {
         &self,
         facts: &dyn crate::builtin::DeclarationFacts<Sort = Sort>,
     ) -> bool {
+        self.of_their_sorts_kinds_but(facts, None)
+    }
+
+    /// [`Self::of_their_sorts_kinds`], not asking of a construction equal to `placed`: the
+    /// hook's value as its builder spelled it, which the evaluation entry has placed at the
+    /// application's declared sort, a sort of the value's kind (`builtin::at_declared_domain`).
+    /// The placed term is itself a construction recorded here, and asked.
+    pub(crate) fn of_their_sorts_kinds_but(
+        &self,
+        facts: &dyn crate::builtin::DeclarationFacts<Sort = Sort>,
+        placed: Option<&Term>,
+    ) -> bool {
         BUILT.with_borrow(|built| {
             built[self.start..].iter().all(|(term, kind)| {
-                matches!(term.kind(), TermKind::DomainValue { sort, .. }
-                    if facts.domain_kind(sort) == Some(*kind))
+                placed == Some(term)
+                    || matches!(term.kind(), TermKind::DomainValue { sort, .. }
+                        if facts.domain_kind(sort) == Some(*kind))
             })
         })
     }

@@ -1434,12 +1434,24 @@ fn evaluate_composed(
     )?;
     let result = match result {
         BuiltinResult::Value(value) => {
+            // The builders spell a builtin value at its builtin sort's name (`\dv{SortBool{}}`),
+            // which is that value at the application's declared sort only where the sort is that
+            // name. Where the declared sort is another sort of the value's kind by its hook
+            // (`SortB` hooked `BOOL.Bool`), the value is an element of it, its domain being the
+            // hook's (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1): the value of a
+            // hooked symbol is an element of its declared result sort), and it is placed there.
+            let (value, placed) = match facts
+                .and_then(|facts| at_declared_domain(&value, result_sort, facts))
+            {
+                Some(at_sort) => (at_sort, Some(value)),
+                None => (value, None),
+            };
             // A builtin hook declared at a sort whose hook gives its values another kind (a sort
             // hooked `FLOAT.Float` under another name, a token sort for a `STRING` result) builds
             // a domain value of another kind than the definition gives its sort: no value of the
             // application's sort.
             if let (Some(facts), Some(built)) = (facts, &built)
-                && !built.of_their_sorts_kinds(facts)
+                && !built.of_their_sorts_kinds_but(facts, placed.as_ref())
             {
                 return evaluation.exit(Ok(BuiltinResult::NotApplicable));
             }
@@ -1689,6 +1701,27 @@ fn builtin_value_operands<'a>(
 fn misread_by_name(argument: &Term, facts: &dyn DeclarationFacts<Sort = Sort>) -> bool {
     let sort = argument_sort(argument);
     DomainKind::named(&*sort).is_some_and(|named| facts.domain_kind(&sort) != Some(named))
+}
+
+/// `value`, a domain value a hook's builder spelled at its builtin sort's name, as the same
+/// value at `result_sort`, the application's declared sort, where that is another sort the
+/// definition gives the value's kind by its hook ([`DeclarationFacts::domain_kind`]): the one
+/// value of that kind, an element of the declared sort (kk:t405-hook-attribute D). `None` where
+/// `value` is no such domain value, or already of `result_sort`.
+fn at_declared_domain(
+    value: &Term,
+    result_sort: &Sort,
+    facts: &dyn DeclarationFacts<Sort = Sort>,
+) -> Option<Term> {
+    let TermKind::DomainValue { sort, value: text } = value.kind() else {
+        return None;
+    };
+    if sort == result_sort {
+        return None;
+    }
+    let kind = DomainKind::named(sort)?;
+    (facts.domain_kind(result_sort) == Some(kind))
+        .then(|| Term::domain_value_of_canonical(kind, *result_sort, text.clone()))
 }
 
 /// The sort of `term`, borrowed where the term holds it.
@@ -1952,8 +1985,7 @@ fn evaluate_hook_with_context(
         }
         "IO.write" => {
             return io_write(arguments, result_sort, definition, execution);
-        }
-        _ => {
+        }        _ => {
             return match HookName::parse(hook).map(HookName::kind) {
                 Some(HookNamespace::List) => {
                     list::evaluate(hook, arguments, sort_graph, result_collection)
