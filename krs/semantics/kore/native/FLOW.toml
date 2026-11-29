@@ -351,7 +351,10 @@ reason = "depends on c80-h1-unhooked-sortint's waived expectation (ticket KK-WAV
 # t396-stated-laws-only-taken-apart (t396-stated-laws-only-apart before KDINTEG Q1's rename) had a
 # mutation waiver here (ticket NOMODEL): no program could kill it while kore.k did not detect a
 # theory with no model at a fact. NOMODEL built that check (kore.k section 3, "no model under the
-# unit law"), and native/controls/c170-nomodel-t396-unit-ctor kills it, so the waiver is gone.
+# unit law"), and native/controls/c170-nomodel-t396-unit-ctor kills it, so the waiver is gone. At
+# KCore's rel53 both stated-laws-only mutations are retired (t396's default constructors-unless-equated
+# withholds the facts at a unit law itself); t396-constructors-for-sort-taken, which c170 kills, takes
+# their place (MUTATIONS.toml).
 
 # The order controls c67-c69 and c83 had expectation waivers here (INTEG-G, ticket KK-GUARDED-FACT):
 # dropped by GUARD, which builds the guarded fact (kore.k section 12, headValueWhy), so they hold

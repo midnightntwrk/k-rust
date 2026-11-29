@@ -1,0 +1,20 @@
+[]
+module C1754-KDT396-T493-FORALL-EQUATED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // k carries injective{}() alone: no constructor{}(), no functional{}()
+  symbol Lblk{}(SortS{}) : SortS{} [injective{}()]
+  // a, b, c and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortS{}))) []
+  // a and b are apart; no sentence states whether k is injective
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // an equation headed by k under a top-level \forall prefix: for every X of S, k(X) is a where X is c
+  axiom{R} \forall{R} (X:SortS{}, \implies{R} (\equals{SortS{}, R} (X:SortS{}, Lblc{}()), \equals{SortS{}, R} (Lblk{}(X:SortS{}), Lbla{}()))) []
+  // k(a) steps to a
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lbla{}()), Lbla{}()) []
+endmodule []
