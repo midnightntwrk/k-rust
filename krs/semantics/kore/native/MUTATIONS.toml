@@ -3032,7 +3032,7 @@ misunderstanding = "A probe, no reading: decodeBytes' domain at UTF-16 (kk:t539-
 
 [[mutation]]
 id = "t90-nan-literal-identity-occurrence-distinct-taken"
-misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): two occurrences of one NaN literal may denote different elements, so the literal is not one element and a term that holds it has no one-value fact (the ticket, as before KDNANK), against t90's point nan-literal-identity, decided one-positive-nan (parameter float-nan-literal-identity): every NaN literal of a format denotes one element of the format, whatever its spelling. The edit is at the rule t90-nan-literal-one-element (kore.k, FLOATSLICE, litWhy). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 001, hooks/README.md:1163): c(true, true, false, true, false) under kore.k; taken, KK-WAVE0-S2-FLOAT-NAN (also at c931 and c932; krust krun of the mutant's own kcompile, KDNANK)"
+misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): two occurrences of one NaN literal may denote different elements, so the literal is not one element and a term that holds it has no one-value fact (the ticket, as before KDNANK), against t90 (3), which states it since KCore's rel65 (a literal is a constant; domains.md:1484-1490, 1497): every NaN literal of a format denotes one element of the format, whatever its spelling. The id keeps the point's former name, nan-literal-identity (now nan-literal-sign, the literal's sign alone). The edit is at the rule t90-nan-literal-one-element (kore.k, FLOATSLICE, litWhy). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 001, hooks/README.md:1163): c(true, true, false, true, false) under kore.k; taken, KK-WAVE0-S2-FLOAT-NAN (also at c931 and c932; krust krun of the mutant's own kcompile, KDNANK)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-nan-literal-one-element]: litWhy(dvLitFloat(fNaN(_, _))) => noWhy'''
@@ -3040,7 +3040,7 @@ misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k not
 
 [[mutation]]
 id = "t90-nan-literal-identity-spelling-distinct-taken"
-misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): each spelling of a NaN literal of one format its own element, so NaN and NaNd are two elements of binary64, against t90's point nan-literal-identity, decided one-positive-nan (parameter float-nan-literal-identity): every NaN literal of a format denotes one element, whatever its spelling, the suffix naming the format (domains.md:1484-1490). The edit is at the rule t90-nan-literal-spellings-one (kore.k, FLOATSLICE, dvMatchBy). Killed in the manner of PROBE14b's cases 001-003 (hooks/README.md:1250), by krust krun of the mutant's own kcompile (KDNANK): native/controls/c930-kdnank-nan-spelling-keq, c(true, true, false, true, false) under kore.k, taken c(false, false, false, true, false); c931-kdnank-nan-spelling-set, {} under kore.k (SET.concat of NaN and NaNd shares an item, t35), taken the set of both; c932-kdnank-nan-spelling-map, {c(2.0p53x11)} under kore.k, taken {} (NaNd no key)"
+misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): each spelling of a NaN literal of one format its own element, so NaN and NaNd are two elements of binary64, against t90 (3), which states it since KCore's rel65: every NaN literal of a format denotes one element, whatever its spelling, the suffix naming the format (domains.md:1484-1490) and the third production writing one token before it (1497). The edit is at the rule t90-nan-literal-spellings-one (kore.k, FLOATSLICE, dvMatchBy). Killed in the manner of PROBE14b's cases 001-003 (hooks/README.md:1250), by krust krun of the mutant's own kcompile (KDNANK): native/controls/c930-kdnank-nan-spelling-keq, c(true, true, false, true, false) under kore.k, taken c(false, false, false, true, false); c931-kdnank-nan-spelling-set, {} under kore.k (SET.concat of NaN and NaNd shares an item, t35), taken the set of both; c932-kdnank-nan-spelling-map, {c(2.0p53x11)} under kore.k, taken {} (NaNd no key)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-nan-literal-spellings-one]: dvMatchBy(false, dvLitFloat(fNaN(N1, M1)), dvLitFloat(fNaN(N2, M2)))
@@ -3050,11 +3050,19 @@ misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k not
 
 [[mutation]]
 id = "t90-nan-literal-identity-negative-nan-taken"
-misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): a NaN literal denotes the negative NaN of its format, so signFloat at it is true, against t90's point nan-literal-identity, decided one-positive-nan (parameter float-nan-literal-identity): the NaN whose sign is positive. The edit is at the rule t90-nan-literal-sign-positive (kore.k, FLOATSLICE, fSign). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 011, hooks/README.md:1163): c(true, true, false, true, false) under kore.k; taken, c(true, true, false, true, true) (krust krun of the mutant's own kcompile, KDNANK)"
+misunderstanding = "A probe, no reading (kk:t90-float-literal-forms's kore.k note): a NaN literal denotes the negative NaN of its format, so signFloat at it is true, against t90's point nan-literal-sign (nan-literal-identity before rel65), decided one-positive-nan (parameter float-nan-literal-identity): the NaN whose sign is positive. The edit is at the rule t90-nan-literal-sign-positive (kore.k, FLOATSLICE, fSign). native/controls/c930-kdnank-nan-spelling-keq kills it (in the manner of PROBE14's case 011, hooks/README.md:1163): c(true, true, false, true, false) under kore.k (c930's default end); taken, c(true, true, false, true, true) (krust krun of the mutant's own kcompile, KDNANK)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(false)'''
   replace = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(true)'''
+
+[[mutation]]
+id = "t90-nan-literal-sign-rest-taken"
+misunderstanding = "kk:t90-float-literal-forms's reading rest is taken at nan-literal-sign: the NaN literal of a format names one element (t90 (3)) whose sign no sentence names, so signFloat, declared total (domains.md:1536), has at it one value per interpretation that no sentence names, the unnamed application of the hook (hUnnamed, as at t143-nan-sign-after-negation-rest), against the registry's decided one-positive-nan (parameter float-nan-literal-identity: the NaN whose sign is positive, signFloat false; KCore's rel65). The edit is at the rule t90-nan-literal-sign-positive (kore.k, FLOATSLICE, fSign). native/controls/c930-kdnank-nan-spelling-keq kills it: c(true, true, false, true, false) under the default (c930's default end); taken, the fifth argument the application sign(NaND) unnamed"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hBool(false)'''
+  replace = '''rule [t90-nan-literal-sign-positive]: fSign(fNaN(_, _)) => hUnnamed'''
 
 [[mutation]]
 id = "t143-nan-sign-after-negation-sign-kept-taken"

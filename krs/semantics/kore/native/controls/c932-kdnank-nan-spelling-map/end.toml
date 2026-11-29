@@ -17,20 +17,20 @@ whose element symbol is declared at (SortKItem{}, SortKItem{}). So M is the fini
 to KItem (kk:t34-collection-values).
 The literals. NaNf is a NaN literal of binary32, NaN and NaNd NaN literals of binary64 (domains.md:1497,
 1484-1490); 1.0f is 1 in binary32 and 2.0 is 2 in binary64 (kk:t90-float-literal-forms (2)).
-t90's point nan-literal-identity ((3)) is decided one-positive-nan (registry parameter
-float-nan-literal-identity): every NaN literal of a format denotes one element of the format,
-whatever its spelling, and NaN literals of different formats are different elements. So NaN and NaNd
-are one element, and NaNf is another. The reading's evidence is measured behaviour where the text is
-silent (PROBE14, crates/k-rust/tests/fixtures/reference/hooks/README.md:1163; PROBE14b, README.md:1250,
-whose Map observation updated a map at the two spellings; this control reads MAP.lookup, which kore.k
-reads), not a sentence of the text.
+t90 (3) states that every NaN literal of a format denotes one element of the format, whatever its
+spelling, and that NaN literals of different formats are different elements: a literal is a
+constant, the suffix names the format, and the third production writes one token before it. So NaN
+and NaNd are one element, and NaNf is another, under each reading of t90's point nan-literal-sign
+(the element's sign, which this control does not read). PROBE14b
+(crates/k-rust/tests/fixtures/reference/hooks/README.md:1250) updated a map at the two spellings;
+this control reads MAP.lookup, which kore.k reads.
 The value. The two maps have no key in common (NaNf and NaN are apart), so concat is the map of both
 pairs (kk:t36-map-concat). Its key NaN is the element NaNd denotes, so the lookup at NaNd is the value
 that map pairs with it, 2 in binary64 (kk:t37-map-lookup-missing: the value M pairs with K where K is
 a key of M). The end writes it in kore.k's one spelling of a number, its exact decimal expansion and
 the suffix pNxM, which t90's readings read as that datum: 2.0p53x11. c's argument has one value and
 nothing applies to c-terms, so the end is {c(2.0p53x11)}.
-What this control tells. Under nan-literal-identity's probe alternative spelling-distinct (NaN and
+What this control tells. Under the probe alternative spelling-distinct (NaN and
 NaNd two elements of binary64; mutation t90-nan-literal-identity-spelling-distinct-taken) NaNd is no
 key of the map, so the lookup has no value and the end is {}. Under occurrence-distinct (the literal
 not one element; t90-nan-literal-identity-occurrence-distinct-taken) the keys are undecided:

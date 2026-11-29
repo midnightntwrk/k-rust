@@ -12397,13 +12397,14 @@ module KORE-NATIVE
   // A Float literal is one element where its value is stated (fVal); a literal kore.k does not
   // compute has no fact kore.k states: its ticket, never a match. A token and a NaN literal: below.
   rule litWhy(dvLitFloat(fVal(_))) => noWhy
-  // A NaN literal (KDNANK): kk:t90-float-literal-forms's point nan-literal-identity, which the
-  // registry decides one-positive-nan (parameter float-nan-literal-identity; t90 (3) leaves which NaN
-  // a literal names, and whether two NaN literals denote one element, unstated). The reading's
-  // statement: every NaN literal of a format, a string of the third production with that format's
-  // suffix (domains.md:1497), denotes one element of the format, whatever its spelling, a NaN whose
-  // sign is positive, and NaN literals of different formats are different elements. So the \dv is
-  // one element (here); two NaN literals of other text are one element where their suffixes name one
+  // A NaN literal (KDNANK): kk:t90-float-literal-forms (3) states, since KCore's rel65, that every
+  // NaN literal of a format, a string of the third production with that format's suffix
+  // (domains.md:1497), denotes one element of the format, whatever its spelling, and that NaN
+  // literals of different formats are different elements: a literal is a constant, the suffix names
+  // the format (1484-1490), and the production writes one token before it. That element's sign is
+  // t90's point nan-literal-sign (nan-literal-identity before rel65), which the registry decides
+  // one-positive-nan (parameter float-nan-literal-identity): a NaN whose sign is positive. So the
+  // \dv is one element (here); two NaN literals of other text are one element where their suffixes name one
   // format (1484-1490: NaN, NaNd, NaND and NaNp53x11 at binary64; NaNf, NaNF and NaNp24x8 at
   // binary32), apart where they name two (t90-nan-literal-spellings-one); and signFloat at one is
   // false (t90-nan-literal-sign-positive, at fSign). The reader holds a NaN literal by its format
@@ -12412,7 +12413,7 @@ module KORE-NATIVE
   // the other, so they are no one element. Against a token or a literal kore.k does not compute,
   // that literal's ticket (fInfMatchWhy, litWhy). Alternatives, probes with no reading (t90's
   // kore.k note), mutations t90-nan-literal-identity-occurrence-distinct-taken (no one-value fact),
-  // -spelling-distinct-taken and -negative-nan-taken.
+  // -spelling-distinct-taken and -negative-nan-taken (their ids keep the point's former name).
   rule [t90-nan-literal-one-element]: litWhy(dvLitFloat(fNaN(_, _))) => noWhy
   rule [t90-nan-literal-spellings-one]: dvMatchBy(false, dvLitFloat(fNaN(N1, M1)), dvLitFloat(fNaN(N2, M2)))
     => #if N1 ==Int N2 andBool M1 ==Int M2 #then matched(.Map) #else apart #fi [priority(40)]
@@ -12971,9 +12972,11 @@ module KORE-NATIVE
   // zero literal by t290's decided written-sign throughout (fZeroLit, the writer), so 0.0pNxM is the
   // positive zero, sign false, and -0.0pNxM the negative one, sign true. At a NaN literal: false,
   // by the registry's decided one-positive-nan (parameter float-nan-literal-identity, t90's point
-  // nan-literal-identity): the literal denotes the NaN of its format whose sign is positive, and
-  // signFloat retrieves the sign bit, true where it is set (1532-1536). Alternative: the probe
-  // t90-nan-literal-identity-negative-nan-taken (the literal the negative NaN).
+  // nan-literal-sign): the literal denotes the NaN of its format whose sign is positive, and
+  // signFloat retrieves the sign bit, true where it is set (1532-1536). Alternatives: t90's reading
+  // rest, the sign the interpretation's and signFloat (total, 1536) the unnamed application there
+  // (t90-nan-literal-sign-rest-taken), and the probe t90-nan-literal-identity-negative-nan-taken
+  // (the literal the negative NaN).
   // At a token (KDFLOAT8; a8's ruling of 2026-11-28): two grounds together fix the bit.
   // (a) The registry row float-infinity-token-order, t144's decided ends: Infinity and +Infinity
   // name the value above every other Float value and -Infinity the value below every other, each an

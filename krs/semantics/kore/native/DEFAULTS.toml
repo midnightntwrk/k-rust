@@ -1022,13 +1022,14 @@ parameter = "constructor-overloading-function"
 reading = "kk:t330-ovl-fun-ctor#overload-equal"
 labels = ["KORE-NATIVE.t330-overload-equal", "KORE-NATIVE.t330-overload-equal-read"]
 
-# KDNANK: t90's nan-literal-identity, decided one-positive-nan (controls c930-c932), and t143's
-# nan-sign-after-negation, decided rest (control c933).
+# KDNANK: t90's nan-literal-sign (named nan-literal-identity before KCore's rel65 settled the
+# literal's identity in t90 (3), which c931 and c932 control), decided one-positive-nan (control
+# c930), and t143's nan-sign-after-negation, decided rest (control c933).
 [[default]]
 entry = "kk:t90-float-literal-forms"
 parameter = "float-nan-literal-identity"
-point = "nan-literal-identity"
-reading = "kk:t90-float-literal-forms/nan-literal-identity#one-positive-nan"
+point = "nan-literal-sign"
+reading = "kk:t90-float-literal-forms/nan-literal-sign#one-positive-nan"
 labels = ["KORE-NATIVE.t90-nan-literal-one-element", "KORE-NATIVE.t90-nan-literal-spellings-one", "KORE-NATIVE.t90-nan-literal-sign-positive"]
 
 [[default]]
