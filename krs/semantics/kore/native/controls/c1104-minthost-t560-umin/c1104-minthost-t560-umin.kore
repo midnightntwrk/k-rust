@@ -1,0 +1,20 @@
+[]
+module C1104-MINTHOST-T560-UMIN
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Eight has no attribute; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // un is MINT.umin by its attribute, at one instance M{Eight}, declared function and total as K's text declares it
+  hooked-symbol Lblun{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), total{}(), hook{}("MINT.umin"), functional{}()]
+  // go steps to c(un(3p8, 5p8), un(5p8, 3p8)) at width 8
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblun{}(\dv{SortM{SortEight{}}}("3p8"), \dv{SortM{SortEight{}}}("5p8")), Lblun{}(\dv{SortM{SortEight{}}}("5p8"), \dv{SortM{SortEight{}}}("3p8")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortM{SortEight{}}, Y1:SortM{SortEight{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortM{SortEight{}}, K1:SortM{SortEight{}}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortM{SortEight{}}, X1:SortM{SortEight{}}), Lblc{}(Y0:SortM{SortEight{}}, Y1:SortM{SortEight{}})), Lblc{}(\and{SortM{SortEight{}}}(X0:SortM{SortEight{}}, Y0:SortM{SortEight{}}), \and{SortM{SortEight{}}}(X1:SortM{SortEight{}}, Y1:SortM{SortEight{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{SortEight{}}, \equals{SortM{SortEight{}}, R}(Val:SortM{SortEight{}}, Lblun{}(K0:SortM{SortEight{}}, K1:SortM{SortEight{}}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortM{SortEight{}}, \exists{SortS{}}(X1:SortM{SortEight{}}, Lblc{}(X0:SortM{SortEight{}}, X1:SortM{SortEight{}}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

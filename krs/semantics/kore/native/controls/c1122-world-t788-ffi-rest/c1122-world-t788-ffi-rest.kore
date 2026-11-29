@@ -1,0 +1,26 @@
+[]
+module C1122-WORLD-T788-FFI-REST
+  sort SortS{} []
+  // KItem by that name, the sort at which K's text states FFI.alloc's first argument
+  sort SortKItem{} []
+  // Int, String and Bytes are those domains by their sort hooks
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  hooked-sort SortBytes{} [hook{}("BYTES.Bytes")]
+  // go, c and a are constructors; a is a KItem key
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortInt{}, SortBytes{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // the two FFI hooks of this control at K's signatures (ffi.md), each declared a function and not total, as K's text declares them
+  hooked-symbol Lblfa{}(SortString{}) : SortInt{} [function{}(), hook{}("FFI.address")]
+  hooked-symbol Lblal{}(SortKItem{}, SortInt{}, SortInt{}) : SortBytes{} [function{}(), hook{}("FFI.alloc")]
+  // go steps to c of the two applications
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfa{}(\dv{SortString{}}("abs")), Lblal{}(Lbla{}(), \dv{SortInt{}}("8"), \dv{SortInt{}}("8")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortInt{}, Y1:SortBytes{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortInt{}, K1:SortBytes{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortInt{}, X1:SortBytes{}), Lblc{}(Y0:SortInt{}, Y1:SortBytes{})), Lblc{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortBytes{}}(X1:SortBytes{}, Y1:SortBytes{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lbla{}())) [functional{}()]
+  axiom{} \or{SortKItem{}}(Lbla{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortInt{}, \exists{SortS{}}(X1:SortBytes{}, Lblc{}(X0:SortInt{}, X1:SortBytes{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

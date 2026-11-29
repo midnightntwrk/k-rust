@@ -3,6 +3,10 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   The added sentences state nothing of KItem's \dv and no value of sconcat, so t440's readings part
+#   the end as below (KSHAPE2).
 #   KK-GUARDED-FACT's unsettled control: the disjointness the guard needs rests on what two hookless
 #   literals denote, kk:t440-hookless-token-dv's open point, so the guard does not fire on its own.
 #   The text: KItem declared with hasDomainValues{}() and no hook{}(); T with hook{}("SET.Set"), its

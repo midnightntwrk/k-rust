@@ -192,6 +192,13 @@ function = "ticketDvMatch"
 prose = "A match that reads a \\dv against an application, or two \\dv of different sorts: a left side's or an equation's argument pattern against a \\dv value, an application at a hooked sort there being kk:t103-ctor-hooked-sort's question, or since H3 a left side's or argument pattern's \\dv against an application value; or two values compared one of which is no \\dv (match, dvMatch). Since H1 two \\dv of one sort are decided by the literal facts, a left side's since H3."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-SUBST-UNREAD"
+family = "KK-WAVE0-S2"
+construct = "SUBSTITUTION argument not read"
+function = "ticketSubstUnread"
+prose = "SUBSTSLICE (kore.k section 16): SUBSTITUTION.substOne or substMany at a passing instance whose argument holds a value the substitution walk does not read (an unnamed or residual application, a collection term, a binder of other than two arguments, kk:t796-binder-middle-nonterminals, or one whose first argument is no KVar \\dv), a KVar \\dv with no literal, or a KVar place or map key the facts do not decide (no KVar sort declared, not exactly one injection symbol, a match against an injected KVar not apart). Where the walk also meets an argument kk:t476-substitution-capture-aware (7) names uncovered, that point's decided rest answers instead."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-HOOK-LIT"
 family = "KK-WAVE0-S2"
 construct = "H1 hook at a text no literal"
@@ -254,11 +261,39 @@ function = "ticketCollArg"
 prose = "MAP.concat, MAP.lookup or SET.concat (C1), at a passing signature, at a collection argument that is no term of its unit, element and concatenation symbols: a constructor at a collection sort (kk:t103-ctor-hooked-sort's question) or an unnamed value (decVal, kore.k section 12). The probe of 2026-11-28 (COLL-ARG) found it also at an operand that is a function application or a variable whose value is a term of those symbols (f(Y) = Y written as an equation kore.k reads, at xs(xconcat(f(xitem(x(2))), xitem(x(1)))) at a Set cell collection); since COLLSLICE's LIST gaps such a value is read as the term it is (decVal, collTermAt) and stands as that term (standVal; controls c249-collslice-list-step and c250-collslice-list-step-build, a List bound by a rule's match), so the ticket stays at values that are no such term. Probed then at c240's text: that start ends done with xs(xconcat(xitem(x(1)), xitem(x(2)))), and with x(1) in both operands done of the empty set (t207's decided default). Outside a concatenation or lookup such a value stands, written in normal form: xs(f(xitem(x(1)))) ends done with xs(xitem(x(1))) (control c240), and xs(f(xconcat(xitem(x(2)), xitem(x(1))))) with its items ordered (c241): standing makes it a value, and section 13 writes every final in normal form."
 
 [[ticket]]
+ticket = "KK-WAVE0-S2-BUFFER-ARG"
+family = "KK-WAVE0-S2"
+construct = "a buffer term whose content is not read"
+function = "ticketBufArg"
+prose = "BUFFER.empty, BUFFER.concat or BUFFER.toString (kore.k section 12 (e)), at a passing signature, where a buffer place's value is no term of the text's BUFFER.empty and BUFFER.concat symbols whose String places are String literals: a constructor declared at the buffer sort (kk:t103-ctor-hooked-sort's question), an unnamed value or a residual, or a String place whose value is no literal (bufContent's bufNo, bufStand, bufStr). In the matcher (rule t474-buffer-match, section 4) also two buffer terms one of which is such a term, as a left side's buffer pattern that holds a variable: its content is not read, and the verdict is this ticket's (bufSame). A \\dv at a buffer sort never reaches it: no sentence says which \\dv there denotes which buffer (k-rust-a8's ruling of 2026-11-29), and the gate answers it. kk:t474-stringbuffer-modules states the content of every buffer built from .StringBuffer by appending strings; the ticket stands where kore.k does not read which buffer a value is."
+
+[[ticket]]
 ticket = "KK-WAVE0-S2-LIST-UNWRITTEN"
 family = "KK-WAVE0-S2"
 construct = "a List value the list sort names no symbol to write"
 function = "ticketListUnwritten"
 prose = "LIST.range or LIST.push (lane COLL3, kore.k section 12) at a list sort whose unit{}() (range with no item kept), concat{}() or element{}() (push) attribute names no one symbol hooked LIST.unit, LIST.concat or LIST.element at c1Sym's signature with that sort as result (listSym). The value is stated (the empty sequence; K then L's items), but it has no writing in the text's own symbols that kore.k reads by declaration and attribute, so no end can be written. Answered when a writing of a List value is read from elsewhere than the sort's attributes."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-RANGE-ARG"
+family = "KK-WAVE0-S2"
+construct = "a RANGEMAP range, bound or key that is no Int literal, or a range no constructor of K's Range builds"
+function = "ticketRangeArg"
+prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range bound or key that is no Int literal under an injection, or a range whose head carries neither mark of K's RangeMap:Range (kk:t761's foreign element), as idxOf answers at a List index. Answered when such keys are read by the matcher's facts."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-RANGE-MARKS"
+family = "KK-WAVE0-S2"
+construct = "a RANGEMAP range whose constructor's two marks part"
+function = "ticketRangeMarks"
+prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range whose head carries one mark of K's RangeMap:Range (symbol'Kywd' or the id LblRangeMap'Coln'Range) and not the other: kk:t790-hook-constant-recognition's point, decided rest (parameter hook-constant-recognition), where the hook's application has no stated value. Answered when that rest is built at RANGEMAP as a residual."
+
+[[ticket]]
+ticket = "KK-WAVE0-S2-RANGE-REST"
+family = "KK-WAVE0-S2"
+construct = "a RANGEMAP operation at a point whose decided default is rest"
+function = "ticketRangeRest"
+prose = "RANGEMAP (lane RANGE3, kore.k section 12 (d)) at a point the registry decides rest: the removal at a range that holds no key (kk:t717-rangemap-update-improper-range, parameter rangemap-remove-improper-range, rule t717-remove-improper-rest). The application is a residual of unknown definedness, which section 12's hooks do not build: the rerun's residual mark (pResid) is read by H1's hookAtBy only, not on the collAt path. Answered when collAt reads the mark and the RANGEMAP operation gives residual(F, Vs, resUnknown)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-COLL-UNWRITTEN"

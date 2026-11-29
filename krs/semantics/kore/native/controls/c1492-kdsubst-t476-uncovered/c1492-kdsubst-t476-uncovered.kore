@@ -1,0 +1,28 @@
+[]
+module C1492-KDSUBST-T476-UNCOVERED
+  sort SortS{} []
+  sort SortExp{} []
+  sort SortNat{} []
+  sort SortKItem{} []
+  // KVar is the KVar domain by its sort hook, as K writes syntax KVar [token, hook(KVAR.KVar)] (substitution.md:44)
+  hooked-sort SortKVar{} [hasDomainValues{}(), hook{}("KVAR.KVar"), token{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the subsort pairs KVar < Exp, and each of KVar, Exp and Nat below KItem; no sort is below both Nat and KVar
+  axiom{R} \exists{R} (Val:SortExp{}, \equals{SortExp{}, R} (Val:SortExp{}, inj{SortKVar{}, SortExp{}} (From:SortKVar{}))) [subsort{SortKVar{}, SortExp{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortExp{}, SortKItem{}} (From:SortExp{}))) [subsort{SortExp{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortKVar{}, SortKItem{}} (From:SortKVar{}))) [subsort{SortKVar{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortNat{}, SortKItem{}} (From:SortNat{}))) [subsort{SortNat{}, SortKItem{}}()]
+  symbol Lblzero{}() : SortNat{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortExp{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // T[A / B] as K's library declares it (substitution.md:95)
+  hooked-symbol Lblsubst{Sort}(Sort, SortKItem{}, SortKItem{}) : Sort [function{}(), hook{}("SUBSTITUTION.substOne"), impure{}()]
+  // go, zero and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortExp{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortNat{}, \equals{SortNat{}, R} (Val:SortNat{}, Lblzero{}())) [functional{}()]
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortExp{}))) [constructor{}()]
+  // go steps to c of x[y / zero]: the KVar's place holds a Nat
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsubst{SortExp{}}(inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y")), inj{SortNat{}, SortKItem{}}(Lblzero{}())))) []
+endmodule []

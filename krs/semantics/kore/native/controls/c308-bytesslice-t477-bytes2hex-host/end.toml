@@ -4,6 +4,8 @@
 # it from this file.
 module = "C308-BYTESSLICE-T477-BYTES2HEX-HOST"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), T with
 hook{}("STRING.String"), a plain sort E with BE declared with the symbol attribute of K's BE
 (domains.md:2044), its KORE id LblbigEndianBytes, the one kompile writes for that constant; i2b and

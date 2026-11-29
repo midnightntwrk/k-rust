@@ -1,0 +1,22 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1410-rangebuf-t355-find-range-off-domain.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane RANGE3: find_range off the map, kk:t355-rangemap-off-domain's point, at the registry's decided
+#   default no-value (parameter rangemap-off-domain; native/DEFAULTS.toml).
+#   The text: as c1401's, with fr at (R, KItem) : Range (RANGEMAP.find_range, not total) and r a constructor
+#   at (Range) : S. Write n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")).
+#   The start is r(find_range(rcat([0, 2) r|-> 1, [5, 7) r|-> 2), 3)): the map binds 0, 1, 5 and 6 (pairs
+#   apart, t355 (1)), and 3 is in no range of it.
+#   The value. Under no-value find_range at a key not in the map has no value, and r has none. So no final.
+#   The end: done of the empty set. It reaches t355-rest-taken's find_range edit and kills it (a ticket).
+
+[inputs]
+DEF = { "$file" = "c1410-rangebuf-t355-find-range-off-domain.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1410-RANGEBUF-T355-FIND-RANGE-OFF-DOMAIN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

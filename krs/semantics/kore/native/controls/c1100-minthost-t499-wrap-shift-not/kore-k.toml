@@ -1,0 +1,75 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1100-minthost-t499-wrap-shift-not.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Case plan group mint-gate-wrap-shift-not (n1/CASEPLAN.toml): ~MInt, the wrapping arithmetic and the
+#   three shifts at width 8, with top-bit-1 operands built by ~MInt.
+#   The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort Eight with no attribute; go and c
+#   (nine arguments at M{Eight}) are constructors, K-shaped (one value each, injective, apart, no junk);
+#   one symbol per hook at the one instance M{Eight}, as K's text declares each: nt (MINT.not) and ng
+#   (MINT.neg) at (M{Eight}) : M{Eight}, ad (MINT.add), sb (MINT.sub) and ml (MINT.mul) at (M{Eight},
+#   M{Eight}) : M{Eight}, these five function{}() and total{}() with their functional axioms; sl
+#   (MINT.shl), ar (MINT.ashr) and lr (MINT.lshr) at (M{Eight}, M{Eight}) : M{Eight}, function{}() and
+#   not total (domains.md:3000-3015); one rewrite axiom
+#   go => c(nt(5p8), ad(64p8, 64p8), ad(nt(0p8), 1p8), sb(2p8, 7p8), ml(nt(0p8), nt(0p8)), ng(1p8),
+#   sl(nt(0p8), 1p8), ar(nt(5p8), 1p8), lr(nt(5p8), 1p8)).
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The signatures. K's text states each MINT hook at every width its declaration ranges over
+#   (kk:t454-sort-parametric-hook-signature, settled), each of the eight at (MInt{W}) : MInt{W} or
+#   (MInt{W}, MInt{W}) : MInt{W}. Each place written MInt{W} is here the one sort M{Eight}, so all eight
+#   pass t405 [ruling.kore] (2)'s test. Which width Eight writes is not ruled (t454); no width is read
+#   from it, only from the literals' suffix.
+#   The literals. 0p8, 1p8, 2p8, 5p8, 7p8 and 64p8 have width 8 and 0 <= v < 2^7
+#   (kk:t427-mint-literal-width (2)): under every reading each is the machine integer of 8 bits whose
+#   unsigned and signed values are both v. No literal of the text is out of range, so t427's point is
+#   not met by the program: every operand whose top bit is 1 is built by ~MInt.
+#   The values, each from its operation's sentence, as the entries state them (s and u the signed and
+#   unsigned readings of kk:t497-mint-bitwise):
+#   - nt(5p8): kk:t497-mint-bitwise (settled), bit k of ~MInt m is 1 minus bit k of m: 11111010,
+#     unsigned 250 (t497 point 2). nt(0p8) is likewise the eight 1 bits, unsigned 255, signed -1 (point 1).
+#   - kk:t499-mint-result-outside-width (settled): +MInt, -MInt, *MInt and --MInt give the machine
+#     integer of MInt{N} congruent modulo 2^N to the operands' sum, difference, product or negation, the
+#     same under either reading, and <<MInt the one congruent to u(m) times 2^u(n).
+#     ad(64p8, 64p8) = 10000000, unsigned 128 (t499 point 3); ad(nt(0p8), 1p8) = 0p8 (point 2);
+#     sb(2p8, 7p8) = 11111011, unsigned 251 (point 4); ml(nt(0p8), nt(0p8)) = 1p8 (point 5);
+#     ng(1p8) = the eight 1 bits, unsigned 255 (point 6); sl(nt(0p8), 1p8) = 11111110, unsigned 254
+#     (point 7).
+#   - kk:t500-mint-right-shifts (settled): the amount is u(n); >>aMInt gives the machine integer whose
+#     signed reading is floor(s(m) / 2^k), >>lMInt the one whose unsigned reading is floor(u(m) / 2^k).
+#     ar(nt(5p8), 1p8): s = -6, floor(-6 / 2) = -3, 11111101, unsigned 253; lr(nt(5p8), 1p8):
+#     u = 250, floor(250 / 2) = 125 (t500 point 3).
+#   shl, ashr and lshr are declared not total, but each has a value at every argument: t499's statement
+#   gives <<MInt's residue at every amount, and t500's states that both right shifts lie in range at
+#   every k, so each operation has a value at every argument. So no application here is undefined, and
+#   each hook gives its operation's value, one element (kk:t405-hook-attribute (A)).
+#   The spelling of the end. Each MInt value is written "<unsigned>p8". 0p8, 1p8 and 125p8 have top bit 0
+#   and are spelled reading-free (t427 (2)). 250p8, 128p8, 251p8, 255p8, 254p8 and 253p8 have
+#   2^7 <= v < 2^8: under one account of what a literal's "value" is (the signed one) no machine integer
+#   of 8 bits has it, and t427 (9) says that entry does not rule such a literal, so no settled sentence
+#   spells these six values as a \dv. The registry's decided default for t427's point (parameter
+#   mint-literal-out-of-range, default residue, kcore/open-points.toml) states that it also settles
+#   these half-range literals uniformly: each is the machine integer whose unsigned value is v modulo
+#   2^8, here v itself, the value named above; and the mutations t427-no-value-taken and t427-rest-taken
+#   (native/MUTATIONS.toml) take another reading of t427 at a literal "out of range under some reading
+#   of value", which a half-range literal is. So the strict end is open on kk:t427-mint-literal-width,
+#   and the end under the default is the one written in [default_end]. The values themselves are
+#   settled by t497, t499 and t500: only their spelling as a \dv leans on t427's default.
+#   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
+#   steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
+#   by the apart axiom, so it is final (kk:t06-final-configuration).
+#   What kore.k answers today. None of the eight hooks has a signature row in kore.k (hookSig), so the
+#   application answers the gate's KK-WAVE0-S2-HOOK (native/TICKETS.toml): open work, never coverage of a
+#   point. krust evaluates all eight, so a signature row each is the closing step. This end is the
+#   text's, which kore.k reaches then. Once reached, it kills a mutant that saturates instead of wrapping, swaps ashr and lshr (253p8 against 125p8), or
+#   reads ~MInt as the negation --MInt (251p8 against 250p8).
+
+[inputs]
+DEF = { "$file" = "c1100-minthost-t499-wrap-shift-not.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1100-MINTHOST-T499-WRAP-SHIFT-NOT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"250p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"128p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"0p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"251p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"1p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"255p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"254p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"253p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"125p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))))))))" } }]

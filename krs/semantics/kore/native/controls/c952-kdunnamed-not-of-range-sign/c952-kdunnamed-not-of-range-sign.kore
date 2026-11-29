@@ -4,19 +4,22 @@ module C952-KDUNNAMED-NOT-OF-RANGE-SIGN
   // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
   hooked-sort SortF{} [hook{}("FLOAT.Float")]
   hooked-sort SortB{} [hook{}("BOOL.Bool")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortB{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // not is BOOL.not at the sorts K's text declares notBool (domains.md:1120); sign is FLOAT.sign (domains.md:1536); each total
-  hooked-symbol Lblnot{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.not")]
-  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign")]
+  hooked-symbol Lblnot{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.not"), functional{}()]
+  hooked-symbol Lblsign{}(SortF{}) : SortB{} [function{}(), total{}(), hook{}("FLOAT.sign"), functional{}()]
   // the functional axioms kompile writes for a symbol declared total
-  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblnot{}(K0:SortB{}))) []
-  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblsign{}(K0:SortF{}))) []
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblnot{}(K0:SortB{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortB{}, \equals{SortB{}, R} (Val:SortB{}, Lblsign{}(K0:SortF{}))) [functional{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
   // go steps to c of notBool of signFloat at a binary32 literal past its format's range
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblnot{}(Lblsign{}(\dv{SortF{}}("1.0e39f"))))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortB{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}), Lblc{}(Y0:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortB{}, Lblc{}(X0:SortB{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

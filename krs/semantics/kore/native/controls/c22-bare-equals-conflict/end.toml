@@ -4,6 +4,13 @@
 # beside it from this file.
 module = "C22-BARE-EQUALS-CONFLICT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+An end reached at no model (KSHAPE2; nomodel): sentences added to a text with no model leave it with
+none, and the shaped text adds no no-confusion, injectivity or one-value axiom here (each
+constructor's facts are written by hand); beside the marks only the no-junk axiom of the
+constructors' sort is new, which those constructors satisfy, so the inconsistency the argument names
+is still the one the run meets.
 The text: at the one sort SortS{}, f a function symbol; e, the equation axiom f(X0) = b where X0
 is a; q, the bare equality \equals(f(a), c); the rewrite axiom d => f(a). Each constant denotes
 one element, and no two share one.

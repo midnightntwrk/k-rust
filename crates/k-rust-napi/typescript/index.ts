@@ -4227,11 +4227,17 @@ export interface LlvmEnd {
  * `hook{}("FLOAT.Float")` written in its value's canonical text (`0.15000000000000000e4` and
  * `1500.0p53x11` are one), every other `\dv` as written. The finals are not put in the normal form
  * of a conditioned end: `KoreDefinition.normalizeEnd` takes that on both sides of a comparison.
+ * `sort`, when given, is the end's sort (the start's): the backend writes `(null)` for a final's
+ * own sort (a `\dv`'s sort, an injection's target), and every final of a search from a start at a
+ * sort is at that sort, so such a final is read at `sort`.
  * Throws, naming why, where the definition or the end does not parse, a `\dv` is at a sort the
- * definition does not declare, or a Float `\dv` has no canonical text.
+ * definition does not declare, a Float `\dv` has no canonical text, or a `(null)` is no final's
+ * own sort or no `sort` is given.
  */
-export function normalizeLlvmEnd(definitionText: string, endText: string): LlvmEnd {
-  return JSON.parse(normalizeLlvmEndNative(definitionText, endText)) as LlvmEnd
+export function normalizeLlvmEnd(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
+  return JSON.parse(
+    normalizeLlvmEndNative(definitionText, endText, sort === undefined ? undefined : JSON.stringify(sort)),
+  ) as LlvmEnd
 }
 
 /**
@@ -4241,8 +4247,10 @@ export function normalizeLlvmEnd(definitionText: string, endText: string): LlvmE
  * point float-nan-sign-after-negation, decided rest). Throws as `normalizeLlvmEnd` does, and where
  * a Float `\dv` is above range.
  */
-export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string): LlvmEnd {
-  return JSON.parse(normalizeLlvmEndKoreSpellingNative(definitionText, endText)) as LlvmEnd
+export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
+  return JSON.parse(
+    normalizeLlvmEndKoreSpellingNative(definitionText, endText, sort === undefined ? undefined : JSON.stringify(sort)),
+  ) as LlvmEnd
 }
 
 /**

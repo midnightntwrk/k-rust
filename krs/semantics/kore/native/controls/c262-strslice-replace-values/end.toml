@@ -4,6 +4,8 @@
 # it from this file.
 module = "C262-STRSLICE-REPLACE-VALUES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort T declared with hook{}("STRING.String"); rpf and rpa declared with
 hook{}("STRING.replaceFirst") and hook{}("STRING.replaceAll") at (T, T, T) : T, each function{}()
 and total{}(); constants go and c of four arguments at T; the one-value axioms of go and of every

@@ -4,6 +4,8 @@
 # beside it from this file. It kills t790-by-kywd-taken and t790-by-id-taken (MUTATIONS.toml).
 module = "C797-KD790-T790-SIGN-SWAPPED"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 G; BE at E, its id LblbigEndianBytes and its symbol'Kywd'{}("bigEndianBytes") naming one constant,
 as kompile writes both from BE's one symbol(_) argument (domains.md:2044; user_manual.md:341-344);

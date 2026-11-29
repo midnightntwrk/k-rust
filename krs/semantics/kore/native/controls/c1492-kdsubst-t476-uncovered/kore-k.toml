@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1492-kdsubst-t476-uncovered.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: KVar hooked KVAR.KVar, Exp, Nat and KItem with KVar < Exp and KVar, Exp and Nat below KItem
+#   (no sort below both Nat and KVar); zero : Nat, go and c(Exp) constructors with their one-value
+#   axioms and the apart axiom of go and c; subst{Sort} hooked SUBSTITUTION.substOne at the library's
+#   signature (substitution.md:95); and the one rewrite axiom go => c(x[y / zero]).
+#   The argument. Under kk:t476-substitution-capture-aware's decided variable-last the KVar's place is
+#   the argument after the slash, which holds the injected Nat zero: no element of KItem is both an
+#   injected Nat and an injected KVar (kk:t401-inj-ctor-distinct (2), no sort below both), so it is no
+#   KVar, an argument the description does not cover (t476 (7)). The registry decides that point
+#   uncovered-rest (parameter substitution-uncovered-argument): none or one element, as each
+#   interpretation gives. So the application stays a residual of unknown definedness, the c-term holding
+#   it is go's successor where it denotes, and nothing applies to c-terms: the end is that c-term.
+#   What this control tells. Under uncovered-no-value (t476-uncovered-no-value-taken) the application
+#   denotes nothing, go's rule gives no successor, and the end is {}.
+
+[inputs]
+DEF = { "$file" = "c1492-kdsubst-t476-uncovered.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1492-KDSUBST-T476-UNCOVERED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblsubst\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortExp\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"x\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKVar\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"y\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortNat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblzero\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

@@ -4,6 +4,8 @@
 # this file.
 module = "C752-KDBYTES5-T542-DECODE-PARTIAL"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
 go => c(slen(dec("UTF-16LE", i2b(1, 65, BE)))). The run starts at go.
 The values. i2b(1, 65, BE) is the one byte 41 (kk:t180-int2bytes-length (2)). "UTF-16LE" is a listed

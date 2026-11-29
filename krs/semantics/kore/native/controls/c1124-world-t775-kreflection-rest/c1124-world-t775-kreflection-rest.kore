@@ -1,0 +1,32 @@
+[]
+module C1124-WORLD-T775-KREFLECTION-REST
+  sort SortS{} []
+  // K and KItem by those names, the sorts at which K's text states the hooks below
+  sort SortK{} []
+  sort SortKItem{} []
+  // String and List are those domains by their sort hooks, List's element at KItem
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  hooked-sort SortList{} [concat{}(Lbllconcat{}()), element{}(Lbllitem{}()), hook{}("LIST.List"), unit{}(Lbllunit{}())]
+  hooked-symbol Lbllconcat{}(SortList{}, SortList{}) : SortList{} [function{}(), total{}(), hook{}("LIST.concat"), functional{}()]
+  hooked-symbol Lbllitem{}(SortKItem{}) : SortList{} [function{}(), total{}(), hook{}("LIST.element"), functional{}()]
+  hooked-symbol Lbllunit{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit"), functional{}()]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}, SortKItem{}, SortK{}, SortString{}, SortList{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the five KREFLECTION hooks at K's signatures (domains.md:2380-2391), each declared a function and not total, as K's text declares them
+  hooked-symbol Lblcf{}() : SortK{} [function{}(), hook{}("KREFLECTION.configuration")]
+  hooked-symbol Lblfs{}(SortString{}) : SortKItem{} [function{}(), hook{}("KREFLECTION.fresh")]
+  hooked-symbol Lblge{}(SortString{}) : SortK{} [function{}(), hook{}("KREFLECTION.getenv")]
+  hooked-symbol Lblkd{}() : SortString{} [function{}(), hook{}("KREFLECTION.kompiledDir")]
+  hooked-symbol Lblav{}() : SortList{} [function{}(), hook{}("KREFLECTION.argv")]
+  // go steps to c of the five applications
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblcf{}(), Lblfs{}(\dv{SortString{}}("Int")), Lblge{}(\dv{SortString{}}("HOME")), Lblkd{}(), Lblav{}())) []
+  axiom{R} \exists{R}(Val:SortList{}, \equals{SortList{}, R}(Val:SortList{}, Lbllconcat{}(K0:SortList{}, K1:SortList{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortList{}, \equals{SortList{}, R}(Val:SortList{}, Lbllitem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortList{}, \equals{SortList{}, R}(Val:SortList{}, Lbllunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortK{}, Y1:SortKItem{}, Y2:SortK{}, Y3:SortString{}, Y4:SortList{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortK{}, K1:SortKItem{}, K2:SortK{}, K3:SortString{}, K4:SortList{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortK{}, X1:SortKItem{}, X2:SortK{}, X3:SortString{}, X4:SortList{}), Lblc{}(Y0:SortK{}, Y1:SortKItem{}, Y2:SortK{}, Y3:SortString{}, Y4:SortList{})), Lblc{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}), \and{SortKItem{}}(X1:SortKItem{}, Y1:SortKItem{}), \and{SortK{}}(X2:SortK{}, Y2:SortK{}), \and{SortString{}}(X3:SortString{}, Y3:SortString{}), \and{SortList{}}(X4:SortList{}, Y4:SortList{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortK{}, \exists{SortS{}}(X1:SortKItem{}, \exists{SortS{}}(X2:SortK{}, \exists{SortS{}}(X3:SortString{}, \exists{SortS{}}(X4:SortList{}, Lblc{}(X0:SortK{}, X1:SortKItem{}, X2:SortK{}, X3:SortString{}, X4:SortList{})))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

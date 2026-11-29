@@ -4,6 +4,8 @@
 # from this file.
 module = "C510-FLOATSLICE-ARITH-EXACT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort F declared with hook{}("FLOAT.Float"); add, sub, mul and div declared with
 hook{}("FLOAT.add"), ("FLOAT.sub"), ("FLOAT.mul") and ("FLOAT.div"), functions and not total, at the
 sorts K's text declares +Float, -Float, *Float and /Float (domains.md:1565-1570); constants go and c

@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c1105-mintundesc-t473-bytes2mint (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1105-MINTUNDESC-T473-BYTES2MINT"
+argument = '''
+Case plan group mint-bytes2mint-unnamed (n1/CASEPLAN.toml): MINT.bytes2MInt's application, the
+unnamed one, in the shape of c992-kdundesc-t296-total-unnamed with the sorts of
+c993-kdundesc-t468-sext-rest.
+The text: a sort N declared with hook{}("INT.Int"); go and c (one argument at N) are constructors,
+K-shaped (one value each, injective, apart, no junk); b2m declared with hook{}("MINT.bytes2MInt") at
+(N) : N, function{}() and total{}(), with the functional axiom kompile writes for a symbol declared
+total, as K's text declares Bytes2MInt function and total (domains.md:2934); and the rewrite axiom
+go => c(b2m(1)). Its sorts are not Bytes's and MInt's. No name is read.
+The value of b2m(1). No sentence of K's text describes Bytes2MInt's operation, at any width
+(kk:t473-mint-bytes-conversion (3)): its declaration and the heading "Mint and Bytes conversion" name
+a direction and no value. So the hook attribute states nothing at any argument, and at the written
+text the symbol convention adds nothing at any sort, no sort being one at which K's text states the
+hook: the sorts here change nothing, as c993 argues for MINT.sext (kk:t405-hook-attribute reason
+(14), [ruling.kore] (2)). The functional axiom states that b2m(1) denotes exactly one element, and no
+sentence names it: kk:t296-total-silent-hook, settled, a hooked symbol declared total having exactly
+one value at every argument, also where no sentence states which (its (1), (3); t405 (14); t473 (3)
+states this of Bytes2MInt at every width). So the application is the unnamed one, written as itself
+(kore.k section 11, HOOK-UNDESCRIBED, [t296-undescribed-unnamed]), one element. c's one-value axiom
+gives the c-term one value and nothing applies to c-terms, so the end is {c(b2m(1))}.
+Why N and not Bytes and MInt. A text at (B) : M{W}, with a Bytes argument, would write a Bytes value
+and a result width in the program and in nothing it observes: which width a KORE sort writes is not
+ruled (kk:t454-sort-parametric-hook-signature (6)), and the end would be the same unnamed
+application. N keeps both out and changes nothing of the ruling.
+What this control tells. The reading t296 rejects, that a hook has no value where no sentence states
+one (mutation t296-undescribed-none-unread), gives b2m(1) no value and go no successor under
+applied-blocks, {}. kore.k today reads MINT.bytes2MInt as HOOK-UNDESCRIBED's (undClass undMInt, rule
+t296-undescribed-unnamed); its host ticket KK-WAVE0-S2-MINT-HOST-UNEVALUATED-BYTES2MINT is retired.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblb2m{}(\dv{SortN{}}("1")))']

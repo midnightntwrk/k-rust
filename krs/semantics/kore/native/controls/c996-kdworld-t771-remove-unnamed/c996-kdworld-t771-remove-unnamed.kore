@@ -4,17 +4,20 @@ module C996-KDWORLD-T771-REMOVE-UNNAMED
   sort SortR{} []
   // T is String's domain, by its sort hook; its name says nothing
   hooked-sort SortT{} [hook{}("STRING.String")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortR{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortR{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // rm is IO.remove, by its hook, declared total, as K's text declares #remove (kk:t771-io-world-hooks (1))
-  hooked-symbol Lblrm{}(SortT{}) : SortR{} [function{}(), total{}(), hook{}("IO.remove")]
+  hooked-symbol Lblrm{}(SortT{}) : SortR{} [function{}(), total{}(), hook{}("IO.remove"), functional{}()]
   // the functional axiom kompile writes for a symbol declared total: every rm-term denotes exactly one element
-  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblrm{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortR{}, \equals{SortR{}, R} (Val:SortR{}, Lblrm{}(K0:SortT{}))) [functional{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortR{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortR{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortR{}))) []
   // go steps to c of rm at the string f
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrm{}(\dv{SortT{}}("f")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortR{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortR{}), Lblc{}(Y0:SortR{})), Lblc{}(\and{SortR{}}(X0:SortR{}, Y0:SortR{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortR{}, Lblc{}(X0:SortR{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

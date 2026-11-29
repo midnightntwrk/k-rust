@@ -1,0 +1,31 @@
+[]
+module C1100-MINTHOST-T499-WRAP-SHIFT-NOT
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Eight has no attribute; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortM{SortEight{}}, SortM{SortEight{}}, SortM{SortEight{}}, SortM{SortEight{}}, SortM{SortEight{}}, SortM{SortEight{}}, SortM{SortEight{}}, SortM{SortEight{}}, SortM{SortEight{}}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // each MINT hook by its attribute, at one instance M{Eight}, declared as K's text declares it: not, add, sub, mul and neg function and total, shl, ashr and lshr function and not total
+  hooked-symbol Lblnt{}(SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), total{}(), hook{}("MINT.not"), functional{}()]
+  hooked-symbol Lblad{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), total{}(), hook{}("MINT.add"), functional{}()]
+  hooked-symbol Lblsb{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), total{}(), hook{}("MINT.sub"), functional{}()]
+  hooked-symbol Lblml{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), total{}(), hook{}("MINT.mul"), functional{}()]
+  hooked-symbol Lblng{}(SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), total{}(), hook{}("MINT.neg"), functional{}()]
+  hooked-symbol Lblsl{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), hook{}("MINT.shl")]
+  hooked-symbol Lblar{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), hook{}("MINT.ashr")]
+  hooked-symbol Lbllr{}(SortM{SortEight{}}, SortM{SortEight{}}) : SortM{SortEight{}} [function{}(), hook{}("MINT.lshr")]
+  // go steps to c(~5, 64 + 64, ~0 + 1, 2 - 7, ~0 * ~0, -1, ~0 << 1, ~5 >>a 1, ~5 >>l 1) at width 8
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblnt{}(\dv{SortM{SortEight{}}}("5p8")), Lblad{}(\dv{SortM{SortEight{}}}("64p8"), \dv{SortM{SortEight{}}}("64p8")), Lblad{}(Lblnt{}(\dv{SortM{SortEight{}}}("0p8")), \dv{SortM{SortEight{}}}("1p8")), Lblsb{}(\dv{SortM{SortEight{}}}("2p8"), \dv{SortM{SortEight{}}}("7p8")), Lblml{}(Lblnt{}(\dv{SortM{SortEight{}}}("0p8")), Lblnt{}(\dv{SortM{SortEight{}}}("0p8"))), Lblng{}(\dv{SortM{SortEight{}}}("1p8")), Lblsl{}(Lblnt{}(\dv{SortM{SortEight{}}}("0p8")), \dv{SortM{SortEight{}}}("1p8")), Lblar{}(Lblnt{}(\dv{SortM{SortEight{}}}("5p8")), \dv{SortM{SortEight{}}}("1p8")), Lbllr{}(Lblnt{}(\dv{SortM{SortEight{}}}("5p8")), \dv{SortM{SortEight{}}}("1p8")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortM{SortEight{}}, Y1:SortM{SortEight{}}, Y2:SortM{SortEight{}}, Y3:SortM{SortEight{}}, Y4:SortM{SortEight{}}, Y5:SortM{SortEight{}}, Y6:SortM{SortEight{}}, Y7:SortM{SortEight{}}, Y8:SortM{SortEight{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortM{SortEight{}}, K1:SortM{SortEight{}}, K2:SortM{SortEight{}}, K3:SortM{SortEight{}}, K4:SortM{SortEight{}}, K5:SortM{SortEight{}}, K6:SortM{SortEight{}}, K7:SortM{SortEight{}}, K8:SortM{SortEight{}}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortM{SortEight{}}, X1:SortM{SortEight{}}, X2:SortM{SortEight{}}, X3:SortM{SortEight{}}, X4:SortM{SortEight{}}, X5:SortM{SortEight{}}, X6:SortM{SortEight{}}, X7:SortM{SortEight{}}, X8:SortM{SortEight{}}), Lblc{}(Y0:SortM{SortEight{}}, Y1:SortM{SortEight{}}, Y2:SortM{SortEight{}}, Y3:SortM{SortEight{}}, Y4:SortM{SortEight{}}, Y5:SortM{SortEight{}}, Y6:SortM{SortEight{}}, Y7:SortM{SortEight{}}, Y8:SortM{SortEight{}})), Lblc{}(\and{SortM{SortEight{}}}(X0:SortM{SortEight{}}, Y0:SortM{SortEight{}}), \and{SortM{SortEight{}}}(X1:SortM{SortEight{}}, Y1:SortM{SortEight{}}), \and{SortM{SortEight{}}}(X2:SortM{SortEight{}}, Y2:SortM{SortEight{}}), \and{SortM{SortEight{}}}(X3:SortM{SortEight{}}, Y3:SortM{SortEight{}}), \and{SortM{SortEight{}}}(X4:SortM{SortEight{}}, Y4:SortM{SortEight{}}), \and{SortM{SortEight{}}}(X5:SortM{SortEight{}}, Y5:SortM{SortEight{}}), \and{SortM{SortEight{}}}(X6:SortM{SortEight{}}, Y6:SortM{SortEight{}}), \and{SortM{SortEight{}}}(X7:SortM{SortEight{}}, Y7:SortM{SortEight{}}), \and{SortM{SortEight{}}}(X8:SortM{SortEight{}}, Y8:SortM{SortEight{}}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{SortEight{}}, \equals{SortM{SortEight{}}, R}(Val:SortM{SortEight{}}, Lblnt{}(K0:SortM{SortEight{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{SortEight{}}, \equals{SortM{SortEight{}}, R}(Val:SortM{SortEight{}}, Lblad{}(K0:SortM{SortEight{}}, K1:SortM{SortEight{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{SortEight{}}, \equals{SortM{SortEight{}}, R}(Val:SortM{SortEight{}}, Lblsb{}(K0:SortM{SortEight{}}, K1:SortM{SortEight{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{SortEight{}}, \equals{SortM{SortEight{}}, R}(Val:SortM{SortEight{}}, Lblml{}(K0:SortM{SortEight{}}, K1:SortM{SortEight{}}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{SortEight{}}, \equals{SortM{SortEight{}}, R}(Val:SortM{SortEight{}}, Lblng{}(K0:SortM{SortEight{}}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortM{SortEight{}}, \exists{SortS{}}(X1:SortM{SortEight{}}, \exists{SortS{}}(X2:SortM{SortEight{}}, \exists{SortS{}}(X3:SortM{SortEight{}}, \exists{SortS{}}(X4:SortM{SortEight{}}, \exists{SortS{}}(X5:SortM{SortEight{}}, \exists{SortS{}}(X6:SortM{SortEight{}}, \exists{SortS{}}(X7:SortM{SortEight{}}, \exists{SortS{}}(X8:SortM{SortEight{}}, Lblc{}(X0:SortM{SortEight{}}, X1:SortM{SortEight{}}, X2:SortM{SortEight{}}, X3:SortM{SortEight{}}, X4:SortM{SortEight{}}, X5:SortM{SortEight{}}, X6:SortM{SortEight{}}, X7:SortM{SortEight{}}, X8:SortM{SortEight{}})))))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

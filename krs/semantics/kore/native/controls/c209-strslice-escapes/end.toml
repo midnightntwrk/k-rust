@@ -5,6 +5,8 @@
 # native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C209-STRSLICE-ESCAPES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); cat
 declared with hook{}("STRING.concat") at (T, T) : T and len with hook{}("STRING.length") at (T) : N,
 each function{}() and total{}(); c of two arguments at (T, N), and the one-value axiom of every

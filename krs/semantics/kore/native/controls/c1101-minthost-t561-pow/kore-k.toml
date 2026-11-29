@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1101-minthost-t561-pow.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Case plan group mint-host-unevaluated-pow (n1/CASEPLAN.toml): ^MInt at width 8, the shape of
+#   c346-mintslice-host-unevaluated-smax, one program per host ticket.
+#   The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort Eight with no attribute; go and c
+#   (two arguments at M{Eight}) are constructors, K-shaped (one value each, injective, apart, no junk);
+#   pw (MINT.pow) at (M{Eight}, M{Eight}) : M{Eight}, function{}() and total{}() with its functional axiom, as
+#   K's text declares ^MInt (domains.md:3003); one rewrite axiom go => c(pw(2p8, 3p8), pw(2p8, 8p8)).
+#   No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The signature. pw's declaration is an instance of ^MInt's, (MInt{W}, MInt{W}) : MInt{W}
+#   (kk:t454-sort-parametric-hook-signature, settled): each place written MInt{W} is here the one sort
+#   M{Eight}, so it passes t405 [ruling.kore] (2)'s test. Which width Eight writes is not ruled (t454);
+#   no width is read from it, only from the literals' suffix.
+#   The literals. Each operand has width 8 and 0 <= v < 2^7 (kk:t427-mint-literal-width (2)): under every
+#   reading it is the machine integer of 8 bits whose unsigned and signed values are both v, top bit 0.
+#   One width at the one sort, so t427 (4)'s point is not met, and t427's default is not leaned on.
+#   The values. kk:t561-mint-pow (settled): m ^MInt n is the machine integer of MInt{N} congruent modulo 2^N
+#   to u(m) to the power u(n), its low N bits. pw(2p8, 3p8): 2^3 = 8, in range, 8p8 (t561 point 1);
+#   pw(2p8, 8p8): 2^8 = 256, whose residue modulo 2^8 is 0, 0p8 (t561 point 3).
+#   The hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each result has top
+#   bit 0, so its spelling "<unsigned>p8" is reading-free (t427 (2)).
+#   The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
+#   steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
+#   by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+#   What kore.k answers today. krust's backend, kore.k's host, does not evaluate MINT.pow (e1's E4
+#   inventory), and such a gap is a kore.k ticket at that hook, never a reason to compute the hook
+#   in K (a8, 2026-11-28): kore.k answers KK-WAVE0-S2-MINT-HOST-UNEVALUATED-POW there (mintGap). That is open
+#   work; this end is the text's, which kore.k reaches when krust evaluates MINT.pow. Once reached, it kills a mutant that saturates the power instead of wrapping it (255p8 against 0p8).
+
+[inputs]
+DEF = { "$file" = "c1101-minthost-t561-pow.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1101-MINTHOST-T561-POW"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"8p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"0p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

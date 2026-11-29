@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c1492-kdsubst-t476-uncovered (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1492-KDSUBST-T476-UNCOVERED"
+argument = '''
+The text: KVar hooked KVAR.KVar, Exp, Nat and KItem with KVar < Exp and KVar, Exp and Nat below KItem
+(no sort below both Nat and KVar); zero : Nat, go and c(Exp) constructors with their one-value
+axioms and the apart axiom of go and c; subst{Sort} hooked SUBSTITUTION.substOne at the library's
+signature (substitution.md:95); and the one rewrite axiom go => c(x[y / zero]).
+The argument. Under kk:t476-substitution-capture-aware's decided variable-last the KVar's place is
+the argument after the slash, which holds the injected Nat zero: no element of KItem is both an
+injected Nat and an injected KVar (kk:t401-inj-ctor-distinct (2), no sort below both), so it is no
+KVar, an argument the description does not cover (t476 (7)). The registry decides that point
+uncovered-rest (parameter substitution-uncovered-argument): none or one element, as each
+interpretation gives. So the application stays a residual of unknown definedness, the c-term holding
+it is go's successor where it denotes, and nothing applies to c-terms: the end is that c-term.
+What this control tells. Under uncovered-no-value (t476-uncovered-no-value-taken) the application
+denotes nothing, go's rule gives no successor, and the end is {}.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblsubst{SortExp{}}(inj{SortKVar{}, SortExp{}}(\dv{SortKVar{}}("x")), inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("y")), inj{SortNat{}, SortKItem{}}(Lblzero{}())))']

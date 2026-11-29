@@ -4,6 +4,8 @@
 # beside it from this file.
 module = "C793-RESID-DROPPED-BY-MAP-CHOICE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c792's sorts and symbols, with ch declared with hook{}("MAP.choice") at (M) : KItem (t405
 [ruling.kore] (2); domains.md:799-801) in place of look; f's one equation f(X0) = b where X0 is a;
 the rewrite axiom go => q(ch(mel(a, f(c)))). The start is go. No name is read.
