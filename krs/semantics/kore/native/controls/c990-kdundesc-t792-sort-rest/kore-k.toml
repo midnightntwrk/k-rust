@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c990-kdundesc-t792-sort-rest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c820-kddefcite-t712-chrchar-surrogate's shape, with a sort K and a constant a of it, srt
@@ -27,7 +28,13 @@
 #   (kk:t06-final-configuration); where either is none, c of it is none (kk:t10-fn-innermost (2)) and go
 #   has no final. So in every model c(srt(a), gk(a)) denotes exactly the finals, the definedness
 #   conditions of both absorbed, each residual occurring under an application only (../SCHEMA.md 2.3,
-#   CONDNF), as at c820. The end is that one final, unconditioned.
+#   CONDNF), as at c820. The end under rest is that one final, unconditioned.
+#   The strict end. The text does not decide t792's point: under closure-none neither application has a
+#   value and go has no final, {}; under any-member and rest the finals hold values no sentence names.
+#   No one end follows from the text, so the strict end is open on kk:t792-kreflection-sort-getsymbol.
+#   The end above is the [default_end], under the registry's decided default rest (parameter
+#   random-and-uuid-results, kk:t468-rand-uuid-results's row, decided with t468's at these two hooks,
+#   t792 (5)).
 #   What this control tells. t792-closure-none-taken (no value at any term) gives go no successor under
 #   applied-blocks, {}; that is not the residual. Before KKUNDESC kore.k answered KK-WAVE0-S2-HOOK here.
 
