@@ -562,6 +562,15 @@ pub(crate) fn run_session(
     // calling thread runs the mutations before them ([`super::ahead::Leads`]), as many
     // mutations ahead as the ceiling, on one worker fewer (one at least); every lead and every
     // job of a call's own pool is admitted by the command's one admission.
+    //
+    // The window does not grow with the rest made ahead. The runs budget bounds the runs held
+    // ahead, but it does not bound the loads: each lead made and not yet taken holds its mutant's
+    // load, and work ahead is admitted only while the jobs in flight and the loads held are fewer
+    // than the ceiling ([`crate::jobs::Admission::enter_ahead`]). A lead is queued as soon as its
+    // turn enters the window, and its rest only once it is made, so a wider window spends the
+    // ceiling's slots on farther turns' leads and their loads. Those slots would otherwise go to
+    // the nearer turns' rest, whose programs are the slow ones a turn waits for. With the window
+    // at the ceiling, the leads held can still leave no slot ahead.
     let leads = search.jobs.clone().map(|admission| {
         let window = admission.jobs().ceiling.get();
         super::ahead::Leads::new(admission, window, search.lead_runs())
