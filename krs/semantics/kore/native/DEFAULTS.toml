@@ -1030,6 +1030,20 @@ point = "choice-empty"
 reading = "kk:t469-rangemap-element-choice-writings/choice-empty#empty-no-value"
 labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
 
+# DEFCITE-B (kore.k section 3, injFunctionOneWay): injective{}() on r|-> (hook{}("RANGEMAP.elementRng"))
+# states nothing beyond r|->'s equations, which the hook convention adds at every proper range
+# (kk:t405-hook-attribute [ruling.kore] (2)): the rule's hook operand (hookOf(At, F) ==String "") reads
+# no one-way fact from the attribute at a hooked symbol, r|-> among them, and t493's scope leaves
+# function symbols out. Alternatives: injective-word has no mutation yet, since no run shows that
+# any answer asks r|->'s one-way fact (a function symbol in a left side answers KK-WAVE0-S2-FN-LHS
+# first); injective-gloss adds nothing, as the default does at r|->, so no edit expresses it.
+[[default]]
+entry = "kk:t469-rangemap-element-choice-writings"
+parameter = "rangemap-element-injective"
+point = "injective-attribute"
+reading = "kk:t469-rangemap-element-choice-writings/injective-attribute#injectivity-unless-equated"
+labels = ["KORE-NATIVE.t801-unless-equated-one-way"]
+
 # RANGE3: the update at a range that holds no key has no value (kore.k section 12 (d), rmUpd).
 # Alternatives: update-unchanged, t717-update-improper-range-update-unchanged-taken; rest,
 # t717-update-improper-range-rest-taken. Control: native/controls/c1408-rangebuf-t717-update-improper.
