@@ -1299,7 +1299,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// are KCore's `rangemap-*` rows, every one decided and recorded on the run; `keys_list` and
 /// `values` stayed unevaluated, on the run list (`choice`: `rangemap_choice_at_several_keys_is_krusts_pick_and_a_k_rust_class`).
 /// k-rust's RANGEMAP remainder (krust-rangemap-remainder d079a27f4f, 6917770fdd) added eight more,
-/// leaving `.RangeMap` the only `RANGEMAP` hook without an evaluator. Their points, all recorded on
+/// leaving `.RangeMap` the only `RANGEMAP` hook without an evaluator then. Their points, all recorded on
 /// the run:
 /// - `updateRng`, `removeRng`, `difference`, `updateAll` and `removeAll` compute the bindings
 ///   their sentences state.
@@ -1316,6 +1316,14 @@ fn builtin_files_leave_these_hook_values_open() {
 ///   (`rangemap_keys_list_and_values_are_a_k_rust_class`).
 /// All eight are documented by domains.md's `RangeMap` section, so none joins
 /// `UNDOCUMENTED_EVALUATED_HOOKS`.
+/// k-rust's krust-rangemap-unevaluated-subterm (22ac11ef71) evaluates `RANGEMAP.unit`, the last
+/// one. A ground writing of a range map (`.RangeMap`, `R r|-> V` at a proper range, and the
+/// concatenation of non-overlapping ground maps) stands as the normal form of the map it denotes:
+/// defined, and never constructor-like, since two writings may denote one map. So no end that
+/// holds one is data, and kink's data judgement reads no difference of writings as a kill.
+/// Matching and unification compare two writings by the maps they denote, an undecided pair
+/// being indeterminate, never final. Its value is determined (the empty map), so it joins neither
+/// `UNDOCUMENTED_EVALUATED_HOOKS` nor the census.
 /// k-rust b96573e3ad added `FFI.free`, evaluated only where its declaration's result sort
 /// cannot hold `.K`, the value `ffi.md` states (178): there it answers kk:t207's
 /// hook-at-declared-sort at (7) through the open point, recorded on the run (no value under the
@@ -1323,7 +1331,7 @@ fn builtin_files_leave_these_hook_values_open() {
 /// declared by `hook(FFI.free)` (ffi.md:181) and its file fixes its value (the `fixed` list of
 /// `builtin_files_leave_these_hook_values_open`), so it joins neither
 /// `UNDOCUMENTED_EVALUATED_HOOKS` nor the census.
-const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
+const K_RUST_EVALUATED_HOOKS: [&str; 223] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1507,6 +1515,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "RANGEMAP.removeAll",
     "RANGEMAP.removeRng",
     "RANGEMAP.size",
+    "RANGEMAP.unit",
     "RANGEMAP.updateAll",
     "RANGEMAP.updateRng",
     "RANGEMAP.values",
