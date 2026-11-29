@@ -20,7 +20,8 @@
 #   convention adds nothing, no sort being one at which K's text states the hook (kk:t405-hook-attribute
 #   reason (14), [ruling.kore] (2)). srt is a function, so srt(a) is one string or nothing; no one-value
 #   fact is written. Whether it has a value is kk:t468-rand-uuid-results's point, which t792 takes at this
-#   hook, decided rest (registry parameter random-and-uuid-results): each interpretation gives the
+#   hook, decided rest by t792's own row (registry parameter kreflection-sort-getsymbol-results): each
+#   interpretation gives the
 #   application its own String or none, and kore.k computes nothing there, the application staying a
 #   residual of unknown definedness (kore.k section 11, HOOK-UNDESCRIBED, [t792-kreflection-rest]).
 #   The value of gk(a). The same holds of getsymbol: no sentence describes KREFLECTION.getKLabel
@@ -38,8 +39,8 @@
 #   value and go has no final, {}; under any-member and rest the finals hold values no sentence names.
 #   No one end follows from the text, so the strict end is open on kk:t792-kreflection-sort-getsymbol.
 #   The end above is the [default_end], under the registry's decided default rest (parameter
-#   random-and-uuid-results, kk:t468-rand-uuid-results's row, decided with t468's at these two hooks,
-#   t792 (5)).
+#   kreflection-sort-getsymbol-results, kk:t792-kreflection-sort-getsymbol's own row at these two hooks,
+#   t792 (5), decided as t468's row random-and-uuid-results is).
 #   What this control tells. t792-closure-none-taken (no value at any term) gives go no successor under
 #   applied-blocks, {}; that is not the residual. Before KKUNDESC kore.k answered KK-WAVE0-S2-HOOK here.
 

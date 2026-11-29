@@ -1418,25 +1418,31 @@ mod kink_tier {
                     })
                     .collect::<Vec<_>>()
             };
-            let mut runs = Vec::from([
-                ("b2s", 255, true),
-                ("lit", 0, true),
-                ("cond", 255, true),
-                ("eqn", 255, true),
-                ("req", 255, true),
-                ("b2s", 9, false),
-                ("cond", 9, false),
-                ("eqn", 9, false),
-                ("req", 9, false),
-            ]
-            .map(|(symbol, argument, reads)| {
-                (
-                    format!("{symbol}({argument})"),
-                    run(&side, &module, call(symbol, argument)),
-                    reads,
-                )
-            }));
-            runs.push(("done(hex(255))".to_owned(), run(&side, &module, seeded), true));
+            let mut runs = Vec::from(
+                [
+                    ("b2s", 255, true),
+                    ("lit", 0, true),
+                    ("cond", 255, true),
+                    ("eqn", 255, true),
+                    ("req", 255, true),
+                    ("b2s", 9, false),
+                    ("cond", 9, false),
+                    ("eqn", 9, false),
+                    ("req", 9, false),
+                ]
+                .map(|(symbol, argument, reads)| {
+                    (
+                        format!("{symbol}({argument})"),
+                        run(&side, &module, call(symbol, argument)),
+                        reads,
+                    )
+                }),
+            );
+            runs.push((
+                "done(hex(255))".to_owned(),
+                run(&side, &module, seeded),
+                true,
+            ));
             for (name, execution, reads) in &runs {
                 let read = letter_case(execution);
                 eprintln!("{name}: {read:?}");

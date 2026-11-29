@@ -88,7 +88,13 @@ value = "some-or-none"
 
 [[note]]
 implementation = "kcore"
-text = "This entry's point is kk:t468-rand-uuid-results's at two further hooks, as kk:t741-kreflection-unparsekore's is at printKORE, so it is decided by t468's registry row, random-and-uuid-results, whose class is the hooked symbols that are not total, with no stated value and no one-value fact, and adds no row of its own. Neither hook is impure or depends on a world. KCore's executor states an application of a hook it has no value for to be bottom, closure-none's answer."
+text = "This entry's point is kk:t468-rand-uuid-results's at two further hooks, as kk:t741-kreflection-unparsekore's is at printKORE, and it is decided by this entry's own registry row, kreflection-sort-getsymbol-results, with the outcome random-and-uuid-results gives t468's point. Neither hook is impure or depends on a world. KCore's executor states an application of a hook it has no value for to be bottom, closure-none's answer."
+
+[default]
+parameter = "kreflection-sort-getsymbol-results"
+reading = "rest"
+decided_by = "KCore"
+reason = '''#sort and getsymbol (KREFLECTION.sort and KREFLECTION.getKLabel), each declared function and not total: no sentence of K's text describes it, and its hook states nothing (kk:t405-hook-attribute A and B), so K's text states of each application only that it has at most one value (kk:t792-kreflection-sort-getsymbol (2), (5)). Unlike the world hooks its value depends on its argument alone, but K's text names none. The default should state exactly what the text states and no more: closure-none adds that there is no value at any argument, and any-member that there is one unnamed value at each, sentences K's text does not write. rest adds nothing: in each interpretation each application has its own value or none, and an implementation picks one and records its pick. closure-none and any-member stay readings and mutants. This is kk:t468-rand-uuid-results's point at further hooks. The section's opening, mostly deprecated and largely unsupported, states no value and no absence of one (kk:t792-kreflection-sort-getsymbol (4)). A default names a hypothesis; it discharges nothing.'''
 
 [rules]
 hook = ["KREFLECTION.sort", "KREFLECTION.getKLabel"]

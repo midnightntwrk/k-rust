@@ -24,13 +24,14 @@ rule has failed and go is final.
 The strict end. Under closure-none the finals are {}, or {go} under undefined-rhs-does-not-block; under
 any-member, the unnamed c(ts()). No one end follows from the text, and both points bear (../SCHEMA.md
 2.3, "Where a point bears"): the end is open on kk:t781-timer-world and kk:t03-applied-rule-blocks.
-The end under the registry's decided defaults, random-and-uuid-results's rest (kcore/open-points.toml,
-whose members include TIMER's two hooks) and rule-blocks-with-undefined-result's applied-blocks. In
+The end under the registry's decided defaults, timer-results's rest (kcore/open-points.toml, t781's
+own row at TIMER's two hooks, decided as t468's row random-and-uuid-results is) and
+rule-blocks-with-undefined-result's applied-blocks. In
 each model the finals are c(v) where ts() is v and none where ts() is none: exactly what the pattern
 c(ts()) denotes there. Its definedness condition is absorbed, ts() occurring in it under an application
 only (../SCHEMA.md 2.3, CONDNF, absorption), so the end is that one final, unconditioned. Under
 undefined-rhs-does-not-block it would hold go where ts() has none as well, so the end rests on t03's
-default as well as on t468's row.
+default as well as on t781's row.
 What this control tells. t781-closure-none-taken (no value at any argument) gives {}, which is not this
 end. t781-any-member-taken writes the same final, the unnamed application; c1279 tells it.
 '''
@@ -40,4 +41,4 @@ open = ["kk:t781-timer-world", "kk:t03-applied-rule-blocks"]
 
 [default_end]
 finals = ['Lblc{}(Lblts{}())']
-defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
+defaults = { timer-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

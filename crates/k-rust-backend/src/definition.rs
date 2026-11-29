@@ -4010,6 +4010,15 @@ impl BackendDefinition {
                 Arc::make_mut(symbol).attributes.overload_family = Some(closure);
             }
         }
+        // Before any term is built from these symbols, as above: each symbol in the scope of
+        // kk:t401-inj-ctor-distinct's convention carries the source sorts at which the theory
+        // holds it apart from an injection into its result sort
+        // (`SymbolAttributes::apart_from_injections`).
+        for (name, sources) in t401_scope(ordered, &left_out, &symbols, &sort_graph) {
+            if let Some(symbol) = symbols.get_mut(&name) {
+                Arc::make_mut(symbol).attributes.apart_from_injections = Arc::new(sources);
+            }
+        }
         let declared_with = |attribute: KoreAttribute| -> BTreeSet<Name> {
             ordered
                 .iter()
@@ -6615,6 +6624,111 @@ fn written_position(attributes: &kore::Attributes) -> Result<Option<String>, Def
         sentence: None,
     };
     Ok(origin.written_position())
+}
+
+/// The symbols kk:t401-inj-ctor-distinct's convention ([ruling] (1), settled) holds of, each
+/// with the source sorts `S'` at which it does, by the scope test of its [ruling.kore] (4),
+/// read from the written text alone:
+/// - the symbol is declared by a symbol sentence, not a hooked-symbol sentence, with no sort
+///   variable, and its result sort `S` is not `SortK`;
+/// - its attributes as written hold none of `function{}()`, `sortInjection{}()`,
+///   `anywhere{}()`, `macro{}()`, `macro-rec{}()`, `alias{}()`, `alias-rec{}()`, `idem{}()` and
+///   `unit{}()` (a written law under no such key is not read: [ruling.kore] (7));
+/// - no axiom or claim of the theory carries `symbol-overload{}()` with the symbol applied to
+///   no argument among its arguments (the attribute's arguments and nothing else of the
+///   sentence);
+/// - `S'` is strictly below `S` in `sort_graph`, the closure of the written subsort axioms
+///   (`build_sort_graph`), and `S` is not below or equal to `S'`.
+///
+/// `assoc` and `comm` are no exclusion ([ruling.kore] (5)), and neither is the kind of the
+/// production: a symbol written with `constructor{}()`, a list's cons and terminator, and a
+/// symbol with no attribute are all in scope. A symbol in scope with no such `S'` is left out.
+fn t401_scope(
+    ordered: &[&kore::Module],
+    left_out: &BTreeSet<(Name, usize)>,
+    symbols: &BTreeMap<Name, Arc<Symbol>>,
+    sort_graph: &SortGraph,
+) -> BTreeMap<Name, BTreeSet<Sort>> {
+    const EXCLUDED: [KoreAttribute; 9] = [
+        KoreAttribute::Function,
+        KoreAttribute::SortInjection,
+        KoreAttribute::Anywhere,
+        KoreAttribute::Macro,
+        KoreAttribute::MacroRec,
+        KoreAttribute::Alias,
+        KoreAttribute::AliasRec,
+        KoreAttribute::Idem,
+        KoreAttribute::Unit,
+    ];
+    let mut overloaded = BTreeSet::new();
+    for module in ordered {
+        for (index, sentence) in module.sentences.iter().enumerate() {
+            let (kore::Sentence::Axiom { attributes, .. }
+            | kore::Sentence::Claim { attributes, .. }) = sentence
+            else {
+                continue;
+            };
+            if left_out.contains(&(Name::from(module.name.as_str()), index)) {
+                continue;
+            }
+            for argument in attributes
+                .arguments(KoreAttribute::SymbolOverload)
+                .unwrap_or_default()
+            {
+                if let kore::Pattern::Application { symbol, arguments } = argument
+                    && arguments.is_empty()
+                {
+                    overloaded.insert(symbol.name.as_str());
+                }
+            }
+        }
+    }
+    let below = sort_graph
+        .closures()
+        .map(|(sort, below)| (sort.sort(), below))
+        .collect::<BTreeMap<_, _>>();
+    let mut scope = BTreeMap::new();
+    for module in ordered {
+        for sentence in &module.sentences {
+            let kore::Sentence::SymbolDeclaration {
+                hooked: false,
+                symbol,
+                attributes,
+                ..
+            } = sentence
+            else {
+                continue;
+            };
+            if !symbol.sort_parameters.is_empty()
+                || EXCLUDED.into_iter().any(|key| attributes.has(key))
+                || overloaded.contains(symbol.name.as_str())
+            {
+                continue;
+            }
+            let Some(declared) = symbols.get(symbol.name.as_str()) else {
+                continue;
+            };
+            let result = &declared.result_sort;
+            if result.is_builtin(BuiltinSort::K) {
+                continue;
+            }
+            let Some(lower) = below.get(result) else {
+                continue;
+            };
+            let sources = lower
+                .iter()
+                .map(ClosedSort::sort)
+                .filter(|lower| {
+                    *lower != result && sort_graph.check_subsort(result, lower) == Ok(false)
+                })
+                .cloned()
+                .collect::<BTreeSet<_>>();
+            if !sources.is_empty() {
+                scope.insert(Name::from(symbol.name.as_str()), sources);
+            }
+        }
+    }
+    scope
 }
 
 fn build_sort_graph(

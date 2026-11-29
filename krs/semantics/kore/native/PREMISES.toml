@@ -367,14 +367,16 @@ t793-any-member-taken = ["defaults"]
 t468-closure-none-taken-undescribed = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
-# readings). A written one-value fact: the unnamed
+# readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are
+# decided by their entries' own rows, rel32, and their mutants are those entries'). A written
+# one-value fact: the unnamed
 # application by the settled kk:t771-io-world-hooks (11) at IO.remove and kk:t296-total-silent-hook
 # elsewhere (probes of the reading t296 rejects, no reading claimed). FFI.free's stated .K by the
 # settled kk:t778-ffi-hooks-ffitype (2) (t778-free-rest-unread, a departure, no reading claimed).
 t468-closure-none-taken-world = ["defaults"]
 t468-any-member-taken-world = ["defaults"]
 # KDPARAM: UNIFICATION's seven take t468's point in kk:t789-unification-world-results (5), with its
-# readings, decided rest by t468's row, at a rule of their own (t789-unification-rest), at declarations
+# readings, decided rest by t789's own row unification-world-results (rel32), at a rule of their own (t789-unification-rest), at declarations
 # with and without sort parameters.
 t789-closure-none-taken = ["defaults"]
 t789-any-member-taken = ["defaults"]

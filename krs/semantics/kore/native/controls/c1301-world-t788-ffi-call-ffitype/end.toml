@@ -51,8 +51,9 @@ these hooks with t468's readings (closure-none, any-member, rest); the text does
 The strict end. Under closure-none no application has a value and go has no final; under any-member
 and rest the finals hold values no sentence names or none. No one end follows from the text: the end
 is open on kk:t788-ffi-world-results.
-The end under the registry's decided default rest (parameter random-and-uuid-results,
-kcore/open-points.toml, whose members include t788's seven hooks). Each application is its
+The end under the registry's decided default rest (parameter ffi-world-results,
+kcore/open-points.toml, t788's own row at its seven hooks, decided as t468's row
+random-and-uuid-results is). Each application is its
 interpretation's own value or none; nothing computes it, and it stays a residual of unknown
 definedness. go's one rewrite axiom has no requires and
 no competitor, so it applies at go (under kk:t03-applied-rule-blocks's decided default applied-blocks
@@ -61,8 +62,8 @@ go's one successor, which no axiom rewrites: final (kk:t06-final-configuration).
 c of it has none (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term denotes
 exactly the finals, its definedness condition absorbed, each residual under an application only
 (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned.
-What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
-successor, {}; that is not the residual. A reader that does not pass a hooked symbol at
+What this control tells. t788-closure-none-taken (no value at the FFI hooks) gives go no successor,
+{}; that is not the residual. A reader that does not pass a hooked symbol at
 SortFFIType{} (t798 not read) leaves fc and fv outside the hook convention, at a signature K's text
 does not state FFI.call at (kk:t207-hook-result-sort (7)'s point), and does not give this end by the
 hook convention.
@@ -73,4 +74,4 @@ open = "kk:t788-ffi-world-results"
 
 [default_end]
 finals = ['''Lblc{}(Lblfc{}(\dv{SortInt{}}("3"), Lblnil{}(), Lblnil{}(), Lblvoid{}()), Lblfv{}(\dv{SortInt{}}("4"), Lblnil{}(), Lblnil{}(), Lblnil{}(), Lblsint{}()))''']
-defaults = { random-and-uuid-results = "rest" }
+defaults = { ffi-world-results = "rest" }

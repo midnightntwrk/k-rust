@@ -1495,6 +1495,11 @@ pub(crate) fn failure_cause(kind: ExecutionFailureKind, budget: Budget) -> Strin
              specification start passes), so the mutant's run of it is not made"
                 .into()
         }
+        // No row reads one: a cancelled run is never kept or adopted (kink-campaign
+        // `BaselineSession::with_cancel`), so the call that writes the row makes the run itself.
+        ExecutionFailureKind::Cancelled => {
+            "cancelled: the mutant's run was stopped from outside it, so it is no evidence".into()
+        }
     }
 }
 
