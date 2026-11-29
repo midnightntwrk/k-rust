@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1560-float-floor-infinity.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort F declared with hook{}("FLOAT.Float"); floor declared with hook{}("FLOAT.floor"),
+#   function and total, as K's text declares floorFloat (domains.md:1610), with the functional axiom
+#   kompile writes for a symbol declared total; constructors go and c of two arguments, K-shaped; and the
+#   one rewrite axiom go => c(floor(Infinity), floor(-Infinityf)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The tokens. Infinity is a token of binary64 and -Infinityf one of binary32 (domains.md:1496, the
+#   suffix naming the format, 1484-1490). Under both of kk:t144-float-comparisons's readings each names
+#   one value of its format in each interpretation, and the registry decides ends (parameter
+#   float-infinity-token-order); so each \dv is one element (rule t144-infinity-token-one-value).
+#   floor at a token. kk:t143-float-special-operands's point floor-infinity: the next lowest integer
+#   (1583-1584) supplies no datum at an infinity, and totality (1610) requires a value without selecting
+#   one, so the text states none. Its readings part: signed-limits gives the operand itself,
+#   nan-and-negative-zero a NaN, rest one value an interpretation gives; c is a constructor, go's rule
+#   has no requires, and c-terms are no left side, so the one successor is final
+#   (kk:t06-final-configuration), and the c-term differs between the readings. The strict end is t143's
+#   open point, open("kk:t143-float-special-operands") (../SCHEMA.md 2.3, `open`).
+#   In default mode the registry decides the point signed-limits (parameter float-floor-infinity,
+#   measured): an infinite operand of floorFloat gives itself. So floor(Infinity) is the token Infinity of
+#   binary64 and floor(-Infinityf) the token -Infinity of binary32, the operand as written in its one
+#   spelling, each one element as a token is, and the end is {c(Infinityp53x11, -Infinityp24x8)}, the
+#   [default_end] below.
+#   What this control tells. Under the reading nan-and-negative-zero (mutation
+#   t143-floor-infinity-nan-and-negative-zero-taken: a NaN, which kore.k's writer does not carry) the run
+#   answers KK-WAVE0-S2-FLOAT-NAN; under rest (t143-floor-infinity-rest-taken: one value no sentence
+#   names) the application floor(Infinity) stands unnamed in the c-term. The two operands' signs and
+#   formats tell a reader that drops either from the operand it gives back.
+
+[inputs]
+DEF = { "$file" = "c1560-float-floor-infinity.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1560-FLOAT-FLOOR-INFINITY"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"Infinityp53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-Infinityp24x8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

@@ -1,0 +1,47 @@
+# The end the native kore.k must give the control c1413-range5-rangemap-keys-lists (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1413-RANGE5-RANGEMAP-KEYS-LISTS"
+argument = '''
+Lane RANGE5: RANGEMAP.keys, keys_list, values and choice, each at the library's signature and declared
+as K's library declares it (keys total; keys_list, values and choice function only).
+The text: Int (N) by its sort hook, RangeMap (R), Set (T) and List (L) by theirs, Range by its KORE
+name with the constructor both of whose marks name RangeMap:Range, the subsorts N < KItem and
+Range < KItem, the injection inj declared with sortInjection{}(), and the constructor t. Write n for
+inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")), [a, b) for LblRangeMap'Coln'Range{}(a, b) and
+I([a, b)) for inj{SortRange{}, SortKItem{}}([a, b)).
+The values, argument by argument of t:
+(1) keys(([0, 1) r|-> 1) ([1, 2) r|-> 1)), the split writing of kk:t469-rangemap-element-choice-writings
+(5) and kk:t736-rangemap-keys-size (4): under merged it is SetItem([0, 2)), under as-written
+SetItem([0, 1)) SetItem([1, 2)), the range a KItem by the text's injection. Under the registry's
+decided defaults merged (parameters rangemap-contiguous-split-writing and
+rangemap-adjacent-keys-and-size, which follows the former at a concatenation): sel(I([0, 2))).
+(2)-(3) kk:t566-rangemap-keys-list-values (settled): keys_list(.RangeMap) is .List, lnil(), and
+keys_list([0, 2) r|-> 1) is ListItem([0, 2)), lel(I([0, 2))).
+(4) t566 (3): keys_list(([0, 2) r|-> 1) ([5, 7) r|-> 2)) is exactly one List that the text names none
+of, the order of two pairs unstated: kk:t14-total-no-equation's shape, the unnamed value, the
+application itself kl(rcat(elem([0, 2), 1), elem([5, 7), 2))).
+(5) t566's point: values(([0, 1) r|-> 5) ([3, 4) r|-> 5)), two pairs apart of one value, is
+ListItem(5) ListItem(5), lcat(lel(5), lel(5)).
+(6) t566 (3): values(([0, 2) r|-> 1) ([5, 7) r|-> 2)), two values apart, is the unnamed value
+vs(rcat(elem([0, 2), 1), elem([5, 7), 2))).
+(7) choice([0, 1) r|-> 1), a map binding the one key 0 (kk:t469 (1)): under choice-key it is that key,
+the range's lower bound as written, 0; under choice-range the range, I([0, 1)); one key, so
+kk:t716-rangemap-choice-which-key's point (two or more keys) is not met. At the registry's decided
+default choice-key (parameter rangemap-choice-key-or-range): 0.
+The strict end. (2) to (6) are settled (t566; (4) and (6) the theory's own unnamed values, never open,
+../SCHEMA.md 2.3, "A value the text names none of"); (1) parts by t469 (5) and t736 (4), (7) by t469
+(4): open on kk:t469-rangemap-element-choice-writings and kk:t736-rangemap-keys-size. Every range is
+proper and elem carries no injective{}().
+The end under those defaults: the one final t(sel(I([0, 2))), lnil(), lel(I([0, 2))), kl(..),
+lcat(lel(5), lel(5)), vs(..), 0), no rewrite axiom being written. Under
+t469-choice-key-or-range-choice-range-taken (7) is I([0, 1)).
+'''
+
+[[end]]
+open = ["kk:t469-rangemap-element-choice-writings", "kk:t736-rangemap-keys-size"]
+
+[default_end]
+finals =['''Lblt{}(Lblsel{}(inj{SortRange{}, SortKItem{}}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lbllnil{}(), Lbllel{}(inj{SortRange{}, SortKItem{}}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lblkl{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("7"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), Lbllcat{}(Lbllel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5"))), Lbllel{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5")))), Lblvs{}(Lblrcat{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("5")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("7"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")))''']
+defaults = { rangemap-contiguous-split-writing = "merged", rangemap-adjacent-keys-and-size = "merged", rangemap-choice-key-or-range = "choice-key" }

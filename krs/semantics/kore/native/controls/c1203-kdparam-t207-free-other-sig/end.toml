@@ -4,19 +4,42 @@
 # it from this file.
 module = "C1203-KDPARAM-T207-FREE-OTHER-SIG"
 argument = '''
-The text: c998-kdworld-t778-free-unit's shape, with fr declared with hook{}("FFI.free") at (N) : N, N a
-sort hooked INT.Int, function{}(), in a text that declares no dotk{}(), and the rewrite axiom
-go => c(fr(5)). No name is read.
-The point. K's text states #free's value, .K, at its signature (KItem) : K (kk:t778-ffi-hooks-ffitype
-(2), ffi.md:178), and the symbol convention gives a hooked symbol the hook's operation at the sorts
-where K's text states it (kk:t405-hook-attribute A, [ruling.kore] (2)). (N) : N is not that signature:
-what a hooked symbol is at sorts where K's text does not state its hook is
-kk:t207-hook-result-sort's point, which kore.k does not read for FFI.free. kore.k answers its ticket
-there, KK-T207-FFI-FREE-SIG (native/TICKETS.toml; kore.k section 10, hookTicket), not a value: .K is
-not of N, and no sentence states one.
-What this control tells. It pins the ticket that names this remainder of KK-HOOK-WORLD under t207.
-Before KDPARAM kore.k answered the gate's KK-WAVE0-S2-HOOK here.
+The text: go and c(N) at SortS{}, N a sort hooked INT.Int; fr declared with hook{}("FFI.free") at
+(N) : N, function{}(), in a text that declares no dotk{}(); the one-value axioms of go and of every
+c-term and their apart axiom; and the rewrite axiom go => c(fr(5)), 5 a \dv of N
+(c998-kdworld-t778-free-unit's shape). No name is read: N is Int's domain by its sort hook, and 5 one
+integer (kk:t405-hook-attribute [ruling.kore] (2), (3)).
+The point. K's text states #free's value, .K, at every KItem, at its signature (KItem) : K
+(kk:t778-ffi-hooks-ffitype (2), ffi.md:178), and the symbol convention gives a hooked symbol the hook's
+operation at the sorts where K's text states it (t405 A, [ruling.kore] (2)). (N) : N is not that
+signature, so the convention adds nothing at fr: a production of the text's own at sorts at which K's
+text does not state its hook is kk:t207-hook-result-sort's point (7). Whatever fr(5) denotes is an
+element of N or nothing, never .K, which is no integer (t207 (1); t405 D).
+The strict end. t207's readings part at fr(5). Under rest the value is not stated: each interpretation
+gives fr(5) an integer or none, and where it is none go's right side denotes nothing
+(kk:t10-fn-innermost), where kk:t03-applied-rule-blocks's readings part as well (go no final under
+applied-blocks, final under undefined-rhs-does-not-block). Under hook-carries (and dedup, which is
+hook-carries' at (7)) fr is the library operation at its declared signature, its arguments and result
+taken at the declared sorts ([ruling.kore] (2): the library operation's graph at the declared sorts).
+No one end follows from the text: the end is open on kk:t207-hook-result-sort and
+kk:t03-applied-rule-blocks.
+The end under the registry's decided default, hook-at-declared-sort's hook-carries
+(kcore/open-points.toml). The library operation's value at every argument is .K, of sort K, and N holds
+no such element. t207 does not say what the operation's graph at the declared sorts holds where the
+library's value lies outside the declared result sort: fr(5) with no value (the operation has no
+integer to give), or no sentence at all (the graph at (N) : N has no pair, which leaves fr(5) an
+integer or none, as rest). The two give different ends ({}, against c(fr(5)) under t03's
+applied-blocks), and neither the entry nor t405 decides between them. So no end follows from the
+entries under the decided default, and the end is the ticket that names this remainder,
+KK-T207-FFI-FREE-SIG (native/TICKETS.toml), until t207 rules hook-carries at a signature whose result
+sort cannot hold the library's value.
+What this control tells. It pins that remainder of KK-HOOK-WORLD under t207. Before KDPARAM kore.k
+answered the gate's KK-WAVE0-S2-HOOK here.
 '''
 
 [[end]]
+open = ["kk:t207-hook-result-sort", "kk:t03-applied-rule-blocks"]
+
+[default_end]
 unsupported = "KK-T207-FFI-FREE-SIG"
+defaults = { hook-at-declared-sort = "hook-carries", rule-blocks-with-undefined-result = "applied-blocks" }
