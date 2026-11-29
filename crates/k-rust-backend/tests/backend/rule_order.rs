@@ -405,6 +405,50 @@ fn unranked_numbers_are_unsupported() {
     }
 }
 
+/// priority-not-a-numeral's pick `as-integer` is taken only where a step that orders the axiom
+/// records it (ruling a8). No step over a rewrite axiom with sort parameters (outside the order
+/// of a sort's rewrite axioms, `rule_order`) nor over a ceil axiom records it, so a `"+5"` there
+/// refuses the definition at load, in every mode, as unsupported, naming the row; the same axiom
+/// with `"5"` loads.
+#[test]
+fn a_plus_signed_priority_on_a_sort_parameterized_rewrite_or_a_ceil_axiom_is_refused() {
+    // The module of `text` with its constants and no rule, and `axiom` with one sort parameter.
+    let with = |axiom: &str| {
+        let mut text = String::from("[]\nmodule M\n  sort SortS{} []\n");
+        for constant in ["Lbla", "Lblb", "Lblc"] {
+            text.push_str(&format!(
+                "  symbol {constant}{{}}() : SortS{{}} [constructor{{}}(), functional{{}}()]\n"
+            ));
+        }
+        text.push_str(&format!("  axiom{{R}} {axiom}\nendmodule []\n"));
+        BackendDefinition::internalize(&parse_definition(&text).unwrap(), "M")
+    };
+    let parameterized = |priority: &str| {
+        with(&format!(
+            "\\rewrites{{SortS{{}}}}(\\and{{SortS{{}}}}(\\top{{SortS{{}}}}(), Lblb{{}}()), \\and{{SortS{{}}}}(\\top{{SortS{{}}}}(), Lblc{{}}())) [priority{{}}(\"{priority}\")]"
+        ))
+    };
+    let ceil = |priority: &str| {
+        with(&format!(
+            "\\implies{{R}}(\\top{{R}}(), \\equals{{SortS{{}}, R}}(\\ceil{{SortS{{}}, SortS{{}}}}(Lblb{{}}()), \\top{{SortS{{}}}}())) [priority{{}}(\"{priority}\")]"
+        ))
+    };
+    for (place, refused) in [
+        ("sort parameters", parameterized("+5")),
+        ("ceil", ceil("+5")),
+    ] {
+        let error = refused.expect_err(place).to_string();
+        assert!(
+            error.contains("unsupported: ")
+                && error.contains("priority-not-a-numeral")
+                && error.contains("krust-priority-as-integer-unasked"),
+            "{place}: {error}"
+        );
+    }
+    parameterized("5").expect("a digits priority loads on a sort-parameterized rewrite axiom");
+    ceil("5").expect("a digits priority loads on a ceil axiom");
+}
+
 /// The successors of the step from a, each as the internal term prints, sorted.
 fn successors(first: &str, second: Option<&str>) -> Vec<String> {
     let definition = load(first, second).expect("the text loads");

@@ -60,7 +60,8 @@
 //! reading.
 //!
 //! The rewrite axioms of a sort with sort parameters stand for their instances, which this check
-//! does not form; they are left out of it.
+//! does not form; they are left out of it, and one whose number `as-integer` read is refused at
+//! load (`rule::AsIntegerUnasked`), since no step here would record the pick.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -116,8 +117,10 @@ pub(crate) fn order_point_heads(axioms: &[ClassifiedAxiom]) -> BTreeSet<Name> {
 /// documentation): another rewrite axiom of its sort, or another function equation of its
 /// function. Executable or not, so that the load's own verdicts over the order (a `next` axiom's
 /// competitors, `definition::check_next_axioms`) are covered; a rewrite axiom with sort
-/// parameters, whose instances may be of any sort, counts as of every sort. An axiom so read of
-/// any other kind counts as resting on the pick.
+/// parameters, whose instances may be of any sort, counts as of every sort. The load refuses an
+/// axiom so read where no step records the pick (`rule::AsIntegerUnasked`: a rewrite axiom with
+/// sort parameters, a ceil axiom), so neither reaches here so read; an axiom so read of any
+/// other kind still counts as resting on the pick.
 pub(crate) fn order_rests_on_as_integer(axioms: &[ClassifiedAxiom]) -> bool {
     let rewrite_sort = |axiom: &ClassifiedAxiom| match axiom {
         ClassifiedAxiom::Rewrite {
