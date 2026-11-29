@@ -14983,6 +14983,23 @@ mod tests {
             wrapped(&[]),
             wrapped(&["kNot{}(pA{}())", "pB{}()"]),
         ];
+        // The element is constructor-like, lists and all, yet holds a hookless literal, as every
+        // element of the set does: every element is a candidate, and the equations with them
+        // are what decides. Each holds only where two lists of different lengths or items are
+        // one, so the disjunction is refuted.
+        let element_term = term(&definition, &element);
+        assert!(element_term.attributes().constructor_like);
+        assert!(element_term.holds_reading_pair_value());
+        assert_eq!(
+            set_membership_equations(
+                &definition,
+                &element_term,
+                &term(&definition, &set(&others)),
+                true,
+                &|_| false,
+            ),
+            Some(Predicate::False)
+        );
         assert_eq!(
             membership(&element, &set(&others), true),
             vec![Predicate::False]

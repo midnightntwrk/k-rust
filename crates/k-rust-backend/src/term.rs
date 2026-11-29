@@ -5834,6 +5834,94 @@ mod tests {
         assert_eq!(apart, (false, true));
     }
 
+    /// Two written ground lists of a library List sort (`head::WrittenLists`) are apart where
+    /// their lengths differ, or where the items at one position are apart, and two equal ones
+    /// are not; below more levels than `RECURSIVE_APART_LEVELS`, the work list decides them as
+    /// the recursion does (kk:t34-collection-values [ruling.kore] (2)(c)). A list of another
+    /// element sort, and a list with a middle, stay undecided.
+    #[test]
+    fn written_lists_are_apart_by_length_or_an_item_on_both_searches() {
+        let kitem = Sort::builtin(BuiltinSort::KItem);
+        let library = Arc::new(ListDefinition {
+            symbols: collection_symbols(),
+            element_sort: kitem,
+            list_sort: "List".into(),
+            set_kind: crate::term::SetSortKind::Library,
+        });
+        let other = Arc::new(ListDefinition {
+            element_sort: sort(),
+            ..(*library).clone()
+        });
+        let item =
+            |value: &str| Term::injection(sort(), kitem, Term::raw_domain_value(sort(), value));
+        let list = |definition: &Arc<ListDefinition>, values: &[&str]| {
+            let items = values
+                .iter()
+                .map(|value| {
+                    if definition.element_sort == kitem {
+                        item(value)
+                    } else {
+                        Term::raw_domain_value(sort(), *value)
+                    }
+                })
+                .collect();
+            Term::list(definition.clone(), items, None)
+        };
+        let wrap = Arc::new(Symbol::constructor("wrap", vec![sort()], sort()));
+        let pair = Arc::new(Symbol::constructor(
+            "pair",
+            vec![sort(), Sort::simple("List")],
+            sort(),
+        ));
+        let under = |levels: usize, list: Term| {
+            (0..levels).fold(
+                Term::application(
+                    pair.clone(),
+                    Vec::new(),
+                    vec![Term::raw_domain_value(sort(), "0"), list],
+                ),
+                |term, _| Term::application(wrap.clone(), Vec::new(), vec![term]),
+            )
+        };
+        let undecided = |_: &Term, _: &Term| InjectionComparison::Undecided;
+        for levels in [0, RECURSIVE_APART_LEVELS + 1] {
+            let apart = |left: Term, right: Term| {
+                under(levels, left)
+                    .apart_with(&under(levels, right), &undecided)
+                    .is_some()
+            };
+            assert!(
+                apart(list(&library, &[]), list(&library, &["1"])),
+                "{levels}"
+            );
+            assert!(
+                apart(list(&library, &["1", "2"]), list(&library, &["1"])),
+                "{levels}"
+            );
+            assert!(
+                apart(list(&library, &["1", "2"]), list(&library, &["2", "1"])),
+                "{levels}"
+            );
+            assert!(
+                !apart(list(&library, &["1", "2"]), list(&library, &["1", "2"])),
+                "{levels}"
+            );
+            assert!(
+                !apart(list(&other, &["1", "2"]), list(&other, &["1"])),
+                "{levels}"
+            );
+            let open = Term::list(
+                library.clone(),
+                vec![item("1")],
+                Some((
+                    Term::variable(Variable::new("L", Sort::simple("List"))),
+                    Vec::new(),
+                )),
+            );
+            assert!(!apart(open, list(&library, &[])), "{levels}");
+        }
+    }
+
     /// The search of `Term::apart_with` (recursion over the first `RECURSIVE_APART_LEVELS`
     /// levels, then the work list) and `apart_on_work_list` alone answer what a recursion over
     /// every level of `apart_step` answers: for generated pairs below a shared spine of 0 to 12
