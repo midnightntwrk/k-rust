@@ -1,0 +1,46 @@
+# The end the native kore.k must give the control c1007-string-floatformat-binary (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1007-STRING-FLOATFORMAT-BINARY"
+argument = '''
+The text: sorts F and T declared with hook{}("FLOAT.Float") and hook{}("STRING.String"); ff at
+(F, T) : T declared with hook{}("STRING.floatFormat"), function and not total, as K's text declares
+Float2String(Float, format) (domains.md:1814); constructors go and c of one argument, K-shaped; and
+the one rewrite axiom go => c(ff(1.0, "%Rb")), each literal a \dv of its sort. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literal 1.0 is exactly 1 in binary64 (kk:t90-float-literal-forms (2)), so its string depends on
+no precision of the mpfr_t that carries it and on no rounding mode, and no reading of
+kk:t472-floatformat-mpfr-precision bears on it (kk:t797-floatformat-hex-binary (3)).
+The value of ff(1.0, "%Rb"). Float2String(F, format)'s value is stated by reference to mpfr_printf
+(1806-1808), and with the conversion b of type R the manual gives each Float a string, so the
+application has exactly one value (kk:t797-floatformat-hex-binary (2), which names the existence
+claim as its step most open to reversal). Its layout is MPFR's alone to state, and the manual states
+only that the significand is written in binary and the exponent in decimal, exactly, with no trailing
+zeros: Float2String(1.0, "%Rb") is one string which no sentence names, a hypothesis for each
+spelling and no reading, unstated under every reading of t797's open point, the leading hexadecimal
+digit of a and A, which b does not reach (t797 (7)). So the application is the unnamed one, written as
+itself, one element. Were (2)'s existence claim reversed, whether it has a value would be unstated
+and no sentence reads it as none: the application would be of unknown definedness, and c of it would
+still denote exactly go's finals, its definedness condition absorbed (../SCHEMA.md 2.3, CONDNF), as at
+c990-kdundesc-t792-sort-rest. Either way c is a constructor, go's rule has no requires and c-terms are
+no left side (kk:t06-final-configuration). The end is {c(ff(1.0, "%Rb"))}, settled, the Float
+written in its one spelling with its format's suffix, 1.0p53x11, as a Float operand of a kept
+application is written (c742-resid-kept-by-step).
+Why this program and not the plan's. The case plan wrote ff(Infinity, "%Re") and ff(-Infinity, "%RE")
+under kk:t472-floatformat-mpfr-precision, and the alternative ff(Infinity, "%RA"), "INF" under every
+reading of t797 (6), has no point of t472 or t797 open. Both rest on the value the token Infinity
+names, which is kk:t144-float-comparisons's open point (its (6); the registry's
+float-infinity-token-order, decided ends): under its reading rest the token names some value of its
+format, and ff of a finite value under %RA is no "INF". t797 (3) takes the token as the infinity by
+kk:t90-float-literal-forms (3) and kk:t471-float2string-spelling (5)(b), but the controls that read
+the token (c830-kdfloat8-t144-infinity-sign) rest its value on t144, the text's own column being rest.
+So every program of an infinity here is open on t144 in strict mode, and %Rb at 1.0, which reads no
+token, is the one listed instance with no open point.
+What this control tells. A no-value reading (floatFormat having no value where no sentence names the
+string), which no sentence carries (t797 (2)), gives go no successor under applied-blocks, {}; a mutant naming a string there (a
+host's "1" or "1p0") gives c of that string.
+'''
+
+[[end]]
+finals = ['Lblc{}(Lblff{}(\dv{SortF{}}("1.0p53x11"), \dv{SortT{}}("%Rb")))']

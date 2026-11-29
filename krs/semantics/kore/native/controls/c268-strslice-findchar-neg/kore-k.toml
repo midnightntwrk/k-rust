@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c268-strslice-findchar-neg.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c267-strslice-t172-findchar-past's, with the rewrite axiom go => c(fch("ab", "b", -1)).
@@ -21,7 +22,12 @@
 #   (kk:t10-fn-innermost (2)) and go has no successor and no final. So in every model the pattern
 #   c(fch("ab", "b", -1)) denotes exactly the finals; its definedness condition is absorbed, the
 #   residual occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
-#   c182-t13-residual-in-successor. The end is that one final, unconditioned.
+#   c182-t13-residual-in-successor. The end under the decision is that one final, unconditioned: the
+#   [default_end], under the departure row find-negative-index at its decided reading rest.
+#   The strict end. kk:t184-find-negative-index is settled: the text's answer is from-start, so
+#   fch("ab", "b", -1) is findString's value from 0, 1, go's one successor is c(1), final, and the
+#   strict end is {c(1)}, the text's settled answer from which the registry row departs
+#   (CONTROL_DEPART_END).
 #   What this control tells. t184-from-start-taken (the answer at 0, findChar's at 0) gives {c(1)};
 #   t184-no-value-taken gives go no successor, {}. Neither is the residual.
 

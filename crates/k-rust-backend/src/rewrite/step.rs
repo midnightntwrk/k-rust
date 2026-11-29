@@ -13,11 +13,11 @@
 //!
 //! [[cost]]
 //! mode = "All"
-//! bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group, plus, for each undefined sub-case a productive group leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, per candidate of the larger numbers, at most one left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (clashes_at_every_instance)"
+//! bound = "O(c) rule attempts plus one SAT check per productive group and one remainder term simplification before the first lower group and after each productive lower group, plus, for each undefined sub-case a productive group leaves that may stand for a right-hand side with no value, up to the first not shown empty (blocking_entry), one predicate simplification of its instances' constraints and one SAT check of them (TrivialApplication::decided_undefined_instances, which the undefined part of a leaf repeats for each entry, execute::entry_undefined_part), and, at that first one where the run collects the offered level, per candidate of the larger numbers, at most one isolated left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (offer_blocked_rules, clashes_at_every_instance)"
 //!
 //! [[cost]]
 //! mode = "Any"
-//! bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked), plus, for each undefined sub-case a priority leaves where a larger priority number is selected (blocking_entry), one SAT check of its instances and, per candidate of the larger numbers, at most one left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (clashes_at_every_instance)"
+//! bound = "O(c) rule attempts plus one predicate simplification per applied application group and per priority whose rules left some applicable instance without a defined result, one SAT check per candidate of an application group after a rule's first (restricted to the instances the earlier groups left), one SAT check per step, and one normalization (a predicate simplification and a term simplification, execute::normalize_successor) of each applied candidate's successor when a later application group of its rule or a later rule of its priority is left, which a kept candidate's successor takes instead of normalizing itself (the one-path proof route normalizes it again, and also asks one SAT check of each such normalized successor's constraints, SuccessorSatisfiability::Asked), plus, for each undefined sub-case a priority leaves that may stand for a right-hand side with no value, up to the first not shown empty (blocking_entry), one predicate simplification of its instances' constraints and one SAT check of them (TrivialApplication::decided_undefined_instances, which the undefined part of a leaf repeats for each entry, execute::entry_undefined_part), and, at that first one where the run collects the offered level, per candidate of the larger numbers, at most one isolated left-hand-side match on a variable-free subject or one walk of the left-hand side and the subject together, reading no equation, on a subject with variables (offer_blocked_rules, clashes_at_every_instance)"
 //!
 //! [[cost]]
 //! mode = "collecting the offered coverage level (ExecutionOptions::collect_offered)"
@@ -837,61 +837,190 @@ fn groups_below(
 }
 
 /// The first entry of `trivial`, the undefined sub-cases a priority group left at the end of its
-/// priority, at whose instances the step's successors depend on `rule-blocks-with-undefined-result`
-/// (kk:t03-applied-rule-blocks), `below` being the priorities of a larger number the selection
-/// holds for the subject the group was applied to, each with the candidates it keeps.
+/// priority, at whose instances the step's successors or finality depend on
+/// `rule-blocks-with-undefined-result` (kk:t03-applied-rule-blocks), `below` being the priorities
+/// of a larger number the selection holds for the subject the group was applied to, each with the
+/// candidates it keeps.
 ///
 /// At such an instance a rule of the group applies and every rule of the group that applies has
 /// a result with no value (`TrivialApplication::undefined`, which excludes the instances an
-/// applied candidate of the priority takes to a defined successor). Under `applied-blocks` the
-/// instance has no successor; under `undefined-rhs-does-not-block` the rules of the larger
-/// numbers are tried there. The readings give the same successors unless some of those rules
-/// applies at some such instance, so the step depends on the parameter only where an entry
+/// applied candidate of the priority takes to a defined successor). Under `applied-blocks` that
+/// rule applies there: the instance has no successor, and it is no final configuration, since a
+/// final configuration is one no rule applies to (kk:t06-final-configuration). Under
+/// `undefined-rhs-does-not-block` no rule of the priority applies there, and the rules of the
+/// larger numbers are tried. The readings then differ at the instance in either of two ways:
+///
+/// - (a) some rule of a larger number applies there with a defined result: the instance has a
+///   successor, which it has not under `applied-blocks`;
+/// - (b) no rule of a larger number applies there: no rule of any priority applies to the
+///   instance (the earlier priorities left it, and the rules of its own that apply all have a
+///   right-hand side with no value), so it is a final configuration, which it is not under
+///   `applied-blocks`. With no larger number in `below` this is every instance.
+///
+/// They agree at the instance only where it has no successor and is not final under
+/// `undefined-rhs-does-not-block` either: some rule applies there under that reading and every
+/// one that does has an empty result, which takes a rule (of a larger number, or of the
+/// priority beside the entry's) whose right-hand side has a value there and whose `ensures`
+/// empties its result. The step depends on the parameter where an entry
 ///
 /// - may stand for a right-hand side with no value (`right_side_may_be_undefined`): a result
-///   emptied by its `ensures` alone, its right-hand side shown defined, blocks under both
-///   readings, and an undefined binding of the subject is no configuration under either;
-/// - has instances: its `undefined` is not refuted, by its constants or a solver's `Unsat`;
-/// - and a rule of a larger number may apply to them. With no larger number in `below` none
-///   can: the selection holds every priority stored under the subject's term index, whatever
-///   the cell keys of a simplified subject would be (`fold_lower_priority_groups`). On a
-///   variable-free subject a rule may apply unless the match an attempt begins with fails on
-///   the subject's term (`rule_probe`, an undecided match counting as one that may apply, and so
-///   does a rule holding a literal whose element is open), the rule index dropping a candidate
-///   only where that match fails (`rule::rule_index`): the subject is one configuration, which
-///   no condition restricts further, so the match an attempt there begins with is the probe's.
-///   On a subject with variables a rule may apply unless its left-hand side clashes with the
-///   subject at a position no instance and no simplification of the subject changes
-///   ([`clashes_at_every_instance`]), and so does a rule holding a literal whose element is open.
-///   The probe is not read there: under an entry's stronger condition the subject may simplify
-///   to a term whose heads the probe did not read (the remainder's re-selection,
-///   `fold_lower_priority_groups`), while a clash holds of every value the subject denotes.
+///   emptied by its `ensures` alone, its right-hand side shown defined, applies the rule under
+///   both readings, so the instance has no successor and is not final under either; and an
+///   undefined binding of the subject is no configuration under either;
+/// - and has instances: its instances are not shown empty
+///   ([`TrivialApplication::decided_undefined_instances`], the test the undefined part of a leaf
+///   makes, `execute::entry_undefined_part`): their constraints, simplified with `max_iterations`
+///   rounds, are neither `\bottom` nor refuted by a solver's `Unsat`. The raw constraints are no
+///   such test: they may hold a ceiling of a ground application (¬⌈rangeLookup(m, 0)⌉) that only
+///   its evaluation shows defined, and an entry whose instances are empty is no point at which
+///   the readings differ.
 ///
-/// Each test may only over-approximate, so the step stops (strict mode) or records the reading
-/// (default mode) wherever the readings could differ, and possibly at a step where they agree.
-/// The rule found to may apply at the entry returned is offered (`coverage::note_offered`): its
-/// left-hand side may match the subject, and its place among the priorities decides the step, so
-/// an edit of its priority can change the run (docs/compatibility.md, "Run coverage").
+/// It does not ask whether a rule of `below` applies, so it counts (a) and (b) alike and
+/// over-approximates where another rule's `ensures` alone empties its result. Each test may only
+/// over-approximate, so the step stops (strict mode) or records the reading (default mode)
+/// wherever the readings could differ, and possibly at a step where they agree.
+///
+/// The simplification is the run's work, in the run's reading scope (no scope of its own): a
+/// reading it takes is the run's, recorded in its scope (default mode), and a point it meets
+/// where the run takes no reading is a stop of the run there: an entry not shown empty after
+/// such a stop, or whose emptiness query was left undecided at a point it took no reading of
+/// (`UndecidedCause::Point`), is returned with the point (`BlockingEntry::opened`), at which
+/// the step stops, since whether its instances are empty, and so whether the step depends on
+/// `rule-blocks-with-undefined-result` at all, rests on that point; an entry shown empty all
+/// the same is so in every reading of it, and the stop is withdrawn. An entry shown empty with the
+/// help of a reading lets the step go past it, which it would not do under another reading of
+/// that parameter, so the facts its work noted that go to paths (`PathFact::on_paths`: the
+/// readings, chosen values) are gathered in `blocking`, which [`with_blocking_reading`]
+/// records on the step's result. The entry returned needs no such record: it blocks, which
+/// takes `applied-blocks` (recorded) or stops (`blocking_answer`), and under `applied-blocks`
+/// the step is the same whether its instances are empty or not. Its own undefined part
+/// decides its emptiness again, with its work.
+///
+/// The rules of `below` that may apply at the entry returned are offered, where the run collects
+/// the offered level ([`offer_blocked_rules`]).
 fn blocking_entry<'t>(
     definition: &BackendDefinition,
     trivial: &'t [TrivialApplication],
     below: &[&[Arc<RewriteRule>]],
+    max_iterations: usize,
     solver: &dyn SmtSolver,
-) -> Stoppable<Option<&'t TrivialApplication>> {
-    if below.is_empty() {
-        return Ok(None);
-    }
+    blocking: &mut Blocking,
+) -> Stoppable<Option<BlockingEntry<'t>>> {
     for entry in trivial {
         if !entry.right_side_may_be_undefined {
             continue;
         }
-        let Some(instances) = entry.undefined_instances() else {
-            continue;
-        };
-        let subject = &entry.before.term;
-        let mut probe = rule_probe(definition, &entry.before);
-        let ground = subject.attributes().variables.is_empty();
-        let may_apply = below.iter().flat_map(|rules| rules.iter()).find(|rule| {
+        // A set whose emptiness the solver did not decide counts as one that may have an
+        // instance, the weaker verdict here: the entry then blocks, which takes `applied-blocks`
+        // (recorded) or stops at `rule-blocks-with-undefined-result` (`blocking_answer`). Either
+        // way, where the instances are in fact empty, blocking on them withholds nothing from
+        // the lower rules and makes no configuration final or not. A query undecided at a
+        // hookless literal is undecided only in work that takes no reading (no scope, a
+        // withholding or a strict scope); there the step stops at that point, which decides
+        // whether it depends on `rule-blocks-with-undefined-result` at all, so no step is
+        // decided by it.
+        let mark = crate::open_point::stops();
+        let (instances, work) = crate::path_facts::collect_with_diagnostics(|| {
+            entry.decided_undefined_instances(definition, max_iterations, solver)
+        });
+        if let Some((_, emptiness)) = instances? {
+            offer_blocked_rules(definition, entry, below);
+            // The emptiness query itself may need a reading the work does not take (a hookless
+            // literal, `UndecidedCause::Point`), which no stop marks.
+            let unread = match emptiness {
+                Refutation::Undecided(UndecidedCause::Point(point)) => Some(point),
+                Refutation::Undecided(UndecidedCause::Solver(_))
+                | Refutation::Refuted
+                | Refutation::NotRefuted => None,
+            };
+            let mut opened = crate::open_point::stopped_since(&mark).or(unread);
+            // A default-mode step never needs the emptiness to go on: under `applied-blocks`, the
+            // reading it takes, the entry's instances have no successor whether they are empty
+            // or not, so the step is the same either way. An emptiness left open only decides
+            // whether the point is reached: the entry counts as possibly non-empty, the step
+            // takes (and records) `applied-blocks` with what the work noted, and the stop the
+            // work met is no stop of the step's. A strict step stops at the opened point.
+            if opened.is_some()
+                && crate::open_point::current() == Some(crate::open_point::ReadingMode::Default)
+            {
+                crate::open_point::withdraw_stops(mark);
+                blocking.note_emptiness(&work);
+                opened = None;
+            }
+            return Ok(Some(BlockingEntry { entry, opened }));
+        }
+        // Shown empty: the work that stopped at a point read the stop as no information (an
+        // application left as written), so the refutation rests on the rest of its work and
+        // holds in every reading of the point; the step does not depend on it there.
+        crate::open_point::withdraw_stops(mark);
+        blocking.note_emptiness(&work);
+    }
+    Ok(None)
+}
+
+/// The entry [`blocking_entry`] returned, with the point at which deciding its emptiness
+/// stopped, taking no reading, if it did.
+struct BlockingEntry<'t> {
+    entry: &'t TrivialApplication,
+    opened: Option<crate::open_point::OpenPoint>,
+}
+
+/// What a step's tests of `rule-blocks-with-undefined-result` ([`blocking_entry`]) leave to
+/// record on its result ([`with_blocking_reading`]).
+#[derive(Default)]
+struct Blocking {
+    /// Whether the step took `applied-blocks` at some entry.
+    took: bool,
+    /// The path facts (as diagnostics) of the work that showed an entry's instances empty, each
+    /// once: the step went past that entry on them.
+    emptiness: Vec<BackendDiagnostic>,
+}
+
+impl Blocking {
+    /// Gather the facts of `work`, the work showing an entry's instances empty, that go to the
+    /// paths resting on it (`PathFact::on_paths`).
+    fn note_emptiness(&mut self, work: &[BackendDiagnostic]) {
+        for diagnostic in work {
+            let on_paths = crate::path_facts::PathFact::of_diagnostic(diagnostic)
+                .is_some_and(|fact| fact.on_paths());
+            if on_paths && !self.emptiness.contains(diagnostic) {
+                self.emptiness.push(diagnostic.clone());
+            }
+        }
+    }
+}
+
+/// Offer (`coverage::offer`) each rule of `below` that may apply at the instances of `entry`, an
+/// undefined sub-case [`blocking_entry`] returned: under `undefined-rhs-does-not-block` it is
+/// tried there, so it competes at the step though the step under `applied-blocks` never tries it
+/// there. Which rules these are decides nothing of the step ([`blocking_entry`] reads none of
+/// them): each test runs only where the run collects the offered level, isolated from the run
+/// and in a scope that takes no reading, where an open point's weaker answer, "may apply", holds.
+///
+/// On a variable-free subject a rule may apply unless the match an attempt begins with fails on
+/// the subject's term (`rule_probe`, an undecided match counting as one that may apply), the rule
+/// index dropping a candidate only where that match fails (`rule::rule_index`): the subject is
+/// one configuration, which no condition restricts further. On a subject with variables a rule
+/// may apply unless its left-hand side clashes with the subject at a position no instance and no
+/// simplification of the subject changes ([`clashes_at_every_instance`]): under an entry's
+/// stronger condition the subject may simplify to a term whose heads the probe did not read
+/// (the remainder's re-selection, `fold_lower_priority_groups`), while a clash holds of every
+/// value the subject denotes. On either, a rule holding a literal whose element is open may
+/// apply.
+fn offer_blocked_rules(
+    definition: &BackendDefinition,
+    entry: &TrivialApplication,
+    below: &[&[Arc<RewriteRule>]],
+) {
+    if !crate::coverage::offering() {
+        return;
+    }
+    let subject = &entry.before.term;
+    let mut probe = rule_probe(definition, &entry.before);
+    let ground = subject.attributes().variables.is_empty();
+    for rule in below.iter().flat_map(|rules| rules.iter()) {
+        crate::coverage::offer(&rule.attributes.unique_id, || {
+            let _withholding = crate::open_point::ReadingScope::withholding();
             !rule.computed_attributes.open_literals.is_empty()
                 || if ground {
                     probe(rule.as_ref())
@@ -899,24 +1028,7 @@ fn blocking_entry<'t>(
                     !clashes_at_every_instance(definition, &rule.lhs, subject)
                 }
         });
-        let Some(may_apply) = may_apply else {
-            continue;
-        };
-        // A query the solver did not decide counts as one that may have an instance, the weaker
-        // verdict here: the entry then blocks, which takes `applied-blocks` (recorded) or stops
-        // at `rule-blocks-with-undefined-result` (`blocking_answer`). Either way, where the
-        // instances are in fact empty, blocking on them withholds nothing from the lower rules.
-        // So does a query undecided at a hookless literal: it is undecided only in work that
-        // takes no reading (no scope, a withholding or a strict scope), which stops at the
-        // entry's own point, `rule-blocks-with-undefined-result`, so no step is decided by it.
-        if !may_have_instance(definition, &instances.constraints, solver)?.refuted() {
-            // Where it may apply, its place in the order decides the step: listed, as a
-            // candidate whose left-hand side may match the subject (`coverage::Selection`).
-            crate::coverage::note_offered(&may_apply.attributes.unique_id);
-            return Ok(Some(entry));
-        }
     }
-    Ok(None)
 }
 
 /// Whether no instance of `subject` is an instance of `pattern`, a rule's left-hand side, by a
@@ -1067,37 +1179,45 @@ fn clashes_at_every_instance(
     }
 }
 
-/// How a step answers `rule-blocks-with-undefined-result` at `entry` ([`blocking_entry`]):
+/// How a step answers `rule-blocks-with-undefined-result` at `blocked` ([`blocking_entry`]):
 /// `None` where it takes `applied-blocks` (default mode, which records it,
-/// `open_point::takes_readings`) and goes on as that reading gives, the open point naming
-/// `entry`'s rule otherwise, at which the step stops taking no reading (strict mode, or no
-/// reading scope).
-fn blocking_answer(entry: &TrivialApplication) -> Option<IndeterminateReason> {
+/// `open_point::takes_readings`) and goes on as that reading gives, the open point naming the
+/// entry's rule otherwise, at which the step stops taking no reading (strict mode, or no
+/// reading scope). Where deciding the entry's emptiness stopped at a point
+/// (`BlockingEntry::opened`, set only outside default mode) the step stops there first: whether
+/// the step depends on `rule-blocks-with-undefined-result` at all rests on that point's reading.
+fn blocking_answer(blocked: &BlockingEntry<'_>) -> Option<IndeterminateReason> {
+    let rule_id = blocked.entry.rule_id.clone();
+    if let Some(point) = blocked.opened {
+        return Some(IndeterminateReason::OpenPoint { rule_id, point });
+    }
     let point = crate::open_point::OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
     if crate::open_point::takes_readings(point, &[applied_blocks()]) {
         return None;
     }
-    Some(IndeterminateReason::OpenPoint {
-        rule_id: entry.rule_id.clone(),
-        point,
-    })
+    Some(IndeterminateReason::OpenPoint { rule_id, point })
 }
 
-/// `result`, a step that took `applied-blocks` (`took`), with the reading recorded on every
-/// candidate, remainder and undefined sub-case it gives: which instances have no successor, and
-/// so what the step's successor set is, rests on it. A step that took none is `result` itself.
+/// `result`, a step whose tests of `rule-blocks-with-undefined-result` left `blocking`, with
+/// what they rest on recorded on every candidate, remainder and undefined sub-case it gives:
+/// `applied-blocks` where the step took it (`Blocking::took`), and the path facts of the work
+/// that showed an entry's instances empty (`Blocking::emptiness`). Which instances have no
+/// successor, and so what the step's successor set is, rests on them. A step that took none and
+/// went past no entry on such facts is `result` itself.
 fn with_blocking_reading(
     mut result: Stoppable<RewriteResult>,
-    took: bool,
+    blocking: Blocking,
 ) -> Stoppable<RewriteResult> {
-    if !took {
+    let mut recorded = Vec::new();
+    if blocking.took {
+        recorded.push(BackendDiagnostic::ParameterReading(applied_blocks()));
+    }
+    extend_distinct(&mut recorded, &blocking.emptiness);
+    if recorded.is_empty() {
         return result;
     }
-    let diagnostic = BackendDiagnostic::ParameterReading(applied_blocks());
     let record = |diagnostics: &mut Vec<BackendDiagnostic>| {
-        if !diagnostics.contains(&diagnostic) {
-            diagnostics.push(diagnostic.clone());
-        }
+        extend_distinct(diagnostics, &recorded);
     };
     match &mut result {
         Ok(RewriteResult::Finished(applied)) => record(&mut applied.diagnostics),
@@ -1361,7 +1481,7 @@ pub(super) fn rewrite_step_all(
     io: Option<&ExecutionIoState>,
     ground_halt: bool,
 ) -> Stoppable<RewriteResult> {
-    let mut took_blocking = false;
+    let mut blocking = Blocking::default();
     let result = rewrite_step_all_ranked(
         definition,
         pattern,
@@ -1371,9 +1491,9 @@ pub(super) fn rewrite_step_all(
         subject_definedness,
         io,
         ground_halt,
-        &mut took_blocking,
+        &mut blocking,
     );
-    let result = with_blocking_reading(result, took_blocking);
+    let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
@@ -1389,7 +1509,7 @@ fn rewrite_step_all_ranked(
     subject_definedness: SubjectDefinedness<'_>,
     io: Option<&ExecutionIoState>,
     ground_halt: bool,
-    took_blocking: &mut bool,
+    blocking: &mut Blocking,
 ) -> Stoppable<RewriteResult> {
     let _apart = crate::rule::ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
@@ -1449,22 +1569,24 @@ fn rewrite_step_all_ranked(
             mut remainder,
         } => {
             drop(selection);
-            // The group's undefined sub-cases block the larger priority numbers, which
-            // `rule-blocks-with-undefined-result` decides where one of their rules may apply.
+            // Whether the group's undefined sub-cases block the larger priority numbers, and so
+            // whether their instances are final, is `rule-blocks-with-undefined-result`.
             if let Some(entry) = blocking_entry(
                 definition,
                 &trivial,
                 &groups_below(&priority_groups, visited),
+                simplification_options.max_iterations,
                 solver,
+                blocking,
             )? {
-                match blocking_answer(entry) {
+                match blocking_answer(&entry) {
                     Some(reason) => {
                         return Ok(RewriteResult::Indeterminate {
                             pattern: pattern.clone(),
                             reason,
                         });
                     }
-                    None => *took_blocking = true,
+                    None => blocking.took = true,
                 }
             }
             let mut groups = priority_groups;
@@ -1484,7 +1606,7 @@ fn rewrite_step_all_ranked(
                 solver,
                 subject_definedness,
                 ground_halt,
-                took_blocking,
+                blocking,
             )?;
             classify_first_group(pattern, branches, trivial, remainder)
         }
@@ -1585,7 +1707,7 @@ fn fold_lower_priority_groups(
     solver: &dyn SmtSolver,
     subject_definedness: SubjectDefinedness<'_>,
     ground_halt: bool,
-    took_blocking: &mut bool,
+    blocking: &mut Blocking,
 ) -> Stoppable<()> {
     let mut needs_simplification = true;
     // Invariant: each pass either applies and removes one group of `lower.groups` or, at most
@@ -1742,17 +1864,19 @@ fn fold_lower_priority_groups(
                 trivial: mut lower_trivial,
                 remainder: lower_remainder,
             } => {
-                // This group's undefined sub-cases block the groups after it, which
-                // `rule-blocks-with-undefined-result` decides where one of their rules may
-                // apply; where the step takes no reading of it the remainder's successors are
-                // left open, as an undecided group leaves them.
+                // Whether this group's undefined sub-cases block the groups after it, and so
+                // whether their instances are final, is `rule-blocks-with-undefined-result`;
+                // where the step takes no reading of it the remainder's successors are left
+                // open, as an undecided group leaves them.
                 if let Some(entry) = blocking_entry(
                     definition,
                     &lower_trivial,
                     &below.values().map(Vec::as_slice).collect::<Vec<_>>(),
+                    simplification_options.max_iterations,
                     solver,
+                    blocking,
                 )? {
-                    match blocking_answer(entry) {
+                    match blocking_answer(&entry) {
                         Some(reason) => {
                             let current = remainder
                                 .as_mut()
@@ -1766,7 +1890,7 @@ fn fold_lower_priority_groups(
                             current.indeterminate = Some(UndecidedStep::Indeterminate(reason));
                             return Ok(());
                         }
-                        None => *took_blocking = true,
+                        None => blocking.took = true,
                     }
                 }
                 let previous = remainder.take().expect("the current remainder is present");
@@ -2113,7 +2237,7 @@ pub(super) fn rewrite_step_any(
     memo: Option<&mut RefutationMemo>,
     satisfiability: SuccessorSatisfiability,
 ) -> Stoppable<RewriteResult> {
-    let mut took_blocking = false;
+    let mut blocking = Blocking::default();
     let result = rewrite_step_any_ranked(
         definition,
         pattern,
@@ -2126,9 +2250,9 @@ pub(super) fn rewrite_step_any(
         determinism,
         memo,
         satisfiability,
-        &mut took_blocking,
+        &mut blocking,
     );
-    let result = with_blocking_reading(result, took_blocking);
+    let result = with_blocking_reading(result, blocking);
     let result = with_set_variable_alternative(pattern, result);
     let result = with_instance_alternative(pattern, result);
     with_order_readings(definition, pattern, result)
@@ -2138,14 +2262,15 @@ pub(super) fn rewrite_step_any(
 /// `ended` ([`blocking_entry`] over `ended_trivial`, the priority's undefined sub-cases, final once
 /// its last rule was tried): the open point where it takes no reading, after which the step
 /// stops; `None` where it does not depend on the parameter or took `applied-blocks`
-/// (`took_blocking`).
+/// (`Blocking::took`).
 fn sequential_blocking(
     definition: &BackendDefinition,
     priority_groups: &BTreeMap<u64, Vec<Arc<RewriteRule>>>,
     ended: Option<u64>,
     ended_trivial: &[TrivialApplication],
+    max_iterations: usize,
     solver: &dyn SmtSolver,
-    took_blocking: &mut bool,
+    blocking: &mut Blocking,
 ) -> Stoppable<Option<IndeterminateReason>> {
     let Some(ended) = ended else {
         return Ok(None);
@@ -2157,13 +2282,15 @@ fn sequential_blocking(
         definition,
         ended_trivial,
         &groups_below(priority_groups, ended),
+        max_iterations,
         solver,
+        blocking,
     )?
     else {
         return Ok(None);
     };
-    let answer = blocking_answer(entry);
-    *took_blocking |= answer.is_none();
+    let answer = blocking_answer(&entry);
+    blocking.took |= answer.is_none();
     Ok(answer)
 }
 
@@ -2180,7 +2307,7 @@ fn rewrite_step_any_ranked(
     mut determinism: Option<&mut SequentialDeterminism>,
     mut memo: Option<&mut RefutationMemo>,
     satisfiability: SuccessorSatisfiability,
-    took_blocking: &mut bool,
+    blocking: &mut Blocking,
 ) -> Stoppable<RewriteResult> {
     let _apart = crate::rule::ApartScope::enter();
     let _domain = crate::term::domain::DomainScope::enter(definition);
@@ -2258,8 +2385,9 @@ fn rewrite_step_any_ranked(
                 &priority_groups,
                 remaining.priority(),
                 &trivial[priority_trivial..],
+                simplification_options.max_iterations,
                 solver,
-                took_blocking,
+                blocking,
             )? {
                 selection.give_back();
                 return Ok(RewriteResult::Indeterminate {
@@ -2668,8 +2796,9 @@ fn rewrite_step_any_ranked(
         &priority_groups,
         remaining.priority(),
         &trivial[priority_trivial..],
+        simplification_options.max_iterations,
         solver,
-        took_blocking,
+        blocking,
     )? {
         return Ok(RewriteResult::Indeterminate {
             pattern: pattern.clone(),

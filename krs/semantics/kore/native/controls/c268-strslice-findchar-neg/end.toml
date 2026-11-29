@@ -22,10 +22,19 @@ rule rewrites, final (kk:t06-final-configuration); where it is none, c of it is 
 (kk:t10-fn-innermost (2)) and go has no successor and no final. So in every model the pattern
 c(fch("ab", "b", -1)) denotes exactly the finals; its definedness condition is absorbed, the
 residual occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
-c182-t13-residual-in-successor. The end is that one final, unconditioned.
+c182-t13-residual-in-successor. The end under the decision is that one final, unconditioned: the
+[default_end], under the departure row find-negative-index at its decided reading rest.
+The strict end. kk:t184-find-negative-index is settled: the text's answer is from-start, so
+fch("ab", "b", -1) is findString's value from 0, 1, go's one successor is c(1), final, and the
+strict end is {c(1)}, the text's settled answer from which the registry row departs
+(CONTROL_DEPART_END).
 What this control tells. t184-from-start-taken (the answer at 0, findChar's at 0) gives {c(1)};
 t184-no-value-taken gives go no successor, {}. Neither is the residual.
 '''
 
 [[end]]
+finals = ['Lblc{}(\dv{SortN{}}("1"))']
+
+[default_end]
 finals = ['Lblc{}(Lblfch{}(\dv{SortT{}}("ab"), \dv{SortT{}}("b"), \dv{SortN{}}("-1")))']
+defaults = { find-negative-index = "rest" }

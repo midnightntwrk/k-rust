@@ -13,7 +13,11 @@
 #   The signatures. XS fails kk:t405-hook-attribute [ruling.kore] (2)'s test, its element xitem being
 #   declared at (XCell), not (SortKItem{}). It passes (5)'s reader's test, its one statement: (a) XS is
 #   the argument sort of xs, declared with cell{}(); (b) xitem is declared at (XCell), XCell the result
-#   sort of x, declared with cell{}(). So XS is a cell collection's sort, and xunit, xitem and xconcat
+#   sort of x, declared with cell{}(). The cell{}() attribute states no sentence of its own: it is the
+#   mark by which the written text carries the cell-collection convention, and XS passes the test only
+#   through symbols declared with it, xs at (a) and x at (b); with the mark removed from xs and x, XS
+#   would fail the test and the convention would not apply (kk:t759-cell-attribute, as at c230).
+#   So XS is a cell collection's sort, and xunit, xitem and xconcat
 #   are its unit, element and concatenation ((5), "The convention at a sort S that passes"): the values
 #   of XS are the finite collections of instances, sets (kk:t34-collection-values at XS).
 #   The items. \dv{I}("2") and \dv{I}("1") are literals of two integers, apart (kk:t405-hook-attribute
@@ -26,8 +30,8 @@
 #   The value. xitem(x(2)) and xitem(x(1)) are the collections of one instance each; with no instance in
 #   common, (5) states their concatenation as the collection of both, {x(1), x(2)}, at every reading of
 #   kk:t207-hook-result-sort, whose point is an instance in common. xs, a constructor, applied to that
-#   value is one value, and no axiom applies to it: the one state reachable is final (kk:t06-final-
-#   configuration), and the end is one final, the start's value.
+#   value is one value, and no axiom applies to it: the one state reachable is final
+#   (kk:t06-final-configuration), and the end is one final, the start's value.
 #   The written form. Two terms of the same instances denote one set, whatever their order
 #   (kk:t34-collection-values [ruling.kore] (2)(b)), so the final is written in ../SCHEMA.md 2.3's normal
 #   form of a collection, which applies at XS by (5)'s reader's test, the one statement of that test that

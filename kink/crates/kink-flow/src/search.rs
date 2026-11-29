@@ -85,8 +85,10 @@
 //! 6. After every call, each program's baseline row from that call is compared, by run
 //!    digest, with its cached record. Any difference is a corpus error: the mutation gets the
 //!    status `error` with reason `baseline-mismatch:<program id>` (or
-//!    `baseline-count-mismatch`), nothing is written to tier 1 for it, and the run stops.
-//! 7. After a verdict, every live test whose outcome is cacheable (killed, agree, or, since
+//!    `baseline-count-mismatch`), nothing of that call is written to tier 1, and the run stops
+//!    (under `--full` the records of the row's earlier slices stay, below).
+//! 7. After a verdict (under `--full`, after each slice's call, below), every live test whose
+//!    outcome is cacheable (killed, agree, or, since
 //!    CF-33d, an unknown of a judged run, with its cause; [`crate::outcomes::cacheable`]) gets a
 //!    tier-1 record, unless its call's plan carries a mutant-scope failure, and the mutation's
 //!    outcome file keeps the call's compiled edit ([`EditWitness`]). The report is written after
@@ -108,7 +110,15 @@
 //!   call anyway.
 //! - The fold (step 5) is `derive_mutant_report` under `Full` over C's outcomes then the call's
 //!   tests, with the same `outcome-conflict` and `Infrastructure` rules.
-//! - Records follow step 7 unchanged. Each row carries `killed_by`, every killing program in
+//! - The call over L runs in consecutive slices of L ([`Search::full_slices`]), each a campaign
+//!   call with its own drift check, and each slice's records (step 7) are written once its call
+//!   is done, so a stopped run loses at most one slice and the workers' mutant runs a row holds
+//!   at once are one slice's (the row still keeps each live cell's evidence until its verdict,
+//!   which its executed entries and projections read). A record is a function of its key and, with tier 1 on, a program's
+//!   outcome does not depend on the programs before it in the call (step 2), so each slice
+//!   writes the record the whole call writes; the slices fold into the row's one call, so the
+//!   row, the document and the lock do not depend on the cut.
+//! - Each row carries `killed_by`, every killing program in
 //!   corpus order (null under first-kill, which establishes one killer), its `killer` is k when k
 //!   is among them, else the first of them in C (C from the call's compiled edit or the stored
 //!   one, with the same no-witness fallback), so it is the first-kill row's killer, and its
@@ -374,6 +384,13 @@ use std::{
     sync::OnceLock,
     time::Instant,
 };
+
+/// The fewest programs of one slice of a full row ([`Search::full_slices`]).
+pub const FULL_SLICE_MIN: usize = 32;
+
+/// The programs of one slice of a full row per job the command may run at once
+/// ([`Search::full_slices`]).
+pub const FULL_SLICE_PER_JOB: usize = 4;
 
 /// The run document's file in the cache directory, rewritten after every mutation.
 pub const REPORT_FILE: &str = "report.json";
@@ -765,6 +782,9 @@ struct Search<'a, 's> {
     /// The lead made ahead for the mutation now searched (`run --jobs`, [`ahead::Leads`]), until
     /// the call it was made for takes it; `None` otherwise.
     lead: Option<ahead::Lead<'a>>,
+    /// Whether the call now made is a later slice of a full row whose mutant already ran
+    /// unrefused in an earlier slice ([`Search::full_slices`]), so its pool needs no lead.
+    mutant_ran: bool,
     /// The start of each program's mutant side, by program id, while a grammar mutation's search
     /// runs ([`Search::search_grammar`]): the mutant's own term of each program its grammar
     /// parses to another configuration. Empty otherwise, so every rule mutant runs the

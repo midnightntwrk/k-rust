@@ -1,0 +1,19 @@
+[]
+module C1202-KDPARAM-T296-SEXT-INSTANCE-UNNAMED
+  sort SortS{} []
+  // N is Int's domain, by its sort hook; its name says nothing
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // sx is MINT.sext, by its hook, declared with two sort parameters, as K's text declares signExtendMInt at {Width1, Width2}, a function and total
+  hooked-symbol Lblsx{A, B}(A) : B [function{}(), total{}(), hook{}("MINT.sext")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  // sx at every instance and argument denotes exactly one element: its one-value fact, written
+  axiom{A, B, R} \exists{R} (Val:B, \equals{B, R} (Val:B, Lblsx{A, B}(K0:A))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
+  // go steps to c of sx at (N, N)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblsx{SortN{}, SortN{}}(\dv{SortN{}}("5")))) []
+endmodule []

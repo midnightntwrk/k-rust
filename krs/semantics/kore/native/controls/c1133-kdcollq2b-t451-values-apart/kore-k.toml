@@ -1,0 +1,43 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1133-kdcollq2b-t451-values-apart.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane KKCOLLQ2b: MAP.values at a map of two keys whose values are apart (the n1 CASEPLAN group
+#   map-set-lists-one-entry-per-key's values row at two keys, moved from c1130).
+#   The text: N declared with INT.Int's sort hook; M with MAP.Map's, its element bind at (SortKItem{},
+#   SortKItem{}); L with LIST.List's, its element li at (SortKItem{}). merge, bind, empty, lcat, li and
+#   lnil are the units, elements and concatenations of M and L by their hooks; vals at (M) : L
+#   (MAP.values), declared as K's text declares the operation (domains.md:365), so it passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k are constructors, so k(0), k(1), k(2) and
+#   k(9) are four elements, pairwise apart (t405 [ruling] (D); kk:t396-ctor-attribute-alone's decided
+#   default). merge joins two maps with no key in common (kk:t36-map-concat not reached). The start is
+#   r(vals(merge(bind(k(2), k(0)), bind(k(1), k(9))))).
+#   The point. values lists each key's value once (kk:t451-collection-member-order (3)): k(0) and k(9),
+#   and (2) names no order: the text admits ListItem(k(9)) ListItem(k(0)) and ListItem(k(0))
+#   ListItem(k(9)). The strict end. Under rest each interpretation gives its own listing, so no one end
+#   follows from the text: open on kk:t451-collection-member-order.
+#   The end under the registry's decided default value-order (parameter collection-member-order,
+#   kcore/open-points.toml): values lists each key's value in keys_list's order, keys_list in increasing
+#   order under one total order on KItem that the reading takes and names none of. Its interpretations
+#   are the total orders: one puts k(1) before k(2) and lists ListItem(k(9)) ListItem(k(0)), another puts
+#   k(2) first and lists ListItem(k(0)) ListItem(k(9)). k(0) and k(9) are apart, so the two finals r(..)
+#   are two elements, and no list of patterns denotes the finals in every model of the default: the
+#   default-mode end is refused, naming the entry (../SCHEMA.md 2.3, the refused row's last case;
+#   k-rust-a8's ruling, 2026-11-29, option (a), as at kk:t409-priority-not-numeral,
+#   c185-t409-rule-orders-differ). Where the two values are one element both orders give one list
+#   (c1130's third argument), and that end is computed.
+#   It kills the mutants that list where the default refuses: t451-rest-taken-lists
+#   (unsupported(KK-WAVE0-S2-HOOK)), t451-lists-in-kore-order (the values in their own order of patterns,
+#   r(ListItem(k(0)) ListItem(k(9)))), and t451-least-first-taken-lists and
+#   t451-greatest-first-taken-lists (values as rest leaves them, unsupported(KK-WAVE0-S2-HOOK)).
+
+[inputs]
+DEF = { "$file" = "c1133-kdcollq2b-t451-values-apart.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1133-KDCOLLQ2B-T451-VALUES-APART"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "refused(#token(\"\\\"kk:t451-collection-member-order\\\"\",\"String\"))" } }]
