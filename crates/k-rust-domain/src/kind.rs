@@ -98,14 +98,20 @@ impl DomainKind {
     /// states, and every reader of a definition's declarations applies it to the facts it has
     /// (the backend's `DeclarationFacts`).
     ///
-    /// A sort without domain values has no kind, and neither has a sort hooked `MINT.MInt` that
-    /// names no width or whose width argument is still a sort variable.
+    /// A sort declared with the hook of a builtin domain (`INT.Int`, `BOOL.Bool`,
+    /// `STRING.String`, `BYTES.Bytes`, `FLOAT.Float`, `MINT.MInt`) has that domain's kind whether
+    /// or not it carries `hasDomainValues`: the sort convention is keyed on the sort's hook
+    /// attribute alone, whichever keyword declares the sort (kk:t405-hook-attribute
+    /// [ruling.kore] (3)), and KORE's validity conditions name no attribute
+    /// (kk:t440-hookless-token-dv (2)). Any other sort without domain values has no kind, and
+    /// neither has a sort hooked `MINT.MInt` that names no width or whose width argument is still
+    /// a sort variable.
     pub fn of_declared_sort<S: DomainSort>(
         sort: &S,
         has_domain_values: bool,
         hook: Option<&str>,
     ) -> Option<Self> {
-        if !has_domain_values {
+        if !has_domain_values && !hook.is_some_and(Self::is_builtin_domain_hook) {
             return None;
         }
         Some(match hook {
@@ -121,6 +127,15 @@ impl DomainKind {
             Some(_) => Self::UnknownHook,
             None => Self::Token,
         })
+    }
+
+    /// Whether `hook` is the sort hook of a builtin domain, whose values kk:t405-hook-attribute
+    /// [ruling.kore] (3) states by the hook alone.
+    pub fn is_builtin_domain_hook(hook: &str) -> bool {
+        matches!(
+            hook,
+            "INT.Int" | "BOOL.Bool" | "STRING.String" | "BYTES.Bytes" | "FLOAT.Float" | "MINT.MInt"
+        )
     }
 
     /// Whether two texts can name one element of a sort of this kind, so that its canonical text

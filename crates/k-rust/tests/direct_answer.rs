@@ -1249,3 +1249,62 @@ fn a_run_under_named_readings_lists_them_or_could_not_apply_them() {
         }
     }
 }
+
+// N is Int's domain by its sort hook alone: no hasDomainValues{}(). E has neither, so a \dv of
+// it is read by no convention.
+const HOOK_ALONE: &str = r#"
+[]
+module M
+  sort SortS{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  sort SortE{} []
+  symbol Lblgo{}() : SortS{} [constructor{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}()]
+  symbol Lbld{}(SortE{}) : SortS{} [constructor{}()]
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblgo{}(), \top{SortS{}}()), Lblc{}(\dv{SortN{}}("07"))) []
+endmodule []
+"#;
+
+/// A sort declared with a builtin domain's hook is that domain whether or not it carries
+/// `hasDomainValues{}()`: kk:t405-hook-attribute [ruling.kore] (3) keys the sort convention on the
+/// hook attribute alone, and KORE's validity conditions name no attribute
+/// (kk:t440-hookless-token-dv (2)). So `\dv{SortN{}}("07")` in the text is the integer 7, its
+/// canonical text `7`, and the run answers finals; before, the load refused the text for the
+/// missing attribute. A start that writes such a literal is read too. The contrast: a `\dv` of a
+/// sort with neither attribute is still refused at the start.
+#[test]
+fn a_domain_value_at_a_sort_hooked_alone_is_its_hooks_value() {
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match direct_record(HOOK_ALONE, "M", "Lblgo{}()", BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(
+                    printed(&finals),
+                    [compact(r#"Lblc{}(\dv{SortN{}}("7"))"#)],
+                    "{mode:?}"
+                );
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+        let start = r#"Lblc{}(\dv{SortN{}}("5"))"#;
+        match direct_record(HOOK_ALONE, "M", start, BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), [compact(start)], "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+        let unread = r#"Lbld{}(\dv{SortE{}}("5"))"#;
+        let answer = direct_record(HOOK_ALONE, "M", unread, BUDGET, mode)
+            .unwrap()
+            .answer;
+        assert!(
+            !matches!(answer, DirectAnswer::Finals(_)),
+            "{mode:?}: {answer:?}"
+        );
+    }
+}
