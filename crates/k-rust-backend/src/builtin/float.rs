@@ -1722,6 +1722,22 @@ fn float_term(value: KFloat) -> Term {
     canonical_float_term(value.token())
 }
 
+/// The binary64 `Float` value `value`, at `SortFloat`, as [`float_term`] builds it.
+pub(super) fn binary64_term(value: f64) -> Term {
+    float_term(KFloat::Binary64(value))
+}
+
+/// What `term` is as a Float literal: `None` where it is no Float domain value, `Some(None)`
+/// where it is one of a format other than binary64 (or a literal above range), and
+/// `Some(Some(value))` at a binary64 value.
+pub(super) fn binary64_of(term: &Term) -> Option<Option<f64>> {
+    let text = float_text(term)?;
+    Some(match KFloat::parse("", text) {
+        Ok(Some(Operand::Computed(KFloat::Binary64(value)))) => Some(value),
+        _ => None,
+    })
+}
+
 /// The `Float` value of the hooks whose text `canonical` is canonical already (a `KFloat`'s
 /// token, or the canonicalizer's infinity of an above-range literal of any format), at
 /// `SortFloat` with the `Float` kind, as at [`float_term`].

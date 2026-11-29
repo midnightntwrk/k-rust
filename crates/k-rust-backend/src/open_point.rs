@@ -509,6 +509,18 @@ open_points! {
     /// a written text. No site records the point yet: `builtin::bytes` recognises the constants
     /// by name alone (`by-id`), silently (ticket krust-hook-constant-recognition).
     pub const HOOK_CONSTANT_RECOGNITION: Self = Self::at("hook-constant-recognition");
+
+    /// kk:t475-json-string-conversions, departure row decided `rest`: `String2JSON` at a string
+    /// not written in valid JSON, which the settled text gives no value (t475 (6)). A
+    /// default-mode run takes krust's pick `no-value`, the text column's mutant, and records it;
+    /// a strict run stops (`builtin::json`).
+    pub const STRING2JSON_INVALID_JSON: Self = Self::at("string2json-invalid-json");
+
+    /// kk:t795-json2string-non-json-term, decided `converted`: `JSON2String` at a term JSON's
+    /// syntax has no string for, an infinite or NaN Float or an entry standing alone. Under
+    /// `converted` the application has one string no sentence names, which krust writes and
+    /// marks as its implementation-chosen value `json-text` (`builtin::json`).
+    pub const JSON2STRING_NON_JSON_TERM: Self = Self::at("json2string-non-json-term");
 }
 
 impl OpenPoint {
@@ -901,6 +913,9 @@ pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
 /// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
+/// kk:t795-json2string-non-json-term's reading `converted`: `JSON2String` has one string, no
+/// sentence naming it, at every term of the unextended JSON sort.
+pub(crate) const CONVERTED: &str = "converted";
 /// kk:t214-eq-nonexec-owise's reading `in-order`: a non-executable equation counts among the
 /// equations an `owise` one waits on, so where it may apply the `owise` equation states nothing.
 pub(crate) const IN_ORDER: &str = "in-order";

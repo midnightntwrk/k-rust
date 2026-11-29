@@ -1706,6 +1706,10 @@ pub struct BackendDefinition {
     /// hold the table of sorts without the definition.
     sorts: Arc<BTreeMap<Name, SortInfo>>,
     symbols: BTreeMap<Name, Arc<Symbol>>,
+    /// The K label each symbol declaration's `symbol'Kywd'` attribute holds (K's `symbol`
+    /// attribute), mapped to the symbol's KORE name; `None` where two declarations hold one
+    /// label. Read by [`Self::symbol_labelled`].
+    symbol_labels: BTreeMap<String, Option<Name>>,
     aliases: BTreeMap<String, AliasDefinition>,
     sort_graph: SortGraph,
     overloads: OverloadGraph,
@@ -3171,6 +3175,15 @@ impl BackendDefinition {
         &self.symbols
     }
 
+    /// The one symbol whose declaration's `symbol'Kywd'` attribute holds `label`, the K label
+    /// K's `symbol(label)` gives a production; `None` where no declaration, or more than one,
+    /// holds it. A builtin that builds terms of a sort its K source declares (`JSON-SYNTAX`'s
+    /// `JSONnull`, `JSONObject`, ...) finds the definition's own symbols so.
+    pub(crate) fn symbol_labelled(&self, label: &str) -> Option<&Arc<Symbol>> {
+        let name = self.symbol_labels.get(label)?.as_ref()?;
+        self.symbols.get(name)
+    }
+
     /// The stored sort graph of this semantic snapshot.
     #[inline]
     pub fn sort_graph(&self) -> &SortGraph {
@@ -3738,6 +3751,7 @@ impl BackendDefinition {
             .chain(passed_silences.iter().map(|(position, _)| position.clone()))
             .collect::<BTreeSet<SentenceKey>>();
         let mut symbols = BTreeMap::new();
+        let mut symbol_labels = BTreeMap::<String, Option<Name>>::new();
         for module in ordered {
             for sentence in &module.sentences {
                 let kore::Sentence::SymbolDeclaration {
@@ -3750,6 +3764,14 @@ impl BackendDefinition {
                 else {
                     continue;
                 };
+                if let Ok(Some(label)) = attributes.string(KoreAttribute::Symbol)
+                    && !label.is_empty()
+                {
+                    symbol_labels
+                        .entry(label.to_owned())
+                        .and_modify(|named| *named = None)
+                        .or_insert_with(|| Some(Name::from(symbol.name.as_str())));
+                }
                 let sort_variables = symbol
                     .sort_parameters
                     .iter()
@@ -3830,6 +3852,7 @@ impl BackendDefinition {
             )
             .map(|mut built| {
                 built.top_cell_initializer = written_top_cell_initializer(&definition.attributes);
+                built.symbol_labels = symbol_labels;
                 built
             })
         })?
@@ -4077,6 +4100,8 @@ impl BackendDefinition {
                 .collect(),
             sorts: Arc::new(sorts),
             symbols,
+            // The caller sets them from the declarations it read (`internalize_modules`).
+            symbol_labels: BTreeMap::new(),
             aliases,
             sort_graph,
             overloads,

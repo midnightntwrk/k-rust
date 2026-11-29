@@ -16,6 +16,7 @@ mod float;
 #[cfg(test)]
 mod hook_models;
 mod hook_signature;
+mod json;
 mod krypto;
 mod list;
 mod map;
@@ -552,6 +553,22 @@ pub enum ChosenClass {
     /// evaluators' `\bottom` at their scoped sites
     /// ([`Undefinedness::Undescribed`]).
     OutsideDomain,
+    /// The term `String2JSON` gives at a string written in valid JSON: one term of the JSON sort
+    /// no sentence names (kk:t475-json-string-conversions (4)), no point open and no registry
+    /// row ([`Self::ruling`]). krust's term is `json::parse`'s: an integer literal with no
+    /// fraction and no exponent is an `Int`, every other number the nearest binary64 `Float`,
+    /// a string its decoded code points, members and elements in their written order. A
+    /// default-mode execution takes it and marks it; every other evaluation, a strict
+    /// execution's included, leaves the application unevaluated, defined.
+    JsonTerm,
+    /// The string `JSON2String` gives at a term of the JSON sort: one string no sentence names
+    /// (kk:t475-json-string-conversions (3), and kk:t795-json2string-non-json-term's decided
+    /// reading `converted` at a term JSON's syntax has no string for), no registry row reading
+    /// it ([`Self::ruling`]). krust's string is `json::write`'s: no whitespace, members and
+    /// elements in the term's order, a string escaping only `"`, `\` and the control
+    /// characters, a binary64 `Float` in its shortest round-trip decimal with a `.` or an
+    /// exponent. Taken and withheld as [`Self::JsonTerm`] is.
+    JsonText,
 }
 
 impl ChosenClass {
@@ -567,7 +584,27 @@ impl ChosenClass {
             Self::FreshAssociation => "fresh-association",
             Self::FloatRounding => "float-rounding",
             Self::OutsideDomain => "outside-domain",
+            Self::JsonTerm => "json-term",
+            Self::JsonText => "json-text",
         }
+    }
+
+    /// The ruling that leaves a class's value open where no registry row names it
+    /// (`registry_rows::chosen_row` gives none): kk:t475-json-string-conversions for
+    /// [`Self::JsonTerm`] and [`Self::JsonText`]. `None` for every other class.
+    pub fn ruling(self) -> Option<&'static str> {
+        match self {
+            Self::JsonTerm | Self::JsonText => Some("kk:t475-json-string-conversions"),
+            _ => None,
+        }
+    }
+
+    /// Whether only a default-mode execution takes k-rust's value of this class, a strict one
+    /// leaving the application unevaluated as work outside an execution does: a value the text
+    /// names none of and that no registry row reads ([`Self::ruling`]), which a strict run, taking
+    /// no value krust picks, does not take.
+    pub(crate) fn withheld_in_strict(self) -> bool {
+        self.ruling().is_some()
     }
 
     /// Whether the hook's description may leave an application of this class without a value,
@@ -802,6 +839,10 @@ pub fn chosen_value(
             substitution::substitutes_under_a_binder(arguments),
         ),
         "FLOAT.float2int" => fires(ChosenClass::FloatRounding, float::float2int_tie(arguments)),
+        // Every value either gives is one no sentence names (kk:t475-json-string-conversions):
+        // its absence is the `\bottom` arm above, so the class fires at every other outcome.
+        "JSON.string2json" => Some(ChosenClass::JsonTerm),
+        "JSON.json2string" => Some(ChosenClass::JsonText),
         "FLOAT.root" => fires(
             ChosenClass::OutsideDomain,
             float::root_outside_domain(arguments),
@@ -832,6 +873,16 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
             "{hook} of a range map binding two or more keys gives one of them, which domains.md \
              does not select (the open point rangemap-choice-which-key), which only an execution \
              reads"
+        ),
+        ChosenClass::JsonTerm | ChosenClass::JsonText => format!(
+            "{hook} has one {} here that K's text does not name ({}, no registry row), which \
+             only a default-mode execution reads",
+            if chosen.class == ChosenClass::JsonTerm {
+                "term of the JSON sort"
+            } else {
+                "string"
+            },
+            chosen.class.ruling().unwrap_or_default()
         ),
         ChosenClass::Order => several("lists them in an order"),
         ChosenClass::Item => several("gives one of them, which"),
@@ -1564,7 +1615,16 @@ fn evaluate_composed(
         // `NotApplicable`, so that a
         // simplifier records no normal-form certificate for it: its value claim would let
         // apartness tell it from a written list.
-        if mode == Some(EvaluationMode::Proof) && chosen.withheld_in_proof {
+        // A class no registry row reads ([`ChosenClass::withheld_in_strict`]) is taken only by a
+        // default-mode execution, as `open_point::chosen_or_picked` takes krust's pick only in a
+        // default-mode scope: a strict execution, and an execution's work in no reading scope,
+        // leave it unevaluated as `Proof` does, the detail naming the ruling.
+        let withheld_in_execution = mode == Some(EvaluationMode::Execution)
+            && chosen.class.withheld_in_strict()
+            && crate::open_point::current() != Some(crate::open_point::ReadingMode::Default);
+        if (mode == Some(EvaluationMode::Proof) && chosen.withheld_in_proof)
+            || withheld_in_execution
+        {
             return evaluation.exit(Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     detail: chosen_detail(&chosen, arguments),
@@ -2033,6 +2093,7 @@ fn evaluate_hook_with_context(
                     substitution::evaluate(hook, arguments, definition)
                 }
                 Some(HookNamespace::RangeMap) => rangemap::evaluate(hook, arguments, sort_graph),
+                Some(HookNamespace::Json) => json::evaluate(hook, arguments, definition),
                 _ => Ok(BuiltinResult::Unsupported(
                     UnsupportedHookReason::NotImplemented,
                 )),

@@ -81,8 +81,6 @@ pub const CASES: &[(&str, &str)] = &[
     ("UNIFICATION.rename", "#renameMetaKVariables(1, .Set)"),
     ("UNIFICATION.freezeVariables", "#freezeKVariables(1, .K)"),
     ("UNIFICATION.unifiable", "#unifiable(.K, .K)"),
-    ("JSON.json2string", "JSON2String(null)"),
-    ("JSON.string2json", r#"String2JSON("1")"#),
     ("TIMER.timerStart", "timerStart()"),
     ("TIMER.timerStop", "timerStop()"),
     ("FFI.call", "#ffiCall(0, .List, .List, #void)"),
@@ -548,7 +546,10 @@ fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
             let [leaf] = leaves.as_array().unwrap().as_slice() else {
                 panic!("{program} {mode:?}: one leaf: {leaves:#}");
             };
-            assert_ne!(leaf["reason"], "indeterminate", "{program} {mode:?}: {leaves:#}");
+            assert_ne!(
+                leaf["reason"], "indeterminate",
+                "{program} {mode:?}: {leaves:#}"
+            );
             assert!(
                 serde_json::to_string(&leaf["state"])
                     .unwrap()

@@ -19,7 +19,8 @@ num-bigint.workspace = true
 num-traits.workspace = true
 petgraph.workspace = true
 rustc-hash.workspace = true
-serde_json = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
 sha2.workspace = true
 z3 = { workspace = true, optional = true }
 z3-sys = { workspace = true, optional = true }
@@ -106,5 +107,5 @@ choice-sampling = []
 # For tests; off in every normal build, where every domain value is built with its sort's kind.
 raw-domain-values = []
 measure = ["k-rust-kore/measure"]
-z3 = ["dep:z3", "dep:z3-sys", "dep:serde_json"]
+z3 = ["dep:z3", "dep:z3-sys"]
 z3-gh-release = ["z3", "z3/gh-release"]
