@@ -1579,20 +1579,30 @@ fn a_grammar_mutant_that_rejects_an_accepted_case_is_killed() {
     );
 }
 
-/// A halt of lexing is no rejection (kink/trust.md, "What a grammar kill trusts"). The literal
-/// token production `"1" [token, prec(1)]` beside `Int`'s regex, which matches `1` at its whole
-/// length at `prec(2)`, makes k-rust stop lexing a program that writes `1` there, taking no
-/// reading of the token (`ParseError::LexingHalt`, `kk:t433-literal-own-prec-before-regex`). On
-/// a grammar mutant's side the accepted `1 + 2` is then `refused`, `unknown`
-/// (`grammar-mutant-refuses`, `inputs`/`lexing-halt`), not a `mutant-rejects` kill, while a case
-/// without the token still parses alike; on the specification's side a program that writes it
-/// is refused `inputs`/`lexing-halt`, and its `rejected = "parse"` statement is not met.
+/// A halt of lexing is no rejection (kink/trust.md, "What a grammar kill trusts"). calc with a
+/// token sort `Digit ::= "7" [token]` beside `Int`: a literal without `prec` lexes before a regex,
+/// so nothing halts. The mutant writes the literal `"1" [token, prec(1)]` instead, which `Int`'s
+/// regex matches at its whole length at `prec(2)`, so k-rust stops lexing a program that writes
+/// `1`, taking no reading of the token (`ParseError::LexingHalt`,
+/// `kk:t433-literal-own-prec-before-regex`). The mutant compiles and the baseline accepts
+/// `1 + 2`, so a rejection would be a `mutant-rejects` kill; the halt is `refused`, `unknown`
+/// (`grammar-mutant-refuses`, `inputs`/`lexing-halt`), while a case without the token parses
+/// alike. A specification that writes the literal so refuses the program `inputs`/`lexing-halt`,
+/// and its `rejected = "parse"` statement is not met.
 #[test]
 fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
     use serde_json::json;
-    let literal = "Exp ::= Int\n               | \"1\" [token, prec(1)]\n";
+    let digit = |literal: &str| {
+        CALC_K.replacen(
+            "  syntax Exp ::= Int\n",
+            &format!(
+                "  syntax Digit ::= {literal}\n  syntax Exp ::= Int\n               | Digit\n"
+            ),
+            1,
+        )
+    };
     let dir = scratch("run-grammar-halt");
-    write(&dir.join("calc.k"), CALC_K);
+    write(&dir.join("calc.k"), &digit("\"7\" [token]"));
     write(
         &dir.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
@@ -1606,18 +1616,27 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
         &mutations,
         &one_edit(
             "halting-literal",
-            &format!(
-                "  production = \"add\"\n  find = \"Exp ::= Int\\n\"\n  replace = {}",
-                toml::Value::String(literal.to_owned()),
-            ),
+            "  find = \"\\\"7\\\" [token]\"\n  replace = \"\\\"1\\\" [token, prec(1)]\"",
         ),
     );
     let (check, _) = check_list(&manifest, &mutations, None);
     assert_eq!(row(&check, "halting-literal")["outcome"], "ok", "{check:#}");
     let (document, _) = flow_support::corpus_run(&manifest, &mutations);
     let halting = row(&document, "halting-literal");
-    assert_ne!(halting["status"], "killed", "{halting:#}");
-    assert_ne!(halting["direction"], "mutant-rejects", "{halting:#}");
+    // Admitted and compiled, so a rejection of `halts` would kill it; undecided instead.
+    assert_eq!(
+        (
+            &halting["status"],
+            &halting["reason"],
+            &halting["direction"]
+        ),
+        (
+            &json!("unknown"),
+            &json!("grammar-mutant-refuses"),
+            &Value::Null
+        ),
+        "{halting:#}"
+    );
     let halts = &halting["grammar"][0];
     assert_eq!(
         (
@@ -1640,13 +1659,10 @@ fn a_lexing_halt_is_no_parse_rejection_on_either_side() {
         "{halting:#}"
     );
     assert_eq!(halting["grammar"][1]["reparse"], "same", "{halting:#}");
-    // The specification itself writing the production: the program that writes `1` is refused
+    // The specification itself writing the literal so: the program that writes `1` is refused
     // `inputs`/`lexing-halt`, so its statement that it must be rejected at parse is not met.
     let spec = scratch("admit-grammar-halt");
-    write(
-        &spec.join("calc.k"),
-        &CALC_K.replacen("Exp ::= Int\n", literal, 1),
-    );
+    write(&spec.join("calc.k"), &digit("\"1\" [token, prec(1)]"));
     write(
         &spec.join("FLOW.toml"),
         "[spec]\nentry = \"calc.k\"\nmain_module = \"CALC\"\nsyntax_module = \"CALC-SYNTAX\"\n\n\
