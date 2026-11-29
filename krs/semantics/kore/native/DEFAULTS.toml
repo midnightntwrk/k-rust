@@ -627,6 +627,18 @@ point = "abs-infinity"
 reading = "kk:t143-float-special-operands/abs-infinity#abs-infinity"
 labels = ["KORE-NATIVE.t143-abs-infinity-named"]
 
+# FLOATHOST (kore.k, fRnd; q-hookprobe's measured row): floorFloat at a token Infinity is the operand
+# itself, the token of its sign and format as written (hInf). Alternatives: nan-and-negative-zero,
+# t143-floor-infinity-nan-and-negative-zero-taken (a NaN, which the writer answers with its ticket),
+# and rest, t143-floor-infinity-rest-taken (the unnamed application), both killed by
+# native/controls/c1560-float-floor-infinity.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-floor-infinity"
+point = "floor-infinity"
+reading = "kk:t143-float-special-operands/floor-infinity#signed-limits"
+labels = ["KORE-NATIVE.t143-floor-infinity-signed-limits"]
+
 # FLOAT5 (kore.k, FLOATSLICE, fZeroLit): a Float literal of value 0 names the zero of its written
 # sign, -0.0 the negative zero, which the writer spells -0.0pNxM. Alternative: rest, t290-rest-taken,
 # killed by native/controls/c511-floatslice-t290-written-sign.
@@ -921,6 +933,25 @@ point = "contiguous-split-writing"
 reading = "kk:t469-rangemap-element-choice-writings/contiguous-split-writing#merged"
 labels = ["KORE-NATIVE.t469-contiguous-split-merged-right", "KORE-NATIVE.t469-contiguous-split-merged-left"]
 
+# RANGE5: choice at a map binding one key gives that key, its range's lower bound term (kore.k section
+# 12 (d), rmChoiceBy). Alternative choice-range: t469-choice-key-or-range-choice-range-taken
+# (native/controls/c1413-range5-rangemap-keys-lists).
+[[default]]
+entry = "kk:t469-rangemap-element-choice-writings"
+parameter = "rangemap-choice-key-or-range"
+point = "choice-key-or-range"
+reading = "kk:t469-rangemap-element-choice-writings/choice-key-or-range#choice-key"
+labels = ["KORE-NATIVE.t469-choice-key"]
+
+# RANGE5: choice(.RangeMap) has no value (kore.k section 12 (d), rmChoiceBy). Alternative
+# empty-some-value: t469-choice-empty-empty-some-value-taken (native/controls/c1414-range5-t469-choice-empty).
+[[default]]
+entry = "kk:t469-rangemap-element-choice-writings"
+parameter = "rangemap-choice-empty"
+point = "choice-empty"
+reading = "kk:t469-rangemap-element-choice-writings/choice-empty#empty-no-value"
+labels = ["KORE-NATIVE.t469-choice-empty-no-value"]
+
 # RANGE3: the update at a range that holds no key has no value (kore.k section 12 (d), rmUpd).
 # Alternatives: update-unchanged, t717-update-improper-range-update-unchanged-taken; rest,
 # t717-update-improper-range-rest-taken. Control: native/controls/c1408-rangebuf-t717-update-improper.
@@ -931,16 +962,35 @@ point = "update-improper-range"
 reading = "kk:t717-rangemap-update-improper-range/update-improper-range#update-no-value"
 labels = ["KORE-NATIVE.t717-update-improper-no-value"]
 
-# RANGE3: the removal at a range that holds no key, decided rest; its residual is not built on section
-# 12's path, so the rule answers KK-WAVE0-S2-RANGE-REST (kore.k section 12 (d), rmRem). Alternatives:
-# remove-unchanged, t717-remove-improper-range-remove-unchanged-taken; remove-no-value,
+# RANGE3: the removal at a range that holds no key, decided rest; since RANGE4 the application's
+# residual of unknown definedness, the rerun's mark read back by rmOn (kore.k section 12 (d), rmRem,
+# and removeAll's rmRemOne). Alternatives: remove-unchanged,
+# t717-remove-improper-range-remove-unchanged-taken; remove-no-value,
 # t717-remove-improper-range-remove-no-value-taken. Control: native/controls/c1409-rangebuf-t717-remove-improper.
 [[default]]
 entry = "kk:t717-rangemap-update-improper-range"
 parameter = "rangemap-remove-improper-range"
 point = "remove-improper-range"
 reading = "kk:t717-rangemap-update-improper-range/remove-improper-range#rest"
-labels = ["KORE-NATIVE.t717-remove-improper-rest"]
+labels = ["KORE-NATIVE.t717-remove-improper-rest", "KORE-NATIVE.t717-remove-all-improper-rest"]
+
+# RANGE4: size of a range map counts its entries with contiguous entries of one value merged, however
+# the map was built (kore.k section 12 (d), rmMerge). Alternative as-written: t736-as-written-taken
+# (native/controls/c1412-range4-rangemap-two-maps, size 2 at the update-built adjacency).
+[[default]]
+entry = "kk:t736-rangemap-keys-size"
+parameter = "rangemap-adjacent-keys-and-size"
+reading = "kk:t736-rangemap-keys-size#merged"
+labels = ["KORE-NATIVE.t736-merged"]
+
+# RANGE5: choice at a map binding two or more keys is the decided rest, a defined residual over the
+# bound keys, not built: KK-WAVE0-S2-RANGE-REST (kore.k section 12 (d), rmChoiceBy). Alternative
+# least-first: t716-least-first-taken (native/controls/c1415-range5-t716-choice-rest).
+[[default]]
+entry = "kk:t716-rangemap-choice-which-key"
+parameter = "rangemap-choice-which-key"
+reading = "kk:t716-rangemap-choice-which-key#rest"
+labels = ["KORE-NATIVE.t716-choice-rest"]
 
 [[default]]
 entry = "kk:t476-substitution-capture-aware"

@@ -4,28 +4,48 @@
 # it from this file.
 module = "C1275-KDMUTWAD-T787-TIME-DROPPED"
 argument = '''
-The text: c995-kdworld-t468-time-rest's, tm declared with hook{}("IO.time") at () : N, N a sort hooked
-INT.Int, function{}() and no total{}(), as K's text declares #time, with a constant d, its one-value
-axiom and its apart axioms, and the rewrite axioms go => c(tm()) and c(X) => d, as at
-c741-resid-dropped-by-step. No name is read.
-The value of tm(), as at c995: IO.time is world-dependent (kk:t771-io-world-hooks (1)); tm is a
-function and no one-value fact is written, so whether tm() has a value is kk:t468-rand-uuid-results's
-point (its (5)), which kk:t787-io-world-results (4) takes at the IO hooks with t468's readings, under
-the registry row random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation
-gives tm() its own Int or none (kore.k section 11, KKWORLD, [t468-world-rest]).
-The end, per interpretation. Where tm() is one element v, go steps to c(v), c(v) to d (c(X) binds X to
-v), and d is final, apart from go and every c-term: {d}. Where tm() is none, go's right side denotes
-nothing (kk:t10-fn-innermost (2)), and under kk:t03-applied-rule-blocks's decided default
-applied-blocks go's rule applies and gives no successor, and go is no final configuration
-(kk:t06-final-configuration): {}. So the end is conditioned on tm()'s definedness, {d} where defined
-and {} where not. kore.k writes no conditioned end, so the answer is KK-EQ-SILENT (../SCHEMA.md 2.3,
-"A value the text names none of"), at the step from the c-term, whose successor d does not hold the
-residual the match bound to X (residsKeptWhy), as at c741.
+The text: go, c(N) and d at SortS{}, N a sort hooked INT.Int; tm declared with hook{}("IO.time") at
+() : N, function{}() and no total{}(), as K's text declares #time (domains.md:2608); the one-value
+axioms of go, of every c-term and of d, and their three apart axioms; and the rewrite axioms
+go => c(tm()) and c(X) => d (c741-resid-dropped-by-step's shape). No name is read: N is Int's domain
+by its sort hook (kk:t405-hook-attribute [ruling.kore] (2), (3)).
+The value of tm(). K's text states no value of IO.time at any argument: its sentence says what a run
+reads from the clock and names no element (kk:t787-io-world-results (2), (3); kk:t771-io-world-hooks),
+so the symbol convention adds no sentence at tm (t405 [ruling.kore] (2)). tm is a function and not
+total, so in each model tm() is one integer or nothing, the same at every occurrence (t787 (1)); no
+one-value fact is written. Whether it has a value is kk:t468-rand-uuid-results's point (its (5)),
+which t787 (4) takes at the IO hooks with t468's readings: closure-none, any-member, rest.
+The steps, per interpretation. Where tm() is one integer v, go's rule gives go the one successor
+c(v), one element by its one-value axiom; c(X) => d gives c(v) the successor d; no left side holds d
+(d is apart from go and from every c-term), so d is final (kk:t06-final-configuration): the finals
+are {d}. Where tm() is none, go's right side denotes nothing (kk:t10-fn-innermost: an application one
+of whose arguments denotes nothing denotes nothing), and whether go is final is
+kk:t03-applied-rule-blocks's point: under applied-blocks go's rule applies and gives no successor,
+and go is no final configuration (t06), so no state is final; under undefined-rhs-does-not-block go's
+rule has failed, no other rule applies at go, and go is final.
+The strict end. Under any-member the finals are {d}; under closure-none {}, or {go} under
+undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
+2.3, "Where a point bears", t03's even at a rule with no competitor): the end is open on
+kk:t787-io-world-results and kk:t03-applied-rule-blocks.
+The end under the registry's decided defaults, random-and-uuid-results's rest (kcore/open-points.toml,
+whose members include t787's sixteen hooks) and rule-blocks-with-undefined-result's applied-blocks.
+Under rest each interpretation gives tm() one integer or none; under applied-blocks the finals are
+{d} where tm() has a value and {} where it has none. So in every model the finals are exactly what d
+conjoined with the predicate \ceil(tm()) denotes: d's element where tm() has a value, nothing where
+it has none. d does not hold tm(), so the condition is not absorbed (../SCHEMA.md 2.3, CONDNF,
+absorption): the end is the one conditioned final \and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lbltm{}())),
+one list in every model while what it denotes varies (as at c13-t13-uncovered). Under
+undefined-rhs-does-not-block it would hold go where tm() has none as well, so the end rests on t03's
+default as well as on t468's row.
 What this control tells. t787-any-member-taken (tm() one integer the text does not name, at every
-interpretation) gives {d}; t787-closure-none-taken (no value at any argument) gives go no successor,
-{}. c995's end, the residual final, cannot tell any-member from rest: the unnamed application and the
-residual are one term in a final.
+interpretation) gives {d}; t787-closure-none-taken (no value at any argument) gives {}; neither is
+this end. c995-kdworld-t468-time-rest, whose end holds the residual, cannot tell any-member from rest:
+the unnamed application and the residual are one term in a final.
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+open = ["kk:t787-io-world-results", "kk:t03-applied-rule-blocks"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lbld{}(), \ceil{SortN{}, SortS{}}(Lbltm{}()))']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

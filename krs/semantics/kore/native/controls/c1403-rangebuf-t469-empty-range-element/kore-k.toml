@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1403-rangebuf-t469-empty-range-element.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Lane RANGEBUF2: an element of an empty range, kk:t469-rangemap-element-choice-writings's point
@@ -11,11 +12,16 @@
 #   inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")).
 #   The start is r(lod([3, 3) r|-> 1, 0, 9)). [3, 3) holds no key, and r|-> is function and not total
 #   (domains.md:525), no sentence naming the value at a range that holds none.
-#   The value. Under empty-range-no-value, [3, 3) r|-> 1 has no value, so lod has none at it
-#   (kk:t30-hooks-strict) and r has none. So the start has no value: no final.
-#   The end: done of the empty set. In strict mode the point is open on kk:t469 (empty-range-unit gives
-#   r(9), the map binding no key; rest leaves it open). It kills t469-empty-range-element-empty-range-unit-taken and
-#   t469-empty-range-element-rest-taken.
+#   The strict end. t469 (3): empty-range-unit makes [3, 3) r|-> 1 .RangeMap, which binds no key, so
+#   lod gives the default 9 (kk:t735-rangemap-unit-in-keys-or-default) and the end is {r(9)};
+#   empty-range-no-value gives it no value and the end done of the empty set; rest leaves it to each
+#   interpretation. The readings give different ends: open on kk:t469-rangemap-element-choice-writings.
+#   The end under the registry's decided default empty-range-no-value (parameter
+#   rangemap-empty-range-element, kcore/open-points.toml): [3, 3) r|-> 1 has no value, so lod has none at
+#   it (kk:t30-hooks-strict; its total{}() speaks of elements, and its argument denotes none) and r has
+#   none. The start denotes nothing, and the end is done of the empty set
+#   (kk:t07-undefined-initial-term); no rewrite axiom is written. It kills
+#   t469-empty-range-element-empty-range-unit-taken and t469-empty-range-element-rest-taken.
 
 [inputs]
 DEF = { "$file" = "c1403-rangebuf-t469-empty-range-element.kore" }
