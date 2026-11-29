@@ -19,7 +19,8 @@ reason = """
 (2) The rule a(I) => b(I) ensures I >Int 0 matches both. Its transition ends in b(I) #And (I >Int 0): where the ensures is true the result is b(I), and where it is not the result has no value, the rule having applied all the same (kk:t05-rule-ensures-result; user_manual.md:1159-1163). At a(1), 1 >Int 0 is true (domains.md:1324-1325): a(1) steps to b(1). At a(0), 0 >Int 0 is false: the rule applies and gives no successor.
 (3) No rule's left side matches b(1), so it is final. A rule applies to a(0) (2), so a(0) is not a configuration to which no rule can be applied, and it is not final (kk:t06-final-configuration); it has no successor, so nothing is reached from it. b(0) is reached by no rule: the ensures is not dropped from the transition. The final configurations from go are b(1) alone.
 (4) Reading the ensures as a further requires would make the rule not apply at a(0), and a(0) final. user_manual.md:1161-1163 excludes it: the ensures is added if the rule applies, and the rule is applied where it makes the term undefined.
-(5) The written sentences state more than (2): [ruling.kore], and frontend_difference."""
+(5) The written sentences state more than (2): [ruling.kore], and frontend_difference.
+(6) The implementations, weighed with the text: one agrees with b(1) alone, and the other's extra final b(0) (the disposition) is the rule run without its ensures, which kk:t05-rule-ensures-result (5) weighs, with its notes at file:line, and finds does not carry: a licence to drop the post-condition (user_manual.md:1163-1164) is no evidence of the transition that has it. b(1) stands."""
 
 [[ruling.basis]]
 source = "manual"

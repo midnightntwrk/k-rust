@@ -35,6 +35,11 @@ has no [default_end].
 What this control tells. A kore.k that takes the measured backend's sense (its column
 size-from-overlapping-matches) gives {c("b")}; one that leaves the application a residual, as the
 dropped row's rest did, gives {c(rep("aaa", "aa", "b", 2))}. Neither is {c("ba")}.
+The departing reference, weighed (owner, 2026-11-30). The measured LLVM leg gives {c("b")}. It does
+not carry (kk:t785-replace-overlap (9) and its notes): "b" is "aaa" with no set of occurrences
+replaced in place ("ba" at 0, "ab" at 1, no string at both), and it comes from strings.cpp:284-328
+counting overlapping matches to size the result while its copy consumes each replaced occurrence
+whole, a mismatch inside one function, not a reading. The L2 leg could not apply. {c("ba")} stands.
 '''
 
 [[end]]

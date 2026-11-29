@@ -37,6 +37,10 @@ The step. go is go's left side and c at values denotes one element by c's one-va
 steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
 by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
 It kills a mutant that swaps a comparison's direction or strictness, or swaps or and xor.
+The references (owner, 2026-11-30). The L2 leg leaves the MInt applications unevaluated (record31,
+e5's screen of 2026-11-30): the Haskell backend registers no MINT evaluator (the kore engine's
+builtin modules, kore/src/Kore/Builtin.hs:91-104, hold none; the booster's are BOOL, INT, KEQUAL,
+LIST and MAP), so it claims no value, and a missing evaluator is no evidence (a8, 2026-11-28).
 '''
 
 [[end]]

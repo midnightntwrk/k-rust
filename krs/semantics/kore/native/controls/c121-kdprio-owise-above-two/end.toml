@@ -42,7 +42,14 @@ r''s 250 would be the smaller, and the end would be {Lblc{}()} (the mutation
 owise-200-not-a-candidate-beside-two). c6-t424-6-inside, whose stated numbers lie below 200, cannot
 tell the two apart under the default: its least candidate is 40 either way. A run that took
 priority-larger (the mutation t410-priority-larger-taken) gives r 400 and ends in {Lblc{}()} too.
+The strict end. Since priority-larger moves the end, the strict end is open on
+kk:t410-two-priority-attributes, and the default end {Lblb{}()} follows from the registry's decided
+reading (row rule-with-two-priorities, priority-smaller, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t410-two-priority-attributes"
+
+[default_end]
 finals = ["Lblb{}()"]
+defaults = { rule-with-two-priorities = "priority-smaller" }

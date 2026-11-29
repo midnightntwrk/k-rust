@@ -22,7 +22,14 @@ which kore.k computes in every run (rule t445-bytes2int-zero): 0 at every order 
 So go steps to c(0, 0), which no rule rewrites (kk:t06-final-configuration).
 What this control tells. Under t445's rest each b2i is one integer no sentence names, which kore.k
 does not carry (t445-rest-taken answers KK-WAVE0-S2-BYTES2INT-EMPTY), not {c(0, 0)}.
+The strict end. Since rest moves the end, the strict end is open on kk:t445-bytes2int-empty, and the
+default end {c(0, 0)} follows from the registry's decided reading (row bytes-to-int-empty, zero,
+kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t445-bytes2int-empty"
+
+[default_end]
 finals = ['Lblc{}(\dv{SortN{}}("0"), \dv{SortN{}}("0"))']
+defaults = { bytes-to-int-empty = "zero" }

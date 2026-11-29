@@ -27,7 +27,15 @@ nothing is stated of sumEE(a, a) against sumEI's terms, so whether r applies is 
 under #as-written the theory has no model (the overload axiom and kore.txt:78 contradict at every
 e and i); under #distinct the end is {sumEE(a, a)} as under the default. Before OVLSLICE's
 increment 2 kore.k answered unsupported("KK-OVL-UNCOVERED") here.
+The strict end. Since overload-equal-covered-only and as-written move the end, the strict end is open
+on kk:t407-overload-uncovered, and the default end {sumEE(a, a)} follows from the registry's decided
+policy and its pick here (row overload-uncovered-arguments, meet-closed-family, overload-equal,
+kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t407-overload-uncovered"
+
+[default_end]
 finals = ["LblsumEE{}(Lbla{}(), Lbla{}())"]
+defaults = { overload-uncovered-arguments = "overload-equal" }
