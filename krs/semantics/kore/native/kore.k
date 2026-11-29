@@ -5662,9 +5662,10 @@ module KORE-NATIVE
   // native/HOOK-PLAN.md section 6.2, MINT. The sort: a sort application with one argument whose sort
   // is declared with hook{}("MINT.MInt") is MInt at that instance (domainSort, above; t405 [ruling.kore]
   // (1), the key is the attribute; kk:t454-sort-parametric-hook-signature, MInt{N} the sort of width
-  // N, the test per instance). Which width a KORE sort argument writes is not ruled (t454 (6),
-  // kk:t427-mint-literal-width (4)), so no width is read from the sort: a value's width is its
-  // literal's suffix (t427 (4)).
+  // N, the test per instance). A literal marks its sort's width: a KORE sort argument X writes the
+  // width of the MInt literals at SortMInt{X} (t454 (6), kk:t427-mint-literal-width (4)), so a value's
+  // width is its literal's suffix, and no width is read from the sort's own marks; which width a sort
+  // that no literal marks writes is kk:t800-mint-kore-width's point.
   //
   // The values (t427 (1)): MInt{N}'s values are the machine integers of N bits, each read as one
   // unsigned and one signed integer (MInt2Unsigned, MInt2Signed; domains.md:2911-2915). A value is held
@@ -5724,8 +5725,8 @@ module KORE-NATIVE
   // declaration passes where its sorts are an instance of the library's (domains.md:2906-3041): each
   // place the library writes MInt{Width} a sort hooked MINT.MInt with one argument, all of them one
   // sort (one instance, t454 (4)), each other place by its sort hook (msig, mintOne). A declaration
-  // with sort parameters, or an application written with them, is not read here (the gate's
-  // ticketParam).
+  // with sort parameters is read at each instance by the same test (section 16, MINTWIDTH, rule
+  // t454-mint-instance).
   syntax HookSig ::= msig(List, String) [symbol(msig)]
   rule sigPasses(At, sym(.KoreSortVars, As:KoreSorts, R:KoreSort, _), msig(Ds, D))
     => domainSort(At, R, D) andBool sortsAre(At, As, Ds) andBool size(mintSorts(At, `kore'Sorts`(R, As))) <=Int 1
@@ -5833,8 +5834,9 @@ module KORE-NATIVE
   // Its value, the argument's low-order bits truncated or zero-extended to the result's width
   // (3059-3063), is the host's MINT.round, which krust's backend, kore.k's host, does not evaluate
   // (e1's E4 inventory): the hook's host ticket, never a value computed in K. Closing it also needs
-  // the result's width, which no literal writes and no sentence says how a KORE sort writes (t454
-  // (6), t427 (4)); kdparam's walk reading it from the sort argument would select it.
+  // the result's width, which no argument carries: a literal at the result sort marks it (t454 (6),
+  // t427 (4)), and where none reaches that sort which width it writes is kk:t800-mint-kore-width's
+  // point; kore.k reads no result width.
   rule hookSig("MINT.round") => hsig(ListItem("MINT.MInt"), "MINT.MInt")
   rule hookValue("MINT.round", ListItem(hMInt(_, _))) => hTicket(ticketMIntUnevaluatedRound())
   // MInt2Bytes, {Width} Bytes ::= MInt2Bytes(MInt{Width}) (2933), total, read at one held MInt, its
@@ -7484,8 +7486,9 @@ module KORE-NATIVE
   // argument (getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt, padRightMInt) are read
   // below (KDBYTES5): each MInt argument by the integer kk:t538-bytes-mint-signedness's decided
   // default names, then the Int variant's points, the host's MInt hook inside them (KDMINTHOOKS).
-  // lengthMInt, whose MInt is its result, is not read: no argument carries the result's width, and
-  // which width a KORE sort writes is not ruled (t454 (6)).
+  // lengthMInt, whose MInt is its result, is not read: no argument carries the result's width; a
+  // literal at the result sort marks it (t454 (6)), and where none reaches that sort which width it
+  // writes is kk:t800-mint-kore-width's point. kore.k reads no result width.
   syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
                 | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its keyword, both marks naming it (constMark)
   syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
@@ -12132,7 +12135,8 @@ module KORE-NATIVE
   //     injOne); and a pattern inj{A,S}(P) against a value inj{D,S}(V) with D < A written is P
   //     against inj{D,A}(V), the same element by the triangle at D < A < S (kk:t16-match-inj's
   //     ruling; matchOther).
-  // Any other application with sort parameters keeps ticketParam. Two injections into one sort
+  // Any other application with sort parameters keeps ticketParam, but for the instances the blocks
+  // below read (KEQSLICE, KDPARAM, MINTWIDTH, SUBSTSLICE). Two injections into one sort
   // from different sorts, the first not below the second along the relation: where no sort lies
   // below both they share no element, kk:t401-inj-ctor-distinct's convention (2) (rule
   // t401-inj-inj-apart, since COREB); where one does, coherence relates them through it, which this
@@ -12304,6 +12308,80 @@ module KORE-NATIVE
   rule silentBy(P:KorePattern, evHookRest) => evNeeds(pResid(P), ListItem(resUnknown))   // as residual (section 7)
   rule silentBy(P:KorePattern, evHookUnnamed) => vals(ListItem(P))                      // as unnamedValue (section 7)
   rule silentBy(_, E) => E [owise]
+
+  // ---------------------------------------------------------------- MINTWIDTH: a MINT hook at an instance
+  //
+  // kk:t454-sort-parametric-hook-signature (1), [ruling.kore] (2) and (4); kk:t427-mint-literal-width
+  // (2)-(4), parts stated under every reading of its point. A declaration with sort parameters is one
+  // symbol per instance, and the instance is the symbol a declaration without sort parameters at the
+  // instance's sorts is (t454 (1)). So F{V1, ..., Vk}(A1, ..., An) : R declared with the hook{}() of a
+  // hook the table reads at one width (msig: section 11's MINT hooks, MINTSLICE, and BYTES's MInt
+  // variants, KDBYTES5), applied at sorts S1, ..., Sk, is read where its instance, each Vj replaced by
+  // Sj, passes the table's test at those sorts (sigPasses at msig: every MInt place one sort
+  // SortMInt{X}, each other place by its sort hook; rule t454-mint-instance), as at a declaration
+  // without sort parameters. X writes the width of the MInt literals at SortMInt{X}, wherever they are
+  // written (t454 (6), t427 (4)): every such hook has an MInt argument, held as a literal of its width
+  // (dvLitMInt), so the instance's width is that literal's suffix, as MINTSLICE reads it, and the
+  // result, at the same SortMInt{X}, is written at that width. Where no argument is an MInt literal
+  // no width is read (hookArgs' argTicket, litTicket). The value is the table's (hookValue, its guards
+  // and host tickets unchanged: two widths at one sort, a zero divisor, a negative signed operand, a
+  // hook krust does not evaluate), at the instance's result sort (instResult); nothing is computed
+  // here. Not guarded here, as MINTSLICE does not guard it at a declaration without sort parameters:
+  // a literal whose suffix differs from the width the sort's own marks (its name, nat{}()) are read to
+  // write, unruled (kk:t800-mint-kore-width (8)). Not read here, each keeping the gate's ticketParam:
+  // roundMInt (hsig, two width parameters: no argument carries its result's width, which where no
+  // literal reaches the result sort is t800's point), LIST's MInt variants, a MINT hook the table
+  // does not read, an instance that fails the test, and the symbol in a left side.
+  syntax Bool ::= mintParamApp(Map, Map, KorePattern)                       [function, total, symbol(mintParamApp)]
+                | mintParamSig(HookSig)                                     [function, total, symbol(mintParamSig)]
+                | mintParamDecl(Map, HookSig, SymDecl, KoreSorts)           [function, total, symbol(mintParamDecl)]
+                | mintParamInst(Map, HookSig, Inst, KoreSorts, KoreSort)    [function, total, symbol(mintParamInst)]
+  rule mintParamApp(Sy, At, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns))
+    => mintParamSig(hookSig(hookOf(At, F))) andBool mintParamDecl(At, hookSig(hookOf(At, F)), {Sy:Map [ F ]}:>SymDecl, Ss)
+    requires F in_keys(Sy)
+  rule mintParamApp(_, _, _) => false [owise]
+  rule mintParamSig(msig(_, _)) => true
+  rule mintParamSig(_) => false [owise]
+  rule mintParamDecl(At, G, sym(`kore'SortVars`(V:KoreId, Vs:KoreSortVars), As:KoreSorts, R:KoreSort, _), Ss:KoreSorts)
+    => mintParamInst(At, G, instOf(`kore'SortVars`(V, Vs), Ss, .Map), As, R)
+  rule mintParamDecl(_, _, _, _) => false [owise]   // no sort parameters (section 11 reads it), or an alias
+  rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(Th), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), msig(Ds, D))
+  rule mintParamInst(_, _, _, _, _) => false [owise]   // another number of sort arguments (paramCount)
+  // The instance's result sort: the declaration's, each sort parameter replaced by the instance's sort.
+  syntax KoreSort ::= instResult(SymDecl, KoreSorts) [function, total, symbol(instResult)]
+                    | instResultBy(Inst, KoreSort)   [function, total, symbol(instResultBy)]
+  rule instResult(sym(Vs:KoreSortVars, _, R:KoreSort, _), Ss:KoreSorts) => instResultBy(instOf(Vs, Ss, .Map), R)
+  rule instResult(D, _) => resultOf(D) [owise]
+  rule instResultBy(theta(Th), R:KoreSort) => substSort(Th, R)
+  rule instResultBy(_, R:KoreSort) => R [owise]
+  // The value, its residual mark read back first (as hookAtBy reads one, section 11); the application
+  // kore.k writes keeps its sort arguments (t454 (1)).
+  syntax EvRes ::= mintParamAt(Ctx, Map, KorePattern, EvArgs) [function, total, symbol(mintParamAt)]
+                 | mintParamBy(KorePattern, EvRes)            [function, total, symbol(mintParamBy)]
+  rule mintParamAt(_, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns)) => vals(ListItem(`kore'App`(F, Ss, Vs)))
+    requires pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg)
+  rule mintParamAt(Cx, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns), argVals(Vs:KorePatterns))
+    => mintParamBy(`kore'App`(F, Ss, Vs), hookBy(plainHook(Cx, F), hookOf(cxAt(Cx), F), instResult({cxSy(Cx)::Map [ F ]}:>SymDecl, Ss),
+              unnTotal(oneValueAt(cxFa(Cx), F, Ss) ==K noWhy, hookArgs(cxFa(Cx), hookOf(cxAt(Cx), F), Vs))))
+    requires notBool pResid(`kore'App`(F, Ss, Vs)) in_keys(Sg) andBool F in_keys(cxSy(Cx))
+  rule mintParamAt(_, _, _, argNone) => vals(.List)
+  rule mintParamAt(_, _, _, argStop(E)) => E
+  rule mintParamAt(_, _, _, _) => evStop(unsupported(ticketUnbuilt())) [owise]   // a symbol not declared: mintParamApp admits none
+  rule mintParamBy(P:KorePattern, evHookRest) => evNeeds(pResid(P), ListItem(resUnknown))   // as residual (section 7)
+  rule mintParamBy(P:KorePattern, evHookUnnamed) => vals(ListItem(P))                      // as unnamedValue (section 7)
+  rule mintParamBy(_, E) => E [owise]
+  // The gate and the value, beside the injections, KEQSLICE's ite, KDPARAM's silent hooks and
+  // SUBSTSLICE's substitution, disjoint from each by its condition.
+  rule fnOther(Sy, At, P:KorePattern, B) => fnTerms(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
+             andBool notBool substApp(Sy, At, P) andBool mintParamApp(Sy, At, P)
+  rule rhsParamGate(Sy, At, P:KorePattern, B) => rhsGates(Sy, At, iteArgs(P), B)
+    requires notBool injApp(Sy, At, P) andBool notBool iteApp(Sy, At, P) andBool notBool silentParamApp(Sy, At, P)
+             andBool notBool substApp(Sy, At, P) andBool mintParamApp(Sy, At, P)
+  rule evParam(Cx, Sg, Stk, Th, P:KorePattern) => mintParamAt(Cx, Sg, P, evArgs(Cx, Sg, Stk, Th, iteArgs(P)))
+    requires notBool injApp(cxSy(Cx), cxAt(Cx), P) andBool notBool iteApp(cxSy(Cx), cxAt(Cx), P) andBool notBool silentParamApp(cxSy(Cx), cxAt(Cx), P)
+             andBool notBool substApp(cxSy(Cx), cxAt(Cx), P) andBool mintParamApp(cxSy(Cx), cxAt(Cx), P)
 
   // One value at sort arguments: the one-value sentence (section 3) of a symbol applied at sorts,
   // either side of the equality.

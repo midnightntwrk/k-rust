@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1581-mintwidth-instance-two-params.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort Eight with no attribute; a symbol
+#   and{W1, W2} declared with hook{}("MINT.and") at (M{W1}, M{W2}) : M{W1}; constants go and c of one
+#   argument at M{Eight}; the one-value axioms of go and of every c-term; the apart axiom
+#   \not(\and(go, c(X1))); and the one rewrite axiom go => c(and{Eight, Eight}(12p8, 10p8)). No name is
+#   read (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The signature. A symbol declared with sort parameters is one symbol for each instance, and
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test is passed or failed by each instance at its sorts
+#   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2), settled). and{Eight, Eight} is the instance
+#   at (M{Eight}, M{Eight}) : M{Eight}, W1 and W2 both given Eight. Its sorts are an instance of the
+#   library's &MInt, (MInt{Width}, MInt{Width}) : MInt{Width} (domains.md:3032), Width given Eight at its
+#   three places, the same sort at every place the library gives one Width (t454 [ruling.kore] (4)). That
+#   the declaration is not of the library's form, its operands of two sort parameters, does not bear:
+#   the test is the instance's (t454 [ruling.kore] (2), reason (4)). Eight writes 8: a literal marks its
+#   sort's width, and both literals at M{Eight} have the suffix p8 (t454 reason (6);
+#   kk:t427-mint-literal-width (4), stated under every reading of its point); Eight carries no nat and its
+#   name is no numeral after Sort, so no mark of its own writes another width (kk:t800-mint-kore-width
+#   (8) does not bear). So the instance passes and K's text states &MInt there at width 8.
+#   The value. 12p8 and 10p8 are each the machine integer of 8 bits of that value under every reading of
+#   t427's point (0 <= v < 2^7, t427 (2)); their bitwise and is 00001000, the machine integer 8
+#   (kk:t497-mint-bitwise), written "8p8" at the instance's result sort M{Eight}.
+#   The step. go steps to c(8p8) and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no
+#   c-term is go's element by the apart axiom, so it is final (kk:t06-final-configuration). The end is
+#   settled with no default. Were the test read at the declaration's signature, (M{W1}, M{W2}) : M{W1},
+#   whose two MInt places are two sorts, it would fail, and would not be read, and kore.k would answer
+#   KK-WAVE0-S2-PARAM.
+
+[inputs]
+DEF = { "$file" = "c1581-mintwidth-instance-two-params.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1581-MINTWIDTH-INSTANCE-TWO-PARAMS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"8p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

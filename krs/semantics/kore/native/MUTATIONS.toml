@@ -3481,3 +3481,23 @@ misunderstanding = "#Rat2Float's ruled domain is read as any nonzero denominator
   file = "kore.k"
   find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
   replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
+
+[[mutation]]
+id = "t454-mint-instance-unread"
+misunderstanding = "A probe, no reading: a MINT hook declared with sort parameters, as the library declares it at {Width}, is read at no instance, so its applications keep the gate's KK-WAVE0-S2-PARAM even where a literal at the instance's MInt sort marks its width. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and (4) (settled): the test is passed per instance, and an instance whose MInt places are one SortMInt{X} passes where X writes a width, which a literal at SortMInt{X} marks, its suffix's (t454 reason (6); kk:t427-mint-literal-width (4), stated under every reading of its point); t454 (1): the instance is the symbol a declaration without sort parameters at its sorts is, which kore.k reads. The edit makes rule t454-mint-instance (mintParamInst, kore.k section 16, MINTWIDTH) pass no instance. native/controls/c1580-mintwidth-instance-values kills it ({c(8p8, 100, 14p8)}; taken, KK-WAVE0-S2-PARAM), as does c1581-mintwidth-instance-two-params ({c(8p8)})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(Th), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), msig(Ds, D))'''
+  replace = '''rule [t454-mint-instance]: mintParamInst(_, msig(_:List, _:String), theta(_), _:KoreSorts, _:KoreSort)
+    => false'''
+
+[[mutation]]
+id = "t454-mint-signature-by-declaration"
+misunderstanding = "A probe, no reading: a MINT hook declared with sort parameters passes kk:t405-hook-attribute [ruling.kore] (2)'s test by its declaration's signature, read with its sort variables as written, so that each place the library writes MInt{Width} must be one sort of the declaration itself. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and reason (4) (settled): the test is passed or failed per instance, by whether the instance's sorts are an instance of the library declaration's signature, the same sort at every place the library gives one Width. The edit tests sigPasses at the declaration's sorts, not substituted by the instance's (rule t454-mint-instance, kore.k section 16, MINTWIDTH). native/controls/c1581-mintwidth-instance-two-params kills it (and{W1, W2}(M{W1}, M{W2}) : M{W1} hooked MINT.and, applied at {Eight, Eight}: {c(8p8)}; taken, its two MInt places are two sorts and kore.k answers KK-WAVE0-S2-PARAM). c1580 does not: its declarations have the library's form"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(Th), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), msig(Ds, D))'''
+  replace = '''rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(_), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, As, R, false), msig(Ds, D))'''

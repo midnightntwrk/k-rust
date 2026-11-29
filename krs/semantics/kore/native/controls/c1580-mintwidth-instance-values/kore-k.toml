@@ -1,0 +1,48 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1580-mintwidth-instance-values.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: a sort M{W} declared with hook{}("MINT.MInt"), a sort Eight with no attribute and a sort N
+#   declared with hook{}("INT.Int"); three symbols each declared with one sort parameter W, as the
+#   library declares the MINT hooks at {Width}: and (MINT.and) at (M{W}, M{W}) : M{W}, uv (MINT.uvalue)
+#   at (M{W}) : N, udiv (MINT.udiv) at (M{W}, M{W}) : M{W}; constants go and c of three arguments; the
+#   one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(..))); and the one rewrite
+#   axiom go => c(and{Eight}(12p8, 10p8), uv{Eight}(100p8), udiv{Eight}(100p8, 7p8)). No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The instances. A declaration with sort parameters is one symbol per instance, and kk:t405-hook-attribute
+#   [ruling.kore] (2)'s test is passed or failed by each instance at its sorts
+#   (kk:t454-sort-parametric-hook-signature [ruling.kore] (2), settled). and{Eight}, uv{Eight} and
+#   udiv{Eight} are the instances at W = Eight: (M{Eight}, M{Eight}) : M{Eight}, (M{Eight}) : N and
+#   (M{Eight}, M{Eight}) : M{Eight}, instances of the library's &MInt, MInt2Unsigned and /uMInt
+#   (domains.md:2906, 2923, 3032), each MInt{Width} place the one sort M{Eight}, the Int place a sort of
+#   Int's domain. Eight writes a width: a literal marks its sort's width, and every MInt literal at
+#   M{Eight} has the suffix p8 (t454 [ruling.kore] (4) and reason (6); kk:t427-mint-literal-width (4),
+#   stated under every reading of its point), so Eight writes 8. Eight carries no nat and its name is no
+#   numeral after Sort, so no mark of the sort's own writes another width (kk:t800-mint-kore-width (8)
+#   does not bear), and t800's point, a sort that no literal marks, does not arise. So the three
+#   instances pass, and K's text states each hook there at width 8 (t454 [ruling]).
+#   The literals (t427 (2), (3)). 12p8, 10p8, 100p8 and 7p8 have width 8 and 0 <= v < 2^7: each is the
+#   machine integer of 8 bits whose unsigned and signed values are both v, under every reading of
+#   t427's point, so no default is leaned on.
+#   The values, each from its operation's sentence:
+#   - 12p8 &MInt 10p8: the bitwise and of 00001100 and 00001010, 00001000, the machine integer 8
+#     (kk:t497-mint-bitwise), an MInt at the instance's result sort M{Eight};
+#   - MInt2Unsigned(100p8): 100 (domains.md:2911-2915; kk:t521-mint-to-int);
+#   - 100p8 /uMInt 7p8: the quotient of the unsigned readings, 14, a divisor not 0, so
+#     kk:t441-mint-division-by-zero's point is not met.
+#   Each value is written in its one spelling: an MInt as "<unsigned>p<width>" at M{Eight}, an Int as its
+#   numeral.
+#   The step. go is go's left side, and the result c(..) denotes one element by c's one-value axiom, so
+#   go steps to it and to no other (kk:t02-step-successors [ruling.kore] (2) and (3)); no c-term is go's
+#   element by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no
+#   default. Were the instances not read, kore.k would answer KK-WAVE0-S2-PARAM.
+
+[inputs]
+DEF = { "$file" = "c1580-mintwidth-instance-values.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1580-MINTWIDTH-INSTANCE-VALUES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"8p8\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"100\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortM\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortEight\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),#token(\"\\\"14p8\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]
