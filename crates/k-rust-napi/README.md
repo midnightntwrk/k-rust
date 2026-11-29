@@ -282,7 +282,10 @@ inside `P`, or in a cell written without `$PGM`, stays as written; and one on th
 argument is no instance of `L` throws `unreduced`, naming the symbol. `<generatedCounter>` holds
 what the text's `initGeneratedCounterCell` equation states. `readings` lists the registry readings
 the start takes, each `{parameter, reading}` named exactly as the registry names it
-(`start-counter`, `initializer-value`), for a caller to record as they are. Where no start is
+(`start-counter`, `initializer-value`), for a caller to record as they are; a run of `start`
+passes them unchanged as its request's `startReadings` (`execute`, `search`, `searchPaths`), so
+the run records `initializer-value` on every path in default mode and stops at the start, at
+`open(start-counter)`, in strict mode, as krun's run of the same start does. Where no start is
 built it throws a `KompiledStartError` whose `refusal.cause` names the cause: `program-text`,
 `import-order`, `definition`, `program`, `program-sort`, `missing` (with `names`), `unreduced`,
 or one per refusal of the
