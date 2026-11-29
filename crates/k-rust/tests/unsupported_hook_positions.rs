@@ -546,10 +546,7 @@ fn a_guard_at_an_open_point_lists_no_unsupported_hook() {
             let [leaf] = leaves.as_array().unwrap().as_slice() else {
                 panic!("{program} {mode:?}: one leaf: {leaves:#}");
             };
-            assert_ne!(
-                leaf["reason"], "indeterminate",
-                "{program} {mode:?}: {leaves:#}"
-            );
+            assert_ne!(leaf["reason"], "indeterminate", "{program} {mode:?}: {leaves:#}");
             assert!(
                 serde_json::to_string(&leaf["state"])
                     .unwrap()

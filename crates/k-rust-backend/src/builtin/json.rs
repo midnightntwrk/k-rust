@@ -137,6 +137,12 @@ pub(crate) fn parse(text: &str) -> Result<Node, Refusal> {
     node(raw.get(), 0)
 }
 
+/// Whether `arguments` is one `String` literal written in valid JSON that krust gives a term:
+/// where `String2JSON`'s value is one term no sentence names (`ChosenClass::JsonTerm`).
+pub(super) fn has_a_term(arguments: &[Term]) -> bool {
+    matches!(arguments, [text] if read_string(text).is_some_and(|text| parse(text).is_ok()))
+}
+
 /// The value of `raw`, a valid JSON value without surrounding whitespace.
 fn node(raw: &str, depth: usize) -> Result<Node, Refusal> {
     if depth > MAX_DEPTH {
@@ -647,6 +653,68 @@ mod tests {
     use super::{
         DUPLICATE_KEY, LONE_SURROGATE, NUMBER_BEYOND_BINARY64, Node, Refusal, parse, write,
     };
+
+    /// `json-term` and `json-text` cite t475 and no row, are withheld in strict mode, and fire
+    /// only where the hook gives a value: never at an invalid text or a symbolic argument.
+    #[test]
+    fn the_json_classes_cite_t475_and_fire_only_at_a_value() {
+        use crate::{
+            builtin::{ChosenClass, HookOutcome, Undefinedness, chosen_value},
+            registry_rows::chosen_row,
+            term::{Sort, Term, Variable},
+        };
+        for class in [ChosenClass::JsonTerm, ChosenClass::JsonText] {
+            assert_eq!(class.ruling(), Some("kk:t475-json-string-conversions"));
+            assert!(class.withheld_in_strict() && !class.may_be_undefined());
+            assert_eq!(chosen_row("JSON.string2json", class), None);
+            assert_eq!(chosen_row("JSON.json2string", class), None);
+        }
+        assert!(!ChosenClass::OutsideDomain.withheld_in_strict());
+        let class = |hook: &str, argument: Term, outcome| {
+            chosen_value(hook, &[argument], outcome, false).map(|chosen| chosen.class)
+        };
+        let variable = Term::variable(Variable::new("S", Sort::simple("SortString")));
+        for text in ["", "NaN", "null\0x", r#"{"a":1,"a":2}"#] {
+            assert_eq!(
+                class("JSON.string2json", Term::string(text), HookOutcome::Unknown),
+                None,
+                "{text:?}"
+            );
+        }
+        assert_eq!(
+            class("JSON.string2json", variable.clone(), HookOutcome::Unknown),
+            None
+        );
+        assert_eq!(
+            class(
+                "JSON.string2json",
+                Term::string("[1]"),
+                HookOutcome::Unknown
+            ),
+            Some(ChosenClass::JsonTerm)
+        );
+        let value = Term::string("1");
+        assert_eq!(
+            class(
+                "JSON.json2string",
+                variable.clone(),
+                HookOutcome::Value(&value)
+            ),
+            Some(ChosenClass::JsonText)
+        );
+        assert_eq!(
+            class("JSON.json2string", variable.clone(), HookOutcome::Unknown),
+            None
+        );
+        assert_eq!(
+            class(
+                "JSON.string2json",
+                Term::string(""),
+                HookOutcome::Bottom(Undefinedness::Stated)
+            ),
+            None
+        );
+    }
 
     fn ticket(text: &str) -> &'static str {
         match parse(text) {

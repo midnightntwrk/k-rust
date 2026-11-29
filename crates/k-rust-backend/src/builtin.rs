@@ -839,10 +839,18 @@ pub fn chosen_value(
             substitution::substitutes_under_a_binder(arguments),
         ),
         "FLOAT.float2int" => fires(ChosenClass::FloatRounding, float::float2int_tie(arguments)),
-        // Every value either gives is one no sentence names (kk:t475-json-string-conversions):
-        // its absence is the `\bottom` arm above, so the class fires at every other outcome.
-        "JSON.string2json" => Some(ChosenClass::JsonTerm),
-        "JSON.json2string" => Some(ChosenClass::JsonText),
+        // Every value either gives is one no sentence names (kk:t475-json-string-conversions),
+        // so the class fires at each value the evaluator gives; read from the arguments alone,
+        // only where `String2JSON`'s string is written in valid JSON, which has a term. A
+        // refusal, an invalid text and a symbolic argument are no class.
+        "JSON.string2json" => match outcome {
+            HookOutcome::Value(_) => Some(ChosenClass::JsonTerm),
+            HookOutcome::Unknown => fires(ChosenClass::JsonTerm, json::has_a_term(arguments)),
+            _ => None,
+        },
+        "JSON.json2string" => {
+            fires(ChosenClass::JsonText, matches!(outcome, HookOutcome::Value(_)))
+        }
         "FLOAT.root" => fires(
             ChosenClass::OutsideDomain,
             float::root_outside_domain(arguments),
