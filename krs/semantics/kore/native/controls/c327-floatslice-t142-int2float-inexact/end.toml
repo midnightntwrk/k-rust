@@ -15,15 +15,28 @@ c-term; the apart axiom; and the one rewrite axiom go => c(i2f(16777217, 24, 8))
 (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
 16777217 is 2^24 + 1, no datum of binary32 (24 bits of precision): its neighbours are 2^24 and
 2^24 + 2, and it lies midway between them. kk:t142-float-inexact-rounding: neither Int2Float's
-sentence nor its declaration names a direction of rounding, and the section's naming of IEEE 754
-states no value (readings down, up, rest). The registry decides the point as a departure (parameter
-float-inexact-conversion, default nearest-even): round to nearest, ties to even, an alternative an
-implementation shows, not a reading of the text. At the tie the even neighbour is 2^24, whose
-significand 2^23 is even (2^24 + 2 has 2^23 + 1). So i2f(16777217, 24, 8) is 2^24 in binary32,
-written in its one spelling 16777216.0p24x8, and the end is {c(16777216.0p24x8)}.
+sentence nor its declaration names a direction of rounding, and the text leaves the value open
+(readings nearest-even, down, up, rest).
+The end under each reading. nearest-even: at the tie the even neighbour is 2^24, whose significand
+2^23 is even (2^24 + 2 has 2^23 + 1), so i2f(16777217, 24, 8) is 2^24 in binary32, written in its one
+spelling 16777216.0p24x8, and the end is {c(16777216.0p24x8)}. down: the neighbour of smaller
+magnitude, the same 2^24, {c(16777216.0p24x8)}. up: 2^24 + 2, {c(16777218.0p24x8)}. rest: each
+interpretation gives i2f(16777217, 24, 8) its own Float or none, and the application stays a residual
+of unknown definedness, {c(i2f(16777217, 24, 8))}, its definedness condition absorbed (../SCHEMA.md
+2.3, CONDNF).
+The strict end. The readings give different ends, so the strict block is open on
+kk:t142-float-inexact-rounding (../SCHEMA.md 2.3, the open set).
+The default end. The registry's row float-inexact-conversion decides t142's point at its reading
+nearest-even, so the [default_end] is nearest-even's end above.
 What this control tells. Under the text's rest (mutation t142-rest-taken) the application stays a
-residual, i2f(16777217, 24, 8) itself.
+residual, i2f(16777217, 24, 8) itself. up (mutation t142-up-taken) gives 16777218.0p24x8. down agrees
+with nearest-even at this tie, so this control does not tell them apart; its twin
+c1756-kdfollowa-t142-int2float-down, at a tie whose even neighbour is the upper one, does.
 '''
 
 [[end]]
+open = "kk:t142-float-inexact-rounding"
+
+[default_end]
 finals = ['Lblc{}(\dv{SortF{}}("16777216.0p24x8"))']
+defaults = { float-inexact-conversion = "nearest-even" }

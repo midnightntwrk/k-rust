@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c751-kdbytes5-t541-decode-ill-formed.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -21,6 +22,11 @@
 #   What this control tells. Under maximal-subparts the value is the String U+FFFD U+0041, which kore.k
 #   does not compute (t541-maximal-subparts-taken answers KK-WAVE0-S2-DECODEBYTES-SUBST); under rest the
 #   application stays, lengthString's argument (t541-rest-taken answers KK-WAVE0-S2-HOOK-ARG).
+#   The strict end. go having no successor is kk:t03-applied-rule-blocks's point at its decided default
+#   applied-blocks; under undefined-rhs-does-not-block go is final, {go}. Both points move the end, so
+#   the strict end is open on kk:t03-applied-rule-blocks and kk:t541-decodebytes-ill-formed, and the
+#   default end {} follows from the registry's decided readings (rows decodebytes-ill-formed-input,
+#   no-value, and rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c751-kdbytes5-t541-decode-ill-formed.kore" }

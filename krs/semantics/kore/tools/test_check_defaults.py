@@ -371,10 +371,7 @@ class Departure(unittest.TestCase):
     def test_other_names_still_need_a_reading(self):
         faults = self.faults(full_entry(ONE_POINT, at('negative', 'no-value')),
                              [decided('negative', 'no-value', depart=True)])
-        self.assertEqual(faults, ["default.reading 'no-value' is no [[reading]] of the entry, and neither "
-                                  "rest nor an outcome that a measured kompile, haskell or llvm column of "
-                                  "its departure row agrees with, its evidence an existing file of the "
-                                  "checkout"])
+        self.assertEqual(faults, ["default.reading 'no-value' is no [[reading]] of the entry, and not rest"])
 
     def test_departure_at_a_point_no_reading_names(self):
         # the registry's point length is the registry's: the entry's readings are of direction alone

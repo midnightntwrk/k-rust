@@ -36,7 +36,13 @@ The strict run (KDEFAULTS, k-rust-a8's ruling (A)). The registry decides t03's p
 rule-blocks-with-undefined-result, default applied-blocks. The strict run takes it, so go has no
 successor and is no final configuration: the end is {}, done of the empty set. The zero divisor
 is still read: were tdiv(1, 0) given a value, go would step to a c-term, not end in {}.
+So the strict end is that open point, and the default end {} follows from the registry's decided
+reading (row rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
 finals = []
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

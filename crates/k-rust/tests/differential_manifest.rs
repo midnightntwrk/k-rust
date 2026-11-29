@@ -104,7 +104,8 @@ fn every_gate_builds_krust_with_the_gate_cargo_arguments() {
 /// called the guard's `reference_use_gate_reading_mode`, which exports `KRUST_READING_MODE=default`
 /// (so an inherited `strict` cannot make the gate strict), and the conformance runner's entry
 /// points export `KRUST_READING_MODE=default` to every krust it spawns. `--strict-readings` is only the strict check at a program a decided-readings table
-/// lists (`krust_gate_strict_reading_args`).
+/// lists (`krust_gate_strict_reading_args`, granted start-counter's reading, and
+/// `krust_gate_ungranted_strict_reading_args`, granted nothing).
 #[test]
 fn every_gate_runs_krust_in_the_default_reading_mode() {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -114,7 +115,12 @@ fn every_gate_runs_krust_in_the_default_reading_mode() {
         "\nreference_use_gate_reading_mode() {\n  export KRUST_READING_MODE=default\n}\n"
     ));
     assert!(guard.contains("\nkrust_gate_reading_args=()\n"));
-    assert!(guard.contains("\nkrust_gate_strict_reading_args=(--strict-readings)\n"));
+    assert!(guard.contains(
+        "\nkrust_gate_strict_reading_args=(--strict-readings --reading \
+         kk:t439-kompiled-start#initializer-value)\n"
+    ));
+    assert!(guard.contains("\nkrust_gate_strict_granted_parameter=start-counter\n"));
+    assert!(guard.contains("\nkrust_gate_ungranted_strict_reading_args=(--strict-readings)\n"));
     const EXECUTING: [&str; 5] = ["krun", "kore-exec", "kprove", "kore-rpc", "kore-simplify"];
     for script in [
         "scripts/reference-non-imp-execution-differential.sh",
@@ -899,6 +905,7 @@ fn differential_gate_scripts_wire_the_runtime_contract() {
     assert!(EXECUTION_SCRIPT.contains(r#"(."decided-reading" // [])[]"#));
     assert!(EXECUTION_SCRIPT.contains("reference_krust_readings"));
     assert!(EXECUTION_SCRIPT.contains(r#""${krust_gate_strict_reading_args[@]}""#));
+    assert!(EXECUTION_SCRIPT.contains(r#""${krust_gate_ungranted_strict_reading_args[@]}""#));
     assert!(EXECUTION_SCRIPT.contains("expected_exit_code"));
     assert!(EXECUTION_SCRIPT.contains("rust_status != expected_exit_code"));
     assert!(PROOF_SCRIPT.contains("if ((${#proven_claims[@]})); then"));
@@ -1882,8 +1889,10 @@ fn execution_gate_compares_against_the_reference_simplifier_only_for_opted_in_ca
 }
 
 /// At a program its decided-readings table lists, the gate requires the readings the default-mode
-/// run recorded to be exactly the table's rows and a strict run to halt naming one of them; either
-/// failing fails the gate. A program the table does not list records its readings and compares.
+/// run recorded to be exactly the table's rows, a strict run granted start-counter's reading to
+/// halt naming another of them, and, where start-counter is a row, a strict run granted nothing
+/// to halt naming it; any failing fails the gate. A program the table does not list records its
+/// readings and compares.
 #[test]
 fn execution_gate_requires_the_decided_readings_and_the_strict_halt() {
     let (status, log, stdout, stderr, _) =
@@ -1896,9 +1905,17 @@ fn execution_gate_requires_the_decided_readings_and_the_strict_halt() {
          hook-at-declared-sort=hook-carries,rule-blocks-with-undefined-result=applied-blocks,\
          start-counter=initializer-value",
         "[star-cell-heating-set:two.pgm] decided-reading: hook-at-declared-sort=hook-carries: ",
-        // The gate grants its strict run no reading, so it halts at its admitted start.
-        "[star-cell-heating-set:two.pgm] strict run halts at open(start-counter)",
-        "[star-cell-heating-set:two-late.pgm] strict run halts at open(start-counter)",
+        // The gate grants its strict run start-counter's reading, so it passes the admitted start
+        // and halts at the program's first point.
+        "[star-cell-heating-set:two.pgm] strict run granted start-counter halts at \
+         open(hook-at-declared-sort)",
+        "[star-cell-heating-set:two-late.pgm] strict run granted start-counter halts at \
+         open(hook-at-declared-sort)",
+        // start-counter is a row, so the strict run granted nothing runs too and halts at the
+        // start, the first point it meets.
+        "[star-cell-heating-set:two.pgm] strict run granted nothing halts at open(start-counter)",
+        "[star-cell-heating-set:two-late.pgm] strict run granted nothing halts at \
+         open(start-counter)",
     ] {
         assert!(stdout.contains(needle), "{needle}: {stdout}");
     }
@@ -1906,18 +1923,30 @@ fn execution_gate_requires_the_decided_readings_and_the_strict_halt() {
         !stdout.contains("[star-cell-heating-set:one.pgm] strict run"),
         "{stdout}"
     );
-    // The default-mode run passes no reading argument; only the strict check does.
+    // The default-mode run passes no reading argument; only the strict checks do, and only the
+    // granted one passes the grant.
     let krust_runs = log
         .lines()
         .filter(|line| line.starts_with("krust-args "))
         .collect::<Vec<_>>();
-    assert_eq!(krust_runs.len(), 5, "{log}");
+    assert_eq!(krust_runs.len(), 7, "{log}");
+    let strict_runs = krust_runs
+        .iter()
+        .filter(|line| line.contains(" --strict-readings"))
+        .collect::<Vec<_>>();
+    assert_eq!(strict_runs.len(), 4, "{log}");
     assert_eq!(
-        krust_runs
+        strict_runs
             .iter()
-            .filter(|line| line.contains(" --strict-readings"))
+            .filter(|line| line.contains(" --reading kk:t439-kompiled-start#initializer-value"))
             .count(),
         2,
+        "{log}"
+    );
+    assert!(
+        krust_runs
+            .iter()
+            .all(|line| line.contains(" --strict-readings") || !line.contains(" --reading ")),
         "{log}"
     );
 
@@ -1940,7 +1969,23 @@ fn execution_gate_requires_the_decided_readings_and_the_strict_halt() {
     );
     assert_eq!(status, Some(1), "{stderr}");
     assert!(
-        stderr.contains("krust krun --strict-readings exited 0 without naming open(<parameter>)"),
+        stderr.contains(
+            "krust krun --strict-readings granted start-counter exited 0 without naming \
+             open(<parameter>) of another decided-readings row"
+        ),
+        "{stderr}"
+    );
+
+    let (status, _, _, stderr, _) = execution_gate_with_reference_simplifier(
+        "star-cell-heating-set",
+        &[("FAKE_STRICT_HALT", "ungranted")],
+    );
+    assert_eq!(status, Some(1), "{stderr}");
+    assert!(
+        stderr.contains(
+            "krust krun --strict-readings granted nothing exited 0 without naming \
+             open(start-counter)"
+        ),
         "{stderr}"
     );
 }
@@ -4554,19 +4599,24 @@ esac
 /// `applied-blocks`, and `start-counter`'s `initializer-value` at its admitted start), and warns
 /// of nothing, since the readings are decided. At the `star-cell-map-nested-set` programs, whose
 /// `<classes>` keys are Id tokens of a sort with no hook, the run also takes `distinct-elements`
-/// of `hookless-token-literal`. A `--strict-readings` run, which the gate grants no reading,
-/// halts at its admitted start at depth 0, naming `start-counter`, unless `FAKE_STRICT_HALT=0`.
-/// Every `krun` logs its arguments as `krust-args ...`.
+/// of `hookless-token-literal`. A `--strict-readings` run granted `start-counter`'s
+/// `initializer-value` (`--reading kk:t439-kompiled-start#initializer-value`) halts at depth 0 at
+/// the first step's match, naming `hook-at-declared-sort`, as the real krust does there, unless
+/// `FAKE_STRICT_HALT=0`; one granted nothing halts at its admitted start at depth 0, naming
+/// `start-counter`, unless `FAKE_STRICT_HALT=ungranted`. Every `krun` logs its arguments as
+/// `krust-args ...`.
 const FAKE_KRUST_OPEN_POINT_PROLOGUE: &str = r#"
 if [[ ${1:-} == krun ]]; then
   printf 'krust-args %s|\n' "$*" >>"$ENVIRONMENT_CALLS"
 fi
 strict=0
+granted=0
 listed=0
 hookless=0
 for argument in "$@"; do
   case $argument in
     --strict-readings) strict=1 ;;
+    kk:t439-kompiled-start#initializer-value) granted=1 ;;
     */star-cell-heating/two.pgm | */star-cell-heating/two-late.pgm)
       listed=1
       ;;
@@ -4579,7 +4629,12 @@ for argument in "$@"; do
 done
 if ((listed)); then
   if ((strict)); then
-    if [[ ${FAKE_STRICT_HALT:-1} == 1 ]]; then
+    if ((granted)); then
+      if [[ ${FAKE_STRICT_HALT:-1} != 0 ]]; then
+        echo "error: execution halted at depth 0: stopped at a step depending on hook-at-declared-sort, taking no reading of it (open-point halt open(hook-at-declared-sort))" >&2
+        exit 1
+      fi
+    elif [[ ${FAKE_STRICT_HALT:-1} != ungranted ]]; then
       echo "error: execution halted at depth 0: stopped at a step depending on start-counter, taking no reading of it (open-point halt open(start-counter))" >&2
       exit 1
     fi

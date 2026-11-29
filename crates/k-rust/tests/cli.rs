@@ -2415,7 +2415,7 @@ fn kprove_proves_nothing_through_two_spellings_of_one_wide_float_value() {
 const WIDE_FLOAT_KEYS: &str = r#"
 module WIDE-SYNTAX
   imports FLOAT-SYNTAX
-  syntax Pgm ::= sz() | ssz() | dv(Float, Float) | ab(Float) | done() | bad()
+  syntax Pgm ::= sz() | ssz() | dv(Float, Float) | ab(Float) | fl(Float) | done() | bad()
 endmodule
 module WIDE
   imports WIDE-SYNTAX
@@ -2427,6 +2427,7 @@ module WIDE
   rule <k> ssz() => r(size(SetItem(1.0p11x5) SetItem(1.0001p11x5))) ... </k>
   rule <k> dv(X, Y) => r(X /Float Y) ... </k>
   rule <k> ab(X) => r(absFloat(X)) ... </k>
+  rule <k> fl(X) => r(floorFloat(X)) ... </k>
 endmodule
 "#;
 
@@ -2444,7 +2445,7 @@ fn kprove_does_not_count_one_wide_float_key_twice() {
     }
 }
 
-/// A definition whose first step writes `absFloat` of its argument into a cell no later rule
+/// A definition whose first step writes `floorFloat` of its argument into a cell no later rule
 /// reads, and whose second step ends the program: the application stays in the final
 /// configuration.
 const WIDE_FLOAT_AT_THE_END: &str = r#"
@@ -2457,22 +2458,29 @@ module WIDEEND
   imports DOMAINS
   imports FLOAT
   configuration <k> $PGM:Pgm </k> <out> 0.0 </out>
-  rule <k> go(X) => next() ... </k> <out> _ => absFloat(X) </out>
+  rule <k> go(X) => next() ... </k> <out> _ => floorFloat(X) </out>
   rule <k> next() => done() ... </k>
 endmodule
 "#;
 
-/// A Float of a format the backend does not compute (p113x15) has a value the definition
-/// gives: `/Float` of two such values halts with the unsupported-hook error naming the hook and
-/// the format, not a builtin error, on the canonical text of its operands as on the written one.
-/// `absFloat` is total, so its application is left unevaluated where it is computed and the run
-/// goes on (`next()` reaches `done()`); it is refused only at the end, where the final
-/// configuration holds it.
+/// A Float of a format the backend does not compute has a value the definition gives: `/Float`
+/// of two p113x15 values (inexact arithmetic there, under the ticket
+/// krust-float-arbitrary-format-arithmetic) halts with the unsupported-hook error naming the hook
+/// and the format, not a builtin error, on the canonical text of its operands as on the written
+/// one, and so does `floorFloat` there. `floorFloat` is total, so its application is left
+/// unevaluated where it is computed and the run goes on (`next()` reaches `done()`); it is
+/// refused only at the end, where the final configuration holds it.
+///
+/// Re-pinned (cause: the exact operations at every format whose fields are at least 2): the
+/// total hook was `absFloat`, which is now computed exactly at p113x15 (`ab(-1.0p113x15)` ends in
+/// `r(1e0p113x15)`). A format with a field of 1 cannot stand in, since a program's literal of one
+/// is refused at load. `floorFloat` at p113x15 is still refused, an exact operation not yet
+/// computed there; computing it moves this pin again.
 #[test]
 fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
     for (program, hook) in [
         ("dv(1.0p113x15, 3.0p113x15)", "FLOAT.div"),
-        ("ab(1.0p113x15)", "FLOAT.abs"),
+        ("fl(1.5p113x15)", "FLOAT.floor"),
     ] {
         let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", program);
         assert!(!output.status.success(), "{program}");
@@ -2486,11 +2494,22 @@ fn krun_reports_a_float_format_it_does_not_compute_as_an_unsupported_hook() {
             "{program}: {stderr}"
         );
     }
-    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(1.0p113x15)");
+    let output = krun_mint_program(WIDE_FLOAT_KEYS, "WIDE", "ab(-1.0p113x15)");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("1e0p113x15"),
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let output = krun_mint_program(WIDE_FLOAT_AT_THE_END, "WIDEEND", "go(1.5p113x15)");
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("unsupported hook 'FLOAT.abs'") && stderr.contains("p113x15"),
+        stderr.contains("unsupported hook 'FLOAT.floor'") && stderr.contains("p113x15"),
         "{stderr}"
     );
     assert!(
@@ -3268,9 +3287,8 @@ fn krun_evaluates_mint_division_remainder_and_shifts_on_literals() {
 }
 
 /// `1p8 /uMInt 0p8` is the open point mint-division-by-zero (kk:t441-mint-division-by-zero):
-/// K's text states neither a value nor its absence at a zero divisor. The parameter is decided by
-/// the policy `stated-value-else-none`, whose pick at a quotient, which no pick states, is
-/// `no-value`. `kore-simplify` reads it as a run does: in default mode it takes that pick, the
+/// K's text states neither a value nor its absence at a zero divisor. The parameter's default is
+/// `no-value`. `kore-simplify` reads it as a run does: in default mode it takes that reading, the
 /// application has no value (`\bottom`), and its readings report names the reading, a decided
 /// one, so nothing is warned of; with
 /// `--strict-readings` it takes no reading and stops naming the point, writing no pattern.
@@ -10569,6 +10587,22 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
         "Int",
         &[&[r#""-fF""#, "16"], &[r#""z""#, "36"]],
     ),
+    // A string of Float's syntax names the value its literal names, in its own format, so the
+    // fold writes the literal's canonical text.
+    (
+        "STRING.string2float",
+        &["String"],
+        "Float",
+        &[&[r#""1.5""#], &[r#""0.1p11x5""#], &[r#""2.5e-1f""#]],
+    ),
+    // kk:t471-float2string-spelling: which string `Float2String(F)` is, the text does not name
+    // (the class `float-spelling`), so the fold leaves every case ([`FOLD_LEAVES`]).
+    (
+        "STRING.float2string",
+        &["Float"],
+        "String",
+        &[&["1.5"], &["1.5p20x8"]],
+    ),
     (
         "STRING.string2int",
         &["String"],
@@ -10601,7 +10635,14 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
     ),
     // t143 float-abs-zero: `absFloat(-0.0)` is the point abs-zero, recorded in a run and left as
     // written by the fold, so a finite nonzero operand stands in.
-    ("FLOAT.abs", &["Float"], "Float", &[&["-2.5"], &["-1.5f"]]),
+    // `-1.5p20x8` is of a format other than binary32 and binary64, which the backend reads
+    // exactly.
+    (
+        "FLOAT.abs",
+        &["Float"],
+        "Float",
+        &[&["-2.5"], &["-1.5f"], &["-1.5p20x8"]],
+    ),
     (
         "FLOAT.add",
         &["Float", "Float"],
@@ -10748,6 +10789,9 @@ const FOLDED_HOOK_CASES: &[FoldedHookCase] = &[
             &["0.1f", "53", "11"],
             &["-0.0", "24", "8"],
             &["1.401298464324817e-45", "24", "8"],
+            // To and from formats other than binary32 and binary64, exact.
+            &["1.5", "11", "5"],
+            &["1.0p113x15", "53", "11"],
         ],
     ),
     (
@@ -10865,8 +10909,13 @@ endmodule
 /// float-zero-literal-sign re-pin: the fold is work that must hold in every reading, so it leaves
 /// as written the cases whose result rests on which zero a zero token names.
 ///
+/// float-spelling: which string `Float2String(F)` is, K's text does not name
+/// (kk:t471-float2string-spelling), so the fold leaves every `Float2String` case as written; a run
+/// takes krust's canonical text.
+///
 /// The fold leaves as written exactly the cases of [`FOLD_LEAVES`]. Both runs evaluate each of
-/// them to its value there, taking the reading it names and recording it (`--report-readings`).
+/// them to its value there, taking the reading it names, if any, and recording it
+/// (`--report-readings`).
 #[test]
 fn folded_and_evaluated_applications_agree() {
     let manifest: toml::Value =
@@ -11000,6 +11049,10 @@ fn folded_and_evaluated_applications_agree() {
     // Both runs take, and record, the reading each case the fold leaves rests on, and take the
     // same readings.
     for (hook, case, reading, _) in FOLD_LEAVES {
+        // A value of a class no registry row reads (`float-spelling`) records no reading.
+        let Some(reading) = reading else {
+            continue;
+        };
         assert!(
             literal.1.iter().any(|taken| taken == reading),
             "{hook} of {case:?}: {reading} not among {:?}",
@@ -11023,34 +11076,51 @@ fn folded_and_evaluated_applications_agree() {
 ///   counting disjoint matches left to right differ: `countAllOccurrences("aaaa", "aa")`, 3 or 2;
 ///   a run takes krust's pick left-to-right, 2, which the report marks `(krust pick)`.
 ///
+/// Beside them, the cases whose value is of a class no registry row reads, with no reading:
+/// `Float2String(1.5)` and `Float2String(1.5p20x8)`, one string each that reads back as the Float,
+/// which K's text does not name (kk:t471-float2string-spelling, the class `float-spelling`); a
+/// default-mode run takes krust's canonical text and marks the class.
+///
 /// Moved: `chrChar(955)`, `ordChar("\U0001f980")` (string-code-point-above-255) and
 /// `replaceAll("aaa", "aa", "")` (string-replace-overlapping-occurrences) were left too; KCore's
 /// rel51 dropped both rows, their entries settled at the values krust computes (code points,
 /// disjoint matches), so the fold computes them with no reading.
-const FOLD_LEAVES: &[(&str, &[&str], &str, &str)] = &[
+const FOLD_LEAVES: &[(&str, &[&str], Option<&str>, &str)] = &[
     (
         "FLOAT.mul",
         &["-0.0", "1.0"],
-        "float-zero-literal-sign=written-sign",
+        Some("float-zero-literal-sign=written-sign"),
         r#"\dv{SortFloat{}}("-0e+00p53x11")"#,
     ),
     (
         "FLOAT.round",
         &["-0.0", "24", "8"],
-        "float-zero-literal-sign=written-sign",
+        Some("float-zero-literal-sign=written-sign"),
         r#"\dv{SortFloat{}}("-0e+00p24x8")"#,
     ),
     (
         "FLOAT.sign",
         &["-0.0"],
-        "float-zero-literal-sign=written-sign",
+        Some("float-zero-literal-sign=written-sign"),
         r#"\dv{SortBool{}}("true")"#,
     ),
     (
         "STRING.countAllOccurrences",
         &[r#""aaaa""#, r#""aa""#],
-        "string-count-overlapping-occurrences=left-to-right (krust pick)",
+        Some("string-count-overlapping-occurrences=left-to-right (krust pick)"),
         r#"\dv{SortInt{}}("2")"#,
+    ),
+    (
+        "STRING.float2string",
+        &["1.5"],
+        None,
+        r#"\dv{SortString{}}("1.5000000000000000e+00p53x11")"#,
+    ),
+    (
+        "STRING.float2string",
+        &["1.5p20x8"],
+        None,
+        r#"\dv{SortString{}}("15e-1p20x8")"#,
     ),
 ];
 

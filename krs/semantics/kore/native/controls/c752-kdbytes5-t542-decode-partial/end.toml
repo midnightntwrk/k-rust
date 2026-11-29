@@ -16,7 +16,16 @@ from the text's rest; kore.k rule t542-decodebytes-partial-no-value): dec has no
 the right side. So go has no successor and the end is {} (kk:t06-final-configuration).
 What this control tells. Under rest the application stays, lengthString's argument (t542-rest-taken
 answers KK-WAVE0-S2-HOOK-ARG).
+The strict end. go having no successor is kk:t03-applied-rule-blocks's point at its decided default
+applied-blocks; under undefined-rhs-does-not-block go is final, {go}. Both points move the end, so
+the strict end is open on kk:t03-applied-rule-blocks and kk:t542-decodebytes-partial-code-unit, and
+the default end {} follows from the registry's decided readings (rows decodebytes-partial-code-unit,
+no-value, and rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 '''
 
 [[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t542-decodebytes-partial-code-unit"]
+
+[default_end]
 finals = []
+defaults = { decodebytes-partial-code-unit = "no-value", rule-blocks-with-undefined-result = "applied-blocks" }

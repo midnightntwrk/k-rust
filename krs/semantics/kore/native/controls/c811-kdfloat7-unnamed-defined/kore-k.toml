@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c811-kdfloat7-unnamed-defined.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort F declared with hook{}("FLOAT.Float"); add declared with hook{}("FLOAT.add"), a
@@ -22,7 +23,7 @@
 #   its successor is d, which drops no residual of unknown definedness (there is none). d is apart from
 #   go and from every c-term, so no left side holds d and d is final (kk:t06-final-configuration). The
 #   end is {d} under each block:
-#   - Strict (no hypothesis): {Lbld{}()}.
+#   - The run with no hypothesis, under the registry's decided readings: {Lbld{}()}.
 #   - Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: the same: {Lbld{}()}.
 #   What this control tells. Reading either value as 'some or none' makes that application a residual of
 #   unknown definedness: t145's reading rest (mutation t145-rest-taken). Then go's right side has no
@@ -30,6 +31,11 @@
 #   each block (KK-EQ-SILENT): strict, at the step c(X, Y) => d, which drops the residual; under
 #   undefined-rhs-does-not-block, at go's step. c506-floatslice-t145-two-formats, where the
 #   application stands in the end, does not tell t145's rest from some-value.
+#   The strict end. t145's rest moves the end (above), and so does its no-value (go's right side then
+#   has no value and go no successor under applied-blocks, {}); neg-infinity's other reading does not, neg
+#   being total and its value at the token one element under every reading. So the strict end is open on
+#   kk:t145-float-arith-two-formats, and the default end {d} follows from the registry's decided reading
+#   (row float-arith-mixed-formats, some-value, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c811-kdfloat7-unnamed-defined.kore" }

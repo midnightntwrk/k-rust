@@ -29,7 +29,16 @@ final configuration (kk:t06-final-configuration), and nothing else is reached: t
 done of the empty set.
 What this control tells. Taking the members together gives no model only where their value sets
 differ; two empty members agree, and their tie has models.
+The strict end. Under t03's other reading, undefined-rhs-does-not-block, the rule has been tried
+and failed, no other rule stands at d, and d is final: the end would be {d}. Since that reading
+moves the end, the strict end is open on kk:t03-applied-rule-blocks, and the default end {} follows
+from the registry's decided reading (row rule-blocks-with-undefined-result, applied-blocks,
+kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t03-applied-rule-blocks"
+
+[default_end]
 finals = []
+defaults = { rule-blocks-with-undefined-result = "applied-blocks" }

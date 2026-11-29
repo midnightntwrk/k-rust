@@ -17,11 +17,19 @@ restriction at covered arguments: by the overload axiom (user_manual.md:387-389)
 element sumEI(a, v), and the written kore.txt:78 is false there.
 The end. r's left side sumEI(E, I) matches sumEI(a, v) at E = a, I = v: r applies, and the successor
 is c, one element. c and sumEI both carry constructor{}() and c is named by no overload attribute,
-so they are apart (kk:t396-ctor-attribute-alone, default constructors-for-sort), r does not apply to
-c, and the end is the finals {c}. Under kk:t407-overload-uncovered#distinct (t197's distinct, the
-restriction dropped) the start is apart from every sumEI term and the end is {sumEE(a, inj(v))};
-under #as-written the theory has no model at that pair.
+so they are apart (kk:t396-ctor-attribute-alone, default constructors-for-sort), r does not
+apply to c, and the end is the finals {c}. Under kk:t407-overload-uncovered#distinct (t197's
+distinct, the restriction dropped) the start is apart from every sumEI term and the end is
+{sumEE(a, inj(v))}; under #as-written the theory has no model at that pair.
+The strict end. Since distinct and as-written move the end, at both points, the strict end is open on
+kk:t197-overload-ctor and kk:t407-overload-uncovered, and the default end {c} follows from the
+registry's decided default and policy pick (rows overload-covered-arguments, overload-equal, and
+overload-uncovered-arguments, meet-closed-family, overload-equal, kcore/open-points.toml).
 '''
 
 [[end]]
+open = ["kk:t197-overload-ctor", "kk:t407-overload-uncovered"]
+
+[default_end]
 finals = ["Lblc{}()"]
+defaults = { overload-covered-arguments = "overload-equal", overload-uncovered-arguments = "overload-equal" }

@@ -34,6 +34,11 @@
 #   The end: that finals pattern, true and false written as Bool's literals (t405 [ruling] (D); reason
 #   (13); domains.md:1084). No unsettled entry bears: the end is the same in every model, and no ticket
 #   is answered, the four hooks having a value at every pair of strings.
+#   The references (owner, 2026-11-30). The L2 leg leaves the comparisons unevaluated (record31, e5's
+#   screen of 2026-11-30): the Haskell backend's STRING evaluators include STRING.eq and STRING.lt but
+#   not STRING.ne, STRING.le, STRING.gt or STRING.ge (kore/src/Kore/Builtin/String.hs:423-439; the
+#   booster's builtins are BOOL, INT, KEQUAL, LIST and MAP), so it claims no value at them, and a missing
+#   evaluator is no evidence (a8, 2026-11-28).
 
 [inputs]
 DEF = { "$file" = "c871-cases2-t731-string-ne-le-gt-ge.kore" }

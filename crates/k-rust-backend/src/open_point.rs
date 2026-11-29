@@ -142,6 +142,13 @@ open_points! {
     /// `L[i]`'s domain).
     pub const LIST_OFF_RANGE: Self = Self::at("list-off-range");
 
+    /// kk:t456-list-mint-variants-off-range: `L[m]` and `L[m <- v]` at an `MInt` index whose
+    /// unsigned value is off the list, `L[m <- v]` at an index whose top bit is 1, and `size(L)`
+    /// at `MInt{W}` beyond `2^W - 1` (`builtin::list`). Its policy `unsigned-index-else-none`
+    /// takes `unsigned-index` at an update whose top-bit-1 index lies in the list, and `no-value`
+    /// at every other instance.
+    pub const LIST_MINT_VARIANTS_OFF_RANGE: Self = Self::at("list-mint-variants-off-range");
+
     /// kk:t441-mint-division-by-zero: `/sMInt`, `%sMInt`, `/uMInt` and `%uMInt` at a zero
     /// divisor (`builtin::mint`).
     pub const MINT_DIVISION_BY_ZERO: Self = Self::at("mint-division-by-zero");
@@ -242,6 +249,21 @@ open_points! {
     /// rests on the row (`builtin::float`, `term::float_class`). A default-mode run takes
     /// krust's own pick there, [`OVERFLOW_TO_INFINITY`], at each such step and records it.
     pub const FLOAT_LITERAL_ABOVE_RANGE: Self = Self::at("float-literal-above-range");
+
+    /// kk:t472-floatformat-mpfr-precision (6), point `input-precision`: the precision of the
+    /// MPFR number carrying a Float to `mpfr_printf`, on which the digits of a conversion `e` or
+    /// `E` with no precision written depend (`Float2String(F, format)`, `STRING.floatFormat`).
+    pub const FLOATFORMAT_INPUT_PRECISION: Self = Self::at("floatformat-input-precision");
+
+    /// kk:t472-floatformat-mpfr-precision (5)(d), point `exponent-digits`: how many digits write
+    /// the exponent of a conversion `e` or `E`, or `g` or `G` in `e` style, at an exponent of one
+    /// digit (`two-digit`, printf's sentence, against `minimal`, MPFR's instance).
+    pub const FLOATFORMAT_EXPONENT_DIGITS: Self = Self::at("floatformat-exponent-digits");
+
+    /// kk:t472-floatformat-mpfr-precision (5)(e), point `zero-sign`: whether a conversion of a
+    /// negative zero with no `+` flag begins with a minus sign (`negative-sign`, C23's sentence,
+    /// against `negative-value`, C11's read alone).
+    pub const FLOATFORMAT_NEGATIVE_ZERO_SIGN: Self = Self::at("floatformat-negative-zero-sign");
 
     /// kk:t445-bytes2int-empty: `Bytes2Int` at `.Bytes` (`builtin::bytes`).
     pub const BYTES_TO_INT_EMPTY: Self = Self::at("bytes-to-int-empty");
@@ -689,6 +711,7 @@ const fn names_reading(row: &Parameter, reading: &str) -> bool {
 pub(crate) const KNOWN_POLICIES: &[&str] = &[
     PER_CASE,
     STATED_VALUE_ELSE_NONE,
+    UNSIGNED_INDEX_ELSE_NONE,
     MEET_CLOSED_FAMILY,
     DESCRIPTION_WITHIN_LENGTH_ELSE_REST,
     LEAST_CANDIDATE,
@@ -736,11 +759,8 @@ pub enum RowKind {
     /// be `rest`, the decision's reserved outcome, where the entry has no `[[reading]]` of that
     /// name: the text gives a value, and the decision is that each interpretation gives its own
     /// value or none. A strict run stops there, and a default-mode run records `rest` and
-    /// computes no value, as at any default `rest`. Its default or a policy pick may also be a
-    /// value no `[[reading]]` names, one a measured implementation column shows and agrees with
-    /// (kk:t142-float-inexact-rounding's `nearest-even`, the llvm column's): the registry's own
-    /// checker holds the row to that, so krust takes the choice as it stands. `mutants` are the
-    /// distinct mutant ids of the row's departing columns, in the registry's order; the columns'
+    /// computes no value, as at any default `rest`. Beyond `rest`, its default and every policy
+    /// pick are readings of the entry, as at any row. `mutants` are the distinct mutant ids of the row's departing columns, in the registry's order; the columns'
     /// outcomes, relations and evidence are the registry's and krust carries none of them.
     Departure { mutants: &'static [&'static str] },
 }
@@ -772,10 +792,84 @@ impl Choice {
     }
 }
 
+/// The slots of [`PARAMETERS_BY_NAME`]: a power of two at least twice the rows, so that a probe
+/// meets an empty slot after few steps.
+const NAME_SLOTS: usize = (2 * PARAMETERS.len()).next_power_of_two();
+
+/// An empty slot of [`PARAMETERS_BY_NAME`].
+const NO_ROW: usize = usize::MAX;
+
+/// The rows of [`PARAMETERS`] by name, an open-addressing table with linear probing from
+/// [`name_hash`], built at compile time, so that it takes no allocation or initialization at run
+/// time. A name holds the slot of its first row in row order; a later row of the same name is
+/// left out, as a scan in row order never reaches it.
+static PARAMETERS_BY_NAME: [usize; NAME_SLOTS] = parameters_by_name();
+
+/// FNV-1a of `name`'s bytes, a function of the text alone that compile-time code can compute.
+const fn name_hash(name: &str) -> usize {
+    let bytes = name.as_bytes();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut index = 0;
+    while index < bytes.len() {
+        hash ^= bytes[index] as u64;
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+        index += 1;
+    }
+    hash as usize
+}
+
+/// Whether two names are one text, at compile time.
+const fn same_name(left: &str, right: &str) -> bool {
+    let (left, right) = (left.as_bytes(), right.as_bytes());
+    if left.len() != right.len() {
+        return false;
+    }
+    let mut index = 0;
+    while index < left.len() {
+        if left[index] != right[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
+}
+
+const fn parameters_by_name() -> [usize; NAME_SLOTS] {
+    let mut slots = [NO_ROW; NAME_SLOTS];
+    let mut row = 0;
+    while row < PARAMETERS.len() {
+        let name = PARAMETERS[row].name;
+        let mut slot = name_hash(name) & (NAME_SLOTS - 1);
+        loop {
+            if slots[slot] == NO_ROW {
+                slots[slot] = row;
+                break;
+            }
+            if same_name(PARAMETERS[slots[slot]].name, name) {
+                break;
+            }
+            slot = (slot + 1) & (NAME_SLOTS - 1);
+        }
+        row += 1;
+    }
+    slots
+}
+
 impl Parameter {
-    /// The parameter of the registry named `name`.
+    /// The parameter of the registry named `name`: the first row of [`PARAMETERS`] of that name,
+    /// the row a scan in row order finds, looked up in [`PARAMETERS_BY_NAME`].
     pub fn named(name: &str) -> Option<&'static Self> {
-        PARAMETERS.iter().find(|parameter| parameter.name == name)
+        let mut slot = name_hash(name) & (NAME_SLOTS - 1);
+        loop {
+            let row = PARAMETERS_BY_NAME[slot];
+            if row == NO_ROW {
+                return None;
+            }
+            if PARAMETERS[row].name == name {
+                return Some(&PARAMETERS[row]);
+            }
+            slot = (slot + 1) & (NAME_SLOTS - 1);
+        }
     }
 
     /// The full id of `reading`, a reading of this parameter, the spelling
@@ -791,9 +885,8 @@ impl Parameter {
     }
 
     /// Whether a run may record `reading` of this parameter: one of its entry's readings, or,
-    /// on a departure row, `rest`, the decision's reserved outcome, or a default or policy pick,
-    /// either of which the row may name with no `[[reading]]` of that name
-    /// ([`RowKind::Departure`]).
+    /// on a departure row, `rest`, the decision's reserved outcome, which the row may name with
+    /// no `[[reading]]` of that name ([`RowKind::Departure`]).
     ///
     /// At a row whose choice gives `rest` ([`Self::gives_rest`]), a departure row's own column
     /// mutant ids are recordable too: they are the names of the values krust picks for itself
@@ -847,10 +940,9 @@ impl Parameter {
     }
 
     /// Whether `reading` is a value of this departure row the row may name with no reading of
-    /// its entry: `rest`, or the row's default or a policy pick ([`RowKind::Departure`]).
+    /// its entry: `rest` alone ([`RowKind::Departure`]).
     fn departure_value(&self, reading: &str) -> bool {
-        matches!(self.kind, RowKind::Departure { .. })
-            && (reading == REST || self.choice.admits(reading))
+        matches!(self.kind, RowKind::Departure { .. }) && reading == REST
     }
 }
 
@@ -898,7 +990,8 @@ pub(crate) const CAN_EVALUATE_TO_TRUE: &str = "can-evaluate-to-true";
 /// `B < 0` the power is stated where it is an integer, at `|A| = 1`.
 pub(crate) const INTEGER_POWER: &str = "integer-power";
 /// The reading `no-value` of kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
-/// kk:t356-list-off-range, kk:t441-mint-division-by-zero, kk:t174-chr-off-range,
+/// kk:t356-list-off-range, kk:t456-list-mint-variants-off-range, kk:t441-mint-division-by-zero,
+/// kk:t174-chr-off-range,
 /// kk:t442-float-nonpositive-format-field, kk:t447-replaceat-memset-negative-start and
 /// kk:t525-float-bounds-no-positive-datum: the application has no value at the point.
 pub(crate) const NO_VALUE: &str = "no-value";
@@ -993,10 +1086,6 @@ pub(crate) const AT_OR_BEFORE: &str = "at-or-before";
 /// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
 /// replaced length) replaces from the end; of the other points the reading states nothing.
 pub(crate) const FROM_BACK_UPDATE: &str = "from-back-update";
-/// kk:t441-mint-division-by-zero's reading `modulus-dividend`: `%sMInt` and `%uMInt` at a zero
-/// divisor give the dividend, the one value congruent to it modulo 0; a quotient there is not
-/// stated.
-pub(crate) const MODULUS_DIVIDEND: &str = "modulus-dividend";
 /// kk:t206-collection-order-choice's reading `empty-no-value`: `choice` of an empty collection
 /// has no value; of the order and the member chosen at two or more it states nothing.
 pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
@@ -1019,6 +1108,10 @@ pub(crate) const LATIN1: &str = "latin1";
 /// kk:t538-bytes-mint-signedness's reading `unsigned`: each `MInt` argument of the six `BYTES`
 /// `MInt` variants stands for its unsigned value (`MInt2Unsigned`).
 pub(crate) const UNSIGNED: &str = "unsigned";
+/// kk:t456-list-mint-variants-off-range's reading `unsigned-index`: `L[m <- v]` reads its `MInt`
+/// index unsigned, as `L[m]` does, so at an index whose top bit is 1 and whose unsigned value lies
+/// in the list the update sets that offset; its other points are as `rest` leaves them.
+pub(crate) const UNSIGNED_INDEX: &str = "unsigned-index";
 /// kk:t538-bytes-mint-signedness's reading `signed`: each such argument stands for its signed
 /// value (`MInt2Signed`).
 pub(crate) const SIGNED: &str = "signed";
@@ -1126,11 +1219,15 @@ pub(crate) const NAN_AND_NEGATIVE_ZERO: &str = "nan-and-negative-zero";
 /// zero-divisor): per instance, the one pick the instance's case names. The site that computes
 /// the instance names the case's pick ([`per_case_reading`]).
 const PER_CASE: &str = "per-case";
-/// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
-/// kk:t441-mint-division-by-zero):
+/// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative):
 /// the reading that states a value where one of its picks states one at the instance, and
 /// `no-value` elsewhere.
 const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
+/// The policy `unsigned-index-else-none` (kk:t456-list-mint-variants-off-range): `unsigned-index`
+/// where it states a value at the instance, an update `L[m <- v]` whose index has its top bit set
+/// and whose unsigned value lies in the list, and `no-value` elsewhere (an index off the list, a
+/// size beyond the width's bound), where `unsigned-index` is as `rest` leaves them.
+const UNSIGNED_INDEX_ELSE_NONE: &str = "unsigned-index-else-none";
 /// kk:t407-overload-uncovered's reading `overload-equal`: the overload equations hold at covered
 /// arguments, and each production of a family is distinct, from the other productions, the
 /// constructors of its sort outside every family and the injections into it, at the arguments no
@@ -1152,14 +1249,14 @@ const MEET_CLOSED_FAMILY: &str = "meet-closed-family";
 const DESCRIPTION_WITHIN_LENGTH_ELSE_REST: &str = "description-within-length-else-rest";
 
 /// The reading a step at `point` reads where `stated` is the fact of the instance its
-/// parameter's policy reads (read only by a policy that asks): for `stated-value-else-none` and
-/// `description-within-length-else-rest`, whether a reading among its picks states a value at
-/// the instance; for `meet-closed-family`, whether the instance's overload family is closed under
-/// meets.
+/// parameter's policy reads (read only by a policy that asks): for `stated-value-else-none`,
+/// `unsigned-index-else-none` and `description-within-length-else-rest`, whether a reading among
+/// its picks states a value at the instance; for `meet-closed-family`, whether the instance's
+/// overload family is closed under meets.
 ///
 /// The reading the parameter's choice takes, in every mode: its default;
-/// `stated-value-else-none`'s pick (the pick other than `no-value` where `stated`, `no-value`
-/// elsewhere); `description-within-length-else-rest`'s (`description` where `stated`, `rest`
+/// `stated-value-else-none`'s and `unsigned-index-else-none`'s pick (the pick other than
+/// `no-value` where `stated`, `no-value` elsewhere); `description-within-length-else-rest`'s (`description` where `stated`, `rest`
 /// elsewhere); `None` for an undecided parameter or a policy this build does not know, which no
 /// step reads.
 ///
@@ -1175,10 +1272,15 @@ pub(crate) fn chosen_reading(point: OpenPoint, stated: bool) -> Option<&'static 
     }
     match &point.parameter().choice {
         Choice::Default(reading) => Some(reading),
-        Choice::Policy { name, picks } if *name == STATED_VALUE_ELSE_NONE => picks
-            .iter()
-            .copied()
-            .find(|pick| (*pick == NO_VALUE) != stated),
+        // Both take the pick other than `no-value` where it states a value at the instance.
+        Choice::Policy { name, picks }
+            if *name == STATED_VALUE_ELSE_NONE || *name == UNSIGNED_INDEX_ELSE_NONE =>
+        {
+            picks
+                .iter()
+                .copied()
+                .find(|pick| (*pick == NO_VALUE) != stated)
+        }
         Choice::Policy { name, picks } if *name == DESCRIPTION_WITHIN_LENGTH_ELSE_REST => {
             picks.iter().copied().find(|pick| (*pick == REST) != stated)
         }
@@ -1314,7 +1416,7 @@ impl ParameterReading {
     /// that the row's choice takes `reading` or krust picks it ([`Parameter::krust_pick`]), which
     /// a release build leaves out. It is for a point or a reading chosen at run time:
     /// [`answer_readings_of`]'s (a reading [`chosen_reading`] gave), [`takes_overload_equations`]'
-    /// and `rewrite::apply::requires_readings`' (a point among several), and
+    /// and `rule::RequiresReads::readings`' (a point among several), and
     /// `term::head::ReadingPair`'s float-zero read (the pair's point); and in tests, where it
     /// runs as the test does. Where both are constants, name the reading through
     /// `parameter_reading!`, which checks it at compile time. Its point's row is always checked,
@@ -1562,7 +1664,7 @@ impl NamedReadings {
 
 /// The parameter and reading the reading id `id` names ([`NamedReadings`]): its entry and point
 /// pick one registry row, and its reading one of that row's readings, or on a departure row
-/// `rest` or its default or a policy pick ([`RowKind::Departure`]). krust's own picks are no
+/// `rest` ([`RowKind::Departure`]). krust's own picks are no
 /// reading of the text, and no hypothesis names one.
 fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), NamedReadingError> {
     let malformed = || NamedReadingError::Malformed { id: id.to_owned() };
@@ -1605,17 +1707,11 @@ fn resolve_reading_id(id: &str) -> Result<(&'static Parameter, &'static str), Na
         }
     };
     let departure = matches!(parameter.kind, RowKind::Departure { .. });
-    let chosen: &[&'static str] = match &parameter.choice {
-        Choice::Default(default) => std::slice::from_ref(default),
-        Choice::Policy { picks, .. } => picks,
-        Choice::Undecided => &[],
-    };
     let known = parameter
         .readings
         .iter()
         .copied()
         .chain(departure.then_some(REST))
-        .chain(chosen.iter().copied().filter(|_| departure))
         .find(|known| *known == reading);
     let Some(reading) = known else {
         let mut readings: Vec<String> = parameter
@@ -1937,6 +2033,130 @@ pub(crate) fn read_apart<T>(
     });
     drop(apart);
     (value, readings)
+}
+
+/// What a piece of an SMT prelude's construction rested on ([`read_for_prelude`]).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct PreludeReadings {
+    /// The readings it took, sorted, each once; where it answered by a reading of the
+    /// definition's load, those of the load's readings a default-mode run takes besides.
+    pub(crate) readings: Vec<ParameterReading>,
+    /// Whether what it built rests on a reading: it took one, or answered by a reading of the
+    /// definition's load ([`rests_on_load_reading`]). Where it does not, every point it met it
+    /// left undecided (a stop or a withheld answer), whose weaker statement holds in every
+    /// reading, so what it built is the same in every scope.
+    pub(crate) rests: bool,
+}
+
+/// Run `action`, a piece of the construction of an SMT prelude (the translation of one
+/// `smt-lemma`, `smt::lemma_assertions`), in a default-mode run's scope of its own, under no
+/// named readings, and return what it rested on ([`PreludeReadings`]). `load_readings` are the
+/// readings of the definition's load ([`crate::definition::BackendDefinition::load_readings`]).
+///
+/// A prelude outlives the request whose first query builds it and serves every later one, of
+/// either mode. So the construction reads in neither the builder's scope nor any other: its
+/// readings reach neither the enclosing scope nor its paths (the notes are made aside,
+/// `path_facts::aside`), and its stops neither the enclosing scope nor the count an enclosing
+/// attempt polls ([`stopped_since`]). What it rested on is kept with the prelude, which states a
+/// lemma that rests on a reading only to work that takes it ([`takes_prelude_readings`]).
+///
+/// In a default-mode run's scope a point a reading of the load decides is answered by it
+/// without recording it, as the run took it before its first step ([`rests_on_load_reading`]);
+/// the work that answers so is counted ([`RestedMark::rested`]), and the load's readings that a
+/// default-mode run takes are given back with it. The readings that only withhold
+/// ([`load_reading_withholds_only`]) decide nothing, so nothing rests on them.
+///
+/// Every point the work answers counts ([`answered`]), so no cache keeps enclosing work that
+/// built a prelude.
+pub(crate) fn read_for_prelude<T>(
+    load_readings: &[ParameterReading],
+    action: impl FnOnce() -> T,
+) -> (T, PreludeReadings) {
+    /// Restores the enclosing scope and the stop count, even when `action` unwinds.
+    struct Apart {
+        previous: Option<Option<Record>>,
+        stopped: (u64, Option<OpenPoint>),
+    }
+    impl Drop for Apart {
+        fn drop(&mut self) {
+            if let Some(previous) = self.previous.take() {
+                SCOPE.with_borrow_mut(|scope| *scope = previous);
+            }
+            STOPPED.set(self.stopped);
+        }
+    }
+    let apart = Apart {
+        stopped: STOPPED.get(),
+        previous: Some(SCOPE.with_borrow_mut(|scope| {
+            scope.replace(Record {
+                mode: ReadingMode::Default,
+                answers_open: true,
+                run: Some(ReadingMode::Default),
+                used: BTreeSet::new(),
+                opened: None,
+                request_literals_read: false,
+                named: NamedReadings::default(),
+                run_named: NamedReadings::default(),
+            })
+        })),
+    };
+    let mark = rested_mark();
+    let value = crate::path_facts::aside(action);
+    let rested = mark.rested();
+    let mut readings = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| record.used.clone())
+            .unwrap_or_default()
+    });
+    drop(apart);
+    let rests = rested || !readings.is_empty();
+    if rested {
+        readings.extend(load_readings.iter().copied().filter(|reading| {
+            !load_reading_withholds_only(*reading)
+                && OpenPoint::at(reading.parameter)
+                    .parameter()
+                    .choice
+                    .admits(reading.reading)
+        }));
+    }
+    (
+        value,
+        PreludeReadings {
+            readings: readings.into_iter().collect(),
+            rests,
+        },
+    )
+}
+
+/// Whether work in the innermost scope may use an SMT prelude whose lemmas rest on `readings`
+/// (`smt::ScopedPrelude`), and, where it may, take them as that scope takes any reading: each is
+/// recorded in the scope and noted on the paths, and counts as an answered point ([`answered`]),
+/// so that no cache keeps work that used the prelude and serves it to work that would not
+/// record them.
+///
+/// Only a default-mode scope under no named readings may ([`scope_key`]): the prelude was built
+/// in the registry's default readings ([`read_for_prelude`]), which such a scope takes wherever
+/// they are decided. A strict scope, a withholding one, work in no scope, and a scope under named
+/// readings (which may name another reading of a parameter the prelude rests on) use the
+/// prelude without those lemmas, which holds in every reading; nothing is recorded then.
+#[cfg(feature = "z3")]
+pub(crate) fn takes_prelude_readings(readings: &[ParameterReading]) -> bool {
+    if !matches!(scope_key(), Some((ReadingMode::Default, _, 0))) {
+        return false;
+    }
+    for reading in readings {
+        let taken = answer(
+            OpenPoint::at(reading.parameter),
+            std::slice::from_ref(reading),
+        );
+        debug_assert_eq!(
+            taken,
+            Answer::Read,
+            "{reading:?} was taken where the prelude was built, in the same readings"
+        );
+    }
+    true
 }
 
 /// Take, in the innermost scope, the readings `readings` that a definition's load rests on
@@ -2976,7 +3196,7 @@ mod tests {
     use super::*;
 
     /// A parameter whose default `chosen` no reading names, of `kind`: the fixture of
-    /// [`a_departure_records_its_choice_and_rest_beyond_its_readings`].
+    /// [`a_departure_records_rest_and_nothing_else_beyond_its_readings`].
     const fn alternative(kind: RowKind) -> Parameter {
         Parameter {
             name: "fixture-alternative",
@@ -2988,11 +3208,28 @@ mod tests {
         }
     }
 
+    /// `Parameter::named` finds, for every row's name and for names no row has, what a scan of
+    /// [`PARAMETERS`] in row order finds.
+    #[test]
+    fn named_finds_the_row_a_scan_finds() {
+        let scan = |name: &str| PARAMETERS.iter().find(|parameter| parameter.name == name);
+        for parameter in PARAMETERS {
+            let found = Parameter::named(parameter.name).expect("a row's name names a row");
+            assert_eq!(Some(found), scan(parameter.name), "{}", parameter.name);
+        }
+        for absent in ["", "no-such-parameter", "hookless-token-literal-"] {
+            assert!(Parameter::named(absent).is_none(), "{absent}");
+            assert!(scan(absent).is_none(), "{absent}");
+        }
+    }
+
     /// The rows whose policy this build does not know ([`KNOWN_POLICIES`]): today none of them
     /// is a row an [`OpenPoint`] constant names, so no step reads them. A registry release that
     /// gives a row a policy krust has no rule for is reported here, and the list moves only by a
     /// deliberate edit. Moved: memset-empty-off-range left the list, its choice now the default
-    /// `description` (cause: KCore's rel51; `memsetBytes` has no evaluator, so no site reads it).
+    /// `description` (cause: KCore's rel51; `memsetBytes` has no evaluator, so no site reads it);
+    /// list-mint-variants-off-range left it too, this build knowing its policy
+    /// `unsigned-index-else-none` (`builtin::list`'s `MInt` index variants).
     #[test]
     fn rows_with_a_policy_this_build_does_not_know_are_reported() {
         let unknown: Vec<(&str, &str)> = PARAMETERS
@@ -3004,13 +3241,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(
-            unknown,
-            [
-                ("list-mint-variants-off-range", "unsigned-index-else-none"),
-                ("float-literal-forms", "either-form-value"),
-            ]
-        );
+        assert_eq!(unknown, [("float-literal-forms", "either-form-value")]);
     }
 
     /// Every reading name krust's code spells as a bare constant is one some registry row names
@@ -3044,7 +3275,6 @@ mod tests {
             CHARACTERS_IN_RANGE,
             AT_OR_BEFORE,
             FROM_BACK_UPDATE,
-            MODULUS_DIVIDEND,
             EMPTY_NO_VALUE,
             VALUE_ORDER,
             ZERO,
@@ -3052,6 +3282,7 @@ mod tests {
             UPPERCASE,
             LATIN1,
             UNSIGNED,
+            UNSIGNED_INDEX,
             SIGNED,
             DESCRIPTION,
             IS_VALUE,
@@ -3081,14 +3312,14 @@ mod tests {
         assert_eq!(unnamed, Vec::<&str>::new());
     }
 
-    /// A departure records its default, or a policy's pick, where no reading of its entry names
-    /// it (the registry's checker holds such a value to a measured implementation that agrees,
-    /// kk:t142's `nearest-even`), and `rest`, its reserved outcome; nothing else beyond its
-    /// readings. A row that is no departure records neither.
+    /// Beyond its readings a departure records `rest`, its reserved outcome, and nothing else:
+    /// not its default nor a policy's pick where no reading of its entry names it (a8,
+    /// 2026-11-30: an implementation's alternative is no value a row may name). A row that is no
+    /// departure records neither.
     #[test]
-    fn a_departure_records_its_choice_and_rest_beyond_its_readings() {
+    fn a_departure_records_rest_and_nothing_else_beyond_its_readings() {
         let depart = alternative(RowKind::Departure { mutants: &[] });
-        assert!(depart.records("chosen"));
+        assert!(!depart.records("chosen"));
         assert!(depart.records(REST));
         assert!(depart.records("down"));
         assert!(!depart.records("other"));
@@ -3101,7 +3332,8 @@ mod tests {
             },
             ..alternative(RowKind::Departure { mutants: &[] })
         };
-        assert!(pick.records("chosen"));
+        assert!(!pick.records("chosen"));
+        assert!(pick.records("down"));
         assert!(!pick.records("other"));
 
         let plain = alternative(RowKind::Choice);

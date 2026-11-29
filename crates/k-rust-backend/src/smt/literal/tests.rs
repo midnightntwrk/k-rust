@@ -145,6 +145,7 @@ fn emitted_integer_readings_agree_with_native_signed_hook_values() {
             other @ (crate::builtin::BuiltinResult::NotApplicable
             | crate::builtin::BuiltinResult::Bottom(_)
             | crate::builtin::BuiltinResult::Effect(_)
+            | crate::builtin::BuiltinResult::Stands
             | crate::builtin::BuiltinResult::Unsupported(_)) => {
                 panic!("{hook} {arguments:?}: {other:?}")
             }

@@ -11,8 +11,8 @@
 #                                      the KORE `label` attribute of each choice rule, as kore.k's
 #                                      `rule [<label>]: ...` compiles in module KORE-NATIVE
 #
-# A policy default (a8, graph v79; registry rows of `policy` and `picks`: t424, t425, t202, t208,
-# t441 today) mirrors the registry, `policy` and `picks` in place of `reading`, with a table of
+# A policy default (a8, graph v79; registry rows of `policy` and `picks`: t424, t425, t202, t208
+# today) mirrors the registry, `policy` and `picks` in place of `reading`, with a table of
 # the controls that exercise each pick:
 #
 #   [[default]]
@@ -617,17 +617,14 @@ reading = "kk:t800-mint-kore-width#by-name"
 labels = ["KORE-NATIVE.t800-mint-width-by-name", "KORE-NATIVE.t800-result-width-by-name"]
 
 # MINTSLICE: the four MInt divisions at a zero divisor (kore.k section 11, MINTSLICE, mintDivZero).
-# Alternatives: rest, t441-rest-taken; some-value, t441-some-value-taken; no-value at the moduli,
-# t441-no-value-taken; modulus-dividend at the quotients, t441-modulus-dividend-taken.
+# Default no-value at all four. Alternatives: rest, t441-rest-taken; some-value,
+# t441-some-value-taken; modulus-dividend, t441-modulus-dividend-taken. Controls:
+# native/controls/c342-mintslice-t441-rem-zero (the moduli), c343-mintslice-t441-div-zero (a quotient).
 [[default]]
 entry = "kk:t441-mint-division-by-zero"
 parameter = "mint-division-by-zero"
-policy = "stated-value-else-none"
-picks = ["modulus-dividend", "no-value"]
-labels = ["KORE-NATIVE.t441-mint-rem-zero-dividend", "KORE-NATIVE.t441-mint-div-zero-no-value"]
-[default.controls]
-modulus-dividend = ["c342-mintslice-t441-rem-zero"]
-no-value = ["c343-mintslice-t441-div-zero"]
+reading = "kk:t441-mint-division-by-zero#no-value"
+labels = ["KORE-NATIVE.t441-mint-div-zero-no-value"]
 
 # FLOATSLICE, increment 1: absFloat at a zero is the positive zero of its format (kore.k, FLOATSLICE,
 # fAbs). Control: native/controls/c321-floatslice-t143-abs-zero.
@@ -670,9 +667,10 @@ reading = "kk:t532-float-atan2#ordinate-first"
 labels = ["KORE-NATIVE.t532-ordinate-first"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
-# host's, nearest with ties to even, a departure on an implementation's alternative (the entry holds
-# it as a [[note]]). Alternative: the text's rest, t142-rest-taken (the residual), killed by
-# native/controls/c327-floatslice-t142-int2float-inexact. down and up are probe mutants, not written.
+# host's, nearest with ties to even, the entry's reading nearest-even. Alternatives: rest,
+# t142-rest-taken (the residual), killed by native/controls/c327-floatslice-t142-int2float-inexact;
+# down, t142-down-taken, killed by native/controls/c1756-kdfollowa-t142-int2float-down; up,
+# t142-up-taken, killed by c327.
 [[default]]
 entry = "kk:t142-float-inexact-rounding"
 parameter = "float-inexact-conversion"
@@ -681,14 +679,13 @@ labels = ["KORE-NATIVE.t142-inexact-conversion-nearest-even"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithCls): +Float, -Float, *Float and /Float at an exact result that
 # is no datum of the format are the host's, nearest with ties to even (overflow and underflow of the
-# exact result's sign), a departure on an implementation's alternative (the entry's [[note]]).
-# Alternative: the text's rest, t140-rest-taken (the residual), killed by
-# native/controls/c505-floatslice-t140-inexact-sum.
+# exact result's sign), the entry's reading nearest-even. Alternative: the reading rest,
+# t804-rest-taken (the residual), killed by native/controls/c505-floatslice-t140-inexact-sum.
 [[default]]
-entry = "kk:t140-float-ieee-references"
+entry = "kk:t804-float-inexact-arithmetic"
 parameter = "float-inexact-arithmetic-rounding"
-reading = "kk:t140-float-ieee-references#nearest-even"
-labels = ["KORE-NATIVE.t140-inexact-arithmetic-rounding"]
+reading = "kk:t804-float-inexact-arithmetic#nearest-even"
+labels = ["KORE-NATIVE.t804-inexact-arithmetic-rounding"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithFmt): the four operations at operands of two formats have a value
 # of a format the text does not name, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED).
@@ -1197,3 +1194,14 @@ entry = "kk:t803-json-sort-subsort-only"
 parameter = "json-subsort-extension"
 reading = "kk:t803-json-sort-subsort-only#own-sort-productions"
 labels = ["KORE-NATIVE.t803-json-subsort-own-sort-productions"]
+
+# KDDEFGAPS (kore.k section 5, reqJdg; k-rust-a8's ruling 2, 2026-11-30): a rule's requires that is
+# a predicate E at Bool, \equals(E, true) (section 2, reqAtBool), holds where E holds, true being
+# among what E then denotes. The row was exempt as equivalence until KDDEFGAPS; the readings part on
+# such a requires (c1721, c1722). Alternative evaluates-to-true: t307-evaluates-to-true-taken
+# (c1721-kddefgaps-t307-top-at-bool and c1722-kddefgaps-t307-ceil-defined, {c} taken against {b}).
+[[default]]
+entry = "kk:t307-req-predicate-at-bool"
+parameter = "requires-predicate-at-bool"
+reading = "kk:t307-req-predicate-at-bool#can-evaluate-to-true"
+labels = ["KORE-NATIVE.t307-req-predicate-default"]

@@ -19,7 +19,8 @@ reason = """
 (2) S SetItem(2) at S = SetItem(1) joins two sets with no element in common: the set of 1 and 2 (kk:t35-set-concat-overlap; kk:t34-collection-values). go(SetItem(1)) steps to r(2, SetItem(1) SetItem(2)).
 (3) S |Set SetItem(1) is the union, which consists of all the elements present in either set (domains.md:742-745), and is total (domains.md:748): SetItem(1). go(SetItem(1)) steps to r(3, SetItem(1)).
 (4) S SetItem(1) at S = SetItem(1) is the concatenation of two sets with the element 1 in common: #False, no value (domains.md:705-709; kk:t35-set-concat-overlap). The idem of the declaration (domains.md:721; user_manual.md:958-963) states no value at that point (the same entry). So r(1, SetItem(1) SetItem(1)) has no value (kk:t10-fn-innermost), and the first rule gives go(SetItem(1)) no successor.
-(5) No rule's left side matches r(_, _): the two successors are final (kk:t06-final-configuration), and they are the final configurations."""
+(5) No rule's left side matches r(_, _): the two successors are final (kk:t06-final-configuration), and they are the final configurations.
+(6) The implementations, weighed with the text: one gives these two finals, and the other's third final r(1, SetItem(1)) (the disposition) takes the overlapping concatenation as a union, which kk:t35-set-concat-overlap (9) weighs, with its notes at file:line, and finds does not carry: domains.md:705-709 names that silent acceptance as a gap of concrete execution, and the departing source marks its own Set concatenation as not yet nilpotent while its Map concatenation refuses a shared key. The two finals stand."""
 
 [[ruling.basis]]
 source = "domains"

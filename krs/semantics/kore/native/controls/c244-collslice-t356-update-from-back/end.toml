@@ -24,7 +24,14 @@ none (kk:t10-fn-innermost (2), as at c230 and c243): the start denotes nothing, 
 the empty set (kk:t07-undefined-initial-term). Under from-back-update
 the start is r(cat(el(k(1)), el(k(9))), k(0), 0), one final; under rest kore.k answers a ticket. So
 the control kills t356-from-back-update-taken and t356-rest-taken.
+The strict end. Since from-back-update and rest move the end, the strict end is open on
+kk:t356-list-off-range, and the default end {} follows from the registry's decided reading (row
+list-off-range, no-value, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t356-list-off-range"
+
+[default_end]
 finals = []
+defaults = { list-off-range = "no-value" }
