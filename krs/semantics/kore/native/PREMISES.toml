@@ -525,3 +525,8 @@ t38-no-frame-sub-map-taken = ["collections"]
 t38-pairs-path-symbols-taken = ["collections"]
 # KDCOLLSET: the library Set sort's pattern left on the ticket, against t38 reason (6).
 t38-set-unruled-taken = ["collections"]
+# KDCOLLSET2: a Set pattern of two frames read as at Map; an item taken twice (the union at an item in
+# common, against t35's nilpotence); a Set cell collection's pattern matched without t207 (5)'s row.
+t38-set-two-frames-taken = ["collections"]
+t38-set-item-twice-taken = ["collections"]
+t38-set-cell-collection-taken = ["collections"]

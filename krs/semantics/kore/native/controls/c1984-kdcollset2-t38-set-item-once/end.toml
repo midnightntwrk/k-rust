@@ -1,0 +1,42 @@
+# The end the native kore.k must give the control c1984-kdcollset2-t38-set-item-once (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDCOLLSET2); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries kk:t38-collection-patterns [ruling] reason (6)'s pattern of n
+# element patterns and no frame at the library's Set sort, n = 2, at a set of one item: no item is taken
+# twice, so no valuation.
+module = "C1984-KDCOLLSET2-T38-SET-ITEM-ONCE"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: as c1981-kdcollset-t38-set-elem-beside-frame's, but b of two arguments at (KItem, KItem) and
+the rewrite axiom a(concat(elem(X), elem(Y))) => b(X, Y), X and Y element variables of KItem: two
+element patterns and no frame. T is the library's Set sort by kk:t405-hook-attribute [ruling.kore]
+(2)'s test, as in c1981. The start is a(elem(1)).
+The start. elem(1) is the set of the one item 1 (kk:t34-collection-values), and the start a(s), s that
+set, is one element by a's one-value axiom.
+The match. The rewrite axiom holds at every valuation of X and Y, and at each it gives every element its
+left side denotes a successor (kk:t38-collection-patterns [ruling] reason (2)). By a's no-confusion
+axiom the left side denotes a(s) exactly where concat(elem(X), elem(Y)) denotes s. By
+kk:t38-collection-patterns [ruling] reason (6), a pattern of n SetItem element patterns and no variable
+of sort Set denotes a set exactly where the values of the n patterns are pairwise distinct items of it
+and it is the set of those n values. At n = 2: X and Y would be two distinct items of s, which has one.
+The same from the concatenation's value: where X and Y are one item, elem(X) and elem(Y) have that item
+in common and concat has no value (kk:t35-set-concat-overlap [ruling]: the sets are nilpotent, and the
+idem attribute states no value there); where they are apart, concat gives the set of two items
+(kk:t35-set-concat-overlap [ruling]), which is not s (kk:t34-collection-values [ruling.kore] (2)(c):
+different items, different elements). So at no valuation does the left side denote a(s), and the axiom
+states nothing at the start.
+The step. The start has no successor: no rule applies (kk:t02-step-successors [ruling.kore] (2) and
+(3)), and it is final (kk:t06-final-configuration).
+The end: the one final a(elem(1)), the start as written. No unsettled entry bears: unit and elem are one
+element each by their hooks (kk:t405-hook-attribute [ruling] (A)) and their written sentences, a and b
+by their written sentences, and t35 is settled. A reading of SET.concat's idem as S S = S at every set,
+which kk:t35-set-concat-overlap reasons (3)-(5) and (7) reject, would give the left side the value a(s)
+at X = Y = 1 and the end {b(1, 1)}; the mutation t38-set-item-twice-taken takes it at the matcher.
+'''
+
+[[end]]
+finals = [
+  '''Lbla{}(Lblelem{}(\dv{SortKItem{}}("1")))''',
+]
