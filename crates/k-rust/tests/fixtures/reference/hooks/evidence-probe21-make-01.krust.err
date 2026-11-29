@@ -1,0 +1,1 @@
+warning: execution ended with no successor at depth 1: rule 9112e0ca19dbb1a3ae27dfad62572fee4706047182b7c7c7b1d6f164a5bd451a applied with an undefined result; refuted obligation \ceil{SortList{}, SortGeneratedTopCell{}}(LblmakeList'LParUndsCommUndsRParUnds'LIST'Unds'List'Unds'Int'Unds'KItem{}(\dv{SortInt{}}("-1"), inj{SortInt{}, SortKItem{}}(\dv{SortInt{}}("0"))))

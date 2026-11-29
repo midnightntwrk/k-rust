@@ -64,7 +64,9 @@ impl From<String> for VariableInput {
 pub enum InputError {
     /// A K text does not parse: the program text at its start sort, or a variable's text at its
     /// sort (k-rust `ConfigurationError::Program`, `ConfigurationError::Parse`); from
-    /// [`assemble_input_with`] also a program file that cannot be read as UTF-8 text.
+    /// [`assemble_input_with`] also a program file that cannot be read as UTF-8 text. Never a
+    /// failure one of whose attempts k-rust did not decide ([`Self::InferenceDisagreement`],
+    /// [`Self::LexingHalt`]).
     Parse(String),
     /// The definition's grammar gives no parser for a text (k-rust
     /// `ConfigurationError::Parser`: a missing module, a grammar the parser generator refuses):
@@ -89,6 +91,17 @@ pub enum InputError {
     /// one; it is never [`Self::Parse`], so it never meets a statement that the text must not
     /// parse, and a grammar mutant's reparse never reads it as a rejection.
     InferenceDisagreement(String),
+    /// k-rust stopped lexing a text at a token whose lexing may depend on an open point of K's
+    /// text (`ParseError::LexingHalt`: a literal token production writing its own `prec` beside
+    /// a regex that matches the token at its whole length, or a literal at two precedences), in
+    /// the program text's or a variable's parse (`ConfigurationError::LexingHalt`), in any
+    /// attempt assembly made at it (`lexing-halt`; the detail is k-rust's, naming the halt's
+    /// entry). k-rust takes no reading of the token, and states that the halt is no failure to
+    /// parse and no judgement that the text is invalid: whether the text parses is not decided.
+    /// As for [`Self::InferenceDisagreement`], it is never [`Self::Parse`], so it never meets a
+    /// statement that the text must not parse, and a grammar mutant's reparse never reads it as
+    /// a rejection.
+    LexingHalt(String),
 }
 
 impl fmt::Display for InputError {
@@ -101,7 +114,8 @@ impl fmt::Display for InputError {
             | Self::StreamMode(message)
             | Self::MissingVariable(message)
             | Self::StrayProgram(message)
-            | Self::InferenceDisagreement(message) => f.write_str(message),
+            | Self::InferenceDisagreement(message)
+            | Self::LexingHalt(message) => f.write_str(message),
         }
     }
 }
@@ -419,8 +433,12 @@ fn has_stream_cells(definition: &Definition) -> bool {
 
 fn input_error(error: ConfigurationError) -> InputError {
     let message = error.to_string();
-    if undecided_parse(&error) {
-        return InputError::InferenceDisagreement(message);
+    match undecided_parse(&error) {
+        Some(Undecided::InferenceDisagreement) => {
+            return InputError::InferenceDisagreement(message);
+        }
+        Some(Undecided::LexingHalt) => return InputError::LexingHalt(message),
+        None => {}
     }
     match error {
         ConfigurationError::Program(_) | ConfigurationError::Parse { .. } => {
@@ -441,22 +459,57 @@ fn input_error(error: ConfigurationError) -> InputError {
     }
 }
 
-/// Whether a parse attempt `error` records is k-rust's checked-inference disagreement
-/// ([`InputError::InferenceDisagreement`]): the program text's failure or a variable's, its
-/// syntax module's attempt, and the item attempt each of them records.
-fn undecided_parse(error: &ConfigurationError) -> bool {
-    fn undecided(error: &ProgramParseError) -> bool {
-        matches!(*error.error, ParseError::InferenceEngineDisagreement { .. })
-            || error.item_attempt.as_deref().is_some_and(undecided)
-    }
-    match error {
-        ConfigurationError::Program(error) => undecided(error),
+/// Why k-rust did not decide whether a text parses.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Undecided {
+    /// [`InputError::InferenceDisagreement`].
+    InferenceDisagreement,
+    /// [`InputError::LexingHalt`].
+    LexingHalt,
+}
+
+/// Whether k-rust left a parse attempt `error` records undecided, and why: the program text's
+/// failure or a variable's, its syntax module's attempt, and the item attempt each of them
+/// records; a variable's halt (`ConfigurationError::LexingHalt`) is one by its kind. One
+/// undecided attempt leaves the failure undecided, since it might have parsed under a decided
+/// reading. Where attempts are undecided for both reasons, the failure is named an inference
+/// disagreement, which kink named it before it read halts; either way it is no rejection.
+fn undecided_parse(error: &ConfigurationError) -> Option<Undecided> {
+    let (attempts, halted): (Vec<&ProgramParseError>, bool) = match error {
+        ConfigurationError::Program(error) => (vec![error], false),
         ConfigurationError::Parse {
             error,
             syntax_attempt,
             ..
-        } => undecided(error) || syntax_attempt.as_deref().is_some_and(undecided),
-        _ => false,
+        } => (
+            std::iter::once(&**error)
+                .chain(syntax_attempt.as_deref())
+                .collect(),
+            false,
+        ),
+        ConfigurationError::LexingHalt { error, .. } => (vec![error], true),
+        _ => return None,
+    };
+    let errors = attempts
+        .into_iter()
+        .flat_map(|attempt| {
+            std::iter::successors(Some(attempt), |attempt| attempt.item_attempt.as_deref())
+        })
+        .map(|attempt| &*attempt.error)
+        .collect::<Vec<_>>();
+    if errors
+        .iter()
+        .any(|error| matches!(error, ParseError::InferenceEngineDisagreement { .. }))
+    {
+        Some(Undecided::InferenceDisagreement)
+    } else if halted
+        || errors
+            .iter()
+            .any(|error| matches!(error, ParseError::LexingHalt(_)))
+    {
+        Some(Undecided::LexingHalt)
+    } else {
+        None
     }
 }
 
@@ -481,6 +534,21 @@ mod tests {
             z3: Err("no sort".to_owned()),
             ambiguous_parse: false,
         }
+    }
+
+    /// A halt of lexing at a token one literal spells at two precedences (k-rust
+    /// `HaltReason::TwoPrecedences`, `kk:t430-literal-two-prec`); kink reads every halt alike,
+    /// whatever its reason.
+    fn halt() -> ParseError {
+        ParseError::LexingHalt(Box::new(k_rust::inner::LexingHalt {
+            token: "abc".to_owned(),
+            location: None,
+            span: None,
+            reason: k_rust::inner::HaltReason::TwoPrecedences {
+                literal: "abc".to_owned(),
+                declarations: Vec::new(),
+            },
+        }))
     }
 
     fn rejection() -> ParseError {
@@ -541,5 +609,45 @@ mod tests {
         ] {
             assert!(matches!(input_error(error), InputError::Parse(_)));
         }
+    }
+
+    /// Since k-rust `348c8fd491` and `9a6d825f72` a parse can stop at a token whose lexing may
+    /// depend on an open point of K's text (`ParseError::LexingHalt`); k-rust takes no reading of
+    /// the token and states that the halt is no failure to parse. So wherever a halt is among the
+    /// attempts of a failure (the program text's, which arrives as `ConfigurationError::Program`,
+    /// a variable's, an item attempt), and for a variable's halt, which assembly reports as
+    /// `ConfigurationError::LexingHalt`, the failure is not a parse rejection: it meets no
+    /// `rejected = "parse"` statement, kills no grammar mutant, and is refused
+    /// `inputs`/`lexing-halt`. A failure with a disagreement among its attempts too stays an
+    /// inference disagreement.
+    #[test]
+    fn a_lexing_halt_is_no_parse_rejection() {
+        let halted = [
+            ConfigurationError::Program(attempt(halt(), None)),
+            ConfigurationError::Program(attempt(rejection(), Some(attempt(halt(), None)))),
+            ConfigurationError::Program(attempt(halt(), Some(attempt(rejection(), None)))),
+            variable(attempt(halt(), None), None),
+            variable(attempt(rejection(), None), Some(attempt(halt(), None))),
+            ConfigurationError::LexingHalt {
+                variable: "$N".to_owned(),
+                sort: Sort::new("Int"),
+                error: Box::new(attempt(halt(), None)),
+            },
+        ];
+        for error in halted {
+            let read = input_error(error);
+            assert!(matches!(read, InputError::LexingHalt(_)), "{read:?}");
+            let refusal = crate::admission::input_refusal(read);
+            assert_eq!(
+                (refusal.stage.as_str(), refusal.reason.as_str()),
+                ("inputs", "lexing-halt")
+            );
+        }
+        let both =
+            ConfigurationError::Program(attempt(halt(), Some(attempt(disagreement(), None))));
+        assert!(matches!(
+            input_error(both),
+            InputError::InferenceDisagreement(_)
+        ));
     }
 }

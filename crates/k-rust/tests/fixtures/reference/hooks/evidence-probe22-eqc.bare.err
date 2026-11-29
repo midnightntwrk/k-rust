@@ -1,0 +1,9 @@
+kore-exec: Error (ErrorException):
+    Expected function-like term, but found:
+        \top{SortGeneratedTopCell{}}()
+    CallStack (from HasCallStack):
+      error, called at src/Kore/Rewrite/Step.hs:241:25 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Step
+Expected function-like term, but found:
+    \top{SortGeneratedTopCell{}}()
+CallStack (from HasCallStack):
+  error, called at src/Kore/Rewrite/Step.hs:241:25 in kore-0.1.155-60w5LAibwEJ9yF8A5USn4M:Kore.Rewrite.Step
