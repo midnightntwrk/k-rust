@@ -5957,8 +5957,17 @@ fn map_not_in_keys_rewrite_definition() -> BackendDefinition {
         .expect("map not-in-keys definition should internalize")
 }
 
-fn overload_rewrite_definition() -> BackendDefinition {
-    let syntax = parse_definition(
+/// The overload-greater `upper` as kompile writes it: no constructor, but `anywhere{}(),
+/// functional{}(), injective{}()`, its overload axiom one of its equations.
+const KOMPILED_UPPER: &str = "anywhere{}(), functional{}(), injective{}()";
+/// `upper` declared a constructor. It heads its overload axiom, so it is equated (a8's left-side
+/// test counts overload axioms) and no free constructor (rel53's `constructors-unless-equated`).
+const CONSTRUCTOR_UPPER: &str = "constructor{}()";
+
+/// The rule `overloadState(upper(X)) => overloadResult(X)` over the overload of `upper` over the
+/// constructor `lower`, `upper` declared `upper`.
+fn overload_rewrite_definition(upper: &str) -> BackendDefinition {
+    let source = [
         r#"[]
             module MAIN
                 sort SortToken{} [hasDomainValues{}()]
@@ -5968,7 +5977,9 @@ fn overload_rewrite_definition() -> BackendDefinition {
                 symbol inj{From, To}(From) : To [sortInjection{}(), injective{}()]
                 symbol token{}(SortToken{}) : SortSub{} [constructor{}()]
                 symbol lower{}(SortSub{}) : SortSub{} [constructor{}()]
-                symbol upper{}(SortTop{}) : SortTop{} [constructor{}()]
+                symbol upper{}(SortTop{}) : SortTop{} ["#,
+        upper,
+        r#"]
                 symbol overloadState{}(SortTop{}) : SortState{} [constructor{}()]
                 symbol overloadResult{}(SortTop{}) : SortState{} [constructor{}()]
                 axiom{R} \exists{R}(Val:SortTop{},
@@ -5987,8 +5998,9 @@ fn overload_rewrite_definition() -> BackendDefinition {
                     overloadResult{}(X:SortTop{})
                 ) [label{}("overload-match")]
             endmodule []"#,
-    )
-    .expect("overload rewrite definition should parse");
+    ]
+    .concat();
+    let syntax = parse_definition(&source).expect("overload rewrite definition should parse");
     BackendDefinition::internalize(&syntax, "MAIN")
         .expect("overload rewrite definition should internalize")
 }
@@ -14026,10 +14038,12 @@ fn matching_injective_function_heads_is_indeterminate_in_rewriting() {
 /// no production more specific than `upper` covers). So a default-mode step reads the row and
 /// records overload-equal, and a step outside every reading scope, which takes no reading, ends
 /// undecided at the point. (Before, the match's binding was read as forced outside every scope.)
+/// `upper` is declared [`KOMPILED_UPPER`]; declared a constructor it is equated and takes no step
+/// ([`an_equated_constructor_greater_takes_no_overload_step`]).
 #[test]
 fn rewrites_through_a_direct_symbol_overload() {
     use k_rust_backend::open_point::{OpenPoint, ReadingMode, ReadingScope};
-    let definition = overload_rewrite_definition();
+    let definition = overload_rewrite_definition(KOMPILED_UPPER);
     let value = r#"token{}(\dv{SortToken{}}("value"))"#;
     let subject = Pattern {
         term: internal_term(
@@ -14076,10 +14090,36 @@ fn rewrites_through_a_direct_symbol_overload() {
     assert!(applied.pattern.constraints.is_empty());
 }
 
+/// [`rewrites_through_a_direct_symbol_overload`] with `upper` declared a constructor: it heads
+/// its overload axiom, so it is equated (a8's left-side test counts overload axioms) and no free
+/// constructor (rel53's `constructors-unless-equated`). No lift ends at it, so even a
+/// default-mode step does not apply the rule.
+///
+/// Only that is pinned. The step is at present stuck, refuting the overloaded root `upper`
+/// against the rigid `inj` under overload-uncovered-arguments' `overload-equal`, though the
+/// subject is at arguments `lower` covers, where the overload axiom makes it
+/// `upper(inj(token("value")))`. kompile never writes this shape (an overload-greater
+/// production is no constructor), so the refutation reaches no kompiled definition.
+#[test]
+fn an_equated_constructor_greater_takes_no_overload_step() {
+    use k_rust_backend::open_point::{ReadingMode, ReadingScope};
+    let definition = overload_rewrite_definition(CONSTRUCTOR_UPPER);
+    let subject = Pattern {
+        term: internal_term(
+            &definition,
+            r#"overloadState{}(inj{SortSub{}, SortTop{}}(lower{}(token{}(\dv{SortToken{}}("value")))))"#,
+        ),
+        constraints: Vec::new(),
+    };
+    let _scope = ReadingScope::enter(ReadingMode::Default);
+    let result = rewrite_step(&definition, &subject, &mut FreshCounter::default());
+    assert!(!matches!(result, RewriteResult::Finished(_)), "{result:?}");
+}
+
 #[cfg(feature = "z3")]
 #[test]
 fn narrows_an_injected_variable_to_a_lesser_overload() {
-    let definition = overload_rewrite_definition();
+    let definition = overload_rewrite_definition(KOMPILED_UPPER);
     let subject = Pattern {
         term: internal_term(
             &definition,
