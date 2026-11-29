@@ -1891,10 +1891,14 @@ fn execution_gate_requires_the_decided_readings_and_the_strict_halt() {
     assert_eq!(status, Some(0), "{stdout}{stderr}");
     for needle in [
         "[star-cell-heating-set:one.pgm] readings taken: none",
-        "[star-cell-heating-set:two.pgm] readings taken: hook-at-declared-sort=hook-carries",
+        "[star-cell-heating-set:two.pgm] readings taken: \
+         constructor-term-value-count=one-value,functional-attribute-meaning=functional-axiom,\
+         hook-at-declared-sort=hook-carries,rule-blocks-with-undefined-result=applied-blocks,\
+         start-counter=initializer-value",
         "[star-cell-heating-set:two.pgm] decided-reading: hook-at-declared-sort=hook-carries: ",
-        "[star-cell-heating-set:two.pgm] strict run halts at open(hook-at-declared-sort)",
-        "[star-cell-heating-set:two-late.pgm] strict run halts at open(hook-at-declared-sort)",
+        // The gate grants its strict run no reading, so it halts at its admitted start.
+        "[star-cell-heating-set:two.pgm] strict run halts at open(start-counter)",
+        "[star-cell-heating-set:two-late.pgm] strict run halts at open(start-counter)",
     ] {
         assert!(stdout.contains(needle), "{needle}: {stdout}");
     }
@@ -4546,11 +4550,13 @@ esac
 /// overlapping Set-cell programs of `star-cell-heating-set` and `star-cell-map-nested-set`), a
 /// default-mode run reports in its readings report (`KRUST_REPORT_READINGS`) that it took the
 /// reading `hook-carries` of `hook-at-declared-sort` (or `FAKE_READING`), as the real krust does,
-/// and warns of nothing, since the reading is decided, and a `--strict-readings` run halts naming the point
-/// unless `FAKE_STRICT_HALT=0`. At the `star-cell-map-nested-set` programs, whose `<classes>` keys
-/// are Id tokens of a sort with no hook, the run also takes `distinct-elements` of
-/// `hookless-token-literal` at an earlier key comparison, and a strict run halts there, naming
-/// that point. Every `krun` logs its arguments as `krust-args ...`.
+/// beside the decided readings the real krust takes there too (`one-value`, `functional-axiom`,
+/// `applied-blocks`, and `start-counter`'s `initializer-value` at its admitted start), and warns
+/// of nothing, since the readings are decided. At the `star-cell-map-nested-set` programs, whose
+/// `<classes>` keys are Id tokens of a sort with no hook, the run also takes `distinct-elements`
+/// of `hookless-token-literal`. A `--strict-readings` run, which the gate grants no reading,
+/// halts at its admitted start at depth 0, naming `start-counter`, unless `FAKE_STRICT_HALT=0`.
+/// Every `krun` logs its arguments as `krust-args ...`.
 const FAKE_KRUST_OPEN_POINT_PROLOGUE: &str = r#"
 if [[ ${1:-} == krun ]]; then
   printf 'krust-args %s|\n' "$*" >>"$ENVIRONMENT_CALLS"
@@ -4574,22 +4580,33 @@ done
 if ((listed)); then
   if ((strict)); then
     if [[ ${FAKE_STRICT_HALT:-1} == 1 ]]; then
-      if ((hookless)); then
-        echo "error: rule r stopped at a step depending on hookless-token-literal, taking no reading of it (open-point halt open(hookless-token-literal))" >&2
-      else
-        echo "error: rule r stopped at a step depending on hook-at-declared-sort, taking no reading of it (open-point halt open(hook-at-declared-sort))" >&2
-      fi
+      echo "error: execution halted at depth 0: stopped at a step depending on start-counter, taking no reading of it (open-point halt open(start-counter))" >&2
       exit 1
     fi
   elif [[ -n ${KRUST_REPORT_READINGS:-} ]]; then
-    hook_row="{\"parameter\":\"hook-at-declared-sort\",\"reading\":\"${FAKE_READING:-hook-carries}\",\"entry\":\"kk:t207-hook-result-sort\"}"
+    rows=(
+      '{"parameter":"constructor-term-value-count","reading":"one-value","entry":"kk:t400-ctor-functional"}'
+      '{"parameter":"functional-attribute-meaning","reading":"functional-axiom","entry":"kk:t397-functional-attribute-alone"}'
+      "{\"parameter\":\"hook-at-declared-sort\",\"reading\":\"${FAKE_READING:-hook-carries}\",\"entry\":\"kk:t207-hook-result-sort\"}"
+    )
     if ((hookless)); then
-      printf '[\n%s,\n%s\n]\n' "$hook_row" \
-        '{"parameter":"hookless-token-literal","reading":"distinct-elements","entry":"kk:t440-hookless-token-dv"}' \
-        >"$KRUST_REPORT_READINGS"
-    else
-      printf '[\n%s\n]\n' "$hook_row" >"$KRUST_REPORT_READINGS"
+      rows+=('{"parameter":"hookless-token-literal","reading":"distinct-elements","entry":"kk:t440-hookless-token-dv"}')
     fi
+    rows+=(
+      '{"parameter":"rule-blocks-with-undefined-result","reading":"applied-blocks","entry":"kk:t03-applied-rule-blocks"}'
+      '{"parameter":"start-counter","reading":"initializer-value","entry":"kk:t439-kompiled-start"}'
+    )
+    {
+      echo '['
+      for ((row = 0; row < ${#rows[@]}; row++)); do
+        if ((row + 1 < ${#rows[@]})); then
+          echo "${rows[row]},"
+        else
+          echo "${rows[row]}"
+        fi
+      done
+      echo ']'
+    } >"$KRUST_REPORT_READINGS"
   fi
 fi
 "#;

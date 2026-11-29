@@ -1,0 +1,32 @@
+# The end the native kore.k must give the control c1935-two-tickets-unsplit (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1935-TWO-TICKETS-UNSPLIT"
+argument = '''
+The text: c26-t14-inspected's, with m and m => a replaced by a symbol h of one argument (no h-term
+is d's element; nothing is written of g-terms and h-terms) and the rewrite axiom h(X) => a, written
+before g(b) => a. All three rewrite axioms have no priority mark (50).
+From d. Only d => g(f(c)) has d in its left side (the constants are apart, and no g-term or h-term
+is d's element), so d steps to g(f(c))'s element, one element, f(c) unnamed, as in c26.
+At g(f(c)). Whether a rule applies there is asked of each rule (kk:t02-step-successors
+[ruling.kore] (1) and (2)).
+  - d => g(f(c)): no g-term is d's, so it does not apply.
+  - h(X) => a: whether the element is some h-term's rests on whether g-terms and h-terms share an
+    element, which no sentence states: unsupported("KK-WAVE0-L3-UNSTATED"). The left side has a
+    variable, so W1's cut \and(T, \not(L)) would not say "T is no h-term" (the variable is free
+    there), and CONDNF writes no other cut for it: it stays a ticket (../SCHEMA.md 2.3).
+  - g(b) => a: whether the element is g(b)'s rests on whether f(c)'s element is b's, the unnamed
+    value: unsupported("KK-EQ-SILENT") where it is not split on.
+The end, an interim. One of the two undecided verdicts is not one kore.k splits on, so neither is
+split (kore.k section 5b, splitCount): splitting the other alone would end each branch with the
+remaining ticket, not the combination. Both verdicts are unsupported, and each ticket is true of
+the run. kore.k names one ticket, the lesser in String order, whatever the order of the rules
+(README.md, "Combining answers"): "KK-EQ-SILENT" before "KK-WAVE0-L3-UNSTATED". The rule whose
+verdict needs the missing fact comes first in the text, so a combination that kept the first
+verdict would answer the other ticket (mutation match-keeps-first-ticket; c26-t14-inspected showed
+this until KDC26 gave it a conditioned end).
+'''
+
+[[end]]
+unsupported = "KK-EQ-SILENT"

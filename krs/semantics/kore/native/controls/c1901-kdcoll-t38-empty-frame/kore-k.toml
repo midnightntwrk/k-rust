@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1901-kdcoll-t38-empty-frame.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+#   the tool adds nothing).
+#   The text: as c1900-kdcoll-t38-elem-beside-frame's, but b of one argument at M: KItem declared with
+#   hook{}("INT.Int"); M with hook{}("MAP.Map"), its element symbol elem declared at (KItem, KItem); unit,
+#   elem and concat by their MAP hooks at the library's signature; a and b of one argument at M, of sort S;
+#   the one-value axioms of every a-term, b-term, unit-term and elem-term; a's and b's no-confusion axioms;
+#   the apart axiom \not(\and(a(X0), b(Y0))); S's no-junk axiom; and the rewrite axiom
+#   a(concat(elem(K, V), M)) => b(M), K and V element variables of KItem and M of M. The start is
+#   a(elem(1, 2)).
+#   The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c278-n16-map-two-frames;
+#   \dv{KItem}("1") and ("2") are the integers 1 and 2, one element each (kk:t405-hook-attribute
+#   [ruling.kore] (3)).
+#   The start. elem(1, 2) is m, the map of the one pair 1 |-> 2 (kk:t34-collection-values), and the start
+#   is a(m), one element by a's one-value axiom.
+#   The match. As at c1900, the rewrite axiom gives every element its left side denotes, at every valuation,
+#   a successor (kk:t38-collection-patterns [ruling] reason (2)), and by a's no-confusion axiom the left side
+#   denotes a(m) exactly where concat(elem(K, V), M) denotes m. By kk:t38-collection-patterns
+#   [ruling.kore] (2) that is where K |-> V is a pair of m and M the map of m's other pairs. m has one pair,
+#   so there is one valuation, K = 1, V = 2, and M the map of no pair, the empty map: unit, the one element
+#   of the empty map (kk:t34-collection-values [ruling.kore] (2)(b), concat(elem(1, 2), unit) = elem(1, 2),
+#   and (3), a map given by its pairs). No other M will do: a map with a pair gives concat(elem(1, 2), M) a
+#   second pair, or no value where it has the key 1 (kk:t36-map-concat [ruling.kore] (2)), and either way
+#   not m.
+#   The step. a(m) has the one successor b(unit), one element by b's one-value axiom, and no other
+#   (kk:t38-collection-patterns [ruling] reason (5), kk:t02-step-successors [ruling.kore] (2) and (3)).
+#   No b-term is an a-term by the apart axiom, so no rule applies to it, and it is final
+#   (kk:t06-final-configuration).
+#   The end: the final b(unit), .Map written as the sort's unit (../SCHEMA.md 2.3's normal form of a
+#   library collection, a convention, not a ruling). No unsettled entry bears: unit and elem are one element
+#   each by their hooks (kk:t405-hook-attribute [ruling] (A)) and by their written sentences, a and b by
+#   their written sentences, and the right side has a value, so kk:t03-applied-rule-blocks's point is not
+#   met. The end is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c1901-kdcoll-t38-empty-frame.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1901-KDCOLL-T38-EMPTY-FRAME"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblunit\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

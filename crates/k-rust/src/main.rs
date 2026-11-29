@@ -1064,6 +1064,20 @@ struct KrunArgs {
     #[command(flatten)]
     readings: ReadingArgs,
 
+    /// Grant the run a named reading of a parameter of KCore's registry, a reading id
+    /// `kk:<entry>#<reading>` (`kk:<entry>/<point>#<reading>` at an entry of several points),
+    /// the vocabulary of krust-direct's named readings: e.g.
+    /// `--reading kk:t439-kompiled-start#initializer-value`, start-counter's
+    /// `initializer-value`. Repeatable, one reading per parameter. At a point it names, the run,
+    /// its search and its `--pattern` match take that reading in either mode, so a
+    /// `--strict-readings` run takes it there and goes on, stopping only at a point no grant
+    /// names; every result records the granted readings (`--report-readings`). An id that names
+    /// no registry row, or no reading of its row, two readings of one row, a reading krust has
+    /// no code path for, or one the definition's load contradicts is refused before the run,
+    /// naming the problem.
+    #[arg(long = "reading", value_name = "READING_ID")]
+    granted_readings: Vec<String>,
+
     #[command(flatten)]
     report: ReportReadingsArgs,
 
@@ -1757,6 +1771,9 @@ struct KrunOptions {
     step_timeout: Option<Duration>,
     moving_average_timeout: bool,
     reading_mode: k_rust_backend::open_point::ReadingMode,
+    /// `--reading`: the reading ids the run is granted, read before the run
+    /// ([`k_rust::backend::named_readings`]).
+    granted_readings: Vec<String>,
     smt: BackendOptions,
     hook_modules: Vec<PathBuf>,
     timings: Option<PathBuf>,
@@ -2255,6 +2272,7 @@ impl From<KrunArgs> for KrunOptions {
             step_timeout: arguments.timeout.timeout(),
             moving_average_timeout: arguments.timeout.moving_average,
             reading_mode: arguments.readings.mode(),
+            granted_readings: arguments.granted_readings,
             smt: arguments.smt.options(),
             hook_modules: arguments.hook_modules,
             timings: arguments.timings,
@@ -2993,6 +3011,10 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     if options.source.is_none() && options.compiled_definition.is_none() {
         return Err("a source definition or --definition DIR is required".into());
     }
+    // The granted readings are read before any work: an id that is no reading of a registry
+    // row, or one krust cannot take, refuses the run, naming it.
+    let granted_readings = k_rust::backend::named_readings(&options.granted_readings)
+        .map_err(|error| format!("--reading: {error}"))?;
     if let Some(extra) = &options.extra_input {
         return Err(format!(
             "unexpected positional argument `{}` with --definition; pass only the program file",
@@ -3325,6 +3347,10 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
     for warning in k_rust::backend::execution::value_claim_warnings(&backend) {
         eprintln!("{warning}");
     }
+    // A granted reading the definition's load contradicts is refused before the run: the load's
+    // verdicts rest on its own reading.
+    k_rust::backend::named_readings_apply(&granted_readings, backend.load_readings())
+        .map_err(|error| format!("--reading: {error}"))?;
     // The initial configuration is prepared and run on the stack the backend measures for it.
     let (output, backend, internalize_seconds, execute_seconds) = with_initial_term(
         backend,
@@ -3353,6 +3379,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                 tracing::info_span!("phase", name = tracing::field::display("execute")).entered();
             let started = Instant::now();
             let mut backend = Backend::from_internalized(backend, options.smt)?;
+            let start_readings = term.start_readings();
             let output = backend.run_cli(
                 None,
                 vec![term.pattern],
@@ -3372,8 +3399,10 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                     moving_average_timeout: options.moving_average_timeout,
                     capture_stdout: options.output == KrunOutputArg::Captured,
                     execution_input,
+                    start_readings,
                     request_literals: term.request_literals,
                     reading_mode: options.reading_mode,
+                    named_readings: granted_readings,
                 },
             )?;
             let execute_seconds = started.elapsed().as_secs_f64();
@@ -3603,7 +3632,10 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
                     capture_stdout: false,
                     execution_input: None,
                     request_literals,
+                    // A request's own pattern: its content is as written.
+                    start_readings: Vec::new(),
                     reading_mode: options.readings.mode(),
+                    named_readings: Default::default(),
                 },
             )?;
             output
