@@ -986,8 +986,16 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
     let mut emitted_sources = Vec::new();
     // The readings an axiom rests on at points of its K text the KORE no longer shows, listed on
     // it (`token_readings`). A claim lists none yet: its proof has no channel for them on this
-    // branch (ticket krust-hookless-dv-reading-claims).
-    let token_texts = token_readings::TokenTexts::new(&visible, &subsorts, &sorts);
+    // branch (ticket krust-hookless-dv-reading-claims). The token productions are gathered from
+    // every module of the definition, not the main module's view alone: a rule is parsed in its
+    // own module's view, which may privately import syntax the main view does not see, and a
+    // sort's lexical syntax may stand in a program-parsing module (`syntax Id [token]` has no
+    // regex of its own), so a narrower view would take a lexed token for one beyond its sort.
+    let all_sentences = definition
+        .modules()
+        .flat_map(|(_, module)| module.local_sentences.iter().map(AsRef::as_ref))
+        .collect::<Vec<&Sentence>>();
+    let token_texts = token_readings::TokenTexts::new(&all_sentences, &subsorts, &sorts);
     // Invariant: `modules.macros` and `modules.semantics.sentences` hold the emitted sentences of the rules of `module_rules` before `rule`, and `owise_competitors` holds the module's owise competitors once an owise equation has scanned for them; each rule is emitted once.
     for rule in &module_rules {
         let mut emitted =

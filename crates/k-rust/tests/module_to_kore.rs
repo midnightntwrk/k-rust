@@ -4780,3 +4780,41 @@ fn an_axiom_holding_a_hookless_token_beyond_its_productions_lists_element() {
         assert_eq!(axiom_readings(&definition, label), None, "{label}");
     }
 }
+
+/// The token productions that decide the point are the definition's, not the main module's
+/// view alone: a rule of a module that imports its syntax privately, which the main module does
+/// not see, holds a lexed token of `Key` and lists nothing (`lexed`), nor does `#token("x",
+/// "Id")`, whose regex stands in `Id`'s program-parsing module (`idToken`); `#token("x y",
+/// "Id")`, which no production of `Id` reads, lists `element` (`idBeyond`).
+#[test]
+fn the_token_productions_deciding_beyond_regex_are_the_definitions() {
+    let source = indoc! {r#"
+        module TOK-SYNTAX
+          imports ID-SYNTAX
+          syntax Key ::= r"%[a-z]+" [token]
+          syntax Exp ::= go(Key) | name(Id) | "stop"
+        endmodule
+        module TOK-RULES
+          imports private TOK-SYNTAX
+          rule [lexed]: go(%ab) => stop
+          rule [idToken]: name(#token("x", "Id")) => stop
+          rule [idBeyond]: name(#token("x y", "Id")) => stop
+        endmodule
+        module TOK
+          imports TOK-RULES
+          imports ID
+          configuration <k> $PGM:K </k>
+        endmodule
+    "#};
+    let definition = compiled_probe(source, "TOK");
+    for label in ["TOK-RULES.lexed", "TOK-RULES.idToken"] {
+        assert_eq!(axiom_readings(&definition, label), None, "{label}");
+    }
+    assert_eq!(
+        axiom_readings(&definition, "TOK-RULES.idBeyond"),
+        Some(vec![
+            "hookless-token-beyond-regex".to_owned(),
+            "element".to_owned()
+        ])
+    );
+}

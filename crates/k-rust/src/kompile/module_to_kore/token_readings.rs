@@ -46,8 +46,9 @@ pub(super) struct TokenTexts<'a> {
 }
 
 impl<'a> TokenTexts<'a> {
-    /// The token productions among `visible` (every production marked `token`, with the named
-    /// lexical declarations its regex mentions expanded), and the view's `subsorts` and `sorts`.
+    /// The token productions among `visible`, the sentences of every module of the definition
+    /// (every production marked `token`, with the named lexical declarations its regex mentions
+    /// expanded), and the main module's `subsorts` and `sorts`.
     pub(super) fn new(
         visible: &[&Sentence],
         subsorts: &'a PartialOrder<Sort>,
