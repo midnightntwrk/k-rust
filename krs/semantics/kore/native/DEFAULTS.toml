@@ -1062,8 +1062,8 @@ labels = ["KORE-NATIVE.t476-variable-last"]
 entry = "kk:t476-substitution-capture-aware"
 parameter = "substitution-uncovered-argument"
 point = "uncovered-argument"
-reading = "kk:t476-substitution-capture-aware/uncovered-argument#uncovered-rest"
-labels = ["KORE-NATIVE.t476-uncovered-rest"]
+reading = "kk:t476-substitution-capture-aware/uncovered-argument#uncovered-no-value"
+labels = ["KORE-NATIVE.t476-uncovered-no-value"]
 
 # T770 (kore.k section 18, the either-or sentence of IOInt and IOString; t770NoModel, read by
 # ioResultBy after the unit law's check): a symbol t401's scope test selects at a sort named

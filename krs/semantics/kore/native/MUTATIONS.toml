@@ -3051,7 +3051,7 @@ misunderstanding = "kk:t803-json-sort-subsort-only's reading inherited-construct
   replace = '''rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, _:JCls) => jRest'''
 
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
-# decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
+# decided defaults (variable-last, uncovered-no-value since KCore's rel58), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
 # Each kill measured by krust krun of the mutant's own kcompile (KDSUBST).
 [[mutation]]
@@ -3071,12 +3071,12 @@ misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is 
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
 
 [[mutation]]
-id = "t476-uncovered-argument-uncovered-no-value-taken"
-misunderstanding = "kk:t476-substitution-capture-aware's point uncovered-argument is taken at its reading uncovered-no-value: T[A / B] has no value where the KVar's place holds no KVar, nor T[M] at a key that is no KVar, nor either at an ill-sorted replacement (against the registry's decided default, parameter substitution-uncovered-argument, default uncovered-rest: none or one element, the application a residual). The edit is at the labelled rule t476-uncovered-rest (kore.k section 16, SUBSTSLICE). native/controls/c1492-kdsubst-t476-uncovered kills it: x[y / zero], zero an injected Nat apart from every KVar, ends {c(subst(x, y, zero))} under uncovered-rest; taken, the application denotes nothing and go has no successor, {}"
+id = "t476-uncovered-argument-uncovered-rest-taken"
+misunderstanding = "kk:t476-substitution-capture-aware's point uncovered-argument is taken at its reading uncovered-rest: at an argument the description does not cover (the KVar's place holding no KVar, a key of T[M] that is no KVar, an ill-sorted replacement) each interpretation gives a term of T's sort or none, so the application stays a residual of unknown definedness (against the registry's decided default, parameter substitution-uncovered-argument, default uncovered-no-value: the partial operation has no value where there is no KVar to substitute for). The edit is at the labelled rule t476-uncovered-no-value (kore.k section 16, SUBSTSLICE). native/controls/c1492-kdsubst-t476-uncovered kills it: x[y / zero], zero an injected Nat apart from every KVar, ends {} under uncovered-no-value (the application denotes nothing and go has no successor); taken, {c(subst(x, y, zero))}, the application written as itself"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t476-uncovered-rest]: substBy(P:KorePattern, true, _, sUncov) => evNeeds(pResid(P), ListItem(resUnknown))'''
-  replace = '''rule [t476-uncovered-rest]: substBy(_, true, _, sUncov) => vals(.List)'''
+  find = '''rule [t476-uncovered-no-value]: substBy(_, true, _, sUncov) => vals(.List)'''
+  replace = '''rule [t476-uncovered-no-value]: substBy(P:KorePattern, true, _, sUncov) => evNeeds(pResid(P), ListItem(resUnknown))'''
 
 [[mutation]]
 id = "t476-capture-not-prevented"
