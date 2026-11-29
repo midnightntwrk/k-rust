@@ -1065,8 +1065,9 @@ const REFUSE_PENDING: &str =
 /// order of their precedences. Two tokens at one precedence are tokens that order does not
 /// place, of which the K user manual's `prec` sentence leaves the choice arbitrary; neither row
 /// decides it, so this is not a default the frontend has yet to compute. The frontend takes no
-/// reading of the choice and refuses, which is sound under every reading. The headline names
-/// the row of the tied pairing (two token productions, or a keyword beside one) with its
+/// reading of the choice and refuses, which is sound under every reading; where the precedence
+/// is the literal's only one, it refuses only a parse that succeeded by reading the token as one
+/// of them. The headline names the row of the tied pairing (two token productions, or a keyword beside one) with its
 /// ticket, and does not depend on the order of the mentions.
 pub(crate) fn tied_tokens_halt_message(
     token: &str,
@@ -1162,6 +1163,21 @@ struct LexingWalk {
     /// lexer may give another token there (a regex's, or the token another production writes),
     /// so a success and a failure alike may differ.
     readings: Vec<ParameterReading>,
+    /// The first token of the stream whose literal two tokens write at the one precedence its
+    /// productions give it, with the halt a parse that succeeds stops with
+    /// ([`scanner::TokenLexing::TiedAtOnePrecedence`]).
+    tied: Option<LexingHalt>,
+}
+
+impl LexingWalk {
+    /// Note `readings`, each once, in the order first met ([`Self::readings`]).
+    fn note(&mut self, readings: Vec<ParameterReading>) {
+        for reading in readings {
+            if !self.readings.contains(&reading) {
+                self.readings.push(reading);
+            }
+        }
+    }
 }
 
 /// Why lexing stopped at a token ([`LexingHalt`]).
@@ -1185,9 +1201,11 @@ pub enum HaltReason {
         declarations: Vec<TokenPrecedenceDeclaration>,
     },
     /// The literal that spells the token is written by two or more tokens at the same highest
-    /// precedence, `precedence`, in the order among literals of one text, while another
-    /// production gives it another precedence ([`tied_tokens_halt_message`]): `declarations`,
-    /// sorted, the first production of each tied token.
+    /// precedence, `precedence`, in the order among literals of one text
+    /// ([`tied_tokens_halt_message`]): `declarations`, sorted, the first production of each tied
+    /// token. Where another production gives the literal another precedence, lexing stops at the
+    /// token; where that precedence is the only one, both tokens are taken and a parse stops only
+    /// if it succeeds (`Scanner::halt_at`).
     TiedTokens {
         literal: String,
         precedence: i32,
@@ -2601,7 +2619,10 @@ impl Grammar {
     }
 
     /// A parse of `input` after the walk of its token stream ([`Self::lexing_walk`]): the walk's
-    /// halt, or the parse, with the readings the walk found the answer rests on.
+    /// halt, or the parse, with the readings the walk found the answer rests on. A parse that
+    /// succeeds over a token two tokens write at its literal's one precedence stops with the
+    /// walk's halt there ([`LexingWalk::tied`]): it read the token as one of them, which the
+    /// lexer's arbitrary choice may not give.
     fn parse_walked(
         &self,
         start: &Sort,
@@ -2612,7 +2633,10 @@ impl Grammar {
         if let Some(halt) = walk.halt {
             return (Err(ParseError::LexingHalt(Box::new(halt))), Vec::new());
         }
-        (self.parse_in_context(start, input, context), walk.readings)
+        match (self.parse_in_context(start, input, context), walk.tied) {
+            (Ok(_), Some(tied)) => (Err(ParseError::LexingHalt(Box::new(tied))), Vec::new()),
+            (parsed, _) => (parsed, walk.readings),
+        }
     }
 
     /// A parse: one filtered attempt and, when it fails, the diagnostic of the failure, within
@@ -2756,12 +2780,15 @@ impl Grammar {
                     walk.halt = Some(halt(reason));
                     return walk;
                 }
-                Some(TokenLexing::Readings(readings)) => {
-                    for reading in readings {
-                        if !walk.readings.contains(&reading) {
-                            walk.readings.push(reading);
-                        }
+                Some(TokenLexing::Readings(readings)) => walk.note(readings),
+                Some(TokenLexing::TiedAtOnePrecedence {
+                    halt: reason,
+                    readings,
+                }) => {
+                    if walk.tied.is_none() {
+                        walk.tied = Some(halt(reason));
                     }
+                    walk.note(readings);
                 }
                 None => {}
             }

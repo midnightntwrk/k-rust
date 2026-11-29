@@ -3234,10 +3234,13 @@ endmodule
 /// highest precedence, which neither row orders, and the rule stops at `ab`: the halt names the
 /// rule, the row of the tied pairing and both tied productions, the one without `prec` marked
 /// so, and does not call the text invalid. A module that writes the literal in no rule compiles
-/// in every case. The same literal at one precedence, `prec(-1)`, in two token productions is
-/// taken ahead of K's `#LowerId` (literal-first, `literal-own-prec-in-rule-view`), and the rule
-/// resolves. Moved: every rule that wrote `ab` stopped at it (cause: per-production,
-/// per-production-token and literal-first implemented).
+/// in every case. `Foo`'s literal alone at `prec(-1)` is taken ahead of K's `#LowerId`
+/// (literal-first, `literal-own-prec-in-rule-view`), and the rule resolves; beside a second
+/// token production at the same `prec(-1)` both take the token, and the rule, which resolves
+/// only by reading `ab` as a `Foo`, stops with the halt at a tie. Moved: every rule that wrote
+/// `ab` stopped at it (cause: per-production, per-production-token and literal-first
+/// implemented); the two at one precedence resolved, `ab` a `Foo` (cause: a8's ruling on the
+/// one-precedence double take).
 #[test]
 fn a_literal_given_two_precedences_lexes_in_a_rule_as_the_token_of_the_higher() {
     let source = |prec: &str, second: &str, rule: &str| {
@@ -3329,12 +3332,22 @@ fn a_literal_given_two_precedences_lexes_in_a_rule_as_the_token_of_the_higher() 
         );
     }
 
-    let one_precedence = "syntax Baz ::= \"ab\" [token, prec(-1)]";
-    let source = source("-1", one_precedence, rule);
+    let alone = source("-1", "", rule);
     let body = only_rule_body(
-        &resolve_rule_bubbles(&lowered(&source)).unwrap_or_else(|error| panic!("{error}")),
+        &resolve_rule_bubbles(&lowered(&alone)).unwrap_or_else(|error| panic!("{error}")),
     );
-    assert!(body.contains("#token(\"ab\",\"Foo\")"), "{source}: {body}");
+    assert!(body.contains("#token(\"ab\",\"Foo\")"), "{alone}: {body}");
+
+    let one_precedence = source("-1", "syntax Baz ::= \"ab\" [token, prec(-1)]", rule);
+    let error = resolve_rule_bubbles(&lowered(&one_precedence)).unwrap_err();
+    let message = error.to_string();
+    assert!(
+        message.contains(&format!(
+            "rule in module \"MAIN\": stopped at the token \"ab\" (5:10), whose lexing \
+             {two_tokens} the literal \"ab\" at the same highest precedence, -1,"
+        )),
+        "{one_precedence}: {message}"
+    );
 }
 
 #[test]

@@ -263,6 +263,14 @@ pub(super) enum TokenLexing {
     /// The token is lexed by the decided defaults of the registry rows given, whose readings
     /// differ in how it lexes, which a program parse records ([`Scanner::halt_at`]).
     Readings(Vec<ParameterReading>),
+    /// The token's literal is written by two or more tokens at the one precedence its
+    /// productions give it, and every one of them takes the token ([`Lexeme::tied_at_one`]): a
+    /// parse that reads it and succeeds stops with the halt given, while a failure, or an
+    /// ambiguity between the tokens, stands, resting on the readings given.
+    TiedAtOnePrecedence {
+        halt: HaltReason,
+        readings: Vec<ParameterReading>,
+    },
 }
 
 /// The reading krust takes of the registry rows `literal-equal-prec-regex`,
@@ -279,9 +287,12 @@ pub const PER_PRODUCTION_TOKEN: &str = "per-production-token";
 
 impl Lexeme {
     /// Whether lexing may halt at a token this literal spells ([`Scanner::halt_at`]): a token
-    /// production writes its own precedence for it, or two productions give it two.
+    /// production writes its own precedence for it, two productions give it two, or two tokens
+    /// share the one they give it ([`Self::tied_at_one`]).
     fn may_halt(&self) -> bool {
-        self.token_precedence_site.is_some() || self.precedence_conflict.is_some()
+        self.token_precedence_site.is_some()
+            || self.precedence_conflict.is_some()
+            || self.tied_at_one().is_some()
     }
 
     /// For a literal, the highest precedence its productions write it at in the order among
@@ -313,6 +324,33 @@ impl Lexeme {
     /// `literal-keyword-and-token-production` orders; `None` otherwise.
     fn tie(&self) -> Option<HaltReason> {
         self.precedence_conflict.as_ref()?;
+        self.tied_tokens()
+    }
+
+    /// For a literal its productions give one precedence, the halt at a token it spells where two
+    /// tokens are written at it (two token productions of different sorts at one `prec`, or a
+    /// keyword beside a token production without `prec`, both at the default zero in the order
+    /// among literals of one text, [`literal_order`]); `None` otherwise.
+    ///
+    /// No other precedence is written, so no token is ranked below another, and both take the
+    /// token ([`Scanner::admits`]): the lexer hands the parse both. The K user manual's lexer
+    /// gives one, chosen arbitrarily (`prec` attribute), and `literal-two-token-productions`
+    /// (`kk:t430-literal-two-prec`) and `literal-keyword-and-token-production`
+    /// (`kk:t431-literal-keyword-and-token`) order only tokens of two precedences. So a parse
+    /// that fails with both fails under each choice, and one that finds both readings reports the
+    /// ambiguity, but one that succeeds has read the token as one of them, which may be the
+    /// choice the lexer does not make: it stops ([`TokenLexing::TiedAtOnePrecedence`]).
+    fn tied_at_one(&self) -> Option<HaltReason> {
+        if self.precedence_conflict.is_some() {
+            return None;
+        }
+        self.tied_tokens()
+    }
+
+    /// The halt at a token this literal spells where two or more tokens are written at the
+    /// highest precedence its productions give it, naming the first production of each; `None`
+    /// where one token is written there, or for a regex.
+    fn tied_tokens(&self) -> Option<HaltReason> {
         let (order, tokens) = self.writings.last_key_value()?;
         (tokens.len() > 1).then(|| {
             let mut declarations = tokens
@@ -603,6 +641,9 @@ impl Scanner {
     /// that writes `prec(p)` beside a regex at `p` or above records literal-first as above. Where
     /// two tokens share the highest precedence, which neither row orders, lexing stops at the
     /// token ([`HaltReason::TiedTokens`]), and its headline names the row of the tied pairing.
+    /// Where they share the one precedence the literal's productions give it, both take the
+    /// token, and a parse that reads it stops with that halt if it succeeds
+    /// ([`TokenLexing::TiedAtOnePrecedence`], [`Lexeme::tied_at_one`]).
     pub(super) fn halt_at(
         &self,
         input: &str,
@@ -679,8 +720,13 @@ impl Scanner {
             }
         }
         // A rule or configuration parse carries no record of a reading to its caller.
-        (view != LexingView::RuleOrConfiguration && !readings.is_empty())
-            .then_some(TokenLexing::Readings(readings))
+        if view == LexingView::RuleOrConfiguration {
+            readings.clear();
+        }
+        if let Some(halt) = literal.tied_at_one() {
+            return Some(TokenLexing::TiedAtOnePrecedence { halt, readings });
+        }
+        (!readings.is_empty()).then_some(TokenLexing::Readings(readings))
     }
 
     /// Whether a production that writes the literal or regex of lexeme `lexeme` at `order` in the
@@ -788,7 +834,14 @@ impl Scanner {
         {
             return Ok(Some(existing));
         }
-        self.register(item, None, declaration)
+        let id = self.register(item, None, declaration)?;
+        // The production writes no token of the literal in the order among literals of one text
+        // ([`Lexeme::writings`]): a token the text's productions write later is not tied with it
+        // ([`Lexeme::tied_at_one`]).
+        if let Some(id) = id {
+            self.lexemes[id].writings.clear();
+        }
+        Ok(id)
     }
 
     /// Mark the lexeme of `item` at `precedence`, as [`Self::register`] reads them, as one of K's

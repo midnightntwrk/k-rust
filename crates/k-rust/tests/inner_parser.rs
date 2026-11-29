@@ -1426,14 +1426,52 @@ fn a_literal_a_keyword_and_a_token_production_write_lexes_as_the_higher_in_eithe
     assert!(parses(&[ignored, keyword], "Bar"));
 }
 
+/// The halt at a tie of `tied` tokens at `precedence` for the literal `ab`, whose headline names
+/// `row`, from a parse of `ab` as `sort`.
+fn assert_tied_at_ab(grammar: &Grammar, sort: &str, precedence: i32, tied: usize, row: &str) {
+    let error = grammar.parse(&Sort::new(sort), "ab").unwrap_err();
+    let ParseError::LexingHalt(ref halt) = error else {
+        panic!("{sort}: expected a lexing halt, got {error:?}");
+    };
+    assert!(
+        matches!(
+            halt.reason,
+            HaltReason::TiedTokens { precedence: at, ref declarations, .. }
+                if at == precedence && declarations.len() == tied
+        ),
+        "{sort}: {halt:?}"
+    );
+    let message = error.to_string();
+    assert!(
+        message.starts_with(&format!(
+            "stopped at the token \"ab\" (1:1), whose lexing {row}"
+        )),
+        "{sort}: {message}"
+    );
+    assert!(
+        message.contains(&format!(
+            "write the literal \"ab\" at the same highest precedence, {precedence}, which places \
+             none of them first"
+        )),
+        "{sort}: {message}"
+    );
+}
+
 /// Two token productions of different sorts that write one literal at the same `prec(2)`, and
-/// no production that gives it another precedence: the scanner sees the literal at one
-/// precedence, so no halt at a tie arises (`HaltReason::TiedTokens` needs a production at
-/// another precedence), and both productions take the token, as they did before KCore's rel51.
-/// Beside a third production at `prec(1)` the two share the highest precedence, and the parse
-/// stops at the literal.
+/// no production that gives it another precedence: the literal has one precedence, and both
+/// productions take the token. The K user manual's lexer gives one of the two, chosen
+/// arbitrarily, and neither `literal-two-token-productions` (`kk:t430-literal-two-prec`) nor
+/// `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`) orders tokens of
+/// one precedence. A parse that succeeds read the token as one of them, which may be the choice
+/// the lexer does not make, so it stops with the halt at a tie (`HaltReason::TiedTokens`) naming
+/// the row of the pairing. A parse that finds both readings reports the ambiguity, and one that
+/// fails with both fails under each choice; both stand. So too for a keyword beside a token
+/// production without `prec`, both at the default zero. Beside a third production at `prec(1)`
+/// the two share the highest precedence, and the parse stops at the literal whatever it
+/// expects. Moved: `ab` parsed as a `Bar` and as a `Baz` (cause: a8's ruling on the one-precedence
+/// double take, a silent pick made a refusal).
 #[test]
-fn a_tie_at_a_literals_only_precedence_does_not_stop_and_one_below_it_does() {
+fn a_tie_at_a_literals_only_precedence_refuses_a_parse_that_reads_one_and_one_below_it_stops() {
     let token = |sort: &str, prec: &str| {
         production(
             sort,
@@ -1442,10 +1480,65 @@ fn a_tie_at_a_literals_only_precedence_does_not_stop_and_one_below_it_does() {
             token_precedence(prec),
         )
     };
+    let subsort = |result: &str, sort: &str| {
+        production(result, vec![nonterminal(sort)], None, Attributes::default())
+    };
+    let other = production(
+        "Qux",
+        vec![ProductionItem::Terminal("q".into())],
+        Some("q"),
+        Attributes::default(),
+    );
+    let two_tokens = "literal-two-token-productions (kk:t430-literal-two-prec, default \
+                      per-production; ticket krust-rel51-pending-literal-two-token-productions) \
+                      does not order: two token productions of different sorts";
+    let keyword_and_token = "literal-keyword-and-token-production \
+                             (kk:t431-literal-keyword-and-token, default per-production-token, \
+                             which rests on kk:t430-literal-two-prec; ticket \
+                             krust-rel51-pending-literal-keyword-and-token-production) does not \
+                             order: a keyword and a token production";
+    let mut plain = Attributes::default();
+    plain.insert("token", serde_json::json!(""));
+    let keyword = production(
+        "Bar",
+        vec![ProductionItem::Terminal("ab".into())],
+        Some("kw"),
+        Attributes::default(),
+    );
+    let unprecedented = production(
+        "Baz",
+        vec![ProductionItem::Terminal("ab".into())],
+        None,
+        plain,
+    );
+    for (tied, row) in [
+        ([token("Bar", "2"), token("Baz", "2")], two_tokens),
+        ([keyword, unprecedented], keyword_and_token),
+    ] {
+        let precedence = if row == two_tokens { 2 } else { 0 };
+        let mut sentences = tied.to_vec();
+        sentences.extend([subsort("Pgm", "Bar"), subsort("Pgm", "Baz"), other.clone()]);
+        let grammar = Grammar::from_sentences(&sentences).unwrap();
+        for sort in ["Bar", "Baz"] {
+            assert_tied_at_ab(&grammar, sort, precedence, 2, row);
+        }
+        assert!(
+            matches!(
+                grammar.parse(&Sort::new("Pgm"), "ab"),
+                Err(ParseError::Ambiguous { ref alternatives, .. }) if alternatives.len() == 2
+            ),
+            "{row}"
+        );
+        assert!(
+            matches!(
+                grammar.parse(&Sort::new("Qux"), "ab"),
+                Err(ParseError::NoParse { .. })
+            ),
+            "{row}"
+        );
+        assert!(grammar.parse(&Sort::new("Qux"), "q").is_ok(), "{row}");
+    }
     let tied = [token("Bar", "2"), token("Baz", "2")];
-    let grammar = Grammar::from_sentences(&tied).unwrap();
-    assert!(grammar.parse(&Sort::new("Bar"), "ab").is_ok());
-    assert!(grammar.parse(&Sort::new("Baz"), "ab").is_ok());
 
     let below = [token("Foo", "1"), tied[0].clone(), tied[1].clone()];
     let error = Grammar::from_sentences(&below)

@@ -796,19 +796,33 @@ impl Grammar {
             })
             .collect::<BTreeSet<_>>();
         for terminal in terminals {
-            self.add_production_with_lexical(
-                result.clone(),
-                &[ProductionItem::Terminal(terminal)],
-                None,
-                ProductionOptions {
-                    token: true,
-                    shares_literals: true,
-                    ..ProductionOptions::default()
-                },
-                &BTreeMap::new(),
-            )?;
+            self.add_terminal_token_reading(result.clone(), terminal)?;
         }
         Ok(())
+    }
+
+    /// Add the token production `result ::= "terminal" [token]`, krust's construction that only
+    /// reads a literal the text's productions write (a `#CellName` or a `KLabel` reading of a
+    /// terminal): it declares no precedence, shares the lexeme they registered
+    /// ([`Scanner::register_shared`]), writes no token in the order among literals of one text,
+    /// and so is tied with none of theirs, and takes the token whichever production's it is
+    /// ([`Scanner::admits`]).
+    pub(crate) fn add_terminal_token_reading(
+        &mut self,
+        result: Sort,
+        terminal: String,
+    ) -> Result<(), ParseError> {
+        self.add_production_with_lexical(
+            result,
+            &[ProductionItem::Terminal(terminal)],
+            None,
+            ProductionOptions {
+                token: true,
+                shares_literals: true,
+                ..ProductionOptions::default()
+            },
+            &BTreeMap::new(),
+        )
     }
 
     pub(super) fn identify_productive_unary_cycles(&mut self) {
