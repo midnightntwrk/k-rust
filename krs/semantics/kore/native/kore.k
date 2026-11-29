@@ -7818,13 +7818,14 @@ module KORE-NATIVE
   // t178's then meet this one at a complementary literal each.
   rule replAtDom(L, I, N, _, _) => h2None
     requires 0 <=Int I andBool notBool I +Int N <Int L andBool notBool I +Int N ==Int L andBool N >Int 0
-  // kk:t448-replaceat-empty-off-range, decided default rest (replaceat-empty-off-range): an empty src
-  // at I < 0 or I > L. The #False sentence gives no value there (letter) and the description dest
-  // (the vacuous replacement), and no outcome satisfies both, so the text states nothing: each
-  // interpretation gives its own Bytes or none, and the application stays a residual of unknown
-  // definedness (h2Rest, as [t494-below-zero-rest]). Alternatives: letter, t448-letter-taken (no
-  // value); description, t448-description-taken (dest).
-  rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
+  // kk:t448-replaceat-empty-off-range, decided default description (replaceat-empty-off-range): an
+  // empty src at I < 0 or I > L. The value is dest with the N bytes starting at I replaced by src's
+  // (2143-2144), and the #False sentence (2146-2147) is about those replaced positions, as
+  // [t178-replaceat-end-bound] reads it. At N = 0 there is no replaced position, so none lies
+  // outside dest and nothing is replaced: the value is dest at every I, replacing nothing
+  // (h2Bytes(D), D itself; no host call). Alternatives: letter, t448-letter-taken (no value);
+  // rest, t448-rest-taken (a residual of unknown definedness, as [t494-below-zero-rest]).
+  rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D) requires N ==Int 0 andBool (I <Int 0 orBool I >Int L)
   // kk:t447-replaceat-memset-negative-start, decided default no-value (bytes-negative-start): I < 0
   // whose end I + N is a valid index.
   rule [t447-replaceat-negative-start]: replAtDom(L, I, N, _, _) => h2None

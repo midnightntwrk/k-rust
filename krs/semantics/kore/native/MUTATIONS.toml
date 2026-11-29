@@ -1705,19 +1705,19 @@ misunderstanding = "kk:t179-memset-bounds's point (a memset run of count >= 1 th
 
 [[mutation]]
 id = "t448-letter-taken"
-misunderstanding = "kk:t448-replaceat-empty-off-range's reading letter is taken: replaceAtBytes of an empty src at an index below 0 or past dest's length has no value, by the #False sentence alone; the registry's decided default is rest (kcore/open-points.toml replaceat-empty-off-range), the two sentences conflicting there so that the text states nothing. The edit is at the labelled rule t448-replaceat-empty-rest (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below (index -1) and c822-kddefcite-t448-replaceat-empty-past (index 3) kill it: under rest the application is a residual whose definedness the c-term's step to d does not settle, KK-EQ-SILENT; under letter go's rule gives go no successor (t03's decided default applied-blocks), {}"
+misunderstanding = "kk:t448-replaceat-empty-off-range's reading letter is taken: replaceAtBytes of an empty src at an index below 0 or past dest's length has no value, by the #False sentence alone; the registry's decided default is description (kcore/open-points.toml replaceat-empty-off-range), the #False sentence being about the replaced positions, of which an empty src has none, so the value is dest. The edit is at the labelled rule t448-replaceat-empty-description (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below (index -1) and c822-kddefcite-t448-replaceat-empty-past (index 3) kill it: under description go steps to c of dest and that to d, {d}; under letter go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest'''
-  replace = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2None'''
+  find = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
+  replace = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, _, _) => h2None'''
 
 [[mutation]]
-id = "t448-description-taken"
-misunderstanding = "kk:t448-replaceat-empty-off-range's reading description is taken: replaceAtBytes of an empty src at an index below 0 or past dest's length is dest, the vacuous replacement of no bytes; the registry's decided default is rest (kcore/open-points.toml replaceat-empty-off-range). The edit is at the labelled rule t448-replaceat-empty-rest (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below and c822-kddefcite-t448-replaceat-empty-past kill it: under rest KK-EQ-SILENT; under description go steps to c of dest and that to d, {d}"
+id = "t448-rest-taken"
+misunderstanding = "kk:t448-replaceat-empty-off-range's reading rest is taken: at an empty src at an index below 0 or past dest's length the text's two sentences are read as conflicting, the #False sentence giving no value and the description dest, so the text states nothing and the application is a residual of unknown definedness (h2Rest); the registry's decided default is description (kcore/open-points.toml replaceat-empty-off-range: the #False sentence is about the replaced positions, of which an empty src has none, so the value is dest). The edit is at the labelled rule t448-replaceat-empty-description (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below and c822-kddefcite-t448-replaceat-empty-past kill it: under description {d}; under rest the residual's definedness is not settled by the c-term's step to d, KK-EQ-SILENT"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest'''
-  replace = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
+  find = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
+  replace = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, _, _) => h2Rest'''
 
 [[mutation]]
 id = "t790-by-kywd-taken"
