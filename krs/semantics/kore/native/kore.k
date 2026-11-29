@@ -2722,10 +2722,59 @@ module KORE-NATIVE
   // element: identity is the same term, and the one-value facts (valuesIn) state one element of
   // f(Vs) without naming it.
 
+  // Several valuations (kk:t38-collection-patterns [ruling] and reason (2)): a left side may denote T
+  // at more than one valuation, a collection pattern at each split of T's collection (section 12,
+  // "matching a collection pattern"). matchedAll(Ths): every element of T is in L at each valuation
+  // of Ths, a List of at least two Maps, pairwise different; one valuation is matched, none apart.
+  // Below a head the alternatives are accs(As), one acc for each, each read as an acc is (its own
+  // valuation, flags and Why), and their verdicts joined (mAdd, mDone): the valuations of the
+  // matched ones, the apart ones dropping out; where one is undecided, whether its valuation exists
+  // rests on the fact it names, and so do T's successors, so the join is undecided, the worse Why.
   syntax Match ::= matched(Map)      [symbol(matched)]
+                 | matchedAll(List)  [symbol(matchedAll)]
                  | "apart"           [symbol(apart)]
                  | undecided(Answer) [symbol(undecided)]
   syntax Acc ::= acc(Map, Bool, Bool, Why) [symbol(acc)]   // the valuation, an argument apart, two occurrences apart, why undecided
+               | accs(List)                [symbol(accs)]  // at least two alternatives, each an acc
+  syntax MAcc ::= mAcc(List, Why) [symbol(mAcc)]           // the valuations joined so far, pairwise different; the worse undecided Why
+  syntax MAcc ::= mAdd(MAcc, Match) [function, total, symbol(mAdd)]
+  syntax Match ::= mDone(MAcc)      [function, total, symbol(mDone)]
+  syntax List ::= addVal(List, Map)  [function, total, symbol(addVal)]
+                | addVals(List, List) [function, total, symbol(addVals)]
+  rule mAdd(mAcc(L, W), matched(Th)) => mAcc(addVal(L, Th), W)
+  rule mAdd(mAcc(L, W), matchedAll(Ths)) => mAcc(addVals(L, Ths), W)
+  rule mAdd(mAcc(L, W), apart) => mAcc(L, W)
+  rule mAdd(mAcc(L, W), undecided(A:Answer)) => mAcc(L, worse(W, why(A)))
+  rule addVal(L, Th) => L ListItem(Th) requires notBool Th in L
+  rule addVal(L, Th) => L requires Th in L
+  rule addVals(L, .List) => L
+  rule addVals(L, ListItem(Th:Map) Ths) => addVals(addVal(L, Th), Ths)
+  rule addVals(L, ListItem(_) Ths) => addVals(L, Ths) [owise]
+  rule mDone(mAcc(_, why(A:Answer))) => undecided(A)
+  rule mDone(mAcc(.List, noWhy)) => apart
+  rule mDone(mAcc(ListItem(Th:Map), noWhy)) => matched(Th)
+  rule mDone(mAcc(ListItem(A) ListItem(B) L, noWhy)) => matchedAll(ListItem(A) ListItem(B) L)
+  rule mDone(_) => undecided(unsupported(ticketUnbuilt())) [owise]   // a valuation that is no Map: none is joined
+  // The alternatives, flattened (an alternative of an alternative is one of the whole) and kept as
+  // one acc where there is one.
+  syntax Acc ::= accsOf(List)          [function, total, symbol(accsOf)]
+  syntax List ::= flatAccs(List)       [function, total, symbol(flatAccs)]
+                | addEach(Facts, Acc, List)  [function, total, symbol(addEach)]
+                | addAll(Facts, List, Match) [function, total, symbol(addAll)]
+  rule accsOf(L) => accsNorm(flatAccs(L))
+  syntax Acc ::= accsNorm(List) [function, total, symbol(accsNorm)]
+  rule accsNorm(ListItem(A:Acc)) => A
+  rule accsNorm(ListItem(A) ListItem(B) L) => accs(ListItem(A) ListItem(B) L)
+  rule accsNorm(_) => acc(.Map, true, false, noWhy) [owise]   // no alternative: no valuation; none is built (at least two valuations)
+  rule flatAccs(.List) => .List
+  rule flatAccs(ListItem(accs(L1)) L) => flatAccs(L1) flatAccs(L)
+  rule flatAccs(ListItem(A) L) => ListItem(A) flatAccs(L) [owise]
+  rule addEach(_, _, .List) => .List
+  rule addEach(Fa, A, ListItem(Th:Map) Ths) => ListItem(addMatch(Fa, A, matched(Th))) addEach(Fa, A, Ths)
+  rule addEach(Fa, A, ListItem(_) Ths) => addEach(Fa, A, Ths) [owise]
+  rule addAll(_, .List, _) => .List
+  rule addAll(Fa, ListItem(A:Acc) As, M) => ListItem(addMatch(Fa, A, M)) addAll(Fa, As, M)
+  rule addAll(Fa, ListItem(_) As, M) => addAll(Fa, As, M) [owise]
 
   syntax Match ::= match(Facts, KorePattern, KorePattern)            [function, total, symbol(match)]
                  | argsDone(Facts, KorePattern, Acc)                 [function, total, symbol(argsDone)]
@@ -2824,9 +2873,13 @@ module KORE-NATIVE
     => matchArgs(Fa, Ps, Ts, addMatch(Fa, A, match(Fa, P, T)))
   rule matchArgs(_, _, _, A) => A [owise]   // the numbers agree: the patterns are valid
 
-  rule addMatch(Fa, A, matched(Th)) => mergeSub(Fa, A, Th, keys_list(Th))
+  rule addMatch(Fa, acc(Th0, B, C, W), matched(Th)) => mergeSub(Fa, acc(Th0, B, C, W), Th, keys_list(Th))
   rule addMatch(_, acc(Th, _, C, W), apart) => acc(Th, true, C, W)
   rule addMatch(_, acc(Th, B, C, W), undecided(A:Answer)) => acc(Th, B, C, worse(W, why(A)))
+  // Several valuations: one alternative for each (matchedAll, above); alternatives take each
+  // further verdict alike.
+  rule addMatch(Fa, acc(Th0, B, C, W), matchedAll(Ths)) => accsOf(addEach(Fa, acc(Th0, B, C, W), Ths))
+  rule addMatch(Fa, accs(As), M) => accsOf(addAll(Fa, As, M))
 
   rule mergeSub(_, A, _, .List) => A
   rule mergeSub(Fa, acc(Th, B, C, W), Th2, ListItem(V) Vs) => mergeSub(Fa, acc(Th:Map [ V <- Th2:Map [ V ] ], B, C, W), Th2, Vs)
@@ -2846,7 +2899,16 @@ module KORE-NATIVE
     requires B orBool C
   rule argsDone(_, _, acc(_, false, false, why(A:Answer))) => undecided(A)
   rule argsDone(_, _, acc(Th, false, false, noWhy)) => matched(Th)
+  rule argsDone(Fa, P:KorePattern, accs(As)) => mDone(argsEach(Fa, P, As, mAcc(.List, noWhy)))   // each alternative's verdict, joined
   rule argsDone(_, _, _) => undecided(unsupported(ticketUnbuilt())) [owise]
+  syntax MAcc ::= argsEach(Facts, KorePattern, List, MAcc) [function, total, symbol(argsEach)]
+                | andEach(Facts, KorePattern, List, MAcc)  [function, total, symbol(andEach)]
+  rule argsEach(_, _, .List, M) => M
+  rule argsEach(Fa, P:KorePattern, ListItem(A:Acc) As, M) => argsEach(Fa, P, As, mAdd(M, argsDone(Fa, P, A)))
+  rule argsEach(Fa, P:KorePattern, ListItem(_) As, M) => argsEach(Fa, P, As, M) [owise]
+  rule andEach(_, _, .List, M) => M
+  rule andEach(Fa, P:KorePattern, ListItem(A:Acc) As, M) => andEach(Fa, P, As, mAdd(M, andDone(Fa, P, A)))
+  rule andEach(Fa, P:KorePattern, ListItem(_) As, M) => andEach(Fa, P, As, M) [owise]
   // The symbols that must be one way for an apart argument (C false) or two apart occurrences (C
   // true) to make the head apart: the head alone, or every symbol of the head's subpattern. Before
   // KK-POSTL6 this was oneWayAll over SetItem(F) or over symsOf(P); oneWayAll of one symbol is
@@ -2881,6 +2943,7 @@ module KORE-NATIVE
   rule andDone(Fa, P:KorePattern, acc(_, false, true, W)) => apartBelow(oneWayIn(Fa, P), W)
   rule andDone(_, _, acc(_, false, false, why(A:Answer))) => undecided(A)
   rule andDone(_, _, acc(Th, false, false, noWhy)) => matched(Th)
+  rule andDone(Fa, P:KorePattern, accs(As)) => mDone(andEach(Fa, P, As, mAcc(.List, noWhy)))   // each alternative's verdict, joined
 
   syntax KorePattern  ::= subst(Map, KorePattern)    [function, total, symbol(subst)]
   syntax KorePatterns ::= substAll(Map, KorePatterns) [function, total, symbol(substAll)]
@@ -2919,8 +2982,20 @@ module KORE-NATIVE
   syntax List ::= results(Ctx, Map, List, KorePattern) [function, total, symbol(results)]
   rule results(_, _, .List, _) => .List
   rule results(Cx, Sg, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => ListItem(reqRes(I, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), R)) results(Cx, Sg, Rs, T)
+    => resOf(I, lhsReq(L), match(cxFa(Cx), lhsTerm(L), T), R) results(Cx, Sg, Rs, T)
   rule results(Cx, Sg, ListItem(_) Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
+  // A rule's verdicts at T: one for each valuation of its left side (kk:t38-collection-patterns
+  // [ruling] "a rule gives a successor for each such substitution", reason (2): the axiom holds at
+  // every valuation, and at each every element the left side denotes has a successor among the
+  // right side's), each of the rule's number, its requires judged at its own valuation; every other
+  // verdict is one.
+  syntax List ::= resOf(Int, Req, Match, KorePattern)   [function, total, symbol(resOf)]
+                | resEach(Int, Req, List, KorePattern)  [function, total, symbol(resEach)]
+  rule [t38-successor-each-substitution]: resOf(I, Q, matchedAll(Ths), R:KorePattern) => resEach(I, Q, Ths, R)
+  rule resOf(I, Q, M, R:KorePattern) => ListItem(reqRes(I, Q, M, R)) [owise]
+  rule resEach(_, _, .List, _) => .List
+  rule resEach(I, Q, ListItem(Th:Map) Ths, R:KorePattern) => ListItem(reqRes(I, Q, matched(Th), R)) resEach(I, Q, Ths, R)
+  rule resEach(I, Q, ListItem(_) Ths, R:KorePattern) => resEach(I, Q, Ths, R) [owise]
 
   // A rule's requires at T (KDREQ; section 2, lhsReq), judged where the term part matches, at the
   // match's valuation Th, as a premise is (jdg, section 7): evaluated with no application around it,
@@ -3327,6 +3402,7 @@ module KORE-NATIVE
   rule elemIn(Fa, X:KorePattern, ListItem(Y:KorePattern) L, C) => elemAt(Fa, X, L, C, match(Fa, X, Y))
   rule elemIn(_, _, _, _) => cmpUndecided [owise]
   rule elemAt(_, _, _, _, matched(_)) => cmpSame
+  rule elemAt(_, _, _, _, matchedAll(_)) => cmpSame   // two finals: one valuation at most (mDone), so none reaches it
   rule elemAt(Fa, X:KorePattern, L, C, apart) => elemIn(Fa, X, L, C)
   rule elemAt(Fa, X:KorePattern, L, _, undecided(_)) => elemIn(Fa, X, L, cmpUndecided)
 
@@ -3367,7 +3443,7 @@ module KORE-NATIVE
   rule residResults(Cx, Sg, Rs, T:KorePattern) => results(Cx, Sg, Rs, T) [owise]
   rule residResultsBy(_, _, _, .List, _) => .List
   rule residResultsBy(Cx, Sg, D, ListItem(rl(I, L:KorePattern, R:KorePattern)) Rs, T:KorePattern)
-    => ListItem(reqRes(I, lhsReq(L), residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T)), R)) residResultsBy(Cx, Sg, D, Rs, T)
+    => resOf(I, lhsReq(L), residMatch(cxFa(Cx), lhsTerm(L), D, match(cxFa(Cx), lhsTerm(L), T)), R) residResultsBy(Cx, Sg, D, Rs, T)
   rule residResultsBy(Cx, Sg, D, ListItem(_) Rs, T:KorePattern) => residResultsBy(Cx, Sg, D, Rs, T) [owise]
   syntax Match ::= residMatch(Facts, KorePattern, KItem, Match) [function, total, symbol(residMatch)]
                  | residApart(Bool, Match)                       [function, total, symbol(residApart)]
@@ -4630,6 +4706,9 @@ module KORE-NATIVE
   rule argsJd(_, _, _, _, acc(_, B, C, _)) => eqFails requires B orBool C
   rule argsJd(_, _, _, _, acc(_, false, false, why(A:Answer))) => eqStop(evStop(A))
   rule argsJd(Cx, Sg, Stk, P:KorePattern, acc(Th, false, false, noWhy)) => eqOf(conj(Cx, Sg, Stk, Th, conjOf(P)))
+  // Several valuations come only from a collection pattern, which ctorTerms does not read in an
+  // equation's arguments (section 12, "matching a collection pattern"): none reaches here.
+  rule argsJd(_, _, _, _, accs(_)) => eqStop(evStop(unsupported(ticketHookLhs())))
   rule eqOf(pj(Th, jHolds)) => eqHolds(Th)
   rule eqOf(pj(_, jFails)) => eqFails
   rule eqOf(pj(_, jStop(E))) => eqStop(E)
@@ -4711,6 +4790,7 @@ module KORE-NATIVE
   rule twoValues(noWhy, apart) => evNoModel
   rule twoValues(noWhy, undecided(A:Answer)) => evStop(A)
   rule twoValues(noWhy, matched(_)) => evStop(unsupported(ticketEqS1()))   // two distinct ground terms never match
+  rule twoValues(noWhy, matchedAll(_)) => evStop(unsupported(ticketEqS1()))   // nor at several valuations
 
   syntax List ::= distinct(List, List) [function, total, symbol(distinct)]   // the terms once each, in order
   rule distinct(.List, Acc) => Acc
@@ -4831,6 +4911,7 @@ module KORE-NATIVE
   rule boundBy(Fa, Th, matched(Th2), J) => merged(Fa, Th, Th2, keys_list(Th2), J)
   rule boundBy(_, Th, apart, J) => pj(Th, jAnd(J, jFails))
   rule boundBy(_, Th, undecided(A:Answer), J) => pj(Th, jAnd(J, jStop(evStop(A))))
+  rule boundBy(_, Th, matchedAll(_), J) => pj(Th, jAnd(J, jStop(evStop(unsupported(ticketHookLhs())))))   // a collection pattern, which ctorTerm does not read here: none reaches it
   // The bindings added; a variable bound before at another value compared with it. The verdict
   // is a conjunction, so the order of the keys does not change it.
   rule merged(_, Th, _, .List, J) => pj(Th, J)
@@ -4845,6 +4926,7 @@ module KORE-NATIVE
   rule sameOne(apart) => jFails
   rule sameOne(undecided(A:Answer)) => jStop(evStop(A))
   rule sameOne(matched(_)) => jHolds
+  rule sameOne(matchedAll(_)) => jHolds   // two ground values: one valuation at most (mDone), so none reaches it
 
   rule judgeRest(_, _, _, .List, R) => R
   rule judgeRest(Cx, Sg, Stk, ListItem(C:KorePattern) Cs, pj(Th, J)) => judgeRest(Cx, Sg, Stk, Cs, pj(Th, jAnd(J, jdg(Cx, Sg, Stk, Th, C))))
@@ -6442,6 +6524,8 @@ module KORE-NATIVE
   rule keqBy(noWhy, apart) => hargs(ListItem(hEqK(false)))
   rule keqBy(why(A:Answer), matched(_)) => hargsStop(A)
   rule keqBy(why(A:Answer), apart) => hargsStop(A)
+  rule keqBy(noWhy, matchedAll(_)) => hargs(ListItem(hEqK(true)))   // two values: one valuation at most (mDone), so none reaches these two
+  rule keqBy(why(A:Answer), matchedAll(_)) => hargsStop(A)
   rule keqBy(W, undecided(A:Answer)) => hargsStop(whyAnswer(worse(W, why(A))))
   rule hookBy(true, _, _, hargsStop(A:Answer)) => evStop(A)
 
@@ -8981,6 +9065,8 @@ module KORE-NATIVE
   rule keyBy(Fa, K1:KorePattern, K2:KorePattern) => keyOf(match(Fa, K1, K2), worse(valuesIn(Fa, K1), valuesIn(Fa, K2)))
   rule keyOf(matched(_), noWhy) => kSame
   rule keyOf(matched(_), why(A:Answer)) => kUndec(why(A))
+  rule keyOf(matchedAll(_), noWhy) => kSame   // two values: one valuation at most (mDone), so none reaches these two
+  rule keyOf(matchedAll(_), why(A:Answer)) => kUndec(why(A))
   rule keyOf(apart, _) => kApart
   rule keyOf(undecided(A:Answer), _) => kUndec(why(A))
 
