@@ -49,18 +49,38 @@
 #   c(r, x) is {1} and c(x, x) is {0}, which no rule's left side holds, final
 #   (kk:t06-final-configuration); with c(1, 1) = {1} instead, c(x, x) is c(r, x)'s element and steps
 #   (kk:t02-step-successors [ruling.kore] (1), (2)). Every term of both models is one element, so both
-#   are models under either reading of t400, and the theory fixes no list of ends there under either.
+#   are models under either reading of t400, and no list of bare terms is the end there under either:
+#   the end is the conditioned list below.
 #   Under constructors-unless-equated (the registry's default since KCore's rel53). The unit law, a
 #   sentence a convention adds, no claim, with c on its left side, heads an equation with c, so the
 #   reading states no no confusion of c (its answer: "At a symbol c with unit{}(e()) ... the attribute
 #   states neither c's injectivity nor c apart from e or another constructor of the sort, and the text
-#   keeps a model"). The two models above are models under it too, and the theory fixes no list of ends:
-#   the unstated fact's case, kk:t423-unstated-fact-conditional-end's conditioned finals list, which no
-#   executor emits before its normal form is ruled (../SCHEMA.md 2.3); the interim answer is
-#   unsupported("KK-WAVE0-L3-UNSTATED").
-#   The strict end. stated-laws-only and constructors-unless-equated give no set of ends and the other
-#   two readings give no model, so t396's point bears and the strict end is
-#   open("kk:t396-ctor-attribute-alone"). In default mode the end is the interim ticket, the
+#   keeps a model"). The two models above are models under it too, and no list of bare terms is the end:
+#   under the decided reading the theory is fixed, and whether c(x, x) is c(r, x)'s element is a fact it
+#   does not state, kk:t423-unstated-fact-conditional-end's kind (its reason (6)(ii); k-rust-a8's ruling
+#   of 2026-11-30, CONDEND2: t423 (6)(ii) rules the end form). The facts beside it are written: c and x
+#   one element each (r's count does not enter: c(x, x) is one element whatever c(r, x) denotes), and
+#   the fact is a pattern of the text's own symbols, so (7)'s limit is not met and the end is one
+#   conditioned list (../SCHEMA.md 2.3, CONDNF):
+#   - where c(x, x) shares no element with c(r, x), no rule applies and c(x, x) is final, W1's
+#     \and{SortS{}}(c(x, x), \not{SortS{}}(c(r, x)));
+#   - where it is c(r, x)'s element (W2's predicate \ceil{SortS{}, SortS{}}(\and{SortS{}}(c(r, x),
+#     c(x, x))), its operands in A4's order, Lblr before Lblx), it steps to x's element, and whether x is
+#     c(r, x)'s element is again not stated (S = {0, 1, 2}, e = {0}, r = {2}, x = {1}, the law,
+#     c(1, 1) = c(2, 1) = {2}: x is not; with c(1, 1) = c(2, 1) = {1} it is). Where x is not, x is final
+#     under both conditions, \and{SortS{}}(x, \not{SortS{}}(c(r, x)), \ceil{..}(..)); where it is, x
+#     steps to x again under the same conditions, a state seen, and gives no final.
+#   So the end is those two finals in every model: in the model S = {0, 1} above with c(1, 1) = {0}
+#   (c(x, x) outside c(r, x)) the first denotes {0} and the second nothing; with c(1, 1) = {1} both
+#   denote nothing (x loops); in the three-element model with c(1, 1) = c(2, 1) = {2} the first denotes
+#   nothing and the second {1}. kore.k computes it by section 5b's split at a left side with the state's
+#   head (KDC26), and again at x: rules [t423-condnf-split], [t13-condnf-cut-apart],
+#   [t14-condnf-decided], [t423-condnf-final]. Until CONDEND2 this control expected the interim
+#   unsupported("KK-WAVE0-L3-UNSTATED"), which kore.k no longer answered after KDC26.
+#   The strict end. stated-laws-only and constructors-unless-equated each give the conditioned list
+#   above (neither states c's injectivity here, and the argument reads nothing else of t396), and the
+#   other two readings give no model, so t396's point bears and the strict end is
+#   open("kk:t396-ctor-attribute-alone"). In default mode the end is the conditioned list, the
 #   [default_end] below (until rel53 the default was constructors-for-sort and the end nomodel("kk:t100-ctor-unit")).
 #   What this control kills. t396-constructors-for-sort-taken (MUTATIONS.toml) states c's one-way fact
 #   whatever sentences stand, and with it the no-model check (kore.k section 3, case (c)) gives
@@ -74,4 +94,4 @@ MODULE = "C125-KDEFAULTS-T396-UNIT-ONE-WAY"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`_Set_`(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))),`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Not`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList))))),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lblx\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))),`.List{\"kore'Patterns\"}`(.KList))))))))" } }]

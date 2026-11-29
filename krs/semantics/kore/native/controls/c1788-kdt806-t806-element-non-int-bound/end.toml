@@ -1,0 +1,23 @@
+# The end the native kore.k must give the control c1788-kdt806-t806-element-non-int-bound (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1788-KDT806-T806-ELEMENT-NON-INT-BOUND"
+argument = '''
+Lane T806: elementRng at a pair whose bounds are not Int, kk:t806-rangemap-non-int-arguments (settled).
+The text: as c1403's, with T declared with STRING.String's sort hook and the subsort pair T < KItem
+beside N < KItem; no sort is below N or T, so the injections of N and of T into KItem share no element
+(kk:t401-inj-ctor-distinct (2)). Write n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and "s" for
+inj{SortT{}, SortKItem{}}(\dv{SortT{}}("s")); elem carries no injective{}(), so kk:t469's
+injective-attribute is not reached.
+The start is r(lod(["a", "z") r|-> 1, 0, 9)). "a" and "z" are Strings, no Int: the pair is no range of
+a range map, and elementRng has no value at it (t806's statement: ["a", "z") r|-> 1 denotes nothing).
+So lod, total, has none at it (kk:t30-hooks-strict; its total{}() speaks of elements, and its argument
+denotes none), and r has none. The start denotes nothing, and the end is done of the empty set
+(kk:t07-undefined-initial-term); no rewrite axiom is written. The end is settled.
+It kills t806-element-non-int-bound-unit-taken (measured by krust krun of the mutant's own kcompile, T806): taken, the pair is read as a range holding no key and
+["a", "z") r|-> 1 as .RangeMap, the map binding no key, so lod gives the default and the end is {r(9)}.
+'''
+
+[[end]]
+finals = []

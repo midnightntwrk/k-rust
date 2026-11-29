@@ -6713,7 +6713,7 @@ mod tests {
         // The sign of a zero token of a format the evaluator reads from the token alone is that
         // of the zero it names.
         assert_written_sign("FLOAT.sign", &[float_term("0e0p2x2")], boolean(false));
-        // The sign of the NaN of such a format is the point nan-literal-identity: a default-mode
+        // The sign of the NaN of such a format is the point nan-literal-sign: a default-mode
         // scope takes `one-positive-nan` and records it, and work in no scope withholds.
         {
             use crate::open_point::{
@@ -8294,7 +8294,7 @@ mod tests {
         assert_eq!(destination.class, ChosenClass::FloatDestination);
         assert!(destination.withheld_in_proof);
         // `signFloat` of a NaN is no class: its sign is the decided registry point
-        // nan-literal-identity, read in the evaluator (`float::float_sign`).
+        // nan-literal-sign, read in the evaluator (`float::float_sign`).
         assert_eq!(
             chosen_value(
                 "FLOAT.sign",

@@ -266,7 +266,7 @@ const CONTROLS: &[Program] = &[
     program("collection-member-order", PROBES, "choiceOne(1)"),
     program("float-destination", PROBES, "mixed(0.5)"),
     // Moved from the probes, where it was the mark `nan-sign`: `signFloat` of a NaN is the
-    // decided point nan-literal-identity, whose default `one-positive-nan` a default-mode run
+    // decided point nan-literal-sign, whose default `one-positive-nan` a default-mode run
     // records, no class, which no seed changes.
     program("float-nan-literal-identity", PROBES, "nan(0.0)"),
     program("float-zero-literal-sign", PROBES, "sg(-0.0)"),

@@ -291,7 +291,14 @@ impl<'a> VerifyContext<'a> {
             // `\right-assoc{}(f(a1, ..., an))` denotes `f(a1, f(a2, ...f(an-1, an)...))`:
             // a fold of a binary head over one or more operands, whose single-operand case
             // is the operand itself. It is well formed when every application of the fold
-            // is.
+            // is. With no operand there is no fold: the form is no pattern, whatever the head
+            // (kk:t691-assoc-chain (1)(f)).
+            if arguments.is_empty() {
+                return Err(ctx.error(
+                    "An associative application with no operands is no pattern \
+                     (kk:t691-assoc-chain (1)(f)).",
+                ));
+            }
             let [left, right] = expected_arguments.as_slice() else {
                 return Err(ctx.error(format!(
                     "Associative application needs a binary head, but '{}' takes {} operands.",
@@ -303,7 +310,7 @@ impl<'a> VerifyContext<'a> {
             // each application checks its first argument, then reads and checks its second,
             // so the two forms report the same failure first.
             let Some((first, rest)) = arguments.split_first() else {
-                return Err(ctx.error("Associative application needs at least one operand."));
+                unreachable!("an associative application with no operand returned above");
             };
             match associativity {
                 // `f(…f(f(a1, a2), a3)…, an)`: each application reads its first argument, the
