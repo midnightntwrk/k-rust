@@ -475,9 +475,10 @@ pub struct ComputedRuleAttributes {
     /// any other form. False for every other rule. Set when the definition is loaded, on every
     /// route.
     pub association_open: bool,
-    /// For a rewrite rule, the registry rows its `requires` reads where its condition slot's
-    /// encoding `\equals{Bool, S}(P, true)` is read as "`P` holds" ([`RequiresReads`]). Empty for
-    /// every other rule. Set when the definition is loaded, on every route.
+    /// For a rewrite rule or a term equation (a function's, a simplification's, a ceil axiom's),
+    /// the registry rows its `requires` reads where its condition slot's encoding
+    /// `\equals{Bool, S}(P, true)` is read as "`P` holds" ([`RequiresReads`]). Empty for every
+    /// other rule. Set when the definition is loaded, on every route.
     pub requires_reads: RequiresReads,
     /// The literals of the sentence whose element the literal rules leave open, as written, in
     /// first-read order (`crate::literal`): an execution marks every attempt of the rule, and
@@ -2912,9 +2913,40 @@ pub fn internalize_axiom(
         {
             rule.computed_attributes.unbound_result_variables =
                 equation_unbound_result_variables(rule);
+            rule.computed_attributes.requires_reads = equation_requires_reads(axiom);
         }
     }
     Ok(rules)
+}
+
+/// [`RequiresReads`] of a term equation's `requires` (a function's with its evaluated premise
+/// conjoined, a simplification's, a ceil axiom's), the condition slot the load reads with
+/// [`PredicateReading::Slot`], its root a positive position. Empty for every other axiom.
+fn equation_requires_reads(axiom: &ClassifiedAxiom) -> RequiresReads {
+    let mut reads = RequiresReads::default();
+    match axiom {
+        ClassifiedAxiom::Function {
+            premise, requires, ..
+        } => {
+            if let Some(EquationPremise {
+                pattern,
+                reading: PremiseReading::Evaluated,
+                ..
+            }) = premise
+            {
+                visit_condition_encodings(pattern, true, &mut reads);
+            }
+            visit_condition_encodings(requires, true, &mut reads);
+        }
+        ClassifiedAxiom::Simplification { requires, lhs, .. } if is_term_pattern(lhs) => {
+            visit_condition_encodings(requires, true, &mut reads);
+        }
+        ClassifiedAxiom::Ceil { requires, .. } => {
+            visit_condition_encodings(requires, true, &mut reads);
+        }
+        _ => {}
+    }
+    reads
 }
 
 /// The free variables of a term equation's right-hand side and `ensures` that its left-hand
@@ -4495,7 +4527,10 @@ fn encoded_condition<'p>(
 ///   exactly one comparison holds).
 ///
 /// A rewrite step reads these rows only where the rule applies by the slot's reading
-/// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds.
+/// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds. A
+/// term equation's `requires` is the same slot ([`equation_requires_reads`]), and an attempt of
+/// it reads them where its `requires` is decided to hold, or, for an encoding in a position that
+/// is not positive, decided either way (`simplify::requires_reading_verdict`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RequiresReads {
     /// An encoding of a predicate at Bool (`requires-predicate-at-bool`).
@@ -4515,6 +4550,33 @@ impl RequiresReads {
     #[must_use]
     pub fn any(self) -> bool {
         self.predicate_at_bool || self.several_values
+    }
+
+    /// The readings a step or an attempt resting on these rows takes: each row's default,
+    /// `can-evaluate-to-true` (a `requires` holds where `true` is among the values it denotes),
+    /// which is what the condition slot's reading of `\equals{Bool, S}(P, true)` as "`P` holds"
+    /// gives, each with its point; empty where it reads none.
+    pub(crate) fn readings(
+        self,
+    ) -> Vec<(
+        crate::open_point::OpenPoint,
+        crate::open_point::ParameterReading,
+    )> {
+        use crate::open_point::{CAN_EVALUATE_TO_TRUE, OpenPoint, ParameterReading};
+        [
+            (
+                self.several_values,
+                OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR,
+            ),
+            (
+                self.predicate_at_bool,
+                OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
+            ),
+        ]
+        .into_iter()
+        .filter(|&(read, _)| read)
+        .map(|(_, point)| (point, ParameterReading::of(point, CAN_EVALUATE_TO_TRUE)))
+        .collect()
     }
 }
 
