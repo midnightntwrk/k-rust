@@ -15,9 +15,8 @@ kk:t405-hook-attribute [ruling.kore] (2)'s test.
 The literals. 7p8 and 0p8 are the machine integers of value 7 and 0 at width 8 under every reading
 (kk:t427-mint-literal-width (2)).
 The value. kk:t441-mint-division-by-zero leaves the four at a zero divisor open in the text. The
-registry decides the point (parameter mint-division-by-zero, policy stated-value-else-none): at
-/sMInt and /uMInt the pick is no-value, since no integer is a quotient by 0 and the pick names no
-MInt no sentence names, the four being function and not total. So udiv(7p8, 0p8) has no value, and
+registry decides the point (parameter mint-division-by-zero, default no-value): none of the four has
+a value at a zero divisor, the four being function and not total. So udiv(7p8, 0p8) has no value, and
 c(udiv(7p8, 0p8)) denotes nothing (kk:t10-fn-innermost; kk:t07-undefined-initial-term reason (2)).
 The step at go. The rule's left side holds go and its right side has no value:
 kk:t03-applied-rule-blocks's point, decided by the registry (parameter

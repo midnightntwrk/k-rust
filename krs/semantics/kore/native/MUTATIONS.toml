@@ -1811,11 +1811,7 @@ misunderstanding = "kk:t427-mint-literal-width's reading rest is taken: what an 
 
 [[mutation]]
 id = "t441-rest-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the whole point: /sMInt, %sMInt, /uMInt and %uMInt at a zero divisor each take a value or none in each interpretation, so the readings cannot all be run to an end and kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO (against the registry's decided default, parameter mint-division-by-zero, policy stated-value-else-none: modulus-dividend at the moduli, the dividend, and no-value at the quotients). The edits are at mintDivZero's two labelled rules (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it: under the default the end is {c(7p8, 7p8)}; taken, KK-WAVE0-S2-MINT-DIV-ZERO. native/controls/c343-mintslice-t441-div-zero kills it too: under the default udiv(7p8, 0p8) has no value and the end is {}; taken, the ticket"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''mintDivZero(H, N, X) => hMInt(N, X) requires'''
-  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntDivZero()) requires'''
+misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the whole point: /sMInt, %sMInt, /uMInt and %uMInt at a zero divisor each take a value or none in each interpretation, so the readings cannot all be run to an end and kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO. native/controls/c343-mintslice-t441-div-zero kills it too: under the default udiv(7p8, 0p8) has no value and the end is {}; taken, the ticket"
   [[mutation.edit]]
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValue requires'''
@@ -1823,31 +1819,19 @@ misunderstanding = "kk:t441-mint-division-by-zero's reading rest is taken at the
 
 [[mutation]]
 id = "t441-some-value-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken: each of the four MInt divisions at a zero divisor has a value of its sort no sentence names, which kore.k does not carry, so it answers KK-WAVE0-S2-MINT-UNNAMED (against the registry's decided default, parameter mint-division-by-zero, policy stated-value-else-none). The edits are at mintDivZero's two labelled rules (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it (the end {c(7p8, 7p8)} under the default) and native/controls/c343-mintslice-t441-div-zero too (the end {} under the default); taken, each answers the ticket"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''mintDivZero(H, N, X) => hMInt(N, X) requires'''
-  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntUnnamed()) requires'''
+misunderstanding = "kk:t441-mint-division-by-zero's reading some-value is taken: each of the four MInt divisions at a zero divisor has a value of its sort no sentence names, which kore.k does not carry, so it answers KK-WAVE0-S2-MINT-UNNAMED (against the registry's decided default, parameter mint-division-by-zero, default no-value). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it and native/controls/c343-mintslice-t441-div-zero too (each the end {} under the default); taken, each answers the ticket"
   [[mutation.edit]]
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValue requires'''
   replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntUnnamed()) requires'''
-
-[[mutation]]
-id = "t441-no-value-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading no-value is taken at the whole point: %sMInt and %uMInt at a zero divisor have no value too, the modulus read as the remainder of a division, which has none at 0 (against the registry's decided default, parameter mint-division-by-zero, policy stated-value-else-none, whose pick at the moduli is modulus-dividend: the residue of the dividend modulo 0, the dividend). The edit is at mintDivZero's labelled rule for the moduli (kore.k section 11, MINTSLICE). native/controls/c342-mintslice-t441-rem-zero kills it: under the default go steps to c(7p8, 7p8); taken, both arguments have no value, the right side is empty, go's rule applies and gives go no successor (kk:t03-applied-rule-blocks's decided default applied-blocks), and the end is {}"
-  [[mutation.edit]]
-  file = "kore.k"
-  find = '''mintDivZero(H, N, X) => hMInt(N, X) requires'''
-  replace = '''mintDivZero(H, _, _) => hNoValue requires'''
 
 [[mutation]]
 id = "t441-modulus-dividend-taken"
-misunderstanding = "kk:t441-mint-division-by-zero's reading modulus-dividend is taken at the quotients too: under it /sMInt and /uMInt at a zero divisor are as rest leaves them, each interpretation's value or none, so kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO there (against the registry's decided default, parameter mint-division-by-zero, policy stated-value-else-none, whose pick at the quotients is no-value). The edit is at mintDivZero's labelled rule for the quotients (kore.k section 11, MINTSLICE). native/controls/c343-mintslice-t441-div-zero kills it: under the default udiv(7p8, 0p8) has no value and the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO"
+misunderstanding = "kk:t441-mint-division-by-zero's reading modulus-dividend is taken: %sMInt and %uMInt at a zero divisor are the dividend, its own N bits, the modulus taken as the residue modulo 0, and /sMInt and /uMInt there are as rest leaves them, each interpretation's value or none, so kore.k answers KK-WAVE0-S2-MINT-DIV-ZERO at the quotients (against the registry's decided default, parameter mint-division-by-zero, default no-value: none of the four has a value there). The edit is at mintDivZero's labelled rule t441-mint-div-zero-no-value (kore.k section 11, MINTSLICE), one rule choosing by the hook. native/controls/c342-mintslice-t441-rem-zero kills it: under the default urem(7p8, 0p8) and srem(7p8, 0p8) have no value and the end is {}; taken, go steps to c(7p8, 7p8). native/controls/c343-mintslice-t441-div-zero kills it too: under the default the end is {}; taken, KK-WAVE0-S2-MINT-DIV-ZERO"
   [[mutation.edit]]
   file = "kore.k"
   find = '''mintDivZero(H, _, _) => hNoValue requires'''
-  replace = '''mintDivZero(H, _, _) => hTicket(ticketMIntDivZero()) requires'''
+  replace = '''mintDivZero(H, N, X) => #if H ==String "MINT.urem" orBool H ==String "MINT.srem" #then hMInt(N, X) #else hTicket(ticketMIntDivZero()) #fi requires'''
 
 [[mutation]]
 id = "t178-letter-taken"
@@ -2171,7 +2155,7 @@ misunderstanding = "kk:t144-float-comparisons's reading rest is taken, the text'
 
 [[mutation]]
 id = "t142-rest-taken"
-misunderstanding = "kk:t142-float-inexact-rounding's reading rest is taken, the text's own column: Int2Float at an integer that is no datum of the format is some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided departure (parameter float-inexact-conversion, default nearest-even, an implementation's alternative). The edit is at the rule t142-inexact-conversion-nearest-even (kore.k, FLOATSLICE, fI2fBy). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) is 2^24 under the default, the even of the tie 2^24 and 2^24 + 2; taken, the residual i2f(16777217, 24, 8). down and up, which no implementation shows, are probe mutants not written yet"
+misunderstanding = "kk:t142-float-inexact-rounding's reading rest is taken: Int2Float at an integer that is no datum of the format is some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided default (parameter float-inexact-conversion, default nearest-even, t142's reading nearest-even). The edit is at the rule t142-inexact-conversion-nearest-even (kore.k, FLOATSLICE, fI2fBy). native/controls/c327-floatslice-t142-int2float-inexact kills it: i2f(16777217, 24, 8) is 2^24 under the default, the even of the tie 2^24 and 2^24 + 2; taken, the residual i2f(16777217, 24, 8). down and up, which no implementation shows, are probe mutants not written yet"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t142-inexact-conversion-nearest-even]: fI2fBy(C, I, P, E) => hFloat(Int2Float(I, P, E)) requires C =/=K fcExact'''
@@ -2202,12 +2186,12 @@ misunderstanding = "A Float literal whose rational is below half its format's le
   replace = '''rule fClassBelow(true, _, _, _, _) => fcRange'''
 
 [[mutation]]
-id = "t140-rest-taken"
-misunderstanding = "kk:t140-float-ieee-references's point inexact-arithmetic-rounding is read by its text column rest: +Float, -Float, *Float and /Float at an exact result that is no datum of the format are some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided departure (parameter float-inexact-arithmetic-rounding, default nearest-even, an implementation's alternative, the entry's [[note]]). The edit is at the rule t140-inexact-arithmetic-rounding (kore.k, FLOATSLICE, fArithCls). native/controls/c505-floatslice-t140-inexact-sum kills it: 0.1 +Float 0.2 is the even neighbour of a tie, 0.3000000000000000444089209850062616169452667236328125 in binary64, under the default; taken, the residual add(0.1, 0.2)"
+id = "t804-rest-taken"
+misunderstanding = "kk:t804-float-inexact-arithmetic's reading rest is taken: +Float, -Float, *Float and /Float at an exact result that is no datum of the format are some Float or none per interpretation, so the application stays a residual of unknown definedness, against the registry's decided default (parameter float-inexact-arithmetic-rounding, default nearest-even, t804's reading nearest-even). The edit is at the rule t804-inexact-arithmetic-rounding (kore.k, FLOATSLICE, fArithCls). native/controls/c505-floatslice-t140-inexact-sum kills it: 0.1 +Float 0.2 is the even neighbour of a tie, 0.3000000000000000444089209850062616169452667236328125 in binary64, under the default; taken, the residual add(0.1, 0.2)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t140-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact'''
-  replace = '''rule [t140-inexact-arithmetic-rounding]: fArithCls(C, _, _, _) => hRest requires C =/=K fcExact'''
+  find = '''rule [t804-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact'''
+  replace = '''rule [t804-inexact-arithmetic-rounding]: fArithCls(C, _, _, _) => hRest requires C =/=K fcExact'''
 
 [[mutation]]
 id = "t145-no-value-taken"

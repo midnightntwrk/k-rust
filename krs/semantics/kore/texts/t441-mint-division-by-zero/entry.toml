@@ -128,7 +128,6 @@ value = "some-or-none"
 
 [default]
 parameter = "mint-division-by-zero"
-policy = "stated-value-else-none"
-picks = ["modulus-dividend", "no-value"]
+reading = "no-value"
 decided_by = "KCore"
-reason = "At kk:t441-mint-division-by-zero the policy picks modulus-dividend at %sMInt and %uMInt, where the modulus by 0 taken as the residue modulo 0 is the dividend and modulus-dividend is the reading under which domains.md:2983 and 2986's \"modulus\" states it (the entry's reason (6), kk:t405-hook-attribute B's first kind), and no-value at /sMInt and /uMInt, where no integer is a quotient by 0 and the pick chooses no MInt no sentence names, the four being function and not total; the default names a hypothesis and discharges nothing."
+reason = '''/sMInt, %sMInt, /uMInt and %uMInt are the machine counterparts of /Int and %Int, which K's text pairs as quotient and modulus and leaves without a value at a zero divisor (domains.md:1233-1237), so a K user moving arithmetic from Int to MInt expects a remainder by 0 to be as undefined as the quotient by 0. The four are declared function and not total, while ~MInt, --MInt, ^MInt, *MInt, +MInt and -MInt are total (3000-3011), and for %uMInt a zero divisor is the only argument at which that partiality can apply. K's own "modulus" at %Int is the remainder of a division, which has none at 0, so the residue reading, a mod 0 = a, has only the smt-hook names bvsrem and bvurem behind it, and an smt-hook states no value (kk:t140-float-ieee-references (6); kk:t441-mint-division-by-zero (6)).'''

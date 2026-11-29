@@ -6842,20 +6842,17 @@ module KORE-NATIVE
 
   // ---- the decided default at a zero divisor (kk:t441-mint-division-by-zero, unsettled in the text)
   //
-  // Parameter mint-division-by-zero, policy stated-value-else-none, picks modulus-dividend at %sMInt
-  // and %uMInt and no-value at /sMInt and /uMInt. At %sMInt and %uMInt the modulus by 0, taken as the
-  // residue modulo 0, is the dividend: its own N bits (t441 (6)). At /sMInt and /uMInt no integer is
-  // a quotient by 0, and the pick names no MInt no sentence names (the four are function and not
-  // total): the application denotes nothing (hNoValue). The alternatives, each a "-taken" mutation:
-  // rest (t441-rest-taken: all four answer ticketMIntDivZero), some-value (t441-some-value-taken: all
-  // four have a value no sentence names, ticketMIntUnnamed), no-value at the moduli too
-  // (t441-no-value-taken), modulus-dividend at the quotients, which leaves them as rest does
-  // (t441-modulus-dividend-taken: ticketMIntDivZero).
+  // Parameter mint-division-by-zero, default no-value: none of the four has a value at a zero
+  // divisor (hNoValue). They are the machine counterparts of /Int and %Int, which K's text leaves
+  // without a value at a zero divisor, and they are function and not total, where a zero divisor is
+  // the one argument at which that partiality can apply to %uMInt. The application denotes nothing.
+  // The alternatives, each a "-taken" mutation: rest (t441-rest-taken: all four answer
+  // ticketMIntDivZero), some-value (t441-some-value-taken: all four have a value no sentence names,
+  // ticketMIntUnnamed), and modulus-dividend (t441-modulus-dividend-taken: the dividend at the moduli,
+  // ticketMIntDivZero at the quotients, which that reading leaves as rest does).
   syntax HVal ::= mintDivZero(String, Int, Int) [function, total, symbol(mintDivZero)]   // the hook, the width, the dividend
-  // mint-division-by-zero's pick at %sMInt and %uMInt: kk:t441-mint-division-by-zero#modulus-dividend.
-  rule [t441-mint-rem-zero-dividend]: mintDivZero(H, N, X) => hMInt(N, X) requires H ==String "MINT.urem" orBool H ==String "MINT.srem"
-  // mint-division-by-zero's pick at /sMInt and /uMInt: kk:t441-mint-division-by-zero#no-value.
-  rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValue requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv"
+  // mint-division-by-zero's default at all four: kk:t441-mint-division-by-zero#no-value.
+  rule [t441-mint-div-zero-no-value]: mintDivZero(H, _, _) => hNoValue requires H ==String "MINT.udiv" orBool H ==String "MINT.sdiv" orBool H ==String "MINT.urem" orBool H ==String "MINT.srem"
   rule mintDivZero(_, _, _) => hNone [owise]
 
   // The tickets of MINTSLICE's points (native/TICKETS.toml).
@@ -12920,9 +12917,10 @@ module KORE-NATIVE
   rule fMaxBy(true, _) => hUnnamed
   // Int2Float at a nonzero integer that is a datum of the format: that datum (t142, "What is
   // stated"); at any other nonzero integer, kk:t142-float-inexact-rounding's point, which the
-  // registry decides as a departure (parameter float-inexact-conversion, default nearest-even: round
-  // to nearest, ties to even, an overflow the infinity of the integer's sign), which is the host's
-  // Int2Float: the labelled rule t142-inexact-conversion-nearest-even. At 0, which zero:
+  // registry decides at t142's reading nearest-even (parameter float-inexact-conversion: round to
+  // nearest, ties to even, an overflow the infinity of the integer's sign), which is the host's
+  // Int2Float: the labelled rule t142-inexact-conversion-nearest-even. The alternative reading rest is
+  // the mutation t142-rest-taken. At 0, which zero:
   // kk:t143-float-special-operands's question of a zero result's sign (t142), ticketFloatUnnamed.
   rule fI2fAt(fldNone, _, _, _) => hNoValue
   rule fI2fAt(fldTk(T), _, _, _) => hTicket(T)
@@ -13089,11 +13087,12 @@ module KORE-NATIVE
   //   - an exact result that is a datum of the format (fClassQ, fcExact): that datum, the stated
   //     value, which the host computes exactly;
   //   - any other result (between two data, midway, above the largest value, nearer 0 than the least
-  //     datum): kk:t140's point inexact-arithmetic-rounding, decided nearest-even as a departure
-  //     (parameter float-inexact-arithmetic-rounding, an implementation's alternative; the entry's
-  //     [[note]]), the host's value: rule t140-inexact-arithmetic-rounding. An overflow is the host's
-  //     infinity, which the writer answers ticketFloatInfinity; an underflow the host's zero of the
-  //     exact result's sign. Those limits are t140's point, not t143's (t140's note).
+  //     datum): kk:t804-float-inexact-arithmetic's point, which the registry decides at t804's
+  //     reading nearest-even (parameter float-inexact-arithmetic-rounding), the host's value: rule
+  //     t804-inexact-arithmetic-rounding; the alternative reading rest is the mutation
+  //     t804-rest-taken. An overflow is the host's infinity, which the writer answers
+  //     ticketFloatInfinity; an underflow the host's zero of the exact result's sign. Those limits
+  //     are t804's point, not t143's (t804's reading nearest-even states them).
   syntax FOp ::= "fAdd" [symbol(fAdd)] | "fSub" [symbol(fSub)] | "fMul" [symbol(fMul)] | "fDiv" [symbol(fDiv)]
   syntax FQ ::= fq(Int, Int, Int) [symbol(fq)]   // Z / D * 2^E: a signed numerator, a positive denominator, an exponent of two
   syntax HVal ::= fArith(FOp, FDat, FDat)              [function, total, symbol(fArith)]
@@ -13136,7 +13135,7 @@ module KORE-NATIVE
   rule fNegZero(F) => F ==Float 0.0 andBool signFloat(F)
   rule fPosZero(F) => F ==Float 0.0 andBool notBool signFloat(F)
   rule fArithCls(fcExact, Op, X, Y) => hFloat(fHost(Op, X, Y))
-  rule [t140-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact
+  rule [t804-inexact-arithmetic-rounding]: fArithCls(C, Op, X, Y) => hFloat(fHost(Op, X, Y)) requires C =/=K fcExact
   syntax Bool ::= fPosZero64(Float) [function, total, symbol(fPosZero64)]   // binary64's positive zero
   rule fPosZero64(F) => precisionFloat(F) ==Int 53 andBool exponentBitsFloat(F) ==Int 11 andBool F ==Float 0.0 andBool notBool signFloat(F)
   syntax Float ::= fHost(FOp, Float, Float) [function, total, symbol(fHost)]   // read past fArithBy's zero divisor alone

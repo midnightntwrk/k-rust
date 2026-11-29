@@ -16,15 +16,19 @@ instance M{Eight}, so both pass kk:t405-hook-attribute [ruling.kore] (2)'s test.
 The literals. 7p8 and 0p8 are, at width 8, the machine integers of value 7 and 0 under every reading
 (kk:t427-mint-literal-width (2)); 0p8 is a divisor of eight zero bits, 0 under both readings.
 The values. kk:t441-mint-division-by-zero leaves the four at a zero divisor open in the text. The
-registry decides the point (parameter mint-division-by-zero, policy stated-value-else-none): at
-%sMInt and %uMInt the pick is modulus-dividend, the modulus by 0 taken as the residue of the
-dividend modulo 0, which is the dividend itself, its own eight bits (t441 (6)). So both are 7p8.
-The step. go is go's left side and c(7p8, 7p8) denotes one element, so go steps to it alone
-(kk:t02-step-successors); it is final by the apart axiom (kk:t06-final-configuration). The end is
-{c(7p8, 7p8)} under the registry's default; under the no-value reading of the moduli it would be {}
-(the right side denoting nothing, kk:t03-applied-rule-blocks's decided default applied-blocks).
+registry decides the point (parameter mint-division-by-zero, default no-value): none of the four has
+a value at a zero divisor, the moduli as the quotients. So urem(7p8, 0p8) and srem(7p8, 0p8) have no
+value, and c(urem(7p8, 0p8), srem(7p8, 0p8)) denotes nothing (kk:t10-fn-innermost;
+kk:t07-undefined-initial-term reason (2)).
+The step at go. The rule's left side holds go and its right side has no value:
+kk:t03-applied-rule-blocks's point, decided by the registry (parameter
+rule-blocks-with-undefined-result, default applied-blocks): the rule applies at go and gives it no
+successor, so go is no final configuration (kk:t06-final-configuration), and the end is {}, done of
+the empty set, as at c343-mintslice-t441-div-zero. Under the reading modulus-dividend both moduli
+would be the dividend, 7p8, go would step to c(7p8, 7p8), final by the apart axiom, and the end would
+be {c(7p8, 7p8)}.
 '''
 
 [[end]]
-defaults = {mint-division-by-zero = "modulus-dividend"}
-finals = ['''Lblc{}(\dv{SortM{SortEight{}}}("7p8"), \dv{SortM{SortEight{}}}("7p8"))''']
+defaults = {mint-division-by-zero = "no-value", rule-blocks-with-undefined-result = "applied-blocks"}
+finals = []
