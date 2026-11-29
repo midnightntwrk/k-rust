@@ -13,7 +13,11 @@ and inj{IOError,IOString}; IOFile with inj{IOError,IOFile} and the constructor #
 Int), the subsort productions of domains.md:2512-2513 and 2647-2648 written as their subsort axioms;
 the constructors go, c(IOInt, IOFile), isInt and isErr; the axioms kompile writes for every
 constructor (functional, injectivity, no-confusion, and the no-junk axiom of each sort with a
-constructor or an incoming injection, IOInt's listing extra beside its two injections); and three
+constructor of its own: S, IOError, IOFile, and IOInt, whose axiom lists extra beside its two
+injections); IOString, which has its two injections and no constructor, is left unclosed: a no-junk
+axiom over its injections alone would state in the text that every IOString is an injected String or
+an injected IOError, t770's reading exhaustive at IOString, while under t770's decided inclusive no
+sentence says so (t770 (4)); the end reads no element of IOString either way; and three
 rewrite axioms: go => c(extra(), inj{IOError,IOFile}(#EOF)); c(inj{Int,IOInt}(I), F) => isInt;
 c(inj{IOError,IOInt}(E), F) => isErr. Of the names, the sorts' SortIOInt{}, SortIOString{} and
 SortIOFile{} are read: t770's sentences reach those sorts by them (kk:t798 [ruling.kore] (5)).

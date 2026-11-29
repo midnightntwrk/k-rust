@@ -1,0 +1,106 @@
+id = "t802-string-surrogate-characters"
+kind = "text"
+family = "strings"
+subject = '''Which code points are characters of a String of K's text: whether the sort STRING.String is the finite sequences of the Unicode scalar values only, or of the code points with the surrogates U+D800 to U+DFFF among them. Its one direct instance is a K string literal with a surrogate escape, here "\uD800" and "A\uDC00"; KORE's string literals cannot write one. The point was named open in kk:t405-hook-attribute reason (12), which rules nothing there.'''
+rests_on = ["kk:t405-hook-attribute", "kk:t140-float-ieee-references"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1707 (K 7.1.337)", quote = "syntax String [hook(STRING.String)]" }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+reason = '''
+A bare line number is a line of domains.md.
+(1) What is stated. A String is a finite sequence of code points, and a literal denotes the string of its characters with the escapes decoded: literals of one string denote one element, of different strings different elements, and there is no element that is no string (kk:t405-hook-attribute D and (12)). Which code points are characters, that is whether the sequences are of the Unicode scalar values only or hold the surrogate code points U+D800 to U+DFFF as well, is this entry's point; kk:t405-hook-attribute (12) names it and rules nothing there.
+(2) The sentences that reach a surrogate. String is "an implementation of Unicode strings" (1681). Inside a literal "any character can appear verbatim" but the double quote, the backslash, newline and carriage return (1688-1690). Of the escapes, "\u followed by four hexadecimal characters indicates a code point between 0x0000 and 0xffff" (1700-1701), and \U "followed by eight hexadecimal characters indicates a code point between 0x000000 and 0x10ffff" (1702-1703). The token production admits \u with any four hexadecimal digits (1708). A character is "represented by a string containing a single code point" (1738-1739). So "\uD800" is a String token, and its escape indicates the code point U+D800, the first high-surrogate code point; "A\uDC00" holds the first low-surrogate code point after A.
+(3) Why they do not settle it.
+  (a) The escape sentences say which code point an escape indicates, not that every code point an escape indicates is a character of a String. Nor does the token production say so: it admits \U with any eight hexadecimal digits, "\U00110000" among them, whose number is above the bound 0x10ffff that 1702-1703 give, so those sentences name no code point for that escape although the production admits it. A token the production admits is therefore not thereby a literal that denotes a string, and whether "\uD800" denotes one turns on whether U+D800 is a character of a String, which no sentence says.
+  (b) "Unicode strings" (1681) names the standard in the section's opening. K's text names no version of the standard and no definition in it, and states no operation's value by it, so the phrase is the generic naming of a standard, not a reference by which the sort's elements are stated (kk:t140-float-ieee-references, read at the FLOAT section's naming of IEEE 754). It neither admits the surrogates nor excludes them.
+  (c) That the type "does not fully support encodings and code points beyond the initial 256" and may change (1683-1686) speaks of what is supported now and of a later text, not of what a String is (kk:t405-hook-attribute (12)); it says nothing of the surrogates apart from every code point above 255.
+  (d) KORE's string literals cannot write a surrogate: their characters are escapes and printable ASCII (kore-syntax.md:23-28), and "The surrogate code points in the range [U+D800, U+DFFF] are illegal in the Unicode escape sequences" (kore-syntax.md:33). That sentence is of KORE's literal grammar: it bounds which strings a \dv can write, not which elements K's String has, a sort's elements being more than its literals write wherever an operation reaches one no literal writes. So it does not settle the point either. Under scalar-values-only every String has a KORE literal; under surrogates-are-characters a String holding a surrogate has none, and a KORE text reaches one only through an operation.
+(4) So the point is open. scalar-values-only and surrogates-are-characters each fix the sort's elements, and with them whether the K literal "\uD800" denotes a String. rest is the text's own theory: it holds of a String only what holds under both.
+(5) Not this entry's point, each with an entry of its own that turns on this one: chrChar at a surrogate's number (kk:t712-chrchar-surrogate); a surrogate from decodeBytes (kk:t541-decodebytes-ill-formed); encodeBytes at a String holding a surrogate (kk:t543-encodebytes-surrogate). A declaration quoted alone: the entry has no [ruling.kore].'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1707 (K 7.1.337)"
+quote = "syntax String [hook(STRING.String)]"
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1681-1686 (K 7.1.337)"
+quote = '''Provided here is the syntax of an implementation of Unicode strings in K. This
+type is hooked to an implementation of strings provided by the backend. The
+implementation is currently incomplete and does not fully support encodings
+and code points beyond the initial 256 code points of the Basic Latin and
+Latin-1 Supplement blocks. In the future, there may be breaking changes to
+the semantics of this module in order to support this functionality.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1688-1690 (K 7.1.337)"
+quote = '''The syntax of strings in K is delineated by double quotes. Inside the double
+quotes, any character can appear verbatim except double quotes, backslash,
+newline, and carriage return. K also supports the following escape sequences:'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1700-1701 (K 7.1.337)"
+quote = '''\u followed by four hexadecimal characters indicates a code point
+  between 0x0000 and 0xffff'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1702-1703 (K 7.1.337)"
+quote = '''* \UFFFFFFFF - \U followed by eight hexadecimal characters indicates a code
+  point between 0x000000 and 0x10ffff'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1708 (K 7.1.337)"
+quote = '''syntax String ::= r"[\\\"](([^\\\"\\n\\r\\\\])|([\\\\][nrtf\\\"\\\\])|([\\\\][x][0-9a-fA-F]{2})|([\\\\][u][0-9a-fA-F]{4})|([\\\\][U][0-9a-fA-F]{8}))*[\\\"]"      [token]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1738-1739 (K 7.1.337)"
+quote = "You can convert between a character (as represented by a string containing a single code point) and an integer in O(1) time."
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:23-28 (K 7.1.337)"
+quote = '''<char>
+  ::= <escape-sequence>
+    | <printable-ascii-char> except ['"', '\']
+
+<printable-ascii-char>
+  ::= U+0020 through U+007E'''
+
+[[ruling.basis]]
+source = "kore-syntax"
+locator = "haskell-backend/docs/kore-syntax.md:33 (K 7.1.337)"
+quote = "The surrogate code points in the range `[U+D800, U+DFFF]` are illegal in the Unicode escape sequences."
+
+[[reading]]
+name = "scalar-values-only"
+statement = "A String is a finite sequence of Unicode scalar values: the code points 0 to 0x10ffff but the surrogates U+D800 to U+DFFF. No String holds a surrogate code point, and every String has a KORE literal."
+answer = 'The K literals "\uD800" and "A\uDC00" denote no String: their escapes indicate surrogate code points, which are characters of none.'
+consequence = 'A text whose literal holds a surrogate escape has no String there; chrChar, decodeBytes and encodeBytes meet no String holding a surrogate (kk:t712-chrchar-surrogate side (b); kk:t543-encodebytes-surrogate has no instance).'
+value = "not-a-value"
+
+[[reading]]
+name = "surrogates-are-characters"
+statement = "A String is a finite sequence of code points 0 to 0x10ffff, the surrogates U+D800 to U+DFFF among them: every code point an escape of 1700-1703 indicates is a character."
+answer = 'The K literal "\uD800" denotes the String of the one code point U+D800, and "A\uDC00" the String of A followed by U+DC00.'
+consequence = 'lengthString("\uD800") is 1 and ordChar("\uD800") is 55296; such a String has no KORE literal (kore-syntax.md:33) and reaches every operation on Strings, encodeBytes among them (kk:t543-encodebytes-surrogate).'
+value = "not-a-value"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation a String is a sequence of scalar values only, or of code points with the surrogates among them, as that interpretation gives, and the text holds of a String only what holds under both."
+answer = 'The K literals "\uD800" and "A\uDC00" are what each interpretation gives: the String of their code points, or none.'
+consequence = "A consumer may not take a surrogate escape to denote a String, nor take it to denote none: either is one interpretation's, not the text's."
+value = "not-a-value"
+
+[rules]
+hook = ["STRING.String"]

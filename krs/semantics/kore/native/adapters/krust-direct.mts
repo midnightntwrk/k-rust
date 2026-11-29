@@ -39,9 +39,10 @@
 //   nomodel(Id)          {"end": "final", "cells": {"answer": nomodel(Id)}}, the theory has no
 //                        model (decided before any search), Id the entry that rules it; the cell
 //                        built by the binding (kastApplyNative over the reason's KAST, printKastNative).
-// A request krust cannot be given (below, "Hypotheses") is answered by the adapter, not by krust:
+// A request the adapter does not accept (below, "Hypotheses") is answered by the adapter, not by krust:
 //   could-not-apply      {"end": "could-not-apply", "reason": "adapter-refused: ..",
-//                        "class": "adapter-refused", "readings": []}.
+//                        "class": "adapter-refused", "readings": [..]}, `readings` (and
+//                        `picks`) the default run's where one ran, else [].
 // A refused or unsupported answer carries krust's diagnostic as `message`, which kink never
 // compares. Each reason is the K String token the binding builds, as K text.
 //
@@ -56,17 +57,26 @@
 // Hypotheses (READINGS): the request's READINGS, read by the binding (parseKoreNative) as
 // `readings{}(S1, .., Sn)`, each Si a KORE string literal whose value is one reading id; any other
 // form, or an id named twice, is a malformed request (exit 2), read before any run. `readings{}()`
-// asks the end under no hypothesis, which the run above answers. A request naming hypotheses asks
-// the end under exactly those readings, and krust has no input that takes a named reading: its
-// reading modes, `default` and `strict` (the binding's readingMode, k_rust::backend::ReadingModeArg),
-// read every open point by the registry or by none, never by a reading the request names. An end
-// krust gives in either mode is an end under the readings it took, which the request did not
-// choose, so it is no answer to the request. Nor can the record show that a run happened to take
-// the request's readings: on c75-dd-t03-applied-blocks the default run lists no reading although
-// its step is at kk:t03-applied-rule-blocks's point (2026-11-29, binding 0f1e262260), so the record
-// does not attest which reading a run took there. Such a request is answered could-not-apply,
-// `class` adapter-refused, before krust runs, listing `readings: []` (none was taken); its reason
-// names the hypotheses and is a function of the request alone.
+// asks the end under no hypothesis, which the run above answers. A request naming hypotheses H asks
+// the end under those readings (k-rust-a8's ruling: krust-direct accepts such a request iff every
+// id of H is among the readings the default run's record lists; a strict request, never):
+//   - In `default` mode the adapter runs krust's default run, the same run as for `readings{}()`,
+//     and gives its answer, with the record's `readings`, iff every id of H is among them. A
+//     reading the record lists is one a step of the run took (k_rust::direct_answer::reading_ids;
+//     since binding 9bca8260cf the record lists kk:t03-applied-rule-blocks#applied-blocks wherever
+//     a rule applies with an undefined right-side instance, c75-dd-t03-applied-blocks among them),
+//     so where the run took every reading H names its end is an end under H. Where it took some
+//     reading of H's point other than H's, or never met the point, its end is not shown to be one
+//     under H, and the request is answered could-not-apply, `class` adapter-refused, its reason
+//     naming the ids of H the record does not list. The answer gives no end, yet it states the
+//     record's `readings`, as every answer of the run does (k-rust-a8's ruling, 2026-11-29: they
+//     are facts of the run, and refusing H does not unmake what the run took); for the same
+//     reason it states the record's `picks` where the run picked any. The binding's `readings` argument (named readings) is not passed: its record lists the named
+//     readings whole whether or not a step took them, so it would not show that the run met H's
+//     points, and the run it makes is not the default run the ruling names.
+//   - In `strict` mode the run takes no reading, so no end of it is under H: the request is answered
+//     could-not-apply, adapter-refused, before krust runs, with `readings: []`; its reason names H
+//     and is a function of the request alone.
 //
 // Picks (kink-flow README, "The protocol": an answer's optional `picks`): at a registry row whose
 // choice gives `rest` the definition names no value, so a default run that steps there takes a
@@ -230,13 +240,11 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
     throw e;
   }
   const requested = hypotheses(s.binding, inputs.get("READINGS")!);
-  if (requested.length > 0) {
-    return {
-      end: "could-not-apply",
-      reason: `${ADAPTER_REFUSED} the request asks the end under the hypotheses ${requested.join(", ")}, and krust takes no named reading (its reading modes are default and strict)`,
-      class: ADAPTER_REFUSED_CLASS,
-      readings: [],
-    };
+  // `facts`: what a run took (header, "Hypotheses"); before any run, none.
+  const refuse = (why: string, facts: { readings: string[]; picks?: Pick[] } = { readings: [] }) =>
+    ({ end: "could-not-apply", reason: `${ADAPTER_REFUSED} ${why}`, class: ADAPTER_REFUSED_CLASS, ...facts });
+  if (requested.length > 0 && mode === "strict") {
+    return refuse(`the request asks the end under the hypotheses ${requested.join(", ")}, and krust's strict run takes no reading`);
   }
   let answer: Answer;
   try {
@@ -261,8 +269,14 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
     seen.add(key);
     return { row, pick };
   });
-  // The members every answer ends with: `readings`, and `picks` where the run picked any.
+  // The members every answer of the run ends with: `readings`, and `picks` where the run picked any.
   const rests = picks.length > 0 ? { readings, picks } : { readings };
+  // Header, "Hypotheses": the default run's answer is the request's only where it took every
+  // reading the request names; where it is not, the refusal still states what the run took.
+  const untaken = requested.filter((id) => !readings.includes(id));
+  if (untaken.length > 0) {
+    return refuse(`the request asks the end under the hypotheses ${requested.join(", ")}, and krust's default run does not take ${untaken.join(", ")} (it takes [${readings.join(", ")}])`, rests);
+  }
   if ((answer.answer === "refused" || answer.answer === "unsupported" || answer.answer === "nomodel") && typeof answer.reason?.text !== "string") {
     fail(1, `krust's ${answer.answer} record names no reason`);
   }
@@ -308,6 +322,8 @@ function respond(mode: Mode, depth: number, stdin: string): unknown {
       return { end: "final", cells: { answer: s.binding.printKastNative(kast) }, ...rests };
     }
     default:
+      // could-not-apply is the binding's answer to named readings only, which the adapter never
+      // passes.
       fail(1, `krust's record has an answer of no known kind: ${JSON.stringify((answer as { answer?: unknown }).answer)}`);
   }
 }

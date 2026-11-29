@@ -20,8 +20,13 @@ fact states a second element of S, so kore.k section 3's no-model check finds no
 cases. This is the near miss of c170: one attribute less on e, and a model.
 The end. c(e, e) is e by the law (kore.k's unitVal), and no rewrite axiom applies to e, which is
 final (kk:t06-final-configuration): the finals e, in every model of the theory under the defaults.
+The end rests on no decided default. Under t400's at-least-one, c is selected by its reader's test,
+so c(a, b) has an element at all elements a and b; with c one way and the law S is e(), so c(a, b)
+is within c(a, e()), which is a, and within c(e(), b), which is b: S has one element, and S = {0},
+e = {0}, c(0, 0) = {0} is a model. Under t396's stated-laws-only c has no one-way fact, and the same
+model stands. Either way c(e, e) is e by the law and e is final: the finals e (k-rust-a8's "defaults
+by meaning", 2026-11-29; KDT396 dropped the one-value default this block stated).
 '''
 
 [[end]]
 finals = ['''Lble{}()''']
-defaults = {constructor-term-value-count = "one-value"}
