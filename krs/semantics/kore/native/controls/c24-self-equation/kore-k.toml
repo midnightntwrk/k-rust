@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c24-self-equation.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: at the one sort SortS{}, f a function symbol with function{}() alone and no one-value
@@ -34,6 +35,12 @@
 #   native/FLOW.toml expectation waiver. (Before KD-DECIDE4 the point was a named silence,
 #   unsupported("KK-EQ-OPEN-SET-PARTIAL"); from KD-DECIDE4 to KDROWS3 rule t13-rest answered
 #   KK-EQ-SILENT at the point itself.)
+#   The strict end. t13's other readings move the end (under closure-none f(a) denotes nothing and the
+#   end is {}; under any-member d steps to an unnamed element), and so does t03's
+#   undefined-rhs-does-not-block (where f(a) is none, d would be final). So the strict end is open on
+#   kk:t03-applied-rule-blocks and kk:t13-fn-no-equation, and the default end above follows from the
+#   registry's decided readings (rows function-application-without-equation, rest, and
+#   rule-blocks-with-undefined-result, applied-blocks, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c24-self-equation.kore" }

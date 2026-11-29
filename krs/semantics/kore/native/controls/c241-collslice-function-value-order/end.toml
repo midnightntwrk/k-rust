@@ -10,7 +10,7 @@ The text: c240's, f the identity at XS by its only axiom e (f(X0) = Y under X0 \
 element variables). The start is xs(f(xconcat(xitem(x(2)), xitem(x(1))))).
 The items, as at c231: x(2) and x(1) are two instances, apart (\dv{I}("2") and \dv{I}("1") are
 literals of two integers, kk:t405-hook-attribute [ruling.kore] (3) and D; x a constructor, one way
-by kk:t396-ctor-attribute-alone's registry default constructors-for-sort and every reading of t396
+by kk:t396-ctor-attribute-alone's registry default constructors-unless-equated and every reading of t396
 here; one element each by functional{}(), kk:t397-functional-attribute-alone's decided default).
 The value. With no instance in common, (5) states xconcat(xitem(x(2)), xitem(x(1))) as the collection
 {x(1), x(2)}, at every reading of kk:t207-hook-result-sort. By e, f of it is that same collection.

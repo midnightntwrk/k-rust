@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c230-collslice-t207-cell-set-shared.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   HOOK-PLAN.md section 5 (e), slice C3 (node COLLSLICE): two Set cell collections with an instance in
@@ -36,6 +37,9 @@
 #   The end: done of the empty set (kk:t07-undefined-initial-term). Under dedup the start would be
 #   xs(xitem(x(1))), one final; under rest kore.k could run no end. Both are the decided default's
 #   alternatives, taken by the mutations t207-dedup-taken and t207-rest-taken, which this control kills.
+#   The strict end. Since dedup and rest move the end, the strict end is open on
+#   kk:t207-hook-result-sort, and the default end {} follows from the registry's decided reading (row
+#   hook-at-declared-sort, hook-carries, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c230-collslice-t207-cell-set-shared.kore" }

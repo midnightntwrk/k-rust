@@ -28,7 +28,18 @@ decides (mint-literal-out-of-range, residue): the machine integer of 8 bits whos
 So go steps to c(200), which no rule rewrites (kk:t06-final-configuration).
 What this control tells. Under t538's signed reading the index is -106, and index + N = -56 is no
 valid index: no value, and the end is {} (t538-signed-taken).
+The strict end. Each of the three points moves the end: under t427's no-value 150p8 has no value and
+neither has the right side; under t538's signed the end is {} (above); under t178's letter replaceAt
+at index + N equal to the length has no value. So the strict end is open on
+kk:t178-replaceat-end-bound, kk:t427-mint-literal-width and kk:t538-bytes-mint-signedness, and the
+default end {c(200)} follows from the registry's decided readings (rows mint-literal-out-of-range,
+residue, bytes-mint-argument-signedness, unsigned, and replaceat-end-bound, description,
+kcore/open-points.toml).
 '''
 
 [[end]]
+open = ["kk:t178-replaceat-end-bound", "kk:t427-mint-literal-width", "kk:t538-bytes-mint-signedness"]
+
+[default_end]
 finals = ['Lblc{}(\dv{SortN{}}("200"))']
+defaults = { mint-literal-out-of-range = "residue", bytes-mint-argument-signedness = "unsigned", replaceat-end-bound = "description" }

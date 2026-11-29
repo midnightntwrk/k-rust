@@ -25,7 +25,14 @@ none (kk:t10-fn-innermost (2)): the end is done of the empty set (kk:t07-undefin
 the control kills a mutant that reads rest at this point (t356-range-rest-taken), and one that tests
 only fromFront + fromBack against the size (c1-list-range-sum-only: rng's value would be the
 sequence k(1), k(2) with no item removed, or other, and the run would end with a final).
+The strict end. Since rest moves the end (the value left to the interpretation, an end no run names),
+the strict end is open on kk:t356-list-off-range, and the default end {} follows from the registry's
+decided reading (row list-off-range, no-value, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t356-list-off-range"
+
+[default_end]
 finals = []
+defaults = { list-off-range = "no-value" }
