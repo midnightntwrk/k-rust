@@ -1,0 +1,26 @@
+# The end the native kore.k must give the control c1983-kdcollset-t38-set-two-frames (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDCOLLSET); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries a Set pattern of two frame variables, a point no entry rules at
+# Set: the end is the gate's ticket, which pins where the Set matcher stops.
+module = "C1983-KDCOLLSET-T38-SET-TWO-FRAMES"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: as c1982-kdcollset-t38-set-empty-frame's, but the rewrite axiom a(concat(F1, F2)) => b(F1), F1
+and F2 element variables of T, the library's Set sort (kk:t405-hook-attribute [ruling.kore] (2)'s test,
+as in c1981-kdcollset-t38-set-elem-beside-frame). The start is a(concat(elem(1), elem(2))).
+The point. kk:t38-collection-patterns rules a collection pattern of element patterns and one frame
+variable ([ruling], whose reason (6) reads it at the library's Set sort), and a pattern of two frame
+variables at Map only ([ruling.kore] (3)). No entry rules what a Set pattern of two frames denotes, so
+kore.k gives no meaning to the left side here, and its [ruling.kore] (4) states the answer of an executor
+that does not match a pattern of several frames: unsupported, with a ticket that names the construct,
+never refused. The construct is a hooked symbol, SET.concat, in a rule's left side, kore.k's ticket
+KK-WAVE0-S2-HOOK-LHS (native/TICKETS.toml), as for every collection pattern before lane KDCOLL.
+The end: unsupported("KK-WAVE0-S2-HOOK-LHS"), the interim answer of a point not ruled; the text is valid
+and is not refused. It changes when an entry rules two Set frames.
+'''
+
+[[end]]
+unsupported = "KK-WAVE0-S2-HOOK-LHS"

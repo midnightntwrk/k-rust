@@ -72,6 +72,11 @@ t423-condnf-cut-dropped = ["silent"]
 t14-condreq-interim-taken = ["silent"]
 t14-condreq-not-taken-dropped = ["silent"]
 t14-condreq-lookup-dropped = ["silent"]
+# KDC26: a cut state that steps (CONDNF; a8's spelling \not(\ceil(\and(L, T))) of 2026-11-29): the
+# carried cut predicate dropped, and the interim ticket answered again.
+t13-condnf-cut-carry-dropped = ["silent"]
+t13-condnf-cut-interim-taken = ["silent"]
+t13-condnf-cut-lookup-dropped = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
@@ -277,6 +282,7 @@ resid-defined-read-unknown = ["silent"]
 hook-unnamed-one-value-unread = ["defaults"]
 t290-rest-taken = ["defaults"]
 float-match-zero-sign-unread = ["hooks"]
+float-match-sign-eq-unbracketed = ["hooks"]
 t143-neg-zero-neg-keeps-zero-taken = ["defaults"]
 t143-neg-zero-rest-taken = ["defaults"]
 t143-abs-zero-keeps-zero-taken = ["defaults"]
@@ -507,3 +513,15 @@ t538-signed-taken-length = ["defaults"]
 # variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-bool-unchecked = ["hooks"]
 hook-eq-bool-ticket-kept = ["hooks"]
+# KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
+# section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
+t38-one-substitution-taken = ["collections"]
+t38-frame-one-pair-taken = ["collections"]
+t38-empty-frame-apart-taken = ["collections"]
+# KDCOLLSET: three more misreadings of kk:t38-collection-patterns at the Map matcher: the pattern matched
+# in written order, a pattern of no frame matched as an inclusion, the pattern's own symbols on a path.
+t38-written-order-taken = ["collections"]
+t38-no-frame-sub-map-taken = ["collections"]
+t38-pairs-path-symbols-taken = ["collections"]
+# KDCOLLSET: the library Set sort's pattern left on the ticket, against t38 reason (6).
+t38-set-unruled-taken = ["collections"]

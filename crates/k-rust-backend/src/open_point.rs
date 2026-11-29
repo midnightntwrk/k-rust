@@ -99,6 +99,13 @@ open_points! {
     /// an equality), which krust reads as "`P` holds" (`rule::RequiresReads`, `rewrite::apply`).
     pub const REQUIRES_PREDICATE_AT_BOOL: Self = Self::at("requires-predicate-at-bool");
 
+    /// kk:t439-kompiled-start: the content of a kompiled start's `<generatedCounter>`, which is
+    /// one value only under `initializer-value` (what the written initGeneratedCounterCell
+    /// equation states); under `counter-unstated` the start is a set of states. A run whose start
+    /// writes that content itself answers the point before its first step
+    /// ([`unread_start_reading`]).
+    pub const START_COUNTER: Self = Self::at("start-counter");
+
     /// kk:t425-eq-owise-beside-another-priority: the number of a function equation marked
     /// `owise{}()` beside a priority of another number N, where at an application it and an
     /// equation of its function whose number lies between N and 200 both may apply
@@ -897,9 +904,10 @@ pub const DISTINCT_ELEMENTS: &str = "distinct-elements";
 /// kk:t439-kompiled-start's reading `initializer-value`: the start's `<generatedCounter>` holds
 /// what the equation of the counter cell's initializer states, reached through the equation of
 /// the symbol `topCellInitializer` names. A start that writes that content itself (the
-/// constructor start of a kompiled definition) has taken this reading there.
+/// constructor start of a kompiled definition) has taken this reading there, and a run from it
+/// answers the point at its start ([`unread_start_reading`]).
 pub const START_COUNTER_INITIALIZER_VALUE: ParameterReading =
-    ParameterReading::at(OpenPoint::at("start-counter"), "initializer-value");
+    ParameterReading::at(OpenPoint::START_COUNTER, "initializer-value");
 /// kk:t411-rewrite-free-set-variable's reading `model-condition`: a step is an instance of a rule
 /// at some valuation, set variables included, so a rewrite axiom's left-side set variable bound
 /// to the matched element gives a successor, and the closure admits others the text does not
@@ -2038,6 +2046,24 @@ pub(crate) fn note_load_readings(readings: &[ParameterReading]) {
     for reading in take_load_readings(readings) {
         crate::path_facts::note(crate::path_facts::PathFact::ParameterReading(reading));
     }
+}
+
+/// Answer the readings `readings` that a run's start rests on: its own content is what each
+/// gives, and another reading of its parameter gives another start
+/// (`rewrite::ExecutionOptions::start_readings`; the start of a kompiled definition writes its
+/// `<generatedCounter>` content under [`START_COUNTER_INITIALIZER_VALUE`]). Called inside the
+/// collection of a run's initial state, so each reading taken is a fact of every path from it.
+/// The state itself is the start under that reading only, so it is the first work that rests on
+/// it: a default-mode run takes each reading its parameter's choice admits and records it; a
+/// strict run takes none and stops there, before any step, except a reading its named readings
+/// grant ([`NamedReadings`]), which it takes and steps on. The point of the first reading not
+/// taken is given back (`None` where every one is taken); a state that holds it stops at
+/// `open(<parameter>)`.
+pub(crate) fn unread_start_reading(readings: &[ParameterReading]) -> Option<OpenPoint> {
+    readings.iter().find_map(|reading| {
+        let point = OpenPoint::at(reading.parameter);
+        (!takes_readings(point, &[*reading])).then_some(point)
+    })
 }
 
 thread_local! {

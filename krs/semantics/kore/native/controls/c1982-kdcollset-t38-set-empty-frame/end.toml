@@ -1,0 +1,46 @@
+# The end the native kore.k must give the control c1982-kdcollset-t38-set-empty-frame (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDCOLLSET); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries a Set pattern of one element pattern and one frame at a set of
+# exactly one item: the frame takes no item and is the empty set, .Set.
+module = "C1982-KDCOLLSET-T38-SET-EMPTY-FRAME"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: as c1981-kdcollset-t38-set-elem-beside-frame's, but b of one argument at T: KItem declared
+with hook{}("INT.Int"); T with hook{}("SET.Set"), its element symbol elem declared at (KItem); unit,
+elem and concat by their SET hooks at the library's signature; a and b of one argument at T, of sort S;
+the one-value axioms of every a-term, b-term, unit-term and elem-term; a's and b's no-confusion axioms;
+the apart axiom \not(\and(a(X0), b(Y0))); S's no-junk axiom; and the rewrite axiom
+a(concat(elem(X), F)) => b(F), X an element variable of KItem and F of T. The start is a(elem(1)).
+The signatures pass kk:t405-hook-attribute [ruling.kore] (2)'s test as in c1981, T the library's Set
+sort; \dv{KItem}("1") is the integer 1, one element (kk:t405-hook-attribute [ruling.kore] (3)).
+The start. elem(1) is t, the set of the one item 1 (kk:t34-collection-values), and the start is a(t),
+one element by a's one-value axiom.
+The match. As at c1981, the rewrite axiom gives every element its left side denotes, at every
+valuation, a successor (kk:t38-collection-patterns [ruling] reason (2)), and by a's no-confusion axiom
+the left side denotes a(t) exactly where concat(elem(X), F) denotes t. By kk:t38-collection-patterns
+[ruling] reason (6) that is where X's value is an item of t and F the set of t's other items, .Set
+where none are left (the reason's own words: "the elements left over are bound to that variable, .Set
+where none are", which it reads as what the statement's first sentence gives at Set). t has one item, so there is
+one valuation, X = 1 and F the set of no item, the empty set: unit, the one element of the empty set
+(kk:t34-collection-values [ruling.kore] (2)(b), concat(elem(1), unit) = elem(1), and (3), a set given
+by its items). No other F will do: a set holding 1 gives concat(elem(1), F) no value
+(kk:t35-set-concat-overlap [ruling]: the sets are nilpotent), and one with another item gives a second
+item; either way not t.
+The step. a(t) has the one successor b(unit), one element by b's one-value axiom, and no other
+(kk:t38-collection-patterns [ruling] reason (5), kk:t02-step-successors [ruling.kore] (2) and (3)).
+No b-term is an a-term by the apart axiom, so no rule applies to it, and it is final
+(kk:t06-final-configuration).
+The end: the final b(unit), .Set written as the sort's unit (../SCHEMA.md 2.3's normal form of a
+library collection, a convention, not a ruling). No unsettled entry bears: unit and elem are one element
+each by their hooks (kk:t405-hook-attribute [ruling] (A)) and by their written sentences, a and b by
+their written sentences, and the right side has a value, so kk:t03-applied-rule-blocks's point is not
+met. The end is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(Lblunit{}())''',
+]

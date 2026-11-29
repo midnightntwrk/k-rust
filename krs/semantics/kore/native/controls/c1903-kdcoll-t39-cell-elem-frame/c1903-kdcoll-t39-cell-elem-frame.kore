@@ -1,0 +1,33 @@
+[]
+module C1903-KDCOLL-T39-CELL-ELEM-FRAME
+  sort SortS{} []
+  // I is Int's domain by its sort hook
+  hooked-sort SortI{} [hook{}("INT.Int")]
+  sort SortXCell{} []
+  // XM is Map's domain by its sort hook; its element symbol xbind is declared at (I, XCell), the
+  // instance cell's first argument sort and result sort, not at KItem; its name says nothing
+  hooked-sort SortXM{} [concat{}(Lblxconcat{}()), element{}(Lblxbind{}()), hook{}("MAP.Map"), unit{}(Lblxunit{}())]
+  // the instance cell x and the collection cell xs, declared with cell{}(); r is no cell
+  symbol Lblx{}(SortI{}) : SortXCell{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblxs{}(SortXM{}) : SortS{} [cell{}(), constructor{}(), functional{}(), injective{}()]
+  symbol Lblr{}(SortXCell{}, SortXM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblxunit{}() : SortXM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblxbind{}(SortI{}, SortXCell{}) : SortXM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblxconcat{}(SortXM{}, SortXM{}) : SortXM{} [function{}(), hook{}("MAP.concat")]
+  // every x-, xs- and r-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortXCell{}, \equals{SortXCell{}, R} (Val:SortXCell{}, Lblx{}(K0:SortI{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblxs{}(K0:SortXM{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblr{}(K0:SortXCell{}, K1:SortXM{}))) [functional{}()]
+  // x, xs and r are one-to-one
+  axiom{} \implies{SortXCell{}}(\and{SortXCell{}}(Lblx{}(X0:SortI{}), Lblx{}(Y0:SortI{})), Lblx{}(\and{SortI{}}(X0:SortI{}, Y0:SortI{}))) [constructor{}()]
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lblxs{}(X0:SortXM{}), Lblxs{}(Y0:SortXM{})), Lblxs{}(\and{SortXM{}} (X0:SortXM{}, Y0:SortXM{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortXCell{}, X1:SortXM{}), Lblr{}(Y0:SortXCell{}, Y1:SortXM{})), Lblr{}(\and{SortXCell{}}(X0:SortXCell{}, Y0:SortXCell{}), \and{SortXM{}}(X1:SortXM{}, Y1:SortXM{}))) [constructor{}()]
+  // no element is both an xs-term and an r-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblxs{}(X0:SortXM{}), Lblr{}(Y0:SortXCell{}, Y1:SortXM{}))) [constructor{}()]
+  // xs(K |-> C M) steps to r(C, M): one element pattern beside one frame at the cell collection
+  axiom{} \rewrites{SortS{}} (Lblxs{}(Lblxconcat{}(Lblxbind{}(K:SortI{}, C:SortXCell{}), M:SortXM{})), Lblr{}(C:SortXCell{}, M:SortXM{})) []
+  axiom{R} \exists{R}(Val:SortXM{}, \equals{SortXM{}, R}(Val:SortXM{}, Lblxunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortXM{}, \equals{SortXM{}, R}(Val:SortXM{}, Lblxbind{}(K0:SortI{}, K1:SortXCell{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortXM{}, Lblxs{}(X0:SortXM{})), \exists{SortS{}}(X0V2:SortXCell{}, \exists{SortS{}}(X1:SortXM{}, Lblr{}(X0V2:SortXCell{}, X1:SortXM{}))), \bottom{SortS{}}()) [constructor{}()]
+  axiom{} \or{SortXCell{}}(\exists{SortXCell{}}(X0:SortI{}, Lblx{}(X0:SortI{})), \bottom{SortXCell{}}()) [constructor{}()]
+endmodule []
