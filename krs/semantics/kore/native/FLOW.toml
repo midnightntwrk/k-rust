@@ -84,6 +84,13 @@ incomplete = true
 # pays. The margin over the largest completed run is about 6%; a legitimate run cut at the bound
 # is visible as an unknown whose cause names it. Polls are deterministic and their rate is not, so
 # under load a hang can still reach the clock first, which is no worse than without the bound.
+# Re-measured 2026-11-30, after the jsonSubBad short-circuit fix and the attribute index
+# (FLOOR=15 runs of the 15 programs nearest the bound): the largest honest run is 1,845,022 polls
+# (c1781). The bound is 2500000, about 1.35 times that. One ordinary kore.k change (the
+# attribute index) moved these counts by 28 to 40%, so honest runs can swing by about a third;
+# this margin keeps a swing that size from turning an honest run into an `unknown`, and still stops
+# a runaway at roughly 1.4 times the slowest honest run's cost. If a later change pushes an honest
+# program near the bound, look at what got slower before raising the bound again.
 # memory_mb is the declared peak of one baseline result run of kore.k (L4), which `run --jobs`
 # reserves before admitting a job beside those in flight. Its earlier 2560 was a declared guess with
 # no measurement behind it (kink, 2026-11-29). Measured: one baseline run of kore.k peaks at 0.6 to
@@ -97,7 +104,7 @@ memory_mb = 2048
 time_ms = 600000
 max_depth = 100000
 baseline_max_work = 1000
-baseline_max_polls = 1500000
+baseline_max_polls = 2500000
 work_factor = 4
 
 # Projections. `answer` is the answer cell, what a kill compares and what the expectations state;
