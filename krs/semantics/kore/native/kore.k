@@ -2182,11 +2182,12 @@ module KORE-NATIVE
   // symbols the step reads as constructors (ctorSym: declared without sort parameters, carrying
   // neither function{}() nor a hook) of one result sort, the signatures different, and no
   // simplification attribute (a claim). It records ovlPair(Q, P) and ovlMember of each in the apart
-  // pairs' Set (ovlRecord). Any other form, a family with a function production among them
-  // (kk:t330-ovl-fun-ctor, kk:t332-ovl-fun-lhs-int: t407 rules constructor families only), or a
-  // right side injected into Q's result sort, stays as it was read before: a function
-  // production's axiom is an equality of that function where it is an operand (equalitiesOf,
-  // section 6; capGas(inj(K0)) = capN(K0) of t330's text is read so), the rest no fact.
+  // pairs' Set (ovlRecord). A family with a function production among them (kk:t330-ovl-fun-ctor,
+  // kk:t332-ovl-fun-lhs-int: t407 rules constructor families only) records no pair or member here:
+  // the axiom of a constructor overloading a function is read below as an equality of the
+  // constructor (ovlFnAxiom, t330's decided overload-equal). Any other form stays as it was read
+  // before: a function production's axiom is an equality of that function where it is an operand
+  // (equalitiesOf, section 6), the rest no fact.
   //
   // What the decided default states (registry row overload-uncovered-arguments, kk:t407's policy
   // meet-closed-family, picks overload-equal and overload-equal-covered-only; DEFAULTS.toml). Both
@@ -2209,8 +2210,10 @@ module KORE-NATIVE
   // kk:t197-overload-ctor's own point is decided too (registry row overload-covered-arguments,
   // default overload-equal: the restriction holds at covered arguments), and t407's picks rest on
   // it. A constructor overloading a function (kk:t330-ovl-fun-ctor, row
-  // constructor-overloading-function, default overload-equal) is not read in increment 1, and
-  // kk:t332-ovl-fun-lhs-int's row overloading-constructor-in-left-side is undecided.
+  // constructor-overloading-function, default overload-equal) is read at evaluation (ovlFnAxiom,
+  // below; KDOVERLOAD), not by the matcher; kk:t332-ovl-fun-lhs-int's row
+  // overloading-constructor-in-left-side (a pattern of the constructor against the function's
+  // value) is decided rest; it is the matcher's, unchanged by that reading.
   // The matcher reads the restriction (section 4, rules [t197-overload-equal] and
   // [t197-overload-equal-down]): a Q-pattern against a P-term matches as against the Q-term
   // the restriction makes it, each covered argument t written inj{S_pi, S_qi}(t) (ovlUp); a
@@ -2269,6 +2272,68 @@ module KORE-NATIVE
     requires ovlBoth(Di, F, G)
   syntax String ::= ticketOvlUncovered() [function, total, symbol(ticketOvlUncovered)]
   rule ticketOvlUncovered() => "KK-OVL-UNCOVERED"
+
+  // A constructor overloading a function (kk:t330-ovl-fun-ctor, KCore's registry row
+  // constructor-overloading-function, default overload-equal). The overload axiom of such a pair:
+  //   axiom{R} \equals{S_Q, R}(Q{}(A1, .., An), B) [symbol-overload{}(Q{}(), P{}())]
+  // with Q a symbol the step reads as a constructor (ctorSym), P a function symbol the evaluation
+  // reads (fnSym, section 6), the signatures different, each Ai Ki or inj{S_pi, S_qi}(Ki) as in
+  // section 3b's form (ovlArgs), the Ki element variables pairwise different, no simplification
+  // attribute (a claim), and B either P{}(K1, .., Kn), P of Q's result sort, or
+  // inj{S_P, S_Q}(P{}(K1, .., Kn)), P's result sort injected into Q's (t330's plus pair, kore.txt:130;
+  // its cap pair is of the first form, kore.txt:132). The overload equation identifies Q's
+  // application at the covered arguments with B: by the restriction a term from P is one from Q
+  // (user_manual.md:381-390), so Q(inj(i), inj(j)) is the element B denotes at Ki = i, j. That is
+  // overload-equal's statement (t330 [[reading]] overload-equal: "a constructor overloading a
+  // function takes the function's value at the arguments the overload covers, and its constructor
+  // sentences hold at the arguments it does not cover"), and its default's reason: Q "heads the
+  // overload equation on its left side, the side whose value the sentence gives", and P, on the
+  // right, "is the term the equation uses, not one it defines". So under overload-equal the
+  // sentence is read as an equality of Q (section 6, equalitiesOf; rule [t330-overload-equal-read])
+  // and not as one of P: it gives Q's value, and P's value comes from P's own equations. At an
+  // application of Q the equality is judged as an equation is (section 7, evApp's ctorKind rule,
+  // ctorEqs): where its argument patterns match, the value is B's; where they are apart (the
+  // arguments the overload does not cover) the value is Q's term, which Q's constructor sentences
+  // read as written; where the match has no verdict, its reason. t493's criterion is unchanged:
+  // Q heads the sentence's left side, so Q's injective{}() states nothing beyond the sentences
+  // (equatedOf), and P, on the right, is not narrowed by it.
+  // The alternative, distinct (mutation t330-distinct-taken, an edit of this rule: false), reads
+  // the restriction at no argument of such a pair: the overload axiom does not hold, so it is read
+  // as no sentence at all, and Q builds terms of its own ("plusExp and capGas build terms of their
+  // own"; "capN(z) = inf hold[s] of the functions alone"). Before KDOVERLOAD kore.k read neither:
+  // Q's terms were its own, and capGas(inj(K0)) = capN(K0) was an equality of capN (the bare
+  // rule), which with capGas apart from inf (t330's kore.txt:92) left capN(z) no model, t197's
+  // as-written at that application, which t330 (4) says is no reading of the text.
+  syntax Bool ::= ovlFnEqual()                                         [function, total, symbol(ovlFnEqual)]
+                | ovlFnAxiom(Map, Map, KorePattern, List)              [function, total, symbol(ovlFnAxiom)]   // symbols, attributes, the axiom, its attributes
+                | ovlFnRight(Map, Map, KoreSymbolId, KorePatterns, KorePattern, List) [function, total, symbol(ovlFnRight)]
+                | ovlFnPair(Map, Map, KoreSymbolId, KoreSymbolId, KorePatterns, KorePatterns, List) [function, total, symbol(ovlFnPair)]
+  rule [t330-overload-equal]: ovlFnEqual() => true
+  rule ovlFnAxiom(Sy, At, \equals { _:KoreSort , _:KoreSort } ( `kore'App`(Q:KoreSymbolId, .KoreSorts, As:KorePatterns) , B:KorePattern ), L)
+    => ovlFnRight(Sy, At, Q, As, B, L)
+  rule ovlFnAxiom(_, _, _, _) => false [owise]
+  // B = P(K1, .., Kn), P of Q's result sort.
+  rule ovlFnRight(Sy, At, Q:KoreSymbolId, As:KorePatterns, `kore'App`(P:KoreSymbolId, .KoreSorts, Ks:KorePatterns), L)
+    => sameResult(Sy, Q, P) andBool ovlFnPair(Sy, At, Q, P, As, Ks, L)
+  // B = inj{S_P, S_Q}(P(K1, .., Kn)), inj the symbol declared with sortInjection{}().
+  rule ovlFnRight(Sy, At, Q:KoreSymbolId, As:KorePatterns,
+                  `kore'App`(I:KoreSymbolId, `kore'Sorts`(S1:KoreSort, `kore'Sorts`(S2:KoreSort, .KoreSorts)),
+                             `kore'Patterns`(`kore'App`(P:KoreSymbolId, .KoreSorts, Ks:KorePatterns), .KorePatterns)), L)
+    => symHasNamed(At, I, #token("sortInjection", "KoreId")) andBool S1 =/=K S2
+       andBool someSort(S1) ==K ovlResult(Sy, P) andBool someSort(S2) ==K ovlResult(Sy, Q)
+       andBool ovlFnPair(Sy, At, Q, P, As, Ks, L)
+  rule ovlFnRight(_, _, _, _, _, _) => false [owise]
+  rule ovlFnPair(Sy, At, Q:KoreSymbolId, P:KoreSymbolId, As:KorePatterns, Ks:KorePatterns, L)
+    => Q =/=K P andBool ovlAttr(L, Q, P) andBool ctorSym(Sy, At, Q) andBool fnSym(Sy, At, P)
+       andBool ovlSorts(Sy, P) =/=K ovlSorts(Sy, Q) andBool distinctVars(Ks, .Set)
+       andBool ovlArgs(At, As, Ks, ovlSorts(Sy, P), ovlSorts(Sy, Q))
+  // A declared symbol's result sort (MaybeSort, declared with instanceSort's).
+  syntax MaybeSort ::= ovlResult(Map, KoreSymbolId) [function, total, symbol(ovlResult)]
+                     | declResult(SymDecl)          [function, total, symbol(declResult)]
+  rule ovlResult(Sy, F:KoreSymbolId) => declResult({Sy:Map [ F ]}:>SymDecl) requires F in_keys(Sy)
+  rule ovlResult(_, _) => noSort [owise]
+  rule declResult(sym(_, _, R:KoreSort, _)) => someSort(R)
+  rule declResult(_) => noSort [owise]
 
   // OVLSLICE increment 2: overload-equal's distinctness at uncovered arguments, read where the
   // decided policy meet-closed-family picks it (registry row overload-uncovered-arguments). The
@@ -3813,17 +3878,29 @@ module KORE-NATIVE
   // Each is held as an eqn too, P \and{R}() (which holds) where bare: what it states at an
   // application is read as an equation's premise and right side are, and it has no number. No
   // simplification axiom is one.
-  syntax Map ::= equalitiesOf(List, Int, Map, Map)                       [function, total, symbol(equalitiesOf)]
+  // The overload axiom of a constructor Q overloading a function (section 3b, ovlFnAxiom), under
+  // t330's overload-equal (ovlFnEqual): an equality of Q alone, Q(A1..An) = B (rule
+  // [t330-overload-equal-read]); it is not also read as one of P where B is P's application.
+  syntax Map ::= equalitiesOf(List, Int, Map, Map, Map)                  [function, total, symbol(equalitiesOf)]   // stated, the next place, symbols, attributes, ..
+               | bareEquality(Bool, Map, Int, KorePattern, KorePattern, List, KoreSort, Map) [function, total, symbol(bareEquality)]   // an overload equality of Q, attributes, the place, A, B, ..
                | addEquality(Map, Map, Int, KorePattern, KorePattern, KorePattern, List, KoreSort) [function, total, symbol(addEquality)]
-  rule equalitiesOf(.List, _, _, E) => E
-  rule equalitiesOf(ListItem(stated(_, \equals { _:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), As)) L, I, At, E)
-    => equalitiesOf(L, I +Int 1, At, addEquality(addEquality(E, At, I, \and { R } ( .KorePatterns ), A, B, As, R),
-                                                 At, I, \and { R } ( .KorePatterns ), B, A, As, R))
+  rule equalitiesOf(.List, _, _, _, E) => E
+  rule equalitiesOf(ListItem(stated(_, \equals { S:KoreSort , R:KoreSort } ( A:KorePattern , B:KorePattern ), As)) L, I, Sy, At, E)
+    => equalitiesOf(L, I +Int 1, Sy, At, bareEquality(ovlFnAxiom(Sy, At, \equals { S , R } ( A , B ), As), At, I, A, B, As, R, E))
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
-  rule equalitiesOf(ListItem(stated(_, \implies { R:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), As)) L, I, At, E)
-    => equalitiesOf(L, I +Int 1, At, addEquality(E, At, I, P, B, A, As, R))
+  rule equalitiesOf(ListItem(stated(_, \implies { R:KoreSort } ( P:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ), As)) L, I, Sy, At, E)
+    => equalitiesOf(L, I +Int 1, Sy, At, addEquality(E, At, I, P, B, A, As, R))
     requires notBool hasNamed(As, #token("simplification", "KoreId"))
-  rule equalitiesOf(ListItem(_) L, I, At, E) => equalitiesOf(L, I +Int 1, At, E) [owise]
+  rule equalitiesOf(ListItem(_) L, I, Sy, At, E) => equalitiesOf(L, I +Int 1, Sy, At, E) [owise]
+  // A bare \equals(A, B): where it is such an overload axiom, A = Q(T1..Tn), under overload-equal
+  // an equality of Q alone, and under distinct (ovlFnEqual false) no sentence of the theory: the
+  // restriction does not hold, so it states nothing; else an equality of each operand's function
+  // symbol.
+  rule [t330-overload-equal-read]: bareEquality(true, _, I, `kore'App`(Q:KoreSymbolId, .KoreSorts, Ts:KorePatterns), B:KorePattern, As, R:KoreSort, E)
+    => #if ovlFnEqual() #then E:Map [ Q <- eqsAt(E, Q) ListItem(eqn(I, Q, Ts, \and { R } ( .KorePatterns ), B, As)) ] #else E #fi
+  rule bareEquality(false, At, I, A:KorePattern, B:KorePattern, As, R:KoreSort, E)
+    => addEquality(addEquality(E, At, I, \and { R } ( .KorePatterns ), A, B, As, R), At, I, \and { R } ( .KorePatterns ), B, A, As, R)
+  rule bareEquality(true, _, _, _, _, _, _, E) => E [owise]   // not reached: ovlFnAxiom holds only of an application of Q
   // addEquality(E, At, I, P, X, Q, As, R): X = Q under P, held for f where X applies f.
   rule addEquality(E, At, I, P:KorePattern, `kore'App`(F:KoreSymbolId, .KoreSorts, Ts:KorePatterns), Q:KorePattern, As, _)
     => E:Map [ F <- eqsAt(E, F) ListItem(eqn(I, F, Ts, P, Q, As)) ]
@@ -3867,7 +3944,7 @@ module KORE-NATIVE
   // The facts' first Set starts with t493's criterion's items (equatedOf, section 3, "the decided
   // defaults"), which only injectiveOneWay reads.
   rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, At, .Map), unreadSyms(St, At))
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, Sy, At, .Map), unreadSyms(St, At))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -4132,7 +4209,27 @@ module KORE-NATIVE
   rule symKind(Sy, At, F:KoreSymbolId)
     => #if ctorSym(Sy, At, F) #then ctorKind #else #if fnSym(Sy, At, F) #then fnKind #else otherKind #fi #fi
   syntax EvRes ::= evApp(SymKind, Ctx, Map, List, KoreSymbolId, EvArgs) [function, total, symbol(evApp)]
-  rule evApp(ctorKind, Cx, _, _, F:KoreSymbolId, A) => evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)
+  rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A))
+  // The equalities of a constructor-like symbol: only the overload axiom of a constructor
+  // overloading a function holds one (section 3b, rule [t330-overload-equal-read]). At the
+  // constructor's term Q(Vs) each is judged as an equation is (jdgEq; section 6's equalities,
+  // withEqualities, with no equation's value beside them): where one applies, the value is its
+  // right side's at the matching's valuation; where none does (the arguments the overload does not
+  // cover), the term Q(Vs) itself; where the match or the right side has no verdict, its reason.
+  // Q(Vs) is on the stack while its right side is evaluated, so a right side that reaches Q(Vs)
+  // again is the cycle's ticket, as at a function (applyBy).
+  syntax EvRes ::= ctorEqs(Ctx, Map, List, KoreSymbolId, List, EvRes)              [function, total, symbol(ctorEqs)]
+                 | ctorEqsBy(Bool, Ctx, Map, List, KoreSymbolId, KorePatterns, List) [function, total, symbol(ctorEqsBy)]
+                 | ctorEqsVal(EvRes, KoreSymbolId, KorePatterns)                   [function, total, symbol(ctorEqsVal)]
+  rule ctorEqs(_, _, _, _, .List, R) => R
+  rule ctorEqs(Cx, Sg, Stk, F:KoreSymbolId, ListItem(E:EqAx) Es, vals(ListItem(`kore'App`(F, .KoreSorts, Vs:KorePatterns))))
+    => ctorEqsBy(`kore'App`(F, .KoreSorts, Vs) in Stk, Cx, Sg, Stk, F, Vs, ListItem(E) Es)
+  rule ctorEqs(_, _, _, _, _, R) => R [owise]
+  rule ctorEqsBy(true, _, _, _, _, _, _) => evStop(unsupported(ticketCycle()))
+  rule ctorEqsBy(false, Cx, Sg, Stk, F:KoreSymbolId, Vs:KorePatterns, Qs)
+    => ctorEqsVal(withEqualities(Cx, Sg, Stk ListItem(`kore'App`(F, .KoreSorts, Vs)), Vs, Qs, evNoMember), F, Vs)
+  rule ctorEqsVal(evNoMember, F:KoreSymbolId, Vs:KorePatterns) => vals(ListItem(`kore'App`(F, .KoreSorts, Vs)))
+  rule ctorEqsVal(R, _, _) => R [owise]
   rule evApp(fnKind, Cx, Sg, Stk, F:KoreSymbolId, A) => evFnUnit(unitOf(cxSy(Cx), cxAt(Cx), F), Cx, Sg, Stk, F, A)
   // The unit law (kk:t100-ctor-unit [ruling.kore] (2); "the unit law", section "axiom kinds"). At a
   // constructor c with unitLaw(e), c(V, e()) is V and c(e(), V) is V; where neither argument is
