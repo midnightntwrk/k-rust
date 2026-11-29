@@ -1220,7 +1220,10 @@ pub(super) fn build_pattern(root: Node) -> Result<Pattern, Error> {
                 }
                 // No operand reads, as it parses from KORE text: such a form is no valid pattern
                 // (kk:t691-assoc-chain (1)(f)), which validity decides, and the JSON a text with
-                // one is written to reads back.
+                // one is written to reads back. The reference KORE JSON schema types `argss` as
+                // non-empty; krust accepts an empty one so that the JSON route reaches validity
+                // and gives the text route's verdict (invalid, kk:t691-assoc-chain (1)(f)),
+                // rather than a reader error the text route never gives.
                 PatternHead::Associative(associativity, symbol) => {
                     Pattern::AssociativeApplication {
                         associativity,
