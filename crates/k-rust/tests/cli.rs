@@ -14648,6 +14648,7 @@ fn kprove_does_not_reuse_a_proof_saved_under_the_earlier_claim_reading() {
             allow_vacuous: false,
             providers: &[],
             reading_mode: k_rust::k_rust_backend::open_point::ReadingMode::Default,
+            named_readings: &[],
         },
         None,
     );
@@ -15602,6 +15603,94 @@ endmodule
             );
             assert!(readings.is_empty(), "{readings:?}");
         }
+    }
+}
+
+/// kprove's grant of claim-without-path-attribute's `claim-all-path` (`--reading`, as krun's
+/// [`krun_grants_named_readings_and_refuses_others`]): the claim is what its K text states under
+/// that reading, so a strict proof so granted takes it at its start, lists it, and proves the
+/// claim; without the grant it stops there, as
+/// [`kprove_records_the_modality_of_a_claim_with_no_path_attribute`] shows. A loop claim
+/// applies itself as a circularity, which rests on the same reading, so the granted strict proof
+/// applies it too. An id krust has no code path for (the point's other reading,
+/// `claim-one-path`) and an id naming no registry row are refused before any proof, with krun's
+/// words.
+#[test]
+fn kprove_grants_named_readings_and_refuses_others() {
+    const GRANT: [&str; 3] = [
+        "--strict-readings",
+        "--reading",
+        "kk:t230-claim-reading/claim-modality#claim-all-path",
+    ];
+    let all_path = ["claim-without-path-attribute=claim-all-path"];
+    let unmarked = r#"
+module PATH
+  syntax Pgm ::= "a" | "b"
+  configuration <k> $PGM:Pgm </k>
+  rule <k> a => b </k>
+endmodule
+
+module PATH-SPEC
+  imports PATH
+  claim [go]: <k> a => b </k>
+endmodule
+"#;
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(unmarked, "PATH", "PATH-SPEC", &GRANT);
+    assert_eq!(claim_verdict(&verdicts, "PATH-SPEC.go", &output), "proven");
+    assert_eq!(readings, all_path, "{output}");
+    assert!(!output.contains("took the reading"), "{output}");
+    let (verdicts, output, readings) =
+        claim_verdicts_and_readings(unmarked, "PATH", "PATH-SPEC", &["--strict-readings"]);
+    assert_undecided(&verdicts, "PATH-SPEC.go", &output);
+    assert!(readings.is_empty(), "{readings:?}");
+
+    let looping = r#"
+module LOOP
+  imports INT
+  syntax Pgm ::= count(Int) | "done"
+  configuration <k> $PGM:Pgm </k>
+  rule <k> count(0) => done </k>
+  rule <k> count(N:Int) => count(N -Int 1) </k> requires N >Int 0
+endmodule
+
+module LOOP-SPEC
+  imports LOOP
+  claim [down]: <k> count(N:Int) => done </k> requires N >=Int 0
+endmodule
+"#;
+    for mode in [&[][..], &GRANT[..]] {
+        let (verdicts, output, readings) =
+            claim_verdicts_and_readings(looping, "LOOP", "LOOP-SPEC", mode);
+        assert_eq!(
+            claim_verdict(&verdicts, "LOOP-SPEC.down", &output),
+            "proven",
+            "{mode:?}"
+        );
+        assert_eq!(readings, all_path, "{mode:?}: {output}");
+    }
+
+    for (id, problem) in [
+        (
+            "kk:t230-claim-reading/claim-modality#claim-one-path",
+            "krust cannot apply the hypothesis kk:t230-claim-reading/claim-modality#claim-one-path",
+        ),
+        (
+            "kk:t000-no-such-entry#claim-all-path",
+            "names no open point of krust's registry",
+        ),
+    ] {
+        let (verdicts, output, _) = claim_verdicts_and_readings(
+            unmarked,
+            "PATH",
+            "PATH-SPEC",
+            &["--strict-readings", "--reading", id],
+        );
+        assert!(verdicts.is_empty(), "{id}: {output}");
+        assert!(
+            output.contains("--reading: ") && output.contains(problem),
+            "{id}: {output}"
+        );
     }
 }
 

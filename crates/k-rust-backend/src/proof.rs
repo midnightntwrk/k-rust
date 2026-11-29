@@ -336,8 +336,9 @@ pub struct ProofResult {
     /// The readings of open parameters the proof's steps took (default mode,
     /// `crate::open_point`), sorted, each once: the status holds under them. A proof's status is
     /// a property of its whole search tree, so they are listed for the result, not per leaf.
-    /// Empty where no step met an open parameter, and always in strict mode
-    /// ([`ProofOptions::reading_mode`]).
+    /// Empty where no step met an open parameter, and in strict mode
+    /// ([`ProofOptions::reading_mode`]) except for the named readings the proof runs under
+    /// ([`prove_claim_under`]), which it lists whole in either mode.
     pub readings: Vec<crate::open_point::ParameterReading>,
 }
 
@@ -380,6 +381,29 @@ pub fn prove_claim(
     options: ProofOptions,
     solver: &dyn SmtSolver,
 ) -> Result<ProofResult, ProofError> {
+    prove_claim_under(
+        definition,
+        claim,
+        circularities,
+        options,
+        &crate::open_point::NamedReadings::default(),
+        solver,
+    )
+}
+
+/// [`prove_claim`] under the named readings `named` (`crate::open_point::NamedReadings`, krun's
+/// and kprove's `--reading`): at a point they name the proof takes their reading in either mode
+/// and records it, so a strict proof steps on past it, and [`ProofResult::readings`] lists them
+/// whole. Elsewhere it reads as [`ProofOptions::reading_mode`] says. Empty, the proof's scope
+/// takes the named readings of the run it is opened in, as [`prove_claim`]'s does.
+pub fn prove_claim_under(
+    definition: &BackendDefinition,
+    claim: &ReachabilityClaim,
+    circularities: &[&ReachabilityClaim],
+    options: ProofOptions,
+    named: &crate::open_point::NamedReadings,
+    solver: &dyn SmtSolver,
+) -> Result<ProofResult, ProofError> {
     // The record of the provided hooks the proof evaluates (`crate::provided_hooks`), opened
     // before the memo scopes below and closed after them, on every exit. Those scopes are
     // crate-private and no caller in this crate holds one around a proof, so each starts empty
@@ -390,8 +414,12 @@ pub fn prove_claim(
     let _domain = crate::term::domain::DomainScope::enter(definition);
     let _hook_values = crate::deferred::HookValueScope::enter(definition);
     // Every step of the proof reads the parameters of KCore's registry in the request's mode,
-    // and the result lists what its steps took (`crate::open_point`).
-    let readings = crate::open_point::ReadingScope::enter(options.reading_mode);
+    // under its named readings, and the result lists what its steps took (`crate::open_point`).
+    let readings = if named.is_empty() {
+        crate::open_point::ReadingScope::enter(options.reading_mode)
+    } else {
+        crate::open_point::ReadingScope::enter_named(options.reading_mode, named.clone())
+    };
     // The status may rest on what the definition's load decided under its readings
     // (`BackendDefinition::load_readings`), so the proof takes them first (none in strict mode).
     crate::open_point::take_load_readings(definition.load_readings());
@@ -473,7 +501,10 @@ pub fn prove_claim(
     // holding an out-of-range literal, or whose `requires` or `ensures` reads a row of the
     // condition encoding, or that rests on a reading the frontend took in writing it
     // (`ReachabilityClaim::frontend_readings`), is one in default reading mode only, which
-    // records the reading it rests on; leaving it out elsewhere assumes nothing.
+    // records the reading it rests on; leaving it out elsewhere assumes nothing. A strict proof
+    // whose named readings name every frontend reading of the claim took them before its first
+    // step (`open_point::take_load_readings`), so the claim states there what it states, and is
+    // one.
     let circularities = circularities
         .iter()
         .copied()
@@ -482,7 +513,7 @@ pub fn prove_claim(
                 && ((circularity.open_literals.is_empty()
                     && !circularity.requires_reads.any()
                     && !circularity.ensures_reads.any()
-                    && circularity.frontend_readings.is_empty())
+                    && crate::open_point::names_readings(&circularity.frontend_readings))
                     || crate::open_point::current()
                         == Some(crate::open_point::ReadingMode::Default))
         })
