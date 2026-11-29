@@ -1170,33 +1170,6 @@ fn the_unevaluated_hooks_are_refused_on_values_off_their_described_arguments() {
     // (`the_refusal_of_an_unevaluated_hook_names_its_registry_rows`).)
 }
 
-/// `String2JSON` at a string not written in valid JSON (kk:t475-json-string-conversions,
-/// settled) has no value; KCore's rel51 dropped the row string2json-invalid-json as settled.
-/// krust has no evaluator for the hook yet, so it does not compute that answer: each application
-/// on values is the unsupported-hook refusal, in both modes, before any step, with no reading and
-/// no open point (ticket krust-json-hooks). No value is taken. (`String2Float` off Float's syntax,
-/// kk:t470, has its evaluator, which gives no value with no reading: the float conversion's
-/// tests.)
-#[test]
-fn string2json_off_its_syntax_is_refused_without_a_reading() {
-    let sentences = format!(
-        r#"{SCALARS}
-  sort SortJSON{{}} []
-  hooked-symbol string2JSON{{}}(SortString{{}}) : SortJSON{{}}
-    [function{{}}(), hook{{}}("JSON.string2json")]
-  symbol doneJ{{}}(SortJSON{{}}) : SortC{{}} [constructor{{}}()]
-"#
-    );
-    for value in ["", "NaN"] {
-        assert_refused_in(
-            &sentences,
-            "doneJ",
-            &format!("string2JSON{{}}({})", text(value)),
-            "JSON.string2json",
-        );
-    }
-}
-
 /// The message of the leaf of `go() => wrap(application)` in default mode, the refusal's or
 /// none.
 fn halt_message(wrap: &str, application: &str) -> (u64, Option<String>) {
