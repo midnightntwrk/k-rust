@@ -40,6 +40,16 @@
 //!   keyword another or none), krust gives the by-id value with no record and a strict run does
 //!   not stop; where they agree, as on every kompiled text, every reading gives that value;
 //!   ticket krust-hook-constant-recognition.
+//! - `literal-two-token-productions`, `literal-keyword-and-token-production`,
+//!   `literal-own-prec-below-regex`, `literal-equal-prec-regex` and
+//!   `literal-own-prec-in-rule-view`: per-production, per-production-token and literal-first in
+//!   the frontend's kompile-time rule, context, claim and configuration parses, which take the
+//!   defaults and have no channel to carry a reading to their caller (a program parse records
+//!   one); ticket krust-literal-rows-rule-view.
+//! - the same rows, literal-first: in a program parse beside the lexemes a private import
+//!   brings (`ID-SYNTAX`'s or `KVAR-SYNTAX`'s, whose view is not ruled), and in the parse of a
+//!   context alias, which no lexing walk judges. Both read the literal (`kw(abc)` is a `Kw`) and
+//!   record no reading; ticket krust-literal-rows-alias-view.
 //!
 //! KCore's rel51 dropped `string-code-point-above-255`, `string-replace-large-count` and
 //! `string-replace-overlapping-occurrences` from this list: their entries are settled at the
