@@ -1,0 +1,22 @@
+# The end the native kore.k must give the control c1793-kdt806-t806-element-non-int-upper (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1793-KDT806-T806-ELEMENT-NON-INT-UPPER"
+argument = '''
+Lane T806: elementRng at a pair with an Int lower and a String upper bound,
+kk:t806-rangemap-non-int-arguments (settled).
+The text: as c1788's. Write n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and "s" for
+inj{SortT{}, SortKItem{}}(\dv{SortT{}}("s")); no sort is below N or T, so "z" is no Int
+(kk:t401-inj-ctor-distinct (2)).
+The start is r(lod([0, "z") r|-> 1, 0, 9)). One bound is no Int, so the pair is no range of a range map
+and elementRng has no value at it (t806's statement: [ 0 , "z" ) r|-> 1 denotes nothing). So lod, total,
+has none at it (kk:t30-hooks-strict) and r has none. The start denotes nothing, and the end is done of
+the empty set (kk:t07-undefined-initial-term); no rewrite axiom is written. The end is settled.
+It reaches rule t806-element-non-int-upper, the second edit of t806-element-non-int-bound-unit-taken
+(derived, to be measured by krust krun): taken, [0, "z") r|-> 1 is .RangeMap, lod gives the default and
+the end is {r(9)}.
+'''
+
+[[end]]
+finals = []

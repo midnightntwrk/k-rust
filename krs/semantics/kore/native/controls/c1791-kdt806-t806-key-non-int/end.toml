@@ -16,7 +16,7 @@ range (kk:t469-rangemap-element-choice-writings (1), every reading). A key that 
 range map (t806's statement): in_keys is false, and lookupOrDefault gives its default 9. Each hook gives
 that value, one element (kk:t405-hook-attribute (A)), and r of values is one element, a constructor.
 The end. One final, r(false, 9), and no rule, so the run ends there. The end is settled.
-It kills t806-in-keys-non-int-key-true-taken (taken, in_keys is true at a key of no range: {r(true, 9)})
+It kills (derived, to be measured by krust krun) t806-in-keys-non-int-key-true-taken (taken, in_keys is true at a key of no range: {r(true, 9)})
 and t806-or-default-non-int-key-no-value-taken (taken, lookupOrDefault has no value at a key that is not
 an Int, so r has none and the end is done of the empty set).
 '''
