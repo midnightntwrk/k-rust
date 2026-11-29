@@ -262,6 +262,12 @@ open_points! {
     /// `INDEX + N` the length of `DEST` (`N` that of `SRC`) (`builtin::bytes`).
     pub const REPLACEAT_END_BOUND: Self = Self::at("replaceat-end-bound");
 
+    /// kk:t181-pad-at-least: how many bytes `padLeftBytes(B, LEN, VAL)` and `padRightBytes` add,
+    /// at `0 <= LEN` and `0 <= VAL < 256`, where every reading gives a padding of `B` with `VAL`
+    /// to at least `LEN` bytes and only `fewest` fixes its length, `B` itself where `B` already
+    /// has `LEN` bytes (`builtin::bytes`, and the `MInt` pads through it).
+    pub const BYTES_PAD_ADDED_LENGTH: Self = Self::at("bytes-pad-added-length");
+
     /// kk:t447-replaceat-memset-negative-start: `replaceAtBytes(DEST, INDEX, SRC)` at `N >= 1`
     /// with `INDEX < 0` and `0 <= INDEX + N < L` (`N` the length of `SRC`, `L` that of `DEST`)
     /// (`builtin::bytes`), where a default-mode run takes `no-value` and records it. The entry's
@@ -2566,11 +2572,18 @@ pub(crate) fn holds_in_every_reading() {
 /// (`krs/semantics/kore/texts/<entry>/entry.toml`) and the sentence that makes each valued.
 ///
 /// The list is kept by hand. Its replacement is the catalogue's closed `value` field on each
-/// reading at a hook's point (node READVALUE), one of `some`, `none`, `some-or-none` and
-/// `not-a-value`, stating the reading's own claim (a written `total` is not folded in). A mirror
-/// test will then check this list against that field for each krust [`OpenPoint`]: a point
-/// belongs here exactly where none of its parameter's readings is `none` or `some-or-none`; a
-/// parameter whose readings are all `not-a-value` is outside the rule.
+/// reading at a hook's point (node READVALUE), one of `some`, `none`, `some-or-none`,
+/// `not-a-value` and `nomodel` (`krs/semantics/kore/SCHEMA.md`, section 2.4: under the reading
+/// the text has no model), stating the reading's own claim (a written `total` is not folded in).
+/// A mirror test will then check this list against that field for each krust [`OpenPoint`]: a
+/// point belongs here exactly where none of its parameter's readings is `none`, `some-or-none`
+/// or `nomodel`; a parameter whose readings are all `not-a-value` is outside the rule. A
+/// `nomodel` reading does not count as valued (owner ruling, relayed by a8 2026-11-29): the list
+/// exists so that where every reading agrees the application has a value, a run need record
+/// nothing, and under a `nomodel` reading the end is `nomodel`, not a value, so the readings do
+/// not agree on the end. Vacuous truth in an empty class of models does not make the reading
+/// valued, since what the readings are compared by is the end. A point with a `nomodel` reading
+/// is recorded like any point whose readings part.
 const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // t451-collection-member-order/entry.toml: `value-order` (:60-62) gives the least member
     // and the increasing listing; `least-first` and `greatest-first` (:66-68, :72-74) name a
@@ -2623,6 +2636,12 @@ const VALUED_IN_EVERY_READING: &[OpenPoint] = &[
     // t461-bytes-string-char-map/entry.toml: `latin1` names the value, and `rest` says
     // Bytes2String and String2Bytes are "some total maps"; both readings' `value` is `some`.
     OpenPoint::BYTES_STRING_CHAR_MAP,
+    // t181-pad-at-least/entry.toml: `fewest` (:36-41) gives the padding of max(length, the
+    // input's length) bytes, `at-least` (:43-48) "any padding that reaches at least the
+    // length", and `rest` (:50-55) "some length of at least length"; each reading's `value` is
+    // `some`. The point lies inside the stated domain (`0 <= LEN`, `0 <= VAL < 256`), where every
+    // reading gives a padding.
+    OpenPoint::BYTES_PAD_ADDED_LENGTH,
 ];
 
 /// Whether some reading of `point`'s entry leaves the application at the point with no value:
