@@ -1084,8 +1084,8 @@ id = "kerr-unit-law-unread"
 misunderstanding = "the attribute unit{}(e{}()) states nothing, so a constructor's application at e() is a term of its own (against kk:t100-ctor-unit [ruling.kore] (2): at c : S, S -> S with one unit{}(e{}()), e of no argument and result S, a convention keyed on the attribute adds c(K, e()) = K and c(e(), K) = K). native/controls/c97-kerr-t100-unit (the end {plus(x, .E)} where {x} is due) and c98-kerr-t100-unit-step (x => .E then meets plus(x, .E) with no apart fact) kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule evApp(ctorKind, Cx, _, _, F:KoreSymbolId, A) => evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A)'''
-  replace = '''rule evApp(ctorKind, _, _, _, F:KoreSymbolId, A) => evCtor(F, A)'''
+  find = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evUnit(unitOf(cxSy(Cx), cxAt(Cx), F), cxSy(Cx), cxAt(Cx), F, A))'''
+  replace = '''rule evApp(ctorKind, Cx, Sg, Stk, F:KoreSymbolId, A) => ctorEqs(Cx, Sg, Stk, F, cxEqualities(Cx, F), evCtor(F, A))'''
 
 [[mutation]]
 id = "kerr-parametric-read-as-fact"
@@ -2600,6 +2600,14 @@ misunderstanding = "kk:t407-overload-uncovered's policy meet-closed-family is re
 file = "kore.k"
 find = "=> ovlUncoveredMatch(ovlMeetClosed(Fa, Q, P) andBool"
 replace = "=> ovlUncoveredMatch(true andBool"
+
+[[mutation]]
+id = "t330-distinct-taken"
+misunderstanding = "kk:t330-ovl-fun-ctor's reading distinct is taken: a constructor overloading a function builds terms of its own at every argument and the overload axiom does not hold, so it is no sentence of the theory (against the registry's decided default overload-equal, parameter constructor-overloading-function: the restriction holds, and Q(.., inj(t), ..) is the element the axiom's right side denotes, user_manual.md:381-390; t330's [default] reason: Q heads the overload equation on its left side, the side whose value the sentence gives). The edit is rule [t330-overload-equal]'s right side, which becomes false, so rule [t330-overload-equal-read] reads the axiom as nothing. native/controls/c1616-kdt493ctl-t330-plusexp-overload kills it: the start plusExp(inj(1), inj(2)); under the default the end is {inj(3)}; taken, {plusExp(inj(1), inj(2))}, kore.k's answer before KDOVERLOAD. So does native/controls/c1810-kdoverload-t330-capgas-overload: the start capGas(inj(z)); under the default {inf}; taken, {capGas(inj(z))}"
+[[mutation.edit]]
+file = "kore.k"
+find = "rule [t330-overload-equal]: ovlFnEqual() => true"
+replace = "rule [t330-overload-equal]: ovlFnEqual() => false"
 
 # --- the subsort relation closed, and an injection apart from a constructor (kore.k section 18)
 
