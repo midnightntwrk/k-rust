@@ -1,0 +1,26 @@
+[]
+module C1561-FLOAT-INTEGRAL-ZERO-RESULT
+  sort SortS{} []
+  // F is Float's domain and B Bool's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortB{} [hook{}("BOOL.Bool")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // floorFloat, ceilFloat and truncFloat, by their hook attributes, functions and total, as K's text declares them (domains.md:1610-1612)
+  hooked-symbol Lblfloor{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.floor"), functional{}()]
+  hooked-symbol Lblceil{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.ceil"), functional{}()]
+  hooked-symbol Lbltrunc{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.trunc"), functional{}()]
+  // ==Float, by its hook attribute, a function not total, as K's text declares it (domains.md:1645)
+  hooked-symbol Lbleq{}(SortF{}, SortF{}) : SortB{} [function{}(), hook{}("FLOAT.eq")]
+  // the functional axioms kompile writes for a symbol declared total: every floor-, ceil- and trunc-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblfloor{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblceil{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lbltrunc{}(K0:SortF{}))) [functional{}()]
+  // go steps to c of two zero results standing bare and one compared with 0.0, each at a nonzero operand
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfloor{}(\dv{SortF{}}("0.5")), Lblceil{}(\dv{SortF{}}("-0.5f")), Lbleq{}(Lbltrunc{}(\dv{SortF{}}("-0.5")), \dv{SortF{}}("0.0")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortB{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortB{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortB{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortB{}}(X2:SortB{}, Y2:SortB{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortB{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortB{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

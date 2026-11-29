@@ -8,11 +8,14 @@
 #   inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and [a, b) for LblRangeMap'Coln'Range{}(a, b).
 #   The start is r(A [ 0 ] orDefault 9, A [ 2 ] orDefault 9, A [ 3 ] orDefault 9, B [ 1 ] orDefault 9,
 #   find_range(A, 4)), with A = ([0, 5) r|-> 1) [ [1, 3) <- undef ] and B = ([0, 2) r|-> 1) [ [5, 7) <- undef ].
-#   The value. t359 (3): the removal is M with the keys of the range removed, the part present. A binds 0, 3
-#   and 4 to 1 and leaves 1 and 2 unbound; B is [0, 2) r|-> 1 (no key of [5, 7) is bound, t359's point), so
-#   binds 1 to 1. find_range(A, 4): the keys 3 and 4 are stored in the part [3, 5) the removal leaves,
-#   written from the removed range's upper bound and the entry's; no neighbour holds 1 beside it, so under
-#   every reading of kk:t469's contiguous-split-writing it is [3, 5).
+#   The value. t359 (3)'s reason (its points are at absent ranges, so A's present range is read from the
+#   reason's reading of domains.md:574-576, not a point): the removal is M with the keys of the range
+#   removed, the part present. A binds 0, 3 and 4 to 1 and leaves 1 and 2 unbound; B is [0, 2) r|-> 1 (no
+#   key of [5, 7) is bound, t359's point), so binds 1 to 1. find_range(A, 4), the range the key 4 is
+#   stored in (kk:t565-rangemap-lookup-update (3)): no entry states which ranges a removal's result stores;
+#   A's keys 3 and 4 are what is left of M's one pair [0, 5) r|-> 1 above the removed [1, 3), the part
+#   [3, 5), written from the removed range's upper bound and the pair's; it is no split writing (the keys
+#   0 and 3 are not contiguous), so kk:t469 (5)'s readings do not part it: [3, 5).
 #   The end: the one final r(1, 9, 1, 1, [3, 5)).
 
 [inputs]

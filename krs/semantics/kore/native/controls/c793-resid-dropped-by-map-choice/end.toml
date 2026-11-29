@@ -17,13 +17,25 @@ choice of it is a key of it (kk:t206-collection-order-choice (1), kk:t451-collec
 (1)): a, at every reading of t206 and t451. go steps to q(a), final: {q(a)}. Where f(c) is none,
 mel(a, f(c)) is none (kk:t10-fn-innermost (2)), so choice of it and go's right side are none: {}
 strict (t03's applied-blocks), as in c790.
-So the end is conditioned on f(c)'s definedness: {q(a)} where defined, {} where not. The chosen key a
-does not hold the residual the map's value is, so the condition is not carried by the pattern;
-kore.k writes no conditioned end, and the answer is KK-EQ-SILENT (../SCHEMA.md 2.3), at choice's
-value (keptOf, section 12, choiceDec).
+The strict end. t13's other readings fix f(c): closure-none gives it no value, so the end is {} under
+t03's applied-blocks and {go} under undefined-rhs-does-not-block, which are the two readings of
+kk:t03-applied-rule-blocks, the point met where go's right side has no value; any-member gives it one
+element, so the end is {q(a)}. So no one end follows from the text: the end is open on
+kk:t03-applied-rule-blocks and kk:t13-fn-no-equation.
+The end under the registry's decided defaults, rest (function-application-without-equation) and
+applied-blocks (rule-blocks-with-undefined-result): {q(a)} where f(c) is defined, {} where not. The
+chosen key a does not hold the residual the map's value is, so absorption does not carry the
+condition (../SCHEMA.md 2.3, CONDNF, absorption reads a \ceil of a subterm of the state only): the
+end is one conditioned final, the state q(a) under the predicate \ceil(f(c)), in the shape SCHEMA 2.3
+admits (a term and a predicate condition), as kk:t423-unstated-fact-conditional-end writes a
+condition of a fact the theory leaves open.
 What this control tells. Read the chosen key a as the application's value in every model (mutation
-coll-dropped-residual-unchecked), the end is {q(a)}, as if f(c) had a value.
+coll-dropped-residual-unchecked), the end is {q(a)} unconditioned, as if f(c) had a value.
 '''
 
 [[end]]
-unsupported = "KK-EQ-SILENT"
+open = ["kk:t03-applied-rule-blocks", "kk:t13-fn-no-equation"]
+
+[default_end]
+finals = ['\and{SortS{}}(Lblq{}(Lbla{}()), \ceil{SortKItem{}, SortS{}}(Lblf{}(Lblc{}())))']
+defaults = { function-application-without-equation = "rest", rule-blocks-with-undefined-result = "applied-blocks" }
