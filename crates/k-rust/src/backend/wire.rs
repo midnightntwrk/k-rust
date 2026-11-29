@@ -912,8 +912,8 @@ pub enum BackendDiagnosticOutput<K = Value> {
     /// `row` is the registry row the mark names (`registry_rows::chosen_row`), omitted for an
     /// `outside-domain` value of a hook the shared row set has no row for, for `rangemap-order`,
     /// which no row reads (kk:t566-rangemap-keys-list-values), for `float-spelling`
-    /// (kk:t471-float2string-spelling), and for `json-term` and `json-text`, which no row reads
-    /// (kk:t475-json-string-conversions).
+    /// (kk:t471-float2string-spelling), and for `json-term`, `json-edge-term` and `json-text`,
+    /// which no row reads (kk:t475-json-string-conversions, kk:t805-json-valid-text-edges).
     ImplementationChosenValue {
         hook: String,
         class: String,

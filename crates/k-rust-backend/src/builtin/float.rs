@@ -2085,6 +2085,21 @@ pub(crate) fn spells_a_float(arguments: &[Term]) -> bool {
     }
 }
 
+/// The number `JSON2String` writes for `term`, a finite Float of any format the backend reads
+/// (`super::json`): the body of the string [`float_to_string`] writes for it, the canonical text
+/// that reads back as `term`'s value in its format, without its `pNxM` format suffix, which
+/// JSON's numbers have no syntax for. The body is a decimal with an exponent, a number of JSON's
+/// syntax. `None` at an infinite or NaN Float, a literal above range, a format the backend does
+/// not read, and every other term.
+pub(super) fn json_number_of(term: &Term) -> Option<String> {
+    let text = match read_float("JSON.json2string", term).ok()?? {
+        Operand::Computed(value) if !value.infinite() && !value.not_a_number() => value.token(),
+        Operand::Generic { value, .. } if !value.is_infinite() && !value.is_nan() => value.text(),
+        _ => return None,
+    };
+    Some(split_token(&text).0.to_owned())
+}
+
 /// The Float operand `term` is, `None` where it is no Float domain value or a literal above
 /// range, which names no value ([`KFloat::parse`]).
 fn read_float<'a>(hook: &str, term: &'a Term) -> HookResult<Option<Operand<'a>>> {

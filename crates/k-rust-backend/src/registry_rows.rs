@@ -183,14 +183,16 @@ pub fn is_frontend_row(name: &str) -> bool {
 /// `RANGEMAP.choice` rangemap-choice-which-key) and `outside-domain`, whose row is the hook's.
 /// `None` for an `outside-domain` value of a hook the shared set has no row for: a hook a
 /// definition's own table serves outside krust's default table; and for `rangemap-order`,
-/// `float-spelling`, `json-term` and `json-text`, whose value K's text leaves open with no point
-/// (kk:t566-rangemap-keys-list-values, kk:t471-float2string-spelling,
-/// kk:t475-json-string-conversions, which `ChosenClass::ruling` names): no row reads it.
+/// `float-spelling`, `json-term`, `json-edge-term` and `json-text`, whose value K's text leaves
+/// open with no point (kk:t566-rangemap-keys-list-values, kk:t471-float2string-spelling,
+/// kk:t475-json-string-conversions, kk:t805-json-valid-text-edges, which `ChosenClass::ruling`
+/// names): no row reads it.
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
         ChosenClass::RangeMapOrder
         | ChosenClass::FloatSpelling
         | ChosenClass::JsonTerm
+        | ChosenClass::JsonEdgeTerm
         | ChosenClass::JsonText => return None,
         ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",

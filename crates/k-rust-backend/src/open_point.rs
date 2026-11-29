@@ -537,6 +537,14 @@ open_points! {
     /// `converted` the application has one string no sentence names, which krust writes and
     /// marks as its implementation-chosen value `json-text` (`builtin::json`).
     pub const JSON2STRING_NON_JSON_TERM: Self = Self::at("json2string-non-json-term");
+
+    /// kk:t803-json-sort-subsort-only, decided `own-sort-productions`: whether a text whose JSON
+    /// sort a subsort production of its own extends (`syntax JSON ::= Foo`) has extended the
+    /// sort "with their own constructors" (json.md:35-36). Under `own-sort-productions` it has
+    /// not, so `JSON2String` has a value at every term of the sort there, an injected `foo()` at
+    /// kk:t795-json2string-non-json-term's point; `JSON2String` in such a text reads it
+    /// (`builtin::json`).
+    pub const JSON_SUBSORT_EXTENSION: Self = Self::at("json-subsort-extension");
 }
 
 impl OpenPoint {
@@ -1004,6 +1012,9 @@ pub(crate) const NO_VALUE: &str = "no-value";
 /// kk:t795-json2string-non-json-term's reading `converted`: `JSON2String` has one string, no
 /// sentence naming it, at every term of the unextended JSON sort.
 pub(crate) const CONVERTED: &str = "converted";
+/// kk:t803-json-sort-subsort-only's reading `own-sort-productions`: a subsort production of the
+/// text's own adds no constructor production of the JSON sort, so the text is unextended.
+pub(crate) const OWN_SORT_PRODUCTIONS: &str = "own-sort-productions";
 /// kk:t214-eq-nonexec-owise's reading `in-order`: a non-executable equation counts among the
 /// equations an `owise` one waits on, so where it may apply the `owise` equation states nothing.
 pub(crate) const IN_ORDER: &str = "in-order";

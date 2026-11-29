@@ -3284,9 +3284,10 @@ module MAIN
   imports STRING
   imports JSON
   syntax Pgm ::= rt(String) | s2j(String) | inf() | entry() | nested() | suffixed()
-               | misplaced() | done(KItem)
+               | misplaced() | single() | done(KItem)
   configuration <k> $PGM:Pgm </k>
   rule rt(S) => done(JSON2String(String2JSON(S)))
+  rule single() => done(JSON2String([ 1.0f ]))
   rule s2j(S) => done(String2JSON(S))
   rule inf() => done(JSON2String(Infinity))
   rule entry() => done(JSON2String("k" : true))
@@ -3428,37 +3429,6 @@ fn assert_json_strict_stop(kore: &str, initial: &Pattern, program: &str, paramet
     }
 }
 
-/// A run of `program` in either mode meets `hook` unevaluated, refused with `ticket`, its reason
-/// naming each of `names`.
-fn assert_json_refused(
-    kore: &str,
-    initial: &Pattern,
-    program: &str,
-    hook: &str,
-    ticket: &str,
-    names: &[&str],
-) {
-    for mode in [ReadingModeArg::Default, ReadingModeArg::Strict] {
-        for modality in MODALITIES {
-            let result = json_run(kore, initial, modality, mode);
-            let context = format!("{program} {mode:?} {modality:?}: {result:#}");
-            let [(met, reason)] = unsupported(&result)
-                .try_into()
-                .unwrap_or_else(|listed| panic!("one unsupported hook, not {listed:?}: {context}"));
-            assert_eq!(met, hook, "{context}");
-            assert!(reason.contains(&format!("ticket {ticket}")), "{context}");
-            for name in names {
-                assert!(reason.contains(name), "{name}: {context}");
-            }
-            for leaf in leaves(&result) {
-                assert_eq!(leaf["reason"], "unsupported-hook", "{context}");
-                assert!(marks(leaf).is_empty(), "{context}");
-            }
-            assert!(run_marks(&result).is_empty(), "{context}");
-        }
-    }
-}
-
 /// `String2JSON` and `JSON2String` run through a definition krust's own kompile wrote, which
 /// finds `json.md`'s symbols by their `symbol'Kywd'` labels:
 ///
@@ -3469,15 +3439,20 @@ fn assert_json_refused(
 ///   run's result names t475 nowhere: the withheld application's detail does not reach it.
 ///   Pinned gap, not the intended outcome: `JSON2String` over that unevaluated application stops
 ///   at rule-blocks-with-undefined-result. By t475 the composite is defined at a valid text, but
-///   the strict run cannot read that off a term it did not build.
-/// - At `""` and `"NaN"`, not written in valid JSON, the default run takes the departure row
-///   string2json-invalid-json's pick `no-value` and the rule applies with no value
-///   (`applied-blocks`); a strict run stops at the row.
+///   the strict run cannot read that off a term it did not build (ticket
+///   krust-json-strict-names-t475, not blocking).
+/// - At `""` and `"NaN"`, not written in valid JSON, `String2JSON` has no value, the text's
+///   answer (t475 (6)), which no registry row reads: no pick is recorded, and the rule applies
+///   with no value (`applied-blocks`), which a strict run stops at.
+/// - At the edges of valid JSON (kk:t805-json-valid-text-edges: a repeated name, a lone
+///   surrogate escape, `1e400`) the default run marks `json-edge-term`: every member kept, U+FFFD,
+///   and the infinity, which `JSON2String` then writes under t795's `converted`. A strict run
+///   withholds `String2JSON` as at every valid text.
 /// - kk:t795-json2string-non-json-term's terms, `Infinity`, an entry standing alone, `[ Infinity ]`
-///   (a term holding such a Float as a part) and `Infinityf` (whatever its precision suffix),
-///   take `converted` and are marked `json-text` in default mode; a strict run stops at the
-///   point.
-/// - Tickets kept: `1e400` and an array holding an entry are refused in both modes.
+///   (a term holding such a Float as a part), `Infinityf` (whatever its precision suffix) and
+///   `[ "k" : true ]` (an array holding an entry), take `converted` and are marked `json-text`
+///   in default mode; a strict run stops at the point.
+/// - `[ 1.0f ]` is written with the number of `1.0f`'s `Float2String` text, marked `json-text`.
 #[test]
 fn json_conversions_run_through_the_kompiled_definition() {
     let term = mark("JSON.string2json", "json-term");
@@ -3533,32 +3508,63 @@ fn json_conversions_run_through_the_kompiled_definition() {
             let [leaf] = leaves(&result).as_slice() else {
                 panic!("one leaf: {context}");
             };
-            assert_eq!(
-                readings(leaf),
-                [
-                    applied_blocks(),
-                    ("string2json-invalid-json".to_owned(), "no-value".to_owned()),
-                ],
+            assert_eq!(readings(leaf), [applied_blocks()], "{context}");
+            assert!(
+                leaf["picks"].as_array().is_none_or(Vec::is_empty),
                 "{context}"
             );
-            assert_eq!(
-                leaf["picks"][0]["row"], "string2json-invalid-json",
-                "{context}"
-            );
-            assert_eq!(leaf["picks"][0]["pick"], "no-value", "{context}");
             assert!(marks(leaf).is_empty(), "{context}");
             assert!(run_marks(&result).is_empty(), "{context}");
             assert!(unsupported(&result).is_empty(), "{context}");
         }
-        assert_json_strict_stop(&kore, &initial, &program, "string2json-invalid-json");
+        assert_json_strict_stop(
+            &kore,
+            &initial,
+            &program,
+            "rule-blocks-with-undefined-result",
+        );
     }
 
+    let edge = mark("JSON.string2json", "json-edge-term");
     let converted = [("json2string-non-json-term", "converted")];
+    for (program, value, taken) in [
+        (r#"rt("{\"a\":1,\"a\":2}")"#, r#"{"a":1,"a":2}"#, &[][..]),
+        (r#"rt("\"\\ud800\"")"#, "\"\u{fffd}\"", &[][..]),
+        (r#"rt("1e400")"#, "Infinity", &converted[..]),
+    ] {
+        let (kore, initial) = compiled(program);
+        assert_json_default(
+            &kore,
+            &initial,
+            program,
+            value,
+            &[edge.clone(), text.clone()],
+            taken,
+        );
+        assert_json_strict_stop(
+            &kore,
+            &initial,
+            program,
+            "rule-blocks-with-undefined-result",
+        );
+    }
+
+    let (kore, initial) = compiled("single()");
+    assert_json_default(
+        &kore,
+        &initial,
+        "single()",
+        "[1.00000000e+00]",
+        std::slice::from_ref(&text),
+        &[],
+    );
+
     for (program, value) in [
         ("inf()", "Infinity"),
         ("entry()", r#""k":true"#),
         ("nested()", "[Infinity]"),
         ("suffixed()", "Infinity"),
+        ("misplaced()", r#"["k":true]"#),
     ] {
         let (kore, initial) = compiled(program);
         assert_json_default(
@@ -3571,47 +3577,95 @@ fn json_conversions_run_through_the_kompiled_definition() {
         );
         assert_json_strict_stop(&kore, &initial, program, "json2string-non-json-term");
     }
-
-    let program = r#"rt("1e400")"#;
-    let (kore, initial) = compiled(program);
-    assert_json_refused(
-        &kore,
-        &initial,
-        program,
-        "JSON.string2json",
-        "krust-json-number-beyond-binary64-pending-t475",
-        &[],
-    );
-    let (kore, initial) = compiled("misplaced()");
-    assert_json_refused(
-        &kore,
-        &initial,
-        "misplaced()",
-        "JSON.json2string",
-        "krust-json2string-misplaced-entry-pending-t795",
-        &[],
-    );
 }
 
-/// A text whose JSON sort a subsort production of its own extends: kk:t803-json-sort-subsort-only's
-/// row json-subsort-extension is not yet in the registry, so both hooks are refused there, the
-/// injected `foo()`, the library's own `null` and `String2JSON` alike, naming t803. None is left
-/// unevaluated silently.
+/// A text whose JSON sort a subsort production of its own extends is unextended
+/// (kk:t803-json-sort-subsort-only, row json-subsort-extension decided `own-sort-productions`):
+///
+/// - `JSON2String(null)` reads the point: the default run records `own-sort-productions` and
+///   writes `null`, marked `json-text`; a strict run stops at the point.
+/// - `JSON2String(foo())` is also t795's `converted` case: both readings are recorded and krust
+///   writes `foo()`'s compact KORE text; a strict run stops.
+/// - `String2JSON` reads no such point (json.md:34-35 carries no assumption): `null`'s term,
+///   marked `json-term`, no reading.
 #[test]
-fn a_json_sort_extended_by_a_subsort_production_is_refused_naming_t803() {
-    for (program, hook) in [
-        ("ext()", "JSON.json2string"),
-        ("lib()", "JSON.json2string"),
-        (r#"s2j("null")"#, "JSON.string2json"),
-    ] {
-        let (kore, initial) = compile(JSON_SUBSORT_SOURCE, program);
-        assert_json_refused(
-            &kore,
-            &initial,
-            program,
-            hook,
-            "krust-json-subsort-extension-pending-t803",
-            &["kk:t803-json-sort-subsort-only"],
+fn a_json_sort_extended_by_a_subsort_production_records_json_subsort_extension() {
+    let text = mark("JSON.json2string", "json-text");
+    let own = ("json-subsort-extension", "own-sort-productions");
+    let (kore, initial) = compile(JSON_SUBSORT_SOURCE, "lib()");
+    assert_json_default(
+        &kore,
+        &initial,
+        "lib()",
+        "null",
+        std::slice::from_ref(&text),
+        &[own],
+    );
+    assert_json_strict_stop(&kore, &initial, "lib()", "json-subsort-extension");
+
+    let (kore, initial) = compile(JSON_SUBSORT_SOURCE, "ext()");
+    for modality in MODALITIES {
+        let result = json_run(&kore, &initial, modality, ReadingModeArg::Default);
+        let context = format!("ext() default {modality:?}: {result:#}");
+        let [leaf] = leaves(&result).as_slice() else {
+            panic!("one leaf: {context}");
+        };
+        let mut strings = Vec::new();
+        strings_in_k_cell(
+            &codec::from_value(&leaf["state"]).unwrap(),
+            false,
+            &mut strings,
         );
+        let [written] = strings.as_slice() else {
+            panic!("one string: {context}");
+        };
+        assert!(written.starts_with("Lblfoo"), "{context}");
+        assert_eq!(
+            readings(leaf).into_iter().collect::<BTreeSet<_>>(),
+            [
+                (own.0.to_owned(), own.1.to_owned()),
+                (
+                    "json2string-non-json-term".to_owned(),
+                    "converted".to_owned()
+                ),
+            ]
+            .into_iter()
+            .collect(),
+            "{context}"
+        );
+        assert_eq!(
+            marks(leaf),
+            [text.clone()].into_iter().collect(),
+            "{context}"
+        );
+        assert!(unsupported(&result).is_empty(), "{context}");
+    }
+    for modality in MODALITIES {
+        let result = json_run(&kore, &initial, modality, ReadingModeArg::Strict);
+        let context = format!("ext() strict {modality:?}: {result:#}");
+        let [leaf] = leaves(&result).as_slice() else {
+            panic!("one leaf: {context}");
+        };
+        assert_eq!(leaf["reason"], "indeterminate", "{context}");
+        assert_eq!(leaf["cause"]["kind"], "open-point", "{context}");
+        assert!(marks(leaf).is_empty(), "{context}");
+    }
+
+    let (kore, initial) = compile(JSON_SUBSORT_SOURCE, r#"s2j("null")"#);
+    for modality in MODALITIES {
+        let result = json_run(&kore, &initial, modality, ReadingModeArg::Default);
+        let context = format!("s2j default {modality:?}: {result:#}");
+        let [leaf] = leaves(&result).as_slice() else {
+            panic!("one leaf: {context}");
+        };
+        assert!(readings(leaf).is_empty(), "{context}");
+        assert_eq!(
+            marks(leaf),
+            [mark("JSON.string2json", "json-term")]
+                .into_iter()
+                .collect(),
+            "{context}"
+        );
+        assert!(unsupported(&result).is_empty(), "{context}");
     }
 }

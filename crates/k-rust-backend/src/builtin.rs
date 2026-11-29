@@ -586,6 +586,13 @@ pub enum ChosenClass {
     /// default-mode execution takes it and marks it; every other evaluation, a strict
     /// execution's included, leaves the application unevaluated, defined.
     JsonTerm,
+    /// The term `String2JSON` gives at a string written in valid JSON at one of its edges
+    /// (kk:t805-json-valid-text-edges): an object holding a name twice, a string escape of a lone
+    /// surrogate, a number whose nearest binary64 is infinite. One term no sentence names, no
+    /// registry row ([`Self::ruling`]); krust's is `json::parse`'s, which keeps every member in
+    /// written order, writes a lone surrogate as U+FFFD and reads such a number as an infinity.
+    /// Taken and withheld as [`Self::JsonTerm`] is.
+    JsonEdgeTerm,
     /// The string `JSON2String` gives at a term of the JSON sort: one string no sentence names
     /// (kk:t475-json-string-conversions (3), and kk:t795-json2string-non-json-term's decided
     /// reading `converted` at a term JSON's syntax has no string for), no registry row reading
@@ -612,6 +619,7 @@ impl ChosenClass {
             Self::RangeMapOrder => "rangemap-order",
             Self::FloatSpelling => "float-spelling",
             Self::JsonTerm => "json-term",
+            Self::JsonEdgeTerm => "json-edge-term",
             Self::JsonText => "json-text",
         }
     }
@@ -619,13 +627,14 @@ impl ChosenClass {
     /// The ruling that leaves a class's value open where no registry row names it
     /// (`registry_rows::chosen_row` gives none): kk:t566-rangemap-keys-list-values for
     /// [`Self::RangeMapOrder`], kk:t471-float2string-spelling for [`Self::FloatSpelling`],
-    /// kk:t475-json-string-conversions for [`Self::JsonTerm`] and [`Self::JsonText`]. `None` for
-    /// every other class.
+    /// kk:t475-json-string-conversions for [`Self::JsonTerm`] and [`Self::JsonText`],
+    /// kk:t805-json-valid-text-edges for [`Self::JsonEdgeTerm`]. `None` for every other class.
     pub fn ruling(self) -> Option<&'static str> {
         match self {
             Self::RangeMapOrder => Some("kk:t566-rangemap-keys-list-values"),
             Self::FloatSpelling => Some("kk:t471-float2string-spelling"),
             Self::JsonTerm | Self::JsonText => Some("kk:t475-json-string-conversions"),
+            Self::JsonEdgeTerm => Some("kk:t805-json-valid-text-edges"),
             _ => None,
         }
     }
@@ -896,12 +905,20 @@ pub fn chosen_value(
         // Every value either gives is one no sentence names (kk:t475-json-string-conversions),
         // so the class fires at each value the evaluator gives; read from the arguments alone,
         // only where `String2JSON`'s string is written in valid JSON, which has a term. A
-        // refusal, an invalid text and a symbolic argument are no class.
-        "JSON.string2json" => match outcome {
-            HookOutcome::Value(_) => Some(ChosenClass::JsonTerm),
-            HookOutcome::Unknown => fires(ChosenClass::JsonTerm, json::has_a_term(arguments)),
-            _ => None,
-        },
+        // refusal, an invalid text and a symbolic argument are no class. A text at an edge of
+        // valid JSON is kk:t805-json-valid-text-edges's.
+        "JSON.string2json" => {
+            let class = if json::at_an_edge(arguments) {
+                ChosenClass::JsonEdgeTerm
+            } else {
+                ChosenClass::JsonTerm
+            };
+            match outcome {
+                HookOutcome::Value(_) => Some(class),
+                HookOutcome::Unknown => fires(class, json::has_a_term(arguments)),
+                _ => None,
+            }
+        }
         "JSON.json2string" => {
             fires(ChosenClass::JsonText, matches!(outcome, HookOutcome::Value(_)))
         }
@@ -948,13 +965,13 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
              execution reads",
             ChosenClass::FloatSpelling.ruling().unwrap_or_default()
         ),
-        ChosenClass::JsonTerm | ChosenClass::JsonText => format!(
+        ChosenClass::JsonTerm | ChosenClass::JsonEdgeTerm | ChosenClass::JsonText => format!(
             "{hook} has one {} here that K's text does not name ({}, no registry row), which \
              only a default-mode execution reads",
-            if chosen.class == ChosenClass::JsonTerm {
-                "term of the JSON sort"
-            } else {
+            if chosen.class == ChosenClass::JsonText {
                 "string"
+            } else {
+                "term of the JSON sort"
             },
             chosen.class.ruling().unwrap_or_default()
         ),
@@ -8265,6 +8282,7 @@ mod tests {
                 ChosenClass::RangeMapOrder,
                 ChosenClass::FloatSpelling,
                 ChosenClass::JsonTerm,
+                ChosenClass::JsonEdgeTerm,
                 ChosenClass::JsonText,
             ]
             .map(ChosenClass::name),
@@ -8281,6 +8299,7 @@ mod tests {
                 "rangemap-order",
                 "float-spelling",
                 "json-term",
+                "json-edge-term",
                 "json-text",
             ]
         );
