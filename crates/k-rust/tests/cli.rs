@@ -15612,8 +15612,10 @@ endmodule
 /// only under `claim-all-path` (kk:t230-claim-reading, point claim-modality). A default run proves
 /// the unmarked claim by that proof and takes the reading, which the report lists although the
 /// marked claim's own proof takes none; a strict run proves the marked claim and leaves the
-/// unmarked one to its own proof, which stops at its start naming the row. Both claims state
-/// their generated counter, so the modality's is the only reading either lists.
+/// unmarked one to its own proof, which stops at its start naming the row. A strict run granted
+/// the reading (`--reading`) takes it as the default run does, so there the two claims state the
+/// same claim, and it proves the unmarked one by the marked one's proof, listing the reading.
+/// Both claims state their generated counter, so the modality's is the only reading either lists.
 #[test]
 fn kprove_takes_the_modality_reading_of_an_unmarked_claim_another_claims_proof_proves() {
     let source = r#"
@@ -15650,6 +15652,26 @@ endmodule
         "{output}"
     );
     assert!(readings.is_empty(), "{readings:?}");
+    let (verdicts, output, readings) = claim_verdicts_and_readings(
+        source,
+        "PATH",
+        "PATH-SPEC",
+        &[
+            "--strict-readings",
+            "--reading",
+            "kk:t230-claim-reading/claim-modality#claim-all-path",
+        ],
+    );
+    assert_eq!(claim_verdict(&verdicts, "marked", &output), "proven");
+    assert!(
+        output.contains("claim PATH-SPEC.unmarked: proven (saved)"),
+        "{output}"
+    );
+    assert_eq!(
+        readings,
+        ["claim-without-path-attribute=claim-all-path"],
+        "{output}"
+    );
 }
 
 /// `claim-unmentioned-counter` (kk:t230-claim-reading, point unmentioned-counter, default

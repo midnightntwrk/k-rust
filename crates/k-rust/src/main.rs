@@ -4535,13 +4535,18 @@ fn kprove(options: KproveOptions) -> Result<(), Box<dyn Error>> {
         // A claim whose KORE the frontend wrote under readings it lists
         // (`ReachabilityClaim::frontend_readings`) is what its K text states under them only, so
         // a proof of the same claim sentence (a claim marked `[all-path]` beside an unmarked
-        // one) proves it under them alone: a strict run, which takes no reading, leaves the claim
-        // to its own proof, which stops at its start; a default run takes them below.
-        let takes_frontend_readings = claim.frontend_readings.is_empty()
-            || matches!(
-                options.reading_mode,
-                k_rust_backend::open_point::ReadingMode::Default
-            );
+        // one) proves it under them alone. A run whose scope takes every one of them (default
+        // mode, or a strict run whose grants name each, `--reading`) states the same claim as
+        // the proof's, and takes and records them below; a strict run that does not grant one
+        // takes no reading of it, so it leaves the claim to its own proof, which stops at its
+        // start.
+        let takes_frontend_readings = matches!(
+            options.reading_mode,
+            k_rust_backend::open_point::ReadingMode::Default
+        ) || claim
+            .frontend_readings
+            .iter()
+            .all(|reading| granted_readings.reading_of(reading.parameter) == Some(reading.reading));
         let supporting = proven_ids
             .iter()
             .filter(|(proven, _)| takes_frontend_readings && proven.supports(&identity))
