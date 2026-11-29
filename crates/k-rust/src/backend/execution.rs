@@ -97,6 +97,12 @@ pub struct BackendRunOptions {
     /// (`k_rust_backend::definition::Admitted::for_execution`): the run marks every leaf with
     /// each, beside the match target's.
     pub request_literals: Vec<std::sync::Arc<str>>,
+    /// The readings the initial patterns' own content rests on
+    /// (`k_rust_backend::rewrite::ExecutionOptions::start_readings`): krun's admitted start
+    /// writes its `<generatedCounter>` content under `start-counter`'s `initializer-value`
+    /// ([`crate::kompile::AdmittedStart::content_readings`]). A default-mode run records each on
+    /// every path, and a strict run stops at the start. Empty for a request's own pattern.
+    pub start_readings: Vec<k_rust_backend::open_point::ParameterReading>,
     /// How the run or search reads the parameters of KCore's registry (`--strict-readings`
     /// asks for strict; `k_rust_backend::open_point`).
     pub reading_mode: k_rust_backend::open_point::ReadingMode,
@@ -1773,6 +1779,7 @@ fn run_backend_in_execution(
                     &options.request_literals,
                     &target.request_literals,
                 ),
+                start_readings: options.start_readings.clone(),
                 // The output below reads each match's substitution, constraints, pattern, depth
                 // and diagnostics, and an incomplete entry's description; none reads a trace.
                 retain_trace: false,
@@ -1870,6 +1877,7 @@ fn run_backend_in_execution(
                 .as_ref()
                 .map_or(&[][..], |target| &target.request_literals),
         ),
+        start_readings: options.start_readings.clone(),
         reading_mode: options.reading_mode,
         ..ExecutionOptions::default()
     };

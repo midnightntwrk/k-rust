@@ -3353,6 +3353,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                 tracing::info_span!("phase", name = tracing::field::display("execute")).entered();
             let started = Instant::now();
             let mut backend = Backend::from_internalized(backend, options.smt)?;
+            let start_readings = term.start_readings();
             let output = backend.run_cli(
                 None,
                 vec![term.pattern],
@@ -3372,6 +3373,7 @@ fn krun(options: KrunOptions) -> Result<ExitCode, Box<dyn Error>> {
                     moving_average_timeout: options.moving_average_timeout,
                     capture_stdout: options.output == KrunOutputArg::Captured,
                     execution_input,
+                    start_readings,
                     request_literals: term.request_literals,
                     reading_mode: options.reading_mode,
                 },
@@ -3603,6 +3605,8 @@ fn kore_exec(options: KoreExecArgs) -> Result<ExitCode, Box<dyn Error>> {
                     capture_stdout: false,
                     execution_input: None,
                     request_literals,
+                    // A request's own pattern: its content is as written.
+                    start_readings: Vec::new(),
                     reading_mode: options.readings.mode(),
                 },
             )?;

@@ -619,6 +619,7 @@ mod cli {
         term: InitialTerm,
         depth: Option<u64>,
     ) -> Result<BackendRunOutput, Box<dyn std::error::Error>> {
+        let start_readings = term.start_readings();
         backend.run_cli(
             None,
             vec![term.pattern],
@@ -638,6 +639,7 @@ mod cli {
                 moving_average_timeout: false,
                 capture_stdout: false,
                 execution_input: None,
+                start_readings,
                 request_literals: term.request_literals,
                 reading_mode: Default::default(),
             },

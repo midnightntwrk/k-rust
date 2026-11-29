@@ -3901,6 +3901,8 @@ impl Backend {
                 collect_committed: request.collect_committed,
                 collect_windows: request.collect_windows,
                 request_literals: literals.to_vec(),
+                // A request's own state: its content is as written.
+                start_readings: Vec::new(),
                 probe_rules,
                 reading_mode: request.reading_mode.into(),
             };
@@ -4948,6 +4950,8 @@ fn bounded_search_options(
         evaluation: EvaluationMode::Execution,
         // Each search sets the open literals its patterns hold.
         request_literals: Vec::new(),
+        // A request's own patterns: their content is as written.
+        start_readings: Vec::new(),
         // The responses carry each reported state's trace.
         retain_trace: true,
         reading_mode: reading_mode.into(),

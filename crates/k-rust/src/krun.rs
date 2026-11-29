@@ -450,6 +450,23 @@ pub struct InitialTerm {
     pub content_readings: Vec<ContentReading>,
 }
 
+impl InitialTerm {
+    /// The readings the configuration's content rests on ([`Self::content_readings`]), as a run
+    /// takes them at its start
+    /// ([`crate::backend::execution::BackendRunOptions::start_readings`]): a default-mode run
+    /// records each on every path, and a strict run stops at the start.
+    #[must_use]
+    pub fn start_readings(&self) -> Vec<k_rust_backend::open_point::ParameterReading> {
+        self.content_readings
+            .iter()
+            .map(|content| k_rust_backend::open_point::ParameterReading {
+                parameter: content.parameter,
+                reading: content.reading,
+            })
+            .collect()
+    }
+}
+
 /// krun's preparation of `initial`: the function symbols, the check that it is an executable
 /// pattern (no macro or alias), and its unverified admission and internalization. The assembler
 /// built it from parsed and sorted inputs, so it is not verified again as a standalone pattern.

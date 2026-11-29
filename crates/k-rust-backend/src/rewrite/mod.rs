@@ -899,6 +899,15 @@ pub struct ExecutionOptions {
     /// the reading `residue`, and in strict mode each initial state stops, taking no reading of
     /// them ([`ExecutionLeaf::readings`]; empty by default).
     pub request_literals: Vec<std::sync::Arc<str>>,
+    /// The readings of KCore's registry the initial states' own content rests on, each a reading
+    /// under which the start is what it is and under another of whose parameter it is not: a
+    /// kompiled definition's admitted start writes its `<generatedCounter>` content under
+    /// `start-counter`'s `initializer-value` (k-rust's `AdmittedStart::content_readings`). Every
+    /// path starts from that content, so in default mode each initial state, and every leaf after
+    /// it, records the reading, and in strict mode each initial state stops at
+    /// `open(<parameter>)`, taking no reading of it (`open_point::unread_start_reading`; empty by
+    /// default, as for a request's own pattern, whose content is as written).
+    pub start_readings: Vec<crate::open_point::ParameterReading>,
     /// The rules whose steps an in-process probe observes, on their before or after side
     /// (`probe`, [`execute_with_probe`]); none by default. Without a probe nothing is asked and
     /// the selection changes nothing.
@@ -955,6 +964,7 @@ impl Default for ExecutionOptions {
             collect_committed: false,
             collect_windows: None,
             request_literals: Vec::new(),
+            start_readings: Vec::new(),
             probe_rules: ProbeRules::default(),
             reading_mode: crate::open_point::ReadingMode::Default,
         }
