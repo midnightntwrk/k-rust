@@ -6983,6 +6983,11 @@ endmodule
     /// `no-value` at chrchar-surrogate-number, whose choice gives `rest`: the answer lists it
     /// under `readings` and, beside them, under `picks` as `{row, pick}`. A run that takes a
     /// decided reading only (rule-with-two-priorities' `priority-smaller`) lists no `picks`.
+    /// Under that pick the rule applies with no value on its right-hand side, so the step also
+    /// takes rule-blocks-with-undefined-result's default `applied-blocks`
+    /// (kk:t03-applied-rule-blocks): `go(55296)` has no successor and is not final, where under
+    /// `undefined-rhs-does-not-block` it would be final. That reading is decided, so it is under
+    /// `readings` and not under `picks`.
     #[test]
     fn an_answer_lists_krusts_picks_beside_its_readings() {
         let mut service = RpcService::new(BackendSession::new(
@@ -7010,7 +7015,10 @@ endmodule
         );
         assert_eq!(
             response["result"]["readings"],
-            json!([{ "parameter": "chrchar-surrogate-number", "reading": "no-value" }]),
+            json!([
+                { "parameter": "chrchar-surrogate-number", "reading": "no-value" },
+                { "parameter": "rule-blocks-with-undefined-result", "reading": "applied-blocks" }
+            ]),
             "{response:#}"
         );
         assert_eq!(

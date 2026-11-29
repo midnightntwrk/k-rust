@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c1275-kdmutwad-t787-time-dropped (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1275-KDMUTWAD-T787-TIME-DROPPED"
+argument = '''
+The text: c995-kdworld-t468-time-rest's, tm declared with hook{}("IO.time") at () : N, N a sort hooked
+INT.Int, function{}() and no total{}(), as K's text declares #time, with a constant d, its one-value
+axiom and its apart axioms, and the rewrite axioms go => c(tm()) and c(X) => d, as at
+c741-resid-dropped-by-step. No name is read.
+The value of tm(), as at c995: IO.time is world-dependent (kk:t771-io-world-hooks (1)); tm is a
+function and no one-value fact is written, so whether tm() has a value is kk:t468-rand-uuid-results's
+point (its (5)), which kk:t787-io-world-results (4) takes at the IO hooks with t468's readings, under
+the registry row random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation
+gives tm() its own Int or none (kore.k section 11, KKWORLD, [t468-world-rest]).
+The end, per interpretation. Where tm() is one element v, go steps to c(v), c(v) to d (c(X) binds X to
+v), and d is final, apart from go and every c-term: {d}. Where tm() is none, go's right side denotes
+nothing (kk:t10-fn-innermost (2)), and under kk:t03-applied-rule-blocks's decided default
+applied-blocks go's rule applies and gives no successor, and go is no final configuration
+(kk:t06-final-configuration): {}. So the end is conditioned on tm()'s definedness, {d} where defined
+and {} where not. kore.k writes no conditioned end, so the answer is KK-EQ-SILENT (../SCHEMA.md 2.3,
+"A value the text names none of"), at the step from the c-term, whose successor d does not hold the
+residual the match bound to X (residsKeptWhy), as at c741.
+What this control tells. t787-any-member-taken (tm() one integer the text does not name, at every
+interpretation) gives {d}; t787-closure-none-taken (no value at any argument) gives go no successor,
+{}. c995's end, the residual final, cannot tell any-member from rest: the unnamed application and the
+residual are one term in a final.
+'''
+
+[[end]]
+unsupported = "KK-EQ-SILENT"

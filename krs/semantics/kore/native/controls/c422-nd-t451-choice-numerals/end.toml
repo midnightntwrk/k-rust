@@ -6,7 +6,7 @@ module = "C422-ND-T451-CHOICE-NUMERALS"
 argument = '''
 Node NDHOOKS, increment 1: SET.choice at a set of two members, kk:t451-collection-member-order (2),
 at the registry's decided default value-order (parameter collection-member-order;
-native/DEFAULTS.toml), under the order kore.k names.
+native/DEFAULTS.toml). Re-argued in lane KKCOLLQ2b (k-rust-a8's ruling, 2026-11-29, option (a)).
 The text: c420's, read as there (ch is SET.choice at (T) : SortKItem{}). No axiom. The start is
 r(ch(cat(it(k(9)), it(k(10))))).
 The values. "9" and "10" are Int literals of 9 and 10, apart (t405 [ruling] (D)), so k(9) and k(10)
@@ -14,17 +14,24 @@ are two elements (constructor, one way: kk:t396-ctor-attribute-alone's decided d
 it(k(9)) and it(k(10)) is the set of both, with no item in common (kk:t35-set-concat-overlap).
 The point. choice of the set gives one of its members, the same for the same set (799-801); the
 text names neither (t451 (2)). value-order, the decided default, takes one total order on KItem that
-the interpretation fixes for every collection, and choice gives the least member; the reading leaves
-the order to the consumer, which names it. kore.k names ../SCHEMA.md 2.3's order of patterns on named
-values (kore.k section 12b): k(9) and k(10) are applications of one symbol with no sort parameter, so
-they compare by their arguments, two \dv of one sort, by their strings' code points; the strings are
-the numerals' one spelling (Int2String's), and "10" comes before "9" (0x31 before 0x39). So the least
-member is k(10), and ch's value is k(10); r of it is one value, final (kk:t06-final-configuration).
-The end is one interpretation's under the default, the one whose order kore.k names; least-first
-(the integers' order, which would give k(9)) is another instance of value-order, and the written
-order (k(9) first) is no reading at all. So the control kills a mutant that chooses by the integers'
-order or by the written order, and one that reads rest here (t451-rest-taken).
+the interpretation fixes for every collection, and choice gives the least member. The reading names
+no order, so its interpretations are the total orders on KItem: one puts k(9) first (the integers'
+order, least-first's instance) and the end is {r(k(9))}; another puts k(10) first (the order of the
+numerals' one spellings, "10" before "9") and the end is {r(k(10))}. k(9) and k(10) are apart, so the
+two finals are two elements and no list of patterns denotes the finals in every model of the
+default. The strict end is open on kk:t451-collection-member-order (rest leaves the member to each
+interpretation too); the default-mode end is refused, naming the entry (../SCHEMA.md 2.3, the
+refused row's last case; as at kk:t409-priority-not-numeral, c185-t409-rule-orders-differ). Before
+the ruling kore.k chose by ../SCHEMA.md 2.3's order of patterns, {r(k(10))}: one interpretation's end,
+given as the default's.
+It kills the mutants that choose where the default refuses: t451-rest-taken
+(unsupported(KK-WAVE0-S2-HOOK)), nd-choice-least-in-kore-order ({r(k(10))}) and
+nd-choice-first-written ({r(k(9))}).
 '''
 
 [[end]]
-finals = ['''Lblr{}(Lblk{}(\dv{SortN{}}("10")))''']
+open = "kk:t451-collection-member-order"
+
+[default_end]
+refused = "kk:t451-collection-member-order"
+defaults = { collection-member-order = "value-order" }
