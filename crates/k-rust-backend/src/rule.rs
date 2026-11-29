@@ -672,6 +672,11 @@ pub struct PredicateRewriteRule {
     /// The sentence's open literals, as [`ComputedRuleAttributes::open_literals`] states them for
     /// a term equation; empty from [`PredicateRewriteRule::new`].
     pub open_literals: Arc<[Arc<str>]>,
+    /// The registry rows its `requires` reads, its condition slot's encoding
+    /// `\equals{Bool, S}(P, true)` read as "`P` holds" ([`RequiresReads`]), as
+    /// [`ComputedRuleAttributes::requires_reads`] states them for a term equation; set when the
+    /// definition is loaded, empty from [`PredicateRewriteRule::new`].
+    pub requires_reads: RequiresReads,
 }
 
 /// Every variable a predicate equation mentions, free or bound, and those free variables of
@@ -713,6 +718,7 @@ impl PredicateRewriteRule {
             unbound_result_variables,
             variables: PredicateRuleVariables { all, unbound },
             open_literals: Arc::from([]),
+            requires_reads: RequiresReads::default(),
         }
     }
 }
@@ -2904,7 +2910,10 @@ pub fn internalize_axiom(
                 rule.computed_attributes.written_hookless_literals =
                     Arc::new(crate::hookless::written_literals(rule));
             }
-            InternalizedRule::Predicate(rule) => rule.open_literals = Arc::clone(&open_literals),
+            InternalizedRule::Predicate(rule) => {
+                rule.open_literals = Arc::clone(&open_literals);
+                rule.requires_reads = equation_requires_reads(axiom);
+            }
         }
         if let InternalizedRule::Term(
             RuleKind::Function | RuleKind::Simplification | RuleKind::Ceil,
@@ -2919,9 +2928,10 @@ pub fn internalize_axiom(
     Ok(rules)
 }
 
-/// [`RequiresReads`] of a term equation's `requires` (a function's with its evaluated premise
-/// conjoined, a simplification's, a ceil axiom's), the condition slot the load reads with
-/// [`PredicateReading::Slot`], its root a positive position. Empty for every other axiom.
+/// [`RequiresReads`] of an equation's `requires` (a function's with its evaluated premise
+/// conjoined, a simplification's of a term or of a predicate, a ceil axiom's), the condition
+/// slot the load reads with [`PredicateReading::Slot`], its root a positive position. Empty for
+/// every other axiom.
 fn equation_requires_reads(axiom: &ClassifiedAxiom) -> RequiresReads {
     let mut reads = RequiresReads::default();
     match axiom {
@@ -2938,10 +2948,8 @@ fn equation_requires_reads(axiom: &ClassifiedAxiom) -> RequiresReads {
             }
             visit_condition_encodings(requires, true, &mut reads);
         }
-        ClassifiedAxiom::Simplification { requires, lhs, .. } if is_term_pattern(lhs) => {
-            visit_condition_encodings(requires, true, &mut reads);
-        }
-        ClassifiedAxiom::Ceil { requires, .. } => {
+        ClassifiedAxiom::Simplification { requires, .. }
+        | ClassifiedAxiom::Ceil { requires, .. } => {
             visit_condition_encodings(requires, true, &mut reads);
         }
         _ => {}
@@ -5589,6 +5597,7 @@ pub(crate) fn rename_predicate_rule_apart(
             unbound: rename_set(unbound),
         },
         open_literals: Arc::clone(&rule.open_literals),
+        requires_reads: rule.requires_reads,
     };
     Some((renamed, renaming))
 }

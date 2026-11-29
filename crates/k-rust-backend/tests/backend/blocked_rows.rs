@@ -4,7 +4,7 @@
 //! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
 //! `binder-middle-capture`, `substitution-variable-position`, `bytes-pad-added-length`,
 //! `start-counter`, and `requires-of-several-values-or` and `requires-predicate-at-bool` at a term
-//! equation's `requires`, below). `start-counter` is recorded where a run starts from a kompiled
+//! equation's `requires` and a predicate simplification's, below). `start-counter` is recorded where a run starts from a kompiled
 //! definition's admitted start (krun's route); the routes that still run the assembled
 //! initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass no start
 //! readings (docs/compatibility.md, pending).
@@ -26,11 +26,13 @@
 //! - `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
 //!   krust-claim-unmentioned-counter.
 //! - `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true at a
-//!   claim's `requires` and a predicate simplification's (`PredicateRewriteRule`), and where a
-//!   term equation's `requires` is decided outside the evaluator's attempts: the definedness
-//!   fold's ceil-equation instances (`definedness`), the critical-pair conditions (`confluence`)
-//!   and the SMT lemma translation (`smt::translate_smt_lemma`); a rewrite rule's, and a term
-//!   equation's at the evaluator's attempts, record both; ticket krust-equation-requires-readings.
+//!   claim's `requires`, and where an equation's `requires` is decided outside the simplifier's
+//!   attempts: the definedness fold's ceil-equation instances and its conditional ceil lemmas
+//!   (`definedness`, `conditional_ceil_lemmas`), the critical-pair conditions (`confluence`), the
+//!   SMT lemma translation (`smt::translate_smt_lemma`) and the hook-law sampling of every
+//!   equation, a predicate simplification's included (`hook_laws`); a rewrite rule's, and a term
+//!   equation's and a predicate simplification's (`PredicateRewriteRule`) at the simplifier's
+//!   attempts, record both; ticket krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
 //! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
@@ -2634,5 +2636,116 @@ fn an_equations_requires_records_its_condition_slot_reading() {
                 "{start} {mode:?}: {leaves:#?}"
             );
         }
+    }
+}
+
+/// The text of the predicate simplifications whose `requires` is a condition slot: for each
+/// suffix `s` of `t` (`requires` the encoding of `#Top`, a predicate at Bool), `o` (the encoding
+/// of `X >Int 0 #Or X <Int -5` with no free Bool variable) and `p` (the Boolean term `X >Int 0`),
+/// a function `vs` with no equation, the predicate simplification `vs(X) = 0 => #Top` under that
+/// `requires`, and the rules `gs(X) => done() requires vs(X) = 0` and, at priority 60,
+/// `gs(X) => other()`. `vs(X) = 0` is decided only by the simplification.
+fn predicate_requires_text() -> BackendDefinition {
+    let condition = |predicate: &str| {
+        format!(r#"\equals{{SortBool{{}}, R}}({predicate}, \dv{{SortBool{{}}}}("true"))"#)
+    };
+    let mut sentences = String::from(
+        r#"
+  hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+  sort SortCmd{} []
+  symbol done{}() : SortCmd{} [constructor{}(), functional{}()]
+  symbol other{}() : SortCmd{} [constructor{}(), functional{}()]
+  hooked-symbol gtInt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.gt"), smt-hook{}(">")]
+  hooked-symbol ltInt{}(SortInt{}, SortInt{}) : SortBool{} [function{}(), total{}(), hook{}("INT.lt"), smt-hook{}("<")]
+"#,
+    );
+    for (head, requires) in [
+        ("t", condition(r"\top{SortBool{}}()")),
+        (
+            "o",
+            condition(
+                r#"\or{SortBool{}}(gtInt{}(X:SortInt{}, \dv{SortInt{}}("0")), ltInt{}(X:SortInt{}, \dv{SortInt{}}("-5")))"#,
+            ),
+        ),
+        (
+            "p",
+            condition(r#"gtInt{}(X:SortInt{}, \dv{SortInt{}}("0"))"#),
+        ),
+    ] {
+        sentences.push_str(&format!(
+            r#"
+  symbol g{head}{{}}(SortInt{{}}) : SortCmd{{}} [constructor{{}}(), functional{{}}()]
+  symbol v{head}{{}}(SortInt{{}}) : SortInt{{}} [function{{}}(), total{{}}(), no-evaluators{{}}()]
+  axiom{{R}} \implies{{R}}({requires}, \equals{{R, R}}(\equals{{SortInt{{}}, R}}(v{head}{{}}(X:SortInt{{}}), \dv{{SortInt{{}}}}("0")), \and{{R}}(\top{{R}}(), \top{{R}}()))) [simplification{{}}(), label{{}}("v{head}-zero")]
+  axiom{{}} \rewrites{{SortCmd{{}}}}(\and{{SortCmd{{}}}}(g{head}{{}}(X:SortInt{{}}), \equals{{SortInt{{}}, SortCmd{{}}}}(v{head}{{}}(X:SortInt{{}}), \dv{{SortInt{{}}}}("0"))), done{{}}()) [label{{}}("g{head}-done")]
+  axiom{{}} \rewrites{{SortCmd{{}}}}(\and{{SortCmd{{}}}}(g{head}{{}}(X:SortInt{{}}), \top{{SortCmd{{}}}}()), other{{}}()) [priority{{}}("60"), label{{}}("g{head}-other")]
+"#
+        ));
+    }
+    load(&sentences)
+}
+
+/// requires-predicate-at-bool and requires-of-several-values-or, both decided
+/// can-evaluate-to-true, at a predicate simplification's `requires`, the condition slot a term
+/// equation's is: where the encoding's `P` may denote both Booleans, the simplification
+/// `vt(X) = 0 => #Top` applies at `vt(0) = 0` by the slot's reading (`P` the predicate `#Top`),
+/// and `vo(X) = 0 => #Top` at `vo(1) = 0` (`P` a disjunction over two comparisons, one of which
+/// holds), and by `evaluates-to-true`'s reading neither does. A default-mode run takes
+/// `can-evaluate-to-true`, records the row on the leaf, and steps `gt(0)` and `go(1)` to `done()`;
+/// a strict run stops at the start, at the row's point, taking no reading. Moved: the
+/// simplification applied by the slot's reading with no record and a strict run stepped too
+/// (ticket krust-equation-requires-readings). Contrast: a Boolean term (`gp(1)`, at `vp(1) = 0`)
+/// denotes one value and reads nothing.
+#[test]
+fn a_predicate_simplifications_requires_records_its_condition_slot_reading() {
+    let definition = predicate_requires_text();
+    let at = |head: &str, value: i64| format!(r#"g{head}{{}}(\dv{{SortInt{{}}}}("{value}"))"#);
+    let done = internal_term(&definition, "done{}()");
+    for (start, parameter) in [
+        (at("t", 0), "requires-predicate-at-bool"),
+        (at("o", 1), "requires-of-several-values-or"),
+    ] {
+        let default = run(&definition, &start, ReadingMode::Default);
+        assert!(
+            matches!(
+                default.as_slice(),
+                [leaf] if leaf.pattern.term == done
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings() == [ParameterReading {
+                        parameter,
+                        reading: "can-evaluate-to-true",
+                    }]
+            ),
+            "{start}: {default:#?}"
+        );
+        let strict = run(&definition, &start, ReadingMode::Strict);
+        assert!(
+            matches!(
+                strict.as_slice(),
+                [leaf] if leaf.readings().is_empty()
+                    && match &leaf.halt_reason {
+                        HaltReason::Simplification(
+                            k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
+                        ) => point.parameter_name() == parameter,
+                        HaltReason::Indeterminate(reason) => names_point(reason, parameter),
+                        _ => false,
+                    }
+            ),
+            "{start}: {strict:#?}"
+        );
+    }
+    let start = at("p", 1);
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = run(&definition, &start, mode);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == done
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings().is_empty()
+            ),
+            "{start} {mode:?}: {leaves:#?}"
+        );
     }
 }

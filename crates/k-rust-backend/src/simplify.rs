@@ -6021,7 +6021,7 @@ fn apply_predicate_equation(
         ConsumedDefinedness::stated(consumed.obligations, deferred.clone()),
     )
     .map_err(SimplificationError::from)?;
-    let matched = match evaluate_equation_condition(
+    let verdict = evaluate_equation_condition(
         definition,
         &rule.attributes,
         &rule.unbound_result_variables,
@@ -6033,6 +6033,15 @@ fn apply_predicate_equation(
         options,
         active_conditions,
         solver,
+    )?;
+    // The `requires` is the condition slot a term equation's is, and its verdict rests on the
+    // rows it reads alike: where it holds, and, for an encoding in a position that is not
+    // positive, where it is refuted, which lets a lower-priority equation apply
+    // ([`reads_verdict`]).
+    let matched = match reads_verdict(
+        rule.requires_reads,
+        first_predicate_term(predicate),
+        verdict,
     )? {
         EquationCondition::Satisfied(matched) => matched,
         EquationCondition::Refuted => return Ok(EquationAttempt::NotApplicable(())),
@@ -12374,7 +12383,19 @@ fn requires_reading_verdict(
     term: &Term,
     verdict: EquationCondition,
 ) -> SimplifyResult<EquationCondition> {
-    let reads = rule.computed_attributes.requires_reads;
+    reads_verdict(rule.computed_attributes.requires_reads, Some(term), verdict)
+}
+
+/// [`requires_reading_verdict`] of an attempt of an equation whose `requires` reads the rows of
+/// `reads`, at the subject whose first term is `term`: a term equation's, or a predicate
+/// equation's (`PredicateRewriteRule::requires_reads`). A strict run stops naming `term`; at a
+/// subject of no term, which names nothing to stop at, the attempt is left undecided, taking no
+/// reading, as work no run answers with is.
+fn reads_verdict(
+    reads: crate::rule::RequiresReads,
+    term: Option<&Term>,
+    verdict: EquationCondition,
+) -> SimplifyResult<EquationCondition> {
     let rests = match verdict {
         EquationCondition::Satisfied(_) => reads.any(),
         EquationCondition::Refuted => reads.negative,
@@ -12385,16 +12406,16 @@ fn requires_reading_verdict(
         return Ok(verdict);
     };
     let readings: Vec<_> = readings.iter().map(|&(_, reading)| reading).collect();
-    match crate::open_point::answer(point, &readings) {
-        crate::open_point::Answer::Read => Ok(verdict),
-        crate::open_point::Answer::Open => Err(SimplificationError::OpenPoint {
+    match (crate::open_point::answer(point, &readings), term) {
+        (crate::open_point::Answer::Read, _) => Ok(verdict),
+        (crate::open_point::Answer::Open, Some(term)) => Err(SimplificationError::OpenPoint {
             point,
             term: term.clone(),
         }
         .into()),
-        crate::open_point::Answer::Withhold => Ok(EquationCondition::Indeterminate(
-            ConditionIndeterminacy::ImplicationIndeterminate,
-        )),
+        (crate::open_point::Answer::Open, None) | (crate::open_point::Answer::Withhold, _) => Ok(
+            EquationCondition::Indeterminate(ConditionIndeterminacy::ImplicationIndeterminate),
+        ),
     }
 }
 
