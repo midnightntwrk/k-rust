@@ -3,13 +3,17 @@
 # parser, validity check and backend run (krustDirectAnswerNative). The binding's bytes are in the
 # leg's identity through KRUST_DIRECT_BINDING (the row's `env`: kink digests the file the variable names),
 # so a rebuilt binding is another build by itself and no digest is kept here by hand. The keys
-# describe that build, for a reader: a debug build of k-rust-napi with
-# `--no-default-features --features z3-inference` (k-rust's `z3-inference`, not
+# describe that build, for a reader: a release build of k-rust-napi (`napi build --platform
+# --release`) with `--no-default-features --features z3-inference` (k-rust's `z3-inference`, not
 # `z3-inference-gh-release`), linking the machine's hash-pinned static Z3 5.3.3
-# (`with-z3-static-5.3.3`, the store path below). This file is in the identity as well, so editing
-# the description also asks the leg's answers again.
+# (`with-z3-static-5.3.3`, the store path below), built by the Nix route (`npm run
+# build:native:nix`, scripts/build-native-nix.sh, glibc and libstdc++ from a pinned nixpkgs), as
+# e1 builds every binding it sends (e1, 2026-11-29: the earlier "debug" was a wrong description,
+# not another build). This file is in the identity as well, so editing the description also asks
+# the leg's answers again.
 crate = "k-rust-napi"
-profile = "debug"
+profile = "release"
+build_route = "nix"
 features = ["z3-inference"]
 default_features = false
 z3 = "5.3.3"
