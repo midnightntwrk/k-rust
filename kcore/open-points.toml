@@ -250,10 +250,10 @@ lean = "replaceAtBytes follows the default (StringDomain.lean:246-247, not silen
 [[parameter]]
 name = "replaceat-empty-off-range"
 entry = "kk:t448-replaceat-empty-off-range"
-default = "rest"
-reason = "Common-value: letter gives no value (the #False sentence), description gives dest (the vacuous replacement), and no outcome is allowed by both: two sentences of K's text conflict at the point (kk:t448-replaceat-empty-off-range (3)), and no meaning of their words makes both hold there, so the text states nothing and each interpretation gives its own value or none. At index = the length of dest the point is kk:t178-replaceat-end-bound's (row replaceat-end-bound)."
+default = "description"
+reason = '''replaceAtBytes(dest, index, src) gives dest with the N bytes starting at index replaced by src's (domains.md:2143-2147), and its #False sentence is about those replaced positions, as row replaceat-end-bound reads it. At an empty src there is no replaced position, so none lies outside dest and nothing is replaced: the result is dest at every integer index, the law replaceAtBytes(B, I, .Bytes) = B of replacing nothing (kk:t448-replaceat-empty-off-range, description). This is consistent with row bytes-negative-start, where a replaced position outside dest gives no value; letter would refuse an operation that asks nothing of dest, and rest would leave open a value the operation's meaning fixes.'''
 status = "decided"
-lean = "A differ, stronger than the default: replaceAtBytes gives no value at an empty src off range (StringDomain.lean:246: 0 <= index and index + N <= the length of dest; not silent, Hooks.lean:664-667), letter's answer. Until the point is made silent, with rest's quantified treatment as SILENTFIX-C gives the Float points, KCore refuses a text that reaches it, naming this row."
+lean = '''A differ: replaceAtBytes gives no value at an empty src off range (StringDomain.lean:246: 0 <= index and index + N <= the length of dest; not silent, Hooks.lean:664-667), letter's answer, where the default gives dest. Until the point follows the default, KCore refuses a text that reaches it, naming this row.'''
 
 [[parameter]]
 name = "rangemap-off-domain"
@@ -1508,6 +1508,23 @@ default = "injective-word"
 status = "decided"
 reason = '''"Injective" is the standard word for a function that never sends two different arguments to one result. K's manual applies the word to a production, "Label a given production as injective (unique output for each input)" (user_manual.md:3104-3107, 3120), and gives it no other sense. Its gloss reads the same way: each input has an output of its own, which is no other input's. So at a symbol that carries function{}() and not anywhere{}(), the attribute states the no confusion of the symbol with itself: two applications at different arguments share no element (introduction-to-matching-logic.tex:1017-1027; kk:t801-injective-function-symbol (3), (4)). The readings injective-gloss (the attribute adds nothing beyond function{}()) and unique-output (exactly one value, and no injectivity) read less than the word says. Each takes "unique output" as a count of outputs rather than as the outputs' being distinct, and so drops the word's one claim. They stay readings and mutants, with rest. Where a written text sends two applications at different arguments to one element, the text then has no model; that is a consequence of what the text writes, not a ground against the reading (kk:t801-injective-function-symbol (5)). Evidence that agrees: Haskell's prover takes f(X) = f(Y) to give X = Y at such a symbol, and not without the attribute, while concrete runs on LLVM, Haskell and krust are the same with and without it [measured: PROBE22, crates/k-rust/tests/fixtures/reference/hooks/README.md, section PROBE22]. At the library's _|->_ and SetItem, the corpus's only such symbols, every reading agrees (its (6)). A default names a hypothesis; it discharges nothing.'''
 lean = "KCore reads injective at a symbol as inert (ParseAttr.lean:386), which is injective-gloss: weaker than the default. KCore's Γ holds no no-confusion sentence for such a symbol, so each theorem of Γ holds in every model of the default's theory too. At _|->_ and SetItem the library's operations give the sentence (kk:t801-injective-function-symbol [ruling.kore] (2))."
+
+[[parameter]]
+name = "list-fill-negative-length"
+entry = "kk:t799-list-fill-negative-length"
+default = "no-value"
+status = "decided"
+reason = '''fillList replaces "the `length` elements starting at `index`" (domains.md:1003-1004), so length counts the elements it replaces, and no run of a list holds -1 elements: at a negative length the sentence names no elements and describes no list, whatever the index (kk:t799-list-fill-negative-length (1)). Its neighbours' own text says the same at a negative count: makeList creates a list of n elements and no list has -1 (984-985, kk:t356-list-off-range (1)), range removes no negative number of elements (1012-1014, its (3)), and padLeftBytes and padRightBytes make the result #False at a negative length (2172-2177). Reading the run as empty and giving L back would turn a negative count, a caller's mistake, into a silent no-op, and the sentence counts by length rather than naming positions (its (4)). So fillList at a negative length has no value.'''
+lean = "KCore follows the default at the parsed default: listFill gives a value only at 0 ≤ I, 0 ≤ N and I + N ≤ size (Hooks.lean:319-323); off that range Hooks.silent marks the point (Hooks.lean:996-997, 1020) and Semantics.fallback reads the hook parameter, so HookParams.none gives no value. Weaker under another HookParams; make the point non-silent at N < 0."
+
+[[parameter]]
+name = "mint-kore-width"
+entry = "kk:t800-mint-kore-width"
+default = "by-name"
+status = "decided"
+reason = '''A K user writes a width as MInt's parameter, MInt{8}, and K's text names that parameter by the numeral alone (domains.md:2878-2882, 2888): the width is which sort stands at the parameter, and a KORE text's sorts are the names of its signature, K's sort 8 being the sort named Sort8 (kk:t798-hookless-library-sort-recognition (4), (6); kk:t800-mint-kore-width (1), (2)). nat is an attribute no sentence of K's text describes, a hint that cannot make Sort64 another sort (kore-syntax.md:223-228, as kk:t758-update-attribute (3) reads it). rest would give sort Sort64{} [] no width though nothing in it contradicts its name, and kk:t798-hookless-library-sort-recognition reads such a sort by its name. An MInt literal is no mark of the sort: its suffix gives the width only where the sort's own marks write none (its (3a)), so 5p8 at sort Sort64{} [nat{}("8")] is a literal of MInt{8} at MInt{64}, which its (8) leaves unruled.'''
+lean = "KCore reads no width. MInt is a sort of one parameter in the fixed signature (FixedSignature.lean:82), and no hook of Hooks.lean interprets a MINT operation, so KCore states no MINT hook's value at any SortMInt{X}: weaker than the default."
+differs = "LLVM takes the width from nat: MInt2Signed(Int2MInt(255)) at MInt{64} is -1 where the declaration is sort Sort64{} [nat{}(\"8\")], 255 where the sort is renamed SortW{} with nat{}(\"64\") kept, and its matching compiler finds no width at sort Sort64{} [] (crates/k-rust/tests/fixtures/reference/hooks, PROBE20, Part B, variants a, b and c): a divergence from by-name, not a reading. krust reads the name (255 at variant a, no width at variant c), as by-name has it; that is its own pick."
 
 [[parameter]]
 name = "json-subsort-extension"

@@ -1,0 +1,53 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1595-mintwidth-t800-nat-only-parts.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1586-mintwidth-t800-nat-agrees's, with the width sort declared sort SortW{}
+#   [nat{}("64")]: a sort M{W} declared with hook{}("MINT.MInt"), the width sort SortW and a sort N
+#   declared with hook{}("INT.Int"); uv (MINT.uvalue) at (M{SortW}) : N, declared without sort
+#   parameters, an instance of MInt2Unsigned's signature (domains.md:2924;
+#   kk:t454-sort-parametric-hook-signature, settled); constants go and c of one argument at N; the
+#   one-value axioms of go and of every c-term; the apart axiom \not(\and(go, c(X1))); and the one
+#   rewrite axiom go => c(uv(\dv{M{SortW}}("5p8"))). No symbol's name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1)).
+#   The sort's own marks. Of the two marks kk:t800-mint-kore-width (2) names, SortW carries one, the key
+#   nat holding the numeral 64; its name, Sort followed by W, is no numeral after Sort. Which mark writes
+#   the width, if either, is t800's open point ((5)), and its readings part here.
+#   The literal. 5p8 is MInt's token with v = 5 and suffix 8 (kk:t427-mint-literal-width (2), (3)), and
+#   0 <= 5 < 2^7, so no reading of t427's point is leaned on. A literal marks its sort's width where the
+#   sort's own marks write no other width (t800 (3a); t427 (4)).
+#   The ends per reading of t800:
+#   - by-name: a sort of a name that is no numeral after Sort writes no width, whatever its
+#     declaration's attributes, so nat writes nothing and the sort's own marks write no width. By (3a)
+#     M{SortW} is MInt{8}, SortW writes 8, uv passes at width 8 (t454 [ruling.kore] (2)),
+#     MInt2Unsigned(5p8) is 5 (domains.md:2911-2915; kk:t521-mint-to-int), an Int at N in its one
+#     spelling "5"; go steps to the one element of c(5) and to no other (kk:t02-step-successors
+#     [ruling.kore] (2) and (3)), which is final by the apart axiom (kk:t06-final-configuration): the
+#     end is {c(5)}.
+#   - by-nat: nat writes 64, whatever X's name, and the suffix is 8. That is the \dv t800 (8) and t427 (4)
+#     leave unruled, a literal whose suffix differs from the width its sort's marks write (t800 (8)'s
+#     example \dv{SortMInt{Sort64{}}}("0p8")): no entry states that 5p8 is a machine integer of 8 bits
+#     at M{SortW}, nor of 64 bits, nor uv's value at it, so no end is stated (c1582's case, where both
+#     marks write 64).
+#   - rest: X writes a width only where both marks give it; SortW carries nat only, so its marks write
+#     no width, and by (3a) as under by-name the end is {c(5)}.
+#   by-name gives {c(5)} and by-nat no stated end, which differ, so the end is t800's open point,
+#   open("kk:t800-mint-kore-width") (../SCHEMA.md 2.3, `open`), the strict block.
+#   The default-mode end. KCore decides t800's point, parameter mint-kore-width, at by-name (rel33b,
+#   accepted by k-rust-a8 2026-11-29; its registry row lands with e1 on the kcore/ side): nat is a hint
+#   that cannot give SortW a width. The end rests on that reading: under by-nat it would be t800 (8)'s
+#   unruled \dv, with no stated end, whose ticket is KK-WAVE0-S2-MINT-WIDTH (native/TICKETS.toml). Under by-name the end is {c(5)}: the
+#   [default_end] below. It kills the mutant t800-by-nat-taken (taken, nat writes 64, which parts from
+#   the literal's 8: KK-WAVE0-S2-MINT-WIDTH). rest gives the decided end here, so t800-rest-taken is
+#   not killed by it (c1588 and c1589 kill that one).
+
+[inputs]
+DEF = { "$file" = "c1595-mintwidth-t800-nat-only-parts.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1595-MINTWIDTH-T800-NAT-ONLY-PARTS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
