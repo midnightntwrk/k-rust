@@ -1685,19 +1685,19 @@ misunderstanding = "kk:t448-replaceat-empty-off-range's reading description is t
 
 [[mutation]]
 id = "t790-by-kywd-taken"
-misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken: a hook recognises BYTES' LE, BE, Signed and Unsigned by the symbol's symbol'Kywd' attribute alone, so a symbol whose id names one constant and whose symbol'Kywd' another (or none) is the constant symbol'Kywd' names (or a value outside BYTES' constants, KK-WAVE0-S2-BYTES-ENUM); the registry's decided default is rest (kcore/open-points.toml hook-constant-recognition): where the two marks part the application has no stated value. The edit is at the labelled rule t790-marks-part-rest (kore.k BYTESSLICE, constMark). native/controls/c796-kd790-t790-endian-swapped (BE's and LE's keywords exchanged: c(<02 01>), KK-WAVE0-S2-BYTES-END), c797-kd790-t790-sign-swapped (Signed's and Unsigned's keywords exchanged: {c(65534)}), c798-kd790-t790-id-renamed (LE's id renamed: KK-WAVE0-S2-BYTES-END) and c799-kd790-t790-kywd-renamed (LE's keyword renamed: KK-WAVE0-S2-BYTES-ENUM) kill it: under rest c796, c798 and c799 end at the residual application and c797 at KK-WAVE0-S2-BYTES-END"
+misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken: a hook recognises BYTES' LE, BE, Signed and Unsigned by the symbol's symbol'Kywd' attribute alone, so a symbol whose id names one constant and whose symbol'Kywd' another (or none) is the constant symbol'Kywd' names (or a value outside BYTES' constants, KK-WAVE0-S2-BYTES-ENUM); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): a symbol is its declared name, and symbol'Kywd' is an undescribed hint. The edit is at the labelled rule t790-marks-by-id (kore.k BYTESSLICE, constMark). native/controls/c797-kd790-t790-sign-swapped (Signed's and Unsigned's keywords exchanged: {c(65534)} against by-id's {c(-2)}), c798-kd790-t790-id-renamed (LE's id renamed: c(<02 01>), KK-WAVE0-S2-BYTES-END, against by-id's KK-WAVE0-S2-BYTES-ENUM) and c799-kd790-t790-kywd-renamed (LE's keyword renamed: KK-WAVE0-S2-BYTES-ENUM against by-id's KK-WAVE0-S2-BYTES-END) kill it; c796-kd790-t790-endian-swapped does not (both end holding a Bytes value, KK-WAVE0-S2-BYTES-END)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnumParted'''
-  replace = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnum(K)'''
+  find = '''rule [t790-marks-by-id]: constMark(_, N) => hEnum(N)'''
+  replace = '''rule [t790-marks-by-id]: constMark(K, _) => hEnum(K)'''
 
 [[mutation]]
-id = "t790-by-id-taken"
-misunderstanding = "kk:t790-hook-constant-recognition's reading by-id is taken: a hook recognises BYTES' LE, BE, Signed and Unsigned by the symbol's KORE id alone (Lbl followed by the constant's symbol(_) argument), so a symbol whose symbol'Kywd' names one constant and whose id another (or none) is the constant the id names (or a value outside BYTES' constants, KK-WAVE0-S2-BYTES-ENUM); the registry's decided default is rest (kcore/open-points.toml hook-constant-recognition): where the two marks part the application has no stated value. The edit is at the labelled rule t790-marks-part-rest (kore.k BYTESSLICE, constMark). native/controls/c796-kd790-t790-endian-swapped (c(<01 02>), KK-WAVE0-S2-BYTES-END), c797-kd790-t790-sign-swapped ({c(-2)}), c798-kd790-t790-id-renamed (KK-WAVE0-S2-BYTES-ENUM) and c799-kd790-t790-kywd-renamed (KK-WAVE0-S2-BYTES-END) kill it: under rest c796, c798 and c799 end at the residual application and c797 at KK-WAVE0-S2-BYTES-END"
+id = "t790-rest-taken"
+misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken: the text states the hook convention at one of BYTES' constants only where both marks name it, so where a symbol's symbol'Kywd' and id part the application of BYTES.int2bytes or BYTES.bytes2int has no stated value, a residual (hEnumParted, then hRest); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): the constant is the one the id names. The edit is at the labelled rule t790-marks-by-id (kore.k BYTESSLICE, constMark). native/controls/c796-kd790-t790-endian-swapped, c798-kd790-t790-id-renamed and c799-kd790-t790-kywd-renamed (the residual application, against KK-WAVE0-S2-BYTES-END, KK-WAVE0-S2-BYTES-ENUM and KK-WAVE0-S2-BYTES-END) and c797-kd790-t790-sign-swapped (a residual holding the Bytes <FF FE>, KK-WAVE0-S2-BYTES-END, against {c(-2)}) kill it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnumParted'''
-  replace = '''rule [t790-marks-part-rest]: constMark(K, N) => hEnum(N)'''
+  find = '''rule [t790-marks-by-id]: constMark(_, N) => hEnum(N)'''
+  replace = '''rule [t790-marks-by-id]: constMark(K, N) => #if K ==String N #then hEnum(N) #else hEnumParted #fi'''
 
 [[mutation]]
 id = "t447-rest-taken"

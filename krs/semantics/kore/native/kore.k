@@ -7458,9 +7458,9 @@ module KORE-NATIVE
   //     (LbllittleEndianBytes). kore.k reads such an argument by both marks, the attribute (kwOf) and
   //     the id (idKw), and accepts any sort without parameters at those two places of the signature
   //     (domainSort's BYTES.Endianness and BYTES.Signedness rows). Which mark carries the hook
-  //     convention is kk:t790-hook-constant-recognition's point, decided rest: a symbol both of whose
-  //     marks name one constant is that constant; where they part the application has no stated
-  //     value, a residual ([t790-marks-part-rest], constMark). Any other argument at those places (a
+  //     convention is kk:t790-hook-constant-recognition's point, decided by-id: a symbol is the
+  //     constant its id names, whatever its symbol'Kywd' holds ([t790-marks-by-id], constMark), so
+  //     marks that part leave no residual. Any other argument at those places (a
   //     foreign constructor, neither mark naming a constant: kk:t357-endianness-extended and
   //     kk:t495-bytes-foreign-enum-value, t495 decided described) answers KK-WAVE0-S2-BYTES-ENUM.
   //
@@ -7543,18 +7543,19 @@ module KORE-NATIVE
   // constMark(K, N): K the constant symbol'Kywd' names, N the one the id names, one of them at least
   // one of the four. The marks agree where both name one constant, K and N the same keyword (the id
   // being Lbl followed by the symbol(_) argument that symbol'Kywd' holds, as kompile writes both from
-  // that one argument, t790 (2)): that constant, hEnum(K), every reading's value (t790 (4)). Where
-  // they part (two constants exchanged, or one mark renamed so that it names none) the registry's
-  // decided default is rest (kcore/open-points.toml hook-constant-recognition): the text states the
-  // convention at a constant only where both marks name it, so the hook's application at such an
-  // argument has no stated value, a residual (hEnumParted, then hRest at the two hooks below).
-  // Alternatives: by-kywd, t790-by-kywd-taken (the constant symbol'Kywd' names, K); by-id,
-  // t790-by-id-taken (the one the id names, N). At a mark that names none either gives hEnum(""),
-  // which the hooks answer KK-WAVE0-S2-BYTES-ENUM, t495's point, as each reading says.
+  // that one argument, t790 (2)): that constant, every reading's value (t790 (4)). Where they part
+  // (two constants exchanged, or one mark renamed so that it names none), the entry's decided default
+  // is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml
+  // hook-constant-recognition): a symbol is its declared name (user_manual.md:326-344, a name
+  // declared once, kore-syntax.md:309), and symbol'Kywd' is a hint no sentence describes, so the
+  // constant is the one the id names, hEnum(N), whatever symbol'Kywd' holds. An id that names none
+  // gives hEnum(""), which the hooks answer KK-WAVE0-S2-BYTES-ENUM, t495's point, as the reading says.
+  // Alternatives: by-kywd, t790-by-kywd-taken (the constant symbol'Kywd' names, K); rest,
+  // t790-rest-taken (a constant only where both marks name it, else no stated value: hEnumParted,
+  // then hRest at the two hooks below, which only that mutant reaches).
   syntax HVal ::= constMark(String, String) [function, total, symbol(constMark)]   // symbol'Kywd''s constant, the id's
-                | "hEnumParted" [symbol(hEnumParted)]                          // a constant symbol whose two marks part
-  rule constMark(K, N) => hEnum(K) requires K ==String N
-  rule [t790-marks-part-rest]: constMark(K, N) => hEnumParted requires K =/=String N
+                | "hEnumParted" [symbol(hEnumParted)]                          // a constant symbol whose two marks part (rest)
+  rule [t790-marks-by-id]: constMark(_, N) => hEnum(N)
   // The constant a symbol's id names: the keyword whose id kompile writes, Lbl followed by the
   // symbol(_) argument (user_manual.md:341-344), or "" where the id is none of the four.
   syntax String ::= idKw(String) [function, total, symbol(idKw)]
@@ -7647,9 +7648,10 @@ module KORE-NATIVE
   rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())
     requires notBool isEndian(E)
   rule hookValue("BYTES.bytes2int", ListItem(hBytes(B)) ListItem(hEnum(E)) ListItem(hEnum(G))) => b2iVal(B, E, G)
-  // An order or signedness argument whose two marks part ([t790-marks-part-rest]): no constant is
-  // recognised there, so the application has no stated value whatever the other arguments are (a
-  // negative length, .Bytes, a constant of the other sort): hRest, the residual. An argument neither
+  // An order or signedness argument whose two marks part, under t790's rest (reached only by the
+  // mutant t790-rest-taken; the decided by-id, [t790-marks-by-id], names a constant there): no
+  // constant is recognised, so the application has no stated value whatever the other arguments are
+  // (a negative length, .Bytes, a constant of the other sort): hRest, the residual. An argument neither
   // of whose marks names a constant answers KK-WAVE0-S2-BYTES-ENUM first (argsOf, hargsNoDv).
   rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnumParted)) => hRest
   rule hookValue("BYTES.bytes2int", ListItem(hBytes(_)) ListItem(hEnumParted) ListItem(_)) => hRest
@@ -7662,10 +7664,10 @@ module KORE-NATIVE
   rule [t445-bytes2int-zero]: b2iVal(B, E, G) => hInt(0) requires lengthBytes(B) ==Int 0 andBool isEndian(E) andBool isSign(G)
   rule b2iVal(B, E, G) => hInt(Bytes2Int(B, endOf(E), signOf(G)))
     requires lengthBytes(B) >Int 0 andBool isEndian(E) andBool isSign(G)
-  // K's constructors of the two sorts (domains.md:2044, 2054), by the keyword both marks name
+  // K's constructors of the two sorts (domains.md:2044, 2054), by the keyword the id names
   // (kk:t790-hook-constant-recognition, constMark); each applied only behind isEndian or isSign. The
-  // identification of LE, BE, Signed and Unsigned (G16) is t790's point, decided rest
-  // ([t790-marks-part-rest]); a value neither of whose marks names one is t495's and t357's, still
+  // identification of LE, BE, Signed and Unsigned (G16) is t790's point, decided by-id
+  // ([t790-marks-by-id]); a value whose id names none of them is t495's and t357's, still
   // KK-WAVE0-S2-BYTES-ENUM.
   syntax Endianness ::= endOf(String) [function, symbol(endOf)]
   syntax Signedness ::= signOf(String) [function, symbol(signOf)]
@@ -9302,8 +9304,9 @@ module KORE-NATIVE
   //   - The range constructor is the symbol both of whose marks name K's RangeMap:Range: symbol'Kywd'
   //     (kwOf) and the id kompile writes from it (LblRangeMap'Coln'Range). Which symbol is the
   //     library's constructor is kk:t790-hook-constant-recognition's point (t790 (9), kk:t798 (3)): where
-  //     the marks agree every reading gives that constructor; where they part the decided default is rest,
-  //     not built here (KK-WAVE0-S2-RANGE-MARKS); a symbol neither mark names, kk:t761's foreign element,
+  //     the marks agree every reading gives that constructor; where they part the decided default is by-id
+  //     (the symbol whose id names RangeMap:Range is the constructor), not built here yet
+  //     (KK-WAVE0-S2-RANGE-MARKS); a symbol neither mark names, kk:t761's foreign element,
   //     and a bound or key that is no Int literal under an injection answer KK-WAVE0-S2-RANGE-ARG, as
   //     idxOf answers at a List index.
   //   - Each key test is H1's literal fact on two Int literals (one element at one value, apart at two),
@@ -9339,7 +9342,7 @@ module KORE-NATIVE
                      orBool H ==String "RANGEMAP.updateRng" orBool H ==String "RANGEMAP.removeRng"
                      orBool rmOnOp(H)
   syntax String ::= ticketRangeArg()   [function, total, symbol(ticketRangeArg)]     // a range, bound or key no Int literal, or no constructor of Range's
-                  | ticketRangeMarks() [function, total, symbol(ticketRangeMarks)]   // a range whose constructor's two marks part (t790's rest, unbuilt)
+                  | ticketRangeMarks() [function, total, symbol(ticketRangeMarks)]   // a range whose constructor's two marks part (t790's by-id, unbuilt here)
                   | ticketRangeRest()  [function, total, symbol(ticketRangeRest)]    // a RANGEMAP point decided rest, its residual unbuilt on this path
   rule ticketRangeArg()   => "KK-WAVE0-S2-RANGE-ARG"
   rule ticketRangeMarks() => "KK-WAVE0-S2-RANGE-MARKS"
