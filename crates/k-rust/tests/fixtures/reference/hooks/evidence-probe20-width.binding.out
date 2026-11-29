@@ -1,0 +1,18 @@
+width-llvm/a: sort Sort64{} [nat{}("64")] -> sort Sort64{} [nat{}("8")]
+width-llvm/b: sort Sort64{} [nat{}("64")] -> sort Sort64{} []
+width-llvm/c: sort Sort64{} [nat{}("64")] -> sort SortW{} [nat{}("64")] (+ 28 sort applications renamed)
+width-haskell/a: sort Sort64{} [nat{}("64")] -> sort Sort64{} [nat{}("8")]
+width-haskell/b: sort Sort64{} [nat{}("64")] -> sort Sort64{} []
+width-haskell/c: sort Sort64{} [nat{}("64")] -> sort SortW{} [nat{}("64")] (+ 28 sort applications renamed)
+width-krust/a: sort Sort64{} [nat{}("64")] -> sort Sort64{} [nat{}("8")]
+width-krust/b: sort Sort64{} [nat{}("64")] -> sort Sort64{} []
+width-krust/c: sort Sort64{} [nat{}("64")] -> sort SortW{} [nat{}("64")] (+ 29 sort applications renamed)
+signed255-llvm/a: sort Sort64{} [nat{}("64")] -> sort Sort64{} [nat{}("8")]
+signed255-llvm/b: sort Sort64{} [nat{}("64")] -> sort Sort64{} []
+signed255-llvm/c: sort Sort64{} [nat{}("64")] -> sort SortW{} [nat{}("64")] (+ 28 sort applications renamed)
+signed255-haskell/a: sort Sort64{} [nat{}("64")] -> sort Sort64{} [nat{}("8")]
+signed255-haskell/b: sort Sort64{} [nat{}("64")] -> sort Sort64{} []
+signed255-haskell/c: sort Sort64{} [nat{}("64")] -> sort SortW{} [nat{}("64")] (+ 28 sort applications renamed)
+signed255-krust/a: sort Sort64{} [nat{}("64")] -> sort Sort64{} [nat{}("8")]
+signed255-krust/b: sort Sort64{} [nat{}("64")] -> sort Sort64{} []
+signed255-krust/c: sort Sort64{} [nat{}("64")] -> sort SortW{} [nat{}("64")] (+ 29 sort applications renamed)

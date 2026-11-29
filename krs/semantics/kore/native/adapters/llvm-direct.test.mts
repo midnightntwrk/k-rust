@@ -9,8 +9,13 @@
 //                         facts and two function equations) and c321-floatslice-t143-abs-zero
 //                         (Float finals at both zeros); c320 re-recorded the same day (lane e1,
 //                         with the run's guard and stack) after the control gained ge and le:
-//                         its end has ten arguments, and its facts sit two sentences later;
-//   codegen-refused       hand-written from kink's bisection log on c320's text with its facts left
+//                         its end has ten arguments, and its facts sit two sentences later; all
+//                         three re-recorded live on their K-shaped texts (lane LLVMFIX, 2026-11-29,
+//                         binding 9bca8260cf, main 632877e974): the backend's replies are as before
+//                         (c320's byte for byte; c7 and c321 now carry the run's guard and stack);
+//   c712                  recorded live the same way on c712-req-judged-after-empty: the matching
+//                         step exits 0 and llvm-kompile dies by SIGSEGV (exit 139);
+//   codegen-aborted       hand-written from kink's bisection log on c320's text with its facts left
 //                         unmarked (v1: an uncaught std::out_of_range from llvm-kompile, exit 134),
 //                         its pid scrubbed as scrubLog does;
 //   matching-aborts       the build replies of kink's LLVM evidence run (2026-11-29, LLVM backend
@@ -30,7 +35,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
-  ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, Failure, formMetrics, formRewrites,
+  ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, codegenSignalled, Failure, formMetrics, formRewrites,
   HYPOTHESIS, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, ReplayBackend, runCrashed, runLeg, runSignalled,
   RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
   type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
@@ -61,7 +66,7 @@ const c111 = control("c111-guard-hookless-items");
 const S = JSON.stringify({ tag: "SortApp", name: "SortS", args: [] });
 
 async function replay(c: ReturnType<typeof control>, t: Transcript): Promise<Answer> {
-  const form = formRewrites(binding, c.def) as Form;
+  const form = formRewrites(binding, c.def, [c.pgm]) as Form;
   return runLeg({ binding, object: binding.parseKoreDefinitionNative(c.def), module: c.module, pgm: c.pgm, koreK, backend: new ReplayBackend(t), form });
 }
 
@@ -90,8 +95,8 @@ describe("a final answer", () => {
     expect(koreSpelled(c320)).toBe(true);
     expect(sameCell(cell(answer), written(c320))).toBe(true);
     if (answer.end !== "final") return;
-    expect(answer.metrics).toEqual({ ...formMetrics(formRewrites(binding, c320.def) as Form), "llvm-floats-canonicalised": 3 });
-    expect(answer.metrics?.["llvm-stated-facts-skipped"]).toBe(3);
+    expect(answer.metrics).toEqual({ ...formMetrics(formRewrites(binding, c320.def, [c320.pgm]) as Form), "llvm-floats-canonicalised": 3 });
+    expect(answer.metrics?.["llvm-stated-facts-skipped"]).toBe(8);
   });
 
   test("c7: function equations are compiled, not skipped: d steps to f(a), which is b", async () => {
@@ -104,7 +109,7 @@ describe("a final answer", () => {
     let noted: string | null = null;
     const answer = await runLeg({
       binding: refusing, object: binding.parseKoreDefinitionNative(c320.def), module: c320.module, pgm: c320.pgm, koreK,
-      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form, floats: (_f, refused) => (noted = refused),
+      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form, floats: (_f, refused) => (noted = refused),
     });
     expect(noted).toBe("above-range Float");
     expect(answer.end).toBe("final");
@@ -125,20 +130,25 @@ describe("a final answer", () => {
 });
 
 describe("step 0: the text's form", () => {
-  test("c320: the prelude's four sentences, the three stated facts skipped with non-executable, the rewrite not", () => {
-    const form = formRewrites(binding, c320.def) as Form;
+  test("c320: the prelude's four sentences, the eight stated facts skipped with non-executable, the rewrite and the no-junk axiom not", () => {
+    const form = formRewrites(binding, c320.def, [c320.pgm]) as Form;
     expect(form.prelude.map((s) => [s.sentence, s.kind, s.name])).toEqual([[0, "sort", "SortK"], [1, "sort", "SortKItem"], [2, "symbol", "inj"], [3, "axiom", null]]);
+    // The hand-written facts (go and c one value each, go and c apart), then the K-shaping's: go and
+    // c apart again, c one-way, and one value of each total hook.
     expect(form.skipped.map((s) => [s.sentence, s.fact.form, s.fact.symbols, s.already])).toEqual([
       [17, "one-value", ["Lblgo"], false], [18, "one-value", ["Lblc"], false], [19, "apart", ["Lblgo", "Lblc"], false],
+      [21, "apart", ["Lblgo", "Lblc"], false], [22, "one-way", ["Lblc"], false],
+      [23, "one-value", ["LblisNaN"], false], [24, "one-value", ["Lblprec"], false], [25, "one-value", ["Lblexpb"], false],
     ]);
-    expect(form.unmarked).toEqual([]);
+    // S's no-junk axiom (the K-shaping's) states no fact the reader recognises: left as written.
+    expect(form.unmarked.map((a) => [a.sentence, a.fact, a.erratum, a.silence])).toEqual([[26, null, null, null]]);
     const json = JSON.parse(binding.parseKoreDefinitionNative(form.text).toJson());
     const sentences = json.definition.modules[0].sentences as { tag: string; attributes: { name?: string }[] }[];
     const marked = sentences.flatMap((s, i) => (s.attributes.some((a) => a.name === SKIP_ATTRIBUTE) ? [i] : []));
-    expect(marked).toEqual([17, 18, 19]);
+    expect(marked).toEqual([17, 18, 19, 21, 22, 23, 24, 25]);
     // The text run declares the prelude's sentences now, each identical to the prelude's own, so a
     // second pass reuses all four and writes nothing.
-    const again = formRewrites(binding, form.text) as Form;
+    const again = formRewrites(binding, form.text, [c320.pgm]) as Form;
     expect("end" in again).toBe(false);
     expect(again.prelude.map((s) => [s.sentence, s.kind, s.name])).toEqual([[0, "reused", "SortK"], [1, "reused", "SortKItem"], [2, "reused", "inj"], [3, "reused", null]]);
     expect(formMetrics(again)["llvm-prelude-sentences-added"]).toBe(0);
@@ -146,33 +156,103 @@ describe("step 0: the text's form", () => {
     expect(again.text).toBe(form.text);
   });
 
-  test("c7: ten facts skipped, the two equations left for the backend", () => {
-    const form = formRewrites(binding, c7.def) as Form;
+  test("c7: ten facts skipped; the two equations and S's no-junk axiom left for the backend", () => {
+    const form = formRewrites(binding, c7.def, [c7.pgm]) as Form;
     expect(form.skipped.length).toBe(10);
-    expect(form.unmarked.map((a) => [a.sentence, a.fact, a.erratum, a.silence])).toEqual([[20, null, null, null], [21, null, null, null]]);
+    // 20 and 21 are e and e', 23 the K-shaping's no-junk axiom of S (22 is the rewrite).
+    expect(form.unmarked.map((a) => [a.sentence, a.fact, a.erratum, a.silence])).toEqual([[20, null, null, null], [21, null, null, null], [23, null, null, null]]);
   });
 
   test("c111: a text that declares SortKItem otherwise than the prelude is could-not-apply adapter-refused with the binding's reason, before any run", () => {
     // c111's own SortKItem declaration differs from the prelude's (measured with the binding at
     // b4d808381d), so it is not reused.
-    const answer = formRewrites(binding, c111.def) as Answer;
+    const answer = formRewrites(binding, c111.def, [c111.pgm]) as Answer;
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([]);
     expect(answer.assumes).toEqual([...ASSUMES]);
     if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${ADAPTER_REFUSED} `)).toBe(true);
     if (answer.end === "could-not-apply") expect(answer.reason).toContain("already declares SortKItem");
   });
+
+  test("step 0i: the named identities apply where a8 admitted them, each listed by name at its DEF position, and nowhere on c320 or c7", () => {
+    for (const c of [c320, c7]) {
+      const form = formRewrites(binding, c.def, [c.pgm]) as Form;
+      expect(form.identities).toEqual([]);
+      expect(formMetrics(form)["form-identities-applied"]).toBe(0);
+    }
+    const cases: [string, [number, string][]][] = [
+      ["c705-lhs-top-step", [[13, "top-argument-fresh-variable"]]],
+      ["c706-lhs-top-and-apart", [[13, "and-top-left-unit"]]],
+      ["c10-t211-owise-premise", [[17, "and-top-right-unit"]]],
+      ["c24-self-equation", [[11, "membership-as-pattern"]]],
+      ["c840-selfcyc-self-application-final", [[7, "membership-as-pattern"]]],
+      ["c95-alias-validity-undecided", [[3, "unapplied-alias-dropped"]]],
+    ];
+    for (const [id, expected] of cases) {
+      const c = control(id);
+      const form = formRewrites(binding, c.def, [c.pgm]) as Form;
+      expect("end" in form).toBe(false);
+      expect(form.identities.map((i) => [i.sentence, i.identity])).toEqual(expected);
+      expect(formMetrics(form)["form-identities-applied"]).toBe(expected.length);
+    }
+    // An alias the start applies is kept.
+    const c95 = control("c95-alias-validity-undecided");
+    const kept = formRewrites(binding, c95.def, ["fix{}(Lbla{}())"]) as Form;
+    expect(kept.identities).toEqual([]);
+  });
 });
 
 describe("codegen's refusal and no answer", () => {
-  test("codegen's crash on the text (bisection v1) is could-not-apply backend-refused, under the hypothesis", async () => {
-    const t = transcript("codegen-refused");
-    expect(codegenRefused(t[0].reply as BuildReply)).toBe(true);
+  test("codegen's death by SIGSEGV on c712 (recorded) is no refusal: could-not-apply backend-internal-error, under the hypothesis", async () => {
+    const c712 = control("c712-req-judged-after-empty");
+    const t = transcript("c712");
+    const build = t[0].reply as BuildReply;
+    expect([build.matching.exit, build.codegen.exit, build.built]).toEqual([0, 139, false]);
+    expect(codegenRefused(build)).toBe(false); // a signal's status, never a refusal
+    expect(codegenSignalled(build)).toBe(true);
+    const answer = await replay(c712, t);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([...HYPOTHESIS]);
+    expect(answer.assumes).toEqual([...ASSUMES]);
+    if (answer.end === "could-not-apply") {
+      expect(answer.class).toBe("backend-internal-error");
+      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by SIGSEGV (exit 139)`)).toBe(true);
+      expect(answer.reason).not.toContain("core"); // the wrapper's line depends on the host's core settings
+    }
+    // The same report with an ordinary status is no death; a signal's status with no report of the
+    // death, or after a matching step that did not exit 0, gives no answer.
+    expect(codegenSignalled({ ...build, codegen: { ...build.codegen, exit: 1 } })).toBe(false);
+    expect(codegenSignalled({ ...build, codegen: { exit: 139, log: "" } })).toBe(false);
+    expect(codegenSignalled({ ...build, codegen: { ...build.codegen, exit: 134 } })).toBe(false); // SIGABRT's status, SIGSEGV's report
+    expect(codegenSignalled({ ...build, matching: { exit: 1, log: "" } })).toBe(false);
+    const quiet = await replay(c712, [{ call: "build", reply: { ...build, codegen: { exit: 139, log: "" } } }]).catch((e) => e);
+    expect((quiet as Failure).code).toBe(1);
+  });
+
+  test("codegen's abort on an uncaught exception (bisection v1, exit 134) is no refusal: could-not-apply backend-internal-error", async () => {
+    const t = transcript("codegen-aborted");
+    const build = t[0].reply as BuildReply;
+    expect(codegenRefused(build)).toBe(false);
+    expect(codegenSignalled(build)).toBe(true);
     const answer = await replay(c320, t);
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([...HYPOTHESIS]);
     expect(answer.assumes).toEqual([...ASSUMES]);
-    if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${BACKEND_REFUSED} llvm-kompile: `)).toBe(true);
+    if (answer.end === "could-not-apply") {
+      expect(answer.class).toBe("backend-internal-error");
+      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by SIGABRT (exit 134)`)).toBe(true);
+      // The runtime's report is kept: the exception's type and its message.
+      expect(answer.reason).toContain("terminate called after throwing an instance of 'std::out_of_range'");
+      expect(answer.reason).toContain("what():  map::at");
+    }
+    // A long log ahead of the report (the reason keeps the log's tail) keeps the report too.
+    const long = { ...build, codegen: { ...build.codegen, log: `${"llvm-kompile: note\n".repeat(500)}${build.codegen.log}` } };
+    const longer = await replay(c320, [{ ...t[0], reply: long }, ...t.slice(1)]);
+    expect(longer.end).toBe("could-not-apply");
+    if (longer.end === "could-not-apply") {
+      expect(longer.reason).toContain("'std::out_of_range'");
+      expect(longer.reason).toContain("what():  map::at");
+    }
   });
 
   test("the interpreter's death with the runtime's report of an uncaught exception is could-not-apply backend-internal-error; bad_alloc or a bare status gives no answer", async () => {
@@ -183,7 +263,12 @@ describe("codegen's refusal and no answer", () => {
     const answer = await replay(c320, [transcript("c320")[0], { call: "run", reply }]);
     expect(answer.end).toBe("could-not-apply");
     expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
-    if (answer.end === "could-not-apply") expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} `)).toBe(true);
+    if (answer.end === "could-not-apply") {
+      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} the search interpreter exited 134`)).toBe(true);
+      // The runtime's report is kept: the exception's type and its message.
+      expect(answer.reason).toContain("'std::invalid_argument'");
+      expect(answer.reason).toContain("what():  Division by zero");
+    }
     expect(runCrashed({ ...reply, log: report.replace("std::invalid_argument", "std::bad_alloc") })).toBe(false);
     expect(runCrashed({ ...reply, exit: 139, log: "" })).toBe(false);
     expect(runCrashed({ ...reply, exit: 0 })).toBe(false);
@@ -228,6 +313,9 @@ describe("codegen's refusal and no answer", () => {
     // signature of MATCHING_REFUSALS (the describe below).
     expect(codegenRefused({ ...build, matching: { exit: 1, log: "Exception in thread \"main\" scala.MatchError" } })).toBe(false);
     expect(codegenRefused({ ...build, codegen: { exit: 1, log: "clang++: error: linker command failed with exit code 1" } })).toBe(false);
+    // The signature under a signal's status is no refusal (and no death codegenSignalled reads).
+    for (const exit of [134, 139, 137]) expect(codegenRefused({ ...build, codegen: { exit, log } })).toBe(false);
+    expect(codegenSignalled({ ...build, codegen: { exit: 139, log } })).toBe(false);
   });
 
   test("an end that is a KORE pattern both readers refuse is adapter-refused with the binding's reason; an end that is no KORE pattern gives no answer", async () => {
@@ -240,7 +328,7 @@ describe("codegen's refusal and no answer", () => {
     } as typeof binding;
     const answer = await runLeg({
       binding: refusing, object: binding.parseKoreDefinitionNative(c320.def), module: c320.module, pgm: c320.pgm, koreK,
-      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form,
+      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form,
     });
     expect(answer.end).toBe("could-not-apply");
     if (answer.end === "could-not-apply") {
@@ -268,20 +356,22 @@ describe("codegen's refusal and no answer", () => {
       toJson: (p?: boolean) => valid.toJson(p),
       validity,
     });
-    const refused = await runLeg({ binding, object: stub(() => invalid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form });
+    const refused = await runLeg({ binding, object: stub(() => invalid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form });
     expect(refused.end === "could-not-apply" && refused.class).toBe("adapter-refused");
     if (refused.end === "could-not-apply") expect(refused.reason).toContain("ArgumentSort");
     expect(valid.validity()).toBeNull();
     calls = 0;
-    const failed = await runLeg({ binding, object: stub(() => valid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form }).catch((e) => e);
+    const failed = await runLeg({ binding, object: stub(() => valid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def, [c320.pgm]) as Form }).catch((e) => e);
     expect((failed as Failure).code).toBe(1);
   });
 
-  test("no refusal where the log names std::bad_alloc (the host's memory) or the matching step did not end", () => {
-    const refused = transcript("codegen-refused")[0].reply as BuildReply;
-    const oom = { ...refused, codegen: { exit: 134, log: refused.codegen.log.replace("std::out_of_range", "std::bad_alloc") } };
+  test("no refusal and no death read where the log names std::bad_alloc (the host's memory) or the matching step did not end", () => {
+    const aborted = transcript("codegen-aborted")[0].reply as BuildReply;
+    const oom = { ...aborted, codegen: { exit: 134, log: aborted.codegen.log.replace("std::out_of_range", "std::bad_alloc") } };
     expect(codegenRefused(oom)).toBe(false);
-    expect(codegenRefused({ ...refused, matching: { exit: 1, log: "" } })).toBe(false);
+    expect(codegenSignalled(oom)).toBe(false);
+    expect(codegenRefused({ ...aborted, matching: { exit: 1, log: "" } })).toBe(false);
+    expect(codegenSignalled({ ...aborted, matching: { exit: 1, log: "" } })).toBe(false);
   });
 
   test("a codegen failure with no known signature, and a run that exits nonzero, give no answer (exit 1)", async () => {
@@ -379,9 +469,10 @@ describe("the matching step's refusals, by signature (site and shape)", () => {
     const leg = (dir: string, build: BuildReply) => {
       const def = defOf(dir);
       const end = Bun.TOML.parse(fs.readFileSync(path.join(native, dir, "end.toml"), "utf8")) as { module: string };
+      const pgm = fs.readFileSync(path.join(native, dir, "start.kore"), "utf8");
       return runLeg({
-        binding, object: binding.parseKoreDefinitionNative(def), module: end.module, pgm: fs.readFileSync(path.join(native, dir, "start.kore"), "utf8"),
-        koreK, backend: new ReplayBackend([{ call: "build", reply: build }]), form: formRewrites(binding, def) as Form,
+        binding, object: binding.parseKoreDefinitionNative(def), module: end.module, pgm,
+        koreK, backend: new ReplayBackend([{ call: "build", reply: build }]), form: formRewrites(binding, def, [pgm]) as Form,
       });
     };
     const c450 = abortOf("c450");

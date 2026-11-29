@@ -1,0 +1,16 @@
+[
+ {
+  "call": "build",
+  "reply": {
+   "matching": {
+    "exit": 0,
+    "log": ""
+   },
+   "codegen": {
+    "exit": 139,
+    "log": "/nix/store/p7hjh21dj4bc1s6kfcdwk45knp5n4cc0-llvm-backend-0.1.140/bin/../lib/kllvm/scripts/utils.sh: line 25: <pid> Segmentation fault      (core dumped) \"$@\"\n"
+   },
+   "built": false
+  }
+ }
+]

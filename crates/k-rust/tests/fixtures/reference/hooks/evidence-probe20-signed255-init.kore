@@ -1,0 +1,9 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+  Lbl'-LT-'k'-GT-'{}(
+    kseq{}(
+      inj{SortPgm{}, SortKItem{}}(Lblsigned255'Unds'EVIDENCE-PROBE20-SIGNED255-SYNTAX'Unds'Pgm{}()),
+      dotk{}()
+    )
+  ),
+  Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)
