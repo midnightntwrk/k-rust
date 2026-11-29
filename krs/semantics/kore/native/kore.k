@@ -9416,12 +9416,14 @@ module KORE-NATIVE
   rule rmElem(_, argNone) => decNone
   rule rmElem(_, argStop(E)) => decStop(E)
   rule rmElem(_, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // two places, by the signature: none reaches it
-  rule rmRange(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))), V:KorePattern)
-    => rmBounds(rmKey(Cx, A), A, rmKey(Cx, B), B, V, G)
-    requires rangeMark(Cx, G) ==K rmIsRange
-  rule rmRange(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns), _) => decStop(evStop(unsupported(ticketRangeMarks())))
-    requires rangeMark(Cx, G) ==K rmParted
+  // The head's mark first (rangeMark), then the rule of that mark, so that no two rules overlap.
+  syntax Dec ::= rmRangeAt(RMark, Ctx, KoreSymbolId, KorePatterns, KorePattern) [function, total, symbol(rmRangeAt)]
+  rule rmRange(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), V:KorePattern) => rmRangeAt(rangeMark(Cx, G), Cx, G, Ps, V)
   rule rmRange(_, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  rule rmRangeAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)), V:KorePattern)
+    => rmBounds(rmKey(Cx, A), A, rmKey(Cx, B), B, V, G)
+  rule rmRangeAt(rmParted, _, _, _, _) => decStop(evStop(unsupported(ticketRangeMarks())))
+  rule rmRangeAt(_, _, _, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I
   rule rmBounds(rk(I), A:KorePattern, rk(J), B:KorePattern, V:KorePattern, G:KoreSymbolId) => decItems(ListItem(ri(I, A, J, B, V, G))) requires I <Int J
   rule rmBounds(rkStop(E), _, _, _, _, _) => decStop(E)
@@ -9491,12 +9493,13 @@ module KORE-NATIVE
                 | rrStop(EvRes)                                         [symbol(rrStop)]
   syntax RRng ::= rmRng(Ctx, KorePattern)                               [function, total, symbol(rmRng)]
                 | rmRngBy(RKey, KorePattern, RKey, KorePattern, KoreSymbolId) [function, total, symbol(rmRngBy)]
-  rule rmRng(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
-    => rmRngBy(rmKey(Cx, A), A, rmKey(Cx, B), B, G)
-    requires rangeMark(Cx, G) ==K rmIsRange
-  rule rmRng(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns)) => rrStop(evStop(unsupported(ticketRangeMarks())))
-    requires rangeMark(Cx, G) ==K rmParted
+                | rmRngAt(RMark, Ctx, KoreSymbolId, KorePatterns)              [function, total, symbol(rmRngAt)]
+  rule rmRng(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns)) => rmRngAt(rangeMark(Cx, G), Cx, G, Ps)
   rule rmRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
+  rule rmRngAt(rmIsRange, Cx, G:KoreSymbolId, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns)))
+    => rmRngBy(rmKey(Cx, A), A, rmKey(Cx, B), B, G)
+  rule rmRngAt(rmParted, _, _, _) => rrStop(evStop(unsupported(ticketRangeMarks())))
+  rule rmRngAt(_, _, _, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRngBy(rk(I), A:KorePattern, rk(J), B:KorePattern, G:KoreSymbolId) => rr(I, A, J, B, G)
   rule rmRngBy(rkStop(E), _, _, _, _) => rrStop(E)
   rule rmRngBy(rk(_), _, rkStop(E), _, _) => rrStop(E)
