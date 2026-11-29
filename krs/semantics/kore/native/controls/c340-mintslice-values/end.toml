@@ -18,8 +18,8 @@ declaration passes kk:t405-hook-attribute [ruling.kore] (2)'s test where its sor
 of the library's: &MInt and /uMInt at (MInt{W}, MInt{W}) : MInt{W}, MInt2Unsigned, MInt2Signed and
 bitwidthMInt at (MInt{W}) : Int, <sMInt at (MInt{W}, MInt{W}) : Bool (domains.md:2906, 2923-2924,
 3007, 3017, 3032). Each place written MInt{W} here is the one sort M{Eight}, each other place a sort
-of the hook's domain, so all six pass. Which width the sort argument Eight writes is not ruled
-(t454 (6)); no width is read from it.
+of the hook's domain, so all six pass. Every literal at M{Eight} has width 8 (below), so Eight
+writes 8: a literal marks its sort's width (t454 (6), t427 (4)); nothing is read from the name.
 The literals (kk:t427-mint-literal-width (2), (3)). Each \dv's string is MInt's token: an Int
 literal, then p or P, then the width's digits, so every literal here has width 8. 12p8, 10p8, 0p8,
 200p8 and 7p8 have 0 <= v < 2^7: the machine integer of that value under both readings (t427 (2)).
