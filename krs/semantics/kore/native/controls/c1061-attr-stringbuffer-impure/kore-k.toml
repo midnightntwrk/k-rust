@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1061-attr-stringbuffer-impure.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The attribute key impure and the sort StringBuffer, on a K-shaped text holding STRING-BUFFER-HOOKED's
+#   sentences (n1/CASEPLAN.toml group attr-stringbuffer-impure). The BUFFER hooks stand in that module
+#   only (kk:t474-stringbuffer-modules), so the text is written by hand, not kompiled.
+#   The text: String declared with hook{}("STRING.String"); SB declared with
+#   hook{}("BUFFER.StringBuffer"), the sort declaration of domains.md:1972; empty at () : SB with
+#   hook{}("BUFFER.empty"), concat at (SB, String) : SB with hook{}("BUFFER.concat") and toString at
+#   (SB) : String with hook{}("BUFFER.toString"), each function and total as domains.md:1973-1975
+#   declares them, with the functional axioms kompile writes for them, empty also carrying impure{}() as
+#   .StringBuffer does there; the constructors go and c(String, String) with the axioms kompile writes
+#   for them; and one rewrite axiom go => c(toString(concat(concat(empty(), "a"), "b")),
+#   toString(empty())). The symbols' names are not read: each is its hook at its declared signature
+#   (kk:t405-hook-attribute [ruling.kore] (2)).
+#   The values. In a text holding either buffer module, StringBuffer2String of a buffer built from
+#   .StringBuffer by appending strings is their concatenation: StringBuffer2String(.StringBuffer) = ""
+#   and StringBuffer2String((.StringBuffer +String "a") +String "b") = "ab" (t474's statement). Each of the three productions is function and total, so .StringBuffer is one element at every
+#   occurrence; impure on it is described by no sentence and states nothing (t474). So the two
+#   occurrences of empty() are one element, toString(concat(concat(empty(), "a"), "b")) is "ab" and
+#   toString(empty()) is "". The end does not reach t474's open step (whether two buffers of one content
+#   are one element): it reads only toString's values, which are strings.
+#   The step. go's rule has no condition, so it applies at go; its right side is the one element
+#   c("ab", "") by c's functional axiom, go's one successor (kk:t02-step-successors). go and the c-terms
+#   are apart by the no-confusion axiom, and no rule's left side is a c-term, so it is final
+#   (kk:t06-final-configuration). The end is that one final.
+
+[inputs]
+DEF = { "$file" = "c1061-attr-stringbuffer-impure.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1061-ATTR-STRINGBUFFER-IMPURE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ab\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

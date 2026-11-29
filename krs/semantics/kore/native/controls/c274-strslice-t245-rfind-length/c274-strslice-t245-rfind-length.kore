@@ -4,15 +4,18 @@ module C274-STRSLICE-T245-RFIND-LENGTH
   // T is String's domain and N Int's, by their sort hooks; their names say nothing
   hooked-sort SortT{} [hook{}("STRING.String")]
   hooked-sort SortN{} [hook{}("INT.Int")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortN{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // rfnd is STRING.rfind, by its hook: function, not total, as K's text declares it (domains.md:1769)
   hooked-symbol Lblrfnd{}(SortT{}, SortT{}, SortN{}) : SortN{} [function{}(), hook{}("STRING.rfind")]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}))) []
   // go steps to c of the last occurrence of "d", which occurs nowhere in "abc", from the index 3, its length
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrfnd{}(\dv{SortT{}}("abc"), \dv{SortT{}}("d"), \dv{SortN{}}("3")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}), Lblc{}(Y0:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, Lblc{}(X0:SortN{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

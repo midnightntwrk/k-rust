@@ -1,0 +1,76 @@
+# The end the native kore.k must give the control c1301-world-t788-ffi-call-ffitype (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1301-WORLD-T788-FFI-CALL-FFITYPE"
+argument = '''
+Case plan group ffi-world-rest (n1/CASEPLAN.toml), the two rows whose hooks K's text states at an
+argument sort with no sort hook: FFI.call and FFI.call_variadic, whose return type is of sort FFIType.
+The group's other five hooks are the group's earlier control's, not this one's.
+The text: KItem declared by that name; Int, String, Bytes and List declared with hook{}("INT.Int"),
+hook{}("STRING.String"), hook{}("BYTES.Bytes") and hook{}("LIST.List"), List with the concat{}(),
+element{}() and unit{}() attributes naming cat, el and nil; FFIType declared by its KORE name with no
+attribute, sort SortFFIType{} [], with two constant constructors of the text, void and sint;
+constructors go and c(Bytes, Bytes); the text K-shaped (each constructor one value, injective, no
+confusion, and the no-junk axiom of S) but for FFIType, which is left unclosed: no no-junk axiom over
+void and sint; cat, el and nil declared with hook{}("LIST.concat") at (List, List) : List,
+hook{}("LIST.element") at (KItem) : List and hook{}("LIST.unit") at () : List, each total, nil with
+the functional axiom kompile writes for it; two symbols declared with the hooks FFI.call and
+FFI.call_variadic at K's signatures (ffi.md:85, 100): fc at (Int, List, List, FFIType) : Bytes, fv at
+(Int, List, List, List, FFIType) : Bytes, each function{}() and no total{}(), no axiom stating a value
+of either; and the one rewrite axiom go => c(fc(3, nil(), nil(), void()), fv(4, nil(), nil(), nil(),
+sint())), each literal a \dv of Int.
+The signatures. nil is at a sort at which K's text states LIST.unit: List's element{}() symbol is
+declared at SortKItem{}, as kk:t405-hook-attribute [ruling.kore] (2) asks of a collection's sort. Every
+sort of fc and fv but the last argument is one at which K's text states its hook by its sort hook
+(t405 [ruling.kore] (2)). The last
+argument of fc and fv is at SortFFIType{}, which carries no sort hook: kk:t798-hookless-library-sort-recognition
+[ruling.kore] (2) meets that test at a sort declared with no hook attribute whose whole name is
+SortFFIType{}, at FFI.call's fourth argument and FFI.call_variadic's fifth, exactly the positions
+here. So each of the three is at the sorts at which K's text states its hook and has t405
+[ruling.kore] (2)'s convention (t798 [ruling.kore] (3)). K's text states no value of these hooks at
+any argument, so the convention adds no sentence at them.
+The arguments. Each literal is one element of its sort (t405 [ruling.kore] (3)); nil() is .List, one
+element (its functional axiom). void and sint are two different elements of FFIType by the text's own
+no-confusion axiom; which of FFI's constants, if any, each is, is kk:t790-hook-constant-recognition's
+point (its (9) at FFI.call), and no stated value turns on it. By t798 [ruling.kore] (5) K's sentences
+of FFIType reach the text's sort of that name; kk:t778-ffi-hooks-ffitype (1) names FFIType's
+constructors, names no further element and does not state that it has none. A no-junk axiom closing the
+text's FFIType to void and sint would rest on how they relate to FFI's #void and #sint, t790's open
+point, so the text writes none and its FFIType is unclosed. The end below reads no element of FFIType: the two calls have no stated
+value at any argument (kk:t778-ffi-hooks-ffitype (5), (10); kk:t788-ffi-world-results (3), (4)), so
+which return type each is passed changes nothing. The case plan's address argument fa("abs"), an
+application of FFI.address, is replaced by Int literals: FFI.address is c1280's and c1281's, and a
+residual inside a residual is a point of its own (kore.k answers KK-WAVE0-L3-UNSTATED there).
+The values. Each of the two is world-dependent: its sentence says what a run does with native code
+and names no element of the theory (kk:t788-ffi-world-results (2); kk:t778-ffi-hooks-ffitype (5)).
+Each is declared a function and not total, so each application is one element or nothing, the same
+at every occurrence in a model (kk:t788-ffi-world-results (1)); no one-value fact is written. Whether
+each has a value is kk:t468-rand-uuid-results's point, which kk:t788-ffi-world-results (4) takes at
+these hooks with t468's readings (closure-none, any-member, rest); the text does not decide it.
+The strict end. Under closure-none no application has a value and go has no final; under any-member
+and rest the finals hold values no sentence names or none. No one end follows from the text: the end
+is open on kk:t788-ffi-world-results.
+The end under the registry's decided default rest (parameter random-and-uuid-results,
+kcore/open-points.toml, whose members include t788's seven hooks). Each application is its
+interpretation's own value or none; nothing computes it, and it stays a residual of unknown
+definedness. go's one rewrite axiom has no requires and
+no competitor, so it applies at go (under kk:t03-applied-rule-blocks's decided default applied-blocks
+where its right side has no value). Where every application is one element, c of the two calls is
+go's one successor, which no axiom rewrites: final (kk:t06-final-configuration). Where one has none,
+c of it has none (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term denotes
+exactly the finals, its definedness condition absorbed, each residual under an application only
+(../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned.
+What this control tells. t468-world-closure-none-taken (no value at any argument) gives go no
+successor, {}; that is not the residual. A reader that does not pass a hooked symbol at
+SortFFIType{} (t798 not read) leaves fc and fv outside the hook convention, at a signature K's text
+does not state FFI.call at (kk:t207-hook-result-sort (7)'s point), and does not give this end by the
+hook convention.
+'''
+
+[[end]]
+open = "kk:t788-ffi-world-results"
+
+[default_end]
+finals = ['''Lblc{}(Lblfc{}(\dv{SortInt{}}("3"), Lblnil{}(), Lblnil{}(), Lblvoid{}()), Lblfv{}(\dv{SortInt{}}("4"), Lblnil{}(), Lblnil{}(), Lblnil{}(), Lblsint{}()))''']
+defaults = { random-and-uuid-results = "rest" }

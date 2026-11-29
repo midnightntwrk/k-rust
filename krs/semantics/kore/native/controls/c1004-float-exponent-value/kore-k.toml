@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1004-float-exponent-value.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); exp2 at (F) : N
+#   declared with hook{}("FLOAT.exponent"), function and total, as K's text declares exponentFloat
+#   (domains.md:1527), with the functional axiom kompile writes for a symbol declared total;
+#   constructors go and c of three arguments, K-shaped; and the one rewrite axiom
+#   go => c(exp2(1.0), exp2(0.5), exp2(1.0f)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals are normal data of their formats (kk:t90-float-literal-forms (2)): 1.0 = 1 x 2^0 and
+#   0.5 = 1 x 2^-1 in binary64, 1.0f = 1 x 2^0 in binary32. No zero operand is read, so the reading
+#   exponent's unnamed integer at a zero is not reached.
+#   The value of exp2 at each is kk:t728-float-exponent's open point (registry parameter
+#   float-exponent-value); each reading names one integer at a normal datum:
+#   - field: the biased exponent field, e + 2^(M-1) - 1: exponentFloat(1.0) = 1023,
+#     exponentFloat(0.5) = 1022, exponentFloat(1.0f) = 127 (t728's reading field, its answer). The end
+#     is {c(1023, 1022, 127)}.
+#   - exponent: the exponent e of the value (+ or -) 1.f x 2^e: exponentFloat(1.0) = 0,
+#     exponentFloat(0.5) = -1, exponentFloat(1.0f) = 0 (t728's reading exponent, its answer). The end is
+#     {c(0, -1, 0)}.
+#   In each, c is a constructor, go's rule has no requires and c-terms are no left side, so go's one
+#   successor is final (kk:t06-final-configuration). The readings give different ends, so the strict end
+#   is t728's open point, open("kk:t728-float-exponent") (../SCHEMA.md 2.3, `open`).
+#   In default mode the registry's float-exponent-value is decided exponent, and the end is
+#   {c(0, -1, 0)}, the [default_end] below. The field mutant gives c(1023, 1022, 127); the pair 1.0, 1.0f
+#   also tells a reading that depends on the format from one that does not.
+
+[inputs]
+DEF = { "$file" = "c1004-float-exponent-value.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1004-FLOAT-EXPONENT-VALUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"-1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))))" } }]

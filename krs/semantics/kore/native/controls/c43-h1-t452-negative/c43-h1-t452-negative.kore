@@ -3,19 +3,26 @@ module C43-H1-T452-NEGATIVE
   sort SortS{} []
   // N is Int's domain by its sort hook; its name says nothing
   hooked-sort SortN{} [hook{}("INT.Int")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortN{}, SortN{}, SortN{}, SortN{}, SortN{}, SortN{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // bnot, band, bxor and bor are INT.not, INT.and, INT.xor and INT.or by their hooks
-  hooked-symbol Lblbnot{}(SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.not")]
-  hooked-symbol Lblband{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.and")]
-  hooked-symbol Lblbxor{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.xor")]
-  hooked-symbol Lblbor{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.or")]
+  hooked-symbol Lblbnot{}(SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.not"), functional{}()]
+  hooked-symbol Lblband{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.and"), functional{}()]
+  hooked-symbol Lblbxor{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.xor"), functional{}()]
+  hooked-symbol Lblbor{}(SortN{}, SortN{}) : SortN{} [function{}(), total{}(), hook{}("INT.or"), functional{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortN{}, K1:SortN{}, K2:SortN{}, K3:SortN{}, K4:SortN{}, K5:SortN{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}))) []
   // go steps to c(bnot(-6), bnot(5), band(-6, 3), bxor(-6, -3), bor(12, -8), bnot(2^70)), the points
   // of kk:t452-int-bitwise-twos-complement
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblbnot{}(\dv{SortN{}}("-6")), Lblbnot{}(\dv{SortN{}}("5")), Lblband{}(\dv{SortN{}}("-6"), \dv{SortN{}}("3")), Lblbxor{}(\dv{SortN{}}("-6"), \dv{SortN{}}("-3")), Lblbor{}(\dv{SortN{}}("12"), \dv{SortN{}}("-8")), Lblbnot{}(\dv{SortN{}}("1180591620717411303424")))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{}, Y5:SortN{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}), Lblc{}(Y0:SortN{}, Y1:SortN{}, Y2:SortN{}, Y3:SortN{}, Y4:SortN{}, Y5:SortN{})), Lblc{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}), \and{SortN{}}(X1:SortN{}, Y1:SortN{}), \and{SortN{}}(X2:SortN{}, Y2:SortN{}), \and{SortN{}}(X3:SortN{}, Y3:SortN{}), \and{SortN{}}(X4:SortN{}, Y4:SortN{}), \and{SortN{}}(X5:SortN{}, Y5:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblbnot{}(K0:SortN{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblband{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblbxor{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortN{}, \equals{SortN{}, R}(Val:SortN{}, Lblbor{}(K0:SortN{}, K1:SortN{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortN{}, \exists{SortS{}}(X1:SortN{}, \exists{SortS{}}(X2:SortN{}, \exists{SortS{}}(X3:SortN{}, \exists{SortS{}}(X4:SortN{}, \exists{SortS{}}(X5:SortN{}, Lblc{}(X0:SortN{}, X1:SortN{}, X2:SortN{}, X3:SortN{}, X4:SortN{}, X5:SortN{}))))))), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

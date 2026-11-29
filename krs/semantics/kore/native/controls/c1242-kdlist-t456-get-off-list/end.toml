@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c1242-kdlist-t456-get-off-list (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1242-KDLIST-T456-GET-OFF-LIST"
+argument = '''
+LIST.getMInt at an MInt index off the list, kk:t456-list-mint-variants-off-range (6)'s point L[2p64]
+at L = k(1), k(2).
+The text: c1023's (S, KItem; N hooked INT.Int; L hooked LIST.List with concat cat, element el at KItem
+and unit nil; M{W} hooked MINT.MInt and a sort Sixtyfour with no attribute; q and k constructors,
+K-shaped; gm hooked LIST.getMInt at (L, M{Sixtyfour}) : KItem and um hooked LIST.updateMInt, each
+function{}() and not total, as K's text declares them, domains.md:969, 979). No name is read, and no
+width is read from the sort argument (kk:t454-sort-parametric-hook-signature, unruled there).
+2p64 is an MInt literal of width 64 whose integer 2 has 0 <= 2 < 2^63 (kk:t427-mint-literal-width
+(2)): under every reading of t427's point the machine integer of 64 bits whose unsigned value is 2.
+Let L12 be cat(el(k(1)), el(k(2))), the sequence k(1), k(2) (kk:t34-collection-values).
+The start is q(gm(L12, 2p64), nil).
+The point. L[m] is the item at offset u, u the unsigned value of m, where u < size(L) (t456 (2);
+domains.md:960-965). u = 2 is no offset of a list of two items: the sentence names no element, and
+K's text says nothing there (t456 (6)). The point is open between no-value and rest; unsigned-index
+leaves it to rest (t456 (9)).
+The strict end. Under rest the start denotes q at whatever KItem the interpretation gives, or nothing:
+the end is open on kk:t456-list-mint-variants-off-range.
+The end under the registry's decided policy unsigned-index-else-none (parameter
+list-mint-variants-off-range, kcore/open-points.toml), whose pick at a getMInt off the list is
+no-value. gm's application has no value, so q at an argument with no value has none
+(kk:t10-fn-innermost (2)): the start denotes nothing, and the end is done of the empty set
+(kk:t07-undefined-initial-term). It kills t456-rest-taken (the hook ticket). Kept apart from c1243
+(updateMInt off the list): each ends {} under the policy.
+'''
+
+[[end]]
+open = "kk:t456-list-mint-variants-off-range"
+
+[default_end]
+finals = []
+defaults = { list-mint-variants-off-range = "no-value" }

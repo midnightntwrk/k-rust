@@ -60,6 +60,7 @@ use crate::backend::{
     SearchResponse, SearchTypeArg, SmtFailureOutput, StopCause, picks_of_readings,
 };
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
+use k_rust_backend::open_point::NamedReadings;
 use k_rust_backend::rule::ClassifiedAxiom;
 use k_rust_backend::session::BackendSession;
 use k_rust_kore::kore::ast::{Definition, Pattern, Sort};
@@ -212,10 +213,19 @@ pub enum DirectAnswer<K = Pattern> {
     Exhausted {
         cause: String,
     },
+    /// krust cannot give the end under the request's named readings ([`direct_record_under`]):
+    /// its code has no path that takes the named reading of `parameter` (a registry parameter's
+    /// name), the definition's load read `parameter` by another reading, or the run met a step
+    /// at `parameter` that computes by another reading and stopped there. `cause` names the
+    /// hypothesis. No end is stated.
+    CouldNotApply {
+        parameter: String,
+        cause: String,
+    },
 }
 
-/// A run that gives no answer: a stop of the host, or a defect of krust (a strict search that
-/// took a reading). The text says which.
+/// A run that gives no answer: a stop of the host, a defect of krust (a strict search that
+/// took a reading), or a malformed list of named readings. The text says which.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DirectFailure(pub String);
 
@@ -373,9 +383,15 @@ pub fn search_error_reason(error: &BackendError) -> Reason {
         // does not answer.
         // BackendErrorKind is this crate's own, so a kind added to it fails to compile here until
         // it has a row.
-        Some(BackendErrorKind::StopConditionRefused) | None => {
-            Reason::Unsupported(tickets::UNMAPPED)
-        }
+        // [`direct_record_under`] refuses named readings before the search, answering
+        // could-not-apply; should the search refuse them, it is a kind this table does not
+        // answer either.
+        Some(
+            BackendErrorKind::StopConditionRefused
+            | BackendErrorKind::InvalidReadings
+            | BackendErrorKind::ReadingNotApplied,
+        )
+        | None => Reason::Unsupported(tickets::UNMAPPED),
     }
 }
 
@@ -617,10 +633,36 @@ pub fn search_answer<K: Clone>(
     rewrites_stated: bool,
     end: impl FnOnce(Vec<K>) -> Result<Vec<K>, DirectFailure>,
 ) -> Result<DirectAnswer<K>, DirectFailure> {
-    if mode == ReadingModeArg::Strict && !response.readings.is_empty() {
+    search_answer_under(
+        response,
+        mode,
+        &NamedReadings::default(),
+        rewrites_stated,
+        end,
+    )
+}
+
+/// [`search_answer`] of a search under the named readings `named`: a strict search takes those
+/// and no other reading, so one other in its response is a defect, no answer.
+///
+/// # Errors
+/// As [`search_answer`].
+pub fn search_answer_under<K: Clone>(
+    response: &SearchResponse<K>,
+    mode: ReadingModeArg,
+    named: &NamedReadings,
+    rewrites_stated: bool,
+    end: impl FnOnce(Vec<K>) -> Result<Vec<K>, DirectFailure>,
+) -> Result<DirectAnswer<K>, DirectFailure> {
+    let unnamed = response
+        .readings
+        .iter()
+        .filter(|reading| named.reading_of(&reading.parameter) != Some(reading.reading.as_str()))
+        .count();
+    if mode == ReadingModeArg::Strict && unnamed > 0 {
         return Err(DirectFailure(format!(
-            "a strict search took {} reading(s) of an open parameter",
-            response.readings.len()
+            "a strict search took {unnamed} reading(s) of an open parameter its named readings \
+             do not name"
         )));
     }
     if response.initial_bottom && !response.states.is_empty() {
@@ -731,7 +773,8 @@ pub fn search_answer<K: Clone>(
         DirectAnswer::Finals(finals) => end(finals).map(DirectAnswer::Finals),
         answer @ (DirectAnswer::Refused { .. }
         | DirectAnswer::Unsupported { .. }
-        | DirectAnswer::Exhausted { .. }) => Ok(answer),
+        | DirectAnswer::Exhausted { .. }
+        | DirectAnswer::CouldNotApply { .. }) => Ok(answer),
     }
 }
 
@@ -937,6 +980,7 @@ pub enum AnswerKind {
     Refused,
     Unsupported,
     Exhausted,
+    CouldNotApply,
 }
 
 /// The reason of a refused or unsupported answer: the entry id or ticket, and the K `String`
@@ -964,6 +1008,9 @@ pub struct RecordDocument {
     pub reason: Option<ReasonDocument>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
+    /// The registry parameter a `could-not-apply` answer names; absent on every other answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameter: Option<String>,
     pub readings: Vec<String>,
     #[serde(default)]
     pub picks: Vec<PickOutput>,
@@ -996,6 +1043,11 @@ impl DirectRecord {
                     .map_err(|error| DirectFailure(error.to_string()))?,
             })
         };
+        let parameter = if let DirectAnswer::CouldNotApply { parameter, .. } = &self.answer {
+            Some(parameter.clone())
+        } else {
+            None
+        };
         let (answer, finals, reason, cause) = match &self.answer {
             DirectAnswer::Finals(finals) => (
                 AnswerKind::Finals,
@@ -1024,12 +1076,16 @@ impl DirectRecord {
             DirectAnswer::Exhausted { cause } => {
                 (AnswerKind::Exhausted, None, None, Some(cause.clone()))
             }
+            DirectAnswer::CouldNotApply { cause, .. } => {
+                (AnswerKind::CouldNotApply, None, None, Some(cause.clone()))
+            }
         };
         Ok(RecordDocument {
             answer,
             finals,
             reason,
             cause,
+            parameter,
             readings: self.readings.clone(),
             picks: self.picks.clone(),
         })
@@ -1095,10 +1151,104 @@ pub fn direct_record(
     budget: Budget,
     mode: ReadingModeArg,
 ) -> Result<DirectRecord, DirectFailure> {
+    direct_record_under(
+        definition_kore,
+        module_name,
+        start_kore,
+        budget,
+        mode,
+        &[] as &[&str],
+    )
+}
+
+/// The full ids of the named readings `named`, sorted ([`reading_id`]).
+fn named_ids(named: &NamedReadings) -> Vec<String> {
+    let mut ids: Vec<String> = named
+        .readings()
+        .iter()
+        .filter_map(|reading| reading_id(reading.parameter, reading.reading).ok())
+        .collect();
+    ids.sort();
+    ids
+}
+
+/// The could-not-apply record of a hypothesis krust cannot apply: no reading is taken.
+fn could_not_apply(parameter: &str, cause: String) -> DirectRecord {
+    DirectRecord {
+        answer: DirectAnswer::CouldNotApply {
+            parameter: parameter.to_owned(),
+            cause,
+        },
+        readings: Vec::new(),
+        picks: Vec::new(),
+    }
+}
+
+/// The parameter a search under `named` stopped at, taking no reading, where `named` names it:
+/// under the named readings a run stops at a point they name only where a step there computes
+/// by another reading than theirs (`open_point::answer`), so the hypothesis is not applied there.
+fn stopped_at_named<K>(response: &SearchResponse<K>, named: &NamedReadings) -> Option<String> {
+    let named_stop = |failure: &SearchFailureOutput<K>| {
+        if let SearchFailureOutput::OpenPoint { parameter, .. } = failure {
+            named
+                .reading_of(parameter)
+                .is_some()
+                .then(|| parameter.clone())
+        } else {
+            None
+        }
+    };
+    response.incomplete.iter().find_map(|entry| {
+        if let IncompleteSearchOutput::Indeterminate { reason, .. }
+        | IncompleteSearchOutput::Simplification { error: reason, .. } = entry
+        {
+            named_stop(reason)
+        } else {
+            None
+        }
+    })
+}
+
+/// [`direct_record`] under the named readings `readings`, each a reading id
+/// `kk:<entry>[/<point>]#<reading>` (`k_rust_backend::open_point::NamedReadings`): the end
+/// under them, the run taking each named reading at its point in either mode and reading the
+/// points they do not name as `mode` says. The record's `readings` lists the named readings
+/// whole beside those the run took, so a consumer reads `readings ⊇ H`; its `picks` name none of
+/// them.
+///
+/// The answer is [`DirectAnswer::CouldNotApply`], naming the parameter and taking no reading,
+/// where krust's code has no path that takes a named reading (refused before the text is read),
+/// where the definition's load read the parameter by another reading, or where the run met a
+/// step at a named parameter that computes by another reading and stopped there.
+///
+/// # Errors
+/// [`DirectFailure`] where the run gives no answer, as [`direct_record`]'s, and where `readings`
+/// is malformed: an id that names no open point or no reading of it, an entry of several points
+/// named without its point, or two readings of one point.
+pub fn direct_record_under<S: AsRef<str>>(
+    definition_kore: &str,
+    module_name: &str,
+    start_kore: &str,
+    budget: Budget,
+    mode: ReadingModeArg,
+    readings: &[S],
+) -> Result<DirectRecord, DirectFailure> {
+    let named = match NamedReadings::from_ids(readings) {
+        Ok(named) => named,
+        Err(error @ k_rust_backend::open_point::NamedReadingError::NoCodePath { parameter, .. }) => {
+            return Ok(could_not_apply(parameter, error.to_string()));
+        }
+        Err(error) => {
+            return Err(DirectFailure(format!(
+                "the request's named readings are malformed: {error}"
+            )));
+        }
+    };
+    let ids = named_ids(&named);
     let before_search = |answer: Result<DirectAnswer, DirectFailure>| {
         answer.map(|answer| DirectRecord {
             answer,
-            readings: Vec::new(),
+            readings: ids.clone(),
             picks: Vec::new(),
         })
     };
@@ -1188,6 +1338,21 @@ pub fn direct_record(
         .classified_axioms()
         .iter()
         .any(|axiom| matches!(axiom, ClassifiedAxiom::Rewrite { .. }));
+    // A load that read a named parameter by another reading computed its verdicts under that
+    // one: the run cannot take the named reading (the text's and the start's refusals above
+    // hold under every reading, so they answer first).
+    if let Some((asked, load)) = named.load_conflict(loaded.load_readings()) {
+        return Ok(could_not_apply(
+            asked.parameter,
+            format!(
+                "krust cannot apply the hypothesis {}: the definition's load read {} by {}, and \
+                 its verdicts rest on that reading",
+                reading_id(asked.parameter, asked.reading)?,
+                asked.parameter,
+                load.reading
+            ),
+        ));
+    }
     let mut backend = match Backend::from_session(
         BackendSession::with_definition(loaded),
         BackendOptions::DEFAULT,
@@ -1206,6 +1371,7 @@ pub fn direct_record(
         max_depth: Some(budget.max_depth),
         max_breadth: Some(budget.max_breadth),
         reading_mode: mode,
+        readings: ids.clone(),
         ..SearchRequest::new(start)
     };
     let response: KoreSearchResponse = match backend.search_kore(request) {
@@ -1217,15 +1383,36 @@ pub fn direct_record(
             ));
         }
     };
+    if let Some(parameter) = stopped_at_named(&response, &named) {
+        let hypothesis = named
+            .reading_of(&parameter)
+            .map(|reading| reading_id(&parameter, reading))
+            .transpose()?
+            .unwrap_or_else(|| parameter.clone());
+        return Ok(could_not_apply(
+            &parameter,
+            format!(
+                "krust cannot apply the hypothesis {hypothesis}: the run met a step at \
+                 {parameter} that computes by another reading, and stopped there"
+            ),
+        ));
+    }
+    let mut readings = reading_ids(&response)?;
+    readings.extend(ids);
+    readings.sort();
+    readings.dedup();
     Ok(DirectRecord {
-        answer: search_answer(&response, mode, rewrites_stated, |finals| {
+        answer: search_answer_under(&response, mode, &named, rewrites_stated, |finals| {
             let sort = start_sort.ok_or_else(|| {
                 DirectFailure("a start that reads against the module has no sort".to_owned())
             })?;
             normal_end(&definition, module_name, &sort, &finals)
         })?,
-        readings: reading_ids(&response)?,
-        picks: picks(&response),
+        readings,
+        picks: picks(&response)
+            .into_iter()
+            .filter(|pick| named.reading_of(&pick.row) != Some(pick.pick.as_str()))
+            .collect(),
     })
 }
 

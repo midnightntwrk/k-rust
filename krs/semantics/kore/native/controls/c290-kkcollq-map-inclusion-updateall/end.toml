@@ -4,6 +4,8 @@
 # it from this file.
 module = "C290-KKCOLLQ-MAP-INCLUSION-UPDATEALL"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 Lane KKCOLLQ: MAP.inclusion and MAP.updateAll at their stated values (n1 CASEPLAN group
 map-inclusion-updateall).
 The text: N declared with INT.Int's sort hook and B with BOOL.Bool's; M with MAP.Map's, its element

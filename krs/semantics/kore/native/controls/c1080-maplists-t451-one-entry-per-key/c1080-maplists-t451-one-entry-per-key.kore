@@ -1,0 +1,46 @@
+[]
+module C1080-MAPLISTS-T451-ONE-ENTRY-PER-KEY
+  sort SortS{} []
+  sort SortKItem{} []
+  // N is Int's domain by its sort hook; M is Map's domain by its sort hook, its element bind at
+  // (KItem, KItem); T is Set's domain by its sort hook, its element el at KItem; L is List's domain
+  // by its sort hook, its element li at KItem
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  hooked-sort SortM{} [concat{}(Lblmerge{}()), element{}(Lblbind{}()), hook{}("MAP.Map"), unit{}(Lblempty{}())]
+  hooked-sort SortT{} [concat{}(Lblcat{}()), element{}(Lblel{}()), hook{}("SET.Set"), unit{}(Lblnil{}())]
+  hooked-sort SortL{} [concat{}(Lbllcat{}()), element{}(Lblli{}()), hook{}("LIST.List"), unit{}(Lbllnil{}())]
+  // r and k are constructors
+  symbol Lblr{}(SortL{}, SortL{}, SortL{}, SortL{}, SortL{}, SortL{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk{}(SortN{}) : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  // merge, bind, empty, cat, el, nil, lcat, li and lnil are MAP.concat, MAP.element, MAP.unit,
+  // SET.concat, SET.element, SET.unit, LIST.concat, LIST.element and LIST.unit by their hooks; their
+  // names say nothing
+  hooked-symbol Lblmerge{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  hooked-symbol Lblbind{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblempty{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat")]
+  hooked-symbol Lblel{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
+  hooked-symbol Lblnil{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
+  hooked-symbol Lbllcat{}(SortL{}, SortL{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  hooked-symbol Lblli{}(SortKItem{}) : SortL{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lbllnil{}() : SortL{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  // kl and vals are MAP.keys_list and MAP.values by their hooks, function and not total, as K's text
+  // declares them (domains.md:349, 365); s2l is SET.set2list, function and total (domains.md:1069)
+  hooked-symbol Lblkl{}(SortM{}) : SortL{} [function{}(), hook{}("MAP.keys_list")]
+  hooked-symbol Lblvals{}(SortM{}) : SortL{} [function{}(), hook{}("MAP.values")]
+  hooked-symbol Lbls2l{}(SortT{}) : SortL{} [function{}(), functional{}(), hook{}("SET.set2list"), total{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblr{}(K0:SortL{}, K1:SortL{}, K2:SortL{}, K3:SortL{}, K4:SortL{}, K5:SortL{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblr{}(X0:SortL{}, X1:SortL{}, X2:SortL{}, X3:SortL{}, X4:SortL{}, X5:SortL{}), Lblr{}(Y0:SortL{}, Y1:SortL{}, Y2:SortL{}, Y3:SortL{}, Y4:SortL{}, Y5:SortL{})), Lblr{}(\and{SortL{}}(X0:SortL{}, Y0:SortL{}), \and{SortL{}}(X1:SortL{}, Y1:SortL{}), \and{SortL{}}(X2:SortL{}, Y2:SortL{}), \and{SortL{}}(X3:SortL{}, Y3:SortL{}), \and{SortL{}}(X4:SortL{}, Y4:SortL{}), \and{SortL{}}(X5:SortL{}, Y5:SortL{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblk{}(K0:SortN{}))) [functional{}()]
+  axiom{} \implies{SortKItem{}}(\and{SortKItem{}}(Lblk{}(X0:SortN{}), Lblk{}(Y0:SortN{})), Lblk{}(\and{SortN{}}(X0:SortN{}, Y0:SortN{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblbind{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblempty{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblel{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblnil{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lbllcat{}(K0:SortL{}, K1:SortL{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lblli{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lbllnil{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortL{}, \equals{SortL{}, R}(Val:SortL{}, Lbls2l{}(K0:SortT{}))) [functional{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(X0:SortN{}, Lblk{}(X0:SortN{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortL{}, \exists{SortS{}}(X1:SortL{}, \exists{SortS{}}(X2:SortL{}, \exists{SortS{}}(X3:SortL{}, \exists{SortS{}}(X4:SortL{}, \exists{SortS{}}(X5:SortL{}, Lblr{}(X0:SortL{}, X1:SortL{}, X2:SortL{}, X3:SortL{}, X4:SortL{}, X5:SortL{}))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

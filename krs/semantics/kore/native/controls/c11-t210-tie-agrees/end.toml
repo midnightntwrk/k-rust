@@ -4,6 +4,8 @@
 # file.
 module = "C11-T210-TIE-AGREES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: at the one sort SortS{}, f a function symbol; e1, f(X0) = b where X0 is a, and e2,
 f(X0) = b where X0 is any element (X0 in Y), each with owise{}(); the rewrite axiom d => f(a).
 Each constant denotes one element, and no two share one.

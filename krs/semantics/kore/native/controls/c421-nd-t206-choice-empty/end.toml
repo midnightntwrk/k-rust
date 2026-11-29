@@ -3,6 +3,8 @@
 # by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C421-ND-T206-CHOICE-EMPTY"
 argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the argument derives its end
+from the text holding no axiom, which the shaped text's added axioms make false.
 Node NDHOOKS, increment 1: SET.choice at the empty set, kk:t206-collection-order-choice (4), at the
 registry's decided default empty-no-value (parameter collection-order-and-choice; native/DEFAULTS.toml).
 The text: c420's, read as there (ch is SET.choice at (T) : SortKItem{}). No axiom. The start is

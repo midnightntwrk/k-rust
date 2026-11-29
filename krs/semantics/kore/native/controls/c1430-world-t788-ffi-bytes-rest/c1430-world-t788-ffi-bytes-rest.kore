@@ -1,0 +1,26 @@
+[]
+module C1430-WORLD-T788-FFI-BYTES-REST
+  sort SortS{} []
+  // K by that name, the sort at which K's text states FFI.read's and FFI.write's result
+  sort SortK{} []
+  // Int and Bytes are those domains by their sort hooks
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortBytes{} [hook{}("BYTES.Bytes")]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortInt{}, SortK{}, SortK{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // emp is BYTES.empty, .Bytes, declared total as K's text declares it
+  hooked-symbol Lblemp{}() : SortBytes{} [function{}(), total{}(), hook{}("BYTES.empty"), functional{}()]
+  axiom{R} \exists{R} (Val:SortBytes{}, \equals{SortBytes{}, R} (Val:SortBytes{}, Lblemp{}())) [functional{}()]
+  // the three FFI hooks of this control at K's signatures (ffi.md), each declared a function and not total, as K's text declares them
+  hooked-symbol Lblad{}(SortBytes{}) : SortInt{} [function{}(), hook{}("FFI.bytes_address")]
+  hooked-symbol Lblnr{}(SortInt{}, SortBytes{}) : SortK{} [function{}(), hook{}("FFI.read")]
+  hooked-symbol Lblnw{}(SortInt{}, SortBytes{}) : SortK{} [function{}(), hook{}("FFI.write")]
+  // go steps to c of the three applications
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblad{}(Lblemp{}()), Lblnr{}(\dv{SortInt{}}("0"), Lblemp{}()), Lblnw{}(\dv{SortInt{}}("0"), Lblemp{}()))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortInt{}, Y1:SortK{}, Y2:SortK{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortInt{}, K1:SortK{}, K2:SortK{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortInt{}, X1:SortK{}, X2:SortK{}), Lblc{}(Y0:SortInt{}, Y1:SortK{}, Y2:SortK{})), Lblc{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortK{}}(X1:SortK{}, Y1:SortK{}), \and{SortK{}}(X2:SortK{}, Y2:SortK{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortInt{}, \exists{SortS{}}(X1:SortK{}, \exists{SortS{}}(X2:SortK{}, Lblc{}(X0:SortInt{}, X1:SortK{}, X2:SortK{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

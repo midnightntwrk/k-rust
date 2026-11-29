@@ -4,6 +4,9 @@
 # file.
 module = "C40-H1-INT-LE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: le's added one-value axiom states one value at each argument, the one the argument derives.
 The text: a sort N declared with hook{}("INT.Int"), a sort B declared with hook{}("BOOL.Bool"), a
 symbol le declared with hook{}("INT.le") at (N, N) : B, constants go and c of one argument at B, the
 one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0))), and the rewrite

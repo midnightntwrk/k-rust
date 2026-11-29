@@ -326,6 +326,19 @@ of one set; a key other than `module`, `argument`, `end` and `module_absent`; a 
 readings; an id asked for twice; and a set no block names
 (`<control>: end.toml has no [[end]] block under the readings [...]`) throw, naming the control.
 
+`krustDirectAnswerNative(definitionKore, moduleName, startKore, maxDepth, maxBreadth,
+readingMode?, readings?)` gives krust's own record of a native case as the JSON of
+`k_rust::direct_answer::RecordDocument` (`{answer, finals?, reason?, cause?, readings,
+parameter?, picks}`). `readings`, a list of hypothesis ids (`kk:<entry>#<reading>`, or
+`kk:<entry>/<point>#<reading>` at an entry of several points), asks for the end under those named
+readings: the run takes each at its point, in either `readingMode`, and the record's `readings`
+lists them whole beside the readings the run took. Where krust cannot apply one (its code has no
+path that takes that reading, the definition's load read the parameter by another reading, or a
+step at it computes by another reading), `answer` is `could-not-apply`, with `cause` and
+`parameter` (the registry parameter's name) and `readings` `[]`. A malformed list (an id that
+names no open point or no reading of it, an entry of several points named without its point, two
+readings of one point) throws. A search's options take the same list as `readings`.
+
 `koreLexicalCensus(text)` counts, with k-rust-kore's own lexer, what parsing decodes or drops:
 each escape sequence of KORE (`\"`, `\\`, `\n`, `\r`, `\t`, `\f`, `\x`, `\u`, `\U`) in the text's
 string literals, zeros included, and its `//` and `/* */` comments. A text the lexer refuses, or a
@@ -349,9 +362,12 @@ KORE definition's form that keep its meaning (`kore::form_rewrites`). Each retur
 place reached (`module`, `sentence` index). `wrapRewriteSides` writes each side `φ` of each
 rewrite axiom as `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, which denotes what `φ` does in
 every model. The rewrites of an axiom are its pattern, the right operand of an `\implies` and each
-operand of an `\and` on that spine; a requires clause written in the left side is part of that side.
-Each report gives the rewrite's index in the axiom, its `sort`, and `left` and `right`, each
-`wrapped` or `already-wrapped` (a side already of that form, two operands, is left as is). Claims
+operand of an `\and` on that spine. A left side holding a requires clause, `\and{S}(L, Q)` with `Q`
+an `\equals{T,S}(c, \dv{T}("true"))`, is not wrapped: its two operands are exchanged, giving
+`\and{S}(Q, L)`, which denotes the same set since `\and` is commutative. A left side already
+`\and{S}(Q, L)` is left as is. Each report gives the rewrite's index in the axiom, its `sort`, and
+`left` and `right`, each `wrapped` or `already-wrapped` (a side already of that form, two
+operands, is left as is). `left` may also be `requires-moved-first` or `requires-first`. Claims
 are not touched. A `\rewrites` off the spine throws, naming the axiom. `addHasDomainValues`
 appends `hasDomainValues{}()` to the attribute list of each sort declaration that carries a `hook`
 attribute and lacks it, and reports the `sort`. A hookless sort is never touched. Both parse the

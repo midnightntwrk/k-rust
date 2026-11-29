@@ -3,6 +3,10 @@
 # hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it from this file.
 module = "C269-STRSLICE-RFIND-NEG"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); rfnd, not total, gains no
+one-value axiom, so they state nothing of rfnd("ab", "b", -1), and rest's residual stands.
 The text: c267-strslice-t172-findchar-past's, with rfnd declared with hook{}("STRING.rfind") at
 (T, T, N) : N, function{}() and no total{}(), in fch's place, and the rewrite axiom
 go => c(rfnd("ab", "b", -1)). rfnd passes kk:t405-hook-attribute [ruling.kore] (2)'s test at the
@@ -20,11 +24,12 @@ where it is none, c of it is none (kk:t10-fn-innermost (2)) and go has no final.
 the pattern c(rfnd("ab", "b", -1)) denotes exactly the finals; its definedness condition is
 absorbed, the residual occurring under an application only (../SCHEMA.md 2.3, CONDNF), as at
 c182-t13-residual-in-successor. The end is that one final, unconditioned.
-What this control tells. t494-below-zero-below-zero-not-found-taken gives {c(-1)};
+What this control tells. t494-below-zero-bound-at-or-before-taken gives {c(-1)};
 t494-below-zero-below-zero-no-value-taken gives go no successor, {};
 t494-below-zero-bound-at-or-after-taken (every position at or after -1, the last occurrence of "b"
 in "ab") gives {c(1)}. None is the residual.
 '''
 
 [[end]]
+defaults = {rfind-below-zero = "rest"}
 finals = ['Lblc{}(Lblrfnd{}(\dv{SortT{}}("ab"), \dv{SortT{}}("b"), \dv{SortN{}}("-1")))']

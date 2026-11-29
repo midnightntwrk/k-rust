@@ -7,10 +7,16 @@
 //                         backend 0.1.140) on the native controls c320-floatslice-values (kink's
 //                         bisection case: Float literals and FLOAT hooks), c7-t425-disjoint (stated
 //                         facts and two function equations) and c321-floatslice-t143-abs-zero
-//                         (Float finals at both zeros);
+//                         (Float finals at both zeros); c320 re-recorded the same day (lane e1,
+//                         with the run's guard and stack) after the control gained ge and le:
+//                         its end has ten arguments, and its facts sit two sentences later;
 //   codegen-refused       hand-written from kink's bisection log on c320's text with its facts left
 //                         unmarked (v1: an uncaught std::out_of_range from llvm-kompile, exit 134),
-//                         its pid scrubbed as scrubLog does.
+//                         its pid scrubbed as scrubLog does;
+//   matching-aborts       the build replies of kink's LLVM evidence run (2026-11-29, LLVM backend
+//                         0.1.140, before ADAPT4's `guard` and `stack`) on the 27 cases whose
+//                         llvm-kompile-matching exited 1, taken from llvm-direct's own stderr line
+//                         (split at its framing of the two logs; no KORE read), the c712 row once.
 // Each control's text, start and end are read from controls/ (TOML structure only for end.toml's
 // `module` and `finals`); every term is read, printed and compared by the binding.
 //
@@ -25,8 +31,9 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, Failure, formMetrics, formRewrites,
-  HYPOTHESIS, ReplayBackend, runCrashed, runLeg, runSignalled, RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
-  type Answer, type Binding, type BuildReply, type Form, type RunReply, type Transcript,
+  HYPOTHESIS, matchingAbortSite, matchingRefused, MATCHING_REFUSALS, ReplayBackend, runCrashed, runLeg, runSignalled,
+  RUN_STACK_KIB, scrubLog, SKIP_ATTRIBUTE, START_READING,
+  type Answer, type Binding, type BuildReply, type Form, type RunReply, type ShapeQueries, type Transcript,
 } from "./llvm-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,7 +42,7 @@ const fixtures = path.join(here, "llvm-direct.fixtures");
 const bindingPath = process.env.LLVM_DIRECT_BINDING;
 const krust = process.env.KORE_K_KRUST_DEFINITION;
 if (!bindingPath || !krust) throw new Error("set LLVM_DIRECT_BINDING and KORE_K_KRUST_DEFINITION (see the header)");
-const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding & {
+const binding = createRequire(import.meta.url)(path.resolve(bindingPath)) as Binding & ShapeQueries & {
   parseKastNative(source: string): { text: string; json: string };
 };
 let koreKCache: KoreKDefinition | undefined;
@@ -122,13 +129,13 @@ describe("step 0: the text's form", () => {
     const form = formRewrites(binding, c320.def, [c320.pgm]) as Form;
     expect(form.prelude.map((s) => [s.sentence, s.kind, s.name])).toEqual([[0, "sort", "SortK"], [1, "sort", "SortKItem"], [2, "symbol", "inj"], [3, "axiom", null]]);
     expect(form.skipped.map((s) => [s.sentence, s.fact.form, s.fact.symbols, s.already])).toEqual([
-      [15, "one-value", ["Lblgo"], false], [16, "one-value", ["Lblc"], false], [17, "apart", ["Lblgo", "Lblc"], false],
+      [17, "one-value", ["Lblgo"], false], [18, "one-value", ["Lblc"], false], [19, "apart", ["Lblgo", "Lblc"], false],
     ]);
     expect(form.unmarked).toEqual([]);
     const json = JSON.parse(binding.parseKoreDefinitionNative(form.text).toJson());
     const sentences = json.definition.modules[0].sentences as { tag: string; attributes: { name?: string }[] }[];
     const marked = sentences.flatMap((s, i) => (s.attributes.some((a) => a.name === SKIP_ATTRIBUTE) ? [i] : []));
-    expect(marked).toEqual([15, 16, 17]);
+    expect(marked).toEqual([17, 18, 19]);
     // The text run declares the prelude's sentences now, each identical to the prelude's own, so a
     // second pass reuses all four and writes nothing.
     const again = formRewrites(binding, form.text, [c320.pgm]) as Form;
@@ -244,7 +251,8 @@ describe("codegen's refusal and no answer", () => {
     expect(codegenRefused(build)).toBe(true);
     const answer = await replay(c320, [{ call: "build", reply: build }]);
     expect(answer.end === "could-not-apply" && answer.class).toBe("backend-refused");
-    // The 28 matching aborts (llvm-kompile-matching exits 1) stay no answer, whatever the log.
+    // A matching step that exited 1 is never codegen's refusal; it is the backend's only by a
+    // signature of MATCHING_REFUSALS (the describe below).
     expect(codegenRefused({ ...build, matching: { exit: 1, log: "Exception in thread \"main\" scala.MatchError" } })).toBe(false);
     expect(codegenRefused({ ...build, codegen: { exit: 1, log: "clang++: error: linker command failed with exit code 1" } })).toBe(false);
   });
@@ -315,6 +323,107 @@ describe("codegen's refusal and no answer", () => {
 
   test("scrubLog replaces the work directory and the wrapper's pid", () => {
     expect(scrubLog("/w/x/dt: utils.sh: line 25: 2261241 Aborted", "/w/x")).toBe("<workdir>/dt: utils.sh: line 25: <pid> Aborted");
+  });
+});
+
+// The matching step's 28 recorded aborts (27 cases: c712's t03 document repeats c712's DEF and
+// log), each with the arm its signature names or null. Every arm's `cases` must be exactly the rows
+// naming it, so an arm's comment and this table cannot drift apart.
+type Abort = { case: string; build: BuildReply };
+const aborts = JSON.parse(fs.readFileSync(path.join(fixtures, "matching-aborts.json"), "utf8")) as Abort[];
+const caseId = (dir: string) => path.basename(dir).split("-")[0];
+const defOf = (dir: string) => fs.readFileSync(path.join(native, dir, `${path.basename(dir)}.kore`), "utf8");
+const abortOf = (id: string) => {
+  const row = aborts.find((a) => caseId(a.case) === id);
+  if (!row) throw new Error(`no recorded abort of ${id}`);
+  return row;
+};
+const refusedArm = (def: string, build: BuildReply) => matchingRefused(binding, binding.parseKoreDefinitionNative(def), build)?.name ?? null;
+const EXPECTED_ARMS: Record<string, string | null> = {
+  t421: "next-or-nu", c651: "next-or-nu",
+  c450: "lhs-and-of-applications", c451: "lhs-and-of-applications", c452: "lhs-and-of-applications",
+  c652: "lhs-and-negated-set-variable",
+  c27: "equation-non-bool-premise", c28: "equation-non-bool-premise",
+  c18: "equation-non-bool-premise-on-bound-variable",
+  c403: "rewrite-right-only-variable", c93: "rewrite-right-only-variable", c94: "rewrite-right-only-variable",
+  c36: "priority-empty",
+  c680: "rewrite-at-sort-variable",
+  // Not refusals (e1's triage): the wrap (step 0a) put c707-c712's requires one \and too deep;
+  // c705, c706 (\top in a left side), c10 (a bare \in conjunct), c24, c840 (an \in-bound variable
+  // in the result) and c95 (\mu in an alias nothing applies) have a named identity that brings
+  // them inside the backend's shapes; c341 (SortCategory.scala:61) waits on kk:t427.
+  c707: null, c708: null, c709: null, c710: null, c711: null, c712: null,
+  c705: null, c706: null, c10: null, c24: null, c840: null, c95: null, c341: null,
+};
+
+describe("the matching step's refusals, by signature (site and shape)", () => {
+  test("every recorded abort is read as its arm or as none, and the table covers every row", () => {
+    expect(aborts.map((a) => caseId(a.case)).sort()).toEqual(Object.keys(EXPECTED_ARMS).sort());
+    const got = Object.fromEntries(aborts.map((a) => [caseId(a.case), refusedArm(defOf(a.case), a.build)]));
+    expect(got).toEqual(EXPECTED_ARMS);
+  });
+
+  test("each arm's measured cases are exactly the rows that name it, and each row's site is its arm's", () => {
+    for (const arm of MATCHING_REFUSALS) {
+      expect([...arm.cases].sort()).toEqual(Object.entries(EXPECTED_ARMS).filter(([, a]) => a === arm.name).map(([c]) => c).sort());
+      for (const c of arm.cases) expect(matchingAbortSite(abortOf(c).build.matching.log)).toEqual({ exception: arm.exception, frame: arm.frame });
+    }
+  });
+
+  test("the site alone is no refusal: an arm's log over a DEF of the same site without the shape", () => {
+    // Same site, other DEF: Generator:142 (c450's log; c706, c707), Parser:264 (c27's; c10),
+    // Matrix:754 (c403's; c24, c840), ParseError (c651's; c95).
+    for (const [log, def] of [["c450", "c706"], ["c450", "c707"], ["c652", "c712"], ["c27", "c10"], ["c403", "c24"], ["c403", "c840"], ["c651", "c95"]] as const) {
+      expect(matchingAbortSite(abortOf(def).build.matching.log)).toEqual(matchingAbortSite(abortOf(log).build.matching.log));
+      expect(refusedArm(defOf(abortOf(def).case), abortOf(log).build)).toBeNull();
+    }
+    // Matrix:773 (c18's log) over the wrap-fixable \in-bound cases, whose own site is Matrix:754.
+    for (const def of ["c24", "c840"]) expect(refusedArm(defOf(abortOf(def).case), abortOf("c18").build)).toBeNull();
+  });
+
+  test("the shape alone is no refusal: an arm's DEF with another site's log, or with no matching abort", () => {
+    for (const [def, log] of [["c450", "c27"], ["c36", "c680"], ["c680", "c36"], ["c403", "c450"], ["c27", "c18"], ["c651", "c450"]] as const) {
+      expect(refusedArm(defOf(abortOf(def).case), abortOf(log).build)).toBeNull();
+    }
+    const c450 = abortOf("c450");
+    expect(refusedArm(defOf(c450.case), { ...c450.build, matching: { ...c450.build.matching, exit: 0 } })).toBeNull();
+    expect(refusedArm(defOf(c450.case), { ...c450.build, matching: { ...c450.build.matching, exit: 137 } })).toBeNull();
+    expect(refusedArm(defOf(c450.case), { ...c450.build, built: true })).toBeNull();
+    expect(refusedArm(defOf(c450.case), { ...c450.build, matching: { exit: 1, log: "" } })).toBeNull();
+  });
+
+  test("the site is the exception's class and the first frame in the backend's code, compared whole", () => {
+    // c18: the top frame is Scala's Map, the site Matrix.scala:773; c36: the top frames are Java's.
+    expect(matchingAbortSite(abortOf("c18").build.matching.log)?.frame).toBe("org.kframework.backend.llvm.matching.Matrix.$anonfun$getLeaf$17(Matrix.scala:773)");
+    expect(matchingAbortSite(abortOf("c36").build.matching.log)?.frame).toBe("org.kframework.backend.llvm.matching.Parser$.rulePriority(Parser.scala:161)");
+    // Another line of the same file is another site: Generator.scala:183 (c680's caller frame).
+    const c450 = abortOf("c450").build;
+    const moved = c450.matching.log.replace("(Generator.scala:142)", "(Generator.scala:183)");
+    expect(refusedArm(defOf(abortOf("c450").case), { ...c450, matching: { exit: 1, log: moved } })).toBeNull();
+  });
+
+  test("through the leg: c450's abort is could-not-apply backend-refused under the hypothesis; c707's gives no answer", async () => {
+    const leg = (dir: string, build: BuildReply) => {
+      const def = defOf(dir);
+      const end = Bun.TOML.parse(fs.readFileSync(path.join(native, dir, "end.toml"), "utf8")) as { module: string };
+      return runLeg({
+        binding, object: binding.parseKoreDefinitionNative(def), module: end.module, pgm: fs.readFileSync(path.join(native, dir, "start.kore"), "utf8"),
+        koreK, backend: new ReplayBackend([{ call: "build", reply: build }]), form: formRewrites(binding, def) as Form,
+      });
+    };
+    const c450 = abortOf("c450");
+    const answer = await leg(c450.case, c450.build);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([...HYPOTHESIS]);
+    expect(answer.assumes).toEqual([...ASSUMES]);
+    if (answer.end === "could-not-apply") {
+      expect(answer.class).toBe("backend-refused");
+      expect(answer.reason.startsWith(`${BACKEND_REFUSED} llvm-kompile-matching, signature lhs-and-of-applications `)).toBe(true);
+    }
+    const c707 = abortOf("c707");
+    const failed = await leg(c707.case, c707.build).catch((e) => e);
+    expect(failed).toBeInstanceOf(Failure);
+    expect((failed as Failure).code).toBe(1);
   });
 });
 

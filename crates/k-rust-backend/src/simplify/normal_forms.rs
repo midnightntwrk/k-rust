@@ -373,8 +373,9 @@ struct Scalars {
     /// How the work reads the parameters of KCore's registry (`open_point::scope_key`): a
     /// simplification that withheld an equation in one mode is never served to work that would
     /// have taken the reading, nor the reverse. The registry's choices are this build's
-    /// constants (`open_point::PARAMETERS`), the same for every entry of a process.
-    reading: Option<(crate::open_point::ReadingMode, bool)>,
+    /// constants (`open_point::PARAMETERS`), the same for every entry of a process; a run's named
+    /// readings are not, and the key holds their fingerprint (`open_point::scope_key`).
+    reading: Option<(crate::open_point::ReadingMode, bool, u64)>,
 }
 
 thread_local! {

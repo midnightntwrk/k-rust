@@ -4,6 +4,9 @@
 # this file.
 module = "C63-C1-SET-CONCAT-COMMON"
 argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): SET.concat's idem law, which
+the shaped text adds, states a value at a shared item, where the argument derives its end from no
+axiom stating one.
 HOOK-PLAN.md section 5 (e)'s fourth control of slice C1: SET.concat with a common element gives no
 value.
 The text: KItem declared with hook{}("INT.Int"); T with hook{}("SET.Set"), its element{}() attribute

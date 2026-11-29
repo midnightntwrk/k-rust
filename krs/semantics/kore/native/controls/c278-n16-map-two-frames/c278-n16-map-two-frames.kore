@@ -6,18 +6,22 @@ module C278-N16-MAP-TWO-FRAMES
   hooked-sort SortKItem{} [hook{}("INT.Int")]
   // M is Map's domain by its sort hook, its element symbol declared at (KItem, KItem)
   hooked-sort SortM{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("MAP.Map"), unit{}(Lblunit{}())]
-  symbol Lbla{}(SortM{}) : SortS{} []
-  symbol Lblb{}(SortM{}) : SortS{} []
+  symbol Lbla{}(SortM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}(SortM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   hooked-symbol Lblunit{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
   hooked-symbol Lblelem{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
   hooked-symbol Lblconcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
   // every a-term and every b-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortM{}))) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortM{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortM{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortM{}))) [functional{}()]
   // a(X) and a(Y) are one element only where X and Y are one map
-  axiom{} \implies{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lbla{}(Y0:SortM{})), Lbla{}(\and{SortM{}} (X0:SortM{}, Y0:SortM{}))) []
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lbla{}(Y0:SortM{})), Lbla{}(\and{SortM{}} (X0:SortM{}, Y0:SortM{}))) [constructor{}()]
   // no element is both an a-term and a b-term
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lblb{}(Y0:SortM{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lblb{}(Y0:SortM{}))) [constructor{}()]
   // a(M1 M2) steps to b(M1): a Map pattern of two frame variables, the malformed program n16's
   axiom{} \rewrites{SortS{}} (Lbla{}(Lblconcat{}(M1:SortM{}, M2:SortM{})), Lblb{}(M1:SortM{})) []
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblb{}(X0:SortM{}), Lblb{}(Y0:SortM{})), Lblb{}(\and{SortM{}}(X0:SortM{}, Y0:SortM{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblelem{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortM{}, Lbla{}(X0:SortM{})), \exists{SortS{}}(X0:SortM{}, Lblb{}(X0:SortM{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

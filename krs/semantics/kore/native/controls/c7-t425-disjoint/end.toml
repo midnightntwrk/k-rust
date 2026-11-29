@@ -4,6 +4,11 @@
 # file.
 module = "C7-T425-DISJOINT"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the one added axiom is SortS{}'s no-junk over the constants; f is no
+constructor, and the axiom adds no premise to e or e', so no argument holds both premises still, and
+the readings agree.
 The text: at the one sort SortS{}, f a function symbol (function{}()); e, f(X0) = b where X0 is
 a, with owise{}() and priority{}("40"); e', f(X0) = c where X0 is b, with priority{}("50"); the
 rewrite axiom d => f(a). Each constant denotes one element, and no two share one.

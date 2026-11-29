@@ -3,6 +3,11 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Open verdicts read (KSHAPE3): the added facts are go one-to-one, SortS{}'s no-junk and +Int's one
+#   value; loop and f are not total and gain nothing, so loop(0) and f(0) stay as undecided as below,
+#   and the end does not read them.
 #   The text: at sort S the go-terms over Int, b and c, each stated to denote exactly one element, and
 #   stated apart. loop : Int -> Bool is a function symbol with the one equation loop(X) = loop(X +Int 1),
 #   plus INT.add by its hook; f : Int -> Bool is a function symbol with no equation. Three rewrite

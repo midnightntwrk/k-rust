@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1513-buffer-between-steps.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   A buffer carried from one step to the next, on a K-shaped text holding STRING-BUFFER-HOOKED's
+#   sentences only (kk:t474-stringbuffer-modules); written by hand, as that module stands in a concrete
+#   compile only.
+#   The text: String with hook{}("STRING.String"); SB with hook{}("BUFFER.StringBuffer")
+#   (domains.md:1972); empty, concat and toString hooked BUFFER.empty, BUFFER.concat and BUFFER.toString,
+#   each function and total as domains.md:1973-1975 declares them, with their functional axioms, empty
+#   also carrying impure{}(); the constructors go, st(SB) and out(String) with the axioms kompile writes
+#   for them; and two rewrite axioms go => st(concat(empty(), "a")) and st(B) => out(toString(concat(B,
+#   "b"))). The symbols' names are not read (kk:t405-hook-attribute [ruling.kore] (2)).
+#   The steps. go's rule applies at go; its right side is st of the buffer of content "a" (t474 (2)), one
+#   element (t474 (4)), go's one successor (kk:t02-step-successors). st(B) holds it at B that buffer;
+#   its right side is out of StringBuffer2String of that buffer with "b" appended, the content "ab", so
+#   out("ab"), st's one successor. go, st- and out-terms are apart by the no-confusion axioms and no
+#   rule's left side is an out-term, so out("ab") is final (kk:t06-final-configuration). The end is that
+#   one final.
+
+[inputs]
+DEF = { "$file" = "c1513-buffer-between-steps.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1513-BUFFER-BETWEEN-STEPS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblout\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortString\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"ab\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

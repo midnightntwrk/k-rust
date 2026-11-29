@@ -1,0 +1,31 @@
+# The end the native kore.k must give the control c1400-rangebuf-rangemap-in-keys-or-default (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1400-RANGEBUF-RANGEMAP-IN-KEYS-OR-DEFAULT"
+argument = '''
+Lane RANGEBUF2: RANGEMAP.unit, elementRng, concat, in_keys and lookupOrDefault at their stated values (n1
+CASEPLAN group rangemap-unit-in-keys-or-default).
+The text: N declared with INT.Int's sort hook and B with BOOL.Bool's; R with RANGEMAP.RangeMap's, its
+element elem at (SortRange{}, SortKItem{}), SortRange{} by its whole name (kk:t798-hookless-library-sort-
+recognition (2)), so rcat, elem and runit (RANGEMAP.concat, elementRng, unit), ink at (KItem, R) : B
+(RANGEMAP.in_keys) and lod at (R, KItem, KItem) : KItem (RANGEMAP.lookupOrDefault) pass
+kk:t405-hook-attribute [ruling.kore] (2)'s test. The range constructor carries both marks of K's
+RangeMap:Range (its id and symbol'Kywd'), so every reading of kk:t790-hook-constant-recognition takes it
+for that constructor. elem carries no injective{}() (kk:t469's injective-attribute not reached).
+Write n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")), [a, b) for the range, M2 for
+rcat([0, 2) r|-> 1, [5, 7) r|-> 2): two pairs whose ranges are apart (kk:t355-rangemap-off-domain (1): the
+concatenation has the pairs of both; its overlap point not reached), each at a proper range, so [0, 2)
+r|-> 1 binds 0 and 1 to 1 and [5, 7) r|-> 2 binds 5 and 6 to 2 (kk:t469-rangemap-element-choice-writings
+(1), every reading).
+The start is r(ink(0, runit), lod(runit, 3, 9), ink(4, M2), ink(5, M2), ink(6, M2), ink(7, M2),
+lod(M2, 0, 9), lod(M2, 1, 9), lod(M2, 5, 9), lod(M2, 6, 9), lod(M2, -1, 9), lod(M2, 2, 9), lod(M2, 7, 9)).
+The values (kk:t735-rangemap-unit-in-keys-or-default, points 2, 4, 5, 6): .RangeMap binds no key, so
+false and 9; in_keys at M2 is false, true, true, false (lower bound inclusive, upper exclusive); orDefault
+gives the bound value 1, 1, 2, 2 and the default 9 at -1, 2 and 7. Each hook gives the operation's
+value, one element (kk:t405-hook-attribute (A)), and r of values is one element, a constructor.
+The end. One final: r at those values, and no rule, so the run ends there. The end is settled.
+'''
+
+[[end]]
+finals = ['''Lblr{}(\dv{SortB{}}("false"), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9")))''']

@@ -4,6 +4,10 @@
 # it from this file.
 module = "C772-STRSLICE-T466-STRING2INT-OFF-SYNTAX"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; s2i is not total and gains nothing, so s2i("abc") is neither given a value nor named.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); s2i
 declared with hook{}("STRING.string2int") at (T) : N, function{}() and no total{}(); constants go
 and c of one argument at N; the one-value axioms of go and of every c-term; the apart axiom

@@ -132,6 +132,10 @@ const GRAMMAR_PASSAGES: [passage::Passage; 4] = [
 /// Re-anchor (k-rust f4e574e67, `kast --output kore`): `program_file`'s parse moved, unchanged,
 /// into `expanded_program`, which `program_file` calls and which keeps the syntax module's
 /// parser with the configuration values' parsers; the two passages' lines and digests are as before.
+/// Re-anchor (k-rust `5999c6387f`, literal-equal-prec-regex's reading recorded): `parse_within` now
+/// hands its result to `parsed`, which maps every parse failure through `parse_error` into the
+/// `ProgramParseError` it returns, and attaches the readings the parse rests on. So every parse
+/// failure is still a `ProgramParseError`, and the pin follows the mapping into `fn parsed(`.
 const PARSER_PASSAGES: [passage::Passage; 12] = [
     passage::Passage {
         file: "crates/k-rust/src/inner/parser.rs",
@@ -163,10 +167,10 @@ const PARSER_PASSAGES: [passage::Passage; 12] = [
     },
     passage::Passage {
         file: "crates/k-rust/src/inner/programs.rs",
-        anchor: "fn parse_within(",
-        opening: ".map_err(|error| self.parse_error(start_sort, source, error))",
+        anchor: "fn parsed(",
+        opening: "let mut error = self.parse_error(start_sort, source, error);",
         lines: 1,
-        digest: "c56ba703fc28aab34ba247d590b3f1548f56885bc473bde01afa18e11826c383",
+        digest: "0dd5853f457b8b585514f3fd25ee50e101ca7ae77f882de55a70ccbb9cb511fb",
     },
     passage::Passage {
         file: "crates/k-rust/src/kompile/initial_configuration.rs",

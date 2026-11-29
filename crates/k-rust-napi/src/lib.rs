@@ -1524,7 +1524,10 @@ pub fn replace_kore_attributes_native(
 /// `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort, which denotes what `φ` denotes in every model,
 /// and every other byte unchanged; as JSON `{ text, applied }`, one `applied` entry per rewrite
 /// reached (`form_rewrites::wrap_rewrite_sides`). A side already of that form is left as is. A
-/// text that does not parse, and an axiom with a `\rewrites` off its spine, are errors.
+/// left side `\and{S}(L, Q)` holding a requires clause `Q` (`\equals{T,S}(c, \dv{T}("true"))`) is
+/// written `\and{S}(Q, L)` instead (`requires-moved-first`; already so: `requires-first`), of the
+/// same denotation since `\and` is commutative. A text that does not parse, and an axiom with a
+/// `\rewrites` off its spine, are errors.
 #[napi]
 pub fn wrap_rewrite_sides_native(definition_text: String) -> Result<String> {
     form_rewrites::wrap_rewrite_sides(&definition_text).map_err(napi_error)
@@ -1627,10 +1630,17 @@ pub fn stated_fact_axioms_native(definition_text: String) -> Result<String> {
 
 /// The end `end_text` the LLVM backend wrote for the case `definition_text`, read as the set of
 /// finals it denotes with each Float domain value in its canonical text, as JSON `{ finals,
-/// floats }` (`llvm_end::normalize_llvm_end`). An end it cannot read is an error naming why.
+/// floats }` (`llvm_end::normalize_llvm_end`). `sort_json`, when given, is the end's sort (the
+/// start's) as a KORE JSON v1 sort: a final whose own sort LLVM wrote as `(null)` is read at it.
+/// An end it cannot read is an error naming why.
 #[napi]
-pub fn normalize_llvm_end_native(definition_text: String, end_text: String) -> Result<String> {
-    llvm_end::normalize_llvm_end(&definition_text, &end_text).map_err(napi_error)
+pub fn normalize_llvm_end_native(
+    definition_text: String,
+    end_text: String,
+    sort_json: Option<String>,
+) -> Result<String> {
+    llvm_end::normalize_llvm_end(&definition_text, &end_text, sort_json.as_deref())
+        .map_err(napi_error)
 }
 
 /// [`normalize_llvm_end_native`] with each Float domain value in kore.k's spelling, a NaN or an
@@ -1639,8 +1649,10 @@ pub fn normalize_llvm_end_native(definition_text: String, end_text: String) -> R
 pub fn normalize_llvm_end_kore_spelling_native(
     definition_text: String,
     end_text: String,
+    sort_json: Option<String>,
 ) -> Result<String> {
-    llvm_end::normalize_llvm_end_kore_spelling(&definition_text, &end_text).map_err(napi_error)
+    llvm_end::normalize_llvm_end_kore_spelling(&definition_text, &end_text, sort_json.as_deref())
+        .map_err(napi_error)
 }
 
 /// kore.k's spelling of the value of the Float literal `literal` (a `\dv`'s string, suffix

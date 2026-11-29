@@ -3,6 +3,12 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the shaped text adds cat's
+#   unit laws and one-value axiom, which state no value LIST.concat's hook does not (t34 [ruling.kore]
+#   (2)(b); the argument already reads the unit laws through t100), so the four finals stand by meaning
+#   on either text; but kore.k reads no equation of a hooked symbol and answers KK-WAVE0-S2-HOOK-EQ on
+#   the shaped one, where this text exists to kill t34-list-ordered-as-set-taken and
+#   t34-list-repeat-no-value-taken.
 #   kk:t34-collection-values at LIST.List, LIST.unit, LIST.element and LIST.concat, and at the attribute
 #   keys concat, element and unit as kompile writes them (kk:t794-collection-sort-keys).
 #   The text: a sort L declared with hook{}("LIST.List") and the attributes concat{}(cat), element{}(el)

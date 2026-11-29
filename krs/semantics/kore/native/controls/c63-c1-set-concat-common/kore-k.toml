@@ -3,6 +3,9 @@
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): SET.concat's idem law, which
+#   the shaped text adds, states a value at a shared item, where the argument derives its end from no
+#   axiom stating one.
 #   HOOK-PLAN.md section 5 (e)'s fourth control of slice C1: SET.concat with a common element gives no
 #   value.
 #   The text: KItem declared with hook{}("INT.Int"); T with hook{}("SET.Set"), its element{}() attribute

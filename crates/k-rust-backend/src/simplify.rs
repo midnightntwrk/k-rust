@@ -3178,8 +3178,9 @@ struct HeadScalars {
     stated_ceil_conditions: bool,
     /// How the decision reads a parameter of KCore's registry (`open_point::scope_key`): a
     /// verdict a default-mode run decided on a reading is no verdict for a nested evaluation that
-    /// withholds it, nor one a withholding evaluation left undecided a run's.
-    reading: Option<(crate::open_point::ReadingMode, bool)>,
+    /// withholds it, nor one a withholding evaluation left undecided a run's; nor one taken under
+    /// other named readings (`open_point::scope_key`).
+    reading: Option<(crate::open_point::ReadingMode, bool, u64)>,
 }
 
 /// A head's content, borrowed from a kept key ([`ConditionMemoHead::view`]) or from a decision's

@@ -1553,6 +1553,14 @@ export interface SearchOptions {
   maxSimplificationIterations?: number
   /** How the search reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
+  /**
+   * Named readings the search runs under, each a reading id `kk:<entry>#<reading>` or
+   * `kk:<entry>/<point>#<reading>`: at a point they name the search takes their reading, in
+   * either mode, and every state's `readings` lists them; elsewhere it reads as `readingMode`
+   * says. A malformed list, or a reading krust has no path for (or one the definition's load
+   * contradicts), is refused before the search runs. Only `search` and `searchPaths` read it.
+   */
+  readings?: string[]
   schemaVersion?: number
 }
 
@@ -3884,8 +3892,12 @@ export interface KoreFormRewrite<Applied> {
   applied: Applied[]
 }
 
-/** What `wrapRewriteSides` did to one side of a rewrite. */
-export type KoreRewriteSideOutcome = 'wrapped' | 'already-wrapped'
+/**
+ * What `wrapRewriteSides` did to one side of a rewrite. `requires-moved-first` and
+ * `requires-first` are given to a left side only: one holding a requires clause, whose clause was
+ * written first, or was first already.
+ */
+export type KoreRewriteSideOutcome = 'wrapped' | 'already-wrapped' | 'requires-moved-first' | 'requires-first'
 
 /** One rewrite of an axiom that `wrapRewriteSides` reached. */
 export interface KoreRewriteWrap {
@@ -3914,10 +3926,14 @@ export interface KoreDomainValuesAdded {
  * `\and{S}(\top{S}(), φ)`, `S` the rewrite's sort. `\top{S}()` denotes all of `S`, so the new side
  * denotes what `φ` does in every model, and the axiom states what it stated. The rewrites of an
  * axiom are its pattern, the right operand of an `\implies` and each operand of an `\and` on that
- * spine; a requires clause written in the left side (`\and{S}(L, \equals{…}(…))`) is part of that
- * side and is wrapped with it. A side already `\and{S}(\top{S}(), φ)` (two operands, `\top` at the
- * rewrite's sort first) is left as is and reported `already-wrapped`, so a second run changes
- * nothing. Claims and axioms with no rewrite are untouched. Only the inserted bytes are new.
+ * spine. A left side holding a requires clause, `\and{S}(L, Q)` with `Q` an
+ * `\equals{T,S}(c, \dv{T}("true"))`, is not wrapped: it is written `\and{S}(Q, L)`, the two
+ * operands' own bytes exchanged (`requires-moved-first`). `\and` denotes intersection, which is
+ * commutative, so the side denotes what it did. A left side already `\and{S}(Q, L)` is left as is
+ * (`requires-first`). Any other conjunction in a left side is wrapped as a whole. A side already
+ * `\and{S}(\top{S}(), φ)` (two operands, `\top` at the rewrite's sort first) is left as is and
+ * reported `already-wrapped`, so a second run changes nothing. Claims and axioms with no rewrite
+ * are untouched. Only the inserted or exchanged bytes differ from the input.
  * Throws where the text does not parse, and where an axiom holds a `\rewrites` off its spine
  * (which patterns are rule sides is then not determined), naming the module and sentence.
  */
@@ -4290,11 +4306,17 @@ export interface LlvmEnd {
  * `hook{}("FLOAT.Float")` written in its value's canonical text (`0.15000000000000000e4` and
  * `1500.0p53x11` are one), every other `\dv` as written. The finals are not put in the normal form
  * of a conditioned end: `KoreDefinition.normalizeEnd` takes that on both sides of a comparison.
+ * `sort`, when given, is the end's sort (the start's): the backend writes `(null)` for a final's
+ * own sort (a `\dv`'s sort, an injection's target), and every final of a search from a start at a
+ * sort is at that sort, so such a final is read at `sort`.
  * Throws, naming why, where the definition or the end does not parse, a `\dv` is at a sort the
- * definition does not declare, or a Float `\dv` has no canonical text.
+ * definition does not declare, a Float `\dv` has no canonical text, or a `(null)` is no final's
+ * own sort or no `sort` is given.
  */
-export function normalizeLlvmEnd(definitionText: string, endText: string): LlvmEnd {
-  return JSON.parse(normalizeLlvmEndNative(definitionText, endText)) as LlvmEnd
+export function normalizeLlvmEnd(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
+  return JSON.parse(
+    normalizeLlvmEndNative(definitionText, endText, sort === undefined ? undefined : JSON.stringify(sort)),
+  ) as LlvmEnd
 }
 
 /**
@@ -4304,8 +4326,10 @@ export function normalizeLlvmEnd(definitionText: string, endText: string): LlvmE
  * point float-nan-sign-after-negation, decided rest). Throws as `normalizeLlvmEnd` does, and where
  * a Float `\dv` is above range.
  */
-export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string): LlvmEnd {
-  return JSON.parse(normalizeLlvmEndKoreSpellingNative(definitionText, endText)) as LlvmEnd
+export function normalizeLlvmEndKoreSpelling(definitionText: string, endText: string, sort?: KoreSort): LlvmEnd {
+  return JSON.parse(
+    normalizeLlvmEndKoreSpellingNative(definitionText, endText, sort === undefined ? undefined : JSON.stringify(sort)),
+  ) as LlvmEnd
 }
 
 /**

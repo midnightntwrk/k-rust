@@ -1,0 +1,27 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1403-rangebuf-t469-empty-range-element.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane RANGEBUF2: an element of an empty range, kk:t469-rangemap-element-choice-writings's point
+#   empty-range-element, at the registry's decided default empty-range-no-value (parameter
+#   rangemap-empty-range-element; native/DEFAULTS.toml).
+#   The text: as c1400's, with lod at (R, KItem, KItem) : KItem (RANGEMAP.lookupOrDefault, total); elem
+#   carries no injective{}(), so the point injective-attribute is not reached. Write n for
+#   inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")).
+#   The start is r(lod([3, 3) r|-> 1, 0, 9)). [3, 3) holds no key, and r|-> is function and not total
+#   (domains.md:525), no sentence naming the value at a range that holds none.
+#   The value. Under empty-range-no-value, [3, 3) r|-> 1 has no value, so lod has none at it
+#   (kk:t30-hooks-strict) and r has none. So the start has no value: no final.
+#   The end: done of the empty set. In strict mode the point is open on kk:t469 (empty-range-unit gives
+#   r(9), the map binding no key; rest leaves it open). It kills t469-empty-range-element-empty-range-unit-taken and
+#   t469-empty-range-element-rest-taken.
+
+[inputs]
+DEF = { "$file" = "c1403-rangebuf-t469-empty-range-element.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1403-RANGEBUF-T469-EMPTY-RANGE-ELEMENT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]

@@ -1,0 +1,41 @@
+[]
+module C1123-WORLD-T789-UNIFICATION-REST
+  sort SortS{} []
+  // K and KItem by those names, the sorts at which K's text states the hooks below
+  sort SortK{} []
+  sort SortKItem{} []
+  // Int, Bool and Set are those domains by their sort hooks, Set's element at KItem
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortBool{} [hook{}("BOOL.Bool")]
+  hooked-sort SortSet{} [concat{}(Lblsconcat{}()), element{}(Lblsitem{}()), hook{}("SET.Set"), unit{}(Lblsunit{}())]
+  hooked-symbol Lblsunit{}() : SortSet{} [function{}(), total{}(), hook{}("SET.unit"), functional{}()]
+  hooked-symbol Lblsitem{}(SortKItem{}) : SortSet{} [function{}(), total{}(), hook{}("SET.element"), functional{}()]
+  hooked-symbol Lblsconcat{}(SortSet{}, SortSet{}) : SortSet{} [function{}(), hook{}("SET.concat")]
+  // go, c, the empty sequence dotk (as every text declares it) and k5, a K standing for 5 at K, are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortK{}, SortSet{}, SortSet{}, SortKItem{}, SortInt{}, SortInt{}, SortBool{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol dotk{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblk5{}() : SortK{} [constructor{}(), functional{}(), injective{}()]
+  // the seven UNIFICATION hooks (unification.k:6-18), each declared a function and not total, as K's text
+  // declares them; rn and fz at the instance Sort = Int of their sort-parametric declarations
+  hooked-symbol Lblrv{}(SortK{}) : SortK{} [function{}(), hook{}("UNIFICATION.renameVariables")]
+  hooked-symbol Lblvs{}(SortK{}) : SortSet{} [function{}(), hook{}("UNIFICATION.variables")]
+  hooked-symbol Lblmv{}(SortK{}) : SortSet{} [function{}(), hook{}("UNIFICATION.metaVariables")]
+  hooked-symbol Lblvm{}(SortK{}) : SortKItem{} [function{}(), hook{}("UNIFICATION.variablesMap")]
+  hooked-symbol Lblrn{}(SortInt{}, SortSet{}) : SortInt{} [function{}(), hook{}("UNIFICATION.rename")]
+  hooked-symbol Lblfz{}(SortInt{}, SortK{}) : SortInt{} [function{}(), hook{}("UNIFICATION.freezeVariables")]
+  hooked-symbol Lblun{}(SortK{}, SortK{}) : SortBool{} [function{}(), hook{}("UNIFICATION.unifiable")]
+  // go steps to c of the seven applications
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblrv{}(Lblk5{}()), Lblvs{}(dotk{}()), Lblmv{}(dotk{}()), Lblvm{}(Lblk5{}()), Lblrn{}(\dv{SortInt{}}("5"), Lblsunit{}()), Lblfz{}(\dv{SortInt{}}("5"), dotk{}()), Lblun{}(Lblk5{}(), Lblk5{}()))) []
+  axiom{R} \exists{R}(Val:SortSet{}, \equals{SortSet{}, R}(Val:SortSet{}, Lblsunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortSet{}, \equals{SortSet{}, R}(Val:SortSet{}, Lblsitem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortK{}, Y1:SortSet{}, Y2:SortSet{}, Y3:SortKItem{}, Y4:SortInt{}, Y5:SortInt{}, Y6:SortBool{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortK{}, K1:SortSet{}, K2:SortSet{}, K3:SortKItem{}, K4:SortInt{}, K5:SortInt{}, K6:SortBool{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortK{}, X1:SortSet{}, X2:SortSet{}, X3:SortKItem{}, X4:SortInt{}, X5:SortInt{}, X6:SortBool{}), Lblc{}(Y0:SortK{}, Y1:SortSet{}, Y2:SortSet{}, Y3:SortKItem{}, Y4:SortInt{}, Y5:SortInt{}, Y6:SortBool{})), Lblc{}(\and{SortK{}}(X0:SortK{}, Y0:SortK{}), \and{SortSet{}}(X1:SortSet{}, Y1:SortSet{}), \and{SortSet{}}(X2:SortSet{}, Y2:SortSet{}), \and{SortKItem{}}(X3:SortKItem{}, Y3:SortKItem{}), \and{SortInt{}}(X4:SortInt{}, Y4:SortInt{}), \and{SortInt{}}(X5:SortInt{}, Y5:SortInt{}), \and{SortBool{}}(X6:SortBool{}, Y6:SortBool{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, dotk{}())) [functional{}()]
+  axiom{} \not{SortK{}}(\and{SortK{}}(dotk{}(), Lblk5{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortK{}, \equals{SortK{}, R}(Val:SortK{}, Lblk5{}())) [functional{}()]
+  axiom{} \or{SortK{}}(dotk{}(), Lblk5{}(), \bottom{SortK{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortK{}, \exists{SortS{}}(X1:SortSet{}, \exists{SortS{}}(X2:SortSet{}, \exists{SortS{}}(X3:SortKItem{}, \exists{SortS{}}(X4:SortInt{}, \exists{SortS{}}(X5:SortInt{}, \exists{SortS{}}(X6:SortBool{}, Lblc{}(X0:SortK{}, X1:SortSet{}, X2:SortSet{}, X3:SortKItem{}, X4:SortInt{}, X5:SortInt{}, X6:SortBool{})))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
