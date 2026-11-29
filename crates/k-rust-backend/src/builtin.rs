@@ -1614,10 +1614,12 @@ fn evaluate_composed(
         // A class no registry row reads ([`ChosenClass::withheld_in_strict`]) is taken only by a
         // default-mode execution, as `open_point::chosen_or_picked` takes krust's pick only in a
         // default-mode scope: a strict execution, and an execution's work in no reading scope,
-        // leave it unevaluated as `Proof` does, the detail naming the ruling.
+        // leave it unevaluated as `Proof` does, the detail naming the ruling. The value rests on
+        // the scope's mode itself, so the mode is asked (`open_point::reads_in_default_mode`):
+        // work done provisionally takes it only where the enclosing scope reads in default mode.
         let withheld_in_execution = mode == Some(EvaluationMode::Execution)
             && chosen.class.withheld_in_strict()
-            && crate::open_point::current() != Some(crate::open_point::ReadingMode::Default);
+            && !crate::open_point::reads_in_default_mode();
         if (mode == Some(EvaluationMode::Proof) && chosen.withheld_in_proof)
             || withheld_in_execution
         {

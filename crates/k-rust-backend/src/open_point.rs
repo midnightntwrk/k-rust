@@ -1205,7 +1205,7 @@ pub(crate) fn chosen_or_picked(
     pick: &'static str,
 ) -> Option<&'static str> {
     let chosen = chosen_reading(point, stated);
-    if chosen == Some(REST) && current() == Some(ReadingMode::Default) {
+    if chosen == Some(REST) && reads_in_default_mode() {
         debug_assert!(
             point.parameter().krust_pick(pick),
             "{pick} is no pick of {point}"
@@ -1662,16 +1662,24 @@ struct Record {
     provisional: Option<Vec<Ask>>,
 }
 
-/// A point work met, as [`answer`] put it to the scope: whether what the work decides there
-/// rests on readings the registry's choices (or named readings) take, and those readings; or
-/// (`load`) the one reading of the definition's load the work answered by
-/// ([`rests_on_load_reading`]).
+/// What provisional work ([`provisionally`]) asked of its scope, for the enclosing scope to
+/// answer once the caller has its answer ([`PendingReads::record`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct Ask {
-    point: OpenPoint,
-    decided: bool,
-    readings: Vec<ParameterReading>,
-    load: bool,
+enum Ask {
+    /// A point, as [`answer`] put it to the scope: whether what the work decides there rests on
+    /// readings the registry's choices (or named readings) take, and those readings.
+    Point {
+        point: OpenPoint,
+        decided: bool,
+        readings: Vec<ParameterReading>,
+    },
+    /// The one reading of the definition's load the work answered by
+    /// ([`rests_on_load_reading`]).
+    Load(ParameterReading),
+    /// Whether the scope reads in default mode ([`reads_in_default_mode`]): what the work took
+    /// there no registry row reads (krust's own pick, a value no row names), so it rests on the
+    /// scope's mode itself.
+    DefaultMode,
 }
 
 thread_local! {
@@ -1981,30 +1989,38 @@ impl PendingReads {
     /// reading withholds it, as the work always did.
     pub(crate) fn record(self) -> bool {
         let takes = SCOPE.with_borrow(|scope| {
-            scope.as_ref().is_some_and(|record| {
-                self.0.iter().all(|ask| {
-                    if ask.load {
-                        // Where `rests_on_load_reading` answers by the reading without a stop:
-                        // a default-mode run (or work inside one), or work no run encloses.
-                        matches!(
-                            dispatch(record),
-                            (true, Some(ReadingMode::Default))
-                                | (false, Some(ReadingMode::Default) | None)
-                        )
-                    } else {
-                        takes_in(record.mode, ask.decided, &ask.readings, &record.named)
-                    }
-                })
+            self.0.iter().all(|ask| match (ask, scope) {
+                (
+                    Ask::Point {
+                        decided, readings, ..
+                    },
+                    Some(record),
+                ) => takes_in(record.mode, *decided, readings, &record.named),
+                // Where `rests_on_load_reading` answers by the reading without a stop:
+                // a default-mode run (or work inside one), or work no run encloses.
+                (Ask::Load(_), Some(record)) => matches!(
+                    dispatch(record),
+                    (true, Some(ReadingMode::Default)) | (false, Some(ReadingMode::Default) | None)
+                ),
+                (Ask::Load(_), None) => true,
+                (Ask::DefaultMode, Some(record)) => record.mode == ReadingMode::Default,
+                // No scope takes a reading or reads in default mode.
+                (Ask::Point { .. } | Ask::DefaultMode, None) => false,
             })
         });
         if !takes {
             return false;
         }
         for ask in &self.0 {
-            let taken = if ask.load {
-                rests_on_load_reading(ask.readings[0])
-            } else {
-                answer_decided(ask.point, ask.decided, &ask.readings) == Answer::Read
+            let taken = match ask {
+                Ask::Point {
+                    point,
+                    decided,
+                    readings,
+                } => answer_decided(*point, *decided, readings) == Answer::Read,
+                Ask::Load(reading) => rests_on_load_reading(*reading),
+                // Asked again, so that provisional work enclosing this scope notes it in turn.
+                Ask::DefaultMode => reads_in_default_mode(),
             };
             debug_assert!(taken, "{ask:?} was found taken");
         }
@@ -2025,7 +2041,9 @@ impl PendingReads {
 /// readings; a point it takes no reading of (an undecided parameter, a contradicted named
 /// reading) it withholds, so the work leaves it undecided. A reading of the definition's load
 /// it answers as a default run's work does, which took it before its first step
-/// (`rests_on_load_reading`). Only [`answer`] notes an ask; every other effect of the work
+/// (`rests_on_load_reading`). Work that would branch on the scope's mode asks it
+/// ([`reads_in_default_mode`]) and reads it as default; [`current`] is never read inside.
+/// Only those asks and [`answer`]'s are noted; every other effect of the work
 /// (its count of answered points, which keeps caches from keeping it, and the facts it notes
 /// otherwise) is the enclosing work's, as the work is.
 pub(crate) fn provisionally<T>(action: impl FnOnce() -> T) -> (T, PendingReads) {
@@ -2279,12 +2297,8 @@ fn note_provisional_load_reading(point: OpenPoint, reading: ParameterReading) ->
         else {
             return false;
         };
-        let ask = Ask {
-            point,
-            decided: true,
-            readings: vec![reading],
-            load: true,
-        };
+        debug_assert_eq!(point, OpenPoint::at(reading.parameter));
+        let ask = Ask::Load(reading);
         if !asks.contains(&ask) {
             asks.push(ask);
         }
@@ -2478,8 +2492,53 @@ impl RestedMark {
 }
 
 /// The mode of the innermost open [`ReadingScope`] on this thread, `None` when none is open.
+///
+/// Work done provisionally ([`provisionally`]) never reads it: its scope reads as a default-mode
+/// one only so that the enclosing scope can answer what it asked afterwards, and a branch on the
+/// mode there would answer for a scope that has not been asked. Such work asks the mode instead
+/// ([`reads_in_default_mode`]).
 pub fn current() -> Option<ReadingMode> {
-    SCOPE.with_borrow(|scope| scope.as_ref().map(|record| record.mode))
+    SCOPE.with_borrow(|scope| {
+        debug_assert!(
+            scope
+                .as_ref()
+                .is_none_or(|record| record.provisional.is_none()),
+            "provisional work reads the mode only by asking it (`reads_in_default_mode`)"
+        );
+        scope.as_ref().map(|record| record.mode)
+    })
+}
+
+/// Whether the innermost scope reads in default mode, asked by work that takes there what no
+/// registry row reads, so that what it gives rests on the scope's mode itself: krust's own pick
+/// under `rest` ([`chosen_or_picked`]), a symbolic decider's statement ([`decides_symbolically`]),
+/// a hook's value of a class no row names (`builtin`'s chosen classes withheld in strict mode).
+///
+/// Outside provisional work it is [`current`] read as a test of default mode. Provisional work
+/// ([`provisionally`]) reads as a default-mode scope does and gives `true`, noting the ask: the
+/// enclosing scope answers it once the caller has its answer ([`PendingReads::record`]), taking
+/// it only where it reads in default mode itself, and elsewhere the work runs again there, where
+/// this answers as the scope does. The ask counts as an answered point ([`answered`]), so that
+/// no cache keeps provisional work that rested on it and serves it to other provisional work,
+/// which would then not ask it.
+pub(crate) fn reads_in_default_mode() -> bool {
+    let (default, provisional) = SCOPE.with_borrow_mut(|scope| match scope {
+        Some(Record {
+            provisional: Some(asks),
+            ..
+        }) => {
+            if !asks.contains(&Ask::DefaultMode) {
+                asks.push(Ask::DefaultMode);
+            }
+            (true, true)
+        }
+        Some(record) => (record.mode == ReadingMode::Default, false),
+        None => (false, false),
+    });
+    if provisional {
+        ANSWERED.set(ANSWERED.get().wrapping_add(1));
+    }
+    default
 }
 
 /// What a cache of evaluations keys on to serve an entry only to work that answers the
@@ -2736,7 +2795,7 @@ pub(crate) fn decides_symbolically(point: OpenPoint, readings: &[Option<&'static
         && readings
             .iter()
             .all(|reading| reading.is_some() && named_reading(point) == *reading);
-    if current() == Some(ReadingMode::Default) || named {
+    if named || reads_in_default_mode() {
         answer_readings(point, readings) == Answer::Read
     } else {
         ANSWERED.set(ANSWERED.get().wrapping_add(1));
@@ -2860,17 +2919,14 @@ fn answer_decided(point: OpenPoint, decided: bool, readings: &[ParameterReading]
             // once the caller has its answer (`PendingReads::record`).
             let provisional = record.provisional.as_mut().map(|asks| {
                 let noted = asks.iter().any(|ask| {
-                    !ask.load
-                        && ask.point == point
-                        && ask.decided == decided
-                        && ask.readings == readings
+                    matches!(ask, Ask::Point { point: noted, decided: was, readings: read }
+                        if *noted == point && *was == decided && read.as_slice() == readings)
                 });
                 if !noted {
-                    asks.push(Ask {
+                    asks.push(Ask::Point {
                         point,
                         decided,
                         readings: readings.to_vec(),
-                        load: false,
                     });
                 }
             });
@@ -3569,6 +3625,169 @@ mod tests {
             assert_eq!(stopped_since(&before), None);
             assert_eq!(scope.opened(), None);
         }
+    }
+
+    /// What `compute` gives through `builtin::asked_once_settled`, as a hook that always answers,
+    /// and how many times it was computed: once where the enclosing scope takes every ask of the
+    /// provisional work, twice where the work runs again in the scope.
+    fn settled<T>(mut compute: impl FnMut() -> T) -> (T, usize) {
+        let mut runs = 0;
+        let value = crate::builtin::asked_once_settled(
+            |_| true,
+            || {
+                runs += 1;
+                compute()
+            },
+        );
+        (value, runs)
+    }
+
+    /// Work done provisionally that meets a reading of the definition's load answers by it, as
+    /// a default run's work does, and stops nowhere and marks nothing as rested: met twice, it
+    /// counts two answered points, each paired with an answer outside a run's scope, so the
+    /// load's mark sees no other point. Recorded in a default run, the reading is answered once
+    /// by the run, which marks it as rested; the run took it before its first step, so it lists
+    /// nothing more and stops nowhere. A strict run takes no such ask: recording gives `false`
+    /// and nothing stops, and a hook whose work met it is computed again in the strict scope,
+    /// which stops at the reading's point; one that gives no answer is not, and stops nowhere.
+    /// With no scope, and in a withholding scope inside a default run, the work is done once and
+    /// the load's mark sees the reading rested and no other point; inside a strict run the
+    /// withholding scope stops as the run would.
+    #[test]
+    fn a_load_reading_met_provisionally_is_answered_once_by_the_scope_that_takes_it() {
+        let point = OpenPoint::ANYWHERE_PRODUCTION_VALUE;
+        let reading = ANYWHERE_PRODUCTION_IS_VALUE;
+        let rested_count = || RESTED.get().0;
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let before = stops();
+            let mark = rested_mark();
+            let answered_before = answered();
+            let (rests, pending) =
+                provisionally(|| rests_on_load_reading(reading) && rests_on_load_reading(reading));
+            assert!(rests);
+            assert_ne!(answered(), answered_before, "no cache keeps the work");
+            assert!(!mark.rested() && !mark.answered_otherwise());
+            let rested_before = rested_count();
+            assert!(pending.record());
+            assert_eq!(
+                rested_count() - rested_before,
+                1,
+                "answered once by the run"
+            );
+            assert!(mark.rested() && !mark.answered_otherwise());
+            assert_eq!((scope.opened(), scope.readings()), (None, vec![]));
+            assert_eq!(stopped_since(&before), None);
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            let before = stops();
+            let (rests, pending) = provisionally(|| rests_on_load_reading(reading));
+            assert!(rests, "provisional work reads as a default run's");
+            assert!(!pending.record());
+            assert_eq!((scope.opened(), stopped_since(&before)), (None, None));
+            let mut runs = 0;
+            let rests = crate::builtin::asked_once_settled(
+                |_| false,
+                || {
+                    runs += 1;
+                    rests_on_load_reading(reading)
+                },
+            );
+            assert!(rests && runs == 1, "no answer: computed once, never asked");
+            assert_eq!((scope.opened(), stopped_since(&before)), (None, None));
+            assert_eq!(settled(|| rests_on_load_reading(reading)), (false, 2));
+            assert_eq!(scope.opened(), Some(point));
+            assert_eq!(stopped_since(&before), Some(point));
+        }
+        {
+            let mark = rested_mark();
+            assert_eq!(settled(|| rests_on_load_reading(reading)), (true, 1));
+            assert!(mark.rested() && !mark.answered_otherwise(), "no scope");
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            {
+                let _withholding = ReadingScope::withholding();
+                let mark = rested_mark();
+                assert_eq!(settled(|| rests_on_load_reading(reading)), (true, 1));
+                assert!(mark.rested() && !mark.answered_otherwise(), "withholding");
+            }
+            assert_eq!(scope.opened(), None);
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Strict);
+            {
+                let _withholding = ReadingScope::withholding();
+                assert_eq!(settled(|| rests_on_load_reading(reading)), (false, 2));
+            }
+            assert_eq!((scope.opened(), scope.readings()), (Some(point), vec![]));
+        }
+    }
+
+    /// A point that work done provisionally takes, met twice, is recorded once by a default run
+    /// that takes it, and only once recorded: the provisional work lists nothing in the run.
+    /// `functional-axiom` is asked as at any point of the registry there, by a default run's
+    /// rules, though its answer chooses its branch as a load reading's does.
+    #[test]
+    fn a_point_met_provisionally_is_recorded_once_by_a_default_run() {
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        let (rests, pending) =
+            provisionally(|| rests_on_functional_axiom() && rests_on_functional_axiom());
+        assert!(rests);
+        assert_eq!(scope.readings(), []);
+        assert!(pending.record());
+        assert_eq!(scope.readings(), [FUNCTIONAL_AXIOM]);
+        assert_eq!(scope.opened(), None);
+        drop(scope);
+        let scope = ReadingScope::enter(ReadingMode::Strict);
+        assert_eq!(settled(rests_on_functional_axiom), (false, 2));
+        assert_eq!(
+            scope.opened(),
+            Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)
+        );
+    }
+
+    /// Work that takes what no registry row reads asks whether the scope reads in default
+    /// mode. Done provisionally it reads as default; the ask is taken only where the scope it is
+    /// recorded in reads in default mode, so a hook whose work rests on it answers once in a
+    /// default run and is computed again elsewhere, where it does not take it. Recorded inside
+    /// provisional work, the ask reaches that work's own asks, which a strict run then refuses.
+    #[test]
+    fn work_resting_on_the_mode_is_taken_only_by_a_default_mode_scope() {
+        {
+            let _run = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(settled(reads_in_default_mode), (true, 1));
+        }
+        {
+            let _run = ReadingScope::enter(ReadingMode::Strict);
+            assert_eq!(settled(reads_in_default_mode), (false, 2));
+        }
+        {
+            let _run = ReadingScope::enter(ReadingMode::Default);
+            let _withholding = ReadingScope::withholding();
+            assert_eq!(settled(reads_in_default_mode), (false, 2));
+        }
+        assert_eq!(settled(reads_in_default_mode), (false, 2), "no scope");
+        let run = ReadingScope::enter(ReadingMode::Strict);
+        let (default, outer) = provisionally(|| {
+            let (default, inner) = provisionally(reads_in_default_mode);
+            assert!(inner.record());
+            default
+        });
+        assert!(default);
+        assert!(!outer.record());
+        assert_eq!(run.opened(), None);
+    }
+
+    /// Provisional work never reads the mode without asking it: a branch on [`current`] there
+    /// would answer for a scope that has not been asked.
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "provisional work reads the mode only by asking it")]
+    fn provisional_work_does_not_read_the_mode_unasked() {
+        let _run = ReadingScope::enter(ReadingMode::Strict);
+        let _ = provisionally(current);
     }
 
     /// A reading of a parameter of an entry of one point is cited `kk:<dir>#<reading>`; one of
