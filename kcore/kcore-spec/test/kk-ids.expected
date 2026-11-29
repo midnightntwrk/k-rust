@@ -38,7 +38,6 @@ reg-rule	kk:t405-hook-attribute	open-points.toml:string-surrogate-code-points.re
 reg-rule	kk:t430-literal-two-prec	open-points.toml:literal-two-token-productions.reason
 reg-rule	kk:t431-literal-keyword-and-token	open-points.toml:literal-keyword-and-token-production.reason
 reg-rule	kk:t433-literal-own-prec-before-regex	open-points.toml:literal-own-prec-below-regex.reason
-reg-rule	kk:t448-replaceat-empty-off-range	open-points.toml:replaceat-empty-off-range.reason
 reg-rule	kk:t456-list-mint-variants-off-range	open-points.toml:list-mint-variants-off-range.reason
 reg-rule	kk:t459-memset-empty-off-range	open-points.toml:memset-empty-off-range.reason
 reg-rule	kk:t460-memset-negative-count	open-points.toml:memset-negative-count.reason

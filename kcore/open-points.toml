@@ -250,10 +250,10 @@ lean = "replaceAtBytes follows the default (StringDomain.lean:246-247, not silen
 [[parameter]]
 name = "replaceat-empty-off-range"
 entry = "kk:t448-replaceat-empty-off-range"
-default = "rest"
-reason = "Common-value: letter gives no value (the #False sentence), description gives dest (the vacuous replacement), and no outcome is allowed by both: two sentences of K's text conflict at the point (kk:t448-replaceat-empty-off-range (3)), and no meaning of their words makes both hold there, so the text states nothing and each interpretation gives its own value or none. At index = the length of dest the point is kk:t178-replaceat-end-bound's (row replaceat-end-bound)."
+default = "description"
+reason = '''replaceAtBytes(dest, index, src) gives dest with the N bytes starting at index replaced by src's (domains.md:2143-2147), and its #False sentence is about those replaced positions, as row replaceat-end-bound reads it. At an empty src there is no replaced position, so none lies outside dest and nothing is replaced: the result is dest at every integer index, the law replaceAtBytes(B, I, .Bytes) = B of replacing nothing (kk:t448-replaceat-empty-off-range, description). This is consistent with row bytes-negative-start, where a replaced position outside dest gives no value; letter would refuse an operation that asks nothing of dest, and rest would leave open a value the operation's meaning fixes.'''
 status = "decided"
-lean = "A differ, stronger than the default: replaceAtBytes gives no value at an empty src off range (StringDomain.lean:246: 0 <= index and index + N <= the length of dest; not silent, Hooks.lean:664-667), letter's answer. Until the point is made silent, with rest's quantified treatment as SILENTFIX-C gives the Float points, KCore refuses a text that reaches it, naming this row."
+lean = '''A differ: replaceAtBytes gives no value at an empty src off range (StringDomain.lean:246: 0 <= index and index + N <= the length of dest; not silent, Hooks.lean:664-667), letter's answer, where the default gives dest. Until the point follows the default, KCore refuses a text that reaches it, naming this row.'''
 
 [[parameter]]
 name = "rangemap-off-domain"
