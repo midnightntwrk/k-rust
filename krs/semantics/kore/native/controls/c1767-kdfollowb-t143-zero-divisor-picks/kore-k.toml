@@ -33,6 +33,9 @@
 #   no sentence names, standing as the unnamed application in the c-term. The reading rest (mutation
 #   t143-zero-divisor-rest-taken) leaves each quotient a residual of unknown definedness, which no
 #   comparison reads.
+#   The end rests on the policy's pick signed-limits at div(-1.0, 0.0) and nan-and-negative-zero at the
+#   other two quotients, so no one pick is the reading it rests on, and `defaults` names the policy
+#   itself, per-case, as c508-floatslice-t143-zero-result-sign's does (k-rust-a8, 2026-11-30).
 
 [inputs]
 DEF = { "$file" = "c1767-kdfollowb-t143-zero-divisor-picks.kore" }
