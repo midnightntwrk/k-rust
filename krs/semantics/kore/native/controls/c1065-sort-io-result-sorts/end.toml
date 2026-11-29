@@ -15,8 +15,8 @@ the constructors go, c(IOInt, IOFile), isInt and isErr; the axioms kompile write
 constructor (functional, injectivity, no-confusion, and the no-junk axiom of each sort with a
 constructor or an incoming injection, IOInt's listing extra beside its two injections); and three
 rewrite axioms: go => c(extra(), inj{IOError,IOFile}(#EOF)); c(inj{Int,IOInt}(I), F) => isInt;
-c(inj{IOError,IOInt}(E), F) => isErr. Of the names, the sorts' SortIOInt{} and SortIOString{} alone
-are read (kk:t798 [ruling.kore] (5)).
+c(inj{IOError,IOInt}(E), F) => isErr. Of the names, the sorts' SortIOInt{}, SortIOString{} and
+SortIOFile{} are read: t770's sentences reach those sorts by them (kk:t798 [ruling.kore] (5)).
 What every reading states (kk:t770-io-result-error-sorts (1)-(3)). Every Int and every IOError is an
 IOInt, every String and every IOError an IOString, and every IOError an IOFile; #EOF is an IOError,
 so inj{IOError,IOFile}(#EOF) is an IOFile, one element; different constructors of IOError build
