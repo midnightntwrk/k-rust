@@ -516,8 +516,8 @@ mod jobs {
     use crate::compare::jobs::{Memory, TEST_MEMORY};
     use crate::results::{
         ADOPTED_LEADS, ADOPTED_LOADS, ADOPTED_MUTANT_RUNS, FULL_SLICE, FULL_SLICE_WRITES,
-        HELD_MUTANT_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS, STACK_STOPPED_LOADS, STOP_AFTER_SLICES,
-        STOPPED,
+        HELD_LEAD_RUNS, HELD_MUTANT_RUNS, LEAD_READS, LEAD_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS,
+        STACK_STOPPED_LOADS, STOP_AFTER_SLICES, STOPPED, UNFOLLOWED_LEADS,
     };
     use std::fs;
 
@@ -762,6 +762,101 @@ mod jobs {
                 }
             }
         }
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// Leads of several tests ([`crate::search::ahead::Leads`]): each lead made ahead runs at
+    /// most two tests of its call, every lead together holding at most three runs, so that some
+    /// leads draw fewer than their cap. Under first-kill and `--full`, cold and with the lock,
+    /// over calc's list, its statuses list and its list of leads (`LEAD-MUTATIONS.toml`: a
+    /// mutation whose first witness agrees and whose second kills, and the same mutation again,
+    /// which its records decide by its turn), the serial run and `--jobs 4` give the same
+    /// document, records and lock, while a survivor's lead stops at its draw and its call runs
+    /// the rest at its turn, a mutant refused before any test is read so, and a lead no call
+    /// takes is dropped unread. The leads never drew more runs at once than the budget, and some
+    /// lead kept more than one. Last, with a budget that does not bind, a first-kill lead's kill
+    /// past its first test ends its call there, with the serial run's outputs.
+    #[test]
+    fn run_jobs_with_leads_of_several_tests_gives_the_serial_runs_outputs() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("lead-runs");
+        let lock = manifest.parent().unwrap().join("kink.lock");
+        let (cap, budget) = (2, 3);
+        let mut reads = Vec::new();
+        let mut unfollowed = 0;
+        let mut kept = 0;
+        for list in [
+            "MUTATIONS.toml",
+            "MUTATIONS-statuses.toml",
+            "LEAD-MUTATIONS.toml",
+        ] {
+            for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+                for locked in [false, true] {
+                    if !locked {
+                        let _ = fs::remove_file(&lock);
+                    }
+                    let serial = cold_listed(&manifest, 1, schedule, list);
+                    if !locked {
+                        let _ = fs::remove_file(&lock);
+                    }
+                    LEAD_RUNS.with(|runs| runs.set(Some((cap, budget))));
+                    LEAD_READS.with(|reads| reads.borrow_mut().clear());
+                    UNFOLLOWED_LEADS.with(|leads| leads.set(0));
+                    HELD_LEAD_RUNS.with(|held| held.set((0, 0)));
+                    let parallel = cold_listed(&manifest, 4, schedule, list);
+                    LEAD_RUNS.with(|runs| runs.set(None));
+                    let case = format!("{list}, {schedule:?}, locked {locked}");
+                    let (most, one) = HELD_LEAD_RUNS.with(std::cell::Cell::get);
+                    assert!(most <= budget, "{case}: {most} runs drawn at once");
+                    kept = kept.max(one);
+                    let these = LEAD_READS.with(|reads| reads.borrow().clone());
+                    assert!(
+                        these.iter().all(|&(_, _, ran, _)| ran <= cap),
+                        "{case}: {these:?}"
+                    );
+                    reads.extend(these.into_iter().map(|read| (schedule, read)));
+                    unfollowed += UNFOLLOWED_LEADS.with(std::cell::Cell::get);
+                    assert_eq!(parallel.0, serial.0, "{case}");
+                    assert_eq!(parallel.1, serial.1, "{case}");
+                    assert_eq!(parallel.2, serial.2, "{case}");
+                }
+            }
+        }
+        LEAD_READS.with(|reads| reads.borrow_mut().clear());
+        assert!(kept > 1, "some lead kept more than one run: {kept}");
+        // A survivor's lead, or a `--full` one, ran its draw and left the rest to its turn.
+        assert!(
+            reads
+                .iter()
+                .any(|&(_, (refused, killed, ran, of))| !refused && !killed && 0 < ran && ran < of),
+            "{reads:?}"
+        );
+        // A mutant refused before any test.
+        assert!(
+            reads
+                .iter()
+                .any(|&(_, (refused, _, ran, _))| refused && ran == 0),
+            "{reads:?}"
+        );
+        assert!(unfollowed > 0, "a lead no call took");
+        // A first-kill lead that kills past its first test (`mul-squares-right`'s, cold): with a
+        // budget that does not bind, its lead draws two runs whichever worker makes it, and its
+        // call takes both and ends at the kill.
+        let _ = fs::remove_file(&lock);
+        let serial = cold_listed(&manifest, 1, ScheduleMode::FirstKill, "LEAD-MUTATIONS.toml");
+        let _ = fs::remove_file(&lock);
+        LEAD_RUNS.with(|runs| runs.set(Some((cap, 64))));
+        LEAD_READS.with(|reads| reads.borrow_mut().clear());
+        let parallel = cold_listed(&manifest, 4, ScheduleMode::FirstKill, "LEAD-MUTATIONS.toml");
+        LEAD_RUNS.with(|runs| runs.set(None));
+        let reads = LEAD_READS.with(|reads| reads.take());
+        assert!(
+            reads
+                .iter()
+                .any(|&(_, killed, ran, _)| killed && ran == cap),
+            "{reads:?}"
+        );
+        assert_eq!(parallel, serial);
         let _ = fs::remove_dir_all(manifest.parent().unwrap());
     }
 

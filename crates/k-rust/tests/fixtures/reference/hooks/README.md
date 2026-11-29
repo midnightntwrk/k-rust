@@ -1817,3 +1817,147 @@ done
 ```
 
 All three compilations exited 0 with empty streams. The linked captures preserve the nonempty execution streams, except for the interrupted krust output on make 04. Its status file records the exit code and both stream sizes, as does the status file for LLVM on the same program. The compiled definitions carry machine-local source paths and are omitted.
+
+## PROBE22 · injective at a function symbol (kk:t801-injective-function-symbol)
+
+**Haskell `kprove` used `injective` on a symbolic equality.** With `f(X) ==K f(Y)` as a guard, it proved a claim requiring `X = Y` only for the marked definition.
+It also proved the corresponding claim with `Y` fixed to `c` only for the marked definition.
+All three backends accepted both definitions and returned `a` for both `f(a)` and `f(b)`. [Guarded claim](evidence-probe22-cancel-claim.k) · [function remainder](evidence-probe22-cancel-claim.haskell.function.out) · [injective result](evidence-probe22-cancel-claim.haskell.injective.out)
+
+The two K files differ by the attribute `injective` on `f`. Both have rules `f(a) => a` and `f(b) => a` and leave `f(c)` without a rule.
+The t801 KORE text on branch `e5-e2` also has an explicit equation equating `f(c)` with bottom. The K fixtures test the missing-rule case.
+The rewrite for `g(Z)` has guard `Z ==K f(b)`. A preliminary Haskell compilation of the unmarked definition with `g(f(b))` directly on the rule's left side exited 113 with “Illegal function symbol f on LHS of rule.”
+The constructor `hold` has no rewrite rule. Its arguments make any substitution visible in a failed claim. [Function fixture](evidence-probe22-function.k) · [injective fixture](evidence-probe22-injective.k)
+
+The reference install is K 7.1.337. krust is PROBE21's gate binary, version 0.8.0, in default mode (SHA-256 `dc0a4068f4d3cba7d44adc0175424d239d0a56c0f2f74a0f0a784499a7ce7c77`).
+Each run used a 4 GiB cap, no swap, and a 300 s timeout. Each compilation used 12 GiB. All six compilations exited 0 with empty streams.
+Both variants occupied the same input path at compile time and the closing bracket of the production occupied the same line and column.
+For each backend, the napi binding found exactly one extra attribute on `Lblf`, the nullary `injective{}()`. The rest of the declaration matched, and every byte outside its attribute list matched, including the axioms.
+The capture prints both declarations for each backend with their common Source directory abbreviated. [Binding check](evidence-probe22-compare.ts) · [declarations](evidence-probe22-declarations.out)
+
+**Concrete programs.** Each program started a fresh executor. Every cell below has identical stdout, stderr and exit code across the two variants. Exit codes are in parentheses.
+
+| Program | LLVM | Haskell | krust |
+|---|---|---|---|
+| [`f(a)`](evidence-probe22-fa.pgm) | [`a`](evidence-probe22-fa.llvm.out) (0) | [`a`](evidence-probe22-fa.haskell.out) (0) | [`a`](evidence-probe22-fa.krust.out) (0) |
+| [`f(b)`](evidence-probe22-fb.pgm) | [`a`](evidence-probe22-fb.llvm.out) (0) | [`a`](evidence-probe22-fb.haskell.out) (0) | [`a`](evidence-probe22-fb.krust.out) (0) |
+| [`f(c)`](evidence-probe22-fc.pgm) | [`Lblf{}(Lblc{}())`](evidence-probe22-fc.llvm.out) (113) | [two conditional branches](evidence-probe22-fc.haskell.out) (0) | [two conditional branches](evidence-probe22-fc.krust.out) (0) |
+| [`g(f(a))`](evidence-probe22-ga.pgm) | [`ok`](evidence-probe22-ga.llvm.out) (0) | [`ok`](evidence-probe22-ga.haskell.out) (0) | [`ok`](evidence-probe22-ga.krust.out) (0) |
+| [`g(f(b))`](evidence-probe22-gb.pgm) | [`ok`](evidence-probe22-gb.llvm.out) (0) | [`ok`](evidence-probe22-gb.haskell.out) (0) | [`ok`](evidence-probe22-gb.krust.out) (0) |
+| [`g(f(c))`](evidence-probe22-gc.pgm) | [`Lblf{}(Lblc{}())`](evidence-probe22-gc.llvm.out) (113) | [two conditional branches](evidence-probe22-gc.haskell.out) (0) | [two conditional branches](evidence-probe22-gc.krust.out) (0) |
+
+For the two programs with `c`, LLVM wrote the stuck application to stdout with empty stderr.
+Haskell printed an `ok` configuration conditional on the program initializer equalling a configuration with `g(a)`, and the initializer under the negation of the existential match.
+krust printed the input and `ok` under opposite conditions. For `f(c)` the test was `g(a) = f(c)`; for `g(f(c))` it was `f(c) = a`.
+The six programs exercise concrete inputs on LLVM. The symbolic runs below used Haskell and krust.
+
+**Symbolic claims.** The two `hold` claims with target `ok` expose the remaining state. The next two use the same guards and ask for equal arguments in the target.
+Each cell gives the printed result and exit code. “Defined” abbreviates the printed `\ceil` predicate.
+
+| Claim | Haskell, function | Haskell, injective | krust, identical for both |
+|---|---|---|---|
+| [`g(f(X)) => ok`](evidence-probe22-g-claim.k) | [Stuck, `f(X)` defined and `a ≠ f(X)`](evidence-probe22-g-claim.haskell.out) (1) | Identical (1) | [Stuck, `f(X) ≠ a`](evidence-probe22-g-claim.krust.out) (1) |
+| [`g(f(c)) => ok`](evidence-probe22-gc-claim.k) | [Stuck, `f(c)` defined and `a ≠ f(c)`](evidence-probe22-gc-claim.haskell.out) (1) | Identical (1) | [Stuck, `f(c) ≠ a`](evidence-probe22-gc-claim.krust.out) (1) |
+| [`hold(X,Y) => ok` if `f(X) ==K f(Y)`](evidence-probe22-eq-claim.k) | [`hold(X,Y)`, `f(X) = f(Y)`](evidence-probe22-eq-claim.haskell.function.out) (1) | [`hold(Y,Y)`](evidence-probe22-eq-claim.haskell.injective.out) (1) | [`hold(X,Y)`, `f(Y)` defined, `f(X) = f(Y)`](evidence-probe22-eq-claim.krust.out) (1) |
+| [`hold(X,c) => ok` if `f(X) ==K f(c)`](evidence-probe22-eqc-claim.k) | [`hold(X,c)`, no printed condition](evidence-probe22-eqc-claim.haskell.function.out) (1) | [`hold(c,c)`](evidence-probe22-eqc-claim.haskell.injective.out) (1) | [`hold(X,c)`, `f(c)` defined, `f(X) = f(c)`](evidence-probe22-eqc-claim.krust.out) (1) |
+| [`hold(X,Y) => hold(Y,Y)` if `f(X) ==K f(Y)`](evidence-probe22-cancel-claim.k) | [Failed, `X ≠ Y` and `f(X) = f(Y)`](evidence-probe22-cancel-claim.haskell.function.out) (1) | [Proved, `\top`](evidence-probe22-cancel-claim.haskell.injective.out) (0) | [Failed, `Y ≠ X` and the guard remains](evidence-probe22-cancel-claim.krust.out) (1) |
+| [`hold(X,c) => hold(c,c)` if `f(X) ==K f(c)`](evidence-probe22-cancelc-claim.k) | [Failed, `X ≠ c`](evidence-probe22-cancelc-claim.haskell.function.out) (1) | [Proved, `\top`](evidence-probe22-cancelc-claim.haskell.injective.out) (0) | [Failed, `c ≠ X` and the guard remains](evidence-probe22-cancelc-claim.krust.out) (1) |
+
+Neither prover printed `X = b` for the `g(f(X))` claim. Both fixtures rewrite `f(b)` to `a`, and the concrete `g` rule also reaches `ok` for `X = a`.
+For the four `hold` claims, changing the attribute changed Haskell stdout in all four cases and stderr and exit code in the two proofs that succeeded.
+All six krust claim pairs were byte-identical.
+
+**Bare equality as a symbolic start.** For each of the two KORE predicates, `kore-exec` execution without a rewrite-depth limit exited 1 with “Expected function-like term” at `\top`.
+At depth zero it returned the input equality (0) and warned that the depth limit was exceeded. Each pair had identical streams and status. [Two-variable input](evidence-probe22-eq.pattern) · [error](evidence-probe22-eq.bare.err) · [depth-zero result](evidence-probe22-eq.depth0.out) · [input with c](evidence-probe22-eqc.pattern) · [error](evidence-probe22-eqc.bare.err) · [depth-zero result](evidence-probe22-eqc.depth0.out)
+
+**Reproduction.** From the worktree root, set `R` to the checkout with the pinned K install and napi binding, and `KRUST` to the gate binary. Run in Bash.
+The measurements used the lane's `probe-run.sh` as `PROBE`. The inline wrapper supplies the same user-scope caps.
+The comparison records both exit codes and compares stdout and stderr separately. A shared capture holds identical bytes for both variants. A variant suffix identifies a differing nonempty stream. [All pairwise comparisons](evidence-probe22-pairs.status)
+
+```bash
+set -eu
+probe() { systemd-run --user --scope -q -p MemoryMax="${PROBE_MEM:-4G}" -p MemorySwapMax=0 timeout "${PROBE_TIMEOUT:-300}" "$@"; }
+PROBE=probe
+unset PROBE_MEM PROBE_TIMEOUT
+ulimit -c 0
+export PATH="$R/k/result/bin:$PATH" K_KOMPILE="$R/k/result/bin/kompile" KRUST_READING_MODE=default
+export PROBE22_NAPI="${PROBE22_NAPI:-$R/crates/k-rust-napi/k-rust.linux-x64-gnu.node}"
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export GHCRTS=-N1 KORE_EXEC_OPTS='--disable-log-timestamps --no-bug-report'
+F=$PWD/crates/k-rust/tests/fixtures/reference/hooks
+scratch=$(mktemp -d)
+cd "$scratch"
+cp "$F"/evidence-probe22-{*.pgm,*.pattern,*-claim.k} .
+module=EVIDENCE-PROBE22
+capture() {
+  local stem=$1 rc=0
+  shift
+  "$PROBE" "$@" > "$stem.out" 2> "$stem.err" || rc=$?
+  echo "$rc" > "$stem.status"
+}
+for v in function injective; do
+  mkdir "$v"
+  cp "$F/evidence-probe22-$v.k" probe22.k
+  for b in llvm haskell krust; do
+    free -g | awk '{print} /^Mem:/ {ok=$7 >= 20} END {exit !ok}' || exit 125
+    if [[ $b == krust ]]; then cmd=("$KRUST" kcompile); else cmd=(kompile --backend "$b"); fi
+    PROBE_MEM=12G capture "$v/$b.compile" "${cmd[@]}" probe22.k --main-module "$module" --syntax-module "$module-SYNTAX" -o "$b"
+    [[ $(<"$v/$b.compile.status") == 0 ]]
+    mv "$b" "$v/"
+    dir=$v/$b
+    for p in evidence-probe22-*.pgm; do
+      stem=$v/${p%.pgm}.$b
+      if [[ $b == krust ]]; then
+        cmd=("$KRUST" krun --definition "$dir" --sort A "$p")
+      else
+        "$PROBE" kparse --definition "$dir" "$p" > "$stem.parsed"
+        "$PROBE" llvm-krun -d "$dir" -c PGM "$stem.parsed" A korefile --dry-run -o "$stem.init"
+        if [[ $b == llvm ]]; then cmd=("$dir/interpreter" "$stem.init" -1 /dev/stdout)
+        else cmd=(kore-exec "$dir/haskellDefinition.bin" --module "$module" --pattern "$stem.init"); fi
+      fi
+      capture "$stem" "${cmd[@]}"
+    done
+  done
+  for q in eq eqc; do
+    cmd=(kore-exec "$v/haskell/haskellDefinition.bin" --module "$module" --pattern "evidence-probe22-$q.pattern")
+    capture "$v/evidence-probe22-$q.bare" "${cmd[@]}"
+    capture "$v/evidence-probe22-$q.depth0" "${cmd[@]}" --depth 0
+  done
+  for q in g gc eq eqc cancel cancelc; do
+    spec=evidence-probe22-$q-claim.k
+    stem=$v/${spec%.k}
+    KORE_EXEC_OPTS="$KORE_EXEC_OPTS --log-level error" capture "$stem.haskell" kprove "$spec" \
+      --definition "$v/haskell" --spec-module "PROBE22-${q^^}" --output kore --color off --warnings none
+    capture "$stem.krust" "$KRUST" kprove "$spec" --definition-module "$module" --main-module "PROBE22-${q^^}" --warnings none
+  done
+done
+"$PROBE" bun "$F/evidence-probe22-compare.ts" > declarations.out
+cmp declarations.out "$F/evidence-probe22-declarations.out"
+for p in function/*.{parsed,init}; do cmp "$p" "injective/${p#function/}"; done
+export LC_ALL=C
+same() { if cmp -s "$1" "$2"; then echo identical; else echo different; fi; }
+{
+  echo 'run function-exit injective-exit stdout stderr'
+  for s in function/*.status; do
+    run=${s#function/}
+    run=${run%.status}
+    printf '%s %s %s %s %s\n' "${run#evidence-probe22-}" "$(<"$s")" "$(<"injective/$run.status")" \
+      "$(same "function/$run.out" "injective/$run.out")" "$(same "function/$run.err" "injective/$run.err")"
+  done
+} > pairs.status
+cmp pairs.status "$F/evidence-probe22-pairs.status"
+for s in function/evidence-probe22-*.status; do
+  run=${s#function/}
+  for v in function injective; do
+    for ext in out err; do
+      base=${run%.status}
+      expected=$F/$base.$ext
+      [[ -f $F/$base.$v.$ext ]] && expected=$F/$base.$v.$ext
+      [[ -f $expected ]] || expected=/dev/null
+      cmp "$v/$base.$ext" "$expected"
+    done
+  done
+done
+```
+
+A second run from a fresh scratch directory reproduced every recorded exit code and stream. The compiled definitions carry machine-local source paths and are omitted.
