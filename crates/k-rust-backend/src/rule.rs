@@ -1247,6 +1247,12 @@ pub struct RuleNumbers {
     pub stated: BTreeSet<u64>,
     /// Whether `owise{}()` is among the marks.
     pub owise: bool,
+    /// Whether some number of [`Self::stated`] is read by the registry row
+    /// priority-not-a-numeral's pick `as-integer`: its `priority` attribute is a sign and digits
+    /// naming a non-negative integer (`crate::open_point::priority_numeral_digits`). Under the
+    /// row's other pick, `unstated`, the number is any natural, so the axiom's order against
+    /// every other axiom of its group rests on the pick (`crate::rule_order`).
+    pub as_integer: bool,
 }
 
 /// The form of marks that state more than one number.
@@ -1266,9 +1272,15 @@ impl std::fmt::Debug for RuleNumbers {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             formatter,
-            "RuleNumbers {{ stated: {:?}, owise: {} }}",
+            "RuleNumbers {{ stated: {:?}, owise: {}",
             self.stated, self.owise
-        )
+        )?;
+        // Listed only where set, so that the renderings of the axioms no sign reaches stay as
+        // they were.
+        if self.as_integer {
+            formatter.write_str(", as_integer: true")?;
+        }
+        formatter.write_str(" }")
     }
 }
 
@@ -5953,8 +5965,12 @@ impl std::fmt::Display for PriorityForm {
 /// priority-not-a-numeral's policy picks `as-integer`, a sign followed by digits naming a
 /// non-negative integer, read the same from its digits (`"+5"` states 5, `"-0"` 0;
 /// `crate::open_point::priority_numeral_digits`). Any other form is the row's, where the policy
-/// picks `unstated` ([`PriorityForm`]), refused.
-fn priority_number(symbol: &kore::Symbol, arguments: &[kore::Pattern]) -> Result<u64, AxiomError> {
+/// picks `unstated` ([`PriorityForm`]), refused. Beside the number, whether the pick `as-integer`
+/// read it ([`RuleNumbers::as_integer`]).
+fn priority_number(
+    symbol: &kore::Symbol,
+    arguments: &[kore::Pattern],
+) -> Result<(u64, bool), AxiomError> {
     let refused = |form| Err(AxiomError::PriorityNotANumeral(form));
     if !symbol.sort_parameters.is_empty() {
         return refused(PriorityForm::SortParameters);
@@ -5967,7 +5983,9 @@ fn priority_number(symbol: &kore::Symbol, arguments: &[kore::Pattern]) -> Result
     };
     match value.as_utf8() {
         Ok(text) => match crate::open_point::priority_numeral_digits(text) {
-            Some(digits) => stated_number(digits),
+            // The digits are the text itself exactly where it is a numeral of digits only, no
+            // point of the row; a signed text is read by the pick.
+            Some(digits) => Ok((stated_number(digits)?, digits.len() != text.len())),
             None => refused(PriorityForm::NotDigits(text.to_owned())),
         },
         Err(_) => refused(PriorityForm::NotDigits(
@@ -5989,7 +6007,12 @@ impl RuleAttributes {
                 }
                 _ => None,
             })
-            .collect::<Result<Vec<u64>, _>>()?;
+            .collect::<Result<Vec<(u64, bool)>, _>>()?;
+        let as_integer = priorities.iter().any(|&(_, as_integer)| as_integer);
+        let priorities = priorities
+            .into_iter()
+            .map(|(number, _)| number)
+            .collect::<Vec<u64>>();
         let simplification_priority = attributes.string_or_empty(KoreAttribute::Simplification)?;
         let owise = attributes.has(KoreAttribute::Owise);
         // A simplification's number is its own attribute's; beside a priority or owise mark it
@@ -6006,7 +6029,11 @@ impl RuleAttributes {
             return Err(AxiomError::ConflictingPriorities(present));
         }
         let stated = priorities.into_iter().collect::<BTreeSet<_>>();
-        let numbers = RuleNumbers { stated, owise };
+        let numbers = RuleNumbers {
+            stated,
+            owise,
+            as_integer,
+        };
         let priority = match simplification_priority {
             Some("") => DEFAULT_RULE_PRIORITY,
             Some(value) => stated_number(value)?,
@@ -7377,6 +7404,33 @@ mod tests {
                 ))),
                 "{unstated}"
             );
+        }
+        // The load marks the axioms whose number the pick read (`RuleNumbers::as_integer`), so
+        // that a step whose order rests on it asks the reading (`rule_order`); a numeral of
+        // digits only is no point of the row.
+        let as_integer = |attributes: &str| {
+            let source = format!(
+                r#"axiom{{}} \rewrites{{S{{}}}}(
+                    \and{{S{{}}}}(lhs{{}}(), \top{{S{{}}}}()), rhs{{}}()
+                ) [{attributes}]"#
+            );
+            match classify(&source) {
+                Ok(Some(ClassifiedAxiom::Rewrite { attributes, .. })) => {
+                    attributes.numbers.as_integer
+                }
+                other => panic!("expected a rewrite rule: {other:?}"),
+            }
+        };
+        for (attributes, read) in [
+            (r#"priority{}("+5")"#, true),
+            (r#"priority{}("-0")"#, true),
+            (r#"priority{}("40"), priority{}("+60")"#, true),
+            (r#"priority{}("5")"#, false),
+            (r#"priority{}("05")"#, false),
+            ("owise{}()", false),
+            ("", false),
+        ] {
+            assert_eq!(as_integer(attributes), read, "{attributes}");
         }
     }
 

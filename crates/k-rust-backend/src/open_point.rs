@@ -346,6 +346,16 @@ open_points! {
     /// through it ([`rests_on_load_reading`]). `is-value` is the registry's decided default.
     pub const ANYWHERE_PRODUCTION_VALUE: Self = Self::at("anywhere-production-value");
 
+    /// kk:t409-priority-not-numeral: the number of an axiom whose `priority` attribute states no
+    /// decimal numeral of digits only. The policy `nonnegative-numeral-else-unstated` picks
+    /// `as-integer` at a sign and digits naming a non-negative integer, which the load reads
+    /// ([`priority_numeral_digits`], [`PRIORITY_AS_INTEGER`]); under `unstated` the number is
+    /// any natural, so the order of such an axiom against every other axiom of its group (a
+    /// rewrite axiom of its sort, an equation of its function) rests on the pick. A step that
+    /// uses such an order asks it (`rule_order`): a default-mode run records it, a strict run
+    /// stops there (the `open(priority-not-a-numeral)` halt).
+    pub const PRIORITY_NOT_A_NUMERAL: Self = Self::at("priority-not-a-numeral");
+
     /// kk:t143-float-special-operands, point abs-zero: `absFloat` of `0.0` or `-0.0`, of either
     /// format krust computes (`builtin::float`).
     pub const FLOAT_ABS_ZERO: Self = Self::at("float-abs-zero");
@@ -712,6 +722,15 @@ const NONNEGATIVE_NUMERAL_ELSE_UNSTATED: &str = "nonnegative-numeral-else-unstat
 /// optional sign followed by digits states the integer they name.
 pub(crate) const AS_INTEGER: &str = "as-integer";
 
+/// `as-integer` of `priority-not-a-numeral` ([`AS_INTEGER`]), the pick of the row's policy that
+/// the load takes at a priority written as a sign and digits naming a non-negative integer
+/// (`rule::RuleNumbers::as_integer`). A definition whose load reads a priority so, beside
+/// another axiom whose order against it the number decides, records it at load
+/// (`definition::load_readings`), and each step whose order rests on such a number asks it
+/// (`rule_order`).
+pub(crate) const PRIORITY_AS_INTEGER: ParameterReading =
+    ParameterReading::at(OpenPoint::PRIORITY_NOT_A_NUMERAL, AS_INTEGER);
+
 /// The digits of the number a `priority` attribute's one string argument `text` states, read in
 /// decimal: `text` itself where it is one or more of the digits 0 to 9 and nothing else (no
 /// point of the registry; kk:t420-priority-numerals), and, where it is a `+` or `-` followed by
@@ -727,9 +746,10 @@ pub(crate) const AS_INTEGER: &str = "as-integer";
 /// The load reads an axiom's number through it (`rule::priority_number`) and refuses the axiom
 /// at `None`, naming the row (ticket krust-priority-unstated-follows: krust does not compute what
 /// `unstated` leaves fixed); the frontend's check of a sentence's priority reads it too. The
-/// pick is taken at load in every mode and is not yet recorded on a run's readings: a definition
-/// whose priorities the pick read records nothing of it, and a strict run does not stop where an
-/// order rests on such a number (ticket krust-priority-numeral-pick-recorded).
+/// pick is taken exactly where the digits given back are not `text` itself (a signed text), and
+/// the load marks such an axiom (`rule::RuleNumbers::as_integer`): it records the reading where
+/// an order rests on it (`definition::load_readings`), and each step whose order rests on it asks
+/// it ([`PRIORITY_AS_INTEGER`], `rule_order`), so a strict run stops there.
 pub fn priority_numeral_digits(text: &str) -> Option<&str> {
     let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
     if digits(text) {
