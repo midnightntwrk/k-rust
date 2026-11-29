@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c1305-depart-t534-replace-large-count (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1305-DEPART-T534-REPLACE-LARGE-COUNT"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are go's and c's (apart, one-to-one, no junk); rep, not total, gains no
+one-value axiom, so they state nothing of rep("a", "a", "b", 18446744073709551616).
+The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); rep
+declared with hook{}("STRING.replace") at (T, T, T, N) : T, function{}() and no total{}(), as K's text
+declares replace (domains.md:1853); constants go and c of one argument at T; the one-value axioms of
+go and of every c-term; the apart axiom; and the one rewrite axiom
+go => c(rep("a", "a", "b", 18446744073709551616)), the count 2^64. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)): T is String's domain and N Int's by their sort
+hooks, and rep passes t405 (2)'s test at the sorts K's text states STRING.replace at,
+(String, String, String, Int) : String.
+The value of rep("a", "a", "b", 2^64). The needle "a" is not empty and occurs in the haystack "a" at
+0 alone, so no two of its occurrences overlap, and the count is at least 0: the subject of
+kk:t534-replace-ordinary, settled. Its statement: S with its first k occurrences replaced, and every
+occurrence where S holds fewer than k. Here S holds m = 1 < k, so the value is "b" (its (3)). Its (4)
+derives the same from the equations (domains.md:1911-1916): k > 0 and findString("a", "a", 0) = 0, so
+the value is the empty head, "b", then replace("", "a", "b", 2^64 - 1), which the owise equation
+states is "", "a" occurring in "" at no index. replace's count is an Int (1853), and neither the
+prose (1845) nor the equations bound it: the equations state their value at every Count > 0. So the
+text's answer is "b".
+The strict end. kk:t534-replace-ordinary is settled and its answer here is "b": the right side
+c("b") has a value, so t03's question does not arise; go's one successor is c("b"), final, and the
+strict end is {c("b")}, the text's settled answer. It is c268's route: the strict right side has a value.
+No registry row. KCore's rel51 drops the departure row string-replace-large-count, so the settled point takes no row
+and no default: kore.k gives the text's answer in every run, the strict one included, and the control
+has no [default_end].
+What this control tells. A kore.k that takes the measured backend's sense (no value above 2^64 - 1,
+its column reject-large-count) gives the application no value and go no successor under t03's
+applied-blocks, {}; one that leaves it a residual, as the dropped row's rest did, gives
+{c(rep("a", "a", "b", 2^64))}. Neither is {c("b")}.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortT{}}("b"))']
