@@ -515,9 +515,12 @@ mod jobs {
     use super::*;
     use crate::compare::jobs::{Memory, TEST_MEMORY};
     use crate::results::{
-        ADOPTED_LEADS, ADOPTED_LOADS, ADOPTED_MUTANT_RUNS, FULL_SLICE, FULL_SLICE_WRITES,
-        HELD_MUTANT_RUNS, RUN_AGAIN, STACK_STOPPED_ANSWERS, STACK_STOPPED_LOADS, STOP_AFTER_SLICES,
-        STOPPED,
+        ADOPTED_LEADS, ADOPTED_LOADS, ADOPTED_MUTANT_RUNS, ADOPTED_REST_RUNS, AHEAD_HOOKS,
+        AHEAD_KILLS, After, AheadHook, CANCELLED_PAST_KILL, DROPPED_REST_JOBS, FALSE_AHEAD_KILLS,
+        FULL_SLICE, FULL_SLICE_WRITES, HELD_LEAD_RUNS, HELD_MUTANT_RUNS, LEAD_READS, LEAD_RUNS,
+        NOT_STARTED_AFTER_KILL, REST_FINISHES, RUN_AGAIN, SETTLE_BEFORE_TAKE,
+        STACK_STOPPED_ANSWERS, STACK_STOPPED_LOADS, STOP_AFTER_SLICES, STOPPED, Settle,
+        UNFOLLOWED_LEADS, Wait,
     };
     use std::fs;
 
@@ -627,10 +630,24 @@ mod jobs {
         schedule: ScheduleMode,
         list: &str,
     ) -> (Value, BTreeMap<PathBuf, Value>, String) {
+        let cache = manifest
+            .parent()
+            .unwrap()
+            .join(crate::results::CACHE_DIRECTORY);
+        let _ = fs::remove_dir_all(&cache);
+        warm_listed(manifest, jobs, schedule, list)
+    }
+
+    /// [`cold_listed`] on the cache and the lock as they are.
+    fn warm_listed(
+        manifest: &Path,
+        jobs: usize,
+        schedule: ScheduleMode,
+        list: &str,
+    ) -> (Value, BTreeMap<PathBuf, Value>, String) {
         let directory = manifest.parent().unwrap();
         let cache = directory.join(crate::results::CACHE_DIRECTORY);
         let lock = directory.join("kink.lock");
-        let _ = fs::remove_dir_all(&cache);
         let flow = FlowManifest::read(manifest).unwrap();
         let list = MutationList::read(&directory.join(list)).unwrap();
         let options = RunOptions {
@@ -762,6 +779,374 @@ mod jobs {
                 }
             }
         }
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// Leads of several tests ([`crate::search::ahead::Leads`]): each lead made ahead runs at
+    /// most two tests of its call, every lead together holding at most three runs, so that some
+    /// leads draw fewer than their cap. Under first-kill and `--full`, cold and with the lock,
+    /// over calc's list, its statuses list and its list of leads (`LEAD-MUTATIONS.toml`: a
+    /// mutation whose first witness agrees and whose second kills, and the same mutation again,
+    /// which its records decide by its turn), the serial run and `--jobs 4` give the same
+    /// document, records and lock, while a survivor's lead stops at its draw and its call runs
+    /// the rest at its turn, a mutant refused before any test is read so, and a lead no call
+    /// takes is dropped unread. The leads never drew more runs at once than the budget, and some
+    /// lead kept more than one. Last, with a budget that does not bind, a first-kill lead's kill
+    /// past its first test ends its call there, with the serial run's outputs.
+    #[test]
+    fn run_jobs_with_leads_of_several_tests_gives_the_serial_runs_outputs() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("lead-runs");
+        let lock = manifest.parent().unwrap().join("kink.lock");
+        let (cap, budget) = (2, 3);
+        let mut reads = Vec::new();
+        let mut unfollowed = 0;
+        let mut kept = 0;
+        for list in [
+            "MUTATIONS.toml",
+            "MUTATIONS-statuses.toml",
+            "LEAD-MUTATIONS.toml",
+        ] {
+            for schedule in [ScheduleMode::FirstKill, ScheduleMode::Full] {
+                for locked in [false, true] {
+                    if !locked {
+                        let _ = fs::remove_file(&lock);
+                    }
+                    let serial = cold_listed(&manifest, 1, schedule, list);
+                    if !locked {
+                        let _ = fs::remove_file(&lock);
+                    }
+                    LEAD_RUNS.with(|runs| runs.set(Some((cap, budget))));
+                    LEAD_READS.with(|reads| reads.borrow_mut().clear());
+                    UNFOLLOWED_LEADS.with(|leads| leads.set(0));
+                    HELD_LEAD_RUNS.with(|held| held.set((0, 0)));
+                    let parallel = cold_listed(&manifest, 4, schedule, list);
+                    LEAD_RUNS.with(|runs| runs.set(None));
+                    let case = format!("{list}, {schedule:?}, locked {locked}");
+                    let (most, one) = HELD_LEAD_RUNS.with(std::cell::Cell::get);
+                    assert!(most <= budget, "{case}: {most} runs drawn at once");
+                    kept = kept.max(one);
+                    let these = LEAD_READS.with(|reads| reads.borrow().clone());
+                    assert!(
+                        these.iter().all(|&(_, _, ran, _)| ran <= cap),
+                        "{case}: {these:?}"
+                    );
+                    reads.extend(these.into_iter().map(|read| (schedule, read)));
+                    unfollowed += UNFOLLOWED_LEADS.with(std::cell::Cell::get);
+                    assert_eq!(parallel.0, serial.0, "{case}");
+                    assert_eq!(parallel.1, serial.1, "{case}");
+                    assert_eq!(parallel.2, serial.2, "{case}");
+                }
+            }
+        }
+        LEAD_READS.with(|reads| reads.borrow_mut().clear());
+        assert!(kept > 1, "some lead kept more than one run: {kept}");
+        // A survivor's lead, or a `--full` one, ran its draw and left the rest to its turn.
+        assert!(
+            reads
+                .iter()
+                .any(|&(_, (refused, killed, ran, of))| !refused && !killed && 0 < ran && ran < of),
+            "{reads:?}"
+        );
+        // A mutant refused before any test.
+        assert!(
+            reads
+                .iter()
+                .any(|&(_, (refused, _, ran, _))| refused && ran == 0),
+            "{reads:?}"
+        );
+        assert!(unfollowed > 0, "a lead no call took");
+        // A first-kill lead that kills past its first test (`mul-squares-right`'s, cold): with a
+        // budget that does not bind, its lead draws two runs whichever worker makes it, and its
+        // call takes both and ends at the kill.
+        let _ = fs::remove_file(&lock);
+        let serial = cold_listed(&manifest, 1, ScheduleMode::FirstKill, "LEAD-MUTATIONS.toml");
+        let _ = fs::remove_file(&lock);
+        LEAD_RUNS.with(|runs| runs.set(Some((cap, 64))));
+        LEAD_READS.with(|reads| reads.borrow_mut().clear());
+        let parallel = cold_listed(&manifest, 4, ScheduleMode::FirstKill, "LEAD-MUTATIONS.toml");
+        LEAD_RUNS.with(|runs| runs.set(None));
+        let reads = LEAD_READS.with(|reads| reads.take());
+        assert!(
+            reads
+                .iter()
+                .any(|&(_, killed, ran, _)| killed && ran == cap),
+            "{reads:?}"
+        );
+        assert_eq!(parallel, serial);
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// The ahead counters of one `--jobs` run ([`crate::search::ahead::Leads`]): the rest runs
+    /// adopted and those of them in flight at their turn, the rest jobs dropped at their turn,
+    /// those not started for a kill ahead, each turn's earliest kill ahead, every rest job made
+    /// ahead in the order made, and the most runs drawn at once; each counter cleared.
+    #[allow(clippy::type_complexity)]
+    fn ahead_counters() -> (
+        (usize, usize),
+        usize,
+        usize,
+        Vec<(usize, usize)>,
+        Vec<(usize, String, bool)>,
+        usize,
+    ) {
+        (
+            ADOPTED_REST_RUNS.with(|runs| runs.replace((0, 0))),
+            DROPPED_REST_JOBS.with(|jobs| jobs.replace(0)),
+            NOT_STARTED_AFTER_KILL.with(|jobs| jobs.replace(0)),
+            AHEAD_KILLS.with(std::cell::RefCell::take),
+            REST_FINISHES.with(std::cell::RefCell::take),
+            HELD_LEAD_RUNS.with(|held| held.replace((0, 0))).0,
+        )
+    }
+
+    /// The rest of a call made ahead (`DEEPEN-MUTATIONS.toml`; each lead runs one test, the
+    /// budget does not bind), its finishing order set by the test's holds
+    /// ([`crate::results::AheadHook`]) and every turn taken once what is ahead of it is made
+    /// ([`Settle::Done`]). `mul-squares-right-sub-off-by-one` (turn 1) leads with `nested`, which
+    /// agrees; its rest `sub`, `inline` and `add` runs ahead, where `inline` (a later place)
+    /// kills and is made before `sub` (an earlier one, which kills too), and `sub` is made only
+    /// after a rest job of the next turn: `add`, placed after the kills, is never started, and the
+    /// row's killer and the lock's stay `sub`, the first kill in the call's order, as with `--jobs
+    /// 1`. The survivor `add-swaps-operands` (turn 2) has every program past its lead made ahead
+    /// and adopted. Under `--full` too, the rest of each row's first slice is made ahead and
+    /// adopted. Every output is the serial run's, and the runs drawn ahead never pass the budget.
+    #[test]
+    fn the_rest_of_a_call_made_ahead_gives_the_serial_runs_outputs() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("deepen");
+        let lock = manifest.parent().unwrap().join("kink.lock");
+        let list = "DEEPEN-MUTATIONS.toml";
+        let budget = 64;
+        let _ = fs::remove_file(&lock);
+        let serial = cold_listed(&manifest, 1, ScheduleMode::FirstKill, list);
+        let row = &serial.0["mutations"][1];
+        assert_eq!(row["id"], "mul-squares-right-sub-off-by-one", "{row:#}");
+        assert_eq!(row["status"], "killed", "{row:#}");
+        assert_eq!(row["killer"], "sub", "{row:#}");
+        assert_eq!(serial.0["mutations"][2]["status"], "survived");
+        let _ = fs::remove_file(&lock);
+        let hook = |program: &str, wait, after| AheadHook {
+            turn: 1,
+            program: program.to_owned(),
+            wait,
+            after,
+        };
+        AHEAD_HOOKS.with(|hooks| {
+            *hooks.borrow_mut() = vec![
+                hook("sub", Wait::Land, After::Made(1, "inline".to_owned())),
+                hook("sub", Wait::Land, After::Made(2, "nested".to_owned())),
+                hook("add", Wait::Start, After::Made(1, "inline".to_owned())),
+            ];
+        });
+        SETTLE_BEFORE_TAKE
+            .with(|settles| *settles.borrow_mut() = (0..3).map(|t| (t, Settle::Done)).collect());
+        LEAD_RUNS.with(|runs| runs.set(Some((1, budget))));
+        ahead_counters();
+        let parallel = cold_listed(&manifest, 8, ScheduleMode::FirstKill, list);
+        AHEAD_HOOKS.with(|hooks| hooks.borrow_mut().clear());
+        let (adopted, dropped, not_started, kills, finishes, most) = ahead_counters();
+        let at = |turn: usize, program: &str| {
+            finishes
+                .iter()
+                .position(|(t, id, _)| *t == turn && id == program)
+                .unwrap_or_else(|| panic!("{program} at {turn} made ahead: {finishes:?}"))
+        };
+        assert!(
+            finishes[at(1, "inline")].2 && finishes[at(1, "sub")].2,
+            "{finishes:?}"
+        );
+        assert!(at(1, "inline") < at(1, "sub"), "{finishes:?}");
+        assert!(at(2, "nested") < at(1, "sub"), "{finishes:?}");
+        assert!(
+            !finishes.iter().any(|(t, id, _)| *t == 1 && id == "add"),
+            "{finishes:?}"
+        );
+        assert!(not_started >= 1, "add, after the kills");
+        assert!(
+            kills.contains(&(1, 1)),
+            "the earliest kill ahead is sub's: {kills:?}"
+        );
+        assert!(
+            adopted.0 >= 4 && adopted.1 == 0,
+            "sub, and the survivor's three: {adopted:?}"
+        );
+        assert_eq!(dropped, 0);
+        assert!(most <= budget, "{most} runs drawn at once");
+        assert_eq!(parallel.0, serial.0);
+        assert_eq!(parallel.1, serial.1);
+        assert_eq!(parallel.2, serial.2);
+        // `--full`: the rest of the first slice (here every program) is made ahead.
+        let _ = fs::remove_file(&lock);
+        let serial = cold_listed(&manifest, 1, ScheduleMode::Full, list);
+        let _ = fs::remove_file(&lock);
+        let parallel = cold_listed(&manifest, 8, ScheduleMode::Full, list);
+        let (adopted, _, _, kills, _, most) = ahead_counters();
+        assert!(adopted.0 >= 6, "two rows past their first: {adopted:?}");
+        assert!(kills.is_empty(), "no kill stops a full row: {kills:?}");
+        assert!(most <= budget, "{most} runs drawn at once");
+        assert_eq!(parallel.0, serial.0);
+        assert_eq!(parallel.1, serial.1);
+        assert_eq!(parallel.2, serial.2);
+        SETTLE_BEFORE_TAKE.with(|settles| settles.borrow_mut().clear());
+        LEAD_RUNS.with(|runs| runs.set(None));
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// A turn taken while its rest jobs ahead still wait (one worker ahead, `--jobs 2`):
+    /// `add-swaps-operands`'s rest job of `nested` starts and is held until the turn is taken
+    /// ([`After::Taken`]), so `inline` and `sub` still wait. The turn drops those, and its call
+    /// runs them in its own pool, then waits for `nested`, in flight, and adopts its run. Every
+    /// output is the serial run's.
+    #[test]
+    fn a_turn_taken_while_its_rest_waits_runs_it_and_adopts_what_was_in_flight() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("deepen-waiting");
+        let lock = manifest.parent().unwrap().join("kink.lock");
+        let list = "DEEPEN-MUTATIONS.toml";
+        let _ = fs::remove_file(&lock);
+        let serial = cold_listed(&manifest, 1, ScheduleMode::FirstKill, list);
+        let _ = fs::remove_file(&lock);
+        AHEAD_HOOKS.with(|hooks| {
+            *hooks.borrow_mut() = vec![AheadHook {
+                turn: 2,
+                program: "nested".to_owned(),
+                wait: Wait::Start,
+                after: After::Taken,
+            }];
+        });
+        SETTLE_BEFORE_TAKE.with(|settles| *settles.borrow_mut() = [(2, Settle::Started)].into());
+        LEAD_RUNS.with(|runs| runs.set(Some((1, 64))));
+        ahead_counters();
+        let parallel = cold_listed(&manifest, 2, ScheduleMode::FirstKill, list);
+        AHEAD_HOOKS.with(|hooks| hooks.borrow_mut().clear());
+        SETTLE_BEFORE_TAKE.with(|settles| settles.borrow_mut().clear());
+        LEAD_RUNS.with(|runs| runs.set(None));
+        let (adopted, dropped, _, _, _, _) = ahead_counters();
+        assert!(
+            dropped >= 2,
+            "inline and sub waited at their turn: {dropped}"
+        );
+        assert!(adopted.1 >= 1, "nested, in flight at its turn: {adopted:?}");
+        assert_eq!(parallel.0, serial.0);
+        assert_eq!(parallel.1, serial.1);
+        assert_eq!(parallel.2, serial.2);
+        let _ = fs::remove_dir_all(manifest.parent().unwrap());
+    }
+
+    /// Cancelling past a kill (`DEEPEN-MUTATIONS.toml`, each lead one test, the budget not
+    /// binding, every turn taken once what is ahead of it is made, [`Settle::Done`]): a rest job
+    /// made ahead that is in flight, past its check for a kill before it, is stopped once a rest
+    /// job at an earlier place of its call kills, and gives nothing.
+    /// - `mul-squares-right-sub-off-by-one` (turn 1; order nested, sub, inline, add): `sub`
+    ///   (place 1) kills and lands only once `inline` (place 2) has started, which is held just
+    ///   before its run until `sub` is made ([`Wait::Run`], [`After::Started`]). `inline` is
+    ///   cancelled; the row's killer stays `sub`, and no outcome record of `inline` is written for
+    ///   the mutation, as with `--jobs 1`.
+    /// - `add-swaps-operands` (turn 2; order add, nested, inline, sub), a survivor: `nested`
+    ///   (place 1) is read as killing although its run agrees ([`FALSE_AHEAD_KILLS`]), as a
+    ///   worker's kill that does not hold at the turn, and `inline` (place 2), in flight, is
+    ///   cancelled the same way. At the turn no kill holds, so the call makes `inline` and `sub`
+    ///   itself and the mutation survives, as with `--jobs 1`: the cancellation cost work, never
+    ///   a row.
+    ///
+    /// Every output is the serial run's, the cancelled jobs were counted, and neither cancelled
+    /// job was made. A second `--jobs` run on the cache and the lock the first wrote gives the
+    /// serial run's outputs on them too, so nothing cancelled was stored there. Under `--full`
+    /// no kill is read and nothing is cancelled.
+    #[test]
+    fn a_job_in_flight_past_a_kill_is_cancelled_with_the_serial_runs_outputs() {
+        TEST_MEMORY.with(|memory| memory.set(Some(ample_memory)));
+        let manifest = calc("cancel");
+        let lock = manifest.parent().unwrap().join("kink.lock");
+        let list = "DEEPEN-MUTATIONS.toml";
+        let _ = fs::remove_file(&lock);
+        let serial = cold_listed(&manifest, 1, ScheduleMode::FirstKill, list);
+        let rows = &serial.0["mutations"];
+        assert_eq!(rows[1]["killer"], "sub", "{:#}", rows[1]);
+        assert_eq!(rows[2]["id"], "add-swaps-operands", "{:#}", rows[2]);
+        assert_eq!(rows[2]["status"], "survived", "{:#}", rows[2]);
+        let serial_warm = warm_listed(&manifest, 1, ScheduleMode::FirstKill, list);
+        let _ = fs::remove_file(&lock);
+        let hook = |turn, program: &str, wait, after| AheadHook {
+            turn,
+            program: program.to_owned(),
+            wait,
+            after,
+        };
+        let made = |turn, program: &str| After::Made(turn, program.to_owned());
+        let started = |turn, program: &str| After::Started(turn, program.to_owned());
+        AHEAD_HOOKS.with(|hooks| {
+            *hooks.borrow_mut() = vec![
+                hook(1, "sub", Wait::Land, started(1, "inline")),
+                hook(1, "inline", Wait::Run, made(1, "sub")),
+                hook(2, "nested", Wait::Land, started(2, "inline")),
+                hook(2, "inline", Wait::Run, made(2, "nested")),
+            ];
+        });
+        FALSE_AHEAD_KILLS.with(|kills| *kills.borrow_mut() = vec![(2, "nested".to_owned())]);
+        SETTLE_BEFORE_TAKE
+            .with(|settles| *settles.borrow_mut() = (0..3).map(|t| (t, Settle::Done)).collect());
+        LEAD_RUNS.with(|runs| runs.set(Some((1, 64))));
+        ahead_counters();
+        CANCELLED_PAST_KILL.with(|cancelled| cancelled.set(0));
+        let parallel = cold_listed(&manifest, 8, ScheduleMode::FirstKill, list);
+        AHEAD_HOOKS.with(|hooks| hooks.borrow_mut().clear());
+        FALSE_AHEAD_KILLS.with(|kills| kills.borrow_mut().clear());
+        SETTLE_BEFORE_TAKE.with(|settles| settles.borrow_mut().clear());
+        let cancelled = CANCELLED_PAST_KILL.with(std::cell::Cell::get);
+        let (_, _, _, kills, finishes, _) = ahead_counters();
+        assert!(
+            kills.contains(&(1, 1)) && kills.contains(&(2, 1)),
+            "sub's kill at turn 1, nested's read at turn 2: {kills:?}"
+        );
+        assert!(cancelled >= 2, "inline at turns 1 and 2: {cancelled}");
+        assert!(
+            !finishes
+                .iter()
+                .any(|(turn, id, _)| (*turn == 1 || *turn == 2) && id == "inline"),
+            "a cancelled job is never made: {finishes:?}"
+        );
+        assert_eq!(parallel.0, serial.0);
+        assert_eq!(parallel.1, serial.1);
+        assert_eq!(parallel.2, serial.2);
+        // The records of a mutation's programs, by program.
+        let recorded = |files: &BTreeMap<PathBuf, Value>, mutation: &str| {
+            files
+                .values()
+                .filter(|file| {
+                    file["schema"] == crate::outcomes::OUTCOMES_SCHEMA
+                        && file["mutation_id"] == mutation
+                })
+                .flat_map(|file| file["records"].as_object().into_iter().flatten())
+                .filter_map(|(_, record)| record["program_id"].as_str().map(str::to_owned))
+                .collect::<BTreeSet<_>>()
+        };
+        let killed = recorded(&parallel.1, "mul-squares-right-sub-off-by-one");
+        assert!(
+            killed.contains("sub") && !killed.contains("inline"),
+            "{killed:?}"
+        );
+        let survived = recorded(&parallel.1, "add-swaps-operands");
+        assert!(
+            survived.contains("inline") && survived.contains("sub"),
+            "made by the call itself: {survived:?}"
+        );
+        // A second `--jobs` run on what the first wrote.
+        let parallel_warm = warm_listed(&manifest, 8, ScheduleMode::FirstKill, list);
+        assert_eq!(parallel_warm.0, serial_warm.0);
+        assert_eq!(parallel_warm.1, serial_warm.1);
+        assert_eq!(parallel_warm.2, serial_warm.2);
+        // `--full`: no kill is read, and nothing is cancelled.
+        let _ = fs::remove_file(&lock);
+        let serial = cold_listed(&manifest, 1, ScheduleMode::Full, list);
+        let _ = fs::remove_file(&lock);
+        CANCELLED_PAST_KILL.with(|cancelled| cancelled.set(u64::MAX));
+        let parallel = cold_listed(&manifest, 8, ScheduleMode::Full, list);
+        assert_eq!(CANCELLED_PAST_KILL.with(std::cell::Cell::get), 0);
+        assert_eq!(parallel, serial);
+        LEAD_RUNS.with(|runs| runs.set(None));
+        ahead_counters();
         let _ = fs::remove_dir_all(manifest.parent().unwrap());
     }
 

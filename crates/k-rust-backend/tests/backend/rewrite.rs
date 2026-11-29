@@ -114,6 +114,11 @@ fn assert_be08_capture(name: &str, value: &impl Debug, expected_sha256: &str) {
                         // `SymbolAttributes::overload_family`, added later: these pins'
                         // definitions have no overload relation, so it is None at every symbol.
                         | "overload_family: None,"
+                        // `SymbolAttributes::apart_from_injections`, added later
+                        // (kk:t401-inj-ctor-distinct's convention): its empty line is left out;
+                        // a symbol of these pins in the convention's scope would show its source
+                        // sorts and move the pin.
+                        | "apart_from_injections: {},"
                         // `RemainderBranch::written`, added later: the record of what a step
                         // knew of a match it left undecided, which no pinned remainder holds.
                         | "written: [],"

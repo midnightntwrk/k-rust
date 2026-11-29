@@ -1,0 +1,40 @@
+# kink-flow mutation list for the calc fixture: the rest of a call made ahead (`run --jobs`,
+# kink-flow `search::ahead::Leads`). Every mutation here is valid. It is not named
+# `MUTATIONS*.toml`, so the sweeps over every fixture's lists do not run it.
+
+[[mutation]]
+id = "add-becomes-sub"
+note = "killed by the first program that witnesses it (add): its turn comes first, with no lead"
+
+  [[mutation.edit]]
+  rule = "add"
+  find = "I1 +Int I2"
+  replace = "I1 -Int I2"
+
+[[mutation]]
+id = "mul-squares-right-sub-off-by-one"
+note = "multiplication squares its right operand and subtraction subtracts one more: its witness order is nested, sub, inline, then add; nested agrees ((1 + 2) * 3), sub (10 - 4 - 3) and inline (2 * 3 + 1) both kill, and add does not witness it"
+
+  [[mutation.edit]]
+  find = "I1 *Int I2"
+  replace = "I2 *Int I2"
+
+  [[mutation.edit]]
+  line = 23
+  find = "I1 -Int I2"
+  replace = "I1 -Int I2 -Int 1"
+
+[[mutation]]
+id = "add-swaps-operands"
+note = "two edits in one rule: I1 +Int I2 becomes I2 +Int I1, which survives every program"
+
+  [[mutation.edit]]
+  rule = "add"
+  find = "=> I1"
+  replace = "=> I2"
+
+  [[mutation.edit]]
+  file = "calc.k"
+  line = 21
+  find = "+Int I2"
+  replace = "+Int I1"

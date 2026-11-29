@@ -1,30 +1,47 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1260-kdmutbsi-t793-category-defined.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c991-kdundesc-t793-category-rest's, with a constant d, its one-value axiom, the axioms that d
-#   is apart from go and from every c-term, and a second rewrite axiom c(X) => d (c811-kdfloat7-unnamed-defined's
-#   shape). cat is declared with hook{}("STRING.category") at (T) : T, function{}() and no total{}(), as K's
-#   text declares categoryChar (domains.md:1882); the string is a \dv of T. No name is read.
-#   The value of cat("A"), as at c991: K's text states no value of categoryChar at any argument and no
-#   argument at which it has none (kk:t530-string-category-directionality; kk:t793-string-category-results
-#   (1)), so the hook attribute states nothing, and at the written text the symbol convention adds nothing
-#   (kk:t405-hook-attribute reason (14), [ruling.kore] (2)). cat is a function, so cat("A") is one string or
-#   nothing; no one-value fact is written. Whether it has a value is kk:t468-rand-uuid-results's point, which
-#   t793 takes at this hook, decided rest (registry parameter random-and-uuid-results): the application stays
-#   a residual of unknown definedness (kore.k section 11, HOOK-UNDESCRIBED, [t793-string-category-rest]).
-#   The steps. go's right side is c(cat("A")), one element where cat("A") has a value and none where it has
-#   none. The c-term steps to d by c(X) => d, which drops the residual: d is final where cat("A") has a value
-#   (no left side holds d, d being apart from go and from every c-term, kk:t06-final-configuration), and go has
-#   no final where it has none. Whether cat("A") has a value is not stated, so the end is conditioned on the
-#   application's definedness, which no answer of kore.k writes: KK-EQ-SILENT, as c811 ends under t145's
-#   reading rest.
-#   What this control tells. kk:t793-string-category-results's reading any-member (one string at each
-#   argument, none named) makes cat("A") one element, the unnamed application: then go has the one successor
-#   c(cat("A")), whose step drops no residual of unknown definedness, and the end is {d}
-#   (t793-any-member-taken). c991, where the application stands in the end, gives the same term under rest and
-#   under any-member and does not tell them apart.
+#   is apart from go and from every c-term, and a second rewrite axiom c(X) => d
+#   (c741-resid-dropped-by-step's shape). cat is declared with hook{}("STRING.category") at (T) : T, T a sort
+#   hooked STRING.String, function{}() and no total{}(), as K's text declares categoryChar
+#   (domains.md:1882); the string is a \dv of T, the string A, one element (kk:t405-hook-attribute D). No
+#   name is read: T is String's domain by its sort hook (t405 [ruling.kore] (2), (3)).
+#   The value of cat("A"). K's text states no value of categoryChar at any argument and no argument at
+#   which it has none (kk:t530-string-category-directionality; kk:t793-string-category-results (1)), so
+#   the hook attribute states nothing, and the symbol convention adds no sentence at cat (t405 reason (14),
+#   [ruling.kore] (2)). cat is a function and not total, so in each model cat("A") is one string or
+#   nothing, the same at every occurrence; no one-value fact is written. Whether it has a value is
+#   kk:t468-rand-uuid-results's point, which t793 takes at categoryChar and directionalityChar with t468's
+#   readings: closure-none, any-member, rest.
+#   The steps, per interpretation. Where cat("A") is one string v, go's rule gives go the one successor
+#   c(v), one element by its one-value axiom; c(X) => d gives c(v) the successor d; no left side holds d
+#   (d is apart from go and from every c-term), so d is final (kk:t06-final-configuration): the finals are
+#   {d}. Where cat("A") is none, go's right side denotes nothing (kk:t10-fn-innermost: an application one
+#   of whose arguments denotes nothing denotes nothing), and whether go is final is
+#   kk:t03-applied-rule-blocks's point: under applied-blocks go's rule applies and gives no successor, and
+#   go is no final configuration (t06), so no state is final; under undefined-rhs-does-not-block go's rule
+#   has failed, no other rule applies at go, and go is final.
+#   The strict end. Under any-member the finals are {d}; under closure-none {}, or {go} under
+#   undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
+#   2.3, "Where a point bears", t03's even at a rule with no competitor): the end is open on
+#   kk:t793-string-category-results and kk:t03-applied-rule-blocks.
+#   The end under the registry's decided defaults, string-category-results's rest (kcore/open-points.toml,
+#   t793's own row at its two hooks, decided as t468's row random-and-uuid-results is) and
+#   rule-blocks-with-undefined-result's applied-blocks. Under
+#   rest each interpretation gives cat("A") one string or none; under applied-blocks the finals are {d}
+#   where cat("A") has a value and {} where it has none. So in every model the finals are exactly what d
+#   conjoined with the predicate \ceil(cat("A")) denotes. d does not hold cat("A"), so the condition is not
+#   absorbed (../SCHEMA.md 2.3, CONDNF, absorption): the end is the one conditioned final
+#   \and{SortS{}}(Lbld{}(), \ceil{SortT{}, SortS{}}(Lblcat{}(\dv{SortT{}}("A")))), one list in every model
+#   while what it denotes varies (as at c13-t13-uncovered). Under undefined-rhs-does-not-block it would
+#   hold go where cat("A") has none as well, so the end rests on t03's default as well as on t793's row.
+#   What this control tells. t793-any-member-taken (cat("A") one string the text does not name, at every
+#   interpretation) gives {d}, which is not this end. c991, where the application stands in the end, gives
+#   the same term under rest and under any-member and does not tell them apart.
 
 [inputs]
 DEF = { "$file" = "c1260-kdmutbsi-t793-category-defined.kore" }
@@ -33,4 +50,4 @@ MODULE = "C1260-KDMUTBSI-T793-CATEGORY-DEFINED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"A\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

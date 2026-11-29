@@ -1,31 +1,49 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1282-kdmutwad-t792-sort-dropped.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: c990-kdundesc-t792-sort-rest's srt alone, declared with hook{}("KREFLECTION.sort") at (K) : T,
-#   T a sort hooked STRING.String, function{}() and no total{}(), as K's text declares #sort
-#   (domains.md:2381); a constant a of K; a constant d; the one-value axioms of go, a, every c-term and d,
-#   the apart axioms of go, the c-terms and d; and the rewrite axioms go => c(srt(a)) and c(X) => d, as at
-#   c741-resid-dropped-by-step. No name is read.
-#   The value of srt(a), as at c990: no sentence of K's text describes KREFLECTION.sort
-#   (kk:t405-hook-attribute reason (14)), srt is a function with no one-value fact written, so whether
-#   srt(a) has a value is kk:t468-rand-uuid-results's point, which kk:t792-kreflection-sort-getsymbol takes
-#   at #sort and getsymbol with t468's readings, under the registry row random-and-uuid-results
-#   (kcore/open-points.toml), decided rest: each interpretation gives srt(a) its own String or none
-#   (kore.k section 11, HOOK-UNDESCRIBED, [t792-kreflection-rest]).
-#   The end, per interpretation. Where srt(a) is one element v, go steps to c(v), c(v) to d (c(X) binds X to
-#   v), and d is final, apart from go and every c-term: {d}. Where srt(a) is none, go's right side denotes
-#   nothing (kk:t10-fn-innermost (2)), and under kk:t03-applied-rule-blocks's decided default
-#   applied-blocks go's rule applies and gives no successor, and go is no final configuration
-#   (kk:t06-final-configuration): {}. So the end is conditioned on srt(a)'s definedness, {d} where defined
-#   and {} where not. kore.k writes no conditioned end, so the answer is KK-EQ-SILENT (../SCHEMA.md 2.3,
-#   "A value the text names none of"), at the step from the c-term, whose successor d does not hold the
-#   residual the match bound to X (residsKeptWhy), as at c741.
+#   The text: c990-kdundesc-t792-sort-rest's srt alone, declared with hook{}("KREFLECTION.sort") at
+#   (K) : T, K the sort SortK{} and T one hooked STRING.String, function{}() and no total{}(), as K's text
+#   declares #sort (domains.md:2381); a constant a of K; a constant d; the one-value axioms of go, a, every
+#   c-term and d, the apart axioms of go, the c-terms and d; and the rewrite axioms go => c(srt(a)) and
+#   c(X) => d (c741-resid-dropped-by-step's shape). SortK{} is K by its name
+#   (kk:t453-k-kitem-sort-hooks), which plays no part here: the hook states nothing (below), so no sort of
+#   srt is tested.
+#   The value of srt(a). No sentence of K's text describes KREFLECTION.sort, and a name is no sentence
+#   (kk:t792-kreflection-sort-getsymbol (2), (3); kk:t405-hook-attribute reason (14)), so the symbol
+#   convention adds no sentence at srt (t405 [ruling.kore] (2), its last sentence). srt is a function and
+#   not total, so in each model srt(a), a being one element, is one string or nothing, the same at every
+#   occurrence (t792 (1)); no one-value fact is written. Whether it has a value is
+#   kk:t468-rand-uuid-results's point, which t792 (5) takes at #sort and getsymbol with t468's readings:
+#   closure-none, any-member, rest.
+#   The steps, per interpretation. Where srt(a) is one string v, go's rule gives go the one successor c(v),
+#   one element by its one-value axiom; c(X) => d gives c(v) the successor d; no left side holds d (d is
+#   apart from go and from every c-term), so d is final (kk:t06-final-configuration): the finals are {d}.
+#   Where srt(a) is none, go's right side denotes nothing (kk:t10-fn-innermost: an application one of whose
+#   arguments denotes nothing denotes nothing), and whether go is final is kk:t03-applied-rule-blocks's
+#   point: under applied-blocks go's rule applies and gives no successor, and go is no final configuration
+#   (t06), so no state is final; under undefined-rhs-does-not-block go's rule has failed, no other rule
+#   applies at go, and go is final.
+#   The strict end. Under any-member the finals are {d}; under closure-none {}, or {go} under
+#   undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
+#   2.3, "Where a point bears", t03's even at a rule with no competitor): the end is open on
+#   kk:t792-kreflection-sort-getsymbol and kk:t03-applied-rule-blocks.
+#   The end under the registry's decided defaults, kreflection-sort-getsymbol-results's rest
+#   (kcore/open-points.toml, t792's own row at its two hooks, decided as t468's row random-and-uuid-results
+#   is) and rule-blocks-with-undefined-result's applied-blocks. Under
+#   rest each interpretation gives srt(a) one string or none; under applied-blocks the finals are {d}
+#   where srt(a) has a value and {} where it has none. So in every model the finals are exactly what d
+#   conjoined with the predicate \ceil(srt(a)) denotes. d does not hold srt(a), so the condition is not
+#   absorbed (../SCHEMA.md 2.3, CONDNF, absorption): the end is the one conditioned final
+#   \and{SortS{}}(Lbld{}(), \ceil{SortT{}, SortS{}}(Lblsrt{}(Lbla{}()))), one list in every model while
+#   what it denotes varies (as at c13-t13-uncovered). Under undefined-rhs-does-not-block it would hold go
+#   where srt(a) has none as well, so the end rests on t03's default as well as on t792's row.
 #   What this control tells. t792-any-member-taken (srt(a) one string the text does not name, at every
-#   interpretation) gives {d}; c990's end, the residual final, cannot tell it from rest, the unnamed
-#   application and the residual being one term in a final. t792-closure-none-taken gives go no
-#   successor, {}.
+#   interpretation) gives {d}; t792-closure-none-taken gives {}; neither is this end. c990, whose end holds
+#   the residual, cannot tell any-member from rest: the unnamed application and the residual are one term
+#   in a final.
 
 [inputs]
 DEF = { "$file" = "c1282-kdmutwad-t792-sort-dropped.kore" }
@@ -34,4 +52,4 @@ MODULE = "C1282-KDMUTWAD-T792-SORT-DROPPED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblsrt\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lbla\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

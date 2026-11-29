@@ -30,7 +30,7 @@
 //     each entry.toml's claims (below);
 //   - for the corpus columns only (README.md, "The corpus columns"; without --check): native/FLOW.toml's program
 //     patterns and expectation waivers, native/kink.lock's [compare] programs,
-//     native/READINGS-BASELINE.toml, each entry.toml's rests_on, [ruling.kore] end and [[reading]],
+//     native/READINGS-BASELINE.toml, each entry.toml's rests_on and holds_under, [ruling.kore] end and [[reading]],
 //     each control's and malformed program's end.toml and text, and each entry's evidence.json.
 //
 // Two ties (README.md, "Ties"). A row is ruled by an entry that names it: [rules].hook, .grammar,
@@ -651,7 +651,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     //
     // The programs: kink's program list (native/FLOW.toml), the strict document of each.
     //   - texts/<id>/kore-k.toml and cases/<id>/kore-k.toml: the entry's own; it cites the entry,
-    //     and a case also each id of its `rests_on`; its text is the entry's (its census facts).
+    //     and a case also each id of its `rests_on` and `holds_under`; its text is the entry's (its census facts).
     //   - malformed/<n>/kore-k.toml: it cites the full ids its end.toml's end names; its text is <n>.kore.
     //   - native/controls/<c>/kore-k.toml: it cites each entry whose full id `kk:<id>` its end.toml's
     //     `argument` holds as a whole id (the next character none of an id's), and the ids its strict
@@ -659,7 +659,7 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     // A row's cases: the programs that cite an entry ruling the row and whose text holds the row's
     // construct by the census's facts. A row no computed fact can exercise (`uncomputed`) takes the
     // programs by citation alone, and its column says so.
-    type EntryToml = { rests_on?: Json; ruling?: { kore?: { end?: Json; default_end?: Json } }; reading?: Json[] }
+    type EntryToml = { rests_on?: Json; holds_under?: Json; ruling?: { kore?: { end?: Json; default_end?: Json } }; reading?: Json[] }
     type EndForm = { key: string; decided: boolean; ids: string[] }
     type Program = { path: string; cites: Set<string>; facts: Facts | null; end: EndForm; entry?: Entry }
     const entryById = new Map(entries.map(e => [e.id, e]))
@@ -718,7 +718,12 @@ function generate(b: Native, withColumns: boolean): { n1: Obj; columns: Obj | nu
     }
     for (const e of entries) {
       if (!existsSync(join(PACKAGE, e.dir, 'kore-k.toml'))) continue
-      const more = e.kind === 'case' ? stringList(entryToml.get(e.id)!.rests_on, `${e.dir} rests_on`).map(i => i.replace(/^kk:/, '')) : []
+      // A case also cites the entries of `holds_under` (../SCHEMA.md 2.2): unsettled entries under
+      // every reading of whose point its finals hold, credited as `rests_on`'s are.
+      const t = entryToml.get(e.id)!
+      const more = e.kind === 'case'
+        ? [...stringList(t.rests_on, `${e.dir} rests_on`), ...(t.holds_under === undefined ? [] : stringList(t.holds_under, `${e.dir} holds_under`))].map(i => i.replace(/^kk:/, ''))
+        : []
       programs.push(textProgram(e, `${e.dir}/kore-k.toml`, more))
     }
     for (const n of readdirSync(join(PACKAGE, 'malformed')).sort()) {

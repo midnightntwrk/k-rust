@@ -1,0 +1,11 @@
+Lbl'-LT-'generatedTop'-GT-'{}(
+    Lbl'-LT-'k'-GT-'{}(
+        kseq{}(
+            /* Inj: */ inj{SortList{}, SortKItem{}}(
+                /* InternalList: */ Lbl'Stop'List{}()
+            ),
+            dotk{}()
+        )
+    ),
+    Lbl'-LT-'generatedCounter'-GT-'{}(\dv{SortInt{}}("0"))
+)

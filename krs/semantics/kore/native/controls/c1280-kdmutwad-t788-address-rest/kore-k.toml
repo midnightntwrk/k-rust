@@ -1,31 +1,43 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1280-kdmutwad-t788-address-rest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: c995-kdworld-t468-time-rest's shape, with fa declared with hook{}("FFI.address") at (T) : N,
-#   T a sort hooked STRING.String and N one hooked INT.Int, function{}() and no total{}(), as K's text
-#   declares #functionAddress (ffi.md:129), and the rewrite axiom go => c(fa("f")), "f" a \dv of T. No
-#   name is read.
-#   The argument. \dv{T}("f") is the string f (kk:t405-hook-attribute D: T's elements are the strings),
-#   one element.
-#   The value of fa("f"). FFI.address is world-dependent: what a run reads there (the address of a native
-#   function in the running process) is outside the text, and no sentence names the element an
-#   application is (kk:t788-ffi-world-results). fa is a function, so fa("f") is one integer or nothing, the
-#   same at every occurrence in a model; no one-value fact is written. Whether it has a value is
-#   kk:t468-rand-uuid-results's point (its (5)), which kk:t788-ffi-world-results (4) takes at FFI's native
-#   calls and memory operations with t468's readings. The answer is taken under the registry row
-#   random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation gives the
-#   application its own Int or none, and kore.k computes nothing there, the application staying a
-#   residual of unknown definedness (kore.k section 11, KKWORLD, [t468-world-rest]). go's rule has no
-#   requires, so it applies at go under t03's decided default applied-blocks; where fa("f") is one element
-#   v, c(v) is go's one successor, final (kk:t06-final-configuration); where it is none, c of it is none
-#   (kk:t10-fn-innermost (2)) and go has no final. So in every model c(fa("f")) denotes exactly the finals,
-#   its definedness condition absorbed, the residual occurring under an application only (../SCHEMA.md
-#   2.3, CONDNF), as at c995. The end is that one final, unconditioned.
-#   What this control tells. t788-closure-none-taken (no value at any argument, at FFI's hooks of t788)
-#   gives go no successor under applied-blocks, {}; that is not the residual. Its any-member
-#   (t788-any-member-taken) writes the same final, the unnamed application; c1281 tells it.
+#   The text: go and c(N) at SortS{}, N a sort hooked INT.Int and T one hooked STRING.String; fa declared
+#   with hook{}("FFI.address") at (T) : N, function{}() and no total{}(), as K's text declares
+#   #functionAddress (ffi.md:129); the one-value axioms of go and of every c-term and their apart axiom;
+#   and the rewrite axiom go => c(fa("f")), "f" a \dv of T (c995-kdworld-t468-time-rest's shape). No name
+#   is read: N and T are Int's and String's domains by their sort hooks (kk:t405-hook-attribute
+#   [ruling.kore] (2), (3)).
+#   The argument. \dv{T}("f") is the string f, one element (t405 D).
+#   The value of fa("f"). K's text states no value of #functionAddress at any argument: it is the address
+#   of the native function of that name, which no sentence gives (kk:t778-ffi-hooks-ffitype (3);
+#   kk:t788-ffi-world-results (2), (3)), so the symbol convention adds no sentence at fa (t405
+#   [ruling.kore] (2)). fa is a function and not total, so in each model fa("f") is one integer or
+#   nothing, the same at every occurrence (t788 (1)); no one-value fact is written. Whether it has a value
+#   is kk:t468-rand-uuid-results's point (its (5)), which t788 (4) takes at FFI's seven hooks of that entry
+#   with t468's readings: closure-none, any-member, rest.
+#   The steps, per interpretation. Where fa("f") is one integer v, go's rule gives go the one successor
+#   c(v), one element by its one-value axiom, and no left side holds it (go and the c-terms are apart), so
+#   it is final (kk:t06-final-configuration). Where fa("f") is none, c(fa("f")) denotes nothing
+#   (kk:t10-fn-innermost), and whether go is final is kk:t03-applied-rule-blocks's point: under
+#   applied-blocks go's rule applies and gives no successor, and go is no final configuration (t06); under
+#   undefined-rhs-does-not-block go's rule has failed and go is final.
+#   The strict end. Under closure-none the finals are {}, or {go} under undefined-rhs-does-not-block; under
+#   any-member, the unnamed c(fa("f")). No one end follows from the text, and both points bear
+#   (../SCHEMA.md 2.3, "Where a point bears"): the end is open on kk:t788-ffi-world-results and
+#   kk:t03-applied-rule-blocks.
+#   The end under the registry's decided defaults, ffi-world-results's rest (kcore/open-points.toml, t788's
+#   own row at its seven hooks, decided as t468's row random-and-uuid-results is) and
+#   rule-blocks-with-undefined-result's applied-blocks. In
+#   each model the finals are c(v) where fa("f") is v and none where fa("f") is none: exactly what the
+#   pattern c(fa("f")) denotes there. Its definedness condition is absorbed, fa("f") occurring in it under
+#   an application only (../SCHEMA.md 2.3, CONDNF, absorption), so the end is that one final,
+#   unconditioned. Under undefined-rhs-does-not-block it would hold go where fa("f") has none as well, so
+#   the end rests on t03's default as well as on t788's row.
+#   What this control tells. t788-closure-none-taken (no value at any argument) gives {}, which is not this
+#   end. t788-any-member-taken writes the same final, the unnamed application; c1281 tells it.
 
 [inputs]
 DEF = { "$file" = "c1280-kdmutwad-t788-address-rest.kore" }

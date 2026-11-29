@@ -3033,6 +3033,22 @@ thread_local! {
     /// the kill search, call after call.
     pub(crate) static HELD_MUTANT_RUNS: std::cell::RefCell<Vec<usize>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// The runs each lead made ahead may make and the runs every lead together may hold
+    /// (`search::Search::lead_runs`), in place of the command's.
+    pub(crate) static LEAD_RUNS: std::cell::Cell<Option<(usize, usize)>> =
+        const { std::cell::Cell::new(None) };
+    /// What each lead made ahead that a call of the kill search took had read (`run --jobs`,
+    /// `search::ahead::CallRead`): whether the mutant was refused, whether a test it ran
+    /// killed, how many tests it ran, and how many its call's order holds.
+    pub(crate) static LEAD_READS: std::cell::RefCell<Vec<(bool, bool, usize, usize)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// How many leads made ahead no call of their mutation took (`run --jobs`): dropped unread.
+    pub(crate) static UNFOLLOWED_LEADS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+    /// The last `run --jobs` command's most mutant runs its leads drew at once, and the most one
+    /// lead kept (`jobs::Admission::lead_runs_most`).
+    pub(crate) static HELD_LEAD_RUNS: std::cell::Cell<(usize, usize)> =
+        const { std::cell::Cell::new((0, 0)) };
     /// The command stops (panics with [`STOPPED`]) once this many slices of full rows wrote
     /// their records, as a kill stops it mid-mutation.
     pub(crate) static STOP_AFTER_SLICES: std::cell::Cell<Option<usize>> =
@@ -3040,6 +3056,80 @@ thread_local! {
     /// Every worker's mutant load is read as one that met a stack stop, so none is adopted.
     pub(crate) static STACK_STOPPED_LOADS: std::cell::Cell<bool> =
         const { std::cell::Cell::new(false) };
+    /// How many mutant runs of rest jobs made ahead (`run --jobs`, `search::ahead::Rest`) a call
+    /// of the kill search adopted, and how many of those were in flight at its turn.
+    pub(crate) static ADOPTED_REST_RUNS: std::cell::Cell<(usize, usize)> =
+        const { std::cell::Cell::new((0, 0)) };
+    /// How many rest jobs ahead were still waiting at their turn, dropped (the call ran them).
+    pub(crate) static DROPPED_REST_JOBS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+    /// How many rest jobs ahead were not started, a kill made ahead before them in their call.
+    pub(crate) static NOT_STARTED_AFTER_KILL: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+    /// Each turn whose rest jobs made ahead killed, and the earliest place they killed at.
+    pub(crate) static AHEAD_KILLS: std::cell::RefCell<Vec<(usize, usize)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// Every rest job made ahead, in the order made: its turn, its program and whether it
+    /// killed (first-kill only).
+    pub(crate) static REST_FINISHES: std::cell::RefCell<Vec<(usize, String, bool)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The holds of rest jobs made ahead ([`AheadHook`]), read once per command.
+    pub(crate) static AHEAD_HOOKS: std::cell::RefCell<Vec<AheadHook>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The last `run --jobs` command's count of jobs stopped in flight past a kill their call
+    /// found (`jobs::AheadStats::cancelled`).
+    pub(crate) static CANCELLED_PAST_KILL: std::cell::Cell<u64> =
+        const { std::cell::Cell::new(0) };
+    /// The rest jobs made ahead (by turn and program) read as killing although their run does
+    /// not: a worker's kill that does not hold at the turn, as one whose run is outside k-rust's
+    /// promise does not, read where the job lands (`search::ahead::Leads`).
+    pub(crate) static FALSE_AHEAD_KILLS: std::cell::RefCell<Vec<(usize, String)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// Per turn, how the calling thread waits for what is made ahead before it takes it.
+    pub(crate) static SETTLE_BEFORE_TAKE: std::cell::RefCell<BTreeMap<usize, Settle>> =
+        const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
+/// A test's hold of one rest job made ahead (`run --jobs`, `search::ahead::Leads`): the rest
+/// job of `program` at `turn` waits, before it starts or before it lands, until `after`; so the
+/// order jobs ahead end in is the test's, not the threads' timing.
+#[cfg(test)]
+#[derive(Clone, Debug)]
+pub(crate) struct AheadHook {
+    pub(crate) turn: usize,
+    pub(crate) program: String,
+    pub(crate) wait: Wait,
+    pub(crate) after: After,
+}
+
+/// When an [`AheadHook`] holds its job.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Wait {
+    Start,
+    /// Once started past its check for a kill before it, just before its run: in flight.
+    Run,
+    Land,
+}
+
+/// What an [`AheadHook`] waits for: the rest job of a program at a turn made, or its own turn
+/// taken.
+#[cfg(test)]
+#[derive(Clone, Debug)]
+pub(crate) enum After {
+    Made(usize, String),
+    /// The rest job of a program at a turn reached its [`Wait::Run`] point: in flight.
+    Started(usize, String),
+    Taken,
+}
+
+/// How the calling thread waits before it takes a turn ([`SETTLE_BEFORE_TAKE`]): until no job
+/// of the turn waits or runs, or until its lead is made and one of its rest jobs runs.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Settle {
+    Done,
+    Started,
 }
 
 impl<'r> BaselineAnswer<'r> {

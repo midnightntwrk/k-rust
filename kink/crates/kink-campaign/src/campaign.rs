@@ -260,6 +260,13 @@ pub enum ExecutionFailureKind {
     /// acceptance, since the gate is kink's fail-closed narrowing of what it runs, not the
     /// language's; so unknown, never a kill, an agreement or a host failure.
     InputGate,
+    /// The run was stopped from outside it (kink-native `CancelHandle`, kink-native
+    /// `ExecutionAdapterFailure::Cancelled`; kink-flow `run --jobs`: a worker's job placed after
+    /// a kill its call found, which the call never reads). Where it ended is another thread's
+    /// choice, not a function of the run's inputs, so it is no evidence of any kind, never a time
+    /// limit; no session keeps it, and a session that made one is never adopted
+    /// ([`crate::BaselineSession::with_cancel`]).
+    Cancelled,
 }
 
 impl ExecutionFailureKind {
@@ -280,7 +287,8 @@ impl ExecutionFailureKind {
             | Self::UnsupportedHook
             | Self::PassedStop
             | Self::StopCondition
-            | Self::InputGate => MutantStatus::Unknown,
+            | Self::InputGate
+            | Self::Cancelled => MutantStatus::Unknown,
             Self::TimeLimit => MutantStatus::Timeout,
             Self::Infrastructure => MutantStatus::Error,
         }
@@ -307,7 +315,8 @@ impl ExecutionFailureKind {
             | Self::TimeLimit
             | Self::Infrastructure
             | Self::StopCondition
-            | Self::InputGate => {
+            | Self::InputGate
+            | Self::Cancelled => {
                 return None;
             }
         })

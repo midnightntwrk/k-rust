@@ -134,7 +134,9 @@ no-value = ["c119-kdefaults-t208-no-value"]
 
 # kore.k section 3. Alternatives: stated-laws-only, t396-stated-laws-only-taken (c125) and, at the
 # apart fact, t396-stated-laws-only-taken-apart (c170-nomodel-t396-unit-ctor, since NOMODEL); no-confusion is recorded in
-# UNMUTATED.toml.
+# UNMUTATED.toml. The no-model check under the unit law (kore.k section 3, unitNoModel) reads both
+# rules through oneWayWhy and apartWhy; c125, c170 and c172-nomodel-t409-pair, whose ends are no model
+# by that check, are strict open on t396 with a [default_end] under constructors-for-sort (KDT396).
 [[default]]
 entry = "kk:t396-ctor-attribute-alone"
 parameter = "constructor-attribute-meaning"
@@ -376,34 +378,86 @@ parameter = "chrchar-surrogate-number"
 reading = "kk:t712-chrchar-surrogate#rest"
 labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 
+# t468's point at further hooks (rel32, 2026-11-29): each family entry has a registry row of its own,
+# decided rest as t468's random-and-uuid-results is, and a row here citing the rule that answers it.
+# kk:t741-kreflection-unparsekore's unparsekore-results has none: kore.k answers no rule at printKORE
+# yet (READINGS-BASELINE.toml, NDHOOKS).
 # KKUNDESC, section 11 HOOK-UNDESCRIBED, undRest: a hook K's text describes nowhere, declared a
-# function with no one-value fact (kk:t405-hook-attribute reason (14)), takes t468's point, decided
-# rest by t468's registry row, which kk:t792-kreflection-sort-getsymbol and
-# kk:t793-string-category-results take over and add no row of their own; the application stays a
-# residual (the gate's KK-WAVE0-S2-HOOK it answered before). Alternatives: closure-none,
-# t792-closure-none-taken (c990), t793-closure-none-taken (c991) and
-# t468-closure-none-taken-undescribed (c993), each {} in place of the residual final.
-# KKWORLD, section 11, worldRest: the world-dependent hooks not total and with no stated value
-# (INT.rand, INT.srand, STRING.uuid, and the hooks kk:t787-io-world-results, kk:t775-kreflection-world,
-# kk:t788-ffi-world-results, kk:t781-timer-world and kk:t789-unification-world-results take t468's
-# point at, with t468's readings and this row) and IO.remove declared without its one-value fact
-# (kk:t771-io-world-hooks (13)); the application stays a residual (the gate's KK-WAVE0-S2-HOOK it
-# answered before). Alternatives: closure-none, t468-closure-none-taken-world (c995 and the world
-# controls c1120, c1122, c1124 to c1126), {} in place of the residual final; any-member,
-# t468-any-member-taken-world (the same controls), KK-WAVE0-L3-UNSTATED in place of it (by meaning
-# any-member's end is the residual's pattern there; kore.k stops at the unnamed value's missing
-# one-value fact). The family entries' own readings at each class (KDMUTWAD): closure-none,
-# t787-/t775-/t781-/t788-closure-none-taken (c995, c1276, c1278, c1280); any-member,
-# t787-/t775-/t781-/t788-any-member-taken and t792-any-member-taken (the dropped controls c1275,
-# c1277, c1279, c1281, c1282: {d} in place of KK-EQ-SILENT). KDPARAM: UNIFICATION's seven
-# (kk:t789-unification-world-results) at a rule of their own, t789-unification-rest, read at
-# sort-parametric instances too; alternatives t789-closure-none-taken and t789-any-member-taken (c1200;
-# c1123, UNIFICATION's world control, is at this rule, not at t468-world-rest).
+# function with no one-value fact (kk:t405-hook-attribute reason (14)), takes t468's point; the
+# application stays a residual (the gate's KK-WAVE0-S2-HOOK it answered before). At MINT.sext and
+# MINT.bytes2MInt (t468-undescribed-rest) it is decided by t468's row random-and-uuid-results; at
+# KREFLECTION.sort and getKLabel (t792-kreflection-rest) by kk:t792-kreflection-sort-getsymbol's row
+# kreflection-sort-getsymbol-results; at STRING.category and directionality
+# (t793-string-category-rest) by kk:t793-string-category-results's row string-category-results.
+# Alternatives: closure-none, t468-closure-none-taken-undescribed (c993), t792-closure-none-taken
+# (c990) and t793-closure-none-taken (c991), each {} in place of the residual final; any-member,
+# t792-any-member-taken (c1282) and t793-any-member-taken (c1260), {d} in place of KK-EQ-SILENT.
+# KKWORLD, section 11, worldRest: the world-dependent hooks not total and with no stated value; the
+# application stays a residual (the gate's KK-WAVE0-S2-HOOK it answered before). One rule,
+# t468-world-rest, answers INT.rand, INT.srand, STRING.uuid and IO.remove declared without its
+# one-value fact (kk:t771-io-world-hooks (13)), decided by random-and-uuid-results, and the hooks of
+# kk:t787-io-world-results (wIo), kk:t775-kreflection-world (wKrefl), kk:t781-timer-world (wTimer) and
+# kk:t788-ffi-world-results (wFfi), each decided by its entry's own row (io-world-results,
+# kreflection-world-results, timer-results, ffi-world-results); so each of those rows cites that
+# label. Alternatives at t468's hooks: closure-none, t468-closure-none-taken-world (c1126), {} in
+# place of the residual final; any-member, t468-any-member-taken-world (c1126), KK-WAVE0-L3-UNSTATED
+# in place of it (by meaning any-member's end is the residual's pattern there; kore.k stops at the
+# unnamed value's missing one-value fact). Those two edit the shared rule at t468's classes alone
+# (wRand, wRemove), so the family controls keep their ends under them. The family entries' own readings
+# at each class (KDMUTWAD): closure-none, t787-/t775-/t781-/t788-closure-none-taken (c995, c1276,
+# c1278, c1280); any-member, t787-/t775-/t781-/t788-any-member-taken (the dropped controls c1275,
+# c1277, c1279, c1281: {d} in place of KK-EQ-SILENT). KDPARAM: UNIFICATION's seven
+# (kk:t789-unification-world-results, its row unification-world-results) at a rule of their own,
+# t789-unification-rest, read at sort-parametric instances too; alternatives t789-closure-none-taken
+# and t789-any-member-taken (c1200; c1123, UNIFICATION's world control, is at this rule, not at
+# t468-world-rest).
 [[default]]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
 reading = "kk:t468-rand-uuid-results#rest"
-labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t789-unification-rest"]
+labels = ["KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest"]
+
+[[default]]
+entry = "kk:t787-io-world-results"
+parameter = "io-world-results"
+reading = "kk:t787-io-world-results#rest"
+labels = ["KORE-NATIVE.t468-world-rest"]
+
+[[default]]
+entry = "kk:t775-kreflection-world"
+parameter = "kreflection-world-results"
+reading = "kk:t775-kreflection-world#rest"
+labels = ["KORE-NATIVE.t468-world-rest"]
+
+[[default]]
+entry = "kk:t781-timer-world"
+parameter = "timer-results"
+reading = "kk:t781-timer-world#rest"
+labels = ["KORE-NATIVE.t468-world-rest"]
+
+[[default]]
+entry = "kk:t788-ffi-world-results"
+parameter = "ffi-world-results"
+reading = "kk:t788-ffi-world-results#rest"
+labels = ["KORE-NATIVE.t468-world-rest"]
+
+[[default]]
+entry = "kk:t789-unification-world-results"
+parameter = "unification-world-results"
+reading = "kk:t789-unification-world-results#rest"
+labels = ["KORE-NATIVE.t789-unification-rest"]
+
+[[default]]
+entry = "kk:t792-kreflection-sort-getsymbol"
+parameter = "kreflection-sort-getsymbol-results"
+reading = "kk:t792-kreflection-sort-getsymbol#rest"
+labels = ["KORE-NATIVE.t792-kreflection-rest"]
+
+[[default]]
+entry = "kk:t793-string-category-results"
+parameter = "string-category-results"
+reading = "kk:t793-string-category-results#rest"
+labels = ["KORE-NATIVE.t793-string-category-rest"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
@@ -447,11 +501,15 @@ labels = ["KORE-NATIVE.t183-substr-negative-start"]
 # COLLSLICE (HOOK-PLAN.md 5 (e), slice C3): two Set cell collections with an instance in common
 # have no concatenation, the Set sort's nilpotence carried to the collection's sort (kore.k
 # section 12, crossed at collCellSet). Controls: native/controls/c230-collslice-t207-cell-set-shared.
+# KDGAPS2 (KCore rel35, the row's scope at t207 (7)): FFI.free at one argument and a declared result
+# sort other than SortK{}, where the library's value .K is no element of that sort, has no value
+# (kore.k section 11, encodeH at hDotK). Control: native/controls/c1203-kdparam-t207-free-other-sig,
+# {}; rest's reading there, t207-free-off-sort-rest-taken, the residual c(fr(5)).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
@@ -626,6 +684,18 @@ parameter = "float-abs-infinity"
 point = "abs-infinity"
 reading = "kk:t143-float-special-operands/abs-infinity#abs-infinity"
 labels = ["KORE-NATIVE.t143-abs-infinity-named"]
+
+# FLOATHOST (kore.k, fRnd; q-hookprobe's measured row): floorFloat at a token Infinity is the operand
+# itself, the token of its sign and format as written (hInf). Alternatives: nan-and-negative-zero,
+# t143-floor-infinity-nan-and-negative-zero-taken (a NaN, which the writer answers with its ticket),
+# and rest, t143-floor-infinity-rest-taken (the unnamed application), both killed by
+# native/controls/c1560-float-floor-infinity.
+[[default]]
+entry = "kk:t143-float-special-operands"
+parameter = "float-floor-infinity"
+point = "floor-infinity"
+reading = "kk:t143-float-special-operands/floor-infinity#signed-limits"
+labels = ["KORE-NATIVE.t143-floor-infinity-signed-limits"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fZeroLit): a Float literal of value 0 names the zero of its written
 # sign, -0.0 the negative zero, which the writer spells -0.0pNxM. Alternative: rest, t290-rest-taken,
@@ -952,8 +1022,9 @@ labels = ["KORE-NATIVE.t717-update-improper-no-value"]
 
 # RANGE3: the removal at a range that holds no key, decided rest; since RANGE4 the application's
 # residual of unknown definedness, the rerun's mark read back by rmOn (kore.k section 12 (d), rmRem,
-# and removeAll's rmRemOne). Alternatives: remove-unchanged,
-# t717-remove-improper-range-remove-unchanged-taken; remove-no-value,
+# and removeAll's rmRemOne). Alternatives, the departure row's column mutants (the point has no
+# reading of its own, t717 (2), (4)): remove-unchanged, the text's M,
+# t717-remove-improper-range-remove-unchanged-taken; remove-no-value, the llvm column's,
 # t717-remove-improper-range-remove-no-value-taken. Control: native/controls/c1409-rangebuf-t717-remove-improper.
 [[default]]
 entry = "kk:t717-rangemap-update-improper-range"

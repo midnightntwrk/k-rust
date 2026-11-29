@@ -76,7 +76,13 @@ value = "some-or-none"
 
 [[note]]
 implementation = "kcore"
-text = "This entry's point is kk:t468-rand-uuid-results's at further hooks, so it is decided by t468's registry row, random-and-uuid-results, and adds no row of its own; that row is to cover the class of world hooks that are not total, with no stated value and no one-value fact."
+text = "This entry's point is kk:t468-rand-uuid-results's at further hooks, and it is decided by this entry's own registry row, timer-results, the same way random-and-uuid-results decides t468's: world hooks that are not total, with no stated value and no one-value fact."
+
+[default]
+parameter = "timer-results"
+reading = "rest"
+decided_by = "KCore"
+reason = '''TimerStart() and timerStop() (TIMER.timerStart, TIMER.timerStop) are world hooks: the value of each application is fixed by the world the run interacts with (the clock), which K's text does not model, and no sentence states a value, a single value or the absence of one at any argument (kk:t781-timer-world (4), (5)). So every value of the declared sort is consistent with the text, and so is no value. No value is the right one to recommend, so the default fixes none: in each interpretation the application has its own value or none (rest), and an implementation picks one and records its pick. closure-none (no value at any argument) and any-member (one unnamed value at each argument, the same at every occurrence) each add a sentence K's text does not write, and stay readings and mutants. This is kk:t468-rand-uuid-results's point at further hooks, decided the same way as random-and-uuid-results. A default names a hypothesis; it discharges nothing.'''
 
 [rules]
 hook = ["TIMER.timerStart", "TIMER.timerStop"]

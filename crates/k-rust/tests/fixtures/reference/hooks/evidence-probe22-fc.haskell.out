@@ -1,0 +1,72 @@
+\or{SortGeneratedTopCell{}}(
+    /* Created: Kore.Internal.OrPattern.toTermLike */
+    \and{SortGeneratedTopCell{}}(
+        Lbl'-LT-'generatedTop'-GT-'{}(
+            Lbl'-LT-'k'-GT-'{}(
+                kseq{}(
+                    /* Inj: */ inj{SortA{}, SortKItem{}}(Lblok{}()),
+                    dotk{}()
+                )
+            ),
+            Var'Unds'DotVar0:SortGeneratedCounterCell{}
+        ),
+        \equals{SortGeneratedTopCell{}, SortGeneratedTopCell{}}(
+            Lbl'-LT-'generatedTop'-GT-'{}(
+                Lbl'-LT-'k'-GT-'{}(
+                    kseq{}(
+                        /* Inj: */ inj{SortA{}, SortKItem{}}(Lblg{}(Lbla{}())),
+                        dotk{}()
+                    )
+                ),
+                Var'Unds'DotVar0:SortGeneratedCounterCell{}
+            ),
+            LblinitGeneratedTopCell{}(
+                /* InternalMap: */ /* concrete element: */ Lbl'UndsPipe'-'-GT-Unds'{}(
+                    /* Inj: */ inj{SortKConfigVar{}, SortKItem{}}(
+                        \dv{SortKConfigVar{}}("$PGM")
+                    ),
+                    /* Inj: */ inj{SortA{}, SortKItem{}}(Lblf{}(Lblc{}()))
+                )
+            )
+        )
+    ),
+    /* Created: Kore.Internal.OrPattern.toTermLike */
+    \and{SortGeneratedTopCell{}}(
+        LblinitGeneratedTopCell{}(
+            /* InternalMap: */ /* concrete element: */ Lbl'UndsPipe'-'-GT-Unds'{}(
+                /* Inj: */ inj{SortKConfigVar{}, SortKItem{}}(
+                    \dv{SortKConfigVar{}}("$PGM")
+                ),
+                /* Inj: */ inj{SortA{}, SortKItem{}}(Lblf{}(Lblc{}()))
+            )
+        ),
+        \not{SortGeneratedTopCell{}}(
+            \exists{SortGeneratedTopCell{}}(
+                Var'Unds'DotVar0:SortGeneratedCounterCell{},
+                \equals{SortGeneratedTopCell{}, SortGeneratedTopCell{}}(
+                    Lbl'-LT-'generatedTop'-GT-'{}(
+                        Lbl'-LT-'k'-GT-'{}(
+                            kseq{}(
+                                /* Inj: */ inj{SortA{}, SortKItem{}}(
+                                    Lblg{}(Lbla{}())
+                                ),
+                                dotk{}()
+                            )
+                        ),
+                        Var'Unds'DotVar0:SortGeneratedCounterCell{}
+                    ),
+                    LblinitGeneratedTopCell{}(
+                        /* InternalMap: */ /* concrete element: */ Lbl'UndsPipe'-'-GT-Unds'{}(
+                            /* Inj: */ inj{SortKConfigVar{}, SortKItem{}}(
+                                \dv{SortKConfigVar{}}("$PGM")
+                            ),
+                            /* Inj: */ inj{SortA{}, SortKItem{}}(
+                                Lblf{}(Lblc{}())
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
+)

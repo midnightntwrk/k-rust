@@ -169,6 +169,7 @@ t494-below-zero-below-zero-no-value-taken = ["defaults"]
 t494-below-zero-bound-at-or-after-taken = ["defaults"]
 t207-dedup-taken = ["defaults"]
 t207-rest-taken = ["defaults"]
+t207-free-off-sort-rest-taken = ["defaults"]
 t356-from-back-update-taken = ["defaults"]
 t356-rest-taken = ["defaults"]
 c1-collection-value-operand-unread = ["collections"]
@@ -366,14 +367,16 @@ t793-any-member-taken = ["defaults"]
 t468-closure-none-taken-undescribed = ["defaults"]
 # KKWORLD: the world-dependent hooks (HOOK-PLAN section 7). Not total, no stated value: t468's point,
 # decided rest (t468-closure-none-taken-world and t468-any-member-taken-world are t468's other two
-# readings). A written one-value fact: the unnamed
+# readings, at t468's own classes wRand and wRemove; the family hooks of t775, t781, t787 and t788 are
+# decided by their entries' own rows, rel32, and their mutants are those entries'). A written
+# one-value fact: the unnamed
 # application by the settled kk:t771-io-world-hooks (11) at IO.remove and kk:t296-total-silent-hook
 # elsewhere (probes of the reading t296 rejects, no reading claimed). FFI.free's stated .K by the
 # settled kk:t778-ffi-hooks-ffitype (2) (t778-free-rest-unread, a departure, no reading claimed).
 t468-closure-none-taken-world = ["defaults"]
 t468-any-member-taken-world = ["defaults"]
 # KDPARAM: UNIFICATION's seven take t468's point in kk:t789-unification-world-results (5), with its
-# readings, decided rest by t468's row, at a rule of their own (t789-unification-rest), at declarations
+# readings, decided rest by t789's own row unification-world-results (rel32), at a rule of their own (t789-unification-rest), at declarations
 # with and without sort parameters.
 t789-closure-none-taken = ["defaults"]
 t789-any-member-taken = ["defaults"]
@@ -406,9 +409,9 @@ t736-rest-taken = ["defaults"]
 t469-choice-key-or-range-choice-range-taken = ["defaults"]
 t469-choice-empty-empty-some-value-taken = ["defaults"]
 t716-least-first-taken = ["defaults"]
-t476-variable-first-taken = ["defaults"]
-t476-position-rest-taken = ["defaults"]
-t476-uncovered-no-value-taken = ["defaults"]
+t476-kvar-position-variable-first-taken = ["defaults"]
+t476-kvar-position-position-rest-taken = ["defaults"]
+t476-uncovered-argument-uncovered-no-value-taken = ["defaults"]
 t476-capture-not-prevented = ["hooks"]
 t476-bound-replaced = ["hooks"]
 t770-exhaustive-taken = ["defaults"]
@@ -441,3 +444,17 @@ t792-any-member-taken = ["defaults"]
 buffer-concat-prepends = ["hooks"]
 buffer-to-string-empty-none = ["hooks"]
 buffer-equal-as-written = ["hooks"]
+# FLOATHOST (kore.k, fRnd): t143's point floor-infinity, decided signed-limits; its two other readings.
+t143-floor-infinity-nan-and-negative-zero-taken = ["defaults"]
+t143-floor-infinity-rest-taken = ["defaults"]
+# FLOATHOST2 (kore.k, FLOATHOST): the guards before the host is called, each a settled entry's scope
+# (t247, t522, t523, t535, t536, t537) or the exactness argument at fRootFar; no registry row.
+t247-zero-tested-on-operand = ["hooks"]
+t522-inexact-root-accepted = ["hooks"]
+t522-far-bound-precision-only = ["hooks"]
+t522-far-degree-rounded-one = ["hooks"]
+t523-two-formats-called = ["hooks"]
+t523-zero-called = ["hooks"]
+t535-base-sign-unchecked = ["hooks"]
+t536-zero-divisor-unchecked = ["hooks"]
+t537-denominator-sign-unchecked = ["hooks"]

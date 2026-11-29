@@ -1,26 +1,47 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1277-kdmutwad-t775-kompileddir-dropped.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c1276-kdmutwad-t775-kompileddir-rest's, kd declared with hook{}("KREFLECTION.kompiledDir") at
-#   () : T, T a sort hooked STRING.String, function{}() and no total{}(), with a constant d, its one-value
-#   axiom and its apart axioms, and the rewrite axioms go => c(kd()) and c(X) => d, as at
-#   c741-resid-dropped-by-step. No name is read.
-#   The value of kd(), as at c1276: whether it has a value is kk:t468-rand-uuid-results's point, which
-#   kk:t775-kreflection-world (8) takes at KREFLECTION's world hooks with t468's readings, under the
-#   registry row random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation gives
-#   kd() its own String or none (kore.k section 11, KKWORLD, [t468-world-rest]).
-#   The end, per interpretation. Where kd() is one element v, go steps to c(v), c(v) to d (c(X) binds X to
-#   v), and d is final, apart from go and every c-term: {d}. Where kd() is none, go's right side denotes
-#   nothing (kk:t10-fn-innermost (2)), and under kk:t03-applied-rule-blocks's decided default
-#   applied-blocks go's rule applies and gives no successor, and go is no final configuration
-#   (kk:t06-final-configuration): {}. So the end is conditioned on kd()'s definedness, {d} where defined
-#   and {} where not. kore.k writes no conditioned end, so the answer is KK-EQ-SILENT (../SCHEMA.md 2.3,
-#   "A value the text names none of"), at the step from the c-term, whose successor d does not hold the
-#   residual the match bound to X (residsKeptWhy), as at c741.
+#   () : T, T a sort hooked STRING.String, function{}() and no total{}(), as K's text declares
+#   #kompiledDirectory (domains.md:2387), with a constant d, the one-value axioms of go, of every c-term
+#   and of d, their three apart axioms, and the rewrite axioms go => c(kd()) and c(X) => d
+#   (c741-resid-dropped-by-step's shape). No name is read: T is String's domain by its sort hook
+#   (kk:t405-hook-attribute [ruling.kore] (2), (3)).
+#   The value of kd(). K's text states no value of #kompiledDirectory: its sentence says what a run returns
+#   and presupposes a compiled definition's directory, a fact of the build and not of the text
+#   (kk:t775-kreflection-world (6)), so the symbol convention adds no sentence at kd (t405 [ruling.kore]
+#   (2)). kd is a function and not total, so in each model kd() is one string or nothing, the same at every
+#   occurrence (t775 (1), (2)); no one-value fact is written. Whether it has a value is
+#   kk:t468-rand-uuid-results's point (its (5)), which t775 (8) takes at KREFLECTION's five hooks with t468's
+#   readings: closure-none, any-member, rest.
+#   The steps, per interpretation. Where kd() is one string v, go's rule gives go the one successor c(v),
+#   one element by its one-value axiom; c(X) => d gives c(v) the successor d; no left side holds d (d is
+#   apart from go and from every c-term), so d is final (kk:t06-final-configuration): the finals are {d}.
+#   Where kd() is none, go's right side denotes nothing (kk:t10-fn-innermost: an application one of whose
+#   arguments denotes nothing denotes nothing), and whether go is final is kk:t03-applied-rule-blocks's
+#   point: under applied-blocks go's rule applies and gives no successor, and go is no final configuration
+#   (t06), so no state is final; under undefined-rhs-does-not-block go's rule has failed, no other rule
+#   applies at go, and go is final.
+#   The strict end. Under any-member the finals are {d}; under closure-none {}, or {go} under
+#   undefined-rhs-does-not-block. No one end follows from the text, and both points bear (../SCHEMA.md
+#   2.3, "Where a point bears", t03's even at a rule with no competitor): the end is open on
+#   kk:t775-kreflection-world and kk:t03-applied-rule-blocks.
+#   The end under the registry's decided defaults, kreflection-world-results's rest (kcore/open-points.toml,
+#   t775's own row at its five hooks, decided as t468's row random-and-uuid-results is) and
+#   rule-blocks-with-undefined-result's applied-blocks. Under
+#   rest each interpretation gives kd() one string or none; under applied-blocks the finals are {d} where
+#   kd() has a value and {} where it has none. So in every model the finals are exactly what d conjoined
+#   with the predicate \ceil(kd()) denotes. d does not hold kd(), so the condition is not absorbed
+#   (../SCHEMA.md 2.3, CONDNF, absorption): the end is the one conditioned final
+#   \and{SortS{}}(Lbld{}(), \ceil{SortT{}, SortS{}}(Lblkd{}())), one list in every model while what it
+#   denotes varies (as at c13-t13-uncovered). Under undefined-rhs-does-not-block it would hold go where
+#   kd() has none as well, so the end rests on t03's default as well as on t775's row.
 #   What this control tells. t775-any-member-taken (kd() one string the text does not name, at every
-#   interpretation) gives {d}; t775-closure-none-taken gives go no successor, {}.
+#   interpretation) gives {d}; t775-closure-none-taken gives {}; neither is this end. c1276, whose end
+#   holds the residual, cannot tell any-member from rest.
 
 [inputs]
 DEF = { "$file" = "c1277-kdmutwad-t775-kompileddir-dropped.kore" }
@@ -29,4 +50,4 @@ MODULE = "C1277-KDMUTWAD-T775-KOMPILEDDIR-DROPPED"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-EQ-SILENT\\\"\",\"String\"))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'And`(`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Patterns`(`kore'App`(#token(\"Lbld\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`kore'Patterns`(`kore'Ceil`(`kore'Sort'App`(#token(\"SortT\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sort'App`(#token(\"SortS\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'App`(#token(\"Lblkd\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

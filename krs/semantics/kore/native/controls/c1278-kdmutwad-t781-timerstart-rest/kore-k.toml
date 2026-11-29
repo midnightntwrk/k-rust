@@ -1,27 +1,39 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1278-kdmutwad-t781-timerstart-rest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: c995-kdworld-t468-time-rest's shape, with ts declared with hook{}("TIMER.timerStart") at
-#   () : K, function{}() and no total{}(), as K's text declares timerStart (timer.md:7), and the rewrite
-#   axiom go => c(ts()). No name is read.
-#   The value of ts(). TIMER.timerStart is world-dependent: what a run does there (it starts a clock)
-#   is outside the text, and no sentence names the element an application is (kk:t781-timer-world). ts is
-#   a function, so ts() is one element of K or nothing, the same at every occurrence in a model; no
-#   one-value fact is written. Whether it has a value is kk:t468-rand-uuid-results's point (its (5)), which
-#   kk:t781-timer-world (5) takes at TIMER's two hooks with t468's readings. The answer is taken under the
-#   registry row random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation gives
-#   the application its own element or none, and kore.k computes nothing there, the application staying a
-#   residual of unknown definedness (kore.k section 11, KKWORLD, [t468-world-rest]). go's rule has no
-#   requires, so it applies at go under t03's decided default applied-blocks; where ts() is one element v,
-#   c(v) is go's one successor, final (kk:t06-final-configuration); where it is none, c of it is none
-#   (kk:t10-fn-innermost (2)) and go has no final. So in every model c(ts()) denotes exactly the finals, its
-#   definedness condition absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
-#   CONDNF), as at c995. The end is that one final, unconditioned.
-#   What this control tells. t781-closure-none-taken (no value at any argument, at TIMER's hooks) gives
-#   go no successor under applied-blocks, {}; that is not the residual. Its any-member
-#   (t781-any-member-taken) writes the same final, the unnamed application; c1279 tells it.
+#   The text: go and c(K) at SortS{}, K the sort SortK{}; ts declared with hook{}("TIMER.timerStart") at
+#   () : K, function{}() and no total{}(), as K's text declares timerStart (timer.md:7); the one-value
+#   axioms of go and of every c-term and their apart axiom; and the rewrite axiom go => c(ts())
+#   (c995-kdworld-t468-time-rest's shape). SortK{} is K by its name (kk:t453-k-kitem-sort-hooks), which
+#   plays no part here: the hook states nothing (below), so no sort of ts is tested.
+#   The value of ts(). timer.md declares timerStart and has no prose: no sentence names a value
+#   (kk:t781-timer-world (1), (4)), so the symbol convention adds no sentence at ts
+#   (kk:t405-hook-attribute [ruling.kore] (2), its last sentence). ts is a function and not total, so in
+#   each model ts() is one element of K or nothing, the same at every occurrence (t781 (2), (3)); no
+#   one-value fact is written. Whether it has a value is kk:t468-rand-uuid-results's point (its (5)),
+#   which t781 (5) takes at TIMER's two hooks with t468's readings: closure-none, any-member, rest.
+#   The steps, per interpretation. Where ts() is one element v, go's rule gives go the one successor c(v),
+#   one element by its one-value axiom, and no left side holds it (go and the c-terms are apart), so it is
+#   final (kk:t06-final-configuration). Where ts() is none, c(ts()) denotes nothing (kk:t10-fn-innermost),
+#   and whether go is final is kk:t03-applied-rule-blocks's point: under applied-blocks go's rule applies
+#   and gives no successor, and go is no final configuration (t06); under undefined-rhs-does-not-block go's
+#   rule has failed and go is final.
+#   The strict end. Under closure-none the finals are {}, or {go} under undefined-rhs-does-not-block; under
+#   any-member, the unnamed c(ts()). No one end follows from the text, and both points bear (../SCHEMA.md
+#   2.3, "Where a point bears"): the end is open on kk:t781-timer-world and kk:t03-applied-rule-blocks.
+#   The end under the registry's decided defaults, timer-results's rest (kcore/open-points.toml, t781's
+#   own row at TIMER's two hooks, decided as t468's row random-and-uuid-results is) and
+#   rule-blocks-with-undefined-result's applied-blocks. In
+#   each model the finals are c(v) where ts() is v and none where ts() is none: exactly what the pattern
+#   c(ts()) denotes there. Its definedness condition is absorbed, ts() occurring in it under an application
+#   only (../SCHEMA.md 2.3, CONDNF, absorption), so the end is that one final, unconditioned. Under
+#   undefined-rhs-does-not-block it would hold go where ts() has none as well, so the end rests on t03's
+#   default as well as on t781's row.
+#   What this control tells. t781-closure-none-taken (no value at any argument) gives {}, which is not this
+#   end. t781-any-member-taken writes the same final, the unnamed application; c1279 tells it.
 
 [inputs]
 DEF = { "$file" = "c1278-kdmutwad-t781-timerstart-rest.kore" }

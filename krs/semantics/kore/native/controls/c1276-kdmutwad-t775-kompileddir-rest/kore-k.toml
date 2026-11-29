@@ -1,28 +1,41 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1276-kdmutwad-t775-kompileddir-rest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   The text: c995-kdworld-t468-time-rest's shape, with kd declared with hook{}("KREFLECTION.kompiledDir")
-#   at () : T, T a sort hooked STRING.String, function{}() and no total{}(), as K's text declares
-#   #kompiledDirectory (domains.md:2387), and the rewrite axiom go => c(kd()). No name is read.
-#   The value of kd(). KREFLECTION.kompiledDir is world-dependent: what a run reads (the directory the
-#   definition was compiled into) is outside the text, and no sentence names the element an application
-#   is (kk:t775-kreflection-world). kd is a function, so kd() is one string or nothing, the same at every
-#   occurrence in a model; no one-value fact is written. Whether it has a value is
-#   kk:t468-rand-uuid-results's point (its (5)), which kk:t775-kreflection-world (8) takes at
-#   KREFLECTION's world hooks with t468's readings. The answer is taken under the registry row
-#   random-and-uuid-results (kcore/open-points.toml), decided rest: each interpretation gives the
-#   application its own String or none, and kore.k computes nothing there, the application staying a
-#   residual of unknown definedness (kore.k section 11, KKWORLD, [t468-world-rest]). go's rule has no
-#   requires, so it applies at go under t03's decided default applied-blocks; where kd() is one element v,
-#   c(v) is go's one successor, final (kk:t06-final-configuration); where it is none, c of it is none
-#   (kk:t10-fn-innermost (2)) and go has no final. So in every model c(kd()) denotes exactly the finals, its
-#   definedness condition absorbed, the residual occurring under an application only (../SCHEMA.md 2.3,
-#   CONDNF), as at c995. The end is that one final, unconditioned.
-#   What this control tells. t775-closure-none-taken (no value at any argument, at KREFLECTION's world
-#   hooks) gives go no successor under applied-blocks, {}; that is not the residual. Its any-member
-#   (t775-any-member-taken) writes the same final, the unnamed application; c1277 tells it.
+#   The text: go and c(T) at SortS{}, T a sort hooked STRING.String; kd declared with
+#   hook{}("KREFLECTION.kompiledDir") at () : T, function{}() and no total{}(), as K's text declares
+#   #kompiledDirectory (domains.md:2387); the one-value axioms of go and of every c-term and their apart
+#   axiom; and the rewrite axiom go => c(kd()) (c995-kdworld-t468-time-rest's shape). No name is read: T is
+#   String's domain by its sort hook (kk:t405-hook-attribute [ruling.kore] (2), (3)).
+#   The value of kd(). K's text states no value of #kompiledDirectory: its sentence says what a run returns
+#   and presupposes a compiled definition's directory, a fact of the build and not of the text
+#   (kk:t775-kreflection-world (6)), so the symbol convention adds no sentence at kd (t405 [ruling.kore]
+#   (2)). kd is a function and not total, so in each model kd() is one string or nothing, the same at every
+#   occurrence (t775 (1), (2)); no one-value fact is written. Whether it has a value is
+#   kk:t468-rand-uuid-results's point (its (5)), which t775 (8) takes at KREFLECTION's five hooks with t468's
+#   readings: closure-none, any-member, rest.
+#   The steps, per interpretation. Where kd() is one string v, go's rule gives go the one successor c(v),
+#   one element by its one-value axiom, and no left side holds it (go and the c-terms are apart), so it is
+#   final (kk:t06-final-configuration). Where kd() is none, c(kd()) denotes nothing (kk:t10-fn-innermost),
+#   and whether go is final is kk:t03-applied-rule-blocks's point: under applied-blocks go's rule applies
+#   and gives no successor, and go is no final configuration (t06); under undefined-rhs-does-not-block go's
+#   rule has failed and go is final.
+#   The strict end. Under closure-none the finals are {}, or {go} under undefined-rhs-does-not-block; under
+#   any-member, the unnamed c(kd()). No one end follows from the text, and both points bear (../SCHEMA.md
+#   2.3, "Where a point bears"): the end is open on kk:t775-kreflection-world and
+#   kk:t03-applied-rule-blocks.
+#   The end under the registry's decided defaults, kreflection-world-results's rest (kcore/open-points.toml,
+#   t775's own row at its five hooks, decided as t468's row random-and-uuid-results is) and
+#   rule-blocks-with-undefined-result's applied-blocks. In
+#   each model the finals are c(v) where kd() is v and none where kd() is none: exactly what the pattern
+#   c(kd()) denotes there. Its definedness condition is absorbed, kd() occurring in it under an application
+#   only (../SCHEMA.md 2.3, CONDNF, absorption), so the end is that one final, unconditioned. Under
+#   undefined-rhs-does-not-block it would hold go where kd() has none as well, so the end rests on t03's
+#   default as well as on t775's row.
+#   What this control tells. t775-closure-none-taken (no value at any argument) gives {}, which is not this
+#   end. t775-any-member-taken writes the same final, the unnamed application; c1277 tells it.
 
 [inputs]
 DEF = { "$file" = "c1276-kdmutwad-t775-kompileddir-rest.kore" }

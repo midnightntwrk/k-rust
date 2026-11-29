@@ -562,9 +562,18 @@ pub(crate) fn run_session(
     // calling thread runs the mutations before them ([`super::ahead::Leads`]), as many
     // mutations ahead as the ceiling, on one worker fewer (one at least); every lead and every
     // job of a call's own pool is admitted by the command's one admission.
+    //
+    // The window does not grow with the rest made ahead. The runs budget bounds the runs held
+    // ahead, but it does not bound the loads: each lead made and not yet taken holds its mutant's
+    // load, and work ahead is admitted only while the jobs in flight and the loads held are fewer
+    // than the ceiling ([`crate::jobs::Admission::enter_ahead`]). A lead is queued as soon as its
+    // turn enters the window, and its rest only once it is made, so a wider window spends the
+    // ceiling's slots on farther turns' leads and their loads. Those slots would otherwise go to
+    // the nearer turns' rest, whose programs are the slow ones a turn waits for. With the window
+    // at the ceiling, the leads held can still leave no slot ahead.
     let leads = search.jobs.clone().map(|admission| {
         let window = admission.jobs().ceiling.get();
-        super::ahead::Leads::new(admission, window)
+        super::ahead::Leads::new(admission, window, search.lead_runs())
     });
     let parts = search.worker_parts();
     std::thread::scope(|scope| {
@@ -603,6 +612,12 @@ pub(crate) fn run_session(
                         leads.push(job);
                     }
                 }
+                #[cfg(test)]
+                if let Some(settle) = crate::results::SETTLE_BEFORE_TAKE
+                    .with(|settles| settles.borrow().get(&position).copied())
+                {
+                    leads.settle(position, settle);
+                }
                 search.lead = leads.take(position);
             }
             let (mut row, corpus_error) = match resolution {
@@ -614,6 +629,10 @@ pub(crate) fn run_session(
                 }
             };
             // A lead no call of the mutation took is dropped unread.
+            #[cfg(test)]
+            if search.lead.is_some() {
+                crate::results::UNFOLLOWED_LEADS.with(|leads| leads.set(leads.get() + 1));
+            }
             search.lead = None;
             if let Some(mismatch) = resolution_mismatches.remove(&index) {
                 search.mismatches.push(mismatch);
@@ -658,6 +677,26 @@ pub(crate) fn run_session(
                     mutation.id,
                     row["status"].as_str().unwrap_or("no status"),
                 ));
+                // `run --jobs`: what work ahead did so far, which depends on the schedule and no
+                // output reads ([`crate::jobs::AheadStats`]).
+                if leads.is_some()
+                    && let Some(admission) = &search.jobs
+                {
+                    let stats = admission.ahead_stats();
+                    progress(&format!(
+                        "run: ahead so far: {} admitted (at most {} at once), {} adopted, \
+                         {} cancelled past a kill; held back {} for a call's job, {} by the \
+                         runs budget, {} by the ceiling, {} by the memory",
+                        plural(stats.admitted as usize, "job"),
+                        stats.most,
+                        plural(stats.adopted as usize, "run"),
+                        plural(stats.cancelled as usize, "job"),
+                        stats.call_first,
+                        stats.budget,
+                        stats.ceiling,
+                        stats.memory,
+                    ));
+                }
             }
             if corpus_error {
                 // The corpus error of a call the projections' search made leaves the row its own
@@ -725,6 +764,12 @@ pub(crate) fn run_session(
             }
         }
     });
+    #[cfg(test)]
+    if let Some(admission) = &search.jobs {
+        crate::results::HELD_LEAD_RUNS.with(|held| held.set(admission.lead_runs_most()));
+        crate::results::CANCELLED_PAST_KILL
+            .with(|cancelled| cancelled.set(admission.ahead_stats().cancelled));
+    }
     drop(ahead);
     // Re-pin L1-4 fix 1 (review D5): `--verify` resolved every mutation of the list, so a memo
     // record that differs from the live resolution of a mutation it did not search (not selected

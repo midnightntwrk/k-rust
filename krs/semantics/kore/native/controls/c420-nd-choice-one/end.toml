@@ -8,8 +8,13 @@ The text: N is Int's domain and T Set's, by their sort hooks; cat, it, nil and c
 SET.element, SET.unit and SET.choice by their hooks, at the library's signature (t405 [ruling.kore]
 (2): ch at (T) : SortKItem{}, T's element it declared at (SortKItem{})); r and k are constructors.
 No axiom. The start is r(ch(it(k(5)))).
-The values. k(5) is one element (constructor, functional: kk:t397-functional-attribute-alone's
-decided default functional-axiom). it(k(5)) is the set of that one item (domains.md:737).
+The values. k carries constructor{}(), functional{}() and injective{}() and no axiom: k(5) has at
+least one value under every reading of kk:t396-ctor-attribute-alone, and exactly one under each of
+the decided defaults functional-axiom (kk:t397-functional-attribute-alone), one-value
+(kk:t400-ctor-functional) and unique-output (kk:t493-injective-attribute-alone), so no one of those
+points read otherwise moves the end. Were k(5) several elements, each would give the end below
+pointwise: the pattern r(k(5)) denotes the finals either way. it(k(5)) is the set of that one item
+(domains.md:737).
 The point. choice of a set gives an arbitrarily chosen element of it, the same for the same set
 (domains.md:799-801; kk:t206-collection-order-choice (1), kk:t451-collection-member-order (1)). At
 a set of one member that element is the member: no reading of t206 or t451 bears, since t206's

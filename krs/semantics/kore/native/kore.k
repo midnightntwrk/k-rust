@@ -67,16 +67,28 @@ module KORE-NATIVE
       <missing> .Set </missing>  // the module names in $MODULE's scope that no module of the text has
       <attrs> .Map </attrs>      // symbol or sort name |-> its attributes, a List of KoreApp
       <answer> .K </answer> <readings> $READINGS:KorePattern </readings>   // the hypotheses, never rewritten (section 14)
+      <namesNoDatum> noFinalsRun </namesNoDatum>   // whether every final of each run names no datum (section 5, finalsNameNoDatum); decides no end
     </kore>
 
   // The declared ends (kink's, FLOW.toml [[end]]). done(_), open(_) and nomodel(_) finish: an open
   // answer is a named silence, a nomodel one an inconsistency a settled entry rules. refused(_), a
   // ruled refusal, and unsupported(_), a construct not read yet, each refuse at an end of its own,
   // so no reason's form tells them apart. The reason is the id or ticket, a String. No answer: no class.
+  // Every done(Fs) finishes (../SCHEMA.md 2.3): Fs states the end in full, and a final holding an
+  // application whose value the text names none of (a residual or an unnamed value, section 7) is
+  // a complete answer, the term denoting that value.
+  // names-no-datum, a comparison property and no end: answerNamesNoDatum holds at a done(Fs) whose
+  // every final holds an element no datum names (finalsNameNoDatum, section 5, into the cell
+  // <namesNoDatum>). Such a final is compared as any other; the mark only explains a difference
+  // from an answer naming a datum there, one interpretation of the application. No [[end]] names
+  // it (FLOW.toml), so it decides no class.
   syntax Bool   ::= answerFinished(KoreCell)    [function, total, symbol(answerFinished)]
                   | answerRefused(KoreCell)     [function, total, symbol(answerRefused)]
                   | answerUnsupported(KoreCell) [function, total, symbol(answerUnsupported)]
+                  | answerNamesNoDatum(KoreCell) [function, total, symbol(answerNamesNoDatum)]
   syntax String ::= answerReason(KoreCell)      [function, symbol(answerReason)]
+  rule answerNamesNoDatum(<kore> <answer> done(_) </answer> <namesNoDatum> noDatum(B) </namesNoDatum> ... </kore>) => B
+  rule answerNamesNoDatum(_) => false [owise]
   rule answerFinished(<kore> <answer> done(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> open(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> nomodel(_) </answer> ... </kore>) => true
@@ -2112,7 +2124,12 @@ module KORE-NATIVE
   rule [t397-functional-attribute-meaning]: oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => noWhy
     requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool symHas(At, F, #token("functional", "KoreId"))
   // One value unstated: outside kk:t423-unstated-fact-conditional-end's ruling (its reason (7)).
-  rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
+  // Where the symbol is kk:t801-injective-function-symbol's (injFunctionOpen, section 3 "the decided
+  // defaults"), the one value turns on that entry's open point (unique-output states it, its other
+  // readings do not), which has no registry row: the ticket KK-T801-INJECTIVE-FUNCTION
+  // (TICKETS.toml), not a decided absence.
+  rule oneValueWhy(facts(Fu, _, _, At, Sy), F:KoreSymbolId)
+    => why(unsupported(#if injFunctionOpen(At, F) #then ticketInjFunction() #else ticketUnstated() #fi))
     requires notBool (oneValueStated(F in Fu, Sy, At, F) orBool injectiveOneValue(At, F)) andBool notBool symHas(At, F, #token("functional", "KoreId"))
   // Apart: a written sentence, or ctorApart (below: both symbols carry constructor{}(), under
   // kk:t396-ctor-attribute-alone's default constructors-for-sort). Two rules, one the negation of
@@ -2126,13 +2143,18 @@ module KORE-NATIVE
   rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool ovlBoth(Di, F, G) andBool notBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
   // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: false under
-  // kk:t493-injective-attribute-alone's default unique-output), or ctorOneWay (below: the symbol
+  // kk:t493-injective-attribute-alone's default unique-output, within that row's scope; false also
+  // outside it, where kore.k reads no one-way fact from the attribute), or ctorOneWay (below: the symbol
   // carries constructor{}(), under kk:t396-ctor-attribute-alone's default constructors-for-sort).
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => noWhy
     requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F)
   // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
-  // proposal no entry rules.
-  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
+  // proposal no entry rules. Where the symbol is kk:t801-injective-function-symbol's and the
+  // readings part there (injFunctionOpenWay, section 3 "the decided defaults"), the one-way fact
+  // turns on that entry's open point (injective-word states it, its other readings do not), which
+  // has no registry row: the ticket KK-T801-INJECTIVE-FUNCTION (TICKETS.toml), not a decided absence.
+  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId)
+    => why(unsupported(#if injFunctionOpenWay(At, F) #then ticketInjFunction() #else ticketUnstated() #fi))
     requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F))
 
   // ---------------------------------------------------------------- 3b. overload families (OVLSLICE, increment 1)
@@ -2396,8 +2418,39 @@ module KORE-NATIVE
   // (tex:1017-1027) and no one value.
   syntax Bool ::= injectiveOneValue(Map, KoreSymbolId) [function, total, symbol(injectiveOneValue)]
                 | injectiveOneWay(Map, KoreSymbolId)   [function, total, symbol(injectiveOneWay)]
-  rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))
+  // Its scope, the registry row's (keyed on the attributes written on the symbol): a symbol that
+  // does not carry function{}(), or that carries anywhere{}(). At a symbol that carries function{}()
+  // and not anywhere{}() the row does not reach: at RangeMap's r|-> (hook{}("RANGEMAP.elementRng"))
+  // kk:t469-rangemap-element-choice-writings's injective-word, which states no one value; at every
+  // other such symbol kk:t801-injective-function-symbol, unsettled with no registry row, which
+  // kore.k does not read (injFunctionOpen; oneValueWhy answers its ticket where the one value would
+  // rest on the attribute alone).
+  rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+  // The one-way fact has the same scope. Within the row, unique-output states no injectivity:
+  // false. Outside it kore.k reads no one-way fact from the attribute either, so the value is false
+  // at every symbol, and the scope shows in what the missing fact answers: at t801's symbols where
+  // its readings part (injFunctionOpenWay, below) oneWayWhy answers t801's ticket, not the unstated
+  // fact's. At r|-> kk:t469-rangemap-element-choice-writings's injective-word does state the no
+  // confusion, which this function does not read (the unstated fact's answer, as before).
   rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false
+  // kk:t801-injective-function-symbol's symbols: injective{}() and function{}(), no anywhere{}(),
+  // and not r|-> (t469's). Its readings agree at the corpus's only such symbols, _|->_ and SetItem,
+  // which also carry functional{}(), so t397's default gives their one value first and they never
+  // reach the ticket.
+  syntax Bool ::= injFunctionOpen(Map, KoreSymbolId) [function, total, symbol(injFunctionOpen)]
+  syntax String ::= ticketInjFunction() [function, total, symbol(ticketInjFunction)]
+  rule injFunctionOpen(At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
+       andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) =/=String "RANGEMAP.elementRng"
+  rule ticketInjFunction() => "KK-T801-INJECTIVE-FUNCTION"
+  // The one-way fact at those symbols: they also answer one-way questions at _|->_ and SetItem
+  // (functional{}() does not answer those), where t801 (2) and reason (6) rule that the readings do
+  // not part: two applications of hook{}("MAP.element") or hook{}("SET.element") at different
+  // arguments share no element by K's text under every reading. So the ticket is not theirs; kore.k
+  // does not read that sentence from the hook, and they keep the unstated fact's answer.
+  syntax Bool ::= injFunctionOpenWay(Map, KoreSymbolId) [function, total, symbol(injFunctionOpenWay)]
+  rule injFunctionOpenWay(At, F:KoreSymbolId)
+    => injFunctionOpen(At, F) andBool hookOf(At, F) =/=String "MAP.element" andBool hookOf(At, F) =/=String "SET.element"
   //
   // kk:t397-functional-attribute-alone, parameter functional-attribute-meaning, default
   // functional-axiom. The reading's statement: functional{}() "states the pattern for all x there is
@@ -3030,6 +3083,46 @@ module KORE-NATIVE
   rule endOfEv(evNoModel) => noModelEnd
   rule endOfEv(evNoModelAt(Id)) => noModelEndAt(Id)
   rule endOfEv(_) => stopEnd(unsupported(ticketEqS1())) [owise]   // several values where one is due
+  // Whether a run's finals name no datum (names-no-datum, answerNamesNoDatum, beside the declared
+  // ends; an observation that decides no end and changes no answer): read where the run
+  // ends with its finals (explore), under the readings it ran under, before they are written
+  // (endInOrder). Each run of the program (ordersRun's, a fork's one reading) joins its own, so the
+  // cell holds true only where every final of every run that reached its finals holds such an
+  // element; noFinalsRun where no run did (begun at no value, or a run that stopped). A run of no
+  // final is false: done of the empty set names that no state exists, a decided end.
+  // A final holds an element no datum names where it holds, at any depth, an application that is
+  //   - marked a residual in the readings (pResid, section 7, residual: [t13-rest], a hook's rest
+  //     through hookRestBy, t409's classes), of either definedness; or
+  //   - an unnamed value: of a function symbol the evaluation reads (unnamedSym, as match reads it,
+  //     section 4: a value holds no other application of one), or of an H1 hook whose value at
+  //     these arguments is hUnnamed (hookUnnamedAt, as headValueWhy reads it, section 12).
+  // Every other application is entered by its arguments; a \dv, a variable or another form names
+  // its datum or is no element of this kind.
+  syntax NoDatum ::= "noFinalsRun"    [symbol(noFinalsRun)]
+                   | noDatum(Bool)    [symbol(noDatum)]
+  syntax NoDatum ::= noDatumJoin(NoDatum, Bool) [function, total, symbol(noDatumJoin)]
+  rule noDatumJoin(noFinalsRun, B) => noDatum(B)
+  rule noDatumJoin(noDatum(A), B) => noDatum(A andBool B)
+  syntax Bool ::= finalsNameNoDatum(Facts, Map, List)                               [function, total, symbol(finalsNameNoDatum)]
+                | everyNamesNoDatum(Facts, Map, List)                               [function, total, symbol(everyNamesNoDatum)]
+                | namesNone(Facts, Map, KorePattern)                                [function, total, symbol(namesNone)]
+                | namesNoneAll(Facts, Map, KorePatterns)                            [function, total, symbol(namesNoneAll)]
+                | namesNoneAt(Bool, Facts, Map, KorePatterns)                       [function, total, symbol(namesNoneAt)]
+  rule finalsNameNoDatum(_, _, .List) => false
+  rule finalsNameNoDatum(Fa, Sg, L) => everyNamesNoDatum(Fa, Sg, L) [owise]
+  rule everyNamesNoDatum(_, _, .List) => true
+  rule everyNamesNoDatum(Fa, Sg, ListItem(P:KorePattern) L) => namesNone(Fa, Sg, P) andBool everyNamesNoDatum(Fa, Sg, L)
+  rule everyNamesNoDatum(_, _, _) => false [owise]
+  rule namesNone(_, Sg, P:KorePattern) => true requires pResid(P) in_keys(Sg)
+  rule namesNone(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
+    => namesNoneAt(unnamedSym(Fa, F) orBool hookUnnamedAt(h1Sym(cxSyOf(Fa), cxAtOf(Fa), F), Fa, F, Ps), Fa, Sg, Ps)
+    requires notBool pResid(`kore'App`(F, Ss, Ps)) in_keys(Sg)
+  rule namesNone(_, _, _) => false [owise]
+  rule namesNoneAt(true, _, _, _) => true
+  rule namesNoneAt(false, Fa, Sg, Ps) => namesNoneAll(Fa, Sg, Ps)
+  rule namesNoneAll(_, _, .KorePatterns) => false
+  rule namesNoneAll(Fa, Sg, `kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => namesNone(Fa, Sg, P) orBool namesNoneAll(Fa, Sg, Ps)
+
   syntax Answer ::= endAnswer(RunEnd) [function, total, symbol(endAnswer)]
                   | outAnswer(Answer) [function, total, symbol(outAnswer)]
   rule endAnswer(finalsEnd(Fs, _)) => done(Fs)
@@ -3240,7 +3333,8 @@ module KORE-NATIVE
     requires (notBool isValue(E) andBool notBool isNeeds(E)) orBool sizeOfVals(E) >=Int 2
   rule <k> begun(Cx, Rs, Sg, P:KorePattern, evNeeds(Pm, Rds)) => fork(Pm, Rds, begin(Cx, Rs, Sg, P)) ... </k>
 
-  rule <k> explore(_, _, _, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
+  rule <k> explore(Cx, _, Sg, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
+       <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), Sg, FL)) </namesNoDatum>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
   // The verdicts, the requires judged as far as a number bears (judgeReqs, above), once; then the
@@ -4225,7 +4319,12 @@ module KORE-NATIVE
   rule oneOf(Cx, vals(L)) => onlyValue(Cx, distinct(L, .List))
   rule oneOf(_, E) => E requires notBool isValue(E)
   rule settled(Cx, F:KoreSymbolId, Vs:KorePatterns, evNoMember) => uncovered(Cx, F, Vs)
-  rule settled(Cx, F:KoreSymbolId, _, vals(.List)) => #if oneValueWhy(cxFa(Cx), F) ==K noWhy #then evNoModel #else vals(.List) #fi
+  // No value by the equations: no model where F's one value is stated; at a symbol of
+  // kk:t801-injective-function-symbol's point (injFunctionOpen, section 3) whose one value nothing
+  // else states, the readings part (unique-output: no model; the others: no value), and no registry
+  // row decides them: the ticket KK-T801-INJECTIVE-FUNCTION; else no value.
+  rule settled(Cx, F:KoreSymbolId, _, vals(.List))
+    => #if oneValueWhy(cxFa(Cx), F) ==K noWhy #then evNoModel #else #if injFunctionOpen(cxAt(Cx), F) #then evStop(unsupported(ticketInjFunction())) #else vals(.List) #fi #fi
   rule settled(_, _, _, E) => E [owise]
 
   // The equalities of f at Vs (section 6), each judged as an equation is (jdgEq), against the
@@ -4988,10 +5087,12 @@ module KORE-NATIVE
   rule ticketHook()      => "KK-WAVE0-S2-HOOK"
   rule ticketParam()     => "KK-WAVE0-S2-PARAM"
   // FFI.free where section 11's KKWORLD does not read it (worldDecl): at a signature other than K's
-  // (SortKItem{}) : SortK{}, or in a text that declares no dotk{}() : SortK{}. K's text states #free's
-  // value, .K, at K's sorts only (kk:t778-ffi-hooks-ffitype (2)); what a hook is at other sorts is
-  // kk:t207-hook-result-sort's point, which kore.k does not read for FFI.free: its ticket, named
-  // under t207 (hookTicket, given to the gate's symGate where it names a hooked symbol).
+  // (SortKItem{}) : SortK{} at the result sort SortK{} (another argument sort or arity), or in a text
+  // that declares no dotk{}() : SortK{}, or without function{}(). K's text states #free's value, .K,
+  // at K's sorts only (kk:t778-ffi-hooks-ffitype (2)); what a hook is at other sorts is
+  // kk:t207-hook-result-sort's point, which kore.k reads for FFI.free only at one argument and a
+  // result sort other than SortK{} ([t207-free-off-sort-no-value], section 11): elsewhere its ticket,
+  // named under t207 (hookTicket, given to the gate's symGate where it names a hooked symbol).
   syntax String ::= ticketFreeSig()             [function, total, symbol(ticketFreeSig)]
                   | hookTicket(Map, KoreSymbolId) [function, total, symbol(hookTicket)]
   rule ticketFreeSig() => "KK-T207-FFI-FREE-SIG"
@@ -6217,7 +6318,11 @@ module KORE-NATIVE
   // KDPARAM (silentParamApp), by these rules; one without function{}() keeps the gate's ticket:
   // t468's point is of a function. FFI.free at another signature, or where the text declares no
   // dotk{}() : SortK{}, is kk:t207-hook-result-sort's point (a hook at sorts where K's text does not
-  // state it) and answers its ticket, KK-T207-FFI-FREE-SIG (hookTicket, section 10).
+  // state it). At one argument and a result sort other than SortK{} it has no value under t207's
+  // decided hook-carries ([t207-free-off-sort-no-value], freeOffDecl: .K is no element of that
+  // sort); at the result sort SortK{} with another argument sort or another arity, or at K's
+  // signature where the text declares no dotk{}(), it answers its ticket, KK-T207-FFI-FREE-SIG
+  // (hookTicket, section 10).
   //   Which hooks are world-dependent is a fact of the catalogue, not of kore.k's rules: worldClass is
   // its explicit set, the 42 hooks N1.json's hook rows class W (n1/N1.json rows[].detail.class), each
   // under the entry N1's row names; native/tools/undescribed.ts --check compares this set with N1's by
@@ -6280,6 +6385,7 @@ module KORE-NATIVE
                 | worldSym(Map, Map, KoreSymbolId)        [function, total, symbol(worldSym)]
                 | worldDecl(WorldClass, Map, SymDecl)     [function, total, symbol(worldDecl)]
                 | freeDecl(SymDecl)                       [function, total, symbol(freeDecl)]
+                | freeOffDecl(SymDecl)                    [function, total, symbol(freeOffDecl)]
                 | dotkDecl(Map)                           [function, total, symbol(dotkDecl)]
                 | dotkIs(SymDecl)                         [function, total, symbol(dotkIs)]
   rule worldHook(H) => worldClass(H) =/=K wNone
@@ -6287,11 +6393,17 @@ module KORE-NATIVE
     => worldHook(hookOf(At, F)) andBool worldDecl(worldClass(hookOf(At, F)), Sy, {Sy:Map [ F ]}:>SymDecl) andBool symHas(At, F, #token("function", "KoreId"))
     requires F in_keys(Sy)
   rule worldSym(Sy, _, F:KoreSymbolId) => false requires notBool F in_keys(Sy)
-  rule worldDecl(wFree, Sy, D) => freeDecl(D) andBool dotkDecl(Sy)
+  rule worldDecl(wFree, Sy, D) => (freeDecl(D) andBool dotkDecl(Sy)) orBool freeOffDecl(D)
   rule worldDecl(W, _, D) => undDecl(D) requires W =/=K wFree
   rule freeDecl(sym(.KoreSortVars, `kore'Sorts`(A:KoreSort, .KoreSorts), R:KoreSort, _))
     => A ==K `kore'Sort'App`(#token("SortKItem", "KoreId"), .KoreSorts) andBool R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
   rule freeDecl(_) => false [owise]
+  // FFI.free at one argument and a declared result sort other than SortK{} (kk:t207-hook-result-sort
+  // (7)): the library's value .K is no element of that sort, which [t207-free-off-sort-no-value]
+  // (encodeH at hDotK) answers.
+  rule freeOffDecl(sym(.KoreSortVars, `kore'Sorts`(_:KoreSort, .KoreSorts), R:KoreSort, _))
+    => R =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+  rule freeOffDecl(_) => false [owise]
   rule dotkDecl(Sy) => dotkIs({Sy:Map [ #token("dotk", "KoreId") ]}:>SymDecl) requires #token("dotk", "KoreId") in_keys(Sy)
   rule dotkDecl(Sy) => false requires notBool (#token("dotk", "KoreId") in_keys(Sy))
   rule dotkIs(sym(.KoreSortVars, .KoreSorts, R:KoreSort, _)) => R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
@@ -6310,7 +6422,20 @@ module KORE-NATIVE
   syntax HVal ::= "hDotK"               [symbol(hDotK)]   // .K, the empty sequence dotk{}() (kk:t104-kseq-attributes)
                 | worldOne(WorldClass)  [function, total, symbol(worldOne)]
                 | worldRest(WorldClass) [function, total, symbol(worldRest)]
-  rule encodeH(_, hDotK) => vals(ListItem(`kore'App`(#token("dotk", "KoreId"), .KoreSorts, .KorePatterns)))
+  rule encodeH(R:KoreSort, hDotK) => vals(ListItem(`kore'App`(#token("dotk", "KoreId"), .KoreSorts, .KorePatterns)))
+    requires R ==K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
+  // The library's value .K at a declared result sort other than SortK{}: FFI.free there
+  // (freeOffDecl), kk:t207-hook-result-sort's point (7), registry row hook-at-declared-sort, decided
+  // hook-carries (native/DEFAULTS.toml): the hooked symbol is the library operation's graph at the
+  // declared sorts, its result taken at the declared result sort. .K is an element of K's sort and of
+  // no other (t207 (1): a value outside the declared sort is never the application's), so that graph
+  // holds no pair at the argument, and the application has no value, as at an argument where an
+  // operation has none (kk:t778-ffi-hooks-ffitype (2) states the operation's value, so the point is
+  // not silent). The alternative, taken (MUTATIONS.toml): t207-free-off-sort-rest-taken, rest's
+  // reading at (7), an element of the declared sort or none per interpretation (the residual). dedup
+  // is hook-carries' at (7) and has no edit here.
+  rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => vals(.List)
+    requires R =/=K `kore'Sort'App`(#token("SortK", "KoreId"), .KoreSorts)
   rule [t771-remove-unnamed]: worldOne(wRemove) => hUnnamed
   rule [t296-world-unnamed]: worldOne(W) => hUnnamed requires W =/=K wRemove andBool W =/=K wFree andBool W =/=K wNone
   rule worldOne(wFree) => worldRest(wFree)   // the stated value, whether or not a one-value fact is written
@@ -6802,11 +6927,11 @@ module KORE-NATIVE
   // does not carry, ticketStrUnnamed) and rest (t174-rest-taken: the point's ticket, ticketChrOrd).
   // A surrogate's number is a code point, no point of t174's: chrChar there is kk:t712-chrchar-surrogate's
   // point, parameter chrchar-surrogate-number, decided default rest. Under string-surrogate-code-points'
-  // decided scalar-values-only (t405 reason (12)) no String holds a surrogate, so no character has the
+  // decided scalar-values-only (kk:t802-string-surrogate-characters's point) no String holds a surrogate, so no character has the
   // number, and the text states neither a value nor that there is none: each interpretation gives its
   // own String or none, and the application stays a residual of unknown definedness (h2Rest, as
   // [t494-below-zero-rest]). Alternative: no-value, t712-no-value-taken. surrogate-string stands only
-  // with t405's mutant surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
+  // with t802's surrogates-are-characters, a String no host value holds (native/UNMUTATED.toml).
   rule [t174-chr-no-value]: chrDom(ListItem(hInt(V))) => h2None requires V <Int 0 orBool V >Int 1114111
   rule [t712-chrchar-surrogate-rest]: chrDom(ListItem(hInt(V))) => h2Rest requires V >=Int 55296 andBool V <=Int 57343
   rule chrDom(_) => h2In [owise]
@@ -7769,7 +7894,7 @@ module KORE-NATIVE
   //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: a
   //     surrogate escape in a literal is no escape of KORE's and is not read (decodeLit: decBad,
   //     ticketDv), chrChar at a surrogate's number is a residual, never a String value
-  //     ([t712-chrchar-surrogate-rest]; t405 (12)'s point, which the registry row string-surrogate-code-points decides
+  //     ([t712-chrchar-surrogate-rest]; kk:t802-string-surrogate-characters's point, which the registry row string-surrogate-code-points decides
   //     scalar-values-only: no String holds a surrogate), and the host's String holds scalar values
   //     only. So t543's point has no instance here and no rule (native/UNMUTATED.toml).
   //   - decodeBytes at a listed name (decDom): .Bytes is "" (t539), the host's. A length that is no
@@ -8465,7 +8590,7 @@ module KORE-NATIVE
   // row decides with the value 'some' states exactly one value and names none (../SCHEMA.md 2.2):
   // the operation is a function, so its application there is one element. kore.k writes that
   // decision once, in the hook's value: hookValue answers hUnnamed at the point (section 15's
-  // FLOATSLICE: rule t143-zero-result-sign-rest; maxValueFloat's zero, fMaxBy, the text's own
+  // FLOATSLICE: rule t145-mixed-formats-some-value; maxValueFloat's zero, fMaxBy, the text's own
   // statement), and hookApp writes the application itself (hookRestBy, unnamedValue). So the head's
   // one value is read from that same answer, never from a second statement of the row: F an H1 hook
   // at its signature (h1Sym, the dispatch evAppAt takes) whose value at these arguments, read as
@@ -11822,6 +11947,160 @@ module KORE-NATIVE
   rule fS2fBack(D) => hTicket(fTk(D)) [owise]
   rule [t470-string2float-off-syntax-none]: fS2fStr(true) => hNoValue
   rule fS2fStr(false) => hTicket(ticketFloatPointUnread())
+
+  // FLOATHOST (2026-11-29): floorFloat, ceilFloat, truncFloat, maxFloat, minFloat and rootFloat, which
+  // krust, kore.k's host, evaluates, are called inside the domain their entries rule, each guard
+  // decided before the host is asked; ^Float, %Float and #Rat2Float, which it does not evaluate
+  // (crates/k-rust-backend/src/builtin/evaluated.rs, NOT_EVALUATED), answer a kore.k ticket at their
+  // hook, KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-<HOOK> (native/TICKETS.toml), as MINT's host gaps do: a
+  // limit of the host, never a reason to compute the hook in K, closing when krust evaluates it.
+  rule hookSig("FLOAT.floor") => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.ceil")  => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.trunc") => hsig(ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.max")   => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.min")   => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.root")  => hsig(ListItem("FLOAT.Float") ListItem("INT.Int"), "FLOAT.Float")
+  rule hookSig("FLOAT.pow")   => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.rem")   => hsig(ListItem("FLOAT.Float") ListItem("FLOAT.Float"), "FLOAT.Float")
+  rule hookSig("FLOAT.rat2float") => hsig(ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int") ListItem("INT.Int"), "FLOAT.Float")
+  rule hookValue("FLOAT.floor", ListItem(hFl(D))) => fRnd(fFloor, D)
+  rule hookValue("FLOAT.ceil", ListItem(hFl(D)))  => fRnd(fCeil, D)
+  rule hookValue("FLOAT.trunc", ListItem(hFl(D))) => fRnd(fTrunc, D)
+  rule hookValue("FLOAT.max", ListItem(hFl(A)) ListItem(hFl(B))) => fMaxMin(true, A, B)
+  rule hookValue("FLOAT.min", ListItem(hFl(A)) ListItem(hFl(B))) => fMaxMin(false, A, B)
+  rule hookValue("FLOAT.root", ListItem(hFl(D)) ListItem(hInt(N))) => fRoot(D, N)
+  rule hookValue("FLOAT.pow", ListItem(hFl(A)) ListItem(hFl(B))) => fGap(fgPow, A, B)
+  rule hookValue("FLOAT.rem", ListItem(hFl(A)) ListItem(hFl(B))) => fGap(fgRem, A, B)
+  rule hookValue("FLOAT.rat2float", ListItem(hInt(_)) ListItem(hInt(D)) ListItem(hInt(P)) ListItem(hInt(E))) => fR2f(fField(P, E), D)
+  syntax Bool ::= fOneFmt(Float, Float) [function, total, symbol(fOneFmt)]   // two data of one format
+  rule fOneFmt(X, Y) => precisionFloat(X) ==Int precisionFloat(Y) andBool exponentBitsFloat(X) ==Int exponentBitsFloat(Y)
+  // floorFloat, ceilFloat and truncFloat, total (1610-1612), by kk:t247-float-round-integral
+  // (settled): at a number the integer the sentence names (below it, above it, towards zero; the
+  // operand itself at an integral value), a datum of the operand's format, the host's value. Where
+  // that value is 0 (floorFloat(0.5), ceilFloat(-0.5), truncFloat(-0.0)), t247 (4): both zeros have
+  // the value 0 and the sentence names neither, so the result is a zero of the operand's format whose
+  // sign is unnamed (hZeroAny, FLOATZERO), never the host's zero (rule t247-integral-zero-unnamed);
+  // otherwise the host's datum (t247-integral-host). The zero is tested on the host's result, not the
+  // operand: every operand in (-1, 1) gives 0 at one of the three.
+  //   floorFloat at a token Infinity: kk:t143-float-special-operands's point floor-infinity, decided
+  // signed-limits (registry parameter float-floor-infinity, measured): the operand itself, the token
+  // as written, of its sign and format (hInf), with no host call (rule t143-floor-infinity-signed-limits).
+  // Alternatives: nan-and-negative-zero, a NaN, which the writer does not carry (its ticket, as at a
+  // host NaN; t143-floor-infinity-nan-and-negative-zero-taken), and rest, one value no sentence names,
+  // the unnamed application (t143-floor-infinity-rest-taken). The point speaks of floorFloat alone:
+  // ceilFloat and truncFloat at a token keep the token's ticket. A NaN literal and a literal kore.k does
+  // not compute keep theirs.
+  syntax FRnd ::= "fFloor" [symbol(fFloor)] | "fCeil" [symbol(fCeil)] | "fTrunc" [symbol(fTrunc)]
+  syntax HVal ::= fRnd(FRnd, FDat)                [function, total, symbol(fRnd)]
+                | fRndAt(Float, Float)            [function, total, symbol(fRndAt)]   // the host's value, the operand
+                | fRndBy(Bool, Float, Int, Int)   [function, total, symbol(fRndBy)]   // the value is 0, the value, the operand's format
+  syntax Float ::= fRndHost(FRnd, Float) [function, total, symbol(fRndHost)]
+  rule fRndHost(fFloor, F) => floorFloat(F)
+  rule fRndHost(fCeil, F)  => ceilFloat(F)
+  rule fRndHost(fTrunc, F) => truncFloat(F)
+  rule fRnd(Op, fVal(F)) => fRndAt(fRndHost(Op, F), F)
+  rule fRndAt(R, F) => fRndBy(R ==Float 0.0, R, precisionFloat(F), exponentBitsFloat(F))
+  rule [t247-integral-zero-unnamed]: fRndBy(true, _, N, M) => hZeroAny(N, M)
+  rule [t247-integral-host]: fRndBy(false, R, _, _) => hFloat(R)
+  rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)
+  rule fRnd(fCeil, fInf(_, _, _))  => hTicket(ticketFloatInfinity())
+  rule fRnd(fTrunc, fInf(_, _, _)) => hTicket(ticketFloatInfinity())
+  rule fRnd(_, fNaN(_, _)) => hTicket(ticketFloatNaN())
+  rule fRnd(_, fSome(T))   => hTicket(T)
+  rule fRnd(_, fMaybe(T))  => hTicket(T)
+  // maxFloat and minFloat, not total (1622-1623), by kk:t523-float-max-min (settled): at two finite
+  // data of one format, neither a zero, the one of larger (smaller) value, or that datum where both are
+  // one, which is an operand and the host's value (rules t523-max-host, t523-min-host). Two zeros
+  // (0.0 and -0.0, one value, two data), a zero beside another number, two formats, a NaN and a token
+  // are not ruled (t523 (5)): ticketFloatPointUnread, or the operand's ticket.
+  syntax HVal ::= fMaxMin(Bool, FDat, FDat)         [function, total, symbol(fMaxMin)]     // max, the operands
+                | fMaxMinBy(Bool, Bool, Float, Float) [function, total, symbol(fMaxMinBy)] // one format and no zero, max
+  rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)
+  rule fMaxMin(_, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  rule [t523-max-host]: fMaxMinBy(true, true, X, Y)  => hFloat(maxFloat(X, Y))
+  rule [t523-min-host]: fMaxMinBy(true, false, X, Y) => hFloat(minFloat(X, Y))
+  rule fMaxMinBy(false, _, _, _) => hTicket(ticketFloatPointUnread())
+  // rootFloat, not total (1607), by kk:t522-float-root (settled): at a finite F of positive value and
+  // N >= 1 the Nth root, where the one real r > 0 with r^N = F is the value of a datum of F's format,
+  // is that datum; where it is none the text states neither a value nor that there is none (t522 (4)),
+  // the reading's some-or-none, a residual (rule t522-root-inexact-rest). kore.k asks the host for its
+  // root R and tests in K, exactly, whether R is that datum: R a positive finite datum of F's format
+  // with R^N = F (rule t522-root-exact), r being unique. The test is in integers: R = I * 2^U and
+  // F = J * 2^V with I and J odd (fOddQ of each significand at its least bit, fUlpOf and fSigAt), and
+  // R^N = F exactly where I^N = J and N * U = V. I^N is built only where it can equal J: at I = 1 the
+  // test is J = 1, and at an odd I >= 3 with N above F's precision P, I^N > 2^P > J, so false with no
+  // power built (a text's N is any Int). A zero, a negative operand, N <= 0, a NaN and a token are not
+  // ruled (t522 (6)): ticketFloatPointUnread, or the operand's ticket.
+  //   A degree beyond the format, decided by the same exactness test with no host call (FLOATHOST2):
+  // where N > P and N > |V|, F = J * 2^V as above, only F = 1 has an exact root, and that root is F.
+  // For if R = I * 2^U is a datum with R^N = F, then I^N = J and N * U = V; J is odd and below 2^P,
+  // and an odd I >= 3 gives I^N >= 3^N > 2^P, so I = 1 = J; and N * U = V with N > |V| leaves U = 0 =
+  // V, so F = 1 = R. Conversely at F = 1 the real root is 1, the value of F itself. So there the
+  // answer is F (rule t522-root-far-one), elsewhere the residual (t522-root-far-inexact-rest), and the
+  // host is asked only at N <= P or N <= |V|, where a root 2^(V/N) of a power of two may exist.
+  syntax HVal ::= fRoot(FDat, Int)              [function, total, symbol(fRoot)]
+                | fRootBy(Bool, Float, Int)     [function, total, symbol(fRootBy)]    // F > 0 and N >= 1
+                | fRootFar(FQ, Float, Int)      [function, total, symbol(fRootFar)]   // F's odd form, F, N
+                | fRootFarBy(Bool, Bool, Float, Int) [function, total, symbol(fRootFarBy)]   // N beyond P and |V|, F = 1, F, N
+                | fRootChk(Float, Float, Int)   [function, total, symbol(fRootChk)]   // the host's R, F, N
+                | fRootCmp(Bool, Float, Float, Int) [function, total, symbol(fRootCmp)]   // R a positive finite datum of F's format
+                | fRootAt(Bool, Float)          [function, total, symbol(fRootAt)]    // R^N = F, R
+  syntax FQ ::= fOddQ(Int, Int) [function, total, symbol(fOddQ)]   // I * 2^U with I odd (at I > 0)
+  syntax Bool ::= fPowEq(FQ, FQ, Int, Int)                    [function, total, symbol(fPowEq)]    // R's, F's, N, P
+                | fPowSel(Bool, Bool, Int, Int, Int, Int, Int) [function, total, symbol(fPowSel)]   // I = 1, N <= P, I, U, J, V, N
+  rule fRoot(fVal(F), N) => fRootBy(F >Float 0.0 andBool N >=Int 1, F, N)
+  rule fRoot(D, _) => hTicket(fTk(D)) [owise]
+  rule fRootBy(false, _, _) => hTicket(ticketFloatPointUnread())
+  rule fRootBy(true, F, N) => fRootFar(fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), F, N)
+  rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F) andBool N >Int absInt(V), J ==Int 1 andBool V ==Int 0, F, N)
+  rule fRootFarBy(false, _, F, N) => fRootChk(rootFloat(F, N), F, N)
+  rule [t522-root-far-one]: fRootFarBy(true, true, F, _) => hFloat(F)
+  rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, _, _) => hRest
+  rule fRootChk(R, F, N) => fRootCmp(fOneFmt(R, F) andBool R >Float 0.0 andBool notBool fBeyond(R), R, F, N)
+  rule fRootCmp(true, R, F, N)
+    => fRootAt(fPowEq(fOddQ(fSigAt(R, fUlpOf(R)), fUlpOf(R)), fOddQ(fSigAt(F, fUlpOf(F)), fUlpOf(F)), N, precisionFloat(F)), R)
+  rule fRootCmp(false, _, _, _) => hRest
+  rule [t522-root-exact]: fRootAt(true, R) => hFloat(R)
+  rule [t522-root-inexact-rest]: fRootAt(false, _) => hRest
+  rule fOddQ(I, U) => fOddQ(I /Int 2, U +Int 1) requires I >Int 0 andBool I %Int 2 ==Int 0
+  rule fOddQ(I, U) => fq(I, 1, U) requires notBool (I >Int 0 andBool I %Int 2 ==Int 0)
+  rule fPowEq(fq(I, _, U), fq(J, _, V), N, P) => fPowSel(I ==Int 1, N <=Int P, I, U, J, V, N)
+  rule fPowSel(true, _, _, U, J, V, N) => J ==Int 1 andBool N *Int U ==Int V
+  rule fPowSel(false, true, I, U, J, V, N) => I ^Int N ==Int J andBool N *Int U ==Int V
+  rule fPowSel(false, false, _, _, _, _, _) => false
+  // ^Float and %Float (1555-1558, 1563, 1567) and #Rat2Float (rat.md:226), which krust does not
+  // evaluate. Inside the domain their entries rule the value is the host's: ^Float at two data of one
+  // format of positive values (kk:t535-float-pow-exact), %Float at two finite data of one format, the
+  // divisor nonzero (kk:t536-float-rem-non-tie; a tie, kk:t146-float-rem-tie, is not told apart here,
+  // its answer a ticket either way), #Rat2Float at a positive denominator and a format the host computes
+  // (kk:t537-rat2float-nearest): the hook's host ticket there. Elsewhere ticketFloatPointUnread (two
+  // formats, a value outside the domain, a nonpositive field, which t442 rules at maxValueFloat and
+  // Int2Float only), a format the host does not compute its ticket, a literal kore.k does not compute
+  // its own.
+  syntax FGap ::= "fgPow" [symbol(fgPow)] | "fgRem" [symbol(fgRem)]
+  syntax HVal ::= fGap(FGap, FDat, FDat)     [function, total, symbol(fGap)]
+                | fGapBy(Bool, FGap)         [function, total, symbol(fGapBy)]   // inside the ruled domain
+                | fR2f(FField, Int)          [function, total, symbol(fR2f)]     // the format, the denominator
+  syntax Bool ::= fGapDom(FGap, Float, Float) [function, total, symbol(fGapDom)]
+  syntax String ::= fGapTk(FGap) [function, total, symbol(fGapTk)]
+  rule fGap(G, fVal(X), fVal(Y)) => fGapBy(fOneFmt(X, Y) andBool fGapDom(G, X, Y), G)
+  rule fGap(_, A, B) => hTicket(tLess(fTk(A), fTk(B))) [owise]
+  rule fGapDom(fgPow, X, Y) => X >Float 0.0 andBool Y >Float 0.0
+  rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0
+  rule fGapBy(true, G) => hTicket(fGapTk(G))
+  rule fGapBy(false, _) => hTicket(ticketFloatPointUnread())
+  rule fGapTk(fgPow) => ticketFloatUnevaluatedPow()
+  rule fGapTk(fgRem) => ticketFloatUnevaluatedRem()
+  rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0
+  rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0
+  rule fR2f(fldTk(T), _) => hTicket(T)
+  rule fR2f(fldNone, _) => hTicket(ticketFloatPointUnread())
+  syntax String ::= ticketFloatUnevaluatedPow()       [function, total, symbol(ticketFloatUnevaluatedPow)]        // ^Float
+                  | ticketFloatUnevaluatedRem()       [function, total, symbol(ticketFloatUnevaluatedRem)]        // %Float
+                  | ticketFloatUnevaluatedRat2float() [function, total, symbol(ticketFloatUnevaluatedRat2float)]  // #Rat2Float
+  rule ticketFloatUnevaluatedPow()       => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW"
+  rule ticketFloatUnevaluatedRem()       => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM"
+  rule ticketFloatUnevaluatedRat2float() => "KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT"
 
   // ================================================================ 16. injections (PARAM)
   //

@@ -1,0 +1,3 @@
+terminate called after throwing an instance of 'std::invalid_argument'
+  what():  [hook_LIST_updateAll]: Length is too large for updateAll: -3
+timeout: the monitored command dumped core

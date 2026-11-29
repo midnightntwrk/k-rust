@@ -17,7 +17,8 @@ it has none (kk:t530-string-category-directionality; kk:t793-string-category-res
 attribute states nothing, and at the written text the symbol convention adds nothing
 (kk:t405-hook-attribute reason (14), [ruling.kore] (2)). cat is a function, so cat("A") is one string or
 nothing; no one-value fact is written. Whether it has a value is kk:t468-rand-uuid-results's point,
-which t793 takes at this hook, decided rest (registry parameter random-and-uuid-results): the application
+which t793 takes at this hook, decided rest by t793's own row (registry parameter
+string-category-results): the application
 stays a residual of unknown definedness (kore.k section 11, HOOK-UNDESCRIBED,
 [t793-string-category-rest]). As at c820, go's one successor is c(cat("A")) where cat("A") has a value
 and go has no final where it has none, so the end is that one final, unconditioned (../SCHEMA.md 2.3,
@@ -25,8 +26,8 @@ CONDNF).
 The strict end. The text does not decide t793's point: under closure-none cat("A") has no value and go
 has no final, {}; under any-member and rest the final holds a value no sentence names. No one end
 follows from the text, so the strict end is open on kk:t793-string-category-results. The end above is
-the [default_end], under the registry's decided default rest (parameter random-and-uuid-results,
-kk:t468-rand-uuid-results's row, which t793 takes over).
+the [default_end], under the registry's decided default rest (parameter string-category-results,
+kk:t793-string-category-results's own row, decided as t468's row random-and-uuid-results is).
 What this control tells. t793-closure-none-taken (no value at any argument) gives go no successor under
 applied-blocks, {}; that is not the residual. Before KKUNDESC kore.k answered KK-WAVE0-S2-HOOK here.
 '''
@@ -36,4 +37,4 @@ open = "kk:t793-string-category-results"
 
 [default_end]
 finals = ['Lblc{}(Lblcat{}(\dv{SortT{}}("A")))']
-defaults = { random-and-uuid-results = "rest" }
+defaults = { string-category-results = "rest" }

@@ -1151,20 +1151,20 @@ id = "t493-attribute-only-taken"
 misunderstanding = "kk:t493-injective-attribute-alone's reading attribute-only is taken: injective{}() states no sentence, so a symbol carrying it alone has no one-value fact (against the registry's decided default unique-output, parameter injective-attribute-meaning: the attribute states the functional pattern for the symbol, introduction-to-matching-logic.tex:960-964, and no injectivity). native/controls/c132-kd400-t493-injective-unselected kills it: c114's text with k also carrying anywhere{}(), so that kk:t400-ctor-functional's reader's test does not select k (at c114's k, which the test selects, t400's default one-value gives k(b) its one value under every reading of t493, and c114 no longer tells them apart); under the default a steps to k(b), the end {k(b)}; taken, k(b)'s one value is unstated and kore.k answers KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
   replace = '''rule [t493-one-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
 
 [[mutation]]
 id = "t493-injectivity-axiom-taken"
-misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). native/controls/c132-kd400-t493-injective-unselected (c114's text with k also carrying anywhere{}(), which kk:t400-ctor-functional's reader's test does not select) kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. native/controls/c116-kdefaults-t493-one-way-unstated kills it by its one-way half: c86's text with k carrying injective{}() and k's one value written, so the step at k(b) against k(a) => a reads k's one-way fact alone; under the default it is unstated and the end is c86's, KK-WAVE0-L3-UNSTATED; taken, k(a) and k(b) are apart and the end is {k(b)}"
+misunderstanding = "kk:t493-injective-attribute-alone's reading injectivity-axiom is taken: injective{}() states the no confusion of the symbol with itself (introduction-to-matching-logic.tex:1017-1027), a one-way fact, and no one value (against the registry's decided default unique-output, parameter injective-attribute-meaning: the functional pattern and no injectivity). Both halves hold within the row's scope only, a symbol without function{}() or with anywhere{}() (rule t493-one-value's guard): at kk:t801-injective-function-symbol's symbols the row does not reach. native/controls/c132-kd400-t493-injective-unselected (c114's text with k also carrying anywhere{}(), which kk:t400-ctor-functional's reader's test does not select) kills it by its one-value half: k(b)'s one value is unstated under it and kore.k answers KK-WAVE0-L3-UNSTATED where {k(b)} is due. native/controls/c116-kdefaults-t493-one-way-unstated kills it by its one-way half: c86's text with k carrying injective{}() and k's one value written, so the step at k(b) against k(a) => a reads k's one-way fact alone; under the default it is unstated and the end is c86's, KK-WAVE0-L3-UNSTATED; taken, k(a) and k(b) are apart and the end is {k(b)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  find = '''rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
   replace = '''rule [t493-one-value]: injectiveOneValue(_, _:KoreSymbolId) => false'''
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false'''
-  replace = '''rule [t493-one-way]: injectiveOneWay(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId"))'''
+  replace = '''rule [t493-one-way]: injectiveOneWay(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))'''
 
 [[mutation]]
 id = "t396-stated-laws-only-taken"
@@ -1514,6 +1514,14 @@ misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (5): K's
   file = "kore.k"
   find = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decNone'''
   replace = '''rule [t207-hook-at-declared-sort]: crossed(collCellSet, kSame, _, _) => decStop(evStop(unsupported(ticketHook())))'''
+
+[[mutation]]
+id = "t207-free-off-sort-rest-taken"
+misunderstanding = "kk:t207-hook-result-sort's reading rest is taken at (7), FFI.free at one argument and a declared result sort other than SortK{}: K's text states no value of the hooked symbol at sorts where it does not state the hook, each interpretation giving its own element of the declared sort or none, so the application is a residual of unknown definedness (against the registry's decided default hook-carries, parameter hook-at-declared-sort, its scope at (7) by KCore rel35: the library operation's graph at the declared sorts, which holds no pair where the library's value .K is no element of the declared result sort, so no value). The edit is at the labelled rule t207-free-off-sort-no-value (kore.k section 11, KKWORLD, encodeH at hDotK). dedup is hook-carries' at (7) and has no mutant here. native/controls/c1203-kdparam-t207-free-other-sig kills it: go => c(fr(5)) at fr : (N) : N, N hooked INT.Int; under the default fr(5) has no value and go has no final (t03's decided default applied-blocks), {}; taken, {c(fr(5))}, the residual"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => vals(.List)'''
+  replace = '''rule [t207-free-off-sort-no-value]: encodeH(R:KoreSort, hDotK) => evHookRest'''
 
 [[mutation]]
 id = "t356-from-back-update-taken"
@@ -2061,7 +2069,7 @@ misunderstanding = "A residual whose definedness is decided (resDefined: the liv
 
 [[mutation]]
 id = "hook-unnamed-one-value-unread"
-misunderstanding = "The one value a registry row decides with the value 'some' at a hook's point (../SCHEMA.md 2.2: exactly one value, none named) is not read, against k-rust-a8's ruling (2026-11-28): kore.k writes the row once, in the hook's value (hUnnamed, rule t143-zero-result-sign-rest), and headValueWhy reads the head's one value from that answer. The edit is at headGuard's case for an H1 hook (kore.k, section 12, 'the decided row's one value'), which then keeps oneValueWhy's answer. native/controls/c506-floatslice-t145-two-formats kills it (since KDFLOATM, where c508's zero results are named zeros): c(add(1.0p24x8, 1.0p53x11)) under kore.k, the unnamed application of t145's some-value; unread, add declared function{}() alone, the step to the application meets KK-WAVE0-L3-UNSTATED (krust krun of the mutant). native/controls/c811-kdfloat7-unnamed-defined kills it too: {d} under kore.k; unread, KK-WAVE0-L3-UNSTATED"
+misunderstanding = "The one value a registry row decides with the value 'some' at a hook's point (../SCHEMA.md 2.2: exactly one value, none named) is not read, against k-rust-a8's ruling (2026-11-28): kore.k writes the row once, in the hook's value (hUnnamed, rule t145-mixed-formats-some-value), and headValueWhy reads the head's one value from that answer. The edit is at headGuard's case for an H1 hook (kore.k, section 12, 'the decided row's one value'), which then keeps oneValueWhy's answer. native/controls/c506-floatslice-t145-two-formats kills it (since KDFLOATM, where c508's zero results are named zeros): c(add(1.0p24x8, 1.0p53x11)) under kore.k, the unnamed application of t145's some-value; unread, add declared function{}() alone, the step to the application meets KK-WAVE0-L3-UNSTATED (krust krun of the mutant). native/controls/c811-kdfloat7-unnamed-defined kills it too: {d} under kore.k; unread, KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
   find = '''    => unnamedBy(W, hookUnnamedAt(h1Sym(Sy, At, F), facts(Fu, Di, In, At, Sy), F, Ps))'''
@@ -2872,7 +2880,7 @@ misunderstanding = "A probe of the reading kk:t296-total-silent-hook rejects (it
 
 [[mutation]]
 id = "t792-closure-none-taken"
-misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading closure-none is taken: #sort and getsymbol (KREFLECTION.sort, KREFLECTION.getKLabel, function and not total, described by no sentence) have no value at any term; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t792 takes over). The edit is at the labelled rule t792-kreflection-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c990-kdundesc-t792-sort-rest kills it: under rest go's one final is c(srt(a), gk(a)), the residuals; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading closure-none is taken: #sort and getsymbol (KREFLECTION.sort, KREFLECTION.getKLabel, function and not total, described by no sentence) have no value at any term; the registry's decided default is rest (kcore/open-points.toml kreflection-sort-getsymbol-results, t792's own row, decided as kk:t468-rand-uuid-results's row random-and-uuid-results is). The edit is at the labelled rule t792-kreflection-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c990-kdundesc-t792-sort-rest kills it: under rest go's one final is c(srt(a), gk(a)), the residuals; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hRest'''
@@ -2880,7 +2888,7 @@ misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading closure-none is
 
 [[mutation]]
 id = "t793-closure-none-taken"
-misunderstanding = "kk:t793-string-category-results's reading closure-none is taken: categoryChar and directionalityChar (STRING.category, STRING.directionality, function and not total, no value stated by K's text, kk:t530-string-category-directionality) have no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t793 takes over). The edit is at the labelled rule t793-string-category-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c991-kdundesc-t793-category-rest kills it: under rest go's one final is c(cat(\"A\")), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+misunderstanding = "kk:t793-string-category-results's reading closure-none is taken: categoryChar and directionalityChar (STRING.category, STRING.directionality, function and not total, no value stated by K's text, kk:t530-string-category-directionality) have no value at any argument; the registry's decided default is rest (kcore/open-points.toml string-category-results, t793's own row, decided as kk:t468-rand-uuid-results's row random-and-uuid-results is). The edit is at the labelled rule t793-string-category-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest). native/controls/c991-kdundesc-t793-category-rest kills it: under rest go's one final is c(cat(\"A\")), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t793-string-category-rest]: undRest(undStrCat) => hRest'''
@@ -2888,7 +2896,7 @@ misunderstanding = "kk:t793-string-category-results's reading closure-none is ta
 
 [[mutation]]
 id = "t793-any-member-taken"
-misunderstanding = "kk:t793-string-category-results's reading any-member is taken: categoryChar and directionalityChar (STRING.category, STRING.directionality, function and not total, no value stated by K's text, kk:t530-string-category-directionality) have one String each at each argument, the same at every occurrence, none named, so the application is one element, the unnamed application (hUnnamed, as rule t296-undescribed-unnamed gives where a one-value fact is written); the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t793 takes over): a residual of unknown definedness. Two edits, each inside one rule: the value, at the labelled rule t793-string-category-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest), and the head's one value, which section 12 reads from the same answer (hookUnnamedBy): its owise rule, false at every other HArgs as before, reads undRest's answer at hargsUndRest, which no rule of kore.k makes hUnnamed but this edit's first, so the second edit alone changes nothing. With the first edit alone the application is written as an unnamed value but its head is not read as one element, and c1260 answers KK-WAVE0-L3-UNSTATED (krust krun), no reading's end. native/controls/c1260-kdmutbsi-t793-category-defined kills it: go => c(cat(\"A\")), c(X) => d ends unsupported(KK-EQ-SILENT) under rest, the step to d dropping a residual of unknown definedness; taken, {d}. c991-kdundesc-t793-category-rest does not: there the application stands in the end as the same term c(cat(\"A\")) under both"
+misunderstanding = "kk:t793-string-category-results's reading any-member is taken: categoryChar and directionalityChar (STRING.category, STRING.directionality, function and not total, no value stated by K's text, kk:t530-string-category-directionality) have one String each at each argument, the same at every occurrence, none named, so the application is one element, the unnamed application (hUnnamed, as rule t296-undescribed-unnamed gives where a one-value fact is written); the registry's decided default is rest (kcore/open-points.toml string-category-results, t793's own row, decided as kk:t468-rand-uuid-results's row random-and-uuid-results is): a residual of unknown definedness. Two edits, each inside one rule: the value, at the labelled rule t793-string-category-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest), and the head's one value, which section 12 reads from the same answer (hookUnnamedBy): its owise rule, false at every other HArgs as before, reads undRest's answer at hargsUndRest, which no rule of kore.k makes hUnnamed but this edit's first, so the second edit alone changes nothing. With the first edit alone the application is written as an unnamed value but its head is not read as one element, and c1260 answers KK-WAVE0-L3-UNSTATED (krust krun), no reading's end. native/controls/c1260-kdmutbsi-t793-category-defined kills it: go => c(cat(\"A\")), c(X) => d ends unsupported(KK-EQ-SILENT) under rest, the step to d dropping a residual of unknown definedness; taken, {d}. c991-kdundesc-t793-category-rest does not: there the application stands in the end as the same term c(cat(\"A\")) under both"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t793-string-category-rest]: undRest(undStrCat) => hRest'''
@@ -2908,23 +2916,23 @@ misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at
 
 [[mutation]]
 id = "t468-closure-none-taken-world"
-misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at the world-dependent hooks that are not total and have no stated value (INT.rand, INT.srand, STRING.uuid; and the IO, KREFLECTION, FFI and TIMER hooks of kk:t787-io-world-results, kk:t775-kreflection-world, kk:t788-ffi-world-results and kk:t781-timer-world, which take t468's point with its readings; UNIFICATION's, kk:t789-unification-world-results's, have their own rule since KDPARAM, t789-unification-rest): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest); the id is t468's reading's mutant name with the site word world (it was t468-world-closure-none-taken, a name off the rule). native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}. So do the world controls c1120, c1122, c1124, c1125 and c1126, each {} in place of its residual final; at c1430, whose expectation is waived (KK-WAVE0-S2-BYTES-END), it moves the waived answer to {}, no kill claimed (krust krun of the mutant, kdbatch2, 2026-11-29). c1123, UNIFICATION's world control, is at t789-unification-rest, t789-closure-none-taken's rule, not this one"
+misunderstanding = "kk:t468-rand-uuid-results's reading closure-none is taken at t468's own world-dependent hooks that are not total and have no stated value, those the registry row random-and-uuid-results decides at the rule t468-world-rest: INT.rand, INT.srand and STRING.uuid (wRand), and IO.remove where a text declares it without its one-value fact (wRemove; kk:t771-io-world-hooks (13); kk:t787-io-world-results's class wIo is every IO hook but remove): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results). The IO, KREFLECTION, TIMER and FFI hooks the same rule answers have rows of their own (io-world-results, kreflection-world-results, timer-results, ffi-world-results; rel32), whose closure-none is t787-, t775-, t781- and t788-closure-none-taken, so this edit leaves their classes at rest. The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the classes wRand and wRemove alone; the id is t468's reading's mutant name with the site word world (it was t468-world-closure-none-taken, a name off the rule). native/controls/c1126-world-t468-rand-srand-uuid-rest kills it: under rest go's one final is c(rand(5), srand(1), uuid()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {} (krust krun of the mutant's own kcompile, kdrel32, 2026-11-29). The family controls c995, c1120, c1122, c1124, c1125 and c1430 hold no hook of these classes, and their ends are unchanged by it"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t468-world-rest]: worldRest(W) => hRest'''
-  replace = '''rule [t468-world-rest]: worldRest(W) => hNoValue'''
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wRand orBool W ==K wRemove #then hNoValue #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
 
 [[mutation]]
 id = "t468-any-member-taken-world"
-misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at the world-dependent hooks that are not total and have no stated value (those of t468-closure-none-taken-world): each application is one element of its sort, the same at every occurrence, which no sentence names, written as the unnamed application, as where a one-value fact is written (rule t296-world-unnamed); the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results: per interpretation none or one element). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest). By meaning the two readings give one end at each world control: under any-member c of the applications is one element in every model and go's one final; under rest it denotes exactly the finals, its definedness absorbed (../SCHEMA.md 2.3, CONDNF), the same pattern, as kk:t13-fn-no-equation's any-member and rest at c136. So no world control tells them apart by its end. kore.k does tell them apart: the unnamed value rests on a one-value fact of the symbol, which no sentence of these texts writes, and the run stops at KK-WAVE0-L3-UNSTATED, as t13-any-member-taken does at c182. native/controls/c1120, c1122, c1124, c1125, c1126 and c995 each answer KK-WAVE0-L3-UNSTATED under it in place of the residual final (krust krun of the mutant, kdbatch2, 2026-11-29; at the waived c1430 it moves the waived answer, no kill claimed; c1123, UNIFICATION's, is at t789-unification-rest, t789-any-member-taken's rule): a kill by kore.k's own stop, not by a different end of the text. A control whose end the two readings part (a later rule that consumes the application's value, where rest's end is conditioned on its definedness and any-member's is not) is not written yet"
+misunderstanding = "kk:t468-rand-uuid-results's reading any-member is taken at t468's own world-dependent hooks that are not total and have no stated value (those of t468-closure-none-taken-world: wRand and wRemove): each application is one element of its sort, the same at every occurrence, which no sentence names, written as the unnamed application, as where a one-value fact is written (rule t296-world-unnamed); the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results: per interpretation none or one element). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the classes wRand and wRemove alone; the family classes the same rule answers have rows of their own (rel32), whose any-member is t787-, t775-, t781- and t788-any-member-taken. By meaning the two readings give one end at c1126: under any-member c of the applications is one element in every model and go's one final; under rest it denotes exactly the finals, its definedness absorbed (../SCHEMA.md 2.3, CONDNF), the same pattern, as kk:t13-fn-no-equation's any-member and rest at c136. So the control does not tell them apart by its end. kore.k does tell them apart: the unnamed value rests on a one-value fact of the symbol, which no sentence of the text writes, and the run stops at KK-WAVE0-L3-UNSTATED, as t13-any-member-taken does at c182. native/controls/c1126-world-t468-rand-srand-uuid-rest answers KK-WAVE0-L3-UNSTATED under it in place of the residual final (krust krun of the mutant's own kcompile, kdrel32, 2026-11-29): a kill by kore.k's own stop, not by a different end of the text. A control whose end the two readings part (a later rule that consumes the application's value, where rest's end is conditioned on its definedness and any-member's is not) is not written yet"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t468-world-rest]: worldRest(W) => hRest'''
-  replace = '''rule [t468-world-rest]: worldRest(W) => hUnnamed'''
+  find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
+  replace = '''rule [t468-world-rest]: worldRest(W) => #if W ==K wRand orBool W ==K wRemove #then hUnnamed #else hRest #fi requires W =/=K wFree andBool W =/=K wNone'''
 
 [[mutation]]
 id = "t789-closure-none-taken"
-misunderstanding = "kk:t789-unification-world-results's reading closure-none is taken: none of UNIFICATION's seven hooks (function, impure, not total, no value stated; t789 (2)-(5)) has a value at any argument, at a declaration with or without sort parameters (KDPARAM reads rename and freezeVariables at their {Sort} instances); the registry's decided default for the point t789 (5) takes from kk:t468-rand-uuid-results is rest (kcore/open-points.toml random-and-uuid-results). The edit is at the labelled rule t789-unification-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c1200-kdparam-t789-rename-rest kills it: under rest go's one final is c(rn{N}(5, 1)), the residual at its instance; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
+misunderstanding = "kk:t789-unification-world-results's reading closure-none is taken: none of UNIFICATION's seven hooks (function, impure, not total, no value stated; t789 (2)-(5)) has a value at any argument, at a declaration with or without sort parameters (KDPARAM reads rename and freezeVariables at their {Sort} instances); the registry's decided default for the point t789 (5) takes from kk:t468-rand-uuid-results is rest (kcore/open-points.toml unification-world-results, t789's own row, decided as t468's row random-and-uuid-results is). The edit is at the labelled rule t789-unification-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c1200-kdparam-t789-rename-rest kills it: under rest go's one final is c(rn{N}(5, 1)), the residual at its instance; under closure-none go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t789-unification-rest]: worldRest(wUnif) => hRest'''
@@ -2932,7 +2940,7 @@ misunderstanding = "kk:t789-unification-world-results's reading closure-none is 
 
 [[mutation]]
 id = "t789-any-member-taken"
-misunderstanding = "kk:t789-unification-world-results's reading any-member is taken: each application of UNIFICATION's seven hooks has one value of its sort at each argument, unnamed, the same at every occurrence, so it is kept as the unnamed application, as where a one-value fact is written (against the registry's decided default rest, kcore/open-points.toml random-and-uuid-results, which t789 (5) takes from kk:t468-rand-uuid-results). The edit is at the labelled rule t789-unification-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c1200-kdparam-t789-rename-rest kills it: under rest go's one final is c(rn{N}(5, 1)), the residual; the unnamed application rests on a one-value fact the text does not write, so the step's one-value check answers KK-WAVE0-L3-UNSTATED"
+misunderstanding = "kk:t789-unification-world-results's reading any-member is taken: each application of UNIFICATION's seven hooks has one value of its sort at each argument, unnamed, the same at every occurrence, so it is kept as the unnamed application, as where a one-value fact is written (against the registry's decided default rest, kcore/open-points.toml unification-world-results, t789's own row at the point t789 (5) takes from kk:t468-rand-uuid-results). The edit is at the labelled rule t789-unification-rest (kore.k section 11, KKWORLD, worldRest). native/controls/c1200-kdparam-t789-rename-rest kills it: under rest go's one final is c(rn{N}(5, 1)), the residual; the unnamed application rests on a one-value fact the text does not write, so the step's one-value check answers KK-WAVE0-L3-UNSTATED"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t789-unification-rest]: worldRest(wUnif) => hRest'''
@@ -2985,7 +2993,7 @@ misunderstanding = "kk:t795-json2string-non-json-term's reading syntax is taken:
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
 # Each kill measured by krust krun of the mutant's own kcompile (KDSUBST).
 [[mutation]]
-id = "t476-variable-first-taken"
+id = "t476-kvar-position-variable-first-taken"
 misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading variable-first: in T[A / B] the argument before the slash, A, is the KVar replaced, and B the KItem put in its place (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x. So does native/controls/c1491-kdsubst-t476-capture: (lambda y . x)[y / x] is the unnamed application under variable-last; taken, lambda y . x (y bound there)"
   [[mutation.edit]]
   file = "kore.k"
@@ -2993,7 +3001,7 @@ misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is 
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, A), B)'''
 
 [[mutation]]
-id = "t476-position-rest-taken"
+id = "t476-kvar-position-position-rest-taken"
 misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading position-rest: each interpretation takes one of the two arguments of T[A / B] as the KVar, and the text holds only what holds under both; the value is some, so where the two choices give different values it is one term no sentence names, the unnamed application, and where they agree that value (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x)"
   [[mutation.edit]]
   file = "kore.k"
@@ -3001,7 +3009,7 @@ misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is 
   replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
 
 [[mutation]]
-id = "t476-uncovered-no-value-taken"
+id = "t476-uncovered-argument-uncovered-no-value-taken"
 misunderstanding = "kk:t476-substitution-capture-aware's point uncovered-argument is taken at its reading uncovered-no-value: T[A / B] has no value where the KVar's place holds no KVar, nor T[M] at a key that is no KVar, nor either at an ill-sorted replacement (against the registry's decided default, parameter substitution-uncovered-argument, default uncovered-rest: none or one element, the application a residual). The edit is at the labelled rule t476-uncovered-rest (kore.k section 16, SUBSTSLICE). native/controls/c1492-kdsubst-t476-uncovered kills it: x[y / zero], zero an injected Nat apart from every KVar, ends {c(subst(x, y, zero))} under uncovered-rest; taken, the application denotes nothing and go has no successor, {}"
   [[mutation.edit]]
   file = "kore.k"
@@ -3108,7 +3116,7 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading rest is tak
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-unchanged-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unchanged is taken at remove-improper-range: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, the one final r([0, 5) r|-> 1). The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
+misunderstanding = "kk:t717-rangemap-update-improper-range (2)'s value, the registry's text column at remove-improper-range (mutant remove-unchanged; no reading of the entry), is taken: the text's M, the part of the range present being no key, so M [ R <- undef ] is M at a range that holds no key (against the registry's decided default rest, parameter rangemap-remove-improper-range, a departure the registry records). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, the one final r([0, 5) r|-> 1). The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
@@ -3120,7 +3128,7 @@ misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-unch
 
 [[mutation]]
 id = "t717-remove-improper-range-remove-no-value-taken"
-misunderstanding = "kk:t717-rangemap-update-improper-range's reading remove-no-value is taken at remove-improper-range: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, done of the empty set. The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
+misunderstanding = "the registry's llvm column at kk:t717-rangemap-update-improper-range's remove-improper-range (mutant remove-no-value; no reading of the entry, (2)) is taken: an implementation's measured abort, the removal at a range that holds no key having no value (against the registry's decided default rest). The edit is at rule t717-remove-improper-rest (kore.k section 12 (d)). native/controls/c1409-rangebuf-t717-remove-improper kills it: under the default the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), the residual (since RANGE4); taken, done of the empty set. The second edit takes the reading at removeAll too (rule t717-remove-all-improper-rest, RANGE4)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t717-remove-improper-rest]: rmRem(_, _, rr(I, _, J, _, _), _) => evRangeRest requires J <=Int I'''
@@ -3262,7 +3270,7 @@ misunderstanding = "E in L is read as true at the empty list, against kk:t504-li
 
 [[mutation]]
 id = "t787-closure-none-taken"
-misunderstanding = "kk:t787-io-world-results's reading closure-none is taken at its IO hooks (every IO hook but remove, wIo; function, not total, no stated value): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t787 (4) takes with t468's readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wIo alone. native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1275-kdmutwad-t787-time-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
+misunderstanding = "kk:t787-io-world-results's reading closure-none is taken at its IO hooks (every IO hook but remove, wIo; function, not total, no stated value): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml io-world-results, t787's own row at the point t787 (4) takes from kk:t468-rand-uuid-results with its readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wIo alone. native/controls/c995-kdworld-t468-time-rest kills it: under rest go's one final is c(tm()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1275-kdmutwad-t787-time-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
@@ -3270,7 +3278,7 @@ misunderstanding = "kk:t787-io-world-results's reading closure-none is taken at 
 
 [[mutation]]
 id = "t787-any-member-taken"
-misunderstanding = "kk:t787-io-world-results's reading any-member is taken at its IO hooks (wIo): each application has exactly one value of its sort, the same at every occurrence, which the text does not name, the unnamed application as at a written one-value fact; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, which t787 (4) takes). Two edits: the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest) answers hUnnamed at the class wIo, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value at a world hook with no one-value fact written (else the application would be written unnamed while its head lacked the one value it states, an answer of no reading). native/controls/c1275-kdmutwad-t787-time-dropped kills it: under rest go => c(tm()), c(X) => d ends KK-EQ-SILENT (the end conditioned on tm()'s definedness); taken, tm() is one element and the end is {d}. c995's residual final is unchanged by it, the unnamed application and the residual being one term in a final (krust krun of the mutant's own kcompile, KDMUTWAD)"
+misunderstanding = "kk:t787-io-world-results's reading any-member is taken at its IO hooks (wIo): each application has exactly one value of its sort, the same at every occurrence, which the text does not name, the unnamed application as at a written one-value fact; the registry's decided default is rest (kcore/open-points.toml io-world-results, t787's own row). Two edits: the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest) answers hUnnamed at the class wIo, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value at a world hook with no one-value fact written (else the application would be written unnamed while its head lacked the one value it states, an answer of no reading). native/controls/c1275-kdmutwad-t787-time-dropped kills it: under rest go => c(tm()), c(X) => d ends KK-EQ-SILENT (the end conditioned on tm()'s definedness); taken, tm() is one element and the end is {d}. c995's residual final is unchanged by it, the unnamed application and the residual being one term in a final (krust krun of the mutant's own kcompile, KDMUTWAD)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
@@ -3282,7 +3290,7 @@ misunderstanding = "kk:t787-io-world-results's reading any-member is taken at it
 
 [[mutation]]
 id = "t775-closure-none-taken"
-misunderstanding = "kk:t775-kreflection-world's reading closure-none is taken at KREFLECTION's world hooks (argv, configuration, fresh, getenv, kompiledDir, wKrefl; function, not total, no stated value): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t775 (8) takes with t468's readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wKrefl alone. native/controls/c1276-kdmutwad-t775-kompileddir-rest kills it: under rest go's one final is c(kd()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1277-kdmutwad-t775-kompileddir-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
+misunderstanding = "kk:t775-kreflection-world's reading closure-none is taken at KREFLECTION's world hooks (argv, configuration, fresh, getenv, kompiledDir, wKrefl; function, not total, no stated value): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml kreflection-world-results, t775's own row at the point t775 (8) takes from kk:t468-rand-uuid-results with its readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wKrefl alone. native/controls/c1276-kdmutwad-t775-kompileddir-rest kills it: under rest go's one final is c(kd()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1277-kdmutwad-t775-kompileddir-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
@@ -3290,7 +3298,7 @@ misunderstanding = "kk:t775-kreflection-world's reading closure-none is taken at
 
 [[mutation]]
 id = "t775-any-member-taken"
-misunderstanding = "kk:t775-kreflection-world's reading any-member is taken at KREFLECTION's world hooks (wKrefl): each application has exactly one value of its sort, the same at every occurrence, which the text does not name; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, which t775 (8) takes). Two edits, as at t787-any-member-taken: the labelled rule t468-world-rest answers hUnnamed at the class wKrefl, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value. native/controls/c1277-kdmutwad-t775-kompileddir-dropped kills it: under rest go => c(kd()), c(X) => d ends KK-EQ-SILENT; taken, {d}. c1276's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
+misunderstanding = "kk:t775-kreflection-world's reading any-member is taken at KREFLECTION's world hooks (wKrefl): each application has exactly one value of its sort, the same at every occurrence, which the text does not name; the registry's decided default is rest (kcore/open-points.toml kreflection-world-results, t775's own row). Two edits, as at t787-any-member-taken: the labelled rule t468-world-rest answers hUnnamed at the class wKrefl, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value. native/controls/c1277-kdmutwad-t775-kompileddir-dropped kills it: under rest go => c(kd()), c(X) => d ends KK-EQ-SILENT; taken, {d}. c1276's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
@@ -3302,7 +3310,7 @@ misunderstanding = "kk:t775-kreflection-world's reading any-member is taken at K
 
 [[mutation]]
 id = "t781-closure-none-taken"
-misunderstanding = "kk:t781-timer-world's reading closure-none is taken at TIMER's two hooks (timerStart, timerStop, wTimer; function, not total, no stated value): the application has no value; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t781 (5) takes with t468's readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wTimer alone. native/controls/c1278-kdmutwad-t781-timerstart-rest kills it: under rest go's one final is c(ts()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1279-kdmutwad-t781-timerstart-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
+misunderstanding = "kk:t781-timer-world's reading closure-none is taken at TIMER's two hooks (timerStart, timerStop, wTimer; function, not total, no stated value): the application has no value; the registry's decided default is rest (kcore/open-points.toml timer-results, t781's own row at the point t781 (5) takes from kk:t468-rand-uuid-results with its readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wTimer alone. native/controls/c1278-kdmutwad-t781-timerstart-rest kills it: under rest go's one final is c(ts()), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1279-kdmutwad-t781-timerstart-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
@@ -3310,7 +3318,7 @@ misunderstanding = "kk:t781-timer-world's reading closure-none is taken at TIMER
 
 [[mutation]]
 id = "t781-any-member-taken"
-misunderstanding = "kk:t781-timer-world's reading any-member is taken at TIMER's hooks (wTimer): each application has exactly one value of its sort, the same at every occurrence, which the text does not name; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, which t781 (5) takes). Two edits, as at t787-any-member-taken: the labelled rule t468-world-rest answers hUnnamed at the class wTimer, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value. native/controls/c1279-kdmutwad-t781-timerstart-dropped kills it: under rest go => c(ts()), c(X) => d ends KK-EQ-SILENT; taken, {d}. c1278's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
+misunderstanding = "kk:t781-timer-world's reading any-member is taken at TIMER's hooks (wTimer): each application has exactly one value of its sort, the same at every occurrence, which the text does not name; the registry's decided default is rest (kcore/open-points.toml timer-results, t781's own row). Two edits, as at t787-any-member-taken: the labelled rule t468-world-rest answers hUnnamed at the class wTimer, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value. native/controls/c1279-kdmutwad-t781-timerstart-dropped kills it: under rest go => c(ts()), c(X) => d ends KK-EQ-SILENT; taken, {d}. c1278's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
@@ -3322,7 +3330,7 @@ misunderstanding = "kk:t781-timer-world's reading any-member is taken at TIMER's
 
 [[mutation]]
 id = "t788-closure-none-taken"
-misunderstanding = "kk:t788-ffi-world-results's reading closure-none is taken at its FFI hooks (address, alloc, bytes_address, call, call_variadic, read, write, wFfi; function, not total, no stated value): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t788 (4) takes with t468's readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wFfi alone. native/controls/c1280-kdmutwad-t788-address-rest kills it: under rest go's one final is c(fa(\"f\")), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1281-kdmutwad-t788-address-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
+misunderstanding = "kk:t788-ffi-world-results's reading closure-none is taken at its FFI hooks (address, alloc, bytes_address, call, call_variadic, read, write, wFfi; function, not total, no stated value): the application has no value at any argument; the registry's decided default is rest (kcore/open-points.toml ffi-world-results, t788's own row at the point t788 (4) takes from kk:t468-rand-uuid-results with its readings). The edit is at the labelled rule t468-world-rest (kore.k section 11, KKWORLD, worldRest), at the class wFfi alone. native/controls/c1280-kdmutwad-t788-address-rest kills it: under rest go's one final is c(fa(\"f\")), the residual; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}. c1281-kdmutwad-t788-address-dropped too: KK-EQ-SILENT under rest; taken, {} (krust krun of the mutant's own kcompile, KDMUTWAD)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
@@ -3330,7 +3338,7 @@ misunderstanding = "kk:t788-ffi-world-results's reading closure-none is taken at
 
 [[mutation]]
 id = "t788-any-member-taken"
-misunderstanding = "kk:t788-ffi-world-results's reading any-member is taken at its FFI hooks (wFfi): each application has exactly one value of its sort, the same at every occurrence at one argument, which the text does not name; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, which t788 (4) takes). Two edits, as at t787-any-member-taken: the labelled rule t468-world-rest answers hUnnamed at the class wFfi, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value. native/controls/c1281-kdmutwad-t788-address-dropped kills it: under rest go => c(fa(\"f\")), c(X) => d ends KK-EQ-SILENT; taken, {d}. c1280's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
+misunderstanding = "kk:t788-ffi-world-results's reading any-member is taken at its FFI hooks (wFfi): each application has exactly one value of its sort, the same at every occurrence at one argument, which the text does not name; the registry's decided default is rest (kcore/open-points.toml ffi-world-results, t788's own row). Two edits, as at t787-any-member-taken: the labelled rule t468-world-rest answers hUnnamed at the class wFfi, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value. native/controls/c1281-kdmutwad-t788-address-dropped kills it: under rest go => c(fa(\"f\")), c(X) => d ends KK-EQ-SILENT; taken, {d}. c1280's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t468-world-rest]: worldRest(W) => hRest requires W =/=K wFree andBool W =/=K wNone'''
@@ -3342,7 +3350,7 @@ misunderstanding = "kk:t788-ffi-world-results's reading any-member is taken at i
 
 [[mutation]]
 id = "t792-any-member-taken"
-misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading any-member is taken: #sort and getsymbol (KREFLECTION.sort, KREFLECTION.getKLabel, function and not total, described by no sentence) have exactly one value at each term, which the text does not name; the registry's decided default is rest (kcore/open-points.toml random-and-uuid-results, kk:t468-rand-uuid-results's row, which t792 takes over). Two edits: the labelled rule t792-kreflection-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest) answers hUnnamed, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value at an undescribed hook with no one-value fact written (else the application would be written unnamed while its head lacked the one value it states, an answer of no reading). native/controls/c1282-kdmutwad-t792-sort-dropped kills it: under rest go => c(srt(a)), c(X) => d ends KK-EQ-SILENT; taken, {d}. c990's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
+misunderstanding = "kk:t792-kreflection-sort-getsymbol's reading any-member is taken: #sort and getsymbol (KREFLECTION.sort, KREFLECTION.getKLabel, function and not total, described by no sentence) have exactly one value at each term, which the text does not name; the registry's decided default is rest (kcore/open-points.toml kreflection-sort-getsymbol-results, t792's own row, decided as kk:t468-rand-uuid-results's row random-and-uuid-results is). Two edits: the labelled rule t792-kreflection-rest (kore.k section 11, HOOK-UNDESCRIBED, undRest) answers hUnnamed, and hookUnnamedBy's owise rule (section 12) reads that answer as the head's one value at an undescribed hook with no one-value fact written (else the application would be written unnamed while its head lacked the one value it states, an answer of no reading). native/controls/c1282-kdmutwad-t792-sort-dropped kills it: under rest go => c(srt(a)), c(X) => d ends KK-EQ-SILENT; taken, {d}. c990's residual final is unchanged by it (krust krun of the mutant's own kcompile, KDMUTWAD)"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule [t792-kreflection-rest]: undRest(undKrefl) => hRest'''
@@ -3377,3 +3385,99 @@ misunderstanding = "Two buffer terms are one element only where they are spelled
   file = "kore.k"
   find = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''
   replace = '''rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => #if P ==K T #then matched(.Map) #else apart #fi requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]'''
+
+# --- FLOATHOST: floorFloat at a token Infinity (kore.k, fRnd), t143's point floor-infinity
+
+[[mutation]]
+id = "t143-floor-infinity-nan-and-negative-zero-taken"
+misunderstanding = "kk:t143-float-special-operands's point floor-infinity is taken at its reading nan-and-negative-zero: an infinite operand of floorFloat gives NaN, which kore.k's writer does not carry (KK-WAVE0-S2-FLOAT-NAN, as at a host NaN), against the registry's decided default signed-limits (parameter float-floor-infinity, measured: the operand itself). The edit is at the rule t143-floor-infinity-signed-limits (kore.k, FLOATHOST, fRnd). native/controls/c1560-float-floor-infinity kills it: c(Infinityp53x11, -Infinityp24x8) under the default; taken, unsupported(KK-WAVE0-S2-FLOAT-NAN)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)'''
+  replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, _, _)) => hTicket(ticketFloatNaN())'''
+
+[[mutation]]
+id = "t143-floor-infinity-rest-taken"
+misunderstanding = "kk:t143-float-special-operands's point floor-infinity is taken at its reading rest: floorFloat at a token Infinity is one datum no sentence names (the reading's value some: floorFloat is total, domains.md:1610, and a function), the unnamed application, against the registry's decided default signed-limits (parameter float-floor-infinity, measured: the operand itself). The edit is at the rule t143-floor-infinity-signed-limits (kore.k, FLOATHOST, fRnd). native/controls/c1560-float-floor-infinity kills it: c(Infinityp53x11, -Infinityp24x8) under the default; taken, the unnamed applications floor(Infinity) and floor(-Infinityf) stand in the c-term"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)'''
+  replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, _, _)) => hUnnamed'''
+
+# --- FLOATHOST2: the guards of the FLOAT hooks kore.k calls past them (kore.k, FLOATHOST)
+
+[[mutation]]
+id = "t247-zero-tested-on-operand"
+misunderstanding = "kk:t247-float-round-integral (4)'s zero is read as a property of the operand: floorFloat, ceilFloat and truncFloat give an unnamed zero only at a zero operand, and the host's own zero wherever the operand is nonzero, though the value 0 there has no sign the sentence states either. The edit is at fRndAt (kore.k, FLOATHOST), which then tests the operand F in place of the host's result R. native/controls/c1561-float-integral-zero-result kills it: {c(floor(0.5p53x11), ceil(-0.5p24x8), true)}; taken, the host's zeros 0.0p53x11 and -0.0p24x8 stand at the first two arguments (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fRndAt(R, F) => fRndBy(R ==Float 0.0, R, precisionFloat(F), exponentBitsFloat(F))'''
+  replace = '''rule fRndAt(R, F) => fRndBy(F ==Float 0.0, R, precisionFloat(F), exponentBitsFloat(F))'''
+
+[[mutation]]
+id = "t522-inexact-root-accepted"
+misunderstanding = "kk:t522-float-root's value is read as the host's rounded root wherever the host gives one: the exactness test R^N = F is dropped at its failing branch, though t522 (4) states neither a value nor that there is none where the real root is the value of no datum, and names no rounding (kk:t140-float-ieee-references (3)). The edit is at rule t522-root-inexact-rest (kore.k, FLOATHOST). native/controls/c1564-float-root-exact-inexact kills it: under its default end root(2.0, 2) stands as the residual; taken, the host's datum near the square root of 2 stands there (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t522-root-inexact-rest]: fRootAt(false, _) => hRest'''
+  replace = '''rule [t522-root-inexact-rest]: fRootAt(false, R) => hFloat(R)'''
+
+[[mutation]]
+id = "t522-far-bound-precision-only"
+misunderstanding = "The degree beyond which only F = 1 has an exact root is read as the precision P alone: at N > P an odd significand above 1 has no exact Nth root, but a power of two 2^V still has one, 2^(V/N), wherever N divides V, so the bound needs N > |V| too (kore.k's argument at fRootFar). The edit is at fRootFar (kore.k, FLOATHOST2). native/controls/c1564-float-root-exact-inexact kills it: root(18446744073709551616.0, 64), at N = 64 > 53 = P and V = 64, is 2.0; taken, the residual (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F) andBool N >Int absInt(V), J ==Int 1 andBool V ==Int 0, F, N)'''
+  replace = '''rule fRootFar(fq(J, _, V), F, N) => fRootFarBy(N >Int precisionFloat(F), J ==Int 1 andBool V ==Int 0, F, N)'''
+
+[[mutation]]
+id = "t522-far-degree-rounded-one"
+misunderstanding = "rootFloat at a degree beyond the format is read as the float nearest 1, where the real root lies within half a unit of 1: that is a rounding, which kk:t522-float-root (4) does not state (the root of F other than 1 is the value of no datum there, kore.k's argument at fRootFar). The edit is at rule t522-root-far-inexact-rest (kore.k, FLOATHOST2). native/controls/c1564-float-root-exact-inexact kills it: root(2.0, 2^70) stands as the residual under its default end; taken, 1.0p53x11 (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, _, _) => hRest'''
+  replace = '''rule [t522-root-far-inexact-rest]: fRootFarBy(true, false, F, _) => hFloat(Int2Float(1, precisionFloat(F), exponentBitsFloat(F)))'''
+
+[[mutation]]
+id = "t523-two-formats-called"
+misunderstanding = "maxFloat and minFloat are read as ruled at two data of different formats, the host called there, though kk:t523-float-max-min (5) rules no such pair: the result's format would be one of the two, which no sentence names. The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops fOneFmt. native/controls/c1563-float-max-min-two-formats kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host's value at min(1.0, 2.0f), measured a datum, 1.0p53x11 in binary64, which krust's run marks as a value of FLOAT.min the definition leaves open (its float-destination warning) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)'''
+  replace = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)'''
+
+[[mutation]]
+id = "t523-zero-called"
+misunderstanding = "maxFloat and minFloat are read as ruled at a zero operand, the host called there, though kk:t523-float-max-min (5) rules no pair of the two zeros, one value and two data, of which the sentences name neither: the host's choice would be a sign no sentence states. The edit is at fMaxMin (kore.k, FLOATHOST), whose guard then drops the two zero tests. native/controls/c1562-float-max-min-zero kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host's zero at max(-0.0, 0.0) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y) andBool X =/=Float 0.0 andBool Y =/=Float 0.0, Max, X, Y)'''
+  replace = '''rule fMaxMin(Max, fVal(X), fVal(Y)) => fMaxMinBy(fOneFmt(X, Y), Max, X, Y)'''
+
+[[mutation]]
+id = "t535-base-sign-unchecked"
+misunderstanding = "^Float's ruled domain is read without the base's sign, as if an integral exponent made a negative base's power stated ((-2)^3 = -8), though kk:t535-float-pow-exact (5) rules no negative or zero base. The edit is at fGapDom's ^Float rule (kore.k, FLOATHOST). native/controls/c1565-float-pow-negative-base kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-POW at pow(-2.0, 3.0) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fGapDom(fgPow, X, Y) => X >Float 0.0 andBool Y >Float 0.0'''
+  replace = '''rule fGapDom(fgPow, _, Y) => Y >Float 0.0'''
+
+[[mutation]]
+id = "t536-zero-divisor-unchecked"
+misunderstanding = "%Float's ruled domain is read without its nonzero divisor, though kk:t536-float-rem-non-tie (6) rules no zero divisor: f/0 names no real number and no integer is nearest it. The edit is at fGapDom's %Float rule (kore.k, FLOATHOST). native/controls/c1566-float-rem-zero-divisor kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-REM at rem(5.0, 0.0) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fGapDom(fgRem, _, Y) => Y =/=Float 0.0'''
+  replace = '''rule fGapDom(fgRem, _, _) => true'''
+
+[[mutation]]
+id = "t537-denominator-sign-unchecked"
+misunderstanding = "#Rat2Float's ruled domain is read as any nonzero denominator, 1 and -2 taken for the rational -1/2, though Rat2Float's equations apply the hook at RAT's canonical form only (rat.md:227-228), whose denominator is positive, and kk:t537-rat2float-nearest gives the hook its value there alone. The edits are at fR2f's two fldHost rules (kore.k, FLOATHOST). native/controls/c1567-float-rat2float-negative-denominator kills it: KK-WAVE0-S2-FLOAT-POINT-UNREAD against the host ticket KK-WAVE0-S2-FLOAT-HOST-UNEVALUATED-RAT2FLOAT at r2f(1, -2, 53, 11) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D >Int 0'''
+  replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatUnevaluatedRat2float()) requires D =/=Int 0'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
+  replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''

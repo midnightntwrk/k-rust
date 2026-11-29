@@ -18,7 +18,9 @@
   "reply": {
    "exit": 0,
    "output": "\\or{SortGeneratedTopCell{}}(Lblc{}(\\dv{SortB{}}(\"false\"),\\dv{SortB{}}(\"true\"),\\dv{SortF{}}(\"0.00000000000000000e0\"),\\dv{SortF{}}(\"0.000000000e0f\"),\\dv{SortF{}}(\"-0.15000000000000000e1\")))",
-   "log": ""
+   "log": "",
+   "guard": "systemd-scope",
+   "stack": "1048576"
   }
  }
 ]

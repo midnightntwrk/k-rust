@@ -351,43 +351,181 @@ endmodule []
     }
 }
 
-/// A start holding a constructor with a `unit{}()` attribute answers no finals even in a theory
-/// with no rewrite axiom: krust does not yet read the unit law, so its final would be the start
-/// spelled outside the theory's normal form (`c(e(), e())` for `e()`; a8 ruling 2026-11-28,
-/// ticket krust-constructor-attribute-sites). The controls c171 and c173.
+/// A theory with a unit law inside one of `kore::unit_law::UnitFragment`'s fragments, whose run
+/// meets no application of the law's symbol once the start is in the law's normal form, answers
+/// the finals of that start, in either mode and resting on no reading: c97 (`plus(x, .E)` is
+/// `x`, no rewrite axiom; the ground terms modulo the law are a model), c98 (the same start, then
+/// `x => .E`), c171 (`c(e, e)` is `e`; `c` one way under kk:t396's constructors-for-sort, and a
+/// one-element `S` is a model under every reading, kk:t400's both among them) and c173 (`c(a, e)`
+/// is `a`; `c`'s `anywhere{}()` leaves it out of t396's and t400's facts).
 #[test]
-fn a_start_holding_a_unit_constructor_answers_no_finals() {
+fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
     for control in [
-        "native/controls/c171-nomodel-t396-unit-near-miss/kore-k.toml",
-        "native/controls/c173-nomodel-unit-c-unvalued/kore-k.toml",
+        "c97-kerr-t100-unit",
+        "c98-kerr-t100-unit-step",
+        "c171-nomodel-t396-unit-near-miss",
+        "c173-nomodel-unit-c-unvalued",
     ] {
-        let (text, start, module) = case_inputs(&catalogue().join(control));
+        let directory = catalogue().join(format!("native/controls/{control}"));
+        let (text, start, module) = case_inputs(&directory.join("kore-k.toml"));
+        // The control's one end, its `[[end]]` block's finals.
+        let stated: toml::Table = fs::read_to_string(directory.join("end.toml"))
+            .unwrap()
+            .parse()
+            .unwrap();
+        let [end] = stated["end"].as_array().unwrap().as_slice() else {
+            panic!("{control}: one end block");
+        };
+        let end: Vec<String> = end["finals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|pattern| compact(pattern.as_str().unwrap()))
+            .collect();
         for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
             let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
+            match &record.answer {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(finals), end, "{control} {mode:?}");
+                }
+                other => panic!("{control} {mode:?}: {other:?}"),
+            }
             assert!(
-                !matches!(record.answer, DirectAnswer::Finals(_)),
+                record.readings.is_empty(),
                 "{control} {mode:?}: {:?}",
-                record.answer
+                record.readings
             );
         }
     }
 }
 
-/// A theory with a symbol declared, unhooked, with `unit{}(e())` states its unit law
-/// (kk:t100-ctor-unit [ruling.kore] (2)), which krust does not read, so it gives no finals in
-/// either mode: the controls' ends are a term the law equates with the start (c97: `x` for
-/// `plus(x, .E)`), a step the law enables (c98: `{.E}`), and no model of the theory (c106, c125,
-/// c170: the law beside an injectivity or apartness fact, kk:t100-ctor-unit (3)), where krust
-/// answered the start or conditioned finals. The contrasts answer finals: c100, the same
-/// sentences without the attribute, and c900, whose `unit{}(..)` is a hooked list's.
+/// kk:t100-ctor-unit's meeting (c) with `e` one element by kk:t400-ctor-functional's `one-value`
+/// alone (`c` one way by a written sentence and unvalued, `x` and `r` apart): a default run
+/// answers nomodel recording `one-value`, and a strict run stops at its point.
 #[test]
-fn a_theory_with_an_unread_unit_law_answers_no_finals() {
+fn a_no_model_that_rests_on_t400s_one_value_records_it() {
+    let text = "[]\nmodule M\n  sort SortS{} []\n  symbol Lble{}() : SortS{} []\n  \
+         symbol Lblx{}() : SortS{} []\n  symbol Lblr{}() : SortS{} []\n  \
+         symbol Lblc{}(SortS{}, SortS{}) : SortS{} [anywhere{}(), unit{}(Lble{}())]\n  \
+         axiom{} \\not{SortS{}} (\\and{SortS{}} (Lblr{}(), Lblx{}())) []\n  \
+         axiom{} \\implies{SortS{}} (\\and{SortS{}} (Lblc{}(X0:SortS{}, X1:SortS{}), \
+         Lblc{}(Y0:SortS{}, Y1:SortS{})), Lblc{}(\\and{SortS{}} (Y0:SortS{}, X0:SortS{}), \
+         \\and{SortS{}} (Y1:SortS{}, X1:SortS{}))) []\nendmodule []\n";
+    let default = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Default).unwrap();
+    assert!(
+        matches!(
+            default.answer,
+            DirectAnswer::NoModel {
+                entry: "kk:t100-ctor-unit",
+                ..
+            }
+        ),
+        "{:?}",
+        default.answer
+    );
+    assert_eq!(default.readings, ["kk:t400-ctor-functional#one-value"]);
+    let strict = direct_record(text, "M", "Lblx{}()", BUDGET, ReadingModeArg::Strict).unwrap();
+    match &strict.answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(*ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("constructor-term-value-count"), "{cause}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+/// A unit law (kk:t100-ctor-unit [ruling.kore] (2)) beside facts that leave the theory no model
+/// ((3)) answers `nomodel("kk:t100-ctor-unit")` before any search, as each control's end states,
+/// recording the readings the derivation rests on (a8's ruling): c106 (the law, `plus` one way
+/// by a written sentence that is no erratum, and `x`, which has a value, apart from `.E`) rests
+/// on none, in either mode; c125 (`c` one way by kk:t396's constructors-for-sort, and valued, `r`
+/// and `x` apart and valued; `r` by kk:t400's reader's test alone, which rests on neither of its
+/// readings) and c170 (`c` and `e` apart by constructors-for-sort) rest on kk:t396's default,
+/// which a default run records and at which a strict run stops (`KK-KRUST-E2-OPEN-SET`). c125's
+/// second request, under constructors-for-sort named, answers nomodel in either mode, listing
+/// it. (c172, c170's text beside a rule pair, is refused by the load before the check: its
+/// rules' priority `-1` is a step krust does not compute.)
+#[test]
+fn a_unit_law_beside_facts_that_leave_no_model_answers_nomodel() {
+    const T396: &str = "kk:t396-ctor-attribute-alone#constructors-for-sort";
+    let inputs = |control: &str| {
+        case_inputs(&catalogue().join(format!("native/controls/{control}/kore-k.toml")))
+    };
+    let nomodel =
+        |control: &str, modes: &[ReadingModeArg], readings: &[&str], recorded: &[&str]| {
+            let (text, start, module) = inputs(control);
+            for &mode in modes {
+                let record =
+                    direct_record_under(&text, &module, &start, BUDGET, mode, readings).unwrap();
+                match &record.answer {
+                    DirectAnswer::NoModel { entry, cause } => {
+                        assert_eq!(*entry, "kk:t100-ctor-unit", "{control} {mode:?}: {cause}");
+                        assert!(cause.contains("no model"), "{control} {mode:?}: {cause}");
+                    }
+                    other => panic!("{control} {mode:?}: {other:?}"),
+                }
+                assert_eq!(record.readings, recorded, "{control} {mode:?}");
+                let document = record.document().unwrap();
+                let json = serde_json::to_value(&document).unwrap();
+                assert_eq!(json["answer"], "nomodel", "{control} {mode:?}");
+                assert_eq!(
+                    json["reason"]["value"], "kk:t100-ctor-unit",
+                    "{control} {mode:?}"
+                );
+                assert_eq!(
+                    RecordDocument::from_json(&json.to_string()).unwrap(),
+                    document,
+                    "{control} {mode:?}"
+                );
+            }
+        };
+    let both = [ReadingModeArg::Strict, ReadingModeArg::Default];
+    nomodel("c106-kerr-t100-b-swapped", &both, &[], &[]);
     for control in [
-        "c97-kerr-t100-unit",
-        "c98-kerr-t100-unit-step",
-        "c106-kerr-t100-b-swapped",
         "c125-kdefaults-t396-unit-one-way",
         "c170-nomodel-t396-unit-ctor",
+    ] {
+        nomodel(control, &[ReadingModeArg::Default], &[], &[T396]);
+        let (text, start, module) = inputs(control);
+        let record = direct_record(&text, &module, &start, BUDGET, ReadingModeArg::Strict).unwrap();
+        match &record.answer {
+            DirectAnswer::Unsupported { ticket, cause } => {
+                assert_eq!(*ticket, tickets::STRICT_STOP, "{control}: {cause}");
+                assert!(
+                    cause.contains("constructor-attribute-meaning") && cause.contains(T396),
+                    "{control}: {cause}"
+                );
+            }
+            other => panic!("{control}: {other:?}"),
+        }
+        assert!(
+            record.readings.is_empty(),
+            "{control}: {:?}",
+            record.readings
+        );
+    }
+    nomodel("c125-kdefaults-t396-unit-one-way", &both, &[T396], &[T396]);
+}
+
+/// A theory with a symbol declared, unhooked, with `unit{}(e())` states its unit law
+/// (kk:t100-ctor-unit [ruling.kore] (2)); where the no-model check finds nothing and the theory
+/// lies outside the fragments, or its run may meet the law, it gives no finals in either mode,
+/// naming the cause it can tell: c99 (`plus(x, x)` is in normal form and applies `plus`; kore.k's
+/// KK-WAVE0-L3-UNSTATED), c103 and c107 (a sentence at kk:t100's sort-parameter silence;
+/// KK-ERRATUM-PARAMETRIC) and c104 and c108 (a unit declared nowhere; KK-UNIT-UNDECLARED). The
+/// contrasts answer finals: c100, the same sentences without the attribute, and c900, whose
+/// `unit{}(..)` is a hooked list's.
+#[test]
+fn a_theory_with_an_unread_unit_law_answers_no_finals() {
+    for (control, names) in [
+        (
+            "c99-kerr-t100-unit-unruled",
+            "normal form still applies Lblplus",
+        ),
+        ("c103-kerr-t100-parametric", "KK-ERRATUM-PARAMETRIC"),
+        ("c104-kerr-unit-undeclared", "KK-UNIT-UNDECLARED"),
+        ("c107-kerr-t100-a-parametric", "KK-ERRATUM-PARAMETRIC"),
+        ("c108-kerr-unit-undeclared-step", "KK-UNIT-UNDECLARED"),
     ] {
         let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
         let (text, start, module) = case_inputs(&document);
@@ -398,7 +536,10 @@ fn a_theory_with_an_unread_unit_law_answers_no_finals() {
             {
                 DirectAnswer::Unsupported { ticket, cause } => {
                     assert_eq!(ticket, tickets::DECLARATION, "{control} {mode:?}: {cause}");
-                    assert!(cause.contains("unit"), "{control} {mode:?}: {cause}");
+                    assert!(
+                        cause.contains("unit") && cause.contains(names),
+                        "{control} {mode:?}: {cause}"
+                    );
                 }
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
@@ -414,6 +555,53 @@ fn a_theory_with_an_unread_unit_law_answers_no_finals() {
             "{control}: {:?}",
             record.answer
         );
+    }
+}
+
+/// c706's text writes `a` and `b` apart and `c` one way (form F3), so `c(b)` shares no element
+/// with r1's left side `c(\and(\top, a))`, which denotes what `c(a)` does: the start is final in
+/// either mode, with no remainder of r1 left on it. Before the one-way sentence was read, krust
+/// answered `c(b)` beside `\not(c(a))` and a conditioned step to `r`.
+#[test]
+fn a_rule_whose_left_side_a_one_way_sentence_separates_leaves_no_remainder() {
+    let document = catalogue().join("native/controls/c706-lhs-top-and-apart/kore-k.toml");
+    let (text, start, module) = case_inputs(&document);
+    for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+        match direct_record(&text, &module, &start, BUDGET, mode)
+            .unwrap()
+            .answer
+        {
+            DirectAnswer::Finals(finals) => {
+                assert_eq!(printed(&finals), [compact("Lblc{}(Lblb{}())")], "{mode:?}");
+            }
+            other => panic!("{mode:?}: {other:?}"),
+        }
+    }
+}
+
+/// kk:t401-inj-ctor-distinct's convention (settled, so no reading is recorded and the strict
+/// run answers as the default one): c444's constants `c` and `d` of `T` are plain, with no
+/// attribute, and its text writes `S < T`, so each is apart from every `inj{S, T}(y)`. At the
+/// start `inj{S, T}(a)` r1 applies and r2's left side `d` does not meet it; at `c` neither left
+/// side meets it, so `{c}` is the end (its end.toml). c448 writes `A < B` and `B < M` only, and
+/// the closure's `A < M` puts `c` apart from r's left side `inj{A, M}(a)`, so the start `c` is
+/// final (its end.toml).
+#[test]
+fn a_symbol_in_the_injection_convention_is_apart_from_an_injection_into_its_sort() {
+    for case in ["c444-inj-ctor-apart", "c448-inj-ctor-chain"] {
+        let document = catalogue().join(format!("native/controls/{case}/kore-k.toml"));
+        let (text, start, module) = case_inputs(&document);
+        for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
+            match direct_record(&text, &module, &start, BUDGET, mode)
+                .unwrap()
+                .answer
+            {
+                DirectAnswer::Finals(finals) => {
+                    assert_eq!(printed(&finals), [compact("Lblc{}()")], "{case} {mode:?}");
+                }
+                other => panic!("{case} {mode:?}: {other:?}"),
+            }
+        }
     }
 }
 
