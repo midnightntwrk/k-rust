@@ -61,7 +61,9 @@ pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
 pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
 /// `FLOAT.rem` where the text gives no value.
 pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
-/// `LIST.fill` at a negative length alone.
+/// `LIST.fill` at a negative length alone (kk:t799-list-fill-negative-length, decided
+/// `no-value`: the length counts the elements replaced, and no run holds a negative number of
+/// them). `LIST.fill` has no evaluator yet; when it has one, a negative length gives no value.
 pub const LIST_FILL_NEGATIVE_LENGTH: &str = "list-fill-negative-length";
 /// `KRYPTO.ecdsaPubKey` and `KRYPTO.ecdsaRecover` outside their documented inputs.
 pub const ECDSA_OFF_DOMAIN: &str = "ecdsa-off-domain";
@@ -123,10 +125,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_REM_OFF_DOMAIN,
         point: "%Float where the text gives no value",
-    },
-    PendingRow {
-        name: LIST_FILL_NEGATIVE_LENGTH,
-        point: "fillList at a negative length alone",
     },
     PendingRow {
         name: ECDSA_OFF_DOMAIN,
