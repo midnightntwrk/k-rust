@@ -769,6 +769,8 @@ const SUBSORT: &str = "subsort";
 const SIMPLIFICATION: &str = "simplification";
 const SYMBOL_OVERLOAD: &str = "symbol-overload";
 const ANYWHERE: &str = "anywhere";
+const UNIT: &str = "unit";
+const IDEM: &str = "idem";
 
 /// `text`, a one-module KORE definition, converted into the control kompile writes for the same
 /// declarations, as far as its constructors and total functions go: every byte of the input kept,
@@ -866,8 +868,12 @@ const ANYWHERE: &str = "anywhere";
 /// injection (`hooked-symbol`, or a mark of [`EVALUATED_MARKS`]: its class's kompile shape is not
 /// built here), a symbol carrying `sortInjection` or `anywhere` declared otherwise than kompile
 /// declares the sort injection or an anywhere symbol, an axiom with a `symbol-overload` attribute
-/// naming an anywhere symbol that is not kompile's overload equation for the pair, a symbol
-/// carrying an attribute the classification does not know, a constructor with
+/// naming an anywhere symbol that is not kompile's overload equation for the pair, a symbol not
+/// marked function carrying `unit` or `idem` (its law, `f(K, u) = K` or `f(K, K) = K`, equates
+/// applications of a symbol that would be shaped a free constructor, which its injectivity and
+/// no-confusion axioms deny; kompile writes these laws only for functions, the hooked
+/// concatenations of collections), a symbol carrying an attribute the classification does not
+/// know, a constructor with
 /// sort parameters or a sort holding a sort variable, a total function with a sort parameter named
 /// `R` (the variable its functional axiom binds for the result sort), or an axiom with an `\equals` on its spine
 /// an operand of which is headed by a constructor, neither being headed by a function or an
@@ -965,6 +971,26 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         } else {
             symbol_class(*hooked, attributes)
         };
+        // A unit or idem law on a symbol not marked function is refused with its own reason.
+        if !matches!(class, SymbolClass::Function)
+            && let Some((law, stated)) =
+                [(UNIT, "f(K, u) = K and f(u, K) = K"), (IDEM, "f(K, K) = K")]
+                    .into_iter()
+                    .find(|(law, _)| attribute(attributes, law).is_some())
+        {
+            return Err(FormRewriteError::Refused {
+                module: module.name.clone(),
+                sentence: index,
+                reason: format!(
+                    "symbol {} is not marked function and carries {law}, whose law ({stated}) \
+                     equates the symbol's applications with other patterns, which the \
+                     injectivity and no-confusion axioms kompile writes for a free constructor \
+                     deny; kompile writes these laws only for functions, the hooked \
+                     concatenations of collections",
+                    symbol.name
+                ),
+            });
+        }
         let missing: Vec<(&str, ShapeAddition)> = if let SymbolClass::Function = class {
             evaluated.push(symbol.name.as_str());
             // A function with no `total{}()` gets nothing: kompile writes the functional axiom
@@ -3472,6 +3498,12 @@ endmodule []
              symbol LblsumEI{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]\n  \
              symbol Lblc{}() : SortE{} []\n  \
              axiom{R} \\exists{R}(Val:SortE{}, \\equals{SortE{}, R}(Val:SortE{}, inj{SortV{}, SortE{}}(From:SortV{}))) [subsort{SortV{}, SortE{}}()]\n";
+        // c173's shape: anywhere, constructor and unit on one symbol; the anywhere reason first.
+        let (_, reason) = refusal(
+            "  sort S{} []\n  symbol e{}() : S{} [functional{}()]\n  \
+             symbol c{}(S{}, S{}) : S{} [anywhere{}(), constructor{}(), unit{}(e{}())]",
+        );
+        assert!(reason.contains("carries anywhere but"), "{reason}");
         // An overload attribute naming the anywhere symbol on another pattern than kompile's
         // equation for the pair.
         let (sentence, reason) = refusal(&format!(
@@ -3492,5 +3524,38 @@ endmodule []
             reason.contains("equates applications of LblsumEE"),
             "{reason}"
         );
+    }
+
+    /// The unit controls' shapes (c97: `plus` with `unit` alone; c170: with `constructor` too)
+    /// and c447's (`c` with `idem` alone): a law on a symbol not marked function.
+    #[test]
+    fn a_unit_or_idem_law_on_a_symbol_not_marked_function_is_refused_naming_the_law() {
+        for (marks, law) in [
+            (
+                "unit{}(e{}())",
+                "carries unit, whose law (f(K, u) = K and f(u, K) = K)",
+            ),
+            ("constructor{}(), unit{}(e{}())", "carries unit"),
+            ("idem{}()", "carries idem, whose law (f(K, K) = K)"),
+            ("constructor{}(), functional{}(), idem{}()", "carries idem"),
+        ] {
+            let text = module(&format!(
+                "  sort S{{}} []\n  symbol e{{}}() : S{{}} []\n  \
+                 symbol c{{}}(S{{}}, S{{}}) : S{{}} [{marks}]"
+            ));
+            match kompile_shape(&text) {
+                Err(FormRewriteError::Refused {
+                    sentence, reason, ..
+                }) => {
+                    assert_eq!(sentence, 2, "{marks}");
+                    assert!(reason.contains(law), "{marks}: {reason}");
+                    assert!(
+                        reason.contains("kompile writes these laws only for functions"),
+                        "{marks}: {reason}"
+                    );
+                }
+                other => panic!("{marks}: expected a refusal, got {other:?}"),
+            }
+        }
     }
 }

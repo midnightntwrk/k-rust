@@ -396,7 +396,8 @@ symbol declared as kompile declares an overloading symbol (`anywhere{}()`, `func
 an axiom whose `symbol-overload` attribute names it must be kompile's overload equation
 `f(K0, inj(K1), …) = g(K0, K1, …)`. It throws,
 naming the sentence, for a text of other than one module, a symbol of another class (hooked,
-collection laws, macros, an injection or anywhere symbol declared otherwise), an axiom equating a
+collection laws, macros, an injection or anywhere symbol declared otherwise; `unit` or `idem` on
+a symbol not marked function, whose law kompile writes only for functions), an axiom equating a
 constructor's applications, another axiom carrying an anywhere symbol's overload attribute, and a
 subsort relation kompile would not state (a `subsort` attribute
 off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named as an
