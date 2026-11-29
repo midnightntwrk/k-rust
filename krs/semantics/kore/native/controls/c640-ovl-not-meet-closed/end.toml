@@ -32,28 +32,50 @@ asks this too, and were it unstated under overload-equal-covered-only, c's own s
 conditioned the same way), so t423's limit (7), an unstated one value, is not met, and one list of patterns over the text's own symbols, with no \next,
 \rewrites or \mu, denotes the finals in every model: Q(a, a) conditioned on \not of
 \exists X Y. L(X, Y), and c conditioned on \ceil of Q(a, a) and that \exists. So the end is that
-conditioned list, and not a default-mode refusal (../SCHEMA.md 2.3, the refused row's last case
+conditioned list (written below), and not a default-mode refusal (../SCHEMA.md 2.3, the refused row's last case
 asks that no end be the same in every model, as at t409's number or t451's order, which no pattern
 of the text writes). Reading t423's kind as reaching a text under a registry's decided default is
 OVLCOV's reading, as c125-kdefaults-t396-unit-one-way's default end reads t396's.
+The finals (k-rust-a8's ruling of 2026-11-30, CONDEND2: t423 (6)(ii) rules the end form here). Q(a, a)
+is one element (Q's and a's one-value axioms). L(X, Y)'s instances, \exists X Y. L(X, Y), are a set,
+so in each model Q(a, a) is within it or shares no element with it, and the theory decides neither.
+Where it shares none, no rule applies to Q(a, a) (r is the one rewrite axiom), and Q(a, a) is final
+(kk:t06-final-configuration): ../SCHEMA.md 2.3's W1, the state cut by the left side, its variables
+bound by \exists inside the \not, \and{SortE{}}(Q(a, a), \not{SortE{}}(\exists X. \exists Y.
+L(X, Y))). Where it is within it, r applies and Q(a, a) steps to c's element (r's right side holds
+no variable, so the successor is c whichever instance Q(a, a) is; c is one element); c is apart from
+every L-term (above), so no rule applies to c, and c is final under W2's predicate, the start meets
+the left side: \and{SortE{}}(c, \ceil{SortE{}, SortE{}}(\and{SortE{}}(Q(a, a), \exists X. \exists Y.
+L(X, Y)))), the inner \and's operands in A4's order (an application before \exists). In every model
+the finals are the union of the two, and neither pattern holds \next, \rewrites or \mu (t423 (5)).
+The spelling: SCHEMA 2.3 names the binder, not the order of two; the binders are written in the
+order of first occurrence in L, the first outermost, as kore.k's end writer writes them; the normal
+form renames each final's variables (VarAlpha0, VarAlpha1), which kore.k's writer does too.
 What kore.k computes. kore.k reads overload-equal's distinctness only where its meet test finds the
 family meet-closed (rule [t407-overload-equal-uncovered]); here it finds it decided not meet-closed
 (ovlMeetOpen) and reads overload-equal-covered-only (rule
 [t407-overload-equal-covered-only-uncovered]): the match of L(X, Y) against Q(a, a) rests on the
-unstated fact, and the answer is the interim of t423's conditioned end, the missing fact's ticket
-unsupported("KK-WAVE0-L3-UNSTATED"), as at any unstated pair (before OVLCOV, KK-OVL-UNCOVERED).
+unstated fact, the verdict the missing fact's ticket unsupported("KK-WAVE0-L3-UNSTATED"), and section
+5b splits on it (rule [t423-condnf-var-split]: a left side with variables whose right side holds
+none of them, the one open verdict; [t423-condnf-bound] binds the variables) and writes the two
+finals above. Until CONDEND2 kore.k answered that ticket (before OVLCOV, KK-OVL-UNCOVERED).
 The strict end. Under overload-equal the theory has no model, under distinct L and Q are apart and
 the end is {Q(a, a)}, under overload-equal-covered-only the conditioned end: the readings part it, so
-the strict end is open on kk:t407-overload-uncovered, and the default end is the ticket above under
-the policy's pick here.
+the strict end is open on kk:t407-overload-uncovered, and the default end is the conditioned end
+above under the policy's pick here.
 The control kills t407-overload-equal-taken-unclosed (overload-equal at this family, apart)
 and t407-meet-test-dropped, which reads every family as meet-closed; each finds the start apart
-from every L-term and ends {Q(a, a)}.
+from every L-term and ends {Q(a, a)}. It kills t423-condnf-var-interim-taken and
+t423-condnf-overload-interim-taken (each answers the ticket) and t423-condnf-var-unbound-taken (the
+finals with L's variables free).
 '''
 
 [[end]]
 open = "kk:t407-overload-uncovered"
 
 [default_end]
-unsupported = "KK-WAVE0-L3-UNSTATED"
+finals = [
+  '''\and{SortE{}}(LblQ{}(Lbla{}(), Lbla{}()), \not{SortE{}}(\exists{SortE{}}(X:SortV{}, \exists{SortE{}}(Y:SortE{}, LblL{}(X:SortV{}, Y:SortE{})))))''',
+  '''\and{SortE{}}(Lblc{}(), \ceil{SortE{}, SortE{}}(\and{SortE{}}(LblQ{}(Lbla{}(), Lbla{}()), \exists{SortE{}}(X:SortV{}, \exists{SortE{}}(Y:SortE{}, LblL{}(X:SortV{}, Y:SortE{}))))))''',
+]
 defaults = { overload-uncovered-arguments = "overload-equal-covered-only" }

@@ -348,8 +348,9 @@ labels = ["KORE-NATIVE.t13-rest"]
 # their ends combined by orderEnds (refused naming t409 where two differ). Alternatives:
 # t409-unstated-taken-signed (every signed form unstated; c1731, c1732),
 # t409-unstated-taken-minuszero ("-0" unstated; c1732), as-integer at a negative integer,
-# t409-as-integer-taken (c21); unread-is-50, which the policy never picks, t409-unread-is-50-taken
-# (c21) and t409-unread-is-50-taken-rule (c185).
+# t409-as-integer-taken (c21) at an equation and t409-as-integer-taken-rule (c185) at a rule;
+# unread-is-50, which the policy never picks, t409-unread-is-50-taken (c21) and
+# t409-unread-is-50-taken-rule (c185).
 [[default]]
 entry = "kk:t409-priority-not-numeral"
 parameter = "priority-not-a-numeral"
@@ -593,7 +594,9 @@ labels = ["KORE-NATIVE.t799-list-fill-negative-length"]
 # unsigned-index at an update whose index has top bit 1 and whose unsigned value lies in the list
 # (t456-update-unsigned-index), no-value at getMInt and updateMInt off the list (t456-get-off-range,
 # t456-update-off-range). LIST.sizeMInt is not read (the gate's ticket). The reading the policy never
-# picks: rest, t456-rest-taken (c1242, c1243, c1244). Controls, by each start's index (read in each
+# picks: rest, t456-rest-taken (c1242, c1243, c1244), and per off-list site t456-rest-taken-get
+# (c1242) and t456-rest-taken-update (c1243), where unsigned-index leaves the point to rest and so
+# takes the same edit. Controls, by each start's index (read in each
 # control's end argument):
 #   c1242: getMInt at 2p64 in a list of two, off the list;
 #   c1243: updateMInt at 2p64 in a list of two, off the list;
@@ -715,9 +718,11 @@ labels = ["KORE-NATIVE.t145-mixed-formats-some-value"]
 # writes (signed-limits), and at a zero dividend or a NaN dividend a NaN of the format whose datum is
 # unnamed (nan-and-negative-zero; hNaNAny, read back by the comparisons). An infinite dividend keeps
 # its ticket (the row's reason speaks of a nonzero number). Alternatives: each pick taken at the
-# other's case, t143-zero-divisor-signed-limits-taken and t143-zero-divisor-nan-and-negative-zero-taken;
+# other's case, t143-zero-divisor-signed-limits-taken and t143-zero-divisor-nan-and-negative-zero-taken,
+# and signed-limits at the NaN dividend, t143-zero-divisor-signed-limits-taken-nandividend;
 # rest, t143-zero-divisor-rest-taken (FLOAT5's residual); killed by
-# native/controls/c1767-kdfollowb-t143-zero-divisor-picks (all three) and c507 (the last two). c741
+# native/controls/c1767-kdfollowb-t143-zero-divisor-picks (all four) and c507 (the second and the
+# rest). c741
 # and c742 take their residual from rootFloat (t522) since.
 [[default]]
 entry = "kk:t143-float-special-operands"
