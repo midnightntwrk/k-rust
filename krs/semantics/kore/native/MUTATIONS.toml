@@ -2962,6 +2962,14 @@ misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #f
   find = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK'''
   replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''
 
+[[mutation]]
+id = "t740-traceterm-unnamed-unread"
+misunderstanding = "A probe of kk:t740-io-logtofile-trace-unit (settled), no reading claimed: IO.traceTerm's value is read as one K no sentence names, kk:t524-io-log-string's shape for #log, at every argument, at #trace's (KItem) as at #traceK's (K) (against t740 (3) and (4): .K at every KItem and at every K; t740 (4)'s own reversal would leave #trace .K and change #traceK alone, which kore.k's hook route does not tell apart). The edit is at the labelled rule t740-log-trace-unit (kore.k section 11, IOUNIT, unitValue). native/controls/c1302-io-t740-log-trace-unit kills it: under t740 the end is {c(dotk(), dotk(), dotk(), dotk(), dotk())}; taken, {c(dotk(), dotk(), tr(a), tk(dotk()), tk(kseq(a, kseq(b, dotk()))))}, the unnamed applications"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t740-log-trace-unit]: unitValue(H) => hDotK requires unitHook(H)'''
+  replace = '''rule [t740-log-trace-unit]: unitValue(H) => #if H ==String "IO.traceTerm" #then hUnnamed #else hDotK #fi requires unitHook(H)'''
+
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
