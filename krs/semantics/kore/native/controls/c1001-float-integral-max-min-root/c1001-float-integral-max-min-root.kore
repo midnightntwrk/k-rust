@@ -1,0 +1,28 @@
+[]
+module C1001-FLOAT-INTEGRAL-MAX-MIN-ROOT
+  sort SortS{} []
+  // F is Float's domain and N Int's, by their sort hooks; their names say nothing
+  hooked-sort SortF{} [hook{}("FLOAT.Float")]
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortF{}, SortF{}, SortF{}, SortF{}, SortF{}, SortF{}, SortF{}, SortF{}, SortF{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // floorFloat, ceilFloat and truncFloat, by their hook attributes, functions and total, as K's text declares them (domains.md:1610-1612)
+  hooked-symbol Lblfloor{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.floor")]
+  hooked-symbol Lblceil{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.ceil")]
+  hooked-symbol Lbltrunc{}(SortF{}) : SortF{} [function{}(), total{}(), hook{}("FLOAT.trunc")]
+  // rootFloat, maxFloat and minFloat, by their hook attributes, functions not total, as K's text declares them (domains.md:1607, 1622, 1623)
+  hooked-symbol Lblroot{}(SortF{}, SortN{}) : SortF{} [function{}(), hook{}("FLOAT.root")]
+  hooked-symbol Lblmax{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.max")]
+  hooked-symbol Lblmin{}(SortF{}, SortF{}) : SortF{} [function{}(), hook{}("FLOAT.min")]
+  // the functional axioms kompile writes for a symbol declared total: every floor-, ceil- and trunc-term denotes exactly one element
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblfloor{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lblceil{}(K0:SortF{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortF{}, \equals{SortF{}, R}(Val:SortF{}, Lbltrunc{}(K0:SortF{}))) [functional{}()]
+  // go steps to c of the entries' own instances, none with a zero result
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfloor{}(\dv{SortF{}}("2.5")), Lblceil{}(\dv{SortF{}}("-2.5")), Lbltrunc{}(\dv{SortF{}}("5.0")), Lblfloor{}(\dv{SortF{}}("2.0f")), Lblmax{}(\dv{SortF{}}("1.0"), \dv{SortF{}}("2.0")), Lblmin{}(\dv{SortF{}}("-3.0"), \dv{SortF{}}("2.5")), Lblmax{}(\dv{SortF{}}("1.5f"), \dv{SortF{}}("0.5f")), Lblroot{}(\dv{SortF{}}("2.25"), \dv{SortN{}}("2")), Lblroot{}(\dv{SortF{}}("0.125f"), \dv{SortN{}}("3")))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}, Y3:SortF{}, Y4:SortF{}, Y5:SortF{}, Y6:SortF{}, Y7:SortF{}, Y8:SortF{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortF{}, K1:SortF{}, K2:SortF{}, K3:SortF{}, K4:SortF{}, K5:SortF{}, K6:SortF{}, K7:SortF{}, K8:SortF{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}, X4:SortF{}, X5:SortF{}, X6:SortF{}, X7:SortF{}, X8:SortF{}), Lblc{}(Y0:SortF{}, Y1:SortF{}, Y2:SortF{}, Y3:SortF{}, Y4:SortF{}, Y5:SortF{}, Y6:SortF{}, Y7:SortF{}, Y8:SortF{})), Lblc{}(\and{SortF{}}(X0:SortF{}, Y0:SortF{}), \and{SortF{}}(X1:SortF{}, Y1:SortF{}), \and{SortF{}}(X2:SortF{}, Y2:SortF{}), \and{SortF{}}(X3:SortF{}, Y3:SortF{}), \and{SortF{}}(X4:SortF{}, Y4:SortF{}), \and{SortF{}}(X5:SortF{}, Y5:SortF{}), \and{SortF{}}(X6:SortF{}, Y6:SortF{}), \and{SortF{}}(X7:SortF{}, Y7:SortF{}), \and{SortF{}}(X8:SortF{}, Y8:SortF{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortF{}, \exists{SortS{}}(X1:SortF{}, \exists{SortS{}}(X2:SortF{}, \exists{SortS{}}(X3:SortF{}, \exists{SortS{}}(X4:SortF{}, \exists{SortS{}}(X5:SortF{}, \exists{SortS{}}(X6:SortF{}, \exists{SortS{}}(X7:SortF{}, \exists{SortS{}}(X8:SortF{}, Lblc{}(X0:SortF{}, X1:SortF{}, X2:SortF{}, X3:SortF{}, X4:SortF{}, X5:SortF{}, X6:SortF{}, X7:SortF{}, X8:SortF{})))))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

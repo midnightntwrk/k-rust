@@ -1,0 +1,37 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1005-float-float2int-nan.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c992-kdundesc-t296-total-unnamed's shape at FLOAT: sorts F and N declared with
+#   hook{}("FLOAT.Float") and hook{}("INT.Int"); f2i at (F) : N declared with hook{}("FLOAT.float2int"),
+#   function and total, as K's text declares Float2Int (domains.md:1662), with the functional axiom
+#   kompile writes for a symbol declared total; constructors go and c of one argument, K-shaped; and the
+#   one rewrite axiom go => c(f2i(NaN)), NaN a \dv of F. No name is read (kk:t405-hook-attribute
+#   [ruling.kore] (1) to (3)).
+#   The literal. NaN names a NaN of binary64 (kk:t90-float-literal-forms (3)); which NaN, and whether a
+#   NaN literal denotes one element, is t90's point nan-literal-identity, decided one-positive-nan (one
+#   element). The written end does not turn on that point: the literal occurs once, in the rule's right
+#   side, and under the decided reading it is one element; without it, it denotes the NaN data the
+#   interpretation gives it (some, by (3)), f2i takes each to one integer (below) and c each of those to
+#   one element, so in every model go's successors are exactly what c(f2i(NaN)) denotes, each final. The
+#   end is that one pattern either way, as at c990-kdundesc-t792-sort-rest, whose end is one pattern of
+#   unknown definedness.
+#   The value of f2i(NaN). No sentence states Float2Int's value at a NaN, which no integer is nearest to;
+#   the symbol is declared total, and its functional axiom states that f2i(NaN) denotes exactly one
+#   element: kk:t296-total-silent-hook, settled, whose own instance this is, Float2Int(NaN) is exactly one
+#   integer and none is named (its statement; the reading that a hook has no value where its prose
+#   states none is rejected there). So the application is the unnamed one, written as itself, one
+#   element. c is a constructor, go's rule has no requires and c-terms are no left side, so the end is
+#   {c(f2i(NaN))} (kk:t06-final-configuration), settled.
+#   What this control tells. The rejected no-value reading gives f2i(NaN) no value and go no successor
+#   under applied-blocks, {}; a mutant naming an integer there (0, or a host's saturated value) gives c of that integer.
+
+[inputs]
+DEF = { "$file" = "c1005-float-float2int-nan.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1005-FLOAT-FLOAT2INT-NAN"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblf2i\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"NaN\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
