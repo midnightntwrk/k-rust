@@ -14,8 +14,12 @@ At g(f(c)). Whether a rule applies there is asked of each rule (kk:t02-step-succ
   - d => g(f(c)): no g-term is d's, so it does not apply.
   - h(X) => a: whether the element is some h-term's rests on whether g-terms and h-terms share an
     element, which no sentence states: unsupported("KK-WAVE0-L3-UNSTATED"). The left side has a
-    variable, so W1's cut \and(T, \not(L)) would not say "T is no h-term" (the variable is free
-    there), and CONDNF writes no other cut for it: it stays a ticket (../SCHEMA.md 2.3).
+    variable. Alone, its verdict would be split on, W1 binding X by \exists (CONDEND2,
+    [t423-condnf-var-split]); beside another open verdict it is not: split in turn, the state cut
+    by \exists X. h(X) steps by g(b) => a in some branch, and W1's cut carried past a step has no
+    ruled spelling for a left side with variables (../SCHEMA.md 2.3), so it stays a ticket
+    ([t423-condnf-var-alone]; mutation t423-condnf-var-several-taken, which counts it and so
+    answers h's ticket KK-WAVE0-L3-UNSTATED).
   - g(b) => a: whether the element is g(b)'s rests on whether f(c)'s element is b's, the unnamed
     value: unsupported("KK-EQ-SILENT") where it is not split on.
 The end, an interim. One of the two undecided verdicts is not one kore.k splits on, so neither is
