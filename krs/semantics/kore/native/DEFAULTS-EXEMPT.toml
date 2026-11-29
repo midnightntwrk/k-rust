@@ -26,6 +26,12 @@
 # kore.k meets such an element only at a non-ground start (KK-WAVE0-S2-NONGROUND) or an inspected
 # unnamed value (KK-EQ-SILENT's interim), so any equal answers today would rest on a ticket
 # answering first, not on the readings agreeing: no EQUIVALENT.toml row is argued for either.
+# bytes-conversion-added-enum-constructor (kk:t495-bytes-foreign-enum-value, default described):
+# default not computed: KK-WAVE0-S2-BYTES-ENUM. kore.k's unlabelled int2bytes and b2iVal rules
+# (BYTESSLICE) answer that ticket where an Endianness or Signedness value is none of BYTES'
+# constructors; a rule that answers a ticket does not compute the default (k-rust-a8's ruling 1,
+# 2026-11-30), so no DEFAULTS.toml row cites the point and no class here fits it: it stays owed,
+# a decided row with no citation, until kore.k carries the described value (one of two).
 
 # --- frontend --------------------------------------------------------------------------------
 
