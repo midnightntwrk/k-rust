@@ -16,8 +16,10 @@ constructor (functional, injectivity, no-confusion, and the no-junk axiom of eac
 constructor of its own: S, IOError, IOFile, and IOInt, whose axiom lists extra beside its two
 injections); IOString, which has its two injections and no constructor, is left unclosed: a no-junk
 axiom over its injections alone would state in the text that every IOString is an injected String or
-an injected IOError, t770's reading exhaustive at IOString, while under t770's decided inclusive no
-sentence says so (t770 (4)); the end reads no element of IOString either way; and three
+an injected IOError, t770's reading exhaustive at IOString: whether IOString has other elements is
+t770's open point (io-result-sort-membership, its readings inclusive and exhaustive, t770 (4)), so
+such a closure would rest on it and the text writes none, its IOString unclosed as K's text leaves
+it; the end reads no element of IOString under either reading; and three
 rewrite axioms: go => c(extra(), inj{IOError,IOFile}(#EOF)); c(inj{Int,IOInt}(I), F) => isInt;
 c(inj{IOError,IOInt}(E), F) => isErr. Of the names, the sorts' SortIOInt{}, SortIOString{} and
 SortIOFile{} are read: t770's sentences reach those sorts by them (kk:t798 [ruling.kore] (5)).

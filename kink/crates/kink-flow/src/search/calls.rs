@@ -271,6 +271,9 @@ impl Search<'_, '_> {
                     });
                 }
                 let _taken = self.adopt_lead(lead.session);
+                if let Some(admission) = &self.jobs {
+                    admission.note_adopted(_taken);
+                }
                 #[cfg(test)]
                 if _taken > 0 {
                     crate::results::ADOPTED_LEADS.with(|leads| leads.set(leads.get() + 1));
@@ -1338,6 +1341,9 @@ impl<'a> Search<'a, '_> {
     /// k-rust's promise, as [`Self::adopt_lead`] takes a lead's; whether a run was taken.
     fn adopt_rest(&self, session: kink_campaign::BaselineSession<'a>, _late: bool) -> bool {
         let taken = self.adopt_lead(session);
+        if let Some(admission) = &self.jobs {
+            admission.note_adopted(taken);
+        }
         #[cfg(test)]
         crate::results::ADOPTED_REST_RUNS.with(|runs| {
             let (all, late) = runs.get();
