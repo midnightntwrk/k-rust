@@ -759,12 +759,13 @@ endmodule{tail}",
             None,
         );
         assert_eq!(report.verdict, FindingVerdict::Undecided);
-        // The row's text: since kk:t493 a declared `injective` no longer pins, so the row names a
-        // total symbol into a hooked sort that no model collapses.
+        // The row's text: a total symbol into a hooked sort with no interpretation known to be a
+        // model in every reading; it concludes neither that the symbol collapses nor that it
+        // does not (ruling a8, 2026-11-29).
         assert!(
-            report
-                .reason
-                .contains("is total into a hooked sort and no model collapses it"),
+            report.reason.contains(
+                "is total into a hooked sort, and no interpretation of it at new arguments is known to be a model in every reading"
+            ),
             "{}",
             report.reason
         );
