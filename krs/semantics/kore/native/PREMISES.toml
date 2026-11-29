@@ -62,6 +62,16 @@ eq-self-application-is-cycle = ["equations"]
 eq-equality-not-read = ["equations"]
 unnamed-value-uninspected = ["silent"]
 t13-any-member-taken = ["defaults"]
+# KDCONDEND: the conditioned end of an undecided match (t13's residual, t14's unnamed value, t423's
+# apart fact; ../SCHEMA.md 2.3, CONDNF): the interim answered again, and the cut branch dropped.
+t423-condnf-interim-taken = ["silent"]
+t423-condnf-cut-dropped = ["silent"]
+# KDCONDEND2: W3, the conditioned end of a requires undecided on t14's unnamed value matched against
+# a literal: the interim answered again, the branch where it does not hold dropped, and the
+# predicate's lookup dropped.
+t14-condreq-interim-taken = ["silent"]
+t14-condreq-not-taken-dropped = ["silent"]
+t14-condreq-lookup-dropped = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
@@ -150,6 +160,14 @@ t176-below-length-taken = ["defaults"]
 t176-1898-holds-taken = ["defaults"]
 t733-every-index-taken = ["defaults"]
 t733-left-to-right-taken = ["defaults"]
+# Evidence mutants at settled STRING points (KDVALUE2D): each breaks the hooks premise, a STRING hook
+# being its operation inside its described domain (kk:t785, kk:t534, kk:t713 settle the values).
+t785-size-from-overlapping-matches-evidence = ["hooks"]
+t534-reject-large-count-evidence = ["hooks"]
+t713-utf8-bytes-evidence = ["hooks"]
+# The evidence mutant at kk:t796's settled middle-scope (KDSUBSTWALK): it breaks the hooks premise,
+# SUBSTITUTION.substOne and substMany being their described operation at a binder's middle argument.
+t796-rename-inserted-evidence = ["hooks"]
 t186-rest-taken = ["defaults"]
 t186-equation-taken = ["defaults"]
 t186-description-past-length-taken = ["defaults"]
@@ -207,7 +225,7 @@ t178-rest-taken = ["defaults"]
 t179-rest-taken = ["defaults"]
 t447-rest-taken = ["defaults"]
 t448-letter-taken = ["defaults"]
-t448-description-taken = ["defaults"]
+t448-rest-taken = ["defaults"]
 t790-by-kywd-taken = ["defaults"]
 t790-by-id-taken = ["defaults"]
 t712-no-value-taken = ["defaults"]
@@ -391,6 +409,13 @@ t740-traceterm-unnamed-unread = ["hooks"]
 # c1531-jsonk-t795-converted it ends as converted does (krust krun, answer.ts), the residual written
 # as the application where nothing inspects it, so no control tells the two apart yet.
 t795-syntax-taken = ["defaults"]
+# JSONK (kore.k section 11): kk:t803-json-sort-subsort-only's reading inherited-constructors, off the
+# registry's decided default own-sort-productions (json-subsort-extension, rel55). Its reading rest is
+# recorded in UNMUTATED.toml: under t13's decided rest it gives inherited-constructors' residual.
+t803-inherited-constructors-taken = ["defaults"]
+# JSONK (kore.k section 11, kdjsoninj): t795's reading syntax at an injected term of t803's sort, off
+# converted (json2string-non-json-term) under own-sort-productions; killed by c1880.
+t795-syntax-taken-injected = ["defaults"]
 # RANGEBUF2 (kore.k section 12 (d)): the registry's decided defaults of kk:t469 (empty-range-element,
 # contiguous-split-writing) and kk:t355, each alternative reading a -taken mutant.
 t469-empty-range-element-empty-range-unit-taken = ["defaults"]
@@ -414,6 +439,7 @@ t476-kvar-position-position-rest-taken = ["defaults"]
 t476-uncovered-argument-uncovered-no-value-taken = ["defaults"]
 t476-capture-not-prevented = ["hooks"]
 t476-bound-replaced = ["hooks"]
+t796-middle-bound = ["hooks"]
 t770-exhaustive-taken = ["defaults"]
 # Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
 # from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
@@ -426,6 +452,10 @@ t356-update-all-from-back-taken = ["defaults"]
 t356-fill-from-back-taken = ["defaults"]
 t456-rest-taken = ["defaults"]
 t456-update-top-bit-no-value = ["defaults"]
+# Lane T799: LIST.fill at a negative length, rest at kk:t799-list-fill-negative-length's points and at
+# kk:t356-list-off-range's.
+t799-rest-taken = ["defaults"]
+t356-rest-taken-fillnegative = ["defaults"]
 c1-list-in-empty-true = ["collections"]
 # KDMUTWAD: the family entries' own readings of t468's point at the world classes (t787 wIo, t775 wKrefl,
 # t781 wTimer, t788 wFfi) and at t792's undescribed KREFLECTION hooks, decided rest by t468's row:
@@ -458,3 +488,27 @@ t523-zero-called = ["hooks"]
 t535-base-sign-unchecked = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
 t537-denominator-sign-unchecked = ["hooks"]
+# MINTWIDTH (kore.k section 16): t454's per-instance test at the MINT hooks' {Width} declarations,
+# a literal at the instance's MInt sort marking its width (t454 (6), t427 (4)); two probes.
+t454-mint-instance-unread = ["hooks"]
+t454-mint-signature-by-declaration = ["hooks"]
+# MINTWIDTH2 (kore.k section 11, MINTSLICE, litOf): t800 (8)'s unruled \dv, a suffix other than a
+# numeral the sort's own marks write, answers its ticket on both paths; the guard dropped.
+t800-marks-part-unchecked = ["hooks"]
+# MINTWIDTH3: mint-kore-width's decided by-name (rel33b, rule t800-mint-width-by-name); its other
+# readings, by-nat and rest, taken.
+t800-by-nat-taken = ["hooks"]
+t800-rest-taken = ["hooks"]
+# WIDTHNAME: lengthMInt read, its result's width by name (rule t800-result-width-by-name); the width
+# read as none (by-nat's and rest's answer at a sort with no nat), and the band read signed (t538).
+t800-result-width-unread = ["hooks"]
+t538-signed-taken-length = ["defaults"]
+# HOOKEQB: a BOOL hook's own sentences, decided against the hook at every valuation of their Bool
+# variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
+hook-eq-bool-unchecked = ["hooks"]
+hook-eq-bool-ticket-kept = ["hooks"]
+# KDCOLL: misreadings of kk:t38-collection-patterns (settled, no readings) at the Map matcher (kore.k
+# section 12) and the step (section 5): one successor only, a frame of one pair, no empty frame.
+t38-one-substitution-taken = ["collections"]
+t38-frame-one-pair-taken = ["collections"]
+t38-empty-frame-apart-taken = ["collections"]

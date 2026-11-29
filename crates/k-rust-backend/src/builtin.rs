@@ -552,6 +552,13 @@ pub enum ChosenClass {
     /// evaluators' `\bottom` at their scoped sites
     /// ([`Undefinedness::Undescribed`]).
     OutsideDomain,
+    /// The order in which `RANGEMAP.keys_list` and `RANGEMAP.values` list the two or more
+    /// range/value pairs of a range map: K's text states none
+    /// (kk:t566-rangemap-keys-list-values (3)), and t566 rules that the value is one of the
+    /// orders, no point open and no registry row ([`Self::ruling`]). krust lists them by ascending
+    /// lower bound; a default-mode execution takes that order and marks it, and every other
+    /// evaluation, a strict execution's included, leaves the application unevaluated, defined.
+    RangeMapOrder,
 }
 
 impl ChosenClass {
@@ -567,7 +574,26 @@ impl ChosenClass {
             Self::FreshAssociation => "fresh-association",
             Self::FloatRounding => "float-rounding",
             Self::OutsideDomain => "outside-domain",
+            Self::RangeMapOrder => "rangemap-order",
         }
+    }
+
+    /// The ruling that leaves a class's value open where no registry row names it
+    /// (`registry_rows::chosen_row` gives none): kk:t566-rangemap-keys-list-values for
+    /// [`Self::RangeMapOrder`]. `None` for every other class.
+    pub fn ruling(self) -> Option<&'static str> {
+        match self {
+            Self::RangeMapOrder => Some("kk:t566-rangemap-keys-list-values"),
+            _ => None,
+        }
+    }
+
+    /// Whether only a default-mode execution takes k-rust's value of this class, a strict one
+    /// leaving the application unevaluated as work outside an execution does: a value the text
+    /// names none of and that no registry row reads ([`Self::ruling`]), which a strict run, taking
+    /// no value krust picks, does not take.
+    pub(crate) fn withheld_in_strict(self) -> bool {
+        self.ruling().is_some()
     }
 
     /// Whether the hook's description may leave an application of this class without a value,
@@ -755,6 +781,11 @@ pub enum HookOutcome<'a> {
 ///   an inexact root and `floorFloat`, `ceilFloat` and `truncFloat` are determined
 ///   (`docs/amendments.md`, AM-4 to AM-6), but `floorFloat` of an infinity, the point
 ///   floor-infinity of kk:t143-float-special-operands.
+/// - `RangeMapOrder`: `keys_list(M)` and `values(M)` of a ground range map whose listing holds two
+///   or more entries that are not all one term (`rangemap::lists_in_an_unstated_order`, read on
+///   the listing where the outcome gives it, and on `M`'s written pieces otherwise): K's text
+///   states no order (kk:t566-rangemap-keys-list-values (3)), no registry row reads it, and only
+///   a default-mode execution takes krust's ascending order ([`ChosenClass::withheld_in_strict`]).
 ///
 /// The application is defined in every class but `OutsideDomain` whatever its symbol's
 /// declaration says: a defined collection has a listing and, when non-empty, an item; a Float
@@ -797,6 +828,17 @@ pub fn chosen_value(
             ChosenClass::Item,
             rangemap::chooses_among_several_keys(arguments),
         ),
+        "RANGEMAP.keys_list" | "RANGEMAP.values" => fires(
+            ChosenClass::RangeMapOrder,
+            rangemap::lists_in_an_unstated_order(
+                hook,
+                arguments,
+                match outcome {
+                    HookOutcome::Value(listed) => Some(listed),
+                    _ => None,
+                },
+            ),
+        ),
         "SUBSTITUTION.substOne" => fires(
             ChosenClass::FreshName,
             substitution::substitutes_under_a_binder(arguments),
@@ -832,6 +874,12 @@ fn chosen_detail(chosen: &ChosenValue, arguments: &[Term]) -> String {
             "{hook} of a range map binding two or more keys gives one of them, which domains.md \
              does not select (the open point rangemap-choice-which-key), which only an execution \
              reads"
+        ),
+        ChosenClass::RangeMapOrder => format!(
+            "{hook} of a range map of two or more range/value pairs lists them in an order K's \
+             text does not state ({}, no registry row), which only a default-mode execution \
+             reads",
+            ChosenClass::RangeMapOrder.ruling().unwrap_or_default()
         ),
         ChosenClass::Order => several("lists them in an order"),
         ChosenClass::Item => several("gives one of them, which"),
@@ -1408,8 +1456,8 @@ fn evaluate_composed(
     // This one check stands for every reader and every namespace (`builtin_value_operands` says
     // which arguments each hook reads as builtin values).
     if let Some(facts) = facts
-        && let Some(argument) =
-            builtin_value_operands(hook, arguments).find(|argument| misread_by_name(argument, facts))
+        && let Some(argument) = builtin_value_operands(hook, arguments)
+            .find(|argument| misread_by_name(argument, facts))
     {
         return evaluation.exit(Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::ArgumentSortUnhooked {
@@ -1443,12 +1491,11 @@ fn evaluate_composed(
             // (`SortB` hooked `BOOL.Bool`), the value is an element of it, its domain being the
             // hook's (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1): the value of a
             // hooked symbol is an element of its declared result sort), and it is placed there.
-            let (value, placed) = match facts
-                .and_then(|facts| at_declared_domain(&value, result_sort, facts))
-            {
-                Some(at_sort) => (at_sort, Some(value)),
-                None => (value, None),
-            };
+            let (value, placed) =
+                match facts.and_then(|facts| at_declared_domain(&value, result_sort, facts)) {
+                    Some(at_sort) => (at_sort, Some(value)),
+                    None => (value, None),
+                };
             // A builtin hook declared at a sort whose hook gives its values another kind (a sort
             // hooked `FLOAT.Float` under another name, a token sort for a `STRING` result) builds
             // a domain value of another kind than the definition gives its sort: no value of the
@@ -1564,7 +1611,16 @@ fn evaluate_composed(
         // `NotApplicable`, so that a
         // simplifier records no normal-form certificate for it: its value claim would let
         // apartness tell it from a written list.
-        if mode == Some(EvaluationMode::Proof) && chosen.withheld_in_proof {
+        // A class no registry row reads ([`ChosenClass::withheld_in_strict`]) is taken only by a
+        // default-mode execution, as `open_point::chosen_or_picked` takes krust's pick only in a
+        // default-mode scope: a strict execution, and an execution's work in no reading scope,
+        // leave it unevaluated as `Proof` does, the detail naming the ruling.
+        let withheld_in_execution = mode == Some(EvaluationMode::Execution)
+            && chosen.class.withheld_in_strict()
+            && crate::open_point::current() != Some(crate::open_point::ReadingMode::Default);
+        if (mode == Some(EvaluationMode::Proof) && chosen.withheld_in_proof)
+            || withheld_in_execution
+        {
             return evaluation.exit(Ok(BuiltinResult::Unsupported(
                 UnsupportedHookReason::Unspecified {
                     detail: chosen_detail(&chosen, arguments),
@@ -2032,7 +2088,15 @@ fn evaluate_hook_with_context(
                 Some(HookNamespace::Substitution) => {
                     substitution::evaluate(hook, arguments, definition)
                 }
-                Some(HookNamespace::RangeMap) => rangemap::evaluate(hook, arguments, sort_graph),
+                Some(HookNamespace::RangeMap) => rangemap::evaluate(
+                    hook,
+                    arguments,
+                    sort_graph,
+                    definition
+                        .zip(result_sort)
+                        .and_then(|(definition, sort)| definition.range_map_symbols(sort)),
+                    result_collection,
+                ),
                 _ => Ok(BuiltinResult::Unsupported(
                     UnsupportedHookReason::NotImplemented,
                 )),
@@ -2062,9 +2126,8 @@ fn ffi_free(
     // and the hook stays one the dispatch does not evaluate (`evaluated::NOT_EVALUATED`): only
     // a declaration's result sort decides the site.
     let k = Sort::simple("SortK");
-    let holds_k = result_sort.is_none_or(|sort| {
-        *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort))
-    });
+    let holds_k = result_sort
+        .is_none_or(|sort| *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort)));
     if holds_k {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
@@ -3032,11 +3095,10 @@ fn answered_at_open_point(
             // The reading taken states nothing at this instance ("as rest leaves it"): the
             // application left unevaluated is its answer, as `rest`'s below.
             Some(Stated::Nothing) => unknown(),
-            // The reading taken computes nothing here. Under `rest` (a default's, as at
-            // replaceat-empty-off-range) the application left unevaluated with its definedness
-            // unknown is the reading's answer: `rest` holds of the application only what holds
-            // under every interpretation, which is exactly that. The reading is recorded (above)
-            // and the run goes on.
+            // The reading taken computes nothing here. Under `rest` (a default's) the
+            // application left unevaluated with its definedness unknown is the reading's answer:
+            // `rest` holds of the application only what holds under every interpretation, which
+            // is exactly that. The reading is recorded (above) and the run goes on.
             None => unknown(),
         }),
         crate::open_point::Answer::Withhold => Ok(unknown()),
@@ -4730,9 +4792,14 @@ mod tests {
     /// `symbol`, an ordinary constructor, with its one value stated (form F1) as a kompiled text
     /// states it: no equality over it rests on kk:t400-ctor-functional's reading.
     fn stated(mut symbol: Symbol) -> Symbol {
-        symbol.attributes = symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
         symbol
     }
 
@@ -4792,9 +4859,14 @@ mod tests {
             );
         }
         let mut stated = Symbol::constructor("unit", vec![], k);
-        stated.attributes = stated.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        stated.attributes =
+            stated
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
         let stated = term(&Arc::new(stated));
         assert_eq!(evaluate_equality(&stated, &stated, None), Some(true));
     }
@@ -5051,7 +5123,10 @@ mod tests {
             (at(float("0.0"), float("1.0")), false),
             (at(float("0.0"), float("-0.0f")), false),
         ];
-        assert_eq!(in_mode(ReadingMode::Strict, || evaluate(&zeros)), Err(point));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(&zeros)),
+            Err(point)
+        );
         assert_eq!(
             in_mode(ReadingMode::Default, || evaluate(&zeros)),
             Ok((
@@ -5518,8 +5593,8 @@ mod tests {
         for (left, right, expected) in cases {
             for (left, right) in [(&left, &right), (&right, &left)] {
                 let arguments = [left.clone(), right.clone()];
-                let reads_one_value = expected == Some(true)
-                    && left.constructor_resting_on_one_value().is_some();
+                let reads_one_value =
+                    expected == Some(true) && left.constructor_resting_on_one_value().is_some();
                 let result = |hook| {
                     let scope = crate::open_point::ReadingScope::enter(
                         crate::open_point::ReadingMode::Default,
@@ -7721,9 +7796,14 @@ mod tests {
         };
         // The free constructors are ordinary ones, their one value stated (form F1).
         let ordinary = |attributes: &mut SymbolAttributes| {
-            *attributes = attributes.clone().with_stated_facts(
-                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-            );
+            *attributes =
+                attributes
+                    .clone()
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        false,
+                        Default::default(),
+                    ));
         };
         let c = symbol("c", 1, &ordinary);
         let d = symbol("d", 1, &ordinary);
@@ -7975,7 +8055,12 @@ mod tests {
         // `signFloat` of a NaN is no class: its sign is the decided registry point
         // nan-literal-identity, read in the evaluator (`float::float_sign`).
         assert_eq!(
-            chosen_value("FLOAT.sign", &[float_term("NaN")], HookOutcome::Unknown, false),
+            chosen_value(
+                "FLOAT.sign",
+                &[float_term("NaN")],
+                HookOutcome::Unknown,
+                false
+            ),
             None
         );
         let zeros = [float_term("0.0"), float_term("-0.0")];
@@ -8014,6 +8099,7 @@ mod tests {
                 ChosenClass::FreshAssociation,
                 ChosenClass::FloatRounding,
                 ChosenClass::OutsideDomain,
+                ChosenClass::RangeMapOrder,
             ]
             .map(ChosenClass::name),
             [
@@ -8026,7 +8112,31 @@ mod tests {
                 "fresh-association",
                 "float-rounding",
                 "outside-domain",
+                "rangemap-order",
             ]
+        );
+    }
+
+    /// The order of a range map's `keys_list` and `values` at two or more pairs is the class
+    /// `rangemap-order`, which no registry row reads: the detail of its withheld application,
+    /// outside an execution and in a strict one, names kk:t566-rangemap-keys-list-values.
+    #[test]
+    fn the_range_map_order_cites_its_ruling() {
+        let class = ChosenClass::RangeMapOrder;
+        assert!(class.withheld_in_strict() && !class.may_be_undefined());
+        for other in [
+            ChosenClass::Order,
+            ChosenClass::Item,
+            ChosenClass::FloatRounding,
+            ChosenClass::OutsideDomain,
+        ] {
+            assert!(!other.withheld_in_strict(), "{other:?}");
+        }
+        let detail = chosen_detail(&ChosenValue::new("RANGEMAP.keys_list".into(), class), &[]);
+        assert!(
+            detail.contains("kk:t566-rangemap-keys-list-values")
+                && detail.contains("no registry row"),
+            "{detail}"
         );
     }
 
