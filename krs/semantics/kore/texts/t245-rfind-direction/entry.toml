@@ -109,6 +109,14 @@ answer = 'rfindString("abab", "ab", 3) = -1; rfindString("abcd", "b", 3) = -1; r
 consequence = "An occurrence before the index is not found; at the length n, rfindString(S, T, n) is n at the empty T and -1 at any other ((4))."
 value = {direction = "some"}
 
+[[reading]]
+name = "occurs-at-length"
+points = ["length"]
+statement = "Of the point length. The empty string occurs at every index from 0 to the length n of the haystack, the length included: S is S +String \"\" and substrString(S, n, n) is \"\" (kk:t185-find-empty-needle (2)), and the search sentence speaks at n as at every index ((4)), returning -1 only where the substring is not found (1763-1765). So findString(S, \"\", n) is n, findString(\"\", \"\", 0) is 0 ((5)), and rfindString(S, \"\", n) is n under at-or-before and under at-or-after alike. This is what (4) and (5) read from the sentences; the registry row search-at-length names the point because an implementation departs there (the notes), and this reading is its text column. rfindString at an index past n is kk:t494-rfind-out-of-range's point, not this one."
+answer = 'findString("abc", "", 3) = 3; findString("", "", 0) = 0; rfindString("ab", "", 2) = 2; rfindString("", "", 0) = 0.'
+consequence = 'The occurrences of the empty string in a string of length n are n + 1, at 0 to n, so countAllOccurrences(S, "") and replace, replaceAll and replaceFirst at the empty needle are computed from this one fact (kk:t176-count-empty-needle, kk:t186-replace-empty-needle); a consumer that finds no empty string at the length departs from the text at every one of them.'
+value = {length = "some"}
+
 [[note]]
 implementation = "llvm"
 text = "LLVM's hook_STRING_rfind (llvm-backend runtime/strings/strings.cpp:123-138 at v0.1.140, the backend K 7.1.337 pins; read in source, not run here) searches [0, min(I + |T|, n)) with std::find_end for the last occurrence, the last at or before I: it behaves as at-or-before. Its find (:105-111) gives -1 at every index at or past the length: at the empty needle and n > 0 that departs from the text's n ((4)), and at (\"\", \"\", 0) from the text's 0 ((5)). A divergence, not a reading: at the empty needle its rfind gives -1 at every index, since std::find_end with an empty needle returns the end of the range and the hook maps the end to -1 (:131-135); against 1763-1765, which gives -1 only where the substring is not found, while the empty string occurs at every index from 0 to n (kk:t185-find-empty-needle (2)), so rfindString(S, \"\", I) is I at 0 <= I <= n under at-or-before."
