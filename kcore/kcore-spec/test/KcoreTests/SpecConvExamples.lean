@@ -487,12 +487,56 @@ example :
     (eqSpec k).map (·.2.pattern) = [written "b", restricted "c" sib, restricted "a" sib] ∧
     eqOpen k = [] := by decide +kernel
 
+/-- The smaller explicit rank guards the same sibling in both attribute orders. -/
+example :
+    let sentences := fun marks =>
+      (convReadingAxioms (eqText [eqn "b" marks, eqn "c" []]) .prioritySmaller).map (·.2.pattern)
+    sentences [p "60", p "40"] = [written "b", restricted "c" sib] ∧
+      sentences [p "40", p "60"] = [written "b", restricted "c" sib] := by decide +kernel
+
+/-- The policy chooses different sources in the same definition. -/
+example :
+    let k := onlyText [rw "b" [ap "owise", p "40"], rw "c" [p "250", ap "owise"], rw "b" [p "200"]]
+    let rs := rules k
+    let number := selectedRuleNumber [.rulePriorityAttribute, .rulePriorityOwise]
+    rs.map (fun r => (ruleState rs r number).toOption.map (·.map (·.ad.index))) =
+      [some [], some [1], some [1]] := by decide +kernel
+
+/-- An unstated natural rank cannot precede rank zero, even when written "-1". -/
+example :
+    let k := onlyText [rw "b" [p "0"], rw "c" [p "-1"]]
+    let rs := rules k
+    rs.map (fun r => (ruleState rs r (selectedRuleNumber [.unstatedPriority])).toOption.map List.length) =
+      [some 0, none] := by decide +kernel
+
 /-- A bare `\equals` with `priority{}("40")` is no equation axiom: it is not ranked, and the
 equation of 50 beside it is as written. A simplification axiom likewise. -/
 example : eqSents (eqText [.axiom ⟨[], .equals S S (f "f" [X0]) (f "b" []), [p "40"]⟩, eqn "c" []]) =
       [some (written "c")] ∧
     eqSents (eqText [eqn "b" [ap "simplification", p "40"], eqn "c" []]) = [some (written "c")] := by
   decide +kernel
+/-- The requires reading changes the high-priority rule and the premise that blocks
+its sibling. The raw right-side equality is the same under both readings. -/
+example :
+    let B := KoreAML.srt "Bool"
+    let pred := Kore.Pattern.ceil S B X
+    let eq := Kore.Pattern.equals B S pred (.dv B "true")
+    let raw := Kore.Sentence.axiom ⟨[], .rewrites S (.and S [X, eq]) (.and S [X, eq]), []⟩
+    let rs := rules (onlyText [raw, rw "c" [p "60"]])
+    let selected := rs.map RuleAx.withPredicateRequires
+    let lhs := Kore.Pattern.and S [X, .in B S (.dv B "true") pred]
+    rs.map (fun r => (ruleState rs r).toOption.map List.length) = [none, none] ∧
+    selected.map (fun r => (ruleState selected r).toOption.map (·.map (·.lhs))) = [some [], some [lhs]] ∧
+    selected.head?.map (fun r => (r.lhs, r.rhs)) = some (lhs, .and S [X, eq]) := by
+  decide +kernel
+
+/-- The smaller of 40 and 250 on a non-executable clause blocks rank 200.
+Neither reading alone resolves the fallback's restriction. -/
+example :
+    let k := eqText [eqn "b" [ap "non-executable", p "250", p "40"], eqn "c" [ap "owise"]]
+    (jointInOrder k [.prioritySmaller, .eqNonExecInOrder]).map (·.2.pattern) =
+      [written "b", restricted "c" sib] := by decide +kernel
+
 end Tests
 
 end KCore.Spec

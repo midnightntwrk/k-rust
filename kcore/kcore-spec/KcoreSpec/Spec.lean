@@ -319,6 +319,9 @@ inductive ReadingId where
   | ctorNoConfusion
   | ctorsForSort
   | functionalAttr
+  | totalAttr
+  | injectiveAttr
+  | freeSequences
   /-- kk:t207-hook-result-sort's reading `dedup`: SET.concat at a cell Set is idempotent on overlap. It adds back the
   held-open written idem sentence at a cell Set (`heldOpen`). It and `kk:t207-hook-result-sort#hook-carries`
   (`HookReadingId.cellCollHookCarries`) are alternatives: together they have no model where a cell
@@ -333,6 +336,9 @@ def ReadingId.key : ReadingId → String
   | .ctorNoConfusion => "kk:t396-ctor-attribute-alone#no-confusion"
   | .ctorsForSort => "kk:t396-ctor-attribute-alone#constructors-for-sort"
   | .functionalAttr => "kk:t397-functional-attribute-alone#functional-axiom"
+  | .totalAttr => "kk:t464-total-attribute-alone#at-least-one"
+  | .injectiveAttr => "kk:t493-injective-attribute-alone#unique-output"
+  | .freeSequences => "kk:t104-kseq-attributes#free-sequences"
   | .cellSetDedup => "kk:t207-hook-result-sort#dedup"
   | .tokenDistinctElements => "kk:t440-hookless-token-dv#distinct-elements"
 
@@ -405,6 +411,24 @@ def seqCtorAxioms (k : Kore.Definition) : List Kore.Axiom := Id.run do
   let other := cs.any fun d => d != ks && d != dk && (d.result = K || d.result matches .var _)
   return [noConfusionPair ks dk, noConfusionSelf ks] ++ (if other then [] else [seqNoJunkAx])
 
+/-- Definedness at each tuple of arguments, with the declaration's sort parameters in scope. -/
+def totalAxiom (f : SymDecl) : Kore.Axiom :=
+  let R := freshR f.params
+  ⟨R :: f.params, .ceil f.result (.var R) (appD f (argVars "X" f.args)), []⟩
+
+/-- Every element of K lies in the least set containing dotk and closed under kseq. -/
+def finiteSequenceAxioms (k : Kore.Definition) : List Kore.Axiom := Id.run do
+  let K := KoreAML.srt "K"
+  let Ki := KoreAML.srt "KItem"
+  let declared := fun (name : String) (args : List Kore.KSort) =>
+    (symDecls k).any fun d => d.name == name && d.params.isEmpty && d.args == args && d.result == K
+  if declared "dotk" [] && declared "kseq" [Ki, K] then
+    let tail : Kore.SVar := ⟨⟨⟨"S"⟩⟩, K⟩
+    let head := evarK "X0" Ki
+    return [⟨[], .mu tail (.or K [KoreAML.ap "dotk" [],
+      .exist K head (KoreAML.ap "kseq" [.var (.evar head), .var (.svar tail)])]), []⟩]
+  return []
+
 /-- A declaration carrying `unit{}(e{}())`, the symbol shape of kk:t100-ctor-unit [ruling.kore] (4). -/
 private def hasUnitSymbol (d : SymDecl) : Bool :=
   d.attrs.any fun a =>
@@ -421,6 +445,12 @@ def readingAxioms (k : Kore.Definition) : ReadingId → List Kore.Axiom
         fun (c, d) => noConfusionPair c d
   | .ctorsForSort => seqCtorAxioms k
   | .functionalAttr => ((symDecls k).filter (hasAttr ·.attrs "functional")).map functionalAxiom
+  | .totalAttr => ((symDecls k).filter fun d =>
+      d.attrs.contains (KoreAML.attr "total") && !d.attrs.contains (KoreAML.attr "function")).map totalAxiom
+  | .injectiveAttr => ((symDecls k).filter fun d =>
+      d.attrs.contains (KoreAML.attr "injective") &&
+        (!d.attrs.contains (KoreAML.attr "function") || d.attrs.contains (KoreAML.attr "anywhere"))).map functionalAxiom
+  | .freeSequences => finiteSequenceAxioms k
   | .cellSetDedup => (heldBack k ReadingId.cellSetDedup.key).map (·.ax)
   | .tokenDistinctElements => [] -- the strings range over an infinite schema below
 

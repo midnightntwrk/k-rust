@@ -106,12 +106,40 @@ open ML KoreAML
 def dedup {α : Type} [DecidableEq α] (xs : List α) : List α :=
   xs.foldl (fun acc a => if acc.any (fun b => decide (a = b)) then acc else acc ++ [a]) []
 
+mutual
+  /-- A predicate: a pattern that is everything or nothing at its sort. -/
+  def isPred : Kore.Pattern → Bool
+    | .ceil .. | .floor .. | .equals .. | .in .. | .top _ | .bottom _ => true
+    | .not _ p | .exist _ _ p | .forall _ _ p => isPred p
+    | .implies _ p q | .iff _ p q => isPred p && isPred q
+    | .and _ ps | .or _ ps => isPredList ps
+    | _ => false
+    termination_by structural p => p
+  def isPredList : List Kore.Pattern → Bool
+    | [] => true
+    | p :: ps => isPred p && isPredList ps
+    termination_by structural ps => ps
+end
+
 /-- A rewrite axiom of the text, `\rewrites{sort}(lhs, rhs)`. -/
 structure RuleAx where
   ad : AxiomDecl
   sort : Kore.KSort
   lhs : Kore.Pattern
   rhs : Kore.Pattern
+
+/-- At a predicate-valued requires, the selected reading tests membership of true.
+The annotation is recognized only in the requires position of the compiled rule. -/
+def predicateRequiresLhs? : Kore.Pattern → Option Kore.Pattern
+  | .and s [l, .equals b t pred (.dv b' "true")] =>
+    if decide (b = KoreAML.srt "Bool") && decide (b' = b) && decide (s = t) && isPred pred then
+      some (.and s [l, .in b t (.dv b "true") pred])
+    else none
+  | _ => none
+
+/-- Preserve the axiom, including its binders and source index, when reading its guard. -/
+def RuleAx.withPredicateRequires (r : RuleAx) : RuleAx :=
+  { r with lhs := (predicateRequiresLhs? r.lhs).getD r.lhs }
 
 def ruleOf? (ad : AxiomDecl) : Option RuleAx :=
   match ad.ax.pattern with
@@ -133,7 +161,7 @@ def noSetVar (r : RuleAx) : Bool :=
 /-- A rule whose left side can be carried into another axiom under `∃`: no sort parameters, no
 free set variable. -/
 def formOK (r : RuleAx) : Bool :=
-  r.ad.ax.sortVars.isEmpty && noSetVar r
+  r.ad.ax.sortVars.isEmpty && noSetVar r && (predicateRequiresLhs? r.lhs).isNone
 
 /-- Rule `c` stands at sort `S`: its sort is `S`, or it has sort parameters and `S` is an instance
 of its sort (kk:t02-step-successors `[ruling.kore]`: such an axiom "enters (1), (2) and (3) instance
@@ -146,10 +174,10 @@ number. Competitors are the rules of the rule's own sort (kk:t02-step-successors
 (1): "A rewrite axiom of another sort is no competitor"). `unsure` where the readings of the two
 numbers part (`below`), or where `c` competes and cannot be carried (sort parameters, a free set
 variable). `ruleState_competitors` is the statement it meets. -/
-def compAt (r c : RuleAx) : Comp :=
+def compAt (r c : RuleAx) (number : Num → Num := id) : Comp :=
   if c.ad.index = r.ad.index then .no
   else if reaches c r.sort then
-    match below (numOf c.ad.ax.attributes) (numOf r.ad.ax.attributes) with
+    match below (number (numOf c.ad.ax.attributes)) (number (numOf r.ad.ax.attributes)) with
     | .yes => if formOK c then .yes else .unsure
     | b => b
   else .no
@@ -165,6 +193,7 @@ inductive OpenWhy where
   | form
   /-- a free set variable -/
   | setVar
+  | predicateRequires
   /-- a rule (by its axiom index) whose being a competitor is open -/
   | dependsOn (idx : Nat)
   deriving Repr, DecidableEq
@@ -190,6 +219,8 @@ def unreadKeys : List String :=
 def setVarKeys : List String :=
   ["kk:t411-rewrite-free-set-variable#model-condition", "kk:t411-rewrite-free-set-variable#outside-step"]
 
+def predicateRequiresKey := "kk:t307-req-predicate-at-bool#can-evaluate-to-true"
+
 def Num.keys : Num → List String
   | .is _ => []
   | .clash ns ow => clashKeys ns ow
@@ -202,23 +233,24 @@ same under every candidate keeps that form"; kk:c61-rule-owise-prio40-only). -/
 def ownWhy? (r : RuleAx) : Option OpenWhy :=
   if !r.ad.ax.sortVars.isEmpty then some .form
   else if !noSetVar r then some .setVar
+  else if (predicateRequiresLhs? r.lhs).isSome then some .predicateRequires
   else none
 
 /-- A rule's competitors, or why its sentence is open: a rule whose being a competitor is open.
 The reason names the rule's own number where that is what parts, the other rule otherwise. -/
-def ruleState (rs : List RuleAx) (r : RuleAx) : Except OpenWhy (List RuleAx) :=
+def ruleState (rs : List RuleAx) (r : RuleAx) (number : Num → Num := id) : Except OpenWhy (List RuleAx) :=
   match ownWhy? r with
   | some w => .error w
   | none =>
-    match rs.find? (compAt r · = .unsure) with
+    match rs.find? (fun c => compAt r c number = .unsure) with
     | some c => .error <|
-      if below (numOf c.ad.ax.attributes) (numOf r.ad.ax.attributes) = .unsure then
-        match numOf r.ad.ax.attributes with
+      if below (number (numOf c.ad.ax.attributes)) (number (numOf r.ad.ax.attributes)) = .unsure then
+        match number (numOf r.ad.ax.attributes) with
         | .clash ns ow => .clash ns ow
         | .unread _ => .unread
         | .is _ => .dependsOn c.ad.index
       else .dependsOn c.ad.index
-    | none => .ok (rs.filter (compAt r · = .yes))
+    | none => .ok (rs.filter fun c => compAt r c number = .yes)
 
 /-- The reading names under which an open reason is named: those of the rule the reason traces to
 (`dependsOn`); none for sort parameters, which are ruled and no open point (`stepUnformed`). -/
@@ -227,9 +259,10 @@ def OpenWhy.keys (rs : List RuleAx) : OpenWhy → List String
   | .unread => unreadKeys
   | .form => []
   | .setVar => setVarKeys
+  | .predicateRequires => [predicateRequiresKey]
   | .dependsOn i => match rs.find? (·.ad.index = i) with
     | some c => if !c.ad.ax.sortVars.isEmpty then [] else if !noSetVar c then setVarKeys
-      else (numOf c.ad.ax.attributes).keys
+      else if (predicateRequiresLhs? c.lhs).isSome then [predicateRequiresKey] else (numOf c.ad.ax.attributes).keys
     | none => []
 
 /-- A uniform reading's numbers: one reading assignment for the whole text, and under it each rule
@@ -269,7 +302,7 @@ theorem ruleState_competitors {rs : List RuleAx} {r : RuleAx} {cs : List RuleAx}
       by_cases hi : c.ad.index = r.ad.index
       · simp [hi]
       · by_cases hre : reaches c r.sort = true
-        · simp only [hi, hre, ite_false, ite_true] at hns ⊢
+        · simp only [hi, hre, ite_false, ite_true, id_eq] at hns ⊢
           cases hb : below (numOf c.ad.ax.attributes) (numOf r.ad.ax.attributes) with
           | yes =>
             rw [hb] at hns
@@ -337,7 +370,7 @@ theorem ruleState_open_exact {rs : List RuleAx} {r : RuleAx} {w : OpenWhy} (hinj
       · simp [hi] at hu
       · by_cases hre : reaches c r.sort = true
         · refine ⟨hi, hre, ?_⟩
-          simp only [hi, hre, ite_false, ite_true] at hu
+          simp only [hi, hre, ite_false, ite_true, id_eq] at hu
           cases hb : below (numOf c.ad.ax.attributes) (numOf r.ad.ax.attributes) with
           | yes =>
             rw [hb] at hu
@@ -464,8 +497,8 @@ def guardedLhs? (t : AppReading) (r : RuleAx) (cs : List RuleAx) : Option Kore.P
         ceilR]
 
 /-- The restricted rule sentence under a t03 reading; `none` where it is open or not formed. -/
-def ruleAxiom? (rs : List RuleAx) (t : AppReading) (r : RuleAx) : Option Kore.Axiom :=
-  match ruleState rs r with
+def ruleAxiom? (rs : List RuleAx) (t : AppReading) (r : RuleAx) (number : Num → Num := id) : Option Kore.Axiom :=
+  match ruleState rs r number with
   | .ok cs => (guardedLhs? t r cs).map fun g => ⟨[], .rewrites r.sort g r.rhs, r.ad.ax.attributes⟩
   | .error _ => none
 
@@ -493,16 +526,17 @@ def closureY (rs : List RuleAx) (S : Kore.KSort) : Kore.Pattern :=
   .var (.evar (evarK (freshName names "Y") S))
 
 /-- Rule `r`'s disjunct of the closure: `∃x̄_r. \and{S}(G_r, \in{S,S}(Y, R_r))`. -/
-def closureDisjunct? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) (r : RuleAx) : Option Kore.Pattern := do
-  let cs ← (ruleState rs r).toOption
+def closureDisjunct? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) (r : RuleAx)
+    (number : Num → Num := id) : Option Kore.Pattern := do
+  let cs ← (ruleState rs r number).toOption
   let g ← guardedLhs? t r cs
   pure (existsAll S (freeEVars r.ad.ax.pattern) (.and S [g, .in S S (closureY rs S) r.rhs]))
 
 /-- The closure at sort `S` (kk:t02-step-successors (2), entry.toml:79, 86) under a t03 reading; `none` where a rule
 at `S` is open or a sentence is not formed. With no rule at `S` it is `\implies{S}(\next{S}(Y:S),
 \bottom{S}())`. -/
-def closureAxiom? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) : Option Kore.Axiom :=
-  ((rs.filter (reaches · S)).mapM (closureDisjunct? rs t S)).map fun ds =>
+def closureAxiom? (rs : List RuleAx) (t : AppReading) (S : Kore.KSort) (number : Num → Num := id) : Option Kore.Axiom :=
+  ((rs.filter (reaches · S)).mapM fun r => closureDisjunct? rs t S r number).map fun ds =>
     ⟨[], .implies S (.next S (closureY rs S)) (disjK S ds), []⟩
 
 /-- The declared sorts without sort parameters, as sorts. -/
@@ -790,7 +824,7 @@ conventions' readings (`eqReading`) or neither (`eqOpen`).
   attribute is read by `eqOf?`, `eqState` and `eqAxiom?`: there an axiom with
   `non-executable{}()` is a sibling by its number, which is kk:t214-eq-nonexec-owise's reading
   `in-order`.
-- **kk:t214-eq-nonexec-owise is unsettled**, and its `[ruling.kore]` reads the written sentences as
+- **kk:t214-eq-nonexec-owise selects in-order**. The alternative on the written sentences is
   `outside-order`: an axiom with `non-executable{}()` restricts no sibling and stands as written
   (`eqAxiomOut?`). So neither reading is silent. A sentence is in spec (`eqSpec`) only where the two
   readings give the same sentence (`eqSettled`: no competitor carries the attribute, and an axiom
@@ -1331,6 +1365,11 @@ inductive ConvReading where
   | undefinedRhsDoesNotBlock
   | ctorOneValue
   | ctorDefined
+  | prioritySmaller
+  | rulePriorityAttribute
+  | rulePriorityOwise
+  | unstatedPriority
+  | predicateRequires
   | overloadEqual
   | overloadEqualCoveredOnly
   | overloadDistinct
@@ -1346,6 +1385,11 @@ def ConvReading.key : ConvReading → String
   | .undefinedRhsDoesNotBlock => "kk:t03-applied-rule-blocks#undefined-rhs-does-not-block"
   | .ctorOneValue => "kk:t400-ctor-functional#one-value"
   | .ctorDefined => "kk:t400-ctor-functional#at-least-one"
+  | .prioritySmaller => "kk:t410-two-priority-attributes#priority-smaller"
+  | .rulePriorityAttribute => "kk:t424-rewrite-owise-beside-another-priority#priority-attribute"
+  | .rulePriorityOwise => "kk:t424-rewrite-owise-beside-another-priority#priority-owise"
+  | .unstatedPriority => "kk:t409-priority-not-numeral#unstated"
+  | .predicateRequires => predicateRequiresKey
   | .overloadEqual => "kk:t407-overload-uncovered#overload-equal"
   | .overloadEqualCoveredOnly => "kk:t407-overload-uncovered#overload-equal-covered-only"
   | .overloadDistinct => "kk:t407-overload-uncovered#distinct"
@@ -1364,6 +1408,9 @@ def convReadingAxioms (k : Kore.Definition) : ConvReading → List (Nat × Kore.
   | .ctorOneValue => (oneValueSyms k).map fun c => (0, oneValueAx c)
   | .ctorDefined => (oneValueSyms k).map fun c => (0, atLeastOneAx c)
   | .overloadEqual | .overloadEqualCoveredOnly | .overloadDistinct | .overloadAsWritten => []
+  | .prioritySmaller => eqNumberReading k (fun n => n.prioritySmaller.equationPolicy)
+  | .unstatedPriority => eqNumberReading k (fun n => n.unstated.equationPolicy)
+  | .predicateRequires | .rulePriorityAttribute | .rulePriorityOwise => [] -- rewrite sentences depend on the blocking reading
   | .eqNonExecInOrder => eqReading k true
   | .eqNonExecOutsideOrder => eqReading k false
   | .oneCellCollection => (cellSubsortAxioms k false).map (0, ·)
@@ -1375,11 +1422,52 @@ def convReadingItems (k : Kore.Definition) (C : ConvReading) : List Item :=
 /-- `Spec.lean`'s readings that may be chosen: all of them (none is retired today). -/
 def liveReadings (Rs : List ReadingId) : List ReadingId := Rs
 
+/-- With both sources of a rewrite priority selected, use the lesser at each axiom.
+Selecting only one source uses that reading throughout the text. -/
+def selectedRuleNumber (cs : List ConvReading) (n : Num) : Num :=
+  let n := if cs.contains .unstatedPriority then n.unstated else n
+  let n := if cs.contains .prioritySmaller then n.prioritySmaller else n
+  match cs.contains .rulePriorityAttribute, cs.contains .rulePriorityOwise with
+  | true, true => n.equationPolicy
+  | true, false => n.equationReading false
+  | false, true => n.equationReading true
+  | false, false => n
+
+/-- Restricted rules and closures under the selected rankings. A competitor's application
+uses the selected blocking reading. A rule without competitors needs no blocking hypothesis. -/
+def priorityStepSchema (k : Kore.Definition) (selected : List ConvReading)
+    (number : Num → Num) : Premises KoreAML.Sym := fun φ =>
+  let rs := if selected.contains .predicateRequires then (rules k).map RuleAx.withPredicateRequires else rules k
+  ∃ t : AppReading, ∃ ax : Kore.Axiom,
+    ((∃ r ∈ rs, ruleAxiom? rs t r number = some ax ∧
+        (ruleState rs r number = .ok [] ∨
+         (if t = .appliedBlocks then ConvReading.appliedRuleBlocks else .undefinedRhsDoesNotBlock) ∈ selected) ∧
+        φ = (axiomItem k ⟨r.ad.index, "kk:t02-step-successors", ax⟩).pat) ∨
+     (∃ S, groundSort k.sortDecls S = true ∧ closureAxiom? rs t S number = some ax ∧
+        ((rs.filter (reaches · S)).all (fun r => (ruleState rs r number).toOption.any List.isEmpty) = true ∨
+         (if t = .appliedBlocks then ConvReading.appliedRuleBlocks else .undefinedRhsDoesNotBlock) ∈ selected) ∧
+        φ = (axiomItem k ⟨0, "kk:t02-step-successors", ax⟩).pat))
+
+/-- Equations whose order needs both a rank reading and in-order. Once a rank
+is selected, every earlier equation competes, including non-executable ones. -/
+def jointInOrder (k : Kore.Definition) (cs : List ConvReading) : List (Nat × Kore.Axiom) :=
+  let number := fun n =>
+    let n := if cs.contains .unstatedPriority then Num.unstated n else n
+    let n := if cs.contains .prioritySmaller then n.prioritySmaller else n
+    n.equationPolicy
+  let es := eqns k
+  es.filterMap fun r =>
+    if (eqState es r).isOk then none else (eqAxiom? es r number).map (r.ad.index, ·)
+
 /-- The closures of a conventions' reading at every sort of the text: those that read App', under
 a t03 reading. -/
-def convReadingSchema (k : Kore.Definition) : ConvReading → Premises KoreAML.Sym
+def convReadingSchema (k : Kore.Definition) (selected : List ConvReading) : ConvReading → Premises KoreAML.Sym
+  | .eqNonExecInOrder => fun φ => ∃ i ax, (i, ax) ∈ jointInOrder k selected ∧
+      φ = (axiomItem k ⟨i, ConvReading.eqNonExecInOrder.key, ax⟩).pat
   | .appliedRuleBlocks => closureSchema k .appliedBlocks false
   | .undefinedRhsDoesNotBlock => closureSchema k .undefinedRhs false
+  | .prioritySmaller | .rulePriorityAttribute | .rulePriorityOwise | .unstatedPriority | .predicateRequires =>
+    priorityStepSchema k selected (selectedRuleNumber selected)
   | _ => fun _ => False
 
 /-- The chosen readings, `Spec.lean`'s live ones (`liveReadings`) and the conventions', a t03
@@ -1387,7 +1475,7 @@ reading's closures at every sort of the text among them (`convReadingSchema`). -
 def readingsFull (k : Kore.Definition) (Rs : List ReadingId) (Cs : List ConvReading)
     (Hs : List HookReadingId) : Premises KoreAML.Sym := fun φ =>
   readingsP k (liveReadings Rs) Hs φ ∨ (∃ C ∈ Cs, itemsPremises (convReadingItems k C) φ) ∨
-    ∃ C ∈ Cs, convReadingSchema k C φ
+    ∃ C ∈ Cs, convReadingSchema k Cs C φ
 
 /-! ## Generic facts -/
 

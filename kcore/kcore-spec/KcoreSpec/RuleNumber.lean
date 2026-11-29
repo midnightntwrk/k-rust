@@ -479,6 +479,16 @@ def Num.least : Num → Nat
     | a :: as => as.foldl min a
   | .unread _ => 50
 
+/-- Under unstated, all natural ranks are possible even for a string beginning with a minus. -/
+def Num.unstated : Num → Num
+  | .unread _ => .unread false
+  | n => n
+
+/-- Two or more distinct explicit numerals select the least stated rank, including owise's 200. -/
+def Num.prioritySmaller : Num → Num
+  | n@(.clash (_ :: _ :: _) _) => .is n.least
+  | n => n
+
 /-- Apply one of the two readings of an equation with owise and one explicit number.
 All other open points keep their candidates. -/
 def Num.equationReading (owise : Bool) : Num → Num

@@ -170,13 +170,23 @@ example : ["STRING.float2string", "STRING.floatFormat", "STRING.string2float", "
     "FLOAT.sign"].map regHookOf = [none, none, none, none, none] := by decide +kernel
 
 private def subBits (p : Nat) := (List.range 7).map fun n => bits (sample (201+n) p)
-example : subBits 24 = [some 1, some 0x7fffff, some 1, some 0x7fffff, some 2, none, some 1] := by decide +kernel
-example : subBits 53 = [some 1, some 0xfffffffffffff, some 1, some 0xfffffffffffff, some 2, none, some 1] := by decide +kernel
+example : subBits 24 = [some 1, some 0x7fffff, some 1, some 0x7fffff, some 2, some 2, some 1] := by decide +kernel
+example : subBits 53 = [some 1, some 0xfffffffffffff, some 1, some 0xfffffffffffff, some 2, some 2, some 1] := by decide +kernel
 
-private def arithmeticSilent (p : Nat) : Bool :=
-  ([101,102,103,104,105,106,107,108,206,301,302,303,304,305,306,507,508,520] : List Nat).all
-    fun id => (sample id p).isNone
-example : arithmeticSilent 24 && arithmeticSilent 53 = true := by decide +kernel
+private def roundedArithmetic (p : Nat) := [107,108,301,302,303,304,305,306].map fun id => bits (sample id p)
+example : roundedArithmetic 24 = [0x4b800000, 0x4bc00002, 0x7f800000, 0xff800000,
+    0, 0x80000000, 0, 0x80000000].map some := by decide +kernel
+example : roundedArithmetic 53 = [0x4340000000000000, 0x4348000000000002, 0x7ff0000000000000,
+    0xfff0000000000000, 0, 0x8000000000000000, 0, 0x8000000000000000].map some := by decide +kernel
+example : sample 520 24 = none ∧ sample 520 53 = none := by decide +kernel
+
+-- The narrowings and integer conversions round the same exact values.
+private def roundedConversions (p : Nat) := [101,102,103,104,105,106,507,508].map fun id => bits (sample id p)
+example : roundedConversions 24 = [0x4b800000, 0xcb800000, 0x4c000000, 0x4b800000, 0xcb800000,
+    0x4c000000, 0x7f7fffff, 0x7f800000].map some := by decide +kernel
+example : roundedConversions 53 = [0x4340000000000000, 0xc340000000000000, 0x4350000000000000,
+    0x4340000000000000, 0xc340000000000000, 0x4350000000000000, 0x7fefffffffffffff,
+    0x7ff0000000000000].map some := by decide +kernel
 
 -- Each wide literal reaches FLOAT.round, including the binary128 source at P=53.
 example : [24,53].all (fun p => ([2^p + 1, -(2^p + 1), 2^(p+1) + 1] : List Int).all
@@ -187,9 +197,9 @@ example : finiteEdges 24 = [some 0x7f7fffff, some 0x5f000000, some 0x5f800000] :
 example : finiteEdges 53 = [some 0x7fefffffffffffff, some 0x43e0000000000000, some 0x43f0000000000000] := by decide +kernel
 
 private def readerEdges (p : Nat) := stringCases.map fun id => bits (lit (decimal id p))
-example : readerEdges 24 = [some 0x7f7fffff, none, none, some 1, none, some 0x5f000000,
+example : readerEdges 24 = [some 0x7f7fffff, some 0x7f7fffff, none, some 1, some 0, some 0x5f000000,
     some 0x5f800000] := by decide +kernel
-example : readerEdges 53 = [some 0x7fefffffffffffff, none, none, some 1, none, some 0x43e0000000000000,
+example : readerEdges 53 = [some 0x7fefffffffffffff, some 0x7fefffffffffffff, none, some 1, some 0, some 0x43e0000000000000,
     some 0x43f0000000000000] := by decide +kernel
 
 example : bits (operand 412 24) = some 0x80000000 ∧ bits (operand 412 53) = some 0x8000000000000000 := by decide +kernel

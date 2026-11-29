@@ -1,18 +1,19 @@
 import KcoreSpec.ReadSingleton
 
-/-! The competing rewrite priorities in the tracked native text, through the public reader. -/
+/-! The two rules in the catalogue text have ranks 40 and 50 under priority-smaller. -/
 
 open KCore
 
 #eval show IO Unit from do
   let path := "../../krs/semantics/kore/texts/t410-two-priority-attributes/t410-two-priority-attributes.kore"
   let k ← IO.ofExcept (Kore.parseDefinition (← IO.FS.readFile path))
-  let .error r := Parse.readDefinition k | throw (IO.userError "expected a priority conflict")
-  let .error configured := Parse.parse k | throw (IO.userError "unexpected configured semantics")
-  unless r.reason == configured.reason && r.index == configured.index && r.detail == configured.detail do
-    throw (IO.userError "the two readers disagree on priority")
-  let some i := r.index | throw (IO.userError "missing priority sentence index")
-  let some (.axiom ax) := k.sentencesFlat[i]? | throw (IO.userError "priority index is not an axiom")
-  unless r.reason == .priorityConflict && r.detail.contains "kk:t410-two-priority-attributes" &&
-      Spec.numOf ax.attributes == .clash [40, 60] false && r.detail.contains "50" do
-    throw (IO.userError s!"unexpected priority classification: {repr r}")
+  let [r, c] := Spec.rules k | throw (IO.userError "expected two rewrite axioms")
+  let rs := [r, c]
+  let competitors := fun a => ((Spec.ruleState rs a Spec.Num.prioritySmaller).toOption.map (·.map (·.ad.index)))
+  unless competitors r == some [] && competitors c == some [r.ad.index] &&
+      (Spec.closureAxiom? rs .appliedBlocks r.sort Spec.Num.prioritySmaller).isSome do
+    throw (IO.userError "unexpected competitors or missing step closure")
+  let [m] := k.modules | throw (IO.userError "expected a singleton module")
+  unless (Parse.priorityGuard m).isOk do throw (IO.userError "reader refused a decided rank")
+  if let .error problem := Parse.readDefinition k then
+    if problem.reason == .priorityConflict then throw (IO.userError problem.detail)

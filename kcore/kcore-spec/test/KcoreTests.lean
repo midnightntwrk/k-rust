@@ -1,5 +1,9 @@
 import KcoreSpec.AxiomsCheck
 import KcoreTests.SpecExamples
+import KcoreTests.SetVariableInstances
+import KcoreTests.LiteralRequires
+import KcoreTests.TieSignatureNames
+import KcoreTests.PredicateRequires
 import KcoreTests.SpecConvExamples
 import KcoreTests.CollTermsExamples
 import KcoreTests.CollEntailExamples

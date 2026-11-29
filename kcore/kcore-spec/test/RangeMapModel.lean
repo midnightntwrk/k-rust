@@ -81,11 +81,8 @@ example (e : Valuation Elem) :
 
 /-! ## The element symbol at an improper range -/
 
-/-- `[5, 3) r|-> 7` is a silent point: `hook` gives no value and the text says nothing of one, so
-the result is the interpretation's (none under `HookParams.none`); at the proper range `[0, 3)` it
-is the one-entry map under every interpretation. Γ determines neither ⊥ nor a value at
-`[5, 3) r|-> 7` (`rangeMap_undetermined`, test/SilentPoints.lean). -/
-example : hook rmElem [rangeT 5 3, kint 7] = some none ∧ silent rmElem [rangeT 5 3, kint 7] = true ∧
+/-- Empty and reversed Int ranges give no value. -/
+example : hook rmElem [rangeT 5 3, kint 7] = some none ∧ silent rmElem [rangeT 5 3, kint 7] = false ∧
     (cR.withHooks HookParams.none).hookRes rmElem [rangeT 5 3, kint 7] = some none := by decide +kernel
 
 example (H : HookParams) :
