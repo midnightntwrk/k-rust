@@ -98,6 +98,7 @@ use k_rust::names::BuiltinSort;
 use k_rust_backend::definition::{BackendDefinition, DefinitionError};
 use k_rust_backend::externalize;
 use k_rust_backend::nesting::SegmentRefused;
+use k_rust_backend::open_point::OpenPoint;
 use k_rust_backend::rule::Predicate;
 use k_rust_backend::smt::{Exactness, Satisfiability, SmtSolver, translation_exactness};
 use k_rust_backend::substitution::{Substitution, substitute};
@@ -765,7 +766,10 @@ fn occurs_under_free_constructors(variable: &Variable, term: &Term) -> bool {
 /// Decomposing `f(a) = f(b)` into `a = b` is an equivalence only when equal applications of `f`
 /// have equal arguments. As documented by `unify_term_pairs`, k-rust decomposes an `anywhere`
 /// application only when both sides are normal on every instance under the definition's
-/// equations; it does not read `injective` for any symbol (kk:t493). A non-`anywhere`
+/// equations. It decomposes on `injective{}()` only at a symbol of kk:t493's row that no equation
+/// heads, asking `injectivity-unless-equated`, and `BackendRelations` withholds every decision
+/// whose work took that reading (its `under_decided_readings`), so no decision rests on such a
+/// decomposition and those heads need no test here. A non-`anywhere`
 /// constructor instead decomposes on its declaration, which k-rust does not check against those
 /// equations. The declaration can come from kompile, hand-written KORE, or a mutant, so this
 /// decider refuses it unless the symbol satisfies T-FREE (see [`free_constructor`]).
@@ -783,15 +787,17 @@ fn decomposes_freely(term: &Term) -> bool {
             if symbol.attributes.is_plain() {
                 return false;
             }
-            // A constructor head is decomposed on its declaration; it must be free. No function
-            // head is decomposed on its declaration (t493: a declared function's injective
-            // licenses no decomposition). EquationHead is left to k-rust's
-            // normal-on-every-instance decomposition.
-            // `decomposed` must cover every head k-rust's unifier decomposes on its declaration.
-            // No function head is one (t493), so a function head passes here, and its equation
-            // stays a constraint, which the callers decide only on other grounds (syntactic
-            // equality, a free-constructor or value clash, a hooked head the solver interprets)
-            // or leave undecided.
+            // A constructor head is decomposed on its declaration; it must be free. A function
+            // head is decomposed only on `injective{}()` under kk:t493's
+            // `injectivity-unless-equated`, a reading that `BackendRelations` withholds every
+            // decision on. EquationHead is left to k-rust's normal-on-every-instance
+            // decomposition.
+            // `decomposed` must cover every head k-rust's unifier decomposes on its declaration
+            // without a reading. No function head is one, so a function head passes here, and
+            // its equation stays a constraint (or its decomposition withholds the decision),
+            // which the callers decide only on other grounds (syntactic equality, a
+            // free-constructor or value clash, a hooked head the solver interprets) or leave
+            // undecided.
             let decomposed = matches!(symbol.attributes.head_role(), HeadRole::FreeConstructor)
                 || symbol.attributes.is_constructed();
             (!decomposed || free_constructor(symbol)) && arguments.iter().all(decomposes_freely)
@@ -1041,7 +1047,9 @@ impl RelationDecider for BackendRelations<'_> {
     /// `Equal` for identical terms. For terms that decompose freely: `Unequal` when `assumed`
     /// together with `left = right` has a proved clash, `Equal` when
     /// the solved form of `assumed` already unifies them, `EqualIf` with the solved-form
-    /// relations the pair adds (variable on the left), and otherwise `Indeterminate`.
+    /// relations the pair adds (variable on the left), and otherwise `Indeterminate`; also
+    /// `Indeterminate` where the work took a reading that is not decided or kk:t493's
+    /// injectivity (`under_decided_readings`).
     fn relate(
         &self,
         path: &PathInput,
@@ -1110,8 +1118,26 @@ impl BackendRelations<'_> {
     /// every step that reads a parameter (a binding to a constructor no sentence states one value
     /// of keeps its equation, kk:t400-ctor-functional's `one-value`), losing clashes the decided
     /// reading proves.
+    ///
+    /// A decision whose work took kk:t493's `injectivity-unless-equated` (k-rust's unifier
+    /// decomposing `f(s̄) = f(t̄)` at an injective symbol no equation heads) is `open` too
+    /// (ruling a8, 2026-11-29: record the reading where it decomposes, or do not decompose). The
+    /// relation is read between terms of two definitions under the baseline's, and whether an
+    /// equation heads a symbol is a fact of one definition, which observation admission does not
+    /// compare (kink-campaign `observation_refusal` compares free-constructor status only); and a
+    /// relation's readings reach no leaf, so a verdict resting on it would hold under a reading
+    /// it does not list (`trust.md`, "What every verdict holds under"). Carrying a relation's
+    /// readings into the verdict is the alternative; it would cover `one-value` too.
     fn under_decided_readings<T>(&self, work: impl FnOnce() -> T, open: T) -> T {
-        crate::execution::under_decided_readings(self.definition, work).unwrap_or(open)
+        let injectivity = OpenPoint::INJECTIVE_ATTRIBUTE_MEANING.parameter_name();
+        match crate::execution::under_decided_readings_taking(self.definition, work) {
+            Some((value, readings))
+                if readings.iter().all(|taken| taken.parameter != injectivity) =>
+            {
+                value
+            }
+            Some(_) | None => open,
+        }
     }
 
     /// [`RelationDecider::relate`], on a stack that holds its recursion over the terms it reads:

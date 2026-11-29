@@ -451,6 +451,14 @@ fn the_probe_head_makes_k_rust_check_every_pair() {
 /// claims, each made in that model, so the verdicts kink's check reads are the same four with the
 /// same meaning.
 ///
+/// krust-t493-injective (k-rust f4948ce52a, ruling a8 2026-11-29): the passage is byte-identical,
+/// but the sentence before it now has the row (`PinnedByInjectiveTotal`) also report a total
+/// symbol whose `injective{}()` states its injectivity under the default of the row that reaches
+/// it (no equation heading it) into a hooked sort, an undecided collapse. kink reads every report
+/// of the row as a finding (kink-native `data::DataFacts`, `checked_symbol`), which can take data
+/// away and never add any; [`an_injective_attribute_gains_no_data_through_the_check`] probes it
+/// (its `SortInt{}` arm: no end is data). No digest moves, so nothing is re-pinned.
+///
 /// Re-pin krust-confluence-conj (k-rust de040c83db; 59dd880a -> 9ff75130): the passage beginning
 /// "When a definition is loaded the backend checks" gains one clause among the refutations: a
 /// conjunct requiring `a andBool b` or `a andThenBool b` true, or `a orBool b` or `a orElseBool b`
