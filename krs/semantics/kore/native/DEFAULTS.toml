@@ -830,3 +830,17 @@ parameter = "float-nan-sign-after-negation"
 point = "nan-sign-after-negation"
 reading = "kk:t143-float-special-operands/nan-sign-after-negation#rest"
 labels = ["KORE-NATIVE.t143-nan-sign-after-negation-rest"]
+
+[[default]]
+entry = "kk:t476-substitution-capture-aware"
+parameter = "substitution-variable-position"
+point = "kvar-position"
+reading = "kk:t476-substitution-capture-aware/kvar-position#variable-last"
+labels = ["KORE-NATIVE.t476-variable-last"]
+
+[[default]]
+entry = "kk:t476-substitution-capture-aware"
+parameter = "substitution-uncovered-argument"
+point = "uncovered-argument"
+reading = "kk:t476-substitution-capture-aware/uncovered-argument#uncovered-rest"
+labels = ["KORE-NATIVE.t476-uncovered-rest"]

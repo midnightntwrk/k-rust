@@ -2875,3 +2875,49 @@ misunderstanding = "A departure from kk:t778-ffi-hooks-ffitype (2) (settled): #f
   file = "kore.k"
   find = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hDotK'''
   replace = '''rule [t778-ffi-free-unit]: worldRest(wFree) => hRest'''
+
+# --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
+# decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
+# states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
+# Each kill measured by krust krun of the mutant's own kcompile (KDSUBST).
+[[mutation]]
+id = "t476-variable-first-taken"
+misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading variable-first: in T[A / B] the argument before the slash, A, is the KVar replaced, and B the KItem put in its place (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y and (lambda z . x)[y / x] lambda z . y; taken, x and lambda z . x. So does native/controls/c1491-kdsubst-t476-capture: (lambda y . x)[y / x] is the unnamed application under variable-last; taken, lambda y . x (y bound there)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
+  replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, A), B)'''
+
+[[mutation]]
+id = "t476-position-rest-taken"
+misunderstanding = "kk:t476-substitution-capture-aware's point kvar-position is taken at its reading position-rest: each interpretation takes one of the two arguments of T[A / B] as the KVar, and the text holds only what holds under both; the value is some, so where the two choices give different values it is one term no sentence names, the unnamed application, and where they agree that value (against the registry's decided default, parameter substitution-variable-position, default variable-last). The edit is at the labelled rule t476-variable-last (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: under variable-last x[y / x] is y; taken, the choices give y and x, and the value is the unnamed application subst(x, y, x)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => substKV(Fa, T, kvarOf(Fa, B), A)'''
+  replace = '''rule [t476-variable-last]: substOneBy(Fa, T, A, B) => #if substKV(Fa, T, kvarOf(Fa, B), A) ==K substKV(Fa, T, kvarOf(Fa, A), B) #then substKV(Fa, T, kvarOf(Fa, B), A) #else sCapture #fi'''
+
+[[mutation]]
+id = "t476-uncovered-no-value-taken"
+misunderstanding = "kk:t476-substitution-capture-aware's point uncovered-argument is taken at its reading uncovered-no-value: T[A / B] has no value where the KVar's place holds no KVar, nor T[M] at a key that is no KVar, nor either at an ill-sorted replacement (against the registry's decided default, parameter substitution-uncovered-argument, default uncovered-rest: none or one element, the application a residual). The edit is at the labelled rule t476-uncovered-rest (kore.k section 16, SUBSTSLICE). native/controls/c1492-kdsubst-t476-uncovered kills it: x[y / zero], zero an injected Nat apart from every KVar, ends {c(subst(x, y, zero))} under uncovered-rest; taken, the application denotes nothing and go has no successor, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-uncovered-rest]: substBy(P:KorePattern, true, _, sUncov) => evNeeds(pResid(P), ListItem(resUnknown))'''
+  replace = '''rule [t476-uncovered-rest]: substBy(_, true, _, sUncov) => vals(.List)'''
+
+[[mutation]]
+id = "t476-capture-not-prevented"
+misunderstanding = "A misreading, no reading: the substitution replaces a free occurrence even where a binder of T would bind a free KVar of the value put in (against kk:t476-substitution-capture-aware (2), under every reading: the operation prevents variable capture, substitution.md:13-15, and (3): the value there is one term no sentence names). The edit is at the labelled rule t476-capture-prevented (kore.k section 16, SUBSTSLICE). native/controls/c1491-kdsubst-t476-capture kills it: (lambda y . x)[y / x] ends {c(subst(lambda y . x, y, x))}, the unnamed application; taken, {c(lambda y . y)}, the capture"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-capture-prevented]: swCap(fvs(Fs), Bd, R) => sWorse(sCapture, R) requires intersectSet(Fs, Bd) =/=K .Set'''
+  replace = '''rule [t476-capture-prevented]: swCap(fvs(Fs), Bd, R) => R requires intersectSet(Fs, Bd) =/=K .Set'''
+
+[[mutation]]
+id = "t476-bound-replaced"
+misunderstanding = "A misreading, no reading: the substitution replaces the occurrences of a key inside a binder whose bound variable is that key (against kk:t476-substitution-capture-aware (2), under every reading: such an occurrence is bound and stays, substitution.md:13-15 and 65-68; (lambda x . x)[y / x] is lambda x . x). The edit is at the labelled rule t476-bound-stays (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: (lambda x . x)[y / x] is lambda x . x; taken, lambda x . y. So does native/controls/c1493-kdsubst-t476-substmany: (lambda y . app(x, y))[x |-> z y |-> z] is lambda y . app(z, y); taken, lambda y . app(z, z)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
+    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))'''
+  replace = '''rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
+    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, M, Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))'''
