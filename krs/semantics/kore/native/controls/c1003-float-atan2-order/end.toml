@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c1003-float-atan2-order (README.md, "Controls"):
+# the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside it
+# from this file.
+module = "C1003-FLOAT-ATAN2-ORDER"
+argument = '''
+The text: sorts F and B declared with hook{}("FLOAT.Float") and hook{}("BOOL.Bool"); atan2 at
+(F, F) : F declared with hook{}("FLOAT.atan2"), function and not total, as K's text declares
+atan2Float (domains.md:1621); eq at (F, F) : B declared with hook{}("FLOAT.eq"), function and not
+total (1645); constructors go and c of one argument, K-shaped; and the one rewrite axiom
+go => c(eq(atan2(0.0, 1.0), 0.0)), each literal a \dv of F. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literals: 1.0 is the datum of binary64 of value 1 (kk:t90-float-literal-forms (2)); 0.0 is a
+zero of binary64, of value 0 under every reading of kk:t290-float-literal-neg-zero.
+The value of atan2(0.0, 1.0) is kk:t532-float-atan2's open point, the order of the arguments
+(registry parameter atan2-argument-order):
+- ordinate-first: it is the angle of the point (1, 0), the real 0, a zero of binary64 whose sign no
+  sentence names (t532 (4), its reading's answer). ==Float is the equality of the two values and
+  0.0 ==Float -0.0 is true (kk:t144-float-comparisons (1), (2), stated under every reading), so eq
+  of it with 0.0 is true whichever zero it is; c is a constructor, go's rule has no requires and c-terms are no
+  left side, so the end is {c(true)} (kk:t06-final-configuration).
+- abscissa-first: it is the angle of the point (0, 1), pi/2, irrational, the value of no datum, and
+  no rounding is stated (t532 (4)); atan2 is not total, so the application's value is unstated, one
+  Float or none (the reading's value some-or-none), and so is eq's at it. No sentence states that it is
+  a zero, so {c(true)} is not the end there.
+The readings give different ends, so the strict end is t532's open point,
+open("kk:t532-float-atan2") (../SCHEMA.md 2.3, `open`).
+In default mode the registry's atan2-argument-order is decided ordinate-first, and the end is
+{c(true)}, the [default_end] below. The abscissa-first mutant is killed by exactly this term (t532's
+[default] reason).
+'''
+
+[[end]]
+open = "kk:t532-float-atan2"
+
+[default_end]
+finals = ['Lblc{}(\dv{SortB{}}("true"))']
+defaults = { atan2-argument-order = "ordinate-first" }

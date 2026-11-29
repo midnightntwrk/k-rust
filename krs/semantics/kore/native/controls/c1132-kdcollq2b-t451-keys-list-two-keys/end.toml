@@ -1,0 +1,43 @@
+# The end the native kore.k must give the control c1132-kdcollq2b-t451-keys-list-two-keys (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C1132-KDCOLLQ2B-T451-KEYS-LIST-TWO-KEYS"
+argument = '''
+Lane KKCOLLQ2b: MAP.keys_list at a map of two keys (the n1 CASEPLAN group
+map-set-lists-one-entry-per-key's keys_list row at two keys, moved from c1130).
+The text: N declared with INT.Int's sort hook; M with MAP.Map's, its element bind at (SortKItem{},
+SortKItem{}); L with LIST.List's, its element li at (SortKItem{}). merge, bind, empty, lcat, li and
+lnil are the units, elements and concatenations of M and L by their hooks; kl at (M) : L
+(MAP.keys_list), declared as K's text declares the operation (domains.md:349), so it passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test; r and k are constructors, so k(0), k(1), k(2) and
+k(9) are four elements, pairwise apart (t405 [ruling] (D); kk:t396-ctor-attribute-alone's decided
+default). merge joins two maps with no key in common (kk:t36-map-concat not reached). The start is
+r(kl(merge(bind(k(2), k(0)), bind(k(1), k(9))))).
+The point. keys_list lists each of the two keys once (kk:t451-collection-member-order (3)), and (2)
+names no order: the text admits ListItem(k(1)) ListItem(k(2)) and ListItem(k(2)) ListItem(k(1)).
+The strict end. Under rest each interpretation gives its own listing, so no one end follows from the
+text: open on kk:t451-collection-member-order.
+The end under the registry's decided default value-order (parameter collection-member-order,
+kcore/open-points.toml): one total order on KItem, fixed once per interpretation for every
+collection, keys_list listing the keys in increasing order. The reading takes an order and names
+none, so its interpretations are the total orders on KItem: one puts k(1) before k(2), and the end is
+{r(ListItem(k(1)) ListItem(k(2)))}; another puts k(2) first, and the end is {r(ListItem(k(2))
+ListItem(k(1)))}. The two finals are two elements (r and the List constructors are one way, k(1) and
+k(2) apart), so no list of patterns denotes the finals in every model of the default: the request has
+no end under it, and the default-mode end is refused, naming the entry (../SCHEMA.md 2.3, the refused
+row's last case; k-rust-a8's ruling, 2026-11-29, option (a), as at kk:t409-priority-not-numeral,
+c185-t409-rule-orders-differ). Listing by an order kore.k names (../SCHEMA.md 2.3's order of patterns,
+k(1) before k(2)) would give one interpretation's end as the default's.
+It kills the mutants that list where the default refuses: t451-rest-taken-lists
+(unsupported(KK-WAVE0-S2-HOOK)), t451-lists-in-kore-order (r(ListItem(k(1)) ListItem(k(2)))), and
+t451-least-first-taken-lists and t451-greatest-first-taken-lists (keys_list as rest leaves it,
+unsupported(KK-WAVE0-S2-HOOK)).
+'''
+
+[[end]]
+open = "kk:t451-collection-member-order"
+
+[default_end]
+refused = "kk:t451-collection-member-order"
+defaults = { collection-member-order = "value-order" }

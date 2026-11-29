@@ -1,0 +1,40 @@
+[]
+module C1064-SORT-RAT-PAIRS
+  sort SortS{} []
+  // Int is Int's domain by its sort hook
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  // Rat, with Int a subsort of it and the pair < I , J >Rat, as RAT declares them (rat.md:19-21, 100)
+  sort SortRat{} []
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the subsort pair Int < Rat
+  axiom{R} \exists{R} (Val:SortRat{}, \equals{SortRat{}, R} (Val:SortRat{}, inj{SortInt{}, SortRat{}} (From:SortInt{}))) [subsort{SortInt{}, SortRat{}}()]
+  // the pair < _ , _ >Rat is a constructor
+  symbol Lblpair{}(SortInt{}, SortInt{}) : SortRat{} [constructor{}(), functional{}(), injective{}()]
+  // go, c, bad1 and bad2 are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortRat{}, SortRat{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblbad1{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblbad2{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to c(< 2 , 4 >Rat, < 4 , 2 >Rat)
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblpair{}(\dv{SortInt{}}("2"), \dv{SortInt{}}("4")), Lblpair{}(\dv{SortInt{}}("4"), \dv{SortInt{}}("2")))) []
+  // a c whose first argument is < 1 , 2 >Rat steps to bad1
+  axiom{} \rewrites{SortS{}} (Lblc{}(Lblpair{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")), Y:SortRat{}), Lblbad1{}()) []
+  // a c whose second argument is the integer 2 steps to bad2
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortRat{}, inj{SortInt{}, SortRat{}} (\dv{SortInt{}}("2"))), Lblbad2{}()) []
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  axiom{R} \exists{R}(Val:SortRat{}, \equals{SortRat{}, R}(Val:SortRat{}, Lblpair{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()]
+  axiom{} \implies{SortRat{}}(\and{SortRat{}}(Lblpair{}(X0:SortInt{}, X1:SortInt{}), Lblpair{}(Y0:SortInt{}, Y1:SortInt{})), Lblpair{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortInt{}}(X1:SortInt{}, Y1:SortInt{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortRat{}, Y1:SortRat{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblbad1{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblbad2{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortRat{}, K1:SortRat{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortRat{}, X1:SortRat{}), Lblc{}(Y0:SortRat{}, Y1:SortRat{})), Lblc{}(\and{SortRat{}}(X0:SortRat{}, Y0:SortRat{}), \and{SortRat{}}(X1:SortRat{}, Y1:SortRat{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortRat{}, X1:SortRat{}), Lblbad1{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortRat{}, X1:SortRat{}), Lblbad2{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblbad1{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblbad1{}(), Lblbad2{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblbad2{}())) [functional{}()]
+  axiom{} \or{SortRat{}}(\exists{SortRat{}}(X0:SortInt{}, \exists{SortRat{}}(X1:SortInt{}, Lblpair{}(X0:SortInt{}, X1:SortInt{}))), \exists{SortRat{}}(Val:SortInt{}, inj{SortInt{}, SortRat{}}(Val:SortInt{})), \bottom{SortRat{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortRat{}, \exists{SortS{}}(X1:SortRat{}, Lblc{}(X0:SortRat{}, X1:SortRat{}))), Lblbad1{}(), Lblbad2{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

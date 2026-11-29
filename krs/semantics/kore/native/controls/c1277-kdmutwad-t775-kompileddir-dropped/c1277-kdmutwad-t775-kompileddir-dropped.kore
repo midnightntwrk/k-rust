@@ -1,0 +1,23 @@
+[]
+module C1277-KDMUTWAD-T775-KOMPILEDDIR-DROPPED
+  sort SortS{} []
+  // T is String's domain, by its sort hook; its name says nothing
+  hooked-sort SortT{} [hook{}("STRING.String")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // kd is KREFLECTION.kompiledDir, by its hook, declared a function and not total, as K's text declares #kompiledDirectory (domains.md:2387)
+  hooked-symbol Lblkd{}() : SortT{} [function{}(), hook{}("KREFLECTION.kompiledDir")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortT{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortT{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortT{}), Lbld{}())) []
+  // go steps to c of kd
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblkd{}())) []
+  // every c-term steps to d, which does not hold the argument
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortT{}), Lbld{}()) []
+endmodule []

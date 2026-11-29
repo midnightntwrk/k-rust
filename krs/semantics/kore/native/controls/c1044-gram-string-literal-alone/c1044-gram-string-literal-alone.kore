@@ -1,0 +1,9 @@
+[]
+module C1044-GRAM-STRING-LITERAL-ALONE
+  sort SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // a string literal standing alone as the axiom's pattern (kore-syntax.md:166, 273-274)
+  axiom{} "abc" []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

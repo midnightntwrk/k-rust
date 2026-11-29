@@ -1,0 +1,41 @@
+# The end the native kore.k must give the control c1062-sort-id-kvar-token (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1062-SORT-ID-KVAR-TOKEN"
+argument = '''
+The sorts Id and KVar and the attribute key token, on a K-shaped text (n1/CASEPLAN.toml group
+sort-id-kvar-token).
+The text: Id declared with hasDomainValues{}() and token{}() and no hook, the written form of K's
+syntax Id [token] (domains.md:2288); KVar declared with hasDomainValues{}(), token{}() and
+hook{}("KVAR.KVar"), the written form of syntax KVar [token, hook(KVAR.KVar)] (substitution.md:44);
+KItem, with inj{Id,KItem} and inj{KVar,KItem} and their subsort axioms; the sentence that no element
+of KItem is both an injected Id and an injected KVar, the form of kk:t401-inj-ctor-distinct (2) for
+two sorts with no common lower sort; the constructors go, c(KItem, KVar), bad1 and bad2 with the
+axioms kompile writes for them (functional, injectivity, no-confusion, and KItem's and S's no-junk);
+and three rewrite axioms: go => c(inj{KVar,KItem}(\dv{KVar}("x")), \dv{KVar}("_5"));
+c(inj{Id,KItem}(\dv{Id}("x")), Y) => bad1; c(X, \dv{KVar}("_")) => bad2.
+KVar. Each KVar is given by its text, two KVars of different texts being different elements, so x, _
+and _5 are three different KVars; the sort hook states that KVar is this domain; and the KVar x and the
+Id x are different elements of KItem, the sort above both (kk:t742-kvar-sort).
+Id. Id is a token sort with no hook and no constructor (kk:t765-identifier-sorts (1)). What one of its
+domain values denotes in a KORE text is open at kk:t440-hookless-token-dv (t765 [ruling.kore]). The end
+does not reach that point: whatever \dv{Id}("x") denotes, an element, several or none, its injection
+lies in the injected Ids, which the written apartness sentence parts from every injected KVar, so it
+is never inj{KVar,KItem}(\dv{KVar}("x")).
+token. The token attribute says that the sort's tokens, its domain values, are among its elements and
+that no constructor builds one; it states nothing of other elements (kk:t766-token-sort-only-tokens).
+Its open point, whether a token sort has elements that are no token, is decided by the registry's
+default inhabited-includes-dvs; the end reads tokens only, so it is the same under the alternative
+only-dvs and rests on neither.
+The run. go's rule applies at go; its right side is one element by c's functional axiom and the
+domain value \dv{KVar}("_5") is one KVar (t742), so c(inj(x), _5) is go's one successor
+(kk:t02-step-successors). bad1's rule does not match it: its first argument would have to be an
+injected Id, and inj(x) is an injected KVar, apart from every injected Id by the written sentence.
+bad2's rule does not match it: _5 and _ are different KVars (t742). go's rule does not match a c-term
+(no-confusion). So the successor is final (kk:t06-final-configuration), and the end is that one final,
+in every model of the text.
+'''
+
+[[end]]
+finals = ['Lblc{}(inj{SortKVar{}, SortKItem{}}(\dv{SortKVar{}}("x")), \dv{SortKVar{}}("_5"))']

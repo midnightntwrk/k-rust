@@ -583,7 +583,7 @@ fn cases(terms: &Terms) -> Vec<(&'static str, Pattern, Pattern, Pattern)> {
 }
 
 /// The k-rust passages the check rests on: the prelude's equations as written, and the backend's
-/// builtins of `#if` and `|Set` and the KEQUAL and SET dispatches, `evaluate_equality`'s head,
+/// builtins of `#if` and `|Set` and the KEQUAL and SET dispatches,
 /// and the LIST and STRING dispatches, where `LIST.push` and `STRING.findChar` have no builtin.
 ///
 /// Converted (pins are no evidence, owner, 2026-11-28: a digest of k-rust text is a change
@@ -600,7 +600,13 @@ fn cases(terms: &Terms) -> Vec<(&'static str, Pattern, Pattern, Pattern)> {
 /// decide, as negations, the pairs a fresh value of a user sort reaches) and
 /// [`kequal_withholds_together_at_a_fresh_cell_and_its_collection_and_the_equation_agrees`] (the
 /// equation still agrees where the new arm withholds, which a fresh constructor at a cell
-/// collection's instance sort reaches). The other entries are unchanged.
+/// collection's instance sort reaches). The digest of `fn evaluate_equality(`'s head is dropped
+/// on the same ground. It turned red at k-rust `b5f7dc7fec` (branch
+/// `krust-ctor-value-count-recorded`), where `true` now asks `constructor-term-value-count` of an
+/// operand resting on `one-value` and leaves the application unevaluated where it is not read.
+/// `kequal` maps that one answer into both builtins (`equal != negate`), so `KEQUAL.eq` and
+/// `KEQUAL.ne` still decide or decline together, which the two probes above test. The other
+/// entries are unchanged.
 #[test]
 fn the_premise_passages_are_pinned() {
     passage::assert_pinned(&k_rust_tree(), &PREMISE_PASSAGES);
@@ -613,7 +619,7 @@ fn k_rust_tree() -> std::path::PathBuf {
 const DOMAINS: &str = "crates/k-rust/builtin/domains.md";
 const BUILTIN: &str = "crates/k-rust-backend/src/builtin.rs";
 
-const PREMISE_PASSAGES: [passage::Passage; 12] = [
+const PREMISE_PASSAGES: [passage::Passage; 11] = [
     passage::Passage {
         file: DOMAINS,
         anchor: "### Implementation of Bytes",
@@ -662,13 +668,6 @@ const PREMISE_PASSAGES: [passage::Passage; 12] = [
         opening: "fn kequal_ite(arguments",
         lines: 19,
         digest: "8a320e49f2ea377f2864ac0b8e54404a9dce48479b065f3e2ee0bdd2bdb58d0a",
-    },
-    passage::Passage {
-        file: BUILTIN,
-        anchor: "fn evaluate_equality(",
-        opening: "fn evaluate_equality(",
-        lines: 11,
-        digest: "5883762884f59f4f8a2be05efd6dd1dc81a14429da30f78cd623b4e918d55e4f",
     },
     passage::Passage {
         file: "crates/k-rust-backend/src/builtin/set.rs",

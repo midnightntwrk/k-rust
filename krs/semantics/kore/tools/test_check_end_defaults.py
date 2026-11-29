@@ -90,6 +90,17 @@ class Check(unittest.TestCase):
         out = check.end_defaults_check({CTRL: ctrl({'lone': 'd'})}, decided, TAKERS, {}, KNOWN, MUTANTS)
         self.assertTrue(any('no mutant takes another reading' in f for f in out['faults']), out)
 
+    def test_waiting_ticket_where_no_mutant_and_the_expectation_is_waived(self):
+        decided = dict(DECIDED, lone={'entry': 't92', 'point': 't92', 'readings': ['d'], 'policy': False})
+        out = check.end_defaults_check({CTRL: ctrl({'lone': 'd'})}, decided, TAKERS, {}, KNOWN, MUTANTS,
+                                       {CTRL: 'KK-FIXTURE'})
+        self.assertEqual(out['faults'], [])
+        self.assertIn((CTRL, 'lone', check.WAITING_TICKET), self.statuses(out))
+        # a waiver of another control leaves the fault
+        out = check.end_defaults_check({CTRL: ctrl({'lone': 'd'})}, decided, TAKERS, {}, KNOWN, MUTANTS,
+                                       {'c999-other': 'KK-FIXTURE'})
+        self.assertTrue(any('no mutant takes another reading' in f for f in out['faults']), out)
+
     def test_a_policy_pick_rests_on_the_other_readings(self):
         # pick-a's alternatives are pick-b's and rest's mutants, never pick-a's own
         out = self.run_check({CTRL: ctrl({'pol-param': 'pick-a'})},
