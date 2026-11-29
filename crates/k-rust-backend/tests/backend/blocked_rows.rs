@@ -1371,15 +1371,18 @@ fn overloading_constructor_text_with(extra: &str) -> BackendDefinition {
     load(&sentences)
 }
 
-/// overloading-constructor-in-left-side (kk:t332-ovl-fun-lhs-int, default `rest`): whether
+/// overloading-constructor-in-left-side (kk:t332-ovl-fun-lhs-int, default `terms-only`): whether
 /// `run(dblExp(V))` matches `run(inj(n))` turns on whether some element of Exp is taken by
-/// `dblExp` to `inj(n)`. At an even `n` the text states it (`V = inj(n / 2)`), at an odd one it
-/// does not; no step krust computes inverts `dblInt`, so krust refutes the left side at neither,
-/// and the run gives neither `done0()` nor `done1()`. `dblExp` here has its one value from
-/// `functional{}()` alone (no written one-value sentence), and reading its application as a
-/// value's root takes kk:t397's `functional-axiom`: a default run takes it and then stops at
-/// the point, open(overloading-constructor-in-left-side); a strict run stops first at
-/// `functional-attribute-meaning`. Neither takes a reading of the overload rows.
+/// `dblExp` to `inj(n)`. Under `terms-only` the elements of Exp are those its terms build, so it
+/// is whether `dblInt` takes some integer to `n`: `four` is `dblInt(two)`, a match and `done0()`
+/// in every reading, and whether `three` is a value of `dblInt` is the function's question. No
+/// step krust computes inverts `dblInt`, so krust decides the left side at neither: the run
+/// stays at the subject, giving neither `done0()` nor `done1()`, and never `done1()` at `four`,
+/// the departing backends' answer, which a refutation by roots would give. `dblExp` here has
+/// its one value from `functional{}()` alone (no written one-value sentence), and reading its
+/// application as a value's root takes kk:t397's `functional-axiom`: a default run takes it and
+/// then stops at the point, open(overloading-constructor-in-left-side); a strict run stops first
+/// at `functional-attribute-meaning`. Neither takes a reading of the overload rows.
 #[test]
 fn an_overloading_constructor_in_a_left_side_gives_no_value() {
     let definition = overloading_constructor_text();
