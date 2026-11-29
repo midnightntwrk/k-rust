@@ -25,8 +25,8 @@ import { fileURLToPath } from "node:url";
 import { doneAnswer, type KoreKDefinition } from "./finals-answer.mts";
 import {
   ADAPTER_REFUSED, ASSUMES, BACKEND_INTERNAL_ERROR, BACKEND_REFUSED, codegenRefused, Failure, formMetrics, formRewrites,
-  HYPOTHESIS, ReplayBackend, runCrashed, runLeg, scrubLog, SKIP_ATTRIBUTE, START_READING,
-  type Answer, type Binding, type BuildReply, type Form, type Transcript,
+  HYPOTHESIS, ReplayBackend, runCrashed, runLeg, runSignalled, scrubLog, SKIP_ATTRIBUTE, START_READING,
+  type Answer, type Binding, type BuildReply, type Form, type RunReply, type Transcript,
 } from "./llvm-direct.mts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -180,6 +180,89 @@ describe("codegen's refusal and no answer", () => {
     expect(runCrashed({ ...reply, log: report.replace("std::invalid_argument", "std::bad_alloc") })).toBe(false);
     expect(runCrashed({ ...reply, exit: 139, log: "" })).toBe(false);
     expect(runCrashed({ ...reply, exit: 0 })).toBe(false);
+  });
+
+  test("a built interpreter's death by SIGABRT or SIGSEGV under the scope's guard with no stack limit is backend-internal-error; under other limits no answer", async () => {
+    // c35's and c266's runs (2026-11-29, four runs each, also under `ulimit -c 0`): exit 139 and
+    // 134, the log only timeout's line about the core.
+    const reply = { exit: 139, output: null, log: "timeout: the monitored command dumped core\n", guard: "systemd-scope" as const, stack: "unlimited" };
+    expect(runSignalled(reply)).toBe(true);
+    expect(runSignalled({ ...reply, exit: 134 })).toBe(true);
+    const answer = await replay(c320, [transcript("c320")[0], { call: "run", reply }]);
+    expect(answer.end).toBe("could-not-apply");
+    expect(answer.readings).toEqual([...HYPOTHESIS, START_READING]);
+    if (answer.end === "could-not-apply") {
+      expect(answer.class).toBe("backend-internal-error");
+      expect(answer.reason.startsWith(`${BACKEND_INTERNAL_ERROR} the search interpreter, built by codegen, died on the start by SIGSEGV (exit 139)`)).toBe(true);
+      expect(answer.reason).not.toContain("core"); // timeout's line depends on the host's core settings
+    }
+    expect(runSignalled({ ...reply, stack: "8192" })).toBe(false); // a stack overflow could give it
+    expect(runSignalled({ ...reply, guard: "rlimit-as" })).toBe(false); // an address-space limit could give it
+    expect(runSignalled({ ...reply, stack: undefined })).toBe(false);
+    expect(runSignalled({ ...reply, exit: 137 })).toBe(false);
+    expect(runSignalled({ ...reply, log: "std::bad_alloc" })).toBe(false);
+    const limited = await replay(c320, [transcript("c320")[0], { call: "run", reply: { ...reply, stack: "8192" } }]).catch((e) => e);
+    expect((limited as Failure).code).toBe(1);
+  });
+
+  test("the linker's report of an undefined hook function after matching exited 0 is backend-refused (c751-c758); a matching step that exited nonzero is no refusal", async () => {
+    // c751's codegen log (2026-11-29), its mktemp object name scrubbed.
+    const log = scrubLog("ld.lld: error: undefined symbol: hook_BYTES_decodeBytes\n>>> referenced by tmp.Tfr46DsIJM.o:(apply_rule_5)\nclang++: error: linker command failed with exit code 1 (use -v to see invocation)\n", "/w");
+    expect(log).toContain("tmp.<random>.o");
+    const build: BuildReply = { matching: { exit: 0, log: "" }, codegen: { exit: 1, log }, built: false };
+    expect(codegenRefused(build)).toBe(true);
+    const answer = await replay(c320, [{ call: "build", reply: build }]);
+    expect(answer.end === "could-not-apply" && answer.class).toBe("backend-refused");
+    // The 28 matching aborts (llvm-kompile-matching exits 1) stay no answer, whatever the log.
+    expect(codegenRefused({ ...build, matching: { exit: 1, log: "Exception in thread \"main\" scala.MatchError" } })).toBe(false);
+    expect(codegenRefused({ ...build, codegen: { exit: 1, log: "clang++: error: linker command failed with exit code 1" } })).toBe(false);
+  });
+
+  test("an end that is a KORE pattern both readers refuse is adapter-refused with the binding's reason; an end that is no KORE pattern gives no answer", async () => {
+    const run = transcript("c320")[1].reply as RunReply;
+    // Both readers refuse, as on c460's end (a Float \dv with no canonical text); the end reads.
+    const refusing = {
+      ...binding,
+      normalizeLlvmEndKoreSpellingNative: () => { throw new Error("no kore.k spelling"); },
+      normalizeLlvmEndNative: () => { throw new Error("the LLVM end is refused: \\dv{SortF{}}(\"0.100000000e1p24x1\"): no canonical Float text: UncomputedFormat"); },
+    } as typeof binding;
+    const answer = await runLeg({
+      binding: refusing, object: binding.parseKoreDefinitionNative(c320.def), module: c320.module, pgm: c320.pgm, koreK,
+      backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form,
+    });
+    expect(answer.end).toBe("could-not-apply");
+    if (answer.end === "could-not-apply") {
+      expect(answer.class).toBe("adapter-refused");
+      expect(answer.reason).toContain("0.100000000e1p24x1");
+    }
+    // The end is no KORE pattern (the reader's own gap, as on c440's end): no answer.
+    const unread = await replay(c320, [transcript("c320")[0], { call: "run", reply: { ...run, output: "(" } }]).catch((e) => e);
+    expect(unread).toBeInstanceOf(Failure);
+    expect((unread as Failure).code).toBe(1);
+  });
+
+  test("a final that does not read is adapter-refused where DEF is invalid by the binding, and no answer where DEF is valid", async () => {
+    const t412Dir = path.join(native, "..", "texts", "t412-ill-sorted-application");
+    const t412 = { def: fs.readFileSync(path.join(t412Dir, "t412-ill-sorted-application.kore"), "utf8"), module: "T412-ILL-SORTED-APPLICATION" };
+    const invalid = binding.parseKoreDefinitionNative(t412.def);
+    expect(invalid.validity()).not.toBeNull();
+    // c320's run, with PGM read as written and every final given t412's violation (FinalUnread);
+    // DEF's validity is t412's (invalid) or c320's own (valid).
+    const valid = binding.parseKoreDefinitionNative(c320.def);
+    let calls = 0;
+    const stub = (validity: () => string | null) => ({
+      patternViolation: (m: string, j: string, s?: string) => (calls++ === 0 ? valid.patternViolation(m, j, s) : JSON.stringify({ sort: null, violation: { condition: "ArgumentSort" } })),
+      normalizeEnd: (s: string, f: string[]) => valid.normalizeEnd(s, f),
+      toJson: (p?: boolean) => valid.toJson(p),
+      validity,
+    });
+    const refused = await runLeg({ binding, object: stub(() => invalid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form });
+    expect(refused.end === "could-not-apply" && refused.class).toBe("adapter-refused");
+    if (refused.end === "could-not-apply") expect(refused.reason).toContain("ArgumentSort");
+    expect(valid.validity()).toBeNull();
+    calls = 0;
+    const failed = await runLeg({ binding, object: stub(() => valid.validity()), module: c320.module, pgm: c320.pgm, koreK, backend: new ReplayBackend(transcript("c320")), form: formRewrites(binding, c320.def) as Form }).catch((e) => e);
+    expect((failed as Failure).code).toBe(1);
   });
 
   test("no refusal where the log names std::bad_alloc (the host's memory) or the matching step did not end", () => {
