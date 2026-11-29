@@ -60,16 +60,16 @@
    "text kore-text": 35,
    "text no-row": 5
   },
-  "entriesRuling": 231,
-  "entriesWithNoRow": 37,
+  "entriesRuling": 230,
+  "entriesWithNoRow": 38,
   "claims": {
-   "hook": 371,
+   "hook": 370,
    "grammar": 51,
-   "attribute": 49,
+   "attribute": 50,
    "sort": 42,
    "validity": 19
   },
-  "claimsWithNoRow": 0,
+  "claimsWithNoRow": 1,
   "claimsNotExercised": 23,
   "manualAttributesInNoText": 43,
   "notSeparated": 0,
@@ -448,11 +448,21 @@
     "class": "declaration"
    },
    {
+    "id": "t800-mint-kore-width",
+    "class": "no-row"
+   },
+   {
     "id": "t93-rhs-unbound-variable",
     "class": "rejected"
    }
   ],
-  "claimsWithNoRow": [],
+  "claimsWithNoRow": [
+   {
+    "entry": "t800-mint-kore-width",
+    "field": "attribute",
+    "name": "nat"
+   }
+  ],
   "claimsNotExercised": [
    {
     "entry": "t105-concrete-rule",
@@ -938,7 +948,7 @@
   {"id":"h:MAP.update","group":"hook","family":"MAP","construct":"MAP.update","locator":"the universe compile","entries":["c22-map-hooks"],"byTie":{"claim":1},"exercisedBy":["c22-map-hooks","c37-keq","t108-kompile-options","t311-rhs-open-under-collection"],"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"LblMap'Coln'update","total":true}]},"cases":1,"texts":0,"state":"open","done":{"ruled":"ruled by 1 entries (1 cases, 0 texts)"}},
   {"id":"h:MAP.updateAll","group":"hook","family":"MAP","construct":"MAP.updateAll","locator":"the universe compile","entries":["t502-map-update-all"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"LblupdateMap'LParUndsCommUndsRParUnds'MAP'Unds'Map'Unds'Map'Unds'Map","total":true}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)"}},
   {"id":"h:MAP.values","group":"hook","family":"MAP","construct":"MAP.values","locator":"the universe compile","entries":["t206-collection-order-choice","t451-collection-member-order"],"byTie":{"claim":2},"exercisedBy":[],"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"Lblvalues'LParUndsRParUnds'MAP'Unds'List'Unds'Map","total":false}]},"cases":0,"texts":2,"state":"open","done":{"ruled":"ruled by 2 entries (0 cases, 2 texts)"}},
-  {"id":"h:MINT.MInt","group":"hook","family":"MINT","construct":"MINT.MInt","locator":"the universe compile","entries":["t427-mint-literal-width","t497-mint-bitwise","t800-mint-kore-width"],"byTie":{"claim":3},"exercisedBy":["t427-mint-literal-width"],"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Sort","name":"SortMInt","total":false}]},"cases":0,"texts":3,"state":"open","done":{"ruled":"ruled by 3 entries (0 cases, 3 texts)"}},
+  {"id":"h:MINT.MInt","group":"hook","family":"MINT","construct":"MINT.MInt","locator":"the universe compile","entries":["t427-mint-literal-width","t497-mint-bitwise"],"byTie":{"claim":2},"exercisedBy":["t427-mint-literal-width"],"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Sort","name":"SortMInt","total":false}]},"cases":0,"texts":2,"state":"open","done":{"ruled":"ruled by 2 entries (0 cases, 2 texts)"}},
   {"id":"h:MINT.MInt2bytes","group":"hook","family":"MINT","construct":"MINT.MInt2bytes","locator":"the universe compile","entries":["t473-mint-bytes-conversion"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"dispatched":false,"class":"P","declarations":[{"kind":"Symbol","name":"LblMInt2Bytes'LParUndsRParUnds'MINT'Unds'Bytes'Unds'MInt","total":true}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)"}},
   {"id":"h:MINT.add","group":"hook","family":"MINT","construct":"MINT.add","locator":"the universe compile","entries":["t499-mint-result-outside-width"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"Lbl'UndsPlus'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt","total":true}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)"}},
   {"id":"h:MINT.and","group":"hook","family":"MINT","construct":"MINT.and","locator":"the universe compile","entries":["t497-mint-bitwise"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"dispatched":true,"class":"P","declarations":[{"kind":"Symbol","name":"Lbl'UndsAnd-'MInt'UndsUnds'MINT'Unds'MInt'Unds'MInt'Unds'MInt","total":true}]},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)"}},
@@ -1087,7 +1097,7 @@
   {"id":"d:SortRat","group":"declaration","family":"sort","construct":"SortRat","locator":"the universe compile, module UNIVERSE","entries":["t297-prose-against-sentence","t763-rat-sort"],"byTie":{"claim":2},"exercisedBy":[],"detail":{"hook":null},"cases":0,"texts":2,"state":"open","done":{"ruled":"ruled by 2 entries (0 cases, 2 texts)"}},
   {"id":"d:SortJSON","group":"declaration","family":"sort","construct":"SortJSON","locator":"the universe compile, module UNIVERSE","entries":["t475-json-string-conversions","t798-hookless-library-sort-recognition"],"byTie":{"claim":2},"exercisedBy":[],"detail":{"hook":null},"cases":0,"texts":2,"state":"open","done":{"ruled":"ruled by 2 entries (0 cases, 2 texts)"}},
   {"id":"d:SortBool","group":"declaration","family":"sort","construct":"SortBool","locator":"the universe compile, module UNIVERSE","entries":["t405-hook-attribute"],"byTie":{"hook":1},"exercisedBy":[],"detail":{"hook":"BOOL.Bool"},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)"}},
-  {"id":"d:SortMInt","group":"declaration","family":"sort","construct":"SortMInt","locator":"the universe compile, module UNIVERSE","entries":["t427-mint-literal-width","t497-mint-bitwise","t800-mint-kore-width"],"byTie":{"hook":3},"exercisedBy":["t427-mint-literal-width"],"detail":{"hook":"MINT.MInt"},"cases":0,"texts":3,"state":"open","done":{"ruled":"ruled by 3 entries (0 cases, 3 texts)"}},
+  {"id":"d:SortMInt","group":"declaration","family":"sort","construct":"SortMInt","locator":"the universe compile, module UNIVERSE","entries":["t427-mint-literal-width","t497-mint-bitwise"],"byTie":{"hook":2},"exercisedBy":["t427-mint-literal-width"],"detail":{"hook":"MINT.MInt"},"cases":0,"texts":2,"state":"open","done":{"ruled":"ruled by 2 entries (0 cases, 2 texts)"}},
   {"id":"d:SortKVar","group":"declaration","family":"sort","construct":"SortKVar","locator":"the universe compile, module UNIVERSE","entries":["t742-kvar-sort"],"byTie":{"claim":1},"exercisedBy":[],"detail":{"hook":"KVAR.KVar"},"cases":0,"texts":1,"state":"open","done":{"ruled":"ruled by 1 entries (0 cases, 1 texts)"}}
  ],
  "attributeKeys": [
@@ -1591,7 +1601,7 @@
   {"id":"t797-floatformat-hex-binary","kind":"text","class":"declaration","claims":{"hook":["STRING.floatFormat"]},"rules":["h:STRING.floatFormat"],"exercises":[]},
   {"id":"t798-hookless-library-sort-recognition","kind":"text","class":"declaration","claims":{"sort":["SortEndianness","SortFFIType","SortIOFile","SortIOInt","SortIOString","SortJSON","SortJSONKey","SortJSONs","SortRange","SortSignedness"]},"rules":["d:SortIOInt","d:SortJSONs","d:SortEndianness","d:SortIOFile","d:SortJSONKey","d:SortFFIType","d:SortRange","d:SortSignedness","d:SortIOString","d:SortJSON"],"exercises":[]},
   {"id":"t799-list-fill-negative-length","kind":"text","class":"declaration","claims":{"hook":["LIST.fill"]},"rules":["h:LIST.fill"],"exercises":[]},
-  {"id":"t800-mint-kore-width","kind":"text","class":"no-row","claims":{"hook":["MINT.MInt"]},"rules":["h:MINT.MInt","d:SortMInt"],"exercises":[]},
+  {"id":"t800-mint-kore-width","kind":"text","class":"no-row","claims":{"attribute":["nat"]},"rules":[],"exercises":[]},
   {"id":"t801-injective-function-symbol","kind":"text","class":"kore-text","sentences":14,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","EVar","Equals","Exists","Not","SortApp","SortVar"],"attributeTags":["App"],"attributeKeys":["function","injective"],"hooksDeclared":[],"hooksApplied":[],"structure":["attributes","definition","module"],"validity":null,"claims":{"attribute":["injective"]},"rules":["a:injective"],"exercises":["g-pattern-element-variable","g-pattern-application","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-exists","g-pattern-equals","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","g-definition","g-module","a:function","a:injective"]},
   {"id":"t802-string-surrogate-characters","kind":"text","class":"declaration","claims":{"hook":["STRING.String"]},"rules":["h:STRING.String","d:SortString"],"exercises":[]},
   {"id":"t90-float-literal-forms","kind":"text","class":"kompiled","sentences":99,"separated":true,"kinds":["Axiom","Sort","Symbol"],"tags":["And","App","Bottom","Ceil","DV","EVar","Equals","Exists","Implies","In","Not","Or","Rewrites","SVar","SortApp","SortVar","Top"],"attributeTags":["App","SortApp","String"],"attributeKeys":["UNIQUE'Unds'ID","constructor","function","functional","injective","org'Stop'kframework'Stop'attributes'Stop'Location","org'Stop'kframework'Stop'attributes'Stop'Source","owise","simplification","subsort","symbol'Kywd'","topCellInitializer","total"],"hooksDeclared":[],"hooksApplied":[],"rules":[],"exercises":["g-pattern-element-variable","g-pattern-set-variable","g-pattern-application","g-pattern-top","g-pattern-bottom","g-pattern-not","g-pattern-and","g-pattern-or","g-pattern-implies","g-pattern-exists","g-pattern-ceil","g-pattern-equals","g-pattern-in","g-pattern-rewrites","g-pattern-dv","g-sort-variable","g-sort-application","g-sentence-sort","g-sentence-symbol","g-sentence-axiom","g-attributes","a:UNIQUE'Unds'ID","a:constructor","a:function","a:functional","a:injective","a:org'Stop'kframework'Stop'attributes'Stop'Location","a:org'Stop'kframework'Stop'attributes'Stop'Source","a:owise","a:simplification","a:subsort","a:symbol'Kywd'","a:topCellInitializer","a:total"]},
