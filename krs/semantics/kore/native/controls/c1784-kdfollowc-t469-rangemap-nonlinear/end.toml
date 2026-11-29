@@ -1,0 +1,51 @@
+# The end the native kore.k must give the control c1784-kdfollowc-t469-rangemap-nonlinear (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand (lane FOLLOWC); it has no catalogue entry. native/tools/expect.ts writes
+# kore-k.toml beside it from this file. Its end is the text's, settled; kore.k does not reach it yet
+# (it answers a ticket where it asks r|->'s one-way fact), so FLOW.toml waives its expectation.
+module = "C1784-KDFOLLOWC-T469-RANGEMAP-NONLINEAR"
+argument = '''
+The text: as c1411-rangebuf-rangemap-stands's sorts and symbols (Int N and RangeMap R by their sort
+hooks, Range by its KORE name with the constructor both of whose marks name RangeMap:Range, the
+subsort N < KItem, rcat, elem and runit hooked RANGEMAP.concat, RANGEMAP.elementRng and
+RANGEMAP.unit), elem carrying injective{}() beside function{}() as K's text declares r|->
+(domains.md:525); constructors b and g(R, R) with their one-value axioms and the apart axiom; and the
+one rewrite axiom g(X, X) => b, X an element variable of R met twice. Write m1 for [0, 1) r|-> 1 and
+m2 for [0, 1) r|-> 2. The start is g(m1, m2), as c1411's start holds its range map. (The same text
+with go => g(m1, m2) in place of the start answers KK-WAVE0-L3-UNSTATED as the run's answer under
+kore.k, and under the mutation below alike, without the rule g(X, X) => b too: measured, a gap of its
+own, not diagnosed, which this control does not pin.)
+The values. Each element is at a proper range, so under every reading of
+kk:t469-rangemap-element-choice-writings it has the value (1) states: m1 the range map binding the
+key 0 to 1, m2 the one binding 0 to 2. Neither empty-range-element nor the split writing nor choice
+is met. m1 and m2 bind one key to two different values (1 and 2, two Int values, injected one to one
+into KItem, kk:t399-inj-coherence-convention (3)), so they are two different range maps in every
+model, whatever the attribute injective states: injective-word adds that different arguments share
+no value, which (1) already gives here, and injectivity-unless-equated and injective-gloss add
+nothing.
+The end. g(X, X) holds an element of S only where both arguments are one element X denotes
+(kk:t17-nonlinear), and m1 and m2 are two, so the rule does not apply to g(m1, m2), and no other rule
+exists: under every reading the start is final (kk:t06-final-configuration) and the end is
+{g(m1, m2)}, settled.
+What kore.k reaches today (FLOW.toml's waiver). The two occurrences of X bind m1 and m2, terms that
+differ, so the matcher asks whether they are apart: their head elem is one, their ranges one, their
+values apart, so they are apart where elem is one way. kore.k reads a one-way fact from injective{}()
+at a function symbol only at one that carries no hook and heads no no-claim equation (rule
+t801-unless-equated-one-way, kk:t801-injective-function-symbol's default); at r|-> t469's default
+injectivity-unless-equated says the attribute states nothing beyond r|->'s equations, which the hook
+convention adds at every proper range (kk:t405-hook-attribute [ruling.kore] (2)), and kore.k does not
+read those equations' consequence that r|-> is one way at proper ranges from the hook (as at _|->_
+and SetItem, t801 reason (6)). So the fact is missing, and kore.k answers its ticket,
+unsupported("KK-WAVE0-L3-UNSTATED") (krust krun of this branch's kore.k and answer.ts).
+What this control tells. Under t469's reading injective-word (mutation
+t469-injective-attribute-injective-word-taken: the attribute states r|->'s injectivity whatever
+sentences stand) kore.k reads the one-way fact from the attribute, m1 and m2 are apart, and the run
+ends {g(m1, m2)}, this end (measured by krust krun of the mutant's own kcompile). So while the
+expectation is waived the control kills nothing: the mutant differs from what kore.k reaches, a ticket
+against finals, not two readings parting. The readings of injective-attribute give one end here, and
+with the default empty-range-no-value (row rangemap-empty-range-element) at every argument, since r|->
+has no value at an empty or reversed range and (1) makes it injective at the proper ones.
+'''
+
+[[end]]
+finals = ['''Lblg{}(Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), Lblelem{}(LblRangeMap'Coln'Range{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("0")), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("1"))), inj{SortN{}, SortKItem{}}(\dv{SortN{}}("2"))))''']

@@ -3071,6 +3071,18 @@ module KORE-NATIVE
   rule [t124-lhs-top-match]: match(_, \top { _:KoreSort } ( ), _) => matched(.Map)
   // A Map pattern holding a variable (section 12, "matching a collection pattern"): every split.
   rule [t38-collection-pattern-match]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collPat(Fa, P) [priority(30)]
+  // Two collection values (HOOKEQC2): two ground terms of one library collection sort, each of its
+  // unit, element and concatenation terms only, as a variable met twice binds (mergeSub's conflict) or
+  // two values of one application are (twoValues). By kk:t34-collection-values [ruling.kore] (2)(c)
+  // they are one collection exactly where they have the same items (for LIST.List in the same order;
+  // for SET.Set and MAP.Map whatever the order), and otherwise have no element in common, whatever
+  // facts the element symbol's own attributes state; read through (2)(b), their nesting and units
+  // change nothing. So they are compared item by item, as the matcher compares a collection pattern of
+  // no frame with a collection (collMatch: same length, each item against its own), never argument by
+  // argument as two applications, which would ask a one-way fact of the concatenation, no one-way
+  // symbol ((A B) C and A (B C) are one list). Ground, the pattern binds no variable, so no two
+  // occurrences meet and collMatch's one-way Why is never read. Not here: a cell collection's sort.
+  rule [t34-collection-values-compared]: match(Fa, P:KorePattern, T:KorePattern) => collMatch(Fa, P, T) requires collValues(Fa, P, T) [priority(35)]
   // Two buffer terms (section 12 (e)): one element where their contents are one string (kk:t474-stringbuffer-modules (3)), read through their contents, not their spelling; tried before the rules above.
   rule [t474-buffer-match]: match(Fa, P:KorePattern, T:KorePattern) => bufSame(bufContent(Fa, P), bufContent(Fa, T)) requires bufHead(Fa, P) andBool bufHead(Fa, T) [priority(40)]
   rule match(Fa, P:KorePattern, T:KorePattern) => matchOther(Fa, P, T) [owise]   // two injections at different sorts (section 16), two \dv values (section 11), else ticketDvMatch
@@ -5930,7 +5942,8 @@ module KORE-NATIVE
                 | ccSameResult(Map, KoreSymbolId, KoreSymbolId) [function, total, symbol(ccSameResult)]
                 | ccVar(KorePattern)                          [function, total, symbol(ccVar)]
   syntax String ::= ccUnitHook(String) [function, total, symbol(ccUnitHook)]   // a concat hook's unit hook
-  rule ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"
+  // The concatenation hooks of kk:t34-collection-values [ruling.kore] (2)(b)'s three sorts.
+  rule [t34-hook-eq-concat-hooks]: ccConcatHook(H) => H ==String "LIST.concat" orBool H ==String "SET.concat" orBool H ==String "MAP.concat"
   rule ccUnitHook("LIST.concat") => "LIST.unit"
   rule ccUnitHook("SET.concat")  => "SET.unit"
   rule ccUnitHook("MAP.concat")  => "MAP.unit"
@@ -9761,6 +9774,22 @@ module KORE-NATIVE
     => lhsRole(Sy, At, G) =/=K roleOther andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) =/=K .Set andBool c1Sym(Sy, At, G)
        andBool framesRuled(collKindOf(hookOf(At, G)), patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))   // each operand total
   rule collPatSA(_, _, _) => false [owise]
+  // Two collection values (HOOKEQC2, rule t34-collection-values-compared, section 4): both ground, at
+  // the library's signature (libSig), every part a unit, element or concatenation term (collWhole), and
+  // of one sort (ccSameResult, section 9). Each operand is total.
+  syntax Bool ::= collValues(Facts, KorePattern, KorePattern) [function, total, symbol(collValues)]
+                | collValueSA(Map, Map, KorePattern)          [function, total, symbol(collValueSA)]
+                | collWhole(PatParts)                         [function, total, symbol(collWhole)]
+  rule collValues(Fa, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns), `kore'App`(H:KoreSymbolId, .KoreSorts, Ts:KorePatterns))
+    => collValueSA(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(G, .KoreSorts, Ps)) andBool collValueSA(cxSyOf(Fa), cxAtOf(Fa), `kore'App`(H, .KoreSorts, Ts))
+       andBool ccSameResult(cxSyOf(Fa), G, H)
+  rule collValues(_, _, _) => false [owise]
+  rule collValueSA(Sy, At, `kore'App`(G:KoreSymbolId, .KoreSorts, Ps:KorePatterns))
+    => lhsRole(Sy, At, G) =/=K roleOther andBool libSig(Sy, At, G) andBool freeVars(`kore'App`(G, .KoreSorts, Ps), .Set) ==K .Set
+       andBool collWhole(patParts(Sy, At, `kore'App`(G, .KoreSorts, Ps)))
+  rule collValueSA(_, _, _) => false [owise]
+  rule collWhole(pp(_, .List, true)) => true
+  rule collWhole(_) => false [owise]
   // Set (lane KDCOLLSET). kk:t38-collection-patterns [ruling] reason (6) reads the statement's first
   // sentence at the library's Set sort: SetItem(P1) .. SetItem(Pn) S denotes a set T exactly where
   // the values of P1 .. Pn are pairwise distinct items of T and S is the set of T's other items
