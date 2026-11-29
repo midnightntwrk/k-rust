@@ -1,0 +1,42 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1787-kdrmguard-t469-rangemap-step.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane RMGUARD: a step whose successor holds range map terms (k-rust-a8's ruling of 2026-11-30, A).
+#   The text: as c1411-rangebuf-rangemap-stands's sorts and symbols (Int N and RangeMap R by their sort
+#   hooks, Range by its KORE name with the constructor both of whose marks name RangeMap:Range, the
+#   subsort N < KItem, rcat, elem and runit hooked RANGEMAP.concat, RANGEMAP.elementRng and
+#   RANGEMAP.unit, elem and rcat declared function{}() alone); constructors go and r(R) with their
+#   one-value axioms and the apart axiom; and the one rewrite axiom go => r(rcat([5, 7) r|-> 2,
+#   [0, 2) r|-> 1)). Write n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and [a, b) for
+#   LblRangeMap'Coln'Range{}(a, b). The start is go.
+#   The values. Each element is at a proper range, so under every reading of
+#   kk:t469-rangemap-element-choice-writings it has the value (1) states, the range map binding each key
+#   of its range to its value, one element (the hook gives r|-> that operation,
+#   kk:t405-hook-attribute [ruling.kore] (2)). The two ranges meet nowhere, so the concatenation has a
+#   value (kk:t355-rangemap-off-domain (1)), the range map binding 0 and 1 to 1 and 5 and 6 to 2; they are
+#   not contiguous, so t469 (5)'s split writing is not met, and neither empty-range-element nor choice
+#   is. r is a constructor, so r at it denotes one element: the right side denotes one element in every
+#   model.
+#   The end. go denotes one element and the one rule applies to it, its right side with a value, so
+#   kk:t03-applied-rule-blocks's readings agree here and the one successor is the right side's element.
+#   No rule applies to an r-term (go and r are apart, the apart axiom), so the successor is final
+#   (kk:t06-final-configuration), and the end is that one final, written as the right side writes it
+#   (../SCHEMA.md 2.3's normal form of a library collection keys on SET, MAP and LIST only; RANGEMAP
+#   values are the text's own terms, k-rust-a8's ruling of 2026-11-29). The end is the text's, settled.
+#   What this control tells. A step checks that its source and successors denote one element each; before
+#   lane RMGUARD kore.k read no one value of r|-> or of the concatenation, each declared function{}()
+#   alone, and answered KK-WAVE0-L3-UNSTATED at this step (lane FOLLOWD's diagnosis). The guarded fact
+#   (rule t469-rangemap-guarded-fact, with t469-element-proper-range-one-value and
+#   t355-concat-disjoint-one-value) gives each term its one value exactly where kore.k computes one range
+#   map from it, and the run reaches this end. A definition without that rule gives the ticket here.
+
+[inputs]
+DEF = { "$file" = "c1787-kdrmguard-t469-rangemap-step.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1787-KDRMGUARD-T469-RANGEMAP-STEP"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"7\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
