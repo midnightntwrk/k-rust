@@ -3268,9 +3268,8 @@ fn krun_evaluates_mint_division_remainder_and_shifts_on_literals() {
 }
 
 /// `1p8 /uMInt 0p8` is the open point mint-division-by-zero (kk:t441-mint-division-by-zero):
-/// K's text states neither a value nor its absence at a zero divisor. The parameter is decided by
-/// the policy `stated-value-else-none`, whose pick at a quotient, which no pick states, is
-/// `no-value`. `kore-simplify` reads it as a run does: in default mode it takes that pick, the
+/// K's text states neither a value nor its absence at a zero divisor. The parameter's default is
+/// `no-value`. `kore-simplify` reads it as a run does: in default mode it takes that reading, the
 /// application has no value (`\bottom`), and its readings report names the reading, a decided
 /// one, so nothing is warned of; with
 /// `--strict-readings` it takes no reading and stops naming the point, writing no pattern.

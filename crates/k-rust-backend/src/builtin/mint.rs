@@ -69,12 +69,10 @@ pub(super) fn evaluate(
         "MINT.sle" => order(hook, arguments, Reading::Signed, Ordering::is_le),
         "MINT.sgt" => order(hook, arguments, Reading::Signed, Ordering::is_gt),
         "MINT.sge" => order(hook, arguments, Reading::Signed, Ordering::is_ge),
-        "MINT.udiv" => unsigned_division(hook, arguments, false, |left, right| left / right),
-        "MINT.urem" => unsigned_division(hook, arguments, true, |left, right| left % right),
-        "MINT.sdiv" => {
-            signed_division(hook, "/sMInt", arguments, false, |left, right| left / right)
-        }
-        "MINT.srem" => signed_division(hook, "%sMInt", arguments, true, |left, right| left % right),
+        "MINT.udiv" => unsigned_division(hook, arguments, |left, right| left / right),
+        "MINT.urem" => unsigned_division(hook, arguments, |left, right| left % right),
+        "MINT.sdiv" => signed_division(hook, "/sMInt", arguments, |left, right| left / right),
+        "MINT.srem" => signed_division(hook, "%sMInt", arguments, |left, right| left % right),
         "MINT.shl" => shift_left(arguments),
         "MINT.lshr" => shift_right(hook, ">>lMInt", arguments, Reading::Unsigned),
         "MINT.ashr" => shift_right(hook, ">>aMInt", arguments, Reading::Signed),
@@ -331,45 +329,38 @@ fn wrapping_unary(
     })
 }
 
-/// A quotient (`modulus` false) or a modulus (`modulus` true) of `dividend` at the zero divisor
-/// `divisor`, the open point mint-division-by-zero (kk:t441-mint-division-by-zero): K's text
-/// states neither a value nor its absence there, for any of `/sMInt`, `%sMInt`, `/uMInt` and
-/// `%uMInt` ((3), (4)). Under `modulus-dividend` a modulus by 0, the residue of the dividend
-/// modulo 0, is the dividend ((6)), and a quotient is as `rest` leaves it ([`Stated::Nothing`]);
-/// under `no-value` none of the four has a value. The policy `stated-value-else-none` picks `modulus-dividend` at a modulus
-/// and `no-value` at a quotient; the reading is taken as `super::at_open_point` says (a
+/// A quotient or a modulus at the zero divisor `divisor`, the open point mint-division-by-zero
+/// (kk:t441-mint-division-by-zero): K's text states neither a value nor its absence there, for
+/// any of `/sMInt`, `%sMInt`, `/uMInt` and `%uMInt` ((3), (4)). The registry's default is
+/// `no-value`: none of the four has a value at a zero divisor, as `/Int` and `%Int`, whose machine
+/// counterparts they are, have none. The reading is taken as `super::at_open_point` says (a
 /// default-mode run takes and records it, a strict run stops, work that holds in every reading
 /// leaves the application unevaluated).
-fn by_zero(divisor: &Term, modulus: bool, dividend: &Word) -> HookResult<BuiltinResult> {
+fn by_zero(divisor: &Term) -> HookResult<BuiltinResult> {
     let point = OpenPoint::MINT_DIVISION_BY_ZERO;
-    let reading = open_point::chosen_reading(point, modulus);
+    // The parameter has a default, which reads no fact of the instance.
+    let reading = open_point::chosen_reading(point, false);
     super::at_open_point(point, &[reading], divisor, || match reading? {
-        open_point::MODULUS_DIVIDEND if modulus => Some(Stated::Answer(BuiltinResult::Value(
-            word_term(&dividend.sort, &dividend.residue),
-        ))),
-        // A quotient under `modulus-dividend`: "/sMInt and /uMInt there are as rest leaves
-        // them" (t441-mint-division-by-zero/entry.toml:107).
-        open_point::MODULUS_DIVIDEND => Some(Stated::Nothing),
         open_point::NO_VALUE => Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated))),
-        // `some-value` (:113) states a value it does not name, which the application left
-        // unevaluated with its definedness unknown does not give.
+        // No other reading reaches this site: mint-division-by-zero is not among the parameters
+        // whose sites compute by a named reading (`open_point::ALTERNATIVE_READINGS`), so the
+        // reading is the registry's default. Were one to, krust computes no value for it.
         _ => None,
     })
 }
 
-/// `/uMInt` and `%uMInt` (`modulus`): floor division and remainder of the residues; a zero
+/// `/uMInt` and `%uMInt` (`apply`): floor division and remainder of the residues; a zero
 /// divisor is the open point [`by_zero`]. Both results are below the dividend, so below `2^W`.
 fn unsigned_division(
     hook: &str,
     arguments: &[Term],
-    modulus: bool,
     apply: impl FnOnce(&BigUint, &BigUint) -> BigUint,
 ) -> HookResult<BuiltinResult> {
     let Some((left, right)) = read_pair(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if right.residue.is_zero() {
-        return by_zero(&arguments[1], modulus, &left);
+        return by_zero(&arguments[1]);
     }
     Ok(BuiltinResult::Value(word_term(
         &left.sort,
@@ -377,21 +368,20 @@ fn unsigned_division(
     )))
 }
 
-/// `/sMInt` and `%sMInt` (`modulus`): the quotient truncated toward zero, and the remainder with
+/// `/sMInt` and `%sMInt` (`apply`): the quotient truncated toward zero, and the remainder with
 /// the dividend's sign, of the two's-complement readings, reduced modulo `2^W`; a zero divisor is
 /// the open point [`by_zero`]. `MIN /sMInt -1` is the quotient `2^(W-1)` reduced, `MIN`.
 fn signed_division(
     hook: &str,
     operation: &str,
     arguments: &[Term],
-    modulus: bool,
     apply: impl FnOnce(BigInt, BigInt) -> BigInt,
 ) -> HookResult<BuiltinResult> {
     let Some((left, right)) = read_pair(hook, arguments)? else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if right.residue.is_zero() {
-        return by_zero(&arguments[1], modulus, &left);
+        return by_zero(&arguments[1]);
     }
     // A negative quotient or remainder needs a negative operand, whose residue has `W` bits, so
     // the bound is at least `2W` and its wrap is always computed; `wrap` checks it all the same.
@@ -560,26 +550,18 @@ mod tests {
 
     /// kk:t441-mint-division-by-zero: each of `/sMInt`, `%sMInt`, `/uMInt` and `%uMInt` at a zero
     /// divisor is the open point mint-division-by-zero. A strict run stops there; a default-mode
-    /// run takes the policy's pick and records it: `modulus-dividend` at a modulus, the dividend
-    /// (`7p8 %uMInt 0p8 = 7p8`, `255p8 %sMInt 0p8 = 255p8`), and `no-value` at a quotient.
+    /// run takes the default `no-value` and records it: none of the four has a value
+    /// (`7p8 %uMInt 0p8` and `255p8 %sMInt 0p8` have none, as `7p8 /uMInt 0p8` has none).
     #[test]
     fn a_division_by_zero_is_the_point_mint_division_by_zero() {
         use crate::builtin::open_point_scopes::assert_reads;
-        use crate::open_point::{MODULUS_DIVIDEND, NO_VALUE};
+        use crate::open_point::NO_VALUE;
         let sort = Sort::application(k_rust_kore::names::MINT_SORT, vec![Sort::simple("Sort8")]);
         let literal = |text: &str| Term::raw_domain_value(sort, text);
         let point = OpenPoint::MINT_DIVISION_BY_ZERO;
         for dividend in ["7p8", "255p8", "0p8"] {
             let operands = [literal(dividend), literal("0p8")];
-            for hook in ["MINT.urem", "MINT.srem"] {
-                assert_reads(
-                    point,
-                    MODULUS_DIVIDEND,
-                    &BuiltinResult::Value(literal(dividend)),
-                    || evaluate(hook, &operands, None, false),
-                );
-            }
-            for hook in ["MINT.udiv", "MINT.sdiv"] {
+            for hook in ["MINT.urem", "MINT.srem", "MINT.udiv", "MINT.sdiv"] {
                 assert_reads(
                     point,
                     NO_VALUE,

@@ -1521,28 +1521,17 @@ fn mint(text: &str) -> String {
 
 /// kk:t441-mint-division-by-zero's instances: `7p8 /sMInt 0p8`, `7p8 %sMInt 0p8`, `7p8 /uMInt
 /// 0p8` and `7p8 %uMInt 0p8`, each the open point mint-division-by-zero. A strict run stops
-/// there; a default-mode run takes the policy `stated-value-else-none`'s pick and records it:
-/// `modulus-dividend` at the moduli, whose value is the dividend, and `no-value` at the
-/// quotients, which have none.
+/// there; a default-mode run takes the default `no-value` and records it: none of the four has
+/// a value.
 #[test]
 fn a_machine_integer_division_by_zero_is_the_point_mint_division_by_zero() {
     let point = OpenPoint::MINT_DIVISION_BY_ZERO;
     let operands = format!("{}, {}", mint("7p8"), mint("0p8"));
-    for modulus in ["sremMInt", "uremMInt"] {
+    for division in ["sdivMInt", "sremMInt", "udivMInt", "uremMInt"] {
         assert_reads_beside(
             SCALARS,
             "doneM",
-            &format!("{modulus}{{}}({operands})"),
-            point,
-            "modulus-dividend",
-            Pick::Value(mint("7p8")),
-        );
-    }
-    for quotient in ["sdivMInt", "udivMInt"] {
-        assert_reads_beside(
-            SCALARS,
-            "doneM",
-            &format!("{quotient}{{}}({operands})"),
+            &format!("{division}{{}}({operands})"),
             point,
             "no-value",
             Pick::NoValue,
@@ -4190,8 +4179,6 @@ const TOTALS: &str = r#"
     [function{}(), total{}(), hook{}("LIST.get")]
   hooked-symbol totalSdivMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
     [function{}(), total{}(), hook{}("MINT.sdiv")]
-  hooked-symbol totalSremMInt{}(SortMInt{Sort8{}}, SortMInt{Sort8{}}) : SortMInt{Sort8{}}
-    [function{}(), total{}(), hook{}("MINT.srem")]
   hooked-symbol totalPow{}(SortInt{}, SortInt{}) : SortInt{}
     [function{}(), total{}(), hook{}("INT.pow")]
   hooked-symbol totalPowmod{}(SortInt{}, SortInt{}, SortInt{}) : SortInt{}
@@ -4391,8 +4378,8 @@ fn a_total_declaration_excludes_a_chosen_reading_that_gives_no_value() {
 /// answered as at a partial symbol, except that the step applies first, its result defined
 /// under every reading: a strict run stops at the point when it simplifies the step's result,
 /// the application left as written, taking no reading; a default-mode run takes the reading,
-/// records it, and gives its value. So `1 ^Int -3` (`integer-power`), `7p8 %sMInt 0p8`
-/// (`modulus-dividend`) and `replaceAtBytes(abc, 1, xy)` (`description`) at total symbols, as
+/// records it, and gives its value. So `1 ^Int -3` (`integer-power`) and
+/// `replaceAtBytes(abc, 1, xy)` (`description`) at total symbols, as
 /// `Bytes2Int(.Bytes, E, S)` (`zero`) at the library's total `Bytes2Int`
 /// (`bytes_to_int_of_no_byte_is_the_point_bytes_to_int_empty`).
 #[test]
@@ -4404,13 +4391,6 @@ fn a_total_declaration_leaves_a_chosen_reading_that_gives_a_value() {
             OpenPoint::INT_POW_NEGATIVE,
             "integer-power",
             int(1),
-        ),
-        (
-            "doneM",
-            format!("totalSremMInt{{}}({}, {})", mint("7p8"), mint("0p8")),
-            OpenPoint::MINT_DIVISION_BY_ZERO,
-            "modulus-dividend",
-            mint("7p8"),
         ),
         (
             "doneB",
