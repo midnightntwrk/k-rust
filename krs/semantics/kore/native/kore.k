@@ -7566,7 +7566,9 @@ module KORE-NATIVE
   //   - M[K] is the value M pairs with K where K is a key of M, and has none where K is no key of M
   //     (kk:t37-map-lookup-missing).
   // The LIST hooks are read below (COLLSLICE), choice in section 12b (NDHOOKS), and since lane KKCOLLQ the
-  // total MAP and SET operations of kk:t501, t455, t502, t503, t205 and t504 in section 12 (c).
+  // total MAP and SET operations of kk:t501, t455, t502, t503, t205 and t504 in section 12 (c), and
+  // since lane KDCOLLQ2 SET.set2list, MAP.keys_list and MAP.values (kk:t451) in section 12b, through
+  // section 12 (c)'s route (queryAt).
   //
   // The signature, kk:t405-hook-attribute [ruling.kore] (2)'s test (cSigOf, c1Sym): no sort parameter;
   // a Map or Set place is a sort with no sort parameter declared with hook{}("MAP.Map") or
@@ -7656,6 +7658,10 @@ module KORE-NATIVE
   rule cSigOf("SET.intersection") => csig(ListItem(collSet) ListItem(collSet), collSet)
   rule cSigOf("SET.inclusion")    => csig(ListItem(collSet) ListItem(collSet), collBool)
   rule cSigOf("SET.list2set")     => csig(ListItem(collList), collSet)
+  // KDCOLLQ2 (section 12b): the listings of kk:t451, at (Set) : List and (Map) : List (domains.md:349, 365, 1069).
+  rule cSigOf("SET.set2list")     => csig(ListItem(collSet), collList)
+  rule cSigOf("MAP.keys_list")    => csig(ListItem(collMap), collList)
+  rule cSigOf("MAP.values")       => csig(ListItem(collMap), collList)
   rule cSigOf(_) => noCSig [owise]
   syntax Bool ::= c1Hook(String) [function, total, symbol(c1Hook)]
   rule c1Hook(H) => cSigOf(H) =/=K noCSig
@@ -8419,6 +8425,7 @@ module KORE-NATIVE
   rule queryOp(H) => H ==String "MAP.difference" orBool H ==String "MAP.removeAll" orBool H ==String "MAP.keys"
                      orBool H ==String "MAP.inclusion" orBool H ==String "MAP.updateAll" orBool H ==String "SET.difference"
                      orBool H ==String "SET.intersection" orBool H ==String "SET.inclusion" orBool H ==String "SET.list2set"
+                     orBool H ==String "SET.set2list" orBool H ==String "MAP.keys_list" orBool H ==String "MAP.values"   // section 12b, KDCOLLQ2
   syntax List ::= csigArgs(CollSig)                                  [function, total, symbol(csigArgs)]
                 | decsOf(List, Ctx, Map, List, Map, KorePatterns)    [function, total, symbol(decsOf)]
                 | decsResids(Map, List)                              [function, total, symbol(decsResids)]
@@ -8629,7 +8636,7 @@ module KORE-NATIVE
   //
   // Where the readings agree, nothing is chosen: a collection of one, as above; a choice read only
   // for its membership in the collection it was chosen from is a member under every reading. Set2List,
-  // keys_list and values (t451's order and values' multiplicity) are not read yet (the gate's ticket).
+  // keys_list and values (t451's order and values' multiplicity) are read below since lane KDCOLLQ2.
 
   syntax String ::= ticketChoiceUnnamed() [function, total, symbol(ticketChoiceUnnamed)]   // choice at two or more members, one no named value
   rule ticketChoiceUnnamed() => "KK-NDHOOKS-CHOICE-UNNAMED"
@@ -8724,6 +8731,79 @@ module KORE-NATIVE
   rule nvSortIs(Sy, `kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), A:KoreSort) => resultOf({Sy:Map [ F ]}:>SymDecl) ==K A
     requires F in_keys(Sy)
   rule nvSortIs(_, _, _) => false [owise]
+
+  // Lane KDCOLLQ2: SET.set2list, MAP.keys_list and MAP.values, by their own hook attribute (hookOf) at
+  // t405 [ruling.kore] (2)'s signature, (Set) : List and (Map) : List (cSigOf, section 12; domains.md:
+  // 349, 365, 1069), read through section 12 (c)'s route (queryAt: each argument read by dec, keptOf,
+  // a sentence applying the symbol KK-WAVE0-S2-HOOK-EQ's). The value is a List written in the result
+  // sort's own unit, element and concatenation symbols (collOut at collList; KK-WAVE0-S2-LIST-UNWRITTEN
+  // where the sort names none). What every reading of kk:t451-collection-member-order states:
+  //   - Set2List(S) lists each member of S once, so its set is S, and has a value at every set (t451
+  //     (1), domains.md:1051-1053, 1069); keys_list(M) lists each key of M once and values(M) the value
+  //     of each binding, once per key, so a value two keys share twice (t451 (3), every reading);
+  //   - at none or one member (key) no order is reached: .List, or the one item (t451 (1)); and values
+  //     at bindings whose values are pairwise one element is the same list under every order (t451 (3):
+  //     values((1 |-> 5) (2 |-> 5)) is ListItem(5) ListItem(5)), so no order is chosen there either.
+  // The order, at two or more members whose listing it fixes: kk:t451-collection-member-order (2), the
+  // registry's decided default value-order (parameter collection-member-order; native/DEFAULTS.toml),
+  // rule [t451-list-value-order]: Set2List and keys_list list in increasing order, and values lists each
+  // key's value in keys_list's order, under the one total order kore.k names for choice (above): SCHEMA
+  // 2.3's order of patterns on named values (patOrder), so choice's member is the first Set2List and
+  // keys_list list, as one order for every collection asks. A member (key) that is no named value is
+  // not placed: KK-NDHOOKS-CHOICE-UNNAMED, as at choice. Each listing is a stable insertion sort of the
+  // items (pairs) by their members (keys), which dec has decided pairwise apart.
+  rule [t451-set2list]: queryVal("SET.set2list", Cx, _, R:KoreSort, ListItem(S:List)) => selOut(Cx, collList, R, valueOrder(Cx, collSet, S), .List)
+  rule [t451-map-keys-list]: queryVal("MAP.keys_list", Cx, _, R:KoreSort, ListItem(M:List)) => selOut(Cx, collList, R, selKeys(valueOrder(Cx, collMap, M)), .List)
+  rule [t451-map-values]: queryVal("MAP.values", Cx, Fa, R:KoreSort, ListItem(M:List)) => selOut(Cx, collList, R, valuesBy(sameAll(Fa, valsOf(M)), Cx, M), .List)
+  syntax Sel ::= valueOrder(Ctx, CollSort, List)        [function, total, symbol(valueOrder)]
+               | listedBy(Bool, List)                   [function, total, symbol(listedBy)]
+               | selKeys(Sel)                           [function, total, symbol(selKeys)]
+               | selVals(Sel)                           [function, total, symbol(selVals)]
+               | valuesBy(KeyV, Ctx, List)              [function, total, symbol(valuesBy)]
+               | lsSort(List)                           [function, total, symbol(lsSort)]
+               | lsInsertInto(KItem, Sel)               [function, total, symbol(lsInsertInto)]
+               | lsInsert(KItem, List)                  [function, total, symbol(lsInsert)]
+               | lsInsertBy(KItem, KItem, List, Ord)    [function, total, symbol(lsInsertBy)]
+               | lsCons(KItem, Sel)                     [function, total, symbol(lsCons)]
+  syntax List ::= valsOf(List)                          [function, total, symbol(valsOf)]   // the values of pairs, in order
+  syntax KeyV ::= sameAll(Facts, List)                  [function, total, symbol(sameAll)]
+  syntax Ord ::= itemOrder(KItem, KItem)                [function, total, symbol(itemOrder)]
+  rule valueOrder(_, _, .List) => selOk(.List)
+  rule valueOrder(_, _, ListItem(I)) => selOk(ListItem(I))
+  rule [t451-list-value-order]: valueOrder(Cx, K, ListItem(I) ListItem(J) Is)
+    => listedBy(nvAll(cxSy(Cx), cxAt(Cx), cxFuOf(cxFa(Cx)), keysOf(K, ListItem(I) ListItem(J) Is)), ListItem(I) ListItem(J) Is)
+  rule listedBy(false, _) => selStop(why(unsupported(ticketChoiceUnnamed())))
+  rule listedBy(true, Is) => lsSort(Is)
+  rule selKeys(selOk(L)) => selOk(keysOf(collMap, L))
+  rule selKeys(selStop(W)) => selStop(W)
+  rule selVals(selOk(L)) => selOk(valsOf(L))
+  rule selVals(selStop(W)) => selStop(W)
+  rule valsOf(.List) => .List
+  rule valsOf(ListItem(pr(_, V:KorePattern)) L) => ListItem(V) valsOf(L)
+  rule valsOf(ListItem(_) L) => valsOf(L) [owise]
+  // values: every value one element with the first (kSame), one list under every order; else ordered by
+  // the keys, whatever the values' facts decide (the listing reads the keys alone).
+  rule sameAll(_, .List) => kSame
+  rule sameAll(Fa, ListItem(V:KorePattern) Vs) => qAll(Fa, qItemIn, Vs, ListItem(V))
+  rule sameAll(_, _) => kNoItems [owise]   // valsOf's items are patterns: none reaches it
+  rule valuesBy(kSame, _, M) => selOk(valsOf(M))
+  rule valuesBy(V, Cx, M) => selVals(valueOrder(Cx, collMap, M)) requires V =/=K kSame
+  rule lsSort(.List) => selOk(.List)
+  rule lsSort(ListItem(I) Is) => lsInsertInto(I, lsSort(Is))
+  rule lsInsertInto(_, selStop(W)) => selStop(W)
+  rule lsInsertInto(I, selOk(L)) => lsInsert(I, L)
+  rule lsInsert(I, .List) => selOk(ListItem(I))
+  rule lsInsert(I, ListItem(J) L) => lsInsertBy(I, J, L, itemOrder(I, J))
+  rule lsInsertBy(I, J, L, ordGt) => lsCons(J, lsInsert(I, L))
+  rule lsInsertBy(I, J, L, ordLt) => selOk(ListItem(I) ListItem(J) L)
+  rule lsInsertBy(I, J, L, ordEq) => selOk(ListItem(I) ListItem(J) L)
+  rule lsInsertBy(_, _, _, ordStop(T)) => selStop(why(unsupported(T)))
+  rule lsCons(J, selOk(L)) => selOk(ListItem(J) L)
+  rule lsCons(_, selStop(W)) => selStop(W)
+  // Two items by their members: a pair by its key.
+  rule itemOrder(pr(K1:KorePattern, _), pr(K2:KorePattern, _)) => patOrder(K1, K2)
+  rule itemOrder(P:KorePattern, Q:KorePattern) => patOrder(P, Q)
+  rule itemOrder(_, _) => ordStop(ticketUnbuilt()) [owise]   // dec's items of one kind: none reaches it
 
   // ================================================================ 13. canonical order of comm collections in ends (D1)
   //

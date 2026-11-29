@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c1131-kdcollq2-t451-set2list-integers (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C1131-KDCOLLQ2-T451-SET2LIST-INTEGERS"
+argument = '''
+Lane KDCOLLQ2: SET.set2list at a set of three integers, kk:t451-collection-member-order (2).
+The text: N declared with INT.Int's sort hook; T with SET.Set's, its element el at (SortKItem{}); L
+with LIST.List's, its element li at (SortKItem{}). cat, el, nil, lcat, li and lnil are the units,
+elements and concatenations of T and L by their hooks; s2l at (T) : L (SET.set2list), declared
+function, functional and total as K's text declares Set2List (domains.md:1069), so it passes
+kk:t405-hook-attribute [ruling.kore] (2)'s test; r is a constructor. The one subsort pair N < KItem,
+no sort below N (as c780). The start is r(s2l(cat(el(9), cat(el(10), el(11))))), each integer
+inj{SortN{}, SortKItem{}} of its Int literal.
+The values. 9, 10 and 11 are three integers, so three elements of N, and their injections into KItem
+three elements: the injection is one-to-one (kk:t399-inj-coherence-convention [ruling.kore] (3)). The
+concatenations join sets with no item in common (kk:t35-set-concat-overlap not reached).
+The point. Set2List lists each member once, a list whose set is the set (t451 (1), every reading);
+t451 (2) names no order. The strict end. Under rest the start denotes r at whichever of the six
+listings the interpretation gives, so no one end follows: the end is open on
+kk:t451-collection-member-order.
+The end under the registry's decided default value-order (parameter collection-member-order,
+kcore/open-points.toml): Set2List lists in increasing order under one total order on KItem. The order
+kore.k names is ../SCHEMA.md 2.3's order of patterns on named values (kore.k section 12b), under which
+an injection of an Int literal is ordered by its numeral's one spelling: "10" before "11" before "9".
+So s2l's value is ListItem(10) ListItem(11) ListItem(9), and r of it one value, final
+(kk:t06-final-configuration). It is not the integers' order: least-first, an instance of value-order
+this order is not, lists 9, 10, 11, and greatest-first 11, 10, 9. The control kills a mutant that reads
+rest (t451-rest-taken-lists), least-first (t451-least-first-taken-lists: ListItem(9) ListItem(10)
+ListItem(11)) and greatest-first (t451-greatest-first-taken-lists: ListItem(11) ListItem(10)
+ListItem(9)).
+'''
+
+[[end]]
+open = "kk:t451-collection-member-order"
+
+[default_end]
+finals = ['''Lblr{}(Lbllcat{}(Lblli{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("10"))), Lbllcat{}(Lblli{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("11"))), Lblli{}(inj{SortN{}, SortKItem{}}(\dv{SortN{}}("9"))))))''']
+defaults = { collection-member-order = "value-order" }

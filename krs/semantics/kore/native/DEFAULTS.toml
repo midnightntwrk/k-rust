@@ -661,14 +661,17 @@ labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
 # answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); and a
 # probe, no reading: the greatest member under the same order, nd-choice-greatest-in-kore-order (c422,
 # c423, c424). least-first and greatest-first fix integer members, injections of Int literals:
-# t451-least-first-taken and t451-greatest-first-taken (c780, KDCOLL4). t451's readings are value-order, least-first, greatest-first and rest;
-# Set2List, keys_list and values are not computed yet (increment 2), so this row's labels cover
-# choice only.
+# t451-least-first-taken and t451-greatest-first-taken (c780, KDCOLL4). t451's readings are value-order, least-first, greatest-first and rest.
+# Since lane KDCOLLQ2 Set2List, keys_list and values are computed too (kore.k section 12b, valueOrder):
+# at two or more members (keys) they list in increasing order under the same order, values in
+# keys_list's order, rule t451-list-value-order. Alternatives: t451-rest-taken-lists,
+# t451-least-first-taken-lists and t451-greatest-first-taken-lists (c1130-kdcollq2-t451-lists-value-order,
+# c1131-kdcollq2-t451-set2list-integers).
 [[default]]
 entry = "kk:t451-collection-member-order"
 parameter = "collection-member-order"
 reading = "kk:t451-collection-member-order#value-order"
-labels = ["KORE-NATIVE.t451-choice-value-order"]
+labels = ["KORE-NATIVE.t451-choice-value-order", "KORE-NATIVE.t451-list-value-order"]
 
 # KDSTRLAG's STRING search points (kore.k section 11, STRSLICE), each answered by one labelled rule
 # that every hook meeting the point shares. The controls are read in each control's end argument.
