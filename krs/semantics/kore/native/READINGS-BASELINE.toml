@@ -371,6 +371,13 @@ strict = false
 "kk:t793-string-category-results#any-member" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t793-string-category-results#closure-none" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t793-string-category-results#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+# e5-e2 (t801, 2026-11-29): injective{}() at a function symbol without anywhere{}(); no registry row
+# and no mutant yet. The readings part whether a text has a model, and at the corpus's only such
+# symbols, _|->_ and SetItem, they agree (t801 [ruling.kore] (2)), so a killer needs a new text.
+"kk:t801-injective-function-symbol#injective-gloss" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t801-injective-function-symbol#injective-word" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t801-injective-function-symbol#rest" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t801-injective-function-symbol#unique-output" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t766-token-sort-only-tokens#inhabited-includes-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t766-token-sort-only-tokens#only-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t770-io-result-error-sorts#exhaustive" = { status = "uncovered", waits_on = "KDEFAULTS" }
