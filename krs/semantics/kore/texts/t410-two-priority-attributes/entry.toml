@@ -92,7 +92,7 @@ text = "k-rust's KORE parser and validity check (through the prebuilt napi bindi
 parameter = "rule-with-two-priorities"
 reading = "priority-smaller"
 decided_by = "KCore"
-reason = "KCore's choice: a rewrite or equation axiom whose marks state two numbers is read at its least stated number everywhere, which is also the number it has where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter. An equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled), so one choice serves both, as equation-owise-beside-priority follows rule-owise-beside-priority."
+reason = '''A priority attribute assigns the number at which a rule is tried, and rules "are tried in increasing order of priority, starting at zero and trying each increasing numerical value successively" (user_manual.md:1727-1733). An axiom carrying priority{}("40") and priority{}("60") is assigned both, so it is among the rules tried at 40, and since whether it applies to a term does not change between 40 and 60, it acts at 40 or not at all: its least stated number is the one it has, whatever the order of its attributes (kk:t410-two-priority-attributes (3)). Reading it at 60 would treat the attribute that states 40 as unwritten, against what a K user writes a smaller number for, to be tried earlier. The manual's own example of priority is a function's rules (user_manual.md:1716-1724), so an equation axiom carrying two numbers is read the same way.'''
 
 [[note]]
 implementation = "kore.k"

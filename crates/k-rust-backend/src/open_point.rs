@@ -1426,7 +1426,7 @@ impl ParameterReading {
     /// that the row's choice takes `reading` or krust picks it ([`Parameter::krust_pick`]), which
     /// a release build leaves out. It is for a point or a reading chosen at run time:
     /// [`answer_readings_of`]'s (a reading [`chosen_reading`] gave), [`takes_overload_equations`]'
-    /// and `rewrite::apply::requires_readings`' (a point among several), and
+    /// and `rule::RequiresReads::readings`' (a point among several), and
     /// `term::head::ReadingPair`'s float-zero read (the pair's point); and in tests, where it
     /// runs as the test does. Where both are constants, name the reading through
     /// `parameter_reading!`, which checks it at compile time. Its point's row is always checked,
@@ -2049,6 +2049,130 @@ pub(crate) fn read_apart<T>(
     });
     drop(apart);
     (value, readings)
+}
+
+/// What a piece of an SMT prelude's construction rested on ([`read_for_prelude`]).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(crate) struct PreludeReadings {
+    /// The readings it took, sorted, each once; where it answered by a reading of the
+    /// definition's load, those of the load's readings a default-mode run takes besides.
+    pub(crate) readings: Vec<ParameterReading>,
+    /// Whether what it built rests on a reading: it took one, or answered by a reading of the
+    /// definition's load ([`rests_on_load_reading`]). Where it does not, every point it met it
+    /// left undecided (a stop or a withheld answer), whose weaker statement holds in every
+    /// reading, so what it built is the same in every scope.
+    pub(crate) rests: bool,
+}
+
+/// Run `action`, a piece of the construction of an SMT prelude (the translation of one
+/// `smt-lemma`, `smt::lemma_assertions`), in a default-mode run's scope of its own, under no
+/// named readings, and return what it rested on ([`PreludeReadings`]). `load_readings` are the
+/// readings of the definition's load ([`crate::definition::BackendDefinition::load_readings`]).
+///
+/// A prelude outlives the request whose first query builds it and serves every later one, of
+/// either mode. So the construction reads in neither the builder's scope nor any other: its
+/// readings reach neither the enclosing scope nor its paths (the notes are made aside,
+/// `path_facts::aside`), and its stops neither the enclosing scope nor the count an enclosing
+/// attempt polls ([`stopped_since`]). What it rested on is kept with the prelude, which states a
+/// lemma that rests on a reading only to work that takes it ([`takes_prelude_readings`]).
+///
+/// In a default-mode run's scope a point a reading of the load decides is answered by it
+/// without recording it, as the run took it before its first step ([`rests_on_load_reading`]);
+/// the work that answers so is counted ([`RestedMark::rested`]), and the load's readings that a
+/// default-mode run takes are given back with it. The readings that only withhold
+/// ([`load_reading_withholds_only`]) decide nothing, so nothing rests on them.
+///
+/// Every point the work answers counts ([`answered`]), so no cache keeps enclosing work that
+/// built a prelude.
+pub(crate) fn read_for_prelude<T>(
+    load_readings: &[ParameterReading],
+    action: impl FnOnce() -> T,
+) -> (T, PreludeReadings) {
+    /// Restores the enclosing scope and the stop count, even when `action` unwinds.
+    struct Apart {
+        previous: Option<Option<Record>>,
+        stopped: (u64, Option<OpenPoint>),
+    }
+    impl Drop for Apart {
+        fn drop(&mut self) {
+            if let Some(previous) = self.previous.take() {
+                SCOPE.with_borrow_mut(|scope| *scope = previous);
+            }
+            STOPPED.set(self.stopped);
+        }
+    }
+    let apart = Apart {
+        stopped: STOPPED.get(),
+        previous: Some(SCOPE.with_borrow_mut(|scope| {
+            scope.replace(Record {
+                mode: ReadingMode::Default,
+                answers_open: true,
+                run: Some(ReadingMode::Default),
+                used: BTreeSet::new(),
+                opened: None,
+                request_literals_read: false,
+                named: NamedReadings::default(),
+                run_named: NamedReadings::default(),
+            })
+        })),
+    };
+    let mark = rested_mark();
+    let value = crate::path_facts::aside(action);
+    let rested = mark.rested();
+    let mut readings = SCOPE.with_borrow(|scope| {
+        scope
+            .as_ref()
+            .map(|record| record.used.clone())
+            .unwrap_or_default()
+    });
+    drop(apart);
+    let rests = rested || !readings.is_empty();
+    if rested {
+        readings.extend(load_readings.iter().copied().filter(|reading| {
+            !load_reading_withholds_only(*reading)
+                && OpenPoint::at(reading.parameter)
+                    .parameter()
+                    .choice
+                    .admits(reading.reading)
+        }));
+    }
+    (
+        value,
+        PreludeReadings {
+            readings: readings.into_iter().collect(),
+            rests,
+        },
+    )
+}
+
+/// Whether work in the innermost scope may use an SMT prelude whose lemmas rest on `readings`
+/// (`smt::ScopedPrelude`), and, where it may, take them as that scope takes any reading: each is
+/// recorded in the scope and noted on the paths, and counts as an answered point ([`answered`]),
+/// so that no cache keeps work that used the prelude and serves it to work that would not
+/// record them.
+///
+/// Only a default-mode scope under no named readings may ([`scope_key`]): the prelude was built
+/// in the registry's default readings ([`read_for_prelude`]), which such a scope takes wherever
+/// they are decided. A strict scope, a withholding one, work in no scope, and a scope under named
+/// readings (which may name another reading of a parameter the prelude rests on) use the
+/// prelude without those lemmas, which holds in every reading; nothing is recorded then.
+#[cfg(feature = "z3")]
+pub(crate) fn takes_prelude_readings(readings: &[ParameterReading]) -> bool {
+    if !matches!(scope_key(), Some((ReadingMode::Default, _, 0))) {
+        return false;
+    }
+    for reading in readings {
+        let taken = answer(
+            OpenPoint::at(reading.parameter),
+            std::slice::from_ref(reading),
+        );
+        debug_assert_eq!(
+            taken,
+            Answer::Read,
+            "{reading:?} was taken where the prelude was built, in the same readings"
+        );
+    }
+    true
 }
 
 /// Take, in the innermost scope, the readings `readings` that a definition's load rests on

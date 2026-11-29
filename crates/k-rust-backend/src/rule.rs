@@ -477,8 +477,10 @@ pub struct ComputedRuleAttributes {
     pub association_open: bool,
     /// For a rewrite rule or a term equation (a function's, a simplification's, a ceil axiom's),
     /// the registry rows its `requires` reads where its condition slot's encoding
-    /// `\equals{Bool, S}(P, true)` is read as "`P` holds" ([`RequiresReads`]). Empty for every
-    /// other rule. Set when the definition is loaded, on every route.
+    /// `\equals{Bool, S}(P, true)` is read as "`P` holds" ([`RequiresReads`]). A rewrite step
+    /// and an equation's attempt ask them, and so does an `smt-lemma`'s statement in the solver's
+    /// prelude (`smt::lemma_assertions`). Empty for every other rule. Set when the definition is
+    /// loaded, on every route.
     pub requires_reads: RequiresReads,
     /// The literals of the sentence whose element the literal rules leave open, as written, in
     /// first-read order (`crate::literal`): an execution marks every attempt of the rule, and
@@ -2621,7 +2623,7 @@ pub fn internalize_axiom(
             else {
                 return Ok(vec![]);
             };
-            let requires =
+            let requires_predicates =
                 internalize_requires(definition, requires, sort_parameters, injection_role)?;
             let (rhs, ensures) = internalize_term_rhs(
                 definition,
@@ -2634,18 +2636,16 @@ pub fn internalize_axiom(
             let renaming = SharedRenaming::default();
             let rename =
                 |variable: &Variable| renaming.rename(variable, VariableProvenance::Equation);
-            Ok(vec![InternalizedRule::Term(
-                RuleKind::Simplification,
-                make_rule(
-                    rename_term(&lhs, rename),
-                    rename_rhs(rhs, rename),
-                    rename_predicates(&requires, rename),
-                    rename_predicates(&ensures, rename),
-                    attributes.clone(),
-                    BTreeSet::new(),
-                    None,
-                ),
-            )])
+            let rule = make_rule(
+                rename_term(&lhs, rename),
+                rename_rhs(rhs, rename),
+                rename_predicates(&requires_predicates, rename),
+                rename_predicates(&ensures, rename),
+                attributes.clone(),
+                BTreeSet::new(),
+                None,
+            );
+            Ok(vec![InternalizedRule::Term(RuleKind::Simplification, rule)])
         }
         ClassifiedAxiom::Function {
             sort_parameters,
@@ -2821,18 +2821,16 @@ pub fn internalize_axiom(
                         (Cow::Borrowed(_), Cow::Borrowed(_)) => written.clone(),
                         (requires, rhs) => stated(requires, rhs)?,
                     };
-                    Ok(InternalizedRule::Term(
-                        RuleKind::Function,
-                        make_rule(
-                            rename_term(&substitute(&lhs, &reading.bindings), rename),
-                            rhs,
-                            requires,
-                            ensures,
-                            attributes.clone(),
-                            BTreeSet::new(),
-                            split.then_some(index),
-                        ),
-                    ))
+                    let rule = make_rule(
+                        rename_term(&substitute(&lhs, &reading.bindings), rename),
+                        rhs,
+                        requires,
+                        ensures,
+                        attributes.clone(),
+                        BTreeSet::new(),
+                        split.then_some(index),
+                    );
+                    Ok(InternalizedRule::Term(RuleKind::Function, rule))
                 })
                 .collect()
         }
@@ -4552,10 +4550,12 @@ impl RequiresReads {
         self.predicate_at_bool || self.several_values
     }
 
-    /// The readings a step or an attempt resting on these rows takes: each row's default,
-    /// `can-evaluate-to-true` (a `requires` holds where `true` is among the values it denotes),
-    /// which is what the condition slot's reading of `\equals{Bool, S}(P, true)` as "`P` holds"
-    /// gives, each with its point; empty where it reads none.
+    /// The readings work that takes the `requires` by the condition slot's reading takes (a step,
+    /// an attempt, or an `smt-lemma`'s statement): each row's default, `can-evaluate-to-true` (a
+    /// `requires` holds where `true` is among the values it denotes), which is what reading
+    /// `\equals{Bool, S}(P, true)` as "`P` holds" gives, each with its point. Empty where the
+    /// `requires` reads no row.
+    #[must_use]
     pub(crate) fn readings(
         self,
     ) -> Vec<(
