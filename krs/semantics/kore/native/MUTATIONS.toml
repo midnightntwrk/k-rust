@@ -1700,6 +1700,18 @@ misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken: t
   replace = '''rule [t790-marks-by-id]: constMark(K, N) => #if K ==String N #then hEnum(N) #else hEnumParted #fi'''
 
 [[mutation]]
+id = "t495-rest-taken"
+misunderstanding = "kk:t495-bytes-foreign-enum-value's reading rest is taken: an Endianness or Signedness value that is none of BYTES' constructors leaves the conversion total and its one value unnamed, so BYTES.int2bytes and BYTES.bytes2int at such a value are the unnamed application (hUnnamed); the registry's decided default is described (kk:t495-bytes-foreign-enum-value [default]; kcore/open-points.toml bytes-conversion-added-enum-constructor): the value is treated as one of BYTES' two, the text not saying which, so the conversion has one of two values and kore.k answers its ticket KK-WAVE0-S2-BYTES-ENUM. The edits are at the int2bytes rule and the b2iVal rule that answer that ticket at a value isEndian or isSign does not name (kore.k BYTESSLICE). native/controls/c798-kd790-t790-id-renamed (LE's id renamed, so under t790's by-id le is such a value) kills it: {c(i2b(2, 258, le))} against KK-WAVE0-S2-BYTES-ENUM"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())'''
+  replace = '''rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hUnnamed'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires'''
+  replace = '''rule b2iVal(_, E, G) => hUnnamed requires'''
+
+[[mutation]]
 id = "t447-rest-taken"
 misunderstanding = "kk:t447-replaceat-memset-negative-start's point (replaceAt or memset at a negative index whose end is a valid index) is read by rest, one value or none, so the run is not run to one end there (KK-WAVE0-S2-BYTES-NEG-START); the registry's decided default is no-value (kcore/open-points.toml bytes-negative-start). The edits are at the labelled rules t447-replaceat-negative-start and t447-memset-negative-start, one point (kore.k BYTESSLICE). native/controls/c305-bytesslice-t447-replaceat-negative-start kills it: {} under the default; the ticket under rest"
   [[mutation.edit]]

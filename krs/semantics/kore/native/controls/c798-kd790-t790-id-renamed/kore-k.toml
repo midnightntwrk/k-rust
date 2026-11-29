@@ -32,7 +32,9 @@
 #   ticket is t495's point itself, KK-WAVE0-S2-BYTES-ENUM (TICKETS.toml).
 #   What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), one Bytes value,
 #   KK-WAVE0-S2-BYTES-END (G10). t790-rest-taken leaves the application a residual of unknown
-#   definedness, {c(i2b(2, 258, le))}, which holds no Bytes value. Neither is KK-WAVE0-S2-BYTES-ENUM.
+#   definedness, {c(i2b(2, 258, le))}, which holds no Bytes value. t495-rest-taken reads t495's rest at
+#   le: i2b is total, so the application has exactly one value, which no sentence names, and it stays as
+#   the unnamed application, {c(i2b(2, 258, le))}. None of the three is KK-WAVE0-S2-BYTES-ENUM.
 
 [inputs]
 DEF = { "$file" = "c798-kd790-t790-id-renamed.kore" }

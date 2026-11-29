@@ -1,7 +1,8 @@
 # The end the native kore.k must give the control c798-kd790-t790-id-renamed (README.md,
 # "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
 # rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
-# beside it from this file. It kills t790-by-kywd-taken and t790-rest-taken (MUTATIONS.toml).
+# beside it from this file. It kills t790-by-kywd-taken, t790-rest-taken and t495-rest-taken
+# (MUTATIONS.toml).
 module = "C798-KD790-T790-ID-RENAMED"
 argument = '''
 Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c796: i2b's added
@@ -32,7 +33,9 @@ c301-bytesslice-g10-bytes-end). The end is not written: an unsupported end state
 ticket is t495's point itself, KK-WAVE0-S2-BYTES-ENUM (TICKETS.toml).
 What this control tells. t790-by-kywd-taken reads le as LE and gives c(<02 01>), one Bytes value,
 KK-WAVE0-S2-BYTES-END (G10). t790-rest-taken leaves the application a residual of unknown
-definedness, {c(i2b(2, 258, le))}, which holds no Bytes value. Neither is KK-WAVE0-S2-BYTES-ENUM.
+definedness, {c(i2b(2, 258, le))}, which holds no Bytes value. t495-rest-taken reads t495's rest at
+le: i2b is total, so the application has exactly one value, which no sentence names, and it stays as
+the unnamed application, {c(i2b(2, 258, le))}. None of the three is KK-WAVE0-S2-BYTES-ENUM.
 '''
 
 [[end]]
@@ -40,4 +43,4 @@ open = "kk:t790-hook-constant-recognition"
 
 [default_end]
 unsupported = "KK-WAVE0-S2-BYTES-ENUM"
-defaults = { hook-constant-recognition = "by-id" }
+defaults = { hook-constant-recognition = "by-id", bytes-conversion-added-enum-constructor = "described" }

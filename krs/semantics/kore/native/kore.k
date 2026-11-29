@@ -7642,7 +7642,9 @@ module KORE-NATIVE
   // Int2Bytes (kk:t180-int2bytes-length, settled): at a length N >= 0 the N low-order bytes of I in
   // two's complement, least significant first under LE, most significant first under BE, the
   // host's int2bytes; at N < 0 one Bytes no sentence names (the function is total), tested before
-  // any call.
+  // any call. At an order isEndian does not name (t495's foreign value; b2iVal's first rule at
+  // bytes2int alike), t495's decided described gives one of two values: the ticket. Alternative:
+  // rest, t495-rest-taken (the conversion's one value, unnamed: hUnnamed at both rules).
   rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(I)) ListItem(hEnum(E))) => hBytes(Int2Bytes(N, I, endOf(E)))
     requires N >=Int 0 andBool isEndian(E)
   rule hookValue("BYTES.int2bytes", ListItem(hInt(N)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesUnnamed())
