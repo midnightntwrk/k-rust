@@ -58,17 +58,17 @@ def value_faults(e):
 
 
 class Form(unittest.TestCase):
-    """The closed set of four (schema_faults)."""
+    """The closed set of five (schema_faults; nomodel since k-rust-a8, 2026-11-29)."""
 
-    def test_each_of_the_four(self):
-        for v in ('some', 'none', 'some-or-none', 'not-a-value'):
+    def test_each_of_the_five(self):
+        for v in ('some', 'none', 'some-or-none', 'not-a-value', 'nomodel'):
             with self.subTest(value=v):
                 self.assertEqual(value_faults(entry(reading('first', v), reading('second', v))), [])
 
-    def test_the_set_is_exactly_four(self):
-        self.assertEqual(check.READING_VALUES, ('some', 'none', 'some-or-none', 'not-a-value'))
+    def test_the_set_is_exactly_five(self):
+        self.assertEqual(check.READING_VALUES, ('some', 'none', 'some-or-none', 'not-a-value', 'nomodel'))
 
-    def test_a_value_outside_the_four(self):
+    def test_a_value_outside_the_five(self):
         faults = value_faults(entry(reading('first', 'maybe'), reading('second', 'some')))
         self.assertEqual(len(faults), 1, faults)
         self.assertIn("reading[0].value 'maybe' is not one of", faults[0])
