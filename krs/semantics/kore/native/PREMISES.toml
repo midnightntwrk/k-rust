@@ -462,3 +462,6 @@ t537-denominator-sign-unchecked = ["hooks"]
 # a literal at the instance's MInt sort marking its width (t454 (6), t427 (4)); two probes.
 t454-mint-instance-unread = ["hooks"]
 t454-mint-signature-by-declaration = ["hooks"]
+# MINTWIDTH2 (kore.k section 11, MINTSLICE, litOf): t800 (8)'s unruled \dv, a suffix other than a
+# numeral the sort's own marks write, answers its ticket on both paths; the guard dropped.
+t800-marks-part-unchecked = ["hooks"]
