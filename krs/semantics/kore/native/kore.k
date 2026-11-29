@@ -4251,10 +4251,10 @@ module KORE-NATIVE
   // (section 13), cut by each left side it is cut by (W1), under its predicates (W2).
   rule condFinal(Sy, At, conds(S:KoreSort, Ps, Ns, _), T:KorePattern) => condAlpha(condAnd(S, ListItem(canonState(canonP(Sy, At, T), T)) condNots(S, Ns) Ps))
   rule condFinal(_, _, _, T:KorePattern) => T [owise]
-  // The variables of a conditioned final, named in the normal form's way (../SCHEMA.md 2.3, "The
-  // list": each final's variables renamed on its own): VarAlpha0, VarAlpha1, .. in order of first
-  // occurrence, the pattern walked in preorder and a binder before its body, one new name per name
-  // and sort. A final's variables are those condBound binds (it has no free one), so the renaming
+  // The variables of a conditioned final, named in the end normal form's way (k-rust-kore's
+  // normalizeEnd, crates/k-rust-napi/README.md: each final's variables renamed on its own; SCHEMA
+  // 2.3 rules the laws, not the names): VarAlpha0, VarAlpha1, .. in order of first occurrence, the
+  // pattern walked in preorder and a binder before its body, one new name per name and sort. A final's variables are those condBound binds (it has no free one), so the renaming
   // changes no denotation; a ground final is left as it is.
   syntax KorePattern ::= condAlpha(KorePattern)            [function, total, symbol(condAlpha)]
                        | alphaApply(Map, KorePattern)      [function, total, symbol(alphaApply)]
@@ -4278,8 +4278,7 @@ module KORE-NATIVE
   rule alphaVars(_, Vs) => Vs [owise]
   rule alphaVarsAll(.KorePatterns, Vs) => Vs
   rule alphaVarsAll(`kore'Patterns`(P:KorePattern, Ps:KorePatterns), Vs) => alphaVarsAll(Ps, alphaVars(P, Vs))
-  rule alphaApply(M, `kore'ElemVar`(X:KoreId, V:KoreSort)) => {M [ `kore'ElemVar`(X, V) ]}:>KorePattern
-    requires `kore'ElemVar`(X, V) in_keys(M) andBool isKorePattern(M [ `kore'ElemVar`(X, V) ])
+  rule alphaApply(M, `kore'ElemVar`(X:KoreId, V:KoreSort)) => `kore'ElemVar`(alphaId(M [ `kore'ElemVar`(X, V) ] orDefault `kore'ElemVar`(X, V), X), V)
   rule alphaApply(M, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns)) => `kore'App`(F, Ss, alphaApplyAll(M, Ps))
   rule alphaApply(M, \and { S:KoreSort } ( Ps:KorePatterns )) => \and { S } ( alphaApplyAll(M, Ps) )
   rule alphaApply(M, \not { S:KoreSort } ( P:KorePattern )) => \not { S } ( alphaApply(M, P) )
