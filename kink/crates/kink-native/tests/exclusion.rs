@@ -5145,7 +5145,9 @@ mod kink_tier {
     /// list: k-rust cannot evaluate either in an execute request, and a run that needs one lists it
     /// on `unsupportedHooks`. So the census holds neither, and the definition is not excluded,
     /// though the copied rules are still there (the stdout rules of the compiled definition apply
-    /// both hooks).
+    /// both hooks). Since k-rust's Float conversions `Float2String` is k-rust's class
+    /// `float-spelling` instead, judged by the run's `implementationChosenValues` list, and still
+    /// no census hook.
     #[test]
     #[ignore = "kink"]
     fn prelude_stream_rules_no_longer_flag_a_stream_definition() {
