@@ -112,9 +112,9 @@ kind = "accepts"
 # kill trusts"): kore.k's design of record never rests on a host's free choice (HOOK-PLAN: outside
 # the ruled domain it gives the decided answer, never silently the host's choice), so a mutant whose
 # run reads a value the host chooses where kore.k's reads none is a real defect. The slot,
-# `determinacy`, follows every other. KDFLOAT10: float-literal-range-host-read, which builds a
-# past-range Float literal on the host and reads its overflow value, is killed at c324 by it, where
-# kore.k answers the unnamed application with no host read (rule t296-range-abs-unnamed).
+# `determinacy`, follows every other. KDFLOAT10's float-literal-range-host-read, killed at c324 by
+# it, is retired (KDT90B): since KDT90 a past-range literal names the decided infinity, which is the
+# host's overflow value too, so its host read is no free choice.
 [run]
 determinacy = true
 

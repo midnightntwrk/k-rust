@@ -10875,7 +10875,8 @@ module KORE-NATIVE
   // sign, the datum it names by kk:t90-float-literal-forms's overflow-to-infinity (below, at fNum),
   // which is the datum the token Infinity of that sign and format names under kk:t144's decided
   // ends; so a hook at it is answered by the token's rules (fInf). Every other literal as read. One
-  // rule per constructor, so no two overlap.
+  // rule per constructor, so no two overlap. Alternative: the probe t90-out-of-range-hook-arg-unread
+  // (the literal's ticket kept at every hook, as before KDFLOAT9; KDT90B).
   syntax FDat ::= fArg(FDat) [function, total, symbol(fArg)]
   rule fArg(fVal(F)) => fVal(F)
   rule fArg(fNaN(N, M)) => fNaN(N, M)
@@ -11465,9 +11466,10 @@ module KORE-NATIVE
   // the entry rules where no sentence and no prose states a value). So signFloat there has one
   // value and none is named: the unnamed application (hUnnamed, as at t145-mixed-formats-some-value),
   // which headGuard reads as one element. A tie (fSome of ticketFloatRound) is no such literal:
-  // which value it has is open, with no one-value fact, so it keeps its ticket. Alternatives: the
-  // probe t296-range-sign-unread (the ticket kept), and t296-range-total-some-unread (the value
-  // read as 'some or none', the reading t296 rejects).
+  // which value it has is open, with no one-value fact, so it keeps its ticket. Since KDT90 a
+  // past-range literal is fSome only under t90's reading rest (t90-out-of-range-literal-rest-taken):
+  // kore.k reads it at a hook as the infinity it names (fArg), so this rule and its kin at isNaN,
+  // --Float and absFloat are that mutant's, and their probes are retired (PREMISES, KDT90B).
   rule [t296-range-sign-unnamed]: fSign(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fSign(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fSign(fMaybe(T)) => hTicket(T)
@@ -11480,7 +11482,7 @@ module KORE-NATIVE
   rule [t144-infinity-isnan-ends]: fIsNaN(fInf(_, _, _)) => hBool(false)
   // At a past-range literal: isNaN is declared total (1544), so by kk:t296-total-silent-hook it has
   // one value there, and no sentence states which datum the literal names (t90's rest): the unnamed
-  // application, as fSign's (alternatives t296-range-isnan-unread, t296-range-total-some-unread).
+  // application, as fSign's (under t90's rest only since KDT90, as fSign's note says).
   rule [t296-range-isnan-unnamed]: fIsNaN(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fIsNaN(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fIsNaN(fMaybe(T)) => hTicket(T)
@@ -11563,8 +11565,8 @@ module KORE-NATIVE
   rule [t143-neg-infinity-named]: fNeg(fInf(Neg, N, M)) => hInf(notBool Neg, N, M)
   // At a past-range literal: --Float is declared total (1562), so by kk:t296-total-silent-hook it
   // has one value there; the literal names one datum no sentence names (t90's rest), so neither is
-  // the value of its negation named: the unnamed application, as fSign's (alternatives
-  // t296-range-neg-unread, t296-range-total-some-unread). absFloat there likewise (fAbs's).
+  // the value of its negation named: the unnamed application, as fSign's (under t90's rest only
+  // since KDT90, as fSign's note says). absFloat there likewise (fAbs's).
   rule [t296-range-neg-unnamed]: fNeg(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fNeg(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fNeg(fMaybe(T)) => hTicket(T)
@@ -11584,8 +11586,8 @@ module KORE-NATIVE
   // At a past-range literal (KDFLOAT10; a8's ruling of 2026-11-28): absFloat is declared total
   // (1608), so by kk:t296-total-silent-hook it has one value there; the literal names one datum no
   // sentence names (t90's rest), so neither is the value of its magnitude named: the unnamed
-  // application, as fSign's, decided with no host read (alternatives t296-range-abs-unread,
-  // t296-range-total-some-unread). A tie keeps its ticket, as at fSign.
+  // application, as fSign's, decided with no host read (under t90's rest only since KDT90, as
+  // fSign's note says). A tie keeps its ticket, as at fSign.
   rule [t296-range-abs-unnamed]: fAbs(fSome(T)) => hUnnamed requires T ==String ticketFloatRange()
   rule fAbs(fSome(T)) => hTicket(T) requires notBool T ==String ticketFloatRange()
   rule fAbs(fMaybe(T)) => hTicket(T)

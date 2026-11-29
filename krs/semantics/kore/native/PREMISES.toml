@@ -235,7 +235,6 @@ float-literal-exponent-unread = ["hooks"]
 t442-some-value-taken = ["defaults"]
 t442-rest-taken = ["defaults"]
 float-literal-tie-host-read = ["hooks"]
-float-literal-range-host-read = ["hooks"]
 float-literal-range-above-max-taken = ["hooks"]
 float-literal-range-threshold-excluded = ["hooks"]
 t144-rest-taken = ["defaults"]
@@ -282,14 +281,13 @@ t90-out-of-range-finite-outside-format-taken = ["defaults"]
 # rest); the reading rest is the mutant. t90-out-of-range-match-unread is retired: with no fSome of
 # ticketFloatRange in kore.k its edit was a no-op.
 t90-out-of-range-literal-rest-taken = ["defaults"]
-# KDFLOAT9: signFloat, isNaN and --Float at a past-range literal, total hooks of one value by the
-# settled kk:t296-total-silent-hook, the unnamed application. All four are probes, no reading claimed.
-t296-range-sign-unread = ["hooks"]
-t296-range-isnan-unread = ["hooks"]
-t296-range-neg-unread = ["hooks"]
-# KDFLOAT10: absFloat there too (a8's ruling: declared total, domains.md:1608); a probe.
-t296-range-abs-unread = ["hooks"]
-t296-range-total-some-unread = ["hooks"]
+# KDT90B: a hook at a past-range literal reads the infinity it names (fArg); a probe, no reading
+# claimed. It takes the meaning of KDFLOAT9/10's t296-range-sign-unread, -isnan-unread, -neg-unread
+# and -abs-unread, retired with t296-range-total-some-unread: their rules hold fSome of
+# ticketFloatRange, which kore.k makes only under t90-out-of-range-literal-rest-taken, so their edits
+# changed no baseline run. float-literal-range-host-read is retired too: its rule is gone, and the
+# host's overflow value at binary32 and binary64 is the decided infinity, no misunderstanding.
+t90-out-of-range-hook-arg-unread = ["hooks"]
 t440-unconstrained-taken = ["defaults"]
 t440-distinct-texts-taken = ["defaults"]
 t440-every-string-one-element-taken = ["defaults"]
