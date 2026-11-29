@@ -26,6 +26,10 @@
 #   r("", "ab", "ab", "") by r's functional axiom, go's one successor (kk:t02-step-successors). go and the
 #   r-terms are apart by the no-confusion axiom, and no rule's left side is an r-term, so it is final
 #   (kk:t06-final-configuration). The end is that one final.
+#   The references (owner, 2026-11-30). The L2 leg leaves the StringBuffer applications unevaluated
+#   (record31, e5's screen of 2026-11-30): the Haskell backend registers no BUFFER evaluator (the kore
+#   engine's builtin modules, kore/src/Kore/Builtin.hs:91-104, hold none; the booster's are BOOL, INT,
+#   KEQUAL, LIST and MAP), so it claims no value, and a missing evaluator is no evidence (a8, 2026-11-28).
 
 [inputs]
 DEF = { "$file" = "c1510-buffer-hooks-values.kore" }

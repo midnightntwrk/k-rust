@@ -30,6 +30,14 @@ non-empty haystack, inside kk:t172-find-out-of-range's stated domain (1763-1765)
   second equation (1904-1905) gives the haystack.
 So go steps to c("xab", "xx", "ba", "abc"), a c-term, which no rule rewrites: the end is that one
 final (kk:t06-final-configuration).
+The references, weighed (owner, 2026-11-30). The measured LLVM leg's third value is "b" where the
+text gives "ba": its hook_STRING_replaceAll (strings.cpp:330-337, through hook_STRING_replace,
+284-328) sizes its result from overlapping matches while its copy consumes each replaced occurrence
+whole, which kk:t785-replace-overlap (9) weighs and finds does not carry ("b" is "aaa" with no set of
+occurrences replaced in place). The L2 leg leaves rpf and rpa unevaluated: the Haskell backend
+registers no evaluator for STRING.replaceFirst or STRING.replaceAll (kore/src/Kore/Builtin/String.hs:
+423-439; booster builtins BOOL, INT, KEQUAL, LIST, MAP only), so on a hand-written text it claims no
+value, and a missing evaluator is no evidence (a8, 2026-11-28). The end stands.
 '''
 
 [[end]]
