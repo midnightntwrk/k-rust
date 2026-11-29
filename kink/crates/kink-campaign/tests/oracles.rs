@@ -1336,7 +1336,8 @@ fn exhaustive_adapter_failure(failure: &ExecutionAdapterFailure) {
         | ExecutionAdapterFailure::Backend(_)
         | ExecutionAdapterFailure::ContractViolation(_)
         | ExecutionAdapterFailure::UninhabitedVariable(_)
-        | ExecutionAdapterFailure::StopCondition(_) => {}
+        | ExecutionAdapterFailure::StopCondition(_)
+        | ExecutionAdapterFailure::Cancelled => {}
     }
 }
 
@@ -1500,6 +1501,13 @@ fn runner_mapping_is_exhaustive() {
     assert_eq!(
         ExecutionFailureKind::from(&refused),
         ExecutionFailureKind::StopCondition
+    );
+    // A run stopped from outside is its own failure, never a time limit or an error.
+    let cancelled = ExecutionAdapterFailure::Cancelled;
+    exhaustive_adapter_failure(&cancelled);
+    assert_eq!(
+        ExecutionFailureKind::from(&cancelled),
+        ExecutionFailureKind::Cancelled
     );
     let bridge = [
         BridgeFailure::NoLeaves,

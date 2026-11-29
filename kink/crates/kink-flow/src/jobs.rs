@@ -162,6 +162,10 @@ pub struct AheadStats {
     pub most: usize,
     /// Mutant runs made ahead that calls adopted (leads' and rests').
     pub adopted: u64,
+    /// Jobs stopped in flight because a kill was found at an earlier place of their call's
+    /// order under first-kill (a call's own pool's and the rests' made ahead,
+    /// [`Admission::note_cancelled`]): their runs are never taken, and their slots free up.
+    pub cancelled: u64,
     pub call_first: u64,
     pub budget: u64,
     pub ceiling: u64,
@@ -362,6 +366,15 @@ impl Admission {
         in_flight.stats.adopted = in_flight.stats.adopted.saturating_add(runs as u64);
     }
 
+    /// Counts a job stopped in flight past a kill its call found ([`AheadStats::cancelled`]).
+    pub fn note_cancelled(&self) {
+        let mut in_flight = self
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        in_flight.stats.cancelled = in_flight.stats.cancelled.saturating_add(1);
+    }
+
     /// Admits a job of a call's own pool (`ahead` `None`) or a lead, and the runs the lead drew.
     fn enter_when(&self, ahead: Option<LeadRuns>) -> (Entered<'_>, usize) {
         let peak_kib = peak_kib(self.jobs.memory_mb);
@@ -545,6 +558,25 @@ pub fn run_admitted<T: Send, R: Send>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A job stopped past a kill is counted on its own ([`AheadStats::cancelled`]), beside and
+    /// apart from what work ahead was admitted, adopted and held back.
+    #[test]
+    fn jobs_cancelled_past_a_kill_are_counted_apart() {
+        let admission = Admission::new(Jobs::of(NonZeroUsize::new(2), None, None).unwrap());
+        assert_eq!(admission.ahead_stats(), AheadStats::default());
+        admission.note_cancelled();
+        admission.note_cancelled();
+        admission.note_adopted(3);
+        assert_eq!(
+            admission.ahead_stats(),
+            AheadStats {
+                cancelled: 2,
+                adopted: 3,
+                ..AheadStats::default()
+            }
+        );
+    }
 
     /// Every answer is at its input's place, whatever order the jobs end in; at most the ceiling
     /// run at once.
