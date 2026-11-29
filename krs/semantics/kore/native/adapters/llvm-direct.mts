@@ -51,7 +51,9 @@
 //       compiles (llvm-backend lib/ast/AST.cpp, kore_axiom_declaration::is_required), and it does
 //       not compile stated facts at all otherwise (kink's bisection: codegen aborts on them).
 //       An axiom with no recognised fact (a function's equation, an erratum, a named silence, a
-//       simplification, the prelude's inj axiom) is NOT marked: an equation gives a function its
+//       simplification, the prelude's inj axiom, a sort's no-junk axiom: K-shaped texts such as c7's
+//       and c320's write one, \or of the sort's constructor terms, with constructor{}(), which
+//       is_required leaves out by that attribute) is NOT marked: an equation gives a function its
 //       value, which the backend must compile, and dropping it would rest the answer on more than
 //       the hypothesis below. Such an axiom the backend cannot compile is its own refusal (below).
 //       The decision's words are "the case's own non-rule axioms"; this adapter marks the subset
@@ -75,13 +77,24 @@
 //      interpreter that collects every final. Acceptance is codegen's: the interpreter is built
 //      (llvm-kompile exits 0 and wrote it). The matching step's exit status is recorded and never
 //      read as acceptance (kink's bisection: matching exits 0 on texts codegen then refuses).
-//      A codegen that fails with one of the signatures CODEGEN_REFUSALS names (each observed in the
-//      bisection: an uncaught C++ exception, an abort, a segmentation fault of the compiler on the
-//      text it was given, deterministic in the text; and the linker's report of an undefined hook
-//      function, c751-c758: the text declares a symbol with a hook, e.g. BYTES.decodeBytes, whose
-//      function the backend's runtime library does not define, so no interpreter of the text can
-//      be linked) is could-not-apply, `backend-refused: llvm-kompile: <its log, scrubbed>`, where
-//      the matching step exited 0 and the log names no std::bad_alloc (codegenRefused). A matching
+//      A refusal is the backend's own report that it does not take the text, given as an ordinary
+//      exit status (1 to 127); a death by a signal is no refusal (a8's ruling, 2026-11-29, on
+//      c712). A codegen that exits with an ordinary status and one of the signatures
+//      CODEGEN_REFUSALS names (the linker's report of an undefined hook function, c751-c758: the
+//      text declares a symbol with a hook, e.g. BYTES.decodeBytes, whose function the backend's
+//      runtime library does not define, so no interpreter of the text can be linked) is
+//      could-not-apply, `backend-refused: llvm-kompile: <its log, scrubbed>`, where the matching
+//      step exited 0 and the log names no std::bad_alloc (codegenRefused). A codegen that dies by
+//      SIGABRT or SIGSEGV (llvm-kompile's wrapper passes on its child's death as 128 + the signal,
+//      134 or 139, and its log names the death, CODEGEN_DEATHS: kink's bisection on c320's text
+//      with its facts unmarked, an uncaught std::out_of_range, an abort, a segmentation fault;
+//      c712, recorded, a segmentation fault) where the matching step exited 0 and the log names no
+//      std::bad_alloc is could-not-apply, `backend-internal-error: <the signal and exit>`
+//      (codegenSignalled): the compiler failed on the text it was given, as the interpreter's
+//      death on the start is the interpreter's (3). The reason omits the log, whose wrapper line
+//      depends on the host's core settings. Unlike the run's, the build's limits are not
+//      recorded: codegen runs under the host's stack limit, so a compiler recursion deeper than
+//      that limit would be read as the text's (reported, not settled). A matching
 //      step that exits 1 is the backend's refusal only by a signature of MATCHING_REFUSALS (a8's
 //      ruling, 2026-11-29): its log's abort site (the exception's class and the first frame in the
 //      backend's code) is an arm's, and DEF as written holds that arm's shape, a construct outside
@@ -155,8 +168,8 @@
 //                    DEF or PGM that does not read, a form step the binding refuses (0i, 0a, 0b), an
 //                    end the binding cannot write, or an unread final of an invalid DEF (4);
 //                    `backend-refused:` codegen's refusal, or the matching step's refusal by
-//                    signature (2); `backend-internal-error:` the
-//                    interpreter's crash on the start (3); after it the reason as given, kept raw.
+//                    signature (2); `backend-internal-error:` codegen's death by a signal (2),
+//                    or the interpreter's crash on the start (3); after it the reason as given, kept raw.
 // `assumes`: ["free-constructors"] on every answer but `unavailable` (header, "The hypothesis").
 // `readings`: HYPOTHESIS on every answer from step 0c on, and START_READING
 // (`kk:t439-kompiled-start#initializer-value`, as reference-k-direct lists it) on every answer
@@ -218,11 +231,22 @@ export const SKIP_ATTRIBUTE = "non-executable";
 export const HYPOTHESIS: readonly string[] = [];
 export const START_READING = "kk:t439-kompiled-start#initializer-value";
 
-// Codegen failures read as the backend's refusal of the text (step 2): each signature was observed
-// in kink's bisection on c320's text (v1, v3, v4-noK: an uncaught std::out_of_range; v2: an abort;
-// v3: a segmentation fault), reported by llvm-kompile's own wrapper; and the linker's report of a
-// hook function the runtime library does not define (ld.lld, c751-c758: hook_BYTES_decodeBytes).
-export const CODEGEN_REFUSALS = ["terminate called after throwing an instance of", "Aborted", "Segmentation fault", "undefined symbol: hook_"];
+// Codegen failures read as the backend's refusal of the text (step 2), each with an ordinary exit
+// status: the linker's report of a hook function the runtime library does not define (ld.lld,
+// c751-c758: hook_BYTES_decodeBytes).
+export const CODEGEN_REFUSALS = ["undefined symbol: hook_"];
+// Codegen's deaths by a signal (step 2), read as the backend's internal error on the text: the
+// status llvm-kompile's wrapper passes on (128 + the signal) and the reports of that death its log
+// holds, each observed: kink's bisection on c320's text (v1, v3, v4-noK: an uncaught
+// std::out_of_range, then the wrapper's `Aborted`; v2: an abort; v3: a segmentation fault) and
+// c712 (the wrapper's `Segmentation fault`, llvm-direct.fixtures/c712.transcript.json).
+export const CODEGEN_DEATHS: Record<number, { signal: string; reports: readonly string[] }> = {
+  134: { signal: "SIGABRT", reports: ["terminate called after throwing an instance of", "Aborted"] },
+  139: { signal: "SIGSEGV", reports: ["Segmentation fault"] },
+};
+// An ordinary exit status: a process that ended by itself, with a failure; 128 and above is
+// a shell's report of a death by a signal (128 + the signal).
+export const ordinaryFailure = (exit: number) => exit > 0 && exit < 128;
 
 const native = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -430,7 +454,8 @@ export const ASSUMES: readonly string[] = [FREE_CONSTRUCTORS];
 //   backend-refused:        codegen refuses the text (step 2, codegenRefused), or the matching
 //                           step aborts with a signature of MATCHING_REFUSALS (step 2,
 //                           matchingRefused);
-//   backend-internal-error: the built interpreter dies on the start with the C++ runtime's report
+//   backend-internal-error: codegen dies by SIGABRT or SIGSEGV on the text (step 2,
+//                           codegenSignalled), or the built interpreter dies on the start with the C++ runtime's report
 //                           of an uncaught exception other than an allocation failure (step 3,
 //                           runCrashed), or by SIGABRT or SIGSEGV under the adapter's fixed
 //                           limits: the guard scope and the 1 GiB stack (step 3, runSignalled);
@@ -453,13 +478,24 @@ export function reasonClass(reason: string): string {
 const couldNotApply = (reason: string, readings: readonly string[]): Answer => ({ end: "could-not-apply", reason, readings: [...readings], assumes: [...ASSUMES], class: reasonClass(reason) });
 const sha256 = (bytes: string | Buffer) => createHash("sha256").update(bytes).digest("hex");
 
-// Codegen's refusal of the text: it failed with a CODEGEN_REFUSALS signature after the matching
-// step ran to its end (exit 0; this reads no acceptance from it, only that codegen had its trees),
-// and the log names no allocation failure (std::bad_alloc is a fact of the host's memory under the
-// RLIMIT_AS fallback, never of the text: that run gives no answer).
+// Codegen's refusal of the text: it exited with an ordinary failure status (never a signal's) and a
+// CODEGEN_REFUSALS signature after the matching step ran to its end (exit 0; this reads no
+// acceptance from it, only that codegen had its trees), and the log names no allocation failure
+// (std::bad_alloc is a fact of the host's memory under the RLIMIT_AS fallback, never of the text:
+// that run gives no answer).
 export function codegenRefused(b: BuildReply): boolean {
-  return !b.built && b.matching.exit === 0 && b.codegen.exit !== 0 && !b.codegen.log.includes("bad_alloc")
+  return !b.built && b.matching.exit === 0 && ordinaryFailure(b.codegen.exit) && !b.codegen.log.includes("bad_alloc")
     && CODEGEN_REFUSALS.some((s) => b.codegen.log.includes(s));
+}
+
+// Codegen's death by a signal on the text (step 2), read as the backend's internal error: after the
+// matching step exited 0, llvm-kompile's status is a CODEGEN_DEATHS signal's and its log holds a
+// report of that death, and the log names no allocation failure (as codegenRefused). A status alone,
+// with no report of the death, gives no answer.
+export function codegenSignalled(b: BuildReply): boolean {
+  const death = CODEGEN_DEATHS[b.codegen.exit];
+  return !b.built && b.matching.exit === 0 && death !== undefined && !b.codegen.log.includes("bad_alloc")
+    && death.reports.some((s) => b.codegen.log.includes(s));
 }
 
 // The interpreter's death on the start (step 3), read as the backend's internal error on the text:
@@ -467,7 +503,7 @@ export function codegenRefused(b: BuildReply): boolean {
 // the log names no allocation failure (std::bad_alloc is a fact of the host's memory under the
 // RLIMIT_AS fallback, never of the text: that run gives no answer). It reads no exit status alone;
 // a death that leaves only a status is runSignalled's. A kill at the scope's MemoryMax and a stop at
-// LIFETIME_S have already failed the run (guarded). This keeps codegenRefused's logic for the run.
+// LIFETIME_S have already failed the run (guarded). This keeps codegenSignalled's logic for the run.
 export const RUNTIME_CRASHES = ["terminate called after throwing an instance of"];
 export function runCrashed(r: RunReply): boolean {
   return r.exit !== 0 && !r.log.includes("bad_alloc") && RUNTIME_CRASHES.some((s) => r.log.includes(s));
@@ -730,6 +766,9 @@ async function runOnForm(r: Run): Promise<Answer> {
   if (!built.built) {
     const logs = `llvm-kompile-matching exited ${built.matching.exit}${built.matching.log ? `: ${built.matching.log}` : ""}; llvm-kompile exited ${built.codegen.exit}: ${built.codegen.log}`;
     if (codegenRefused(built)) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile: ${logs}`, HYPOTHESIS);
+    if (codegenSignalled(built)) {
+      return couldNotApply(`${BACKEND_INTERNAL_ERROR} llvm-kompile died on the text by ${CODEGEN_DEATHS[built.codegen.exit].signal} (exit ${built.codegen.exit}) after the matching step exited 0`, HYPOTHESIS);
+    }
     const arm = matchingRefused(r.binding, r.object, built);
     if (arm !== null) return couldNotApply(`${BACKEND_REFUSED} llvm-kompile-matching, signature ${arm.name} (${arm.exception} at ${arm.frame}): ${logs}`, HYPOTHESIS);
     fail(1, `codegen failed with no known refusal: ${logs}`);
