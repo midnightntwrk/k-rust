@@ -3229,6 +3229,13 @@ pub fn terminate_equation_arguments(
 /// is left as is. A use of `X` in the equation's left operand `c(…)` alone, or in the premise's
 /// `\not` (an `owise` equation's), does not count.
 ///
+/// The rewrite rests on the matching-logic law, not on a measurement. For an element variable
+/// `X`, `\and{S}(P, X)` denotes `P ∩ {X}`, so `X ∈ P ∩ {X}` exactly where `X ∈ P`. The empirical
+/// check a8's card asks for, a backend answering the original and the rewritten text alike, is
+/// weak at the two controls this reaches (c24, c840). The Haskell leg refuses both texts alike
+/// (it cannot hold a constrained final), so the agreement compares two refusals. A comparison of
+/// the raw solutions is owed once that leg can hold a constrained final.
+///
 /// # Errors
 ///
 /// A text that does not parse, and [`FormRewriteError::Unfaithful`].
