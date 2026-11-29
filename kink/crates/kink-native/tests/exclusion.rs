@@ -1323,7 +1323,20 @@ fn builtin_files_leave_these_hook_values_open() {
 /// declared by `hook(FFI.free)` (ffi.md:181) and its file fixes its value (the `fixed` list of
 /// `builtin_files_leave_these_hook_values_open`), so it joins neither
 /// `UNDOCUMENTED_EVALUATED_HOOKS` nor the census.
-const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
+/// k-rust's MInt and List remainder (krust-mint-list 194dc5aa1c) added ten:
+/// - `MINT.pow`, `round`, `smax`, `smin`, `umax`, `umin` and `MInt2bytes`, whose values
+///   domains.md's sentences state (kk:t560-mint-min-max, t561-mint-pow, t562-mint-round,
+///   t473-mint-bytes-conversion). Where a `total` declaration gives one value no sentence names
+///   (`roundMInt` at one width, `MInt2Bytes` off 256 bits, a width of 0), the application is left
+///   unevaluated, as before.
+/// - `LIST.getMInt`, `updateMInt` and `sizeMInt`. Off what their prose states, they meet the
+///   decided registry row `list-mint-variants-off-range` (t456, policy `unsigned-index-else-none`),
+///   which a default-mode run records.
+/// None of them is a class in `chosen_value`, which this change leaves byte-identical. Each is
+/// declared in domains.md, so none joins `UNDOCUMENTED_EVALUATED_HOOKS` or the census.
+/// `MINT.sext` and `MINT.bytes2MInt`, which no sentence describes (t563, t473 (3)), stay
+/// unevaluated.
+const K_RUST_EVALUATED_HOOKS: [&str; 232] = [
     "BOOL.and",
     "BOOL.andThen",
     "BOOL.eq",
@@ -1440,13 +1453,16 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "LIST.concat",
     "LIST.element",
     "LIST.get",
+    "LIST.getMInt",
     "LIST.in",
     "LIST.make",
     "LIST.range",
     "LIST.size",
+    "LIST.sizeMInt",
     "LIST.unit",
     "LIST.update",
     "LIST.updateAll",
+    "LIST.updateMInt",
     "MAP.choice",
     "MAP.concat",
     "MAP.difference",
@@ -1464,6 +1480,7 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "MAP.update",
     "MAP.updateAll",
     "MAP.values",
+    "MINT.MInt2bytes",
     "MINT.add",
     "MINT.and",
     "MINT.ashr",
@@ -1476,12 +1493,16 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "MINT.neg",
     "MINT.not",
     "MINT.or",
+    "MINT.pow",
+    "MINT.round",
     "MINT.sdiv",
     "MINT.sge",
     "MINT.sgt",
     "MINT.shl",
     "MINT.sle",
     "MINT.slt",
+    "MINT.smax",
+    "MINT.smin",
     "MINT.srem",
     "MINT.sub",
     "MINT.svalue",
@@ -1490,6 +1511,8 @@ const K_RUST_EVALUATED_HOOKS: [&str; 222] = [
     "MINT.ugt",
     "MINT.ule",
     "MINT.ult",
+    "MINT.umax",
+    "MINT.umin",
     "MINT.urem",
     "MINT.uvalue",
     "MINT.xor",
