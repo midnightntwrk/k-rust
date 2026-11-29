@@ -9097,8 +9097,18 @@ module KORE-NATIVE
   //   - fillList(L, I, N, V) is L with the N items from index I replaced by V (1003-1004), at 0 <= I,
   //     0 <= N and I + N <= size(L): the host's makeList(N, V) written over L's term as updateList's
   //     items are. Off the list, t356's points at the same default, (4)'s window apart, rules
-  //     [t356-list-fill-from-back] and [t356-list-fill-off-range]. A negative N is no point t356 names
-  //     (its subject reads index < 0 or index + length > size): the gate's ticket, KK-WAVE0-S2-HOOK.
+  //     [t356-list-fill-from-back] and [t356-list-fill-off-range]. At a negative N the sentence counts
+  //     the elements it replaces by N, and no run of a list holds a negative number of elements, so it
+  //     describes no list whatever the index (kk:t799-list-fill-negative-length (1); an empty run giving
+  //     L back is no reading of it, its (4)), as makeList at a negative length (t356 (1)) and range at a
+  //     negative count (t356 (3)), and as padLeftBytes and padRightBytes, #False at a negative length
+  //     (domains.md:2172-2177). At 0 <= I and I + N <= size(L), t799's points, which t356 does not name
+  //     (t799 (2)), no value under the registry's decided default no-value (parameter
+  //     list-fill-negative-length; native/DEFAULTS.toml), rule [t799-list-fill-negative-length]. At
+  //     I < 0 or I + N > size(L), t356's points, no value under its default, rule
+  //     [t356-list-fill-negative-off-range]; there from-back-update's count from the end leaves N
+  //     negative, t799's point again, so no reading of either entry gives a value. The host's
+  //     makeList is called only at 0 <= N.
   //   - L[M] (getMInt) is the item at offset U, M's unsigned value (kk:t456-list-mint-variants-off-range
   //     (2); 963-965), at U < size(L). L[M <- V] (updateMInt) is L with V at index U where M's top bit is
   //     0 (2U < 2^N, the signed and unsigned readings one integer) and U < size(L) (t456 (3)). The
@@ -9157,7 +9167,10 @@ module KORE-NATIVE
     requires 0 <=Int N andBool I <Int 0 andBool 0 <=Int size(Es) +Int I andBool I +Int N <=Int 0
   rule [t356-list-fill-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)
     requires 0 <=Int N andBool ((0 <=Int I andBool size(Es) <Int I +Int N) orBool (I <Int 0 andBool notBool (0 <=Int size(Es) +Int I andBool I +Int N <=Int 0)))
-  rule fillAt(idx(_), idx(N), _, _, _, _) => evStop(unsupported(ticketHook())) requires N <Int 0   // a negative count: no point t356 names
+  rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)
+    requires N <Int 0 andBool 0 <=Int I andBool I +Int N <=Int size(Es)
+  rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)
+    requires N <Int 0 andBool (I <Int 0 orBool size(Es) <Int I +Int N)
   // L's term with the elements at I, I + 1, ... applied to the items of Vs in order.
   rule replAll(_, T:KorePattern, _, .List) => T
   rule replAll(At, T:KorePattern, I, ListItem(V:KorePattern) Vs) => replAll(At, replOut(replAt(At, T, I, V)), I +Int 1, Vs)

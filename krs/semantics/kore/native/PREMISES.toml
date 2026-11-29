@@ -439,6 +439,10 @@ t356-update-all-from-back-taken = ["defaults"]
 t356-fill-from-back-taken = ["defaults"]
 t456-rest-taken = ["defaults"]
 t456-update-top-bit-no-value = ["defaults"]
+# Lane T799: LIST.fill at a negative length, rest at kk:t799-list-fill-negative-length's points and at
+# kk:t356-list-off-range's.
+t799-rest-taken = ["defaults"]
+t356-rest-taken-fillnegative = ["defaults"]
 c1-list-in-empty-true = ["collections"]
 # KDMUTWAD: the family entries' own readings of t468's point at the world classes (t787 wIo, t775 wKrefl,
 # t781 wTimer, t788 wFfi) and at t792's undescribed KREFLECTION hooks, decided rest by t468's row:
