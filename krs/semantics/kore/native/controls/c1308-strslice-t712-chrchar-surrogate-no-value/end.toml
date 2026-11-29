@@ -43,10 +43,10 @@ Why two rules. With (1) alone, go would have no successor under no-value, and wh
 is t03's question (t06 leaves that case to t03), as at c1303; (2) gives go a successor in every model,
 so the end rests on t03's shared point only.
 What this control tells. rest at chrchar-surrogate-number, main's default before rel51 and its mutant
-after, leaves chr(55296) a residual of unknown definedness (kore.k section 11,
-[t712-chrchar-surrogate-rest]): where it is one element v, go's successors are c(v) and d; where it is
-none, d alone; the end is {c(chr(55296)), d}, the residual absorbed (../SCHEMA.md 2.3, CONDNF), as at
-c820. That is not {d}, so the control kills it. fffd-substitution (chr(55296) the String of U+FFFD)
+after (t712-rest-taken, h2Rest at kore.k's [t712-chrchar-surrogate-no-value]), leaves chr(55296) a
+residual of unknown definedness: where it is one element v, go's successors are c(v) and d; where it is
+none, d alone; the end is {c(chr(55296)), d}, the residual absorbed (../SCHEMA.md 2.3, CONDNF), as
+c820 gives {c(chr(55296))} under it. That is not {d}, so the control kills it. fffd-substitution (chr(55296) the String of U+FFFD)
 gives {c("�"), d} in KORE's string escape, not {d}. surrogates-are-characters has no mutant: kore.k's
 Strings are the host's (native/UNMUTATED.toml, kk:t712-chrchar-surrogate#surrogate-string). A reader
 that lets (1), applied with no result, block (2) at its own priority gives {}.

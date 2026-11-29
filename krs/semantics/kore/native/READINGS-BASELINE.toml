@@ -382,12 +382,14 @@ strict = false
 "kk:t801-injective-function-symbol#injective-word" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t801-injective-function-symbol#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t801-injective-function-symbol#unique-output" = { status = "uncovered", waits_on = "MUTCOV" }
-# e5-t802 (2026-11-29): which code points are a String's characters, split out of t405 (12). The
-# registry's row string-surrogate-code-points (scalar-values-only) still names t405's point; the
-# mutant surrogates-are-characters (a String literal with a surrogate escape) is owed.
+# e5-t802 (2026-11-29): which code points are a String's characters, split out of t405 (12), row
+# string-surrogate-code-points (scalar-values-only). surrogates-are-characters is recorded in
+# native/UNMUTATED.toml (KDVALUE2S, a8: kore.k's Strings are the host's, so no edit holds a
+# surrogate). rest is expressible (chrChar at a surrogate's number a residual, the edit of
+# t712-rest-taken at rule t712-chrchar-surrogate-no-value), so it waits on a mutant of its own.
 "kk:t802-string-surrogate-characters#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t802-string-surrogate-characters#scalar-values-only" = { status = "uncovered", waits_on = "MUTCOV" }
-"kk:t802-string-surrogate-characters#surrogates-are-characters" = { status = "uncovered", waits_on = "MUTCOV" }
+"kk:t802-string-surrogate-characters#surrogates-are-characters" = { status = "recorded-no-mutation" }
 # e5-t799 (E5REV6, 2026-11-29): unsettled, no [default] and no registry row (rel33, held for the
 # screen), no mutant. kore.k makes no choice at the point: fillList at a negative length t356 does not
 # name gives the gate's KK-WAVE0-S2-HOOK (kore.k's LIST.fill comment, "A negative N is no point t356

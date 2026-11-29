@@ -6209,7 +6209,7 @@ module KORE-NATIVE
   //     kk:t468-rand-uuid-results's point, decided rest by the registry (parameter
   //     random-and-uuid-results), which kk:t792-kreflection-sort-getsymbol and
   //     kk:t793-string-category-results take at their hooks: the application stays a residual of
-  //     unknown definedness (hRest, as [t712-chrchar-surrogate-rest]; rules t792-kreflection-rest,
+  //     unknown definedness (hRest; rules t792-kreflection-rest,
   //     t793-string-category-rest, and t468-undescribed-rest at MINT.sext and MINT.bytes2MInt declared
   //     without a one-value fact in an object text, t405 (14)'s last case).
   // The value is the same at every argument, so the arguments are not read as literals: each must be
@@ -6926,7 +6926,7 @@ module KORE-NATIVE
   // The alternatives: some-value (t174-some-value-taken: a value no sentence names, which kore.k
   // does not carry, ticketStrUnnamed) and rest (t174-rest-taken: the point's ticket, ticketChrOrd).
   // A surrogate's number is a code point, no point of t174's: chrChar there is kk:t712-chrchar-surrogate's
-  // point, parameter chrchar-surrogate-number, decided default rest. Under string-surrogate-code-points'
+  // point, parameter chrchar-surrogate-number, decided default no-value. Under string-surrogate-code-points'
   // decided scalar-values-only (kk:t802-string-surrogate-characters's point) no String holds a surrogate, so no character has the
   // number: chrChar is not total, and no string of one code point of that number exists, so it has no
   // value there (no-value; row chrchar-surrogate-number decided so by a8's ruling on KCore's rel51,
@@ -7426,7 +7426,7 @@ module KORE-NATIVE
                   | ticketReplaceNeg()     [function, total, symbol(ticketReplaceNeg)]      // t175's point, under its rest
                   | ticketStrUnnamed()     [function, total, symbol(ticketStrUnnamed)]      // a value no sentence names, under some-value
   // KK-WAVE0-S2-STR-SURROGATE is retired (KDDEFCITE): chrChar at a surrogate's number is computed
-  // under its decided default rest ([t712-chrchar-surrogate-rest]).
+  // under its decided default no-value ([t712-chrchar-surrogate-no-value]).
   rule ticketChrOrd()         => "KK-WAVE0-S2-CHR-ORD"
   rule ticketReplaceNeg()     => "KK-WAVE0-S2-REPLACE-NEG"
   rule ticketStrUnnamed()     => "KK-WAVE0-S2-STR-UNNAMED"
@@ -7905,8 +7905,8 @@ module KORE-NATIVE
   //     settled, at a String of scalar values). A String holding a surrogate code point,
   //     kk:t543-encodebytes-surrogate's scope (decided default rest), is no String kore.k holds: a
   //     surrogate escape in a literal is no escape of KORE's and is not read (decodeLit: decBad,
-  //     ticketDv), chrChar at a surrogate's number is a residual, never a String value
-  //     ([t712-chrchar-surrogate-rest]; kk:t802-string-surrogate-characters's point, which the registry row string-surrogate-code-points decides
+  //     ticketDv), chrChar at a surrogate's number has no value, never a String value
+  //     ([t712-chrchar-surrogate-no-value]; kk:t802-string-surrogate-characters's point, which the registry row string-surrogate-code-points decides
   //     scalar-values-only: no String holds a surrogate), and the host's String holds scalar values
   //     only. So t543's point has no instance here and no rule (native/UNMUTATED.toml).
   //   - decodeBytes at a listed name (decDom): .Bytes is "" (t539), the host's. A length that is no

@@ -16,13 +16,23 @@ at, (String, String, Int) : Int (domains.md:1769).
 The value of rfnd("abab", "ab", 3), kk:t245-rfind-direction's own instance. 3 is an index of "abab";
 "ab" occurs at the positions 0 and 2, so it occurs, and its last position, 2, is not the index: the
 two values every direction shares do not apply. "The last occurrence ... starting at a certain
-index" (1763-1765) reads both ways, at-or-before (the last occurrence at a position at most 3: 2)
-and at-or-after (at least 3: none, -1). The point is decided at-or-before (KCore's staged registry
-row rfind-direction; kore.k section 11, [t245-direction-at-or-before]), so the value is 2, and go
-steps to c(2), a c-term no rule rewrites: the end is that one final (kk:t06-final-configuration).
-What this control tells. t245-direction-at-or-after-taken gives {c(-1)}; a direction left open would answer a
-ticket. Neither is {c(2)}.
+index" (1763-1765) reads both ways, and the text leaves kk:t245-rfind-direction's point direction
+open between its two readings: under at-or-before it is the last occurrence at a position at most 3,
+2; under at-or-after, at a position at least 3, of which there is none, so -1, the "not found" of
+1763-1765. The needle is not empty and the index is below the length, so t245's length point does
+not arise. Under either reading rfnd's application has a value, so go's rule (no requires) applies at
+go and gives c(v), a c-term no rule rewrites, final (kk:t06-final-configuration): {c(2)} under
+at-or-before and {c(-1)} under at-or-after, apart (t405 D), so the strict end is open on
+kk:t245-rfind-direction.
+The end under the registry's decided default. The row rfind-direction decides at-or-before, so the
+value is 2 and the [default_end] is {c(2)}, under rfind-direction at at-or-before.
+What this control tells. t245-direction-at-or-after-taken takes the last position at least 3: {c(-1)},
+not {c(2)}.
 '''
 
 [[end]]
+open = "kk:t245-rfind-direction"
+
+[default_end]
 finals = ['Lblc{}(\dv{SortN{}}("2"))']
+defaults = { rfind-direction = "at-or-before" }

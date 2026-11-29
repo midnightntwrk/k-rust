@@ -3505,7 +3505,7 @@ def row_takers(loaded, registry):
 # reading to take there: the text's value and each implementation's that the decision departs from
 # are the alternatives, and the row names each one's mutant, a column's `mutant`. Its mutant id is
 # the name rule's (mutant_name) with that name for the reading, <tNNN>[-<point>]-<mutant>-taken (as
-# t184-from-start-taken and t184-no-value-taken at find-negative-index).
+# t140-rest-taken at float-inexact-arithmetic-rounding).
 DEPART_ALTERNATIVES = 'mutant'
 
 
