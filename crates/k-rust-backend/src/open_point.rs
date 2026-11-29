@@ -2390,8 +2390,7 @@ pub(crate) enum Answer {
 /// the run was not asked for, so the point is never read there: a run stops at it, and work that
 /// takes no reading withholds ([`answer_in`]).
 pub(crate) fn answer(point: OpenPoint, readings: &[ParameterReading]) -> Answer {
-    let decided = (point.parameter().choice != Choice::Undecided
-        || named_reading(point).is_some())
+    let decided = (point.parameter().choice != Choice::Undecided || named_reading(point).is_some())
         && readings.iter().all(|reading| {
             Parameter::named(reading.parameter).is_some_and(|parameter| {
                 parameter.choice.admits(reading.reading) || parameter.krust_pick(reading.reading)
@@ -3583,8 +3582,14 @@ mod tests {
     #[test]
     fn named_readings_refuse_unknown_ambiguous_doubled_and_pathless_ids() {
         let refused = |ids: &[&str]| NamedReadings::from_ids(ids).unwrap_err();
-        assert!(matches!(refused(&["t03#applied-blocks"]), NamedReadingError::Malformed { .. }));
-        assert!(matches!(refused(&["kk:t03-applied-rule-blocks"]), NamedReadingError::Malformed { .. }));
+        assert!(matches!(
+            refused(&["t03#applied-blocks"]),
+            NamedReadingError::Malformed { .. }
+        ));
+        assert!(matches!(
+            refused(&["kk:t03-applied-rule-blocks"]),
+            NamedReadingError::Malformed { .. }
+        ));
         assert!(matches!(
             refused(&["kk:t0-no-such-entry#x"]),
             NamedReadingError::UnknownPoint { .. }
@@ -3656,7 +3661,10 @@ mod tests {
             {
                 let mut expected = vec![
                     parameter_reading!(OpenPoint::BYTES_MINT_ARGUMENT_SIGNEDNESS, SIGNED),
-                    parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS),
+                    parameter_reading!(
+                        OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT,
+                        APPLIED_BLOCKS
+                    ),
                     TOTAL_ALONE_STATES_NOTHING,
                 ];
                 expected.sort();
@@ -3701,12 +3709,17 @@ mod tests {
                 assert_eq!(inner.readings(), [signed], "{mode:?}");
             }
             let (answered, readings) = read_apart(mode, || answer(point, &[signed]));
-            assert_eq!((answered, readings), (Answer::Read, vec![signed]), "{mode:?}");
+            assert_eq!(
+                (answered, readings),
+                (Answer::Read, vec![signed]),
+                "{mode:?}"
+            );
         }
         // A strict run under named readings stops at a point they do not name.
         let run = ReadingScope::enter_named(ReadingMode::Strict, named);
         let other = OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT;
-        let applied = parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
+        let applied =
+            parameter_reading!(OpenPoint::RULE_BLOCKS_WITH_UNDEFINED_RESULT, APPLIED_BLOCKS);
         assert_eq!(answer(other, &[applied]), Answer::Open);
         assert_eq!(run.readings(), Vec::new());
     }
@@ -3716,7 +3729,8 @@ mod tests {
     /// goes on regardless takes neither and stops at the point.
     #[test]
     fn a_load_reading_contradicts_another_named_reading_of_its_parameter() {
-        let named = NamedReadings::from_ids(&["kk:t464-total-attribute-alone#at-least-one"]).unwrap();
+        let named =
+            NamedReadings::from_ids(&["kk:t464-total-attribute-alone#at-least-one"]).unwrap();
         let at_least_one = named.readings()[0];
         assert_eq!(
             named.load_conflict(&[TOTAL_ALONE_STATES_NOTHING]),
@@ -3724,7 +3738,10 @@ mod tests {
         );
         assert_eq!(named.load_conflict(&[]), None);
         let run = ReadingScope::enter_named(ReadingMode::Default, named);
-        assert_eq!(take_load_readings(&[TOTAL_ALONE_STATES_NOTHING]), [at_least_one]);
+        assert_eq!(
+            take_load_readings(&[TOTAL_ALONE_STATES_NOTHING]),
+            [at_least_one]
+        );
         assert_eq!(run.opened(), Some(OpenPoint::at(at_least_one.parameter)));
         let agreeing =
             NamedReadings::from_ids(&["kk:t464-total-attribute-alone#states-nothing"]).unwrap();

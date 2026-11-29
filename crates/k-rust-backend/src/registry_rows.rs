@@ -373,7 +373,10 @@ mod tests {
     fn an_outside_domain_value_names_its_hooks_row() {
         // Moved: STRING.substr is classified outside-domain nowhere since its empty range strictly
         // inside became the registry row substr-empty-range-inside (asserted below).
-        assert_eq!(chosen_row("STRING.substr", ChosenClass::OutsideDomain), None);
+        assert_eq!(
+            chosen_row("STRING.substr", ChosenClass::OutsideDomain),
+            None
+        );
         // Moved: STRING.find is classified outside-domain nowhere since its negative start became
         // the registry row find-negative-index; moved too: STRING.rfind off the haystack is the
         // registry rows rfind-below-zero and rfind-direction, no class.
@@ -397,7 +400,13 @@ mod tests {
         // site classifies these hooks outside-domain, and signed-zero names its own row at
         // every hook. (`signFloat` of a NaN is no class either: the registry reading
         // float-nan-literal-identity.)
-        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div", "FLOAT.sign"] {
+        for hook in [
+            "FLOAT.abs",
+            "FLOAT.neg",
+            "FLOAT.floor",
+            "FLOAT.div",
+            "FLOAT.sign",
+        ] {
             assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
         }
         assert_eq!(
