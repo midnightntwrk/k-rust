@@ -7985,12 +7985,17 @@ module KORE-NATIVE
   rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(_))) => hTicket(ticketMIntHostWidth())
     requires notBool (W ==Int 8 orBool W ==Int 64 orBool W ==Int 256)
   rule widthValue(_, _, _) => hNone [owise]   // another hook, or no Bytes held: no value built
-  syntax HVal ::= bLenMInt(Int, Int, Bytes) [function, total, symbol(bLenMInt)]   // the width, the length, the Bytes
-                | bLenCall(Int, Bytes)      [function, total, symbol(bLenCall)]   // the width, the Bytes
-  rule bLenMInt(W, N, B) => bLenCall(W, B) requires N <Int 2 ^Int (W -Int 1)
-  rule [t538-bytes-mint-unsigned-length]: bLenMInt(W, N, B) => bLenCall(W, B)
-    requires 2 ^Int (W -Int 1) <=Int N andBool N <Int 2 ^Int W
-  rule [t296-length-mint-unnamed]: bLenMInt(W, N, _) => hUnnamed requires N >=Int 2 ^Int W
+  // The three bands are one function's three constructors (lenBand), so their rules cannot overlap.
+  syntax LenBand ::= "lbLow" [symbol(lbLow)] | "lbMid" [symbol(lbMid)] | "lbHigh" [symbol(lbHigh)]
+  syntax LenBand ::= lenBand(Int, Int) [function, total, symbol(lenBand)]   // the width, the length
+  syntax HVal ::= bLenMInt(Int, Int, Bytes)     [function, total, symbol(bLenMInt)]   // the width, the length, the Bytes
+                | bLenBand(LenBand, Int, Bytes) [function, total, symbol(bLenBand)]   // the band, the width, the Bytes
+                | bLenCall(Int, Bytes)          [function, total, symbol(bLenCall)]   // the width, the Bytes
+  rule lenBand(W, N) => #if N <Int 2 ^Int (W -Int 1) #then lbLow #else #if N <Int 2 ^Int W #then lbMid #else lbHigh #fi #fi
+  rule bLenMInt(W, N, B) => bLenBand(lenBand(W, N), W, B)
+  rule bLenBand(lbLow, W, B) => bLenCall(W, B)
+  rule [t538-bytes-mint-unsigned-length]: bLenBand(lbMid, W, B) => bLenCall(W, B)
+  rule [t296-length-mint-unnamed]: bLenBand(lbHigh, _, _) => hUnnamed
   syntax MInt{8}   ::= ml8(Bytes)   [function, total, symbol(ml8)]
   syntax MInt{64}  ::= ml64(Bytes)  [function, total, symbol(ml64)]
   syntax MInt{256} ::= ml256(Bytes) [function, total, symbol(ml256)]

@@ -3540,8 +3540,8 @@ misunderstanding = "A hook whose MInt is its result, lengthMInt, is read with no
 
 [[mutation]]
 id = "t538-signed-taken-length"
-misunderstanding = "kk:t538-bytes-mint-signedness's reading signed at lengthMInt's result, against the registry's decided unsigned (parameter bytes-mint-argument-signedness): at a length n with 2^(W-1) <= n < 2^W no machine integer of W bits has the signed value n, so the value is the one element the declaration's total gives and no sentence names (t538 (9), kk:t296-total-silent-hook), not the machine integer whose unsigned value is n. The edit makes rule t538-bytes-mint-unsigned-length (bLenMInt, kore.k section 11, BYTES) give the unnamed value in that band. native/controls/c1642-widthname-lengthmint-band kills it (lengthBytes(i2b(200, 0, BE)) at M{Sort8}, Sort8 [nat{}(\"8\")]: unsigned's {c(200p8)}; taken, the unnamed value)"
+misunderstanding = "kk:t538-bytes-mint-signedness's reading signed at lengthMInt's result, against the registry's decided unsigned (parameter bytes-mint-argument-signedness): at a length n with 2^(W-1) <= n < 2^W no machine integer of W bits has the signed value n, so the value is the one element the declaration's total gives and no sentence names (t538 (9), kk:t296-total-silent-hook), not the machine integer whose unsigned value is n. The edit makes rule t538-bytes-mint-unsigned-length (bLenBand at lbMid, kore.k section 11, BYTES) give the unnamed value in that band. native/controls/c1642-widthname-lengthmint-band kills it (lengthBytes(i2b(200, 0, BE)) at M{Sort8}, Sort8 [nat{}(\"8\")]: unsigned's {c(200p8)}; taken, the unnamed value)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t538-bytes-mint-unsigned-length]: bLenMInt(W, N, B) => bLenCall(W, B)'''
-  replace = '''rule [t538-bytes-mint-unsigned-length]: bLenMInt(W, N, _) => hUnnamed'''
+  find = '''rule [t538-bytes-mint-unsigned-length]: bLenBand(lbMid, W, B) => bLenCall(W, B)'''
+  replace = '''rule [t538-bytes-mint-unsigned-length]: bLenBand(lbMid, _, _) => hUnnamed'''
