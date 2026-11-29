@@ -1,0 +1,51 @@
+# The end the native kore.k must give the control c1125-world-t781-timer-rest (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1125-WORLD-T781-TIMER-REST"
+argument = '''
+Case plan group timer-world-rest (n1/CASEPLAN.toml): TIMER.timerStart and TIMER.timerStop, the two
+hooks of kk:t781-timer-world.
+The text: K declared by that name; constructors go and c(K, K), K-shaped (one value each,
+injective, no confusion, no junk); ts and tp declared with hook{}("TIMER.timerStart") and
+hook{}("TIMER.timerStop") at () : K, K's signatures (timer.md:7, 9), each function{}() and no
+total{}(), no axiom stating a value of either; and the one rewrite axiom go => c(ts(), tp()). No name
+is read but SortK{} (kk:t453-k-kitem-sort-hooks).
+The signatures. SortK{} by name is the sort at which K's text states both hooks
+(kk:t405-hook-attribute [ruling.kore] (2)). K's text states no value of either, so the symbol
+convention adds no sentence at them.
+The values. timer.md has no prose: each declaration states its result sort K, no argument, and
+function, and nothing else; no sentence names a value, a sort below K it lies in, or a relation
+between the two (kk:t781-timer-world (1), (2), (4)). Each is declared a function and not total, so
+each denotes one element or nothing in a model, at every occurrence (t781 (3)); no one-value fact is
+written. Whether each has a value is kk:t468-rand-uuid-results's point, which kk:t781-timer-world (5)
+takes at these hooks with t468's readings (closure-none, any-member, rest); the text does not decide
+it.
+The strict end. Under closure-none neither has a value and go has no final; under any-member and
+rest the finals hold values no sentence names or none. No one end follows from the text: the end is
+open on kk:t781-timer-world.
+The end under the registry's decided default rest (parameter random-and-uuid-results,
+kcore/open-points.toml, whose members include both timers). Each application is its
+interpretation's own value or none; nothing computes it, and it stays a residual of unknown
+definedness. go's one rewrite axiom has no requires and no competitor, so it applies at go (under
+kk:t03-applied-rule-blocks's decided default applied-blocks where its right side has no value).
+Where both applications are one element, c of the two is go's one successor, which no axiom
+rewrites: final (kk:t06-final-configuration). Where one has none, c of it has none
+(kk:t10-fn-innermost (2)) and go has no final. So in every model c(ts(), tp()) denotes exactly the
+finals, its definedness condition absorbed, each residual under an application only (../SCHEMA.md
+2.3, CONDNF). The end is that one final, unconditioned.
+What this control tells. t468-closure-none-taken-world (no value at any argument) gives go no
+successor, {}; that is not the residual. t468-any-member-taken-world (one unnamed value at every
+argument) has this end's pattern by meaning, rest's definedness condition being absorbed, and is told
+apart only by kore.k's stop, KK-WAVE0-L3-UNSTATED (no one-value fact is written). Under t03's
+undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) go is final where an
+application has none, an end conditioned on the applications' definedness, which kore.k answers
+KK-EQ-SILENT; so the end rests on t03's default as well as t468's.
+'''
+
+[[end]]
+open = "kk:t781-timer-world"
+
+[default_end]
+finals = ['Lblc{}(Lblts{}(), Lbltp{}())']
+defaults = { random-and-uuid-results = "rest", rule-blocks-with-undefined-result = "applied-blocks" }

@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1511-buffer-one-content.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Two buffers of one content written in two ways, on a K-shaped text holding STRING-BUFFER-HOOKED's
+#   sentences only (kk:t474-stringbuffer-modules (3)); written by hand, as that module stands in a
+#   concrete compile only.
+#   The text: String declared with hook{}("STRING.String"); SB with hook{}("BUFFER.StringBuffer")
+#   (domains.md:1972); empty at () : SB with hook{}("BUFFER.empty") and impure{}(), and concat at
+#   (SB, String) : SB with hook{}("BUFFER.concat"), each function and total as domains.md:1973-1974
+#   declares them, with the functional axioms kompile writes for them; the constructors yes and
+#   chk(SB, SB) with the axioms kompile writes for them; and one rewrite axiom chk(X, X) => yes, X
+#   met twice (kk:t17-nonlinear: the rule holds chk(A, B) where A and B are one element). The symbols'
+#   names are not read (kk:t405-hook-attribute [ruling.kore] (2)).
+#   The start chk(concat(empty(), "ab"), concat(concat(empty(), "a"), "b")). Each argument is one
+#   element (each production function and total, t474 (4)), and the two are buffers of one content,
+#   "ab": "ab" appended to the empty buffer, and "a" then "b" appended to it (t474 (2)). By t474 (3) a
+#   buffer is determined by its content (the paragraph gives the sort axiomatically by the module over
+#   String, and the hooked operations as an implementation of its string concatenation), so the two
+#   arguments are one element. So chk(X, X) holds the start, its one successor is yes
+#   (kk:t02-step-successors), and yes is final: no rule's left side is yes, and chk-terms are apart from
+#   it by the no-confusion axiom (kk:t06-final-configuration). The end is that one final.
+
+[inputs]
+DEF = { "$file" = "c1511-buffer-one-content.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1511-BUFFER-ONE-CONTENT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblyes\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -382,19 +382,23 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 # kk:t793-string-category-results take over and add no row of their own; the application stays a
 # residual (the gate's KK-WAVE0-S2-HOOK it answered before). Alternatives: closure-none,
 # t792-closure-none-taken (c990), t793-closure-none-taken (c991) and
-# t468-undescribed-closure-none-taken (c993), each {} in place of the residual final.
+# t468-closure-none-taken-undescribed (c993), each {} in place of the residual final.
 # KKWORLD, section 11, worldRest: the world-dependent hooks not total and with no stated value
 # (INT.rand, INT.srand, STRING.uuid, and the hooks kk:t787-io-world-results, kk:t775-kreflection-world,
 # kk:t788-ffi-world-results, kk:t781-timer-world and kk:t789-unification-world-results take t468's
 # point at, with t468's readings and this row) and IO.remove declared without its one-value fact
 # (kk:t771-io-world-hooks (13)); the application stays a residual (the gate's KK-WAVE0-S2-HOOK it
-# answered before). Alternative: closure-none, t468-world-closure-none-taken (c995), {} in place of the
-# residual final. The family entries' own readings at each class (KDMUTWAD): closure-none,
+# answered before). Alternatives: closure-none, t468-closure-none-taken-world (c995 and the world
+# controls c1120, c1122, c1124 to c1126), {} in place of the residual final; any-member,
+# t468-any-member-taken-world (the same controls), KK-WAVE0-L3-UNSTATED in place of it (by meaning
+# any-member's end is the residual's pattern there; kore.k stops at the unnamed value's missing
+# one-value fact). The family entries' own readings at each class (KDMUTWAD): closure-none,
 # t787-/t775-/t781-/t788-closure-none-taken (c995, c1276, c1278, c1280); any-member,
 # t787-/t775-/t781-/t788-any-member-taken and t792-any-member-taken (the dropped controls c1275,
 # c1277, c1279, c1281, c1282: {d} in place of KK-EQ-SILENT). KDPARAM: UNIFICATION's seven
 # (kk:t789-unification-world-results) at a rule of their own, t789-unification-rest, read at
-# sort-parametric instances too; alternatives t789-closure-none-taken and t789-any-member-taken (c1200).
+# sort-parametric instances too; alternatives t789-closure-none-taken and t789-any-member-taken (c1200;
+# c1123, UNIFICATION's world control, is at this rule, not at t468-world-rest).
 [[default]]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
@@ -695,10 +699,10 @@ parameter = "hookless-token-beyond-regex"
 reading = "kk:t443-hookless-token-beyond-regex#element"
 labels = ["KORE-NATIVE.t440-distinct-elements"]
 
-# NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at an empty
-# collection have no value. Alternative rest: t206-rest-taken (c421-nd-t206-choice-empty);
-# empty-some-value's mutant (the unnamed application as the value) is owed: choiceOf does not hold
-# the application, so its edit is not in place yet (NDHOOKS increment 2).
+# NDHOOKS, increment 1 (kore.k section 12b, choiceIn): SET.choice and MAP.choice at an empty
+# collection have no value. Alternatives: rest, t206-rest-taken, and empty-some-value,
+# t206-empty-some-value-taken (the unnamed application as the value: choiceIn holds the application
+# F(C) since KDGAPS), both killed by c421-nd-t206-choice-empty.
 [[default]]
 entry = "kk:t206-collection-order-choice"
 parameter = "collection-order-and-choice"
@@ -804,6 +808,21 @@ entry = "kk:t176-count-empty-needle"
 parameter = "count-empty-needle"
 reading = "kk:t176-count-empty-needle#rest"
 labels = ["KORE-NATIVE.t176-count-empty-rest"]
+
+# countDom (KDGAPS): countAllOccurrences(S, T) at a non-empty T two of whose occurrences in S overlap
+# (overlapIn, decided on the host strings), decided rest (the registry row departs from both readings,
+# the prose's every index and the equations' left to right), the application staying a residual.
+# Where no two overlap both readings give one count, kk:t732-string-count-replace-ordinary's (h2In).
+# replaceAll does not pass through the rule (t733 (6) does not rule it). The entry writes no
+# [[reading]] rest; its alternatives are its readings, each one edit of the rule: every-index,
+# t733-every-index-taken (countEach); left-to-right, t733-left-to-right-taken (countN). Control:
+#   c1470-kdgaps-t733-count-overlap: cnt("aaa", "aa"), the residual, and cnt("aabaa", "aa"), 2 (the
+#                                    needle overlaps itself, its occurrences here do not), which kills both.
+[[default]]
+entry = "kk:t733-string-count-overlap"
+parameter = "string-count-overlapping-occurrences"
+reading = "kk:t733-string-count-overlap#rest"
+labels = ["KORE-NATIVE.t733-count-overlap-rest"]
 
 # replaceEmptyPick (KDSTR4): replace(S, "", R, k) at k > 0, S of length n. Each pick taken where it
 # is not the policy's: t186-rest-taken (c562); the readings and columns no pick takes:

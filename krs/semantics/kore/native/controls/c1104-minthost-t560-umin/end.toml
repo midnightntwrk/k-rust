@@ -1,0 +1,37 @@
+# The end the native kore.k must give the control c1104-minthost-t560-umin (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1104-MINTHOST-T560-UMIN"
+argument = '''
+Case plan group mint-host-unevaluated-umin (n1/CASEPLAN.toml): uMinMInt at width 8, the shape of
+c346-mintslice-host-unevaluated-smax, one program per host ticket.
+The text: a sort M{W} declared with hook{}("MINT.MInt") and a sort Eight with no attribute; go and c
+(two arguments at M{Eight}) are constructors, K-shaped (one value each, injective, apart, no junk);
+un (MINT.umin) at (M{Eight}, M{Eight}) : M{Eight}, function{}() and total{}() with its functional axiom, as
+K's text declares uMinMInt (domains.md:3054); one rewrite axiom go => c(un(3p8, 5p8), un(5p8, 3p8)).
+No name is read (kk:t405-hook-attribute [ruling.kore] (1)).
+The signature. un's declaration is an instance of uMinMInt's, (MInt{W}, MInt{W}) : MInt{W}
+(kk:t454-sort-parametric-hook-signature, settled): each place written MInt{W} is here the one sort
+M{Eight}, so it passes t405 [ruling.kore] (2)'s test. Which width Eight writes is not ruled (t454);
+no width is read from it, only from the literals' suffix.
+The literals. Each operand has width 8 and 0 <= v < 2^7 (kk:t427-mint-literal-width (2)): under every
+reading it is the machine integer of 8 bits whose unsigned and signed values are both v, top bit 0.
+One width at the one sort, so t427 (4)'s point is not met, and t427's default is not leaned on.
+The values. kk:t560-mint-min-max (settled): uMinMInt(m, n) is the one of m and n whose unsigned
+value is the lesser. un(3p8, 5p8) = un(5p8, 3p8) = 3p8 (t560 point 1
+states (3p8, 5p8); (5p8, 3p8) follows from its statement, the result being the operand of the lesser
+unsigned value in either order): the two orders tell apart a result that is one fixed operand.
+The hook gives the operation's value, one element (kk:t405-hook-attribute (A)). Each result has top
+bit 0, so its spelling "<unsigned>p8" is reading-free (t427 (2)).
+The step. go is go's left side and c at values denotes one element by c's one-value axiom, so go
+steps to it and to no other (kk:t02-step-successors [ruling.kore] (2), (3)); no c-term is go's element
+by the apart axiom, so it is final (kk:t06-final-configuration). The end is settled with no default.
+What kore.k answers today. krust's backend, kore.k's host, does not evaluate MINT.umin (e1's E4
+inventory), and such a gap is a kore.k ticket at that hook, never a reason to compute the hook
+in K (a8, 2026-11-28): kore.k answers KK-WAVE0-S2-MINT-HOST-UNEVALUATED-UMIN there (mintGap). That is open
+work; this end is the text's, which kore.k reaches when krust evaluates MINT.umin. Once reached, it kills a mutant that swaps min and max (5p8 against 3p8), or that answers one fixed operand.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortM{SortEight{}}}("3p8"), \dv{SortM{SortEight{}}}("3p8"))']
