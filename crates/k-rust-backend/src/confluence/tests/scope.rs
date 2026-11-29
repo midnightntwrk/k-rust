@@ -353,22 +353,29 @@ fn a_hooked_equation_head_is_withdrawn_through_a_variable_sort() {
     }
 }
 
-/// Review 2, N1 (R1.4) under the kk:t493 ruling: a total `pin : S -> Int` into the hooked sort
-/// `Int` declared `injective` pins nothing. Under the decided unique-output reading the
-/// attribute states one value per application, which totality already gives, so the model may
-/// collapse `pin` onto one literal and the hooked `hw` an `S` can hold keeps its claim, exactly
-/// as without the attribute. (Under the injectivity-axiom reading `pin` had to map each new
-/// element to a fresh literal and withdrew `hw`.)
+/// Review 2, N1 (R1.4) under kk:t801's default `injectivity-unless-equated`: a total
+/// `pin : S -> Int` into the hooked sort `Int` declared `injective`, which no equation heads,
+/// is injective (`SymbolAttributes::injectivity_stated_by_attribute`), so no model collapses
+/// it: `pin` maps each new element of `S` to a fresh literal, and the hooked `hw` an `S` can
+/// hold is withdrawn. Without the attribute the model may collapse `pin` onto one literal, and
+/// `hw` keeps its claim. (Re-recorded by meaning from "pins nothing", which read the attribute
+/// as unique output, one value per application, which totality already gives.)
 #[test]
-fn a_hooked_equation_head_is_not_withdrawn_through_a_declared_injective_function() {
-    for declaration in [
-        r#"hooked-sort SortInt{} [hook{}("INT.Int")]
+fn a_hooked_equation_head_is_withdrawn_through_a_declared_injective_function_only() {
+    for (declaration, withdrawn) in [
+        (
+            r#"hooked-sort SortInt{} [hook{}("INT.Int")]
         symbol pin{}(SortS{}) : SortInt{} [function{}(), functional{}(), total{}(), injective{}()]"#,
-        r#"hooked-sort SortInt{} [hook{}("INT.Int")]
+            true,
+        ),
+        (
+            r#"hooked-sort SortInt{} [hook{}("INT.Int")]
         symbol pin{}(SortS{}) : SortInt{} [function{}(), functional{}(), total{}()]"#,
+            false,
+        ),
     ] {
         let definition = hooked_head(declaration);
-        assert!(!tainted(&definition, "hw"), "{declaration}");
+        assert_eq!(tainted(&definition, "hw"), withdrawn, "{declaration}");
     }
 }
 

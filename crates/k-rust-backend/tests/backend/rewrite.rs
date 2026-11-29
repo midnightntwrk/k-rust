@@ -612,7 +612,11 @@ fn spawning_beside_a_total_injective_function_into_the_value_sort_keeps_the_clai
     ] {
         let definition = value_sort_beside_h_definition(h_attributes);
         let claims = definition.value_claims();
-        assert!(claims.violations().is_empty(), "{h_attributes}: {:?}", claims.violations());
+        assert!(
+            claims.violations().is_empty(),
+            "{h_attributes}: {:?}",
+            claims.violations()
+        );
         assert!(
             claims.tainted_symbols().is_empty(),
             "{h_attributes}: {:?}",
@@ -1195,9 +1199,10 @@ fn cell_set_heating_rejects_rigid_heads_and_selects_the_literal_anywhere_head() 
 }
 
 /// Two Set elements whose heads are literal `heat` applications, each a candidate of the heating
-/// rule: all mode keeps both, any mode one. The candidates are told apart from each other only
-/// with the rigid `heat` (`functional{}()` beside `anywhere{}()`), so that is the definition the
-/// modes are compared on. The fixture's plain `heat` is never rigid (`anywhere{}()` adds no
+/// rule: all mode keeps both, any mode one. The modes are compared at the rigid `heat`
+/// (`functional{}()` beside `anywhere{}()`), whose candidates are told apart by their arguments
+/// through `heat`'s injectivity where no certificate fixes their roots, and at the fixture's
+/// plain `heat`. The fixture's plain `heat` is never rigid (`anywhere{}()` adds no
 /// sentence, `kk:t490`), so matching `heat(HOLE, K1)` against either element is not decomposed;
 /// but it has one value by its written functional sentence and no equation has its application
 /// as its left side, so kk:t493's default `injectivity-unless-equated` states its injectivity,
@@ -1253,15 +1258,23 @@ fn any_mode_keeps_one_collection_candidate_while_all_keeps_both() {
     let definition = rigid_cell_set_coverage_definition();
     let subject = state(&definition);
 
+    // The rigid `heat` is one way by `injective{}()` too, and its two candidates are told apart
+    // by their apart arguments: where neither application carries the simplifier's certificate,
+    // which alone would show its root fixed without a reading, the search lifts the apart
+    // argument pair through `heat` by kk:t493's default, which it takes there because it
+    // decides the pair (re-expected from `hook-carries` alone: the search left such a pair
+    // undecided before it read the default, and the outcome is unchanged).
     let RewriteResult::Branch { branches, .. } =
-        taking_hook_carries(|| rewrite_step(&definition, &subject, &mut FreshCounter::default()))
+        taking_readings(&[HOOK_CARRIES, INJECTIVITY_UNLESS_EQUATED], || {
+            rewrite_step(&definition, &subject, &mut FreshCounter::default())
+        })
     else {
         panic!("all mode must retain both Set candidates");
     };
     assert_eq!(branches.len(), 2);
 
     let before = snapshot();
-    let result = taking_hook_carries(|| {
+    let result = taking_readings(&[HOOK_CARRIES, INJECTIVITY_UNLESS_EQUATED], || {
         rewrite_step_sequential_with_solver(
             &definition,
             &subject,
@@ -6848,10 +6861,7 @@ fn a_right_hand_side_alternatives_own_work_stays_on_its_candidate() {
         .iter()
         .map(|branch| branch.diagnostics.clone())
         .collect::<Vec<_>>();
-    assert_eq!(
-        candidates,
-        [lower_grow_work(&definition), Vec::new()]
-    );
+    assert_eq!(candidates, [lower_grow_work(&definition), Vec::new()]);
 }
 
 const GROW_AND_MISSING: &str = r#"
@@ -10014,7 +10024,6 @@ fn pruned_to_growing_survivor_definition() -> BackendDefinition {
     .expect("definition should parse");
     BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
 }
-
 
 fn execute_pruned_to_growing_survivor(
     definition: &BackendDefinition,
@@ -14689,10 +14698,7 @@ fn branches_for_set_elements_while_preserving_an_open_subject_frame() {
         k_rust_backend::open_point::ReadingMode::Default,
     );
     let result = rewrite_step_with_solver(&definition, &subject, &mut fresh, &solver);
-    assert_eq!(
-        scope.readings(),
-        [HOOK_CARRIES]
-    );
+    assert_eq!(scope.readings(), [HOOK_CARRIES]);
     drop(scope);
     let RewriteResult::Branch {
         branches,

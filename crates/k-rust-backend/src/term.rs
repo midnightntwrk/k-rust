@@ -3884,11 +3884,13 @@ fn apart_by_recursion(
         ApartStep::Undecided => None,
         // Two applications of one overloaded production are apart through an argument pair only
         // by the production's injectivity at uncovered arguments (kk:t407-overload-uncovered),
-        // which is asked once a pair is found apart, so nothing is read where none is.
+        // and two whose one way rests on `injective{}()` alone by kk:t493's default: each is
+        // asked once a pair is found apart, so nothing is read where none is
+        // (`lifts_apart_argument`).
         ApartStep::Arguments(same) if levels > 0 => same
             .pairs()
             .find_map(|(left, right)| apart_by_recursion(left, right, injections, levels - 1))
-            .filter(|_| crate::open_point::separates_overloaded(left, right))
+            .filter(|_| lifts_apart_argument(left, right))
             .map(|argument| head::Apart::through_argument(same, argument)),
         ApartStep::Operands(left, right) if levels > 0 => {
             apart_by_recursion(left, right, injections, levels - 1)
@@ -3920,13 +3922,15 @@ fn apart_on_work_list(
         if let Some((left, right)) = next.take() {
             let operands = match apart_step(&left, &right, injections) {
                 // Lifted through an application pair of an overloaded production only by its
-                // injectivity at uncovered arguments (kk:t407-overload-uncovered): where the
-                // family's reading does not separate, that pair and every pair inside it is
-                // undecided, and its parent tries its next argument pair.
+                // injectivity at uncovered arguments (kk:t407-overload-uncovered), and through
+                // one whose one way rests on `injective{}()` alone only by kk:t493's default
+                // (`lifts_apart_argument`): where the reading does not separate, that pair and
+                // every pair inside it is undecided, and its parent tries its next argument pair.
                 ApartStep::Apart(witness) => {
-                    match frames.iter().position(|frame| {
-                        !crate::open_point::separates_overloaded(&frame.left, &frame.right)
-                    }) {
+                    match frames
+                        .iter()
+                        .position(|frame| !lifts_apart_argument(&frame.left, &frame.right))
+                    {
                         None => return Some(lift_apart(&frames, witness)),
                         Some(refused) => frames.truncate(refused),
                     }
@@ -4017,8 +4021,9 @@ std::thread_local! {
 enum ApartStep<'t> {
     Apart(head::Apart),
     Undecided,
-    /// Two applications of one free symbol, or of one symbol a written sentence states one way:
-    /// their argument pairs decide.
+    /// Two applications of one free symbol, or of one symbol a written sentence or
+    /// `injective{}()` states one way: their argument pairs decide, through the reading the pair
+    /// asks once one of them is found apart ([`lifts_apart_argument`]).
     Arguments(head::SameApplication<'t>),
     /// Two injections with one source and one target sort: their operands decide.
     Operands(&'t Term, &'t Term),
@@ -4037,8 +4042,37 @@ fn apart_root(term: &Term) -> Option<head::Fixed<'_>> {
     }
 }
 
+/// Whether an argument pair found apart makes `left` and `right`, two applications that
+/// [`apart_step`] found to be of one symbol, apart, asking a reading only where one decides it.
+///
+/// Where both roots are fixed (a free constructor, a certified equation head) or a written
+/// sentence states the symbol one way, the pair is apart by that alone, which asks nothing. Two
+/// applications of an overloaded production are apart only by its injectivity at uncovered
+/// arguments (kk:t407-overload-uncovered, `open_point::separates_overloaded`). Two whose one way
+/// rests on `injective{}()` alone ([`head::SameApplication::of_injective_attribute`], read by
+/// `stated_apart_step` once no reading-free fact decides them) are apart by kk:t493's default
+/// `injectivity-unless-equated`, asked here, where it decides
+/// (`open_point::rests_on_injectivity_unless_equated`): a search that finds no apart argument
+/// pair takes no reading of the row.
+fn lifts_apart_argument(left: &Term, right: &Term) -> bool {
+    crate::open_point::separates_overloaded(left, right)
+        && (!one_way_by_injective_attribute_alone(left, right)
+            || crate::open_point::rests_on_injectivity_unless_equated())
+}
+
+/// Whether `left` and `right` are two applications of one symbol that only
+/// [`head::SameApplication::of_injective_attribute`] reads as one way: their roots are not both
+/// fixed, which would compare them first (`same_application`'s order). A symbol a written
+/// sentence states one way is no such symbol
+/// (`SymbolAttributes::one_way_rests_on_injective_attribute`).
+fn one_way_by_injective_attribute_alone(left: &Term, right: &Term) -> bool {
+    head::SameApplication::of_injective_attribute(left, right).is_some()
+        && (apart_root(left).is_none() || apart_root(right).is_none())
+}
+
 /// The argument pairs of two applications that [`apart_step`] found to be of one free symbol,
-/// or of one symbol a written sentence states one way (`stated_apart_step`).
+/// or of one symbol a written sentence or `injective{}()` states one way (`stated_apart_step`),
+/// each read in that order, so that a fact that asks no reading decides first.
 fn same_application<'t>(left: &'t Term, right: &'t Term) -> head::SameApplication<'t> {
     if let (Some(left_root), Some(right_root)) = (apart_root(left), apart_root(right)) {
         let head::RootComparison::SameApplication(same) =
@@ -4084,11 +4118,10 @@ fn stated_apart_step<'t>(left: &'t Term, right: &'t Term) -> ApartStep<'t> {
     if let Some(same) = head::SameApplication::of_stated_one_way(left, right) {
         return ApartStep::Arguments(same);
     }
-    // The same where the one way rests on `injective{}()` alone, kk:t493's default, asked here
-    // once the pair is of the shape (`open_point::rests_on_injectivity_unless_equated`).
-    if let Some(same) = head::SameApplication::of_injective_attribute(left, right)
-        && crate::open_point::rests_on_injectivity_unless_equated()
-    {
+    // The same where the one way rests on `injective{}()` alone, kk:t493's default. The reading
+    // is asked only once an argument pair is found apart, where it decides the pair
+    // ([`lifts_apart_argument`]); no other test here decides two applications of one symbol.
+    if let Some(same) = head::SameApplication::of_injective_attribute(left, right) {
         return ApartStep::Arguments(same);
     }
     with_one_side_defined(left, right, || {

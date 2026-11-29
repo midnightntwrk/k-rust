@@ -588,7 +588,10 @@ fn a_lift_refuted_at_uncovered_arguments_follows_the_family_closure() {
     );
     let subject = internal_term(&open, MEET);
     let strict = run(&open, MEET, ReadingMode::Strict);
-    assert!(open_at_overload_row(&strict, &subject), "Strict: {strict:#?}");
+    assert!(
+        open_at_overload_row(&strict, &subject),
+        "Strict: {strict:#?}"
+    );
 }
 
 /// The reading `overload-covered-arguments#overload-equal`.
@@ -735,10 +738,8 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
     // alone, so the run's steps also take kk:t397's `functional-axiom`.
     assert!(
         !leaves.is_empty()
-            && leaves
-                .iter()
-                .all(|leaf| leaf.readings()
-                    == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]),
+            && leaves.iter().all(|leaf| leaf.readings()
+                == [FUNCTIONAL_AXIOM, COVERED_OVERLOAD_EQUAL, OVERLOAD_EQUAL]),
         "{leaves:#?}"
     );
     let strict = run(&closed, HELD, ReadingMode::Strict);
@@ -771,23 +772,13 @@ fn under_a_non_free_head_the_match_takes_no_reading_and_the_closed_family_simpli
 /// `(c(), one())` and nothing decides them, so a default run ends
 /// open(overload-uncovered-arguments) at the subject, recording the readings the decomposition
 /// took. In the closed family a default run records the injectivity beside overload-equal and
-/// does not step. In both families a strict run stops at the first point the rule's unification
-/// rests on, the injectivity, open(injective-attribute-meaning) at the subject, taking none:
-/// the decomposition comes before the overload sites the narrowed head's run reaches.
+/// does not step. In both families a strict run stops at the first point the step's answer
+/// rests on, open(overload-uncovered-arguments) at the subject, taking none: the apartness
+/// search asks `k`'s injectivity only once it finds an argument pair apart, and it meets the
+/// overload row at `l(X, E)` against `r(c(), one())` first (re-expected from
+/// open(injective-attribute-meaning), which the search asked at the shape of the pair before).
 #[test]
 fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
-    let open_at_injective_row = |leaves: &[ExecutionLeaf], term: &k_rust_backend::term::Term| {
-        matches!(
-            leaves,
-            [leaf] if leaf.pattern.term == *term
-                && matches!(
-                    &leaf.halt_reason,
-                    HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
-                        if *point == OpenPoint::INJECTIVE_ATTRIBUTE_MEANING
-                )
-                && leaf.readings().is_empty()
-        )
-    };
     let wrapped = held_rule("functional{}(), injective{}()");
     let wrapped = wrapped.as_str();
     const HELD: &str = "hold{}(k{}(r{}(c{}(), one{}())))";
@@ -826,7 +817,10 @@ fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
         "Default: {leaves:#?}"
     );
     let strict = run(&open, HELD, ReadingMode::Strict);
-    assert!(open_at_injective_row(&strict, &held), "Strict: {strict:#?}");
+    assert!(
+        open_at_overload_row_reading(&strict, &held, &[]),
+        "Strict: {strict:#?}"
+    );
 
     let closed = overload_family_text_with(true, wrapped);
     let held = internal_term(&closed, HELD);
@@ -851,7 +845,10 @@ fn under_an_injective_head_no_equation_heads_the_clash_bears_on_the_run() {
         "Default: {leaves:#?}"
     );
     let strict = run(&closed, HELD, ReadingMode::Strict);
-    assert!(open_at_injective_row(&strict, &held), "Strict: {strict:#?}");
+    assert!(
+        open_at_overload_row_reading(&strict, &held, &[]),
+        "Strict: {strict:#?}"
+    );
 }
 
 /// The matcher's decomposition of two applications of one production of the family, site (i):
@@ -886,7 +883,10 @@ fn an_overloaded_decomposition_asks_the_family_only_where_the_refutation_rests_o
             "{mode:?}"
         );
         let (result, readings, opened) = attempt("p{}(l{}(one{}(), done{}()), done{}())", mode);
-        assert!(matches!(result, MatchResult::Failed(_)), "{mode:?}: {result:?}");
+        assert!(
+            matches!(result, MatchResult::Failed(_)),
+            "{mode:?}: {result:?}"
+        );
         assert_eq!((readings, opened), (Vec::new(), None), "{mode:?}");
     }
 }
@@ -921,7 +921,10 @@ fn a_run_at_uncovered_arguments_of_an_open_family_is_open() {
         "Default: {leaves:#?}"
     );
     let leaves = run(&open, UNCOVERED, ReadingMode::Strict);
-    assert!(open_at_overload_row(&leaves, &subject), "Strict: {leaves:#?}");
+    assert!(
+        open_at_overload_row(&leaves, &subject),
+        "Strict: {leaves:#?}"
+    );
 }
 
 /// The library's `Set` (of `KItem`s), holding the overload family's terms under `Exp < KItem`
@@ -1434,12 +1437,17 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
     );
     let pattern = internal_term(&definition, "c{}()");
     let subject = internal_term(&definition, "dblExp{}(c{}())");
-    const OVERLOAD_EQUAL: ParameterReading =
-        ParameterReading::at(OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION, "overload-equal");
+    const OVERLOAD_EQUAL: ParameterReading = ParameterReading::at(
+        OpenPoint::CONSTRUCTOR_OVERLOADING_FUNCTION,
+        "overload-equal",
+    );
     let attempt = |mode: Option<ReadingMode>| {
         let scope = mode.map(ReadingScope::enter);
         let result = match_terms_in_definition(MatchMode::Rewrite, &definition, &pattern, &subject);
-        (result, scope.map(|scope| (scope.readings(), scope.opened())))
+        (
+            result,
+            scope.map(|scope| (scope.readings(), scope.opened())),
+        )
     };
     let (result, recorded) = attempt(Some(ReadingMode::Default));
     assert!(matches!(result, MatchResult::Failed(_)), "{result:?}");
@@ -1448,13 +1456,19 @@ fn a_subjects_overloading_constructor_is_separated_under_overload_equal() {
         Some((vec![OVERLOAD_EQUAL, FUNCTIONAL_AXIOM], None))
     );
     let (result, recorded) = attempt(Some(ReadingMode::Strict));
-    assert!(matches!(result, MatchResult::Indeterminate { .. }), "{result:?}");
+    assert!(
+        matches!(result, MatchResult::Indeterminate { .. }),
+        "{result:?}"
+    );
     assert_eq!(
         recorded,
         Some((Vec::new(), Some(OpenPoint::FUNCTIONAL_ATTRIBUTE_MEANING)))
     );
     let (result, recorded) = attempt(None);
-    assert!(matches!(result, MatchResult::Indeterminate { .. }), "{result:?}");
+    assert!(
+        matches!(result, MatchResult::Indeterminate { .. }),
+        "{result:?}"
+    );
     assert_eq!(recorded, None);
 }
 
@@ -1856,7 +1870,10 @@ fn a_map_cell_collections_key_is_read_from_its_one_key_equation() {
         two.cell_collection_key_equations(&acct_map()),
         Some(vec![("acctKey", "acct", 0), ("otherKey", "acct", 0)])
     );
-    assert!(kept(&two), "two key equations: no one key, the injection is kept");
+    assert!(
+        kept(&two),
+        "two key equations: no one key, the injection is kept"
+    );
     let none = load(MAP_CELLS);
     assert_eq!(
         none.cell_collection_key_equations(&acct_map()),
@@ -1895,10 +1912,7 @@ fn a_kept_cell_injection_against_its_collection_is_not_refuted_in_rewrite_matchi
         "acctMapItem{}(idb{}(), A:SortAcctCell{})",
         &format!("inj{{SortAcctCell{{}}, SortAcctCellMap{{}}}}({instance})"),
     );
-    assert!(
-        matches!(other_key, MatchResult::Failed(_)),
-        "{other_key:?}"
-    );
+    assert!(matches!(other_key, MatchResult::Failed(_)), "{other_key:?}");
 }
 
 #[test]
