@@ -76,7 +76,7 @@ value = "some-or-none"
 parameter = "memset-negative-count"
 reading = "no-value"
 decided_by = "KCore"
-reason = "Rule 2, the sense of the evaluating backend. LLVM's memsetBytes converts count to an unsigned 64-bit integer and throws, a no-value, at a negative one (llvm-backend runtime/strings/bytes.cpp:115-121, 289), at every index and every v: the conversions come before the bound and value tests (290-308) [source]. The Haskell backend has no memset evaluator [source]. no-value is also the one outcome rest allows that no sentence contests. A default names a hypothesis; it discharges nothing."
+reason = '''memsetBytes replaces "the `count` bytes starting at `index`" with count bytes of value v (domains.md:2158-2160). No run of dest has -1 bytes, so at a negative count the description names no run and no bytes to write, at every index and every v (kk:t460-memset-negative-count (2)). Reading the count as zero, or as a run counted back from index, would give a value the caller did not ask for and hide the mistake of a negative count. The neighbours that take a count or a length give no value there: padLeftBytes and padRightBytes, whose text makes a negative length #False (2176-2177), and range and makeList under list-off-range.'''
 
 [rules]
 hook = ["BYTES.memset"]
