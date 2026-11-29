@@ -412,18 +412,19 @@ open_points! {
     /// kk:t143-float-special-operands, point nan-sign-after-negation: which NaN `--Float` of a
     /// NaN is, of either format krust computes (`builtin::float`), read with neg-nan, which
     /// decides only that it is a NaN of the operand's format. Its sign, and whether it is the
-    /// element the format's NaN literal names (kk:t90-float-literal-forms, point
-    /// nan-literal-identity), are the interpretation's (`rest`). krust's own value there is that
+    /// element the format's NaN literal names (kk:t90-float-literal-forms (3)), are the
+    /// interpretation's (`rest`). krust's own value there is that
     /// element ([`SIGN_KEPT`], a krust pick): a default-mode run takes it and records it, a
     /// strict run stops, and work in no scope withholds.
     pub const FLOAT_NAN_SIGN_AFTER_NEGATION: Self = Self::at("float-nan-sign-after-negation");
 
-    /// kk:t90-float-literal-forms, point nan-literal-identity: which element a NaN literal names,
-    /// read at `signFloat` of a NaN of any format (`builtin::float`), the NaN `0.0 /Float 0.0`
-    /// gives included. A format has one NaN, which every spelling of its NaN literal names; its
-    /// sign bit is the point. The decided default `one-positive-nan` gives that NaN a positive
-    /// sign, so `signFloat` of it is `false`: a default-mode run takes it and records it, a
-    /// strict run stops, and work in no scope withholds.
+    /// kk:t90-float-literal-forms, point nan-literal-sign: the sign of the NaN a NaN literal
+    /// names, read at `signFloat` of a NaN of any format (`builtin::float`), the NaN
+    /// `0.0 /Float 0.0` gives included. A format has one NaN, which every occurrence and every
+    /// spelling of its NaN literal names (settled by the entry, (3)); its sign bit is the point.
+    /// The decided default `one-positive-nan` gives that NaN a positive sign, so `signFloat` of
+    /// it is `false`: a default-mode run takes it and records it, a strict run stops, and work in
+    /// no scope withholds.
     pub const FLOAT_NAN_LITERAL_IDENTITY: Self = Self::at("float-nan-literal-identity");
 
     /// kk:t143-float-special-operands, point zero-result-sign: the sign of a zero result of
@@ -1098,9 +1099,9 @@ pub(crate) const UNSPECIFIED: &str = "unspecified";
 /// names, which only a measurement of krust's behaviour shows. No reading of the entry
 /// ([`KRUST_OWN_PICKS`], [`Parameter::krust_pick`]).
 pub(crate) const SIGN_KEPT: &str = "sign-kept";
-/// kk:t90-float-literal-forms' reading `one-positive-nan` (point nan-literal-identity): every
-/// NaN literal of a format, whatever its spelling, names that format's one NaN, whose sign is
-/// positive.
+/// kk:t90-float-literal-forms' reading `one-positive-nan` (point nan-literal-sign): the one NaN
+/// of a format, which every NaN literal of it names whatever its spelling (settled by the entry,
+/// (3)), has a positive sign.
 pub(crate) const ONE_POSITIVE_NAN: &str = "one-positive-nan";
 /// A name of krust's own at a row whose choice gives `rest` ([`KRUST_OWN_PICKS`]).
 #[derive(Clone, Copy, Debug)]

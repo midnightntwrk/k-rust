@@ -861,7 +861,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
         ),
         // Rounding to nearest never changes a sign (a negative literal that underflows is -0),
         // and the only NaN literal is `NaN`, without a sign: its sign bit is the point
-        // nan-literal-identity (`float_sign`).
+        // nan-literal-sign (`float_sign`).
         "FLOAT.sign" => float_sign(hook, arguments),
         "FLOAT.isNaN" => is_nan(hook, arguments),
         "FLOAT.neg" | "FLOAT.abs" => negation_or_absolute_value(hook, arguments),
@@ -904,7 +904,7 @@ pub(super) fn evaluate(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResu
 /// infinities, and `Float2String` round-trips every `Float` through that syntax, so every NaN of
 /// a format is that lexeme's value (determined; `docs/compatibility.md`, "Backend scope"), the
 /// NaN `0.0 /Float 0.0` gives included. The description does not say which sign bit that NaN
-/// has: at a NaN of any format the sign is the point nan-literal-identity
+/// has: at a NaN of any format the sign is the point nan-literal-sign
 /// (kk:t90-float-literal-forms), read as `super::at_open_point` says. Its decided default
 /// `one-positive-nan` gives a positive sign, so `false`: a default-mode run takes it and records
 /// it, a strict run stops there, and work in no scope withholds. (`absFloat` and `--Float` of a
