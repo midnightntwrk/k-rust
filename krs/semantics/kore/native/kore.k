@@ -1229,8 +1229,9 @@ module KORE-NATIVE
   // one way), kk:t396-ctor-attribute-alone's default constructors-for-sort states the fact
   // (ctorApart, ctorOneWay); where kk:t400-ctor-functional's reader's test selects the symbol (one
   // value), t400's default one-value states it (oneValueStated's rule
-  // t400-constructor-term-value-count); where the symbol carries injective{}() (one value),
-  // kk:t493-injective-attribute-alone's default unique-output states it (injectiveOneValue); where
+  // t400-constructor-term-value-count); where the symbol carries injective{}() and no sentence of
+  // the theory equates a pattern it heads with another (one way), kk:t493-injective-attribute-alone's
+  // default injectivity-unless-equated states it (injectiveOneWay); where
   // the symbol carries functional{}() (one value), kk:t397-functional-attribute-alone's default
   // functional-axiom states it (oneValueWhy's rule t397-functional-attribute-meaning). Before
   // KDEFAULTS each of t396's and t397's was its entry's open point,
@@ -1240,9 +1241,10 @@ module KORE-NATIVE
   // default states:
   //   - one value at a symbol t400's test does not select (a hooked-symbol or alias sentence, the
   //     result sort SortK{}, or one of function{}(), sortInjection{}(), anywhere{}(), macro{}(),
-  //     macro-rec{}(), alias{}(), alias-rec{}()) and that carries neither functional{}() nor
-  //     injective{}(); apart where one of the two symbols carries no constructor{}(); one way where
-  //     the symbol carries none, injective{}() aside, which states none under t493's default:
+  //     macro-rec{}(), alias{}(), alias-rec{}()) and that carries no functional{}() (injective{}()
+  //     states no value count under t493's default); apart where one of the two symbols carries no
+  //     constructor{}(); one way where the symbol carries neither, or carries injective{}() and heads
+  //     a pattern a sentence equates with another (t493's default then states nothing beyond them):
   //     under every reading of t396 and t397 nothing states the fact (kk:t396 reason (6),
   //     kk:t397 reason (4); the symbol is a relation, kk:t413-inj-no-subsort-pair (2)), and t400
   //     speaks of no symbol its test leaves out ((3)); the answer is
@@ -2110,8 +2112,9 @@ module KORE-NATIVE
                | valuesInAll(Facts, KorePatterns)            [function, total, symbol(valuesInAll)]
                | termsValuesWhy(Facts, List)                 [function, total, symbol(termsValuesWhy)]
   // One value: a written sentence, or a symbol kk:t400-ctor-functional's reader's test selects,
-  // under its default one-value (oneValueStated, below); or injective{}() under
-  // kk:t493-injective-attribute-alone's default unique-output (injectiveOneValue, below). Only then
+  // under its default one-value (oneValueStated, below); injectiveOneValue (below) is false under
+  // kk:t493-injective-attribute-alone's default injectivity-unless-equated, which states no value
+  // count, and is kept as G's part so that the reading unique-output is one edit. Only then
   // functional{}() alone, which states the one value under kk:t397-functional-attribute-alone's
   // default functional-axiom (section 3, "the decided defaults"; registry row t397, reading
   // functional-axiom). The three rules read one guard G, oneValueStated(..) orBool
@@ -2142,20 +2145,22 @@ module KORE-NATIVE
   // list, which no executor emits before its normal form is ruled, ../SCHEMA.md 2.3).
   rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool ovlBoth(Di, F, G) andBool notBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
-  // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: false under
-  // kk:t493-injective-attribute-alone's default unique-output, within that row's scope; false also
-  // outside it, where kore.k reads no one-way fact from the attribute), or ctorOneWay (below: the symbol
-  // carries constructor{}(), under kk:t396-ctor-attribute-alone's default constructors-for-sort).
-  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => noWhy
-    requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F)
+  // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: the symbol carries
+  // injective{}() within kk:t493-injective-attribute-alone's row's scope and no sentence of the
+  // theory equates a pattern it heads with another, under that entry's default
+  // injectivity-unless-equated; false outside the scope, where kore.k reads no one-way fact from the
+  // attribute), or ctorOneWay (below: the symbol carries constructor{}(), under
+  // kk:t396-ctor-attribute-alone's default constructors-for-sort).
+  rule oneWayWhy(facts(Fu, _, In, At, Sy), F:KoreSymbolId) => noWhy
+    requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(Fu, At, F) orBool ctorOneWay(Sy, At, F)
   // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
   // proposal no entry rules. Where the symbol is kk:t801-injective-function-symbol's and the
   // readings part there (injFunctionOpenWay, section 3 "the decided defaults"), the one-way fact
   // turns on that entry's open point (injective-word states it, its other readings do not), which
   // has no registry row: the ticket KK-T801-INJECTIVE-FUNCTION (TICKETS.toml), not a decided absence.
-  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId)
+  rule oneWayWhy(facts(Fu, _, In, At, Sy), F:KoreSymbolId)
     => why(unsupported(#if injFunctionOpenWay(At, F) #then ticketInjFunction() #else ticketUnstated() #fi))
-    requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F))
+    requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(Fu, At, F) orBool ctorOneWay(Sy, At, F))
 
   // ---------------------------------------------------------------- 3b. overload families (OVLSLICE, increment 1)
   //
@@ -2404,20 +2409,28 @@ module KORE-NATIVE
   // hypothesis naming the default is read (section 14) and fixes nothing more; a hypothesis of an
   // alternative reading is not read (KK-READINGS-UNREAD).
   //
-  // kk:t493-injective-attribute-alone, parameter injective-attribute-meaning, default unique-output.
-  // The reading's statement: injective{}() "states what the manual's gloss names ..., one output
-  // for each input: the functional pattern for the symbol (introduction-to-matching-logic.tex:
-  // 960-964), and no injectivity". The functional pattern is the one-value fact of this section's
-  // head (exactly one value at every argument), so a symbol carrying injective{}() has its one value
-  // (injectiveOneValue, rule t493-one-value), and the attribute states no one-way fact
-  // (injectiveOneWay false, rule t493-one-way): where injectivity is needed and not written, the
-  // answer stays the missing fact's, as before.
-  // The alternatives: attribute-only (mutation t493-attribute-only-taken: injectiveOneValue false)
-  // states neither; injectivity-axiom (mutation t493-injectivity-axiom-taken: injectiveOneValue
-  // false, injectiveOneWay the attribute) states the no confusion of the symbol with itself
-  // (tex:1017-1027) and no one value.
-  syntax Bool ::= injectiveOneValue(Map, KoreSymbolId) [function, total, symbol(injectiveOneValue)]
-                | injectiveOneWay(Map, KoreSymbolId)   [function, total, symbol(injectiveOneWay)]
+  // kk:t493-injective-attribute-alone, parameter injective-attribute-meaning, default
+  // injectivity-unless-equated (KCore rel44b, k-rust-a8's ruling of 2026-11-29). The reading's
+  // statement: injective{}() "states the no confusion of the symbol with itself
+  // (introduction-to-matching-logic.tex:1017-1027), two applications at different arguments sharing
+  // no element, except where a sentence of the theory equates the symbol's terms; there it states
+  // nothing beyond those sentences"; such a sentence is one "of the theory, written or added by a
+  // convention, that is no claim (a simplification equates nothing, kk:t217-simp-ens), and equates a
+  // pattern headed by the symbol with another pattern of its sort"; "the test is per symbol", and
+  // "this reading states no value count". So the attribute gives the one-way fact of this section's
+  // head (injectiveOneWay, rule t493-unless-equated-one-way) exactly at a symbol that no such
+  // sentence equates (equatedOf, below), and never the one value (injectiveOneValue false, rule
+  // t493-unless-equated-no-value): where the one value is needed and nothing else states it, the
+  // answer is the missing fact's.
+  // The alternatives, each an edit of these two rules: unique-output (mutation
+  // t493-unique-output-taken: injectiveOneValue the attribute within the scope, injectiveOneWay
+  // false) states the functional pattern and no injectivity; attribute-only (mutation
+  // t493-attribute-only-taken: injectiveOneWay false) states neither; injectivity-axiom (mutation
+  // t493-injectivity-axiom-taken: injectiveOneWay the attribute within the scope, whatever
+  // sentences stand) states the no confusion at every such symbol and no one value. The last is
+  // also this reading with its criterion ignored: the two differ only at a symbol a sentence equates.
+  syntax Bool ::= injectiveOneValue(Map, KoreSymbolId)    [function, total, symbol(injectiveOneValue)]
+                | injectiveOneWay(Set, Map, KoreSymbolId) [function, total, symbol(injectiveOneWay)]   // the facts' first Set, attributes
   // Its scope, the registry row's (keyed on the attributes written on the symbol): a symbol that
   // does not carry function{}(), or that carries anywhere{}(). At a symbol that carries function{}()
   // and not anywhere{}() the row does not reach: at RangeMap's r|-> (hook{}("RANGEMAP.elementRng"))
@@ -2425,14 +2438,71 @@ module KORE-NATIVE
   // other such symbol kk:t801-injective-function-symbol, unsettled with no registry row, which
   // kore.k does not read (injFunctionOpen; oneValueWhy answers its ticket where the one value would
   // rest on the attribute alone).
-  rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
-  // The one-way fact has the same scope. Within the row, unique-output states no injectivity:
-  // false. Outside it kore.k reads no one-way fact from the attribute either, so the value is false
-  // at every symbol, and the scope shows in what the missing fact answers: at t801's symbols where
-  // its readings part (injFunctionOpenWay, below) oneWayWhy answers t801's ticket, not the unstated
-  // fact's. At r|-> kk:t469-rangemap-element-choice-writings's injective-word does state the no
-  // confusion, which this function does not read (the unstated fact's answer, as before).
-  rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false
+  rule [t493-unless-equated-no-value]: injectiveOneValue(_, _:KoreSymbolId) => false
+  // The one-way fact, within the scope, where the facts' first Set holds no equatedSym(F). Outside
+  // the scope kore.k reads no one-way fact from the attribute, and the scope shows in what the
+  // missing fact answers: at t801's symbols where its readings part (injFunctionOpenWay, below)
+  // oneWayWhy answers t801's ticket, not the unstated fact's. At r|->
+  // kk:t469-rangemap-element-choice-writings's injective-word does state the no confusion, which
+  // this function does not read (the unstated fact's answer, as before). Every operand is total
+  // (symHas, `in`), so the value does not hang on whether andBool reads its second operand.
+  rule [t493-unless-equated-one-way]: injectiveOneWay(Fu, At, F:KoreSymbolId)
+    => symHas(At, F, #token("injective", "KoreId"))
+       andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+       andBool notBool equatedSym(F) in Fu
+  // The criterion (equatedOf), a test of the sentences, decided syntactically and never of the run.
+  // It gives the item equatedSym(F) of the facts' first Set (read by `in` only, as section 18's items
+  // are) for each symbol F that heads an operand of an equation of a sentence of the theory:
+  //   - each stated axiom (the scope's axioms other than rewrites, errata left out, section
+  //     "errata") that carries no simplification attribute (a claim, kk:t217-simp-ens), of the form
+  //     \equals{S, R}(A, B), or \implies{R}(P, \equals{S, R}(A, B)) (an equation under a premise,
+  //     the form kompile writes for an anywhere rule, t491's kore.txt:462-479, and for a function's
+  //     equations, section 6): F heads A or B. Both operands are of S, so the other is a pattern of
+  //     F's sort. An operand that is a conjunction \and{S}(Q1, .., Qn) is read through: its elements
+  //     are elements of every Qi, so the sentence equates each Qi's terms at those elements (the
+  //     kompiled right side \and(Q, Ens), section 6). The overload axiom, \equals(Q(..), P(..)), is
+  //     of the first form and marks Q and P.
+  //   - the unit law kk:t100-ctor-unit's convention adds at a symbol c with unit{}() (unitOf, the
+  //     unit law's section): c(K, e()) = K and c(e(), K) = K. At a declaration of another shape
+  //     (unitOther) the convention's sentence is not read, so it may equate c's terms too, and c is
+  //     marked: no answer rests on an injectivity that sentence may deny (its terms then answer the
+  //     missing fact's, as at a symbol no attribute speaks of). An undeclared unit (unitUndeclared)
+  //     names nothing, and no sentence is added.
+  // Any other sentence equates no pattern a symbol heads. A rewrite axiom is no equation (its
+  // relation is the step's, not equality; section "axiom kinds"). The functional axiom
+  // \exists{R}(V, \equals(V, f(X1, .., Xn))) is no equation of f's terms with another pattern: the
+  // \equals stands under \exists, so the sentence states that each f(X1, .., Xn) has some one
+  // value, and fixes no pattern that value equals; it holds in every model where f is a total
+  // injective function, so it narrows nothing (kk:t493's reason (3) model has it). The no-confusion
+  // and no-junk forms (\not, \implies of an \and, \or) hold no \equals at the top.
+  syntax EqItem ::= equatedSym(KoreSymbolId)  [symbol(equatedSym)]
+  syntax Set ::= equatedOf(List, Map, Map)    [function, total, symbol(equatedOf)]   // stated, symbols, attributes
+               | equatedBy(KorePattern)       [function, total, symbol(equatedBy)]
+               | equatedHead(KorePattern)     [function, total, symbol(equatedHead)]
+               | equatedHeads(KorePatterns)   [function, total, symbol(equatedHeads)]
+               | unitEquated(Map, Map, List)  [function, total, symbol(unitEquated)]   // symbols, attributes, symbols to visit
+  syntax Bool ::= unitEquates(UnitLaw)        [function, total, symbol(unitEquates)]
+  rule equatedOf(.List, Sy, At) => unitEquated(Sy, At, keys_list(Sy))
+  rule equatedOf(ListItem(stated(_, P:KorePattern, As)) L, Sy, At) => equatedBy(P) |Set equatedOf(L, Sy, At)
+    requires notBool hasNamed(As, #token("simplification", "KoreId"))
+  rule equatedOf(ListItem(_) L, Sy, At) => equatedOf(L, Sy, At) [owise]
+  rule [t493-unless-equated-equation]: equatedBy(\equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ))
+    => equatedHead(A) |Set equatedHead(B)
+  rule [t493-unless-equated-premise]: equatedBy(\implies { _:KoreSort } ( _:KorePattern , \equals { _:KoreSort , _:KoreSort } ( A:KorePattern , B:KorePattern ) ))
+    => equatedHead(A) |Set equatedHead(B)
+  rule equatedBy(_) => .Set [owise]
+  rule equatedHead(`kore'App`(F:KoreSymbolId, _:KoreSorts, _:KorePatterns)) => SetItem(equatedSym(F))
+  rule equatedHead(\and { _:KoreSort } ( Ps:KorePatterns )) => equatedHeads(Ps)
+  rule equatedHead(_) => .Set [owise]
+  rule equatedHeads(.KorePatterns) => .Set
+  rule equatedHeads(`kore'Patterns`(P:KorePattern, Ps:KorePatterns)) => equatedHead(P) |Set equatedHeads(Ps)
+  rule unitEquated(_, _, .List) => .Set
+  rule unitEquated(Sy, At, ListItem(F:KoreSymbolId) L)
+    => #if unitEquates(unitOf(Sy, At, F)) #then SetItem(equatedSym(F)) #else .Set #fi |Set unitEquated(Sy, At, L)
+  rule unitEquated(Sy, At, ListItem(_) L) => unitEquated(Sy, At, L) [owise]
+  rule unitEquates(unitLaw(_)) => true
+  rule unitEquates(unitOther) => true
+  rule unitEquates(_) => false [owise]
   // kk:t801-injective-function-symbol's symbols: injective{}() and function{}(), no anywhere{}(),
   // and not r|-> (t469's). Its readings agree at the corpus's only such symbols, _|->_ and SetItem,
   // which also carry functional{}(), so t397's default gives their one value first and they never
@@ -3756,8 +3826,10 @@ module KORE-NATIVE
   // apply.
   syntax Ctx ::= ectx(Facts, Map, Map, Set) [symbol(ectx)]
   syntax Ctx ::= ctxOf(List, Map, Map) [function, total, symbol(ctxOf)]   // stated, attributes, symbols
+  // The facts' first Set starts with t493's criterion's items (equatedOf, section 3, "the decided
+  // defaults"), which only injectiveOneWay reads.
   rule ctxOf(St, At, Sy)
-    => ectx(factsOf(St, facts(.Set, .Set, .Set, At, Sy)), eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, At, .Map), unreadSyms(St, At))
+    => ectx(factsOf(St, facts(equatedOf(St, Sy, At), .Set, .Set, At, Sy)), eqsOf(St, 0, At, .Map), equalitiesOf(St, 0, At, .Map), unreadSyms(St, At))
   syntax Facts ::= cxFa(Ctx) [function, total, symbol(cxFa)]
   syntax Map   ::= cxAt(Ctx) [function, total, symbol(cxAt)]
                  | cxSy(Ctx) [function, total, symbol(cxSy)]
@@ -10380,17 +10452,19 @@ module KORE-NATIVE
   // KDEFAULTS (k-rust-a8's ruling, 2026-11-27): the decided defaults kore.k computes (section 3),
   // each read as a hypothesis that assumes what the strict run already computes. It fixes its
   // point's parameter (pTotalAttr, pInjectiveAttr, pCtorAttr), which no fork reads. The
-  // alternatives (states-nothing; attribute-only, injectivity-axiom; stated-laws-only,
-  // no-confusion) are no hypotheses read here.
-  syntax String ::= hypTotalAtLeastOne()  [function, total, symbol(hypTotalAtLeastOne)]
-                  | hypInjUniqueOutput()  [function, total, symbol(hypInjUniqueOutput)]
-                  | hypCtorsForSort()     [function, total, symbol(hypCtorsForSort)]
+  // alternatives (states-nothing; attribute-only, injectivity-axiom, unique-output;
+  // stated-laws-only, no-confusion) are no hypotheses read here. t493's default is
+  // injectivity-unless-equated since KCore's rel44b (k-rust-a8, 2026-11-29); unique-output, its
+  // default before, is no longer read.
+  syntax String ::= hypTotalAtLeastOne()   [function, total, symbol(hypTotalAtLeastOne)]
+                  | hypInjUnlessEquated()  [function, total, symbol(hypInjUnlessEquated)]
+                  | hypCtorsForSort()      [function, total, symbol(hypCtorsForSort)]
   rule hypTotalAtLeastOne() => "kk:t464-total-attribute-alone#at-least-one"
-  rule hypInjUniqueOutput() => "kk:t493-injective-attribute-alone#unique-output"
+  rule hypInjUnlessEquated() => "kk:t493-injective-attribute-alone#injectivity-unless-equated"
   rule hypCtorsForSort()    => "kk:t396-ctor-attribute-alone#constructors-for-sort"
   syntax Bool ::= hypRead(String) [function, total, symbol(hypRead)]
   rule hypRead(T) => T ==String hypAppliedBlocks() orBool T ==String hypRhsNoBlock()
-                     orBool T ==String hypTotalAtLeastOne() orBool T ==String hypInjUniqueOutput()
+                     orBool T ==String hypTotalAtLeastOne() orBool T ==String hypInjUnlessEquated()
                      orBool T ==String hypCtorsForSort()
   // The parameter a hypothesis read fixes, and its reading.
   syntax Param ::= hypParam(String) [function, symbol(hypParam)]
@@ -10400,9 +10474,9 @@ module KORE-NATIVE
   rule hypReading(T) => true requires T ==String hypAppliedBlocks()
   rule hypReading(T) => false requires T ==String hypRhsNoBlock()
   rule hypParam(T) => pTotalAttr requires T ==String hypTotalAtLeastOne()
-  rule hypParam(T) => pInjectiveAttr requires T ==String hypInjUniqueOutput()
+  rule hypParam(T) => pInjectiveAttr requires T ==String hypInjUnlessEquated()
   rule hypReading(T) => T requires T ==String hypTotalAtLeastOne()
-  rule hypReading(T) => T requires T ==String hypInjUniqueOutput()
+  rule hypReading(T) => T requires T ==String hypInjUnlessEquated()
   rule hypParam(T) => pCtorAttr requires T ==String hypCtorsForSort()
   rule hypReading(T) => T requires T ==String hypCtorsForSort()
 

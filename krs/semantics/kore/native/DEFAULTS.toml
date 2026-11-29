@@ -172,14 +172,16 @@ parameter = "total-attribute-meaning"
 reading = "kk:t464-total-attribute-alone#at-least-one"
 labels = ["KORE-NATIVE.t464-at-least-one"]
 
-# kore.k section 3, injectiveOneValue and injectiveOneWay. Alternatives: attribute-only,
-# t493-attribute-only-taken (c132-kd400-t493-injective-unselected); injectivity-axiom,
-# t493-injectivity-axiom-taken (c132, c116-kdefaults-t493-one-way-unstated).
+# kore.k section 3, injectiveOneValue, injectiveOneWay and the criterion equatedOf (KCore's rel44b,
+# k-rust-a8's ruling of 2026-11-29). Alternatives: unique-output, t493-unique-output-taken
+# (c132-kd400-t493-injective-unselected, c116-kdefaults-t493-one-way-unstated); attribute-only,
+# t493-attribute-only-taken (c116); injectivity-axiom, which is also the default with its criterion
+# ignored, t493-injectivity-axiom-taken (c1660-kdt493new-injective-equated).
 [[default]]
 entry = "kk:t493-injective-attribute-alone"
 parameter = "injective-attribute-meaning"
-reading = "kk:t493-injective-attribute-alone#unique-output"
-labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]
+reading = "kk:t493-injective-attribute-alone#injectivity-unless-equated"
+labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise"]
 
 # KD-DECIDE4's rows, t214's and t13's choice rules.
 # kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have their rows below

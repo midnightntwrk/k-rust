@@ -71,9 +71,9 @@ reading = "at-least-one"
 point = "t464-total-attribute-alone"
 
 [[hypothesis]]
-id = "kk:t493-injective-attribute-alone#unique-output"
+id = "kk:t493-injective-attribute-alone#injectivity-unless-equated"
 entry = "t493-injective-attribute-alone"
-reading = "unique-output"
+reading = "injectivity-unless-equated"
 point = "t493-injective-attribute-alone"
 
 [[hypothesis]]

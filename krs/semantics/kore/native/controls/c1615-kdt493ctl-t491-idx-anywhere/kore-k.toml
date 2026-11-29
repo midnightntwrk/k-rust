@@ -46,12 +46,11 @@
 #     by no entry; under K's meaning of anywhere on a rule, that the rule applies wherever it matches
 #     (t491 [ruling.kore] (3)), it matches idx(e0, nil).
 #   - Under injectivity-unless-equated (a8's ruling of 2026-11-29, KCore's rel44b, the registry's new
-#     default; e5 adds the [[reading]] to the entry, not yet on main): injective{}() states the
-#     symbol's no confusion with itself, except where a sentence of the theory that is no claim (written
-#     or added by a convention, simplifications included) equates a pattern headed by the symbol with
-#     another pattern of its sort; there it states nothing beyond those sentences, kk:t396-ctor-attribute-
-#     alone (10)'s criterion (rel44b RELEASE.md, a8's ruling). The test is of the sentences, not of the
-#     run. The anywhere equation equates idx(X0, X1) with VarE, a pattern of Exp, so the attribute states
+#     default): injective{}() states the symbol's no confusion with itself, except where a sentence of
+#     the theory, written or added by a convention, that is no claim (a simplification equates nothing,
+#     kk:t217-simp-ens) equates a pattern headed by the symbol with another pattern of its sort; there it
+#     states nothing beyond those sentences, kk:t396-ctor-attribute-alone (10)'s criterion with its side
+#     condition widened (the reading's statement). The test is of the sentences, not of the run. The anywhere equation equates idx(X0, X1) with VarE, a pattern of Exp, so the attribute states
 #     no injectivity of idx; it states no one value either, and idx's is written. The theory has the
 #     models of its written sentences, and the end is the finals done(idx(a, cons(inj(1), nil))), as
 #     under unique-output.
