@@ -158,6 +158,7 @@ pub(crate) use self::scanner::DEFAULT_LAYOUT;
 pub(super) use self::scanner::Scanner;
 pub(crate) use self::scanner::TokenRegex;
 use self::scanner::{Item, Layout, ScanCacheEntry, ScanWinner, TokenLexing};
+pub use self::scanner::{LITERAL_FIRST, PER_PRODUCTION, PER_PRODUCTION_TOKEN};
 use k_rust_backend::open_point::ParameterReading;
 
 /// The name under which sort inference treats a leaf as a variable: a `#KVariable` token, or a
@@ -1089,87 +1090,13 @@ pub struct LexingHalt {
 #[derive(Debug, Default)]
 struct LexingWalk {
     halt: Option<LexingHalt>,
-    /// Whether a token is a literal token production's literal that a regex at its own
-    /// precedence matches at its whole length, taken by literal-first
-    /// ([`scanner::TokenLexing::LiteralFirstTie`]).
-    literal_first_tie: bool,
-    /// The literals of the stream whose stop the parse's outcome decides
-    /// ([`scanner::TokenLexing::DecidedByParse`]), one entry per literal, in the order of their
-    /// first tokens.
-    decided_by_parse: Vec<DecidedByParse>,
+    /// The readings of registry rows by whose decided defaults a token of the stream lexed
+    /// ([`scanner::TokenLexing::Readings`]), in the order first met, each once. The parse's
+    /// answer rests on them, whether it succeeds or fails: under another reading of a row the
+    /// lexer may give another token there (a regex's, or the token another production writes),
+    /// so a success and a failure alike may differ.
+    readings: Vec<ParameterReading>,
 }
-
-/// A literal of a token stream whose stop the parse's outcome decides
-/// ([`LexingWalk::halt_after_parse`]).
-#[derive(Debug)]
-struct DecidedByParse {
-    /// The stop at the literal's first token of the stream.
-    halt: LexingHalt,
-    /// The one sort whose productions give the literal the highest of its precedences.
-    top_sort: Sort,
-}
-
-impl LexingWalk {
-    /// Where lexing stops, given the parse's outcome `parsed`, at a literal whose stop the walk
-    /// left to it ([`scanner::TokenLexing::DecidedByParse`]); `None` where every reading of
-    /// `kk:t430-literal-two-prec` gives that outcome.
-    ///
-    /// The literals in question are written only by token productions that write `prec`, one
-    /// sort holds their highest precedence, and no regex matches their tokens, so the readings
-    /// of the entry differ only in which productions may take a token of the literal: under
-    /// one-terminal any production that writes it, which is how the scanner reads it, and under
-    /// per-production only the top sort's, the highest precedence being tried first. So the
-    /// parses per-production admits are exactly the parse's own in which every token of the
-    /// literal is a token of the top sort, and a stop is taken exactly where the readings give
-    /// different answers or the parse cannot tell that they do not:
-    /// - a term: per-production admits it when every token of each such literal in it has the
-    ///   top sort, and then it is that reading's only parse too, so no stop; when one has another
-    ///   sort per-production admits none of the parse's terms, and refuses the program, which
-    ///   one-terminal parses: the stop, at that literal's first token;
-    /// - no parse ([`ParseError::NoParse`]): per-production's parses are among the parse's, of
-    ///   which there are none, so both readings refuse the program, and the failure is returned
-    ///   as the diagnostic of the scanner's parse;
-    /// - an ambiguity, or any other failure, may rest on readings that per-production does not
-    ///   admit (a smaller set of parses may be one term, or fail otherwise), and the parse does
-    ///   not show whether it does: the stop, at the stream's first such token.
-    fn halt_after_parse(&self, parsed: &Result<Term, ParseError>) -> Option<LexingHalt> {
-        let first = self.decided_by_parse.first()?;
-        match parsed {
-            Ok(term) => {
-                let mut off_top = None;
-                term.visit_preorder(&mut |subterm| {
-                    if off_top.is_none()
-                        && let Term::Token { token, sort } = subterm
-                    {
-                        off_top = self.decided_by_parse.iter().find(|literal| {
-                            literal.halt.token == *token && literal.top_sort != *sort
-                        });
-                    }
-                });
-                off_top.map(|literal| literal.halt.clone())
-            }
-            Err(ParseError::NoParse { .. }) => None,
-            Err(_) => Some(first.halt.clone()),
-        }
-    }
-
-    /// The readings the parse's answer rests on, whether it succeeds or fails: the token
-    /// stream it reads is literal-first's, and under the row's other reading, prec-order, the
-    /// lexer may give the regex's token instead, so a success and a failure alike may differ.
-    fn readings(&self) -> Vec<ParameterReading> {
-        if self.literal_first_tie {
-            vec![ParameterReading {
-                parameter: k_rust_backend::registry_rows::LITERAL_EQUAL_PREC_REGEX,
-                reading: LITERAL_FIRST,
-            }]
-        } else {
-            Vec::new()
-        }
-    }
-}
-
-/// The reading of the registry row `literal-equal-prec-regex` krust takes, its decided default.
-pub const LITERAL_FIRST: &str = "literal-first";
 
 /// Why lexing stopped at a token ([`LexingHalt`]).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1803,6 +1730,11 @@ struct Production {
     /// registered. The grammar's scanner only grows, and a production is never moved to another
     /// scanner, so the ids stay valid for the grammar and its clones.
     item_lexeme_ids: Vec<Option<usize>>,
+    /// The precedence the production gives its literals in the order among literals of one text
+    /// (`scanner::literal_order`), by which it takes a literal's token or yields none
+    /// ([`Scanner::admits`]); `None` for a production krust adds that only reads the literals of
+    /// the text's productions (`ProductionOptions::shares_literals`).
+    literal_order: Option<i32>,
     label: Option<Label>,
     token: bool,
     transparent: bool,
@@ -2578,12 +2510,7 @@ impl Grammar {
         if let Some(halt) = walk.halt {
             return (Err(ParseError::LexingHalt(Box::new(halt))), Vec::new());
         }
-        let readings = walk.readings();
-        let parsed = self.parse_in_context(start, input, context);
-        if let Some(halt) = walk.halt_after_parse(&parsed) {
-            return (Err(ParseError::LexingHalt(Box::new(halt))), Vec::new());
-        }
-        (parsed, readings)
+        (self.parse_in_context(start, input, context), walk.readings)
     }
 
     /// A parse: one filtered attempt and, when it fails, the diagnostic of the failure, within
@@ -2665,14 +2592,14 @@ impl Grammar {
     /// (refusing only where the expected sorts distinguish the readings is a later refinement,
     /// follow-up ticket `krust-literal-open-precise`).
     ///
-    /// A token the walk lexes by a decided reading's default, a literal token production's
-    /// literal level with a regex in a program view ([`TokenLexing::LiteralFirstTie`]), is no
-    /// halt; the walk notes it, and the parse records the reading ([`LexingWalk::readings`]).
-    /// A token of a literal that two token productions give two precedences, where the walk
-    /// cannot tell the readings apart but the parse's outcome can
-    /// ([`TokenLexing::DecidedByParse`]), is no halt of the walk either: the walk notes it, and
-    /// the stop is taken after the parse only where the readings' answers differ
-    /// ([`LexingWalk::halt_after_parse`]).
+    /// A token the walk lexes by a decided reading's default ([`TokenLexing::Readings`]), a
+    /// literal token production's literal beside a regex at its precedence or above
+    /// (literal-first), or a literal two productions give two precedences, lexed as the token
+    /// written at the higher (per-production, per-production-token), is no halt; in a program
+    /// view the walk notes it, and the parse records the reading ([`LexingWalk::readings`]).
+    /// The parse takes the decided lexing itself: a literal ranks over a regex in the scanner
+    /// ([`Scanner::winner`]), and only the productions that write the token taken scan it
+    /// ([`Scanner::admits`]).
     fn lexing_walk(&self, input: &str, context: ParseContext) -> LexingWalk {
         let mut walk = LexingWalk::default();
         let Some(view) = self.halt_view else {
@@ -2727,23 +2654,13 @@ impl Grammar {
                     walk.halt = Some(halt(reason));
                     return walk;
                 }
-                Some(TokenLexing::DecidedByParse {
-                    halt: reason,
-                    top_sort,
-                }) => {
-                    let token = &input[position..end];
-                    if !walk
-                        .decided_by_parse
-                        .iter()
-                        .any(|literal| literal.halt.token == token)
-                    {
-                        walk.decided_by_parse.push(DecidedByParse {
-                            halt: halt(reason),
-                            top_sort,
-                        });
+                Some(TokenLexing::Readings(readings)) => {
+                    for reading in readings {
+                        if !walk.readings.contains(&reading) {
+                            walk.readings.push(reading);
+                        }
                     }
                 }
-                Some(TokenLexing::LiteralFirstTie) => walk.literal_first_tie = true,
                 None => {}
             }
             position = end;
@@ -3539,8 +3456,9 @@ impl Grammar {
                     Some(_) => {
                         #[cfg(test)]
                         record_chart_dispatch(ChartDispatchKind::Scan, derivation_count, revisit);
-                        if let Some(end) =
-                            production.item_lexeme_ids[state.dot].and_then(|lexeme| {
+                        if let Some(end) = production.item_lexeme_ids[state.dot]
+                            .filter(|lexeme| self.scanner.admits(*lexeme, production.literal_order))
+                            .and_then(|lexeme| {
                                 self.scanner.matches(
                                     &self.layout,
                                     lexeme,

@@ -55,7 +55,7 @@ use crate::names::BuiltinSort;
 
 use super::disambiguation::parse_apply_priority;
 use super::parametric::concretize_parametric_productions;
-use super::scanner::{DeclarationSite, Item, Layout, Scanner, compile_item};
+use super::scanner::{DeclarationSite, Item, Layout, Scanner, compile_item, literal_order};
 use super::{
     CyclicDerivation, Grammar, LexingView, ParseError, ParseProvenance, ParserRole, Production,
     ProductionOptions,
@@ -1165,6 +1165,8 @@ impl Grammar {
             items,
             item_sort_ids,
             item_lexeme_ids,
+            literal_order: (!options.shares_literals)
+                .then(|| literal_order(options.token, options.precedence)),
             label,
             token: options.token,
             transparent: options.transparent,
