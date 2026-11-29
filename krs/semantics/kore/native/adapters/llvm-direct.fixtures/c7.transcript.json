@@ -18,7 +18,9 @@
   "reply": {
    "exit": 0,
    "output": "\\or{SortGeneratedTopCell{}}(Lblb{}())",
-   "log": ""
+   "log": "",
+   "guard": "systemd-scope",
+   "stack": "1048576"
   }
  }
 ]
