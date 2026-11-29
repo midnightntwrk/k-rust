@@ -670,8 +670,8 @@ reading = "kk:t532-float-atan2#ordinate-first"
 labels = ["KORE-NATIVE.t532-ordinate-first"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
-# host's, nearest with ties to even, a departure on an implementation's alternative (the entry holds
-# it as a [[note]]). Alternative: the text's rest, t142-rest-taken (the residual), killed by
+# host's, nearest with ties to even, the entry's reading nearest-even. Alternative: the text's rest,
+# t142-rest-taken (the residual), killed by
 # native/controls/c327-floatslice-t142-int2float-inexact. down and up are probe mutants, not written.
 [[default]]
 entry = "kk:t142-float-inexact-rounding"
@@ -681,14 +681,13 @@ labels = ["KORE-NATIVE.t142-inexact-conversion-nearest-even"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithCls): +Float, -Float, *Float and /Float at an exact result that
 # is no datum of the format are the host's, nearest with ties to even (overflow and underflow of the
-# exact result's sign), a departure on an implementation's alternative (the entry's [[note]]).
-# Alternative: the text's rest, t140-rest-taken (the residual), killed by
-# native/controls/c505-floatslice-t140-inexact-sum.
+# exact result's sign), the entry's reading nearest-even. Alternative: the text's rest,
+# t804-rest-taken (the residual), killed by native/controls/c505-floatslice-t140-inexact-sum.
 [[default]]
-entry = "kk:t140-float-ieee-references"
+entry = "kk:t804-float-inexact-arithmetic"
 parameter = "float-inexact-arithmetic-rounding"
-reading = "kk:t140-float-ieee-references#nearest-even"
-labels = ["KORE-NATIVE.t140-inexact-arithmetic-rounding"]
+reading = "kk:t804-float-inexact-arithmetic#nearest-even"
+labels = ["KORE-NATIVE.t804-inexact-arithmetic-rounding"]
 
 # FLOAT5 (kore.k, FLOATSLICE, fArithFmt): the four operations at operands of two formats have a value
 # of a format the text does not name, which kore.k does not carry (KK-WAVE0-S2-FLOAT-UNNAMED).

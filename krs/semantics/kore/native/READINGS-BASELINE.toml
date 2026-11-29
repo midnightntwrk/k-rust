@@ -55,6 +55,7 @@ strict = false
 "kk:t13-fn-no-equation#closure-none" = { status = "covered-by-mutant" }
 "kk:t13-fn-no-equation#rest" = { status = "uncovered", waits_on = "MUTCOV" }
 "kk:t142-float-inexact-rounding#down" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t142-float-inexact-rounding#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t142-float-inexact-rounding#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t142-float-inexact-rounding#up" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t143-float-special-operands/abs-infinity#abs-infinity" = { status = "uncovered", waits_on = "FLOATSLICE" }
@@ -432,6 +433,8 @@ strict = false
 "kk:t800-mint-kore-width#by-name" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t800-mint-kore-width#by-nat" = { status = "uncovered", waits_on = "KDEFAULTS" }
 "kk:t800-mint-kore-width#rest" = { status = "uncovered", waits_on = "KDEFAULTS" }
+"kk:t804-float-inexact-arithmetic#nearest-even" = { status = "uncovered", waits_on = "FLOATSLICE" }
+"kk:t804-float-inexact-arithmetic#rest" = { status = "uncovered", waits_on = "FLOATSLICE" }
 "kk:t766-token-sort-only-tokens#inhabited-includes-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t766-token-sort-only-tokens#only-dvs" = { status = "uncovered", waits_on = "TOKENSLICE" }
 "kk:t770-io-result-error-sorts#exhaustive" = { status = "uncovered", waits_on = "KDEFAULTS" }
