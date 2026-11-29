@@ -672,6 +672,22 @@ misunderstanding = "where the match is undecided as at t423-condnf-interim-taken
   replace = "=> explore(Cx, Rs, Sg, ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),"
 
 [[mutation]]
+id = "t13-condnf-cut-carry-dropped"
+misunderstanding = "a state cut by a left side it may meet (CONDNF's W1, \\and(T, \\not(L))) that steps by another rule passes its successors only the predicates it holds, and the cut is forgotten, so a successor stands in models where T is L's element too (against kk:t423-unstated-fact-conditional-end, settled: each final carries the condition under which it is reached, the same list in every model; ../SCHEMA.md 2.3, CONDNF, and k-rust-a8's spelling of 2026-11-29: the cut stands beside a successor as the predicate \\not(\\ceil(\\and(L, T))), T shares no element with L). The edit is the labelled rule t13-condnf-cut-steps (kore.k section 5b), which carries the state's predicates without its cuts. native/controls/c26-t14-inspected kills it (taken, a under \\ceil(\\and(g(b), g(f(c)))) alone and under \\ceil(\\and(g(f(c)), m)) alone, each without the other's \\not, against its four finals), krust krun of the mutant's own kcompile (KDC26)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t13-condnf-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>"
+  replace = "rule [t13-condnf-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condsOf(Sg), Us), Seen), Seen |Set listSet(condSuccs(condsOf(Sg), Us)), Fs, FL) ... </k>"
+
+[[mutation]]
+id = "t13-condnf-cut-interim-taken"
+misunderstanding = "a state cut by a left side it may meet that steps by another rule has no successor kore.k can write, since W1's cut \\and(T, \\not(L)) speaks of T's element and not of the successor's, and the run answers the cut verdict's interim ticket (against kk:t423-unstated-fact-conditional-end, settled, and ../SCHEMA.md 2.3, CONDNF, k-rust-a8's spelling of 2026-11-29: the cut is carried as the predicate \\not(\\ceil(\\and(L, T))), a fact of every model the branch stands for; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t13-condnf-cut-steps (kore.k section 5b), which answers the ticket the conds hold, as before KDC26. native/controls/c26-t14-inspected kills it (taken, KK-WAVE0-L3-UNSTATED, the ticket of m's verdict, the first split on, against its four finals), krust krun of the mutant's own kcompile (KDC26)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t13-condnf-cut-steps]: <k> stepped(Cx, Rs, Sg, St:KorePattern, Us, Q, Seen, Fs, FL)\n        => explore(Cx, Rs, Sg, Q unseen(condSuccs(condCarry(condsOf(Sg), St), Us), Seen), Seen |Set listSet(condSuccs(condCarry(condsOf(Sg), St), Us)), Fs, FL) ... </k>"
+  replace = "rule [t13-condnf-cut-steps]: <k> stepped(Cx, _, Sg, St:KorePattern, Us, _, _, _, _)\n        => ended(stopEnd(condTicket(condsOf(Sg)))) ... </k>"
+
+[[mutation]]
 id = "t14-condreq-interim-taken"
 misunderstanding = "where the step's one undecided verdict is a rule's requires, judged at its term part's valuation, and the judgment rests on a value no sentence names matched against a literal (kk:t14-total-no-equation's unnamed value, the requires p(3) = true at a total p with no equation), the run has no end kore.k can write, and it answers the interim ticket KK-WAVE0-S2-DV-MATCH (against t14, settled: which element p(3) is, is a fact the theory does not decide, and the end is the same under every hypothesis; kk:t01-rule-applies: the rule applies exactly where its requires holds; kk:t423-unstated-fact-conditional-end and ../SCHEMA.md 2.3, CONDNF's W3, k-rust-a8's ruling of 2026-11-28, which writes that end: the successor under the requires instantiated, and the other rule's successor under its \\not; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t14-condreq-verdict (kore.k section 5b), which makes no split. native/controls/c1890-condreq-unnamed-literal kills it (KK-WAVE0-S2-DV-MATCH against its two conditioned finals), krust krun of the mutant's own kcompile (KDCONDEND2)"
   [[mutation.edit]]
@@ -709,7 +725,7 @@ misunderstanding = "kk:c11-fn-no-equation's reading closure-none+undefined-rhs-d
 
 [[mutation]]
 id = "match-keeps-first-ticket"
-misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c26-t14-inspected (a rule whose verdict needs a missing apart fact written before one that inspects an unnamed value) kills it"
+misunderstanding = "of two unsupported verdicts that meet in the matcher's facts (two rules at a term, two arguments of a left side) the first is kept, so the answer depends on the order the text writes them in (against the step's reading of t02 (1) and (2): every rule of the least number is asked at a term, in no order, and a match is the conjunction of its arguments' matches). native/controls/c1935-two-tickets-unsplit (a rule whose verdict needs a missing apart fact, its left side with a variable so not split on, written before one that inspects an unnamed value) kills it; c26-t14-inspected did until KDC26 gave it a conditioned end"
   [[mutation.edit]]
   file = "kore.k"
   find = "rule worse(why(unsupported(T1)), why(unsupported(T2))) => why(unsupported(T2)) requires T2 <String T1"

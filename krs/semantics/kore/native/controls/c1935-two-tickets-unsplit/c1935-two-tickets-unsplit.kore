@@ -1,0 +1,37 @@
+[]
+module C1935-TWO-TICKETS-UNSPLIT
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  symbol Lblg{}(SortS{}) : SortS{} []
+  symbol Lblh{}(SortS{}) : SortS{} []
+  symbol Lblf{}(SortS{}) : SortS{} [function{}()]
+  // each constant denotes exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // g and f have exactly one value at every argument
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblg{}(K0:SortS{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblf{}(K0:SortS{}))) []
+  // no two constants denote one element
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(), Lbld{}())) []
+  // no element is both a g-term and d, nor both an h-term and d; nothing is written of g-terms and h-terms
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblg{}(X0:SortS{}), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblh{}(X0:SortS{}), Lbld{}())) []
+  // e: f(a) = b, the one equation of f
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortS{}, R} (X0:SortS{}, Lbla{}()), \top{R} ())), \equals{SortS{}, R} (Lblf{}(X0:SortS{}), \and{SortS{}} (Lblb{}(), \top{SortS{}} ()))) []
+  // d steps to g(f(c)), where no equation of f applies
+  axiom{} \rewrites{SortS{}} (Lbld{}(), Lblg{}(Lblf{}(Lblc{}()))) []
+  // h(X) steps to a: whether g(f(c))'s element is an h-term's is not written, and the left side has a variable
+  axiom{} \rewrites{SortS{}} (Lblh{}(X:SortS{}), Lbla{}()) []
+  // g(b) steps to a: whether g(f(c))'s element is g(b)'s asks which element f(c) is
+  axiom{} \rewrites{SortS{}} (Lblg{}(Lblb{}()), Lbla{}()) []
+endmodule []

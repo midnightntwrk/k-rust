@@ -72,6 +72,10 @@ t423-condnf-cut-dropped = ["silent"]
 t14-condreq-interim-taken = ["silent"]
 t14-condreq-not-taken-dropped = ["silent"]
 t14-condreq-lookup-dropped = ["silent"]
+# KDC26: a cut state that steps (CONDNF; a8's spelling \not(\ceil(\and(L, T))) of 2026-11-29): the
+# carried cut predicate dropped, and the interim ticket answered again.
+t13-condnf-cut-carry-dropped = ["silent"]
+t13-condnf-cut-interim-taken = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
