@@ -38,7 +38,9 @@
 //!   `unknown` ([`alone`]; an `accepts` projection names the reason `no-finished-end` where the
 //!   definition's missing `finished` end is why, [`Case::no_finished_end`]).
 //! - Any other refusal of the mutant's assembly (no parser for a variable's module, a missing
-//!   variable) is a fault of the mutant's grammar, not of the text: `unknown`.
+//!   variable) is a fault of the mutant's grammar, not of the text: `unknown`. So is a parse
+//!   k-rust leaves undecided (its checked inference's engines disagreeing, or a lexing halt at a
+//!   token that may depend on an open point of K's text), which is no rejection.
 //!
 //! A program of O both sides reject (the mutant at parse, the baseline's run at every end) agrees
 //! and is not run: the mutant's pipeline never runs it, so the campaign call's O leaves it out

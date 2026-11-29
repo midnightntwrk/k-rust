@@ -1,0 +1,48 @@
+llvm: only f's attribute list differs
+function symbol Lblf{}(SortA{}) : SortA{}
+[
+  function{}(),
+  org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,16,4,22)"),
+  org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(probe22.k)"),
+  symbol'Kywd'{}("f")
+]
+injective symbol Lblf{}(SortA{}) : SortA{}
+[
+  function{}(),
+  injective{}(),
+  org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,16,4,22)"),
+  org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(probe22.k)"),
+  symbol'Kywd'{}("f")
+]
+haskell: only f's attribute list differs
+function symbol Lblf{}(SortA{}) : SortA{}
+[
+  function{}(),
+  org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,16,4,22)"),
+  org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(probe22.k)"),
+  symbol'Kywd'{}("f")
+]
+injective symbol Lblf{}(SortA{}) : SortA{}
+[
+  function{}(),
+  injective{}(),
+  org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,16,4,22)"),
+  org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(probe22.k)"),
+  symbol'Kywd'{}("f")
+]
+krust: only f's attribute list differs
+function symbol Lblf{}(SortA{}) : SortA{}
+[
+  function{}(),
+  org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,16,4,22)"),
+  org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(probe22.k)"),
+  symbol'Kywd'{}("f")
+]
+injective symbol Lblf{}(SortA{}) : SortA{}
+[
+  function{}(),
+  injective{}(),
+  org'Stop'kframework'Stop'attributes'Stop'Location{}("Location(3,16,4,22)"),
+  org'Stop'kframework'Stop'attributes'Stop'Source{}("Source(probe22.k)"),
+  symbol'Kywd'{}("f")
+]

@@ -15,7 +15,8 @@
 //! [`admits`] says the host's memory holds it beside the jobs in flight, each counted at the
 //! declared peak (`[budget] memory_mb`, 0 where undeclared), with a reserve kept free; with no job
 //! in flight the next starts whatever the memory, so every job is made. Admission is asked again
-//! only when a job ends, never on a timer. The memory is read as `compare` reads it
+//! only when a job ends or what it counts is given back (a load held, a lead's runs, a job
+//! waiting), never on a timer. The memory is read as `compare` reads it
 //! ([`crate::compare::jobs::memory_reader`]: the kernel's `MemAvailable`, or a test's).
 //!
 //! Every worker thread gets [`DEFINITION_STACK_BYTES`] of stack: the stack `kink-flow`'s command
@@ -73,14 +74,24 @@ struct InFlight {
     /// The loads held unadopted ([`Held`]) and the sum of their declared peaks.
     held: usize,
     held_kib: u64,
+    /// The jobs of a call's own pool ([`Admission::enter`]) waiting for admission, before which
+    /// no work ahead is admitted.
+    waiting: usize,
+    /// The mutant runs drawn by leads ([`Drawn`]), and the most drawn at once.
+    runs: usize,
+    runs_most: usize,
+    /// The most runs one lead kept ([`Drawn::settle`]).
+    lead_most: usize,
 }
 
 /// The admission of every job of one command (`run --jobs`): the per-call pool
 /// ([`run_admitted`]) and the leads made ahead across mutations (`crate::search`) ask the same
 /// one, so that at most `ceiling` jobs of the command are in flight at once, and the memory holds
 /// the declared peak of each beside the reserve, whichever pool queued them. A job asks again
-/// only when another ends ([`Entered`] dropped), never on a timer; with no job in flight the next
-/// starts whatever the memory, so every job is made.
+/// only when another ends ([`Entered`] dropped) or what it counts is given back ([`Held`],
+/// [`Drawn`], a call's job waiting admitted), never on a timer; with no job in flight a call's
+/// next job starts whatever the memory, so every job of a call is made. A call's own jobs come
+/// before the leads ([`Admission::enter_ahead`]).
 pub struct Admission {
     jobs: Jobs,
     memory: MemoryReader,
@@ -128,6 +139,105 @@ impl Drop for Held {
     }
 }
 
+/// The mutant runs the leads made ahead may hold (`run --jobs`, kink-flow `search::ahead`): each
+/// lead draws at most `cap` of the `budget` shared by every lead, in flight or made, and by the
+/// lead a call took until that call ends ([`Admission::enter_ahead`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct LeadRuns {
+    pub cap: usize,
+    pub budget: usize,
+}
+
+/// Mutant runs a lead drew from its command's [`LeadRuns`] budget: first the most it may run
+/// (its test limit), then, once it was made, the runs its session keeps ([`Self::settle`]). Once
+/// dropped they are drawn no more, and every job waiting for admission asks again.
+pub struct Drawn {
+    admission: std::sync::Arc<Admission>,
+    runs: usize,
+}
+
+impl Drawn {
+    /// How many runs are drawn: before the lead runs, the most it may run.
+    #[must_use]
+    pub const fn runs(&self) -> usize {
+        self.runs
+    }
+
+    /// Gives back every run drawn past `kept`, the runs the lead's session keeps (a lead that
+    /// killed first, was refused, or kept no run gives back what it did not keep).
+    pub fn settle(&mut self, kept: usize) {
+        let kept = self.trim(kept);
+        let mut in_flight = self
+            .admission
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        in_flight.lead_most = in_flight.lead_most.max(kept);
+    }
+
+    /// Gives back every run drawn past `most`, before the job runs: a job ahead that runs one
+    /// program (a rest job, [`AheadPlace::rest`]) admitted with the draw of the lead that was
+    /// first in the queue when it asked. Returns the runs still drawn.
+    pub fn trim(&mut self, most: usize) -> usize {
+        let most = most.min(self.runs);
+        let mut in_flight = self
+            .admission
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        in_flight.runs = in_flight.runs.saturating_sub(self.runs - most);
+        self.runs = most;
+        self.admission.changed.notify_all();
+        most
+    }
+}
+
+/// Where a job ahead (`run --jobs`, kink-flow `search::ahead`) stands in its queue: by its
+/// mutation's turn, then by its slot in that turn's call, the lead first and each rest job at
+/// its place in the call's order after it. A worker admitted takes the least, so a nearer turn's
+/// work goes first: the turn the calling thread reaches next is the one whose waiting jobs it
+/// drops, and the one whose made jobs it takes first.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct AheadPlace {
+    pub turn: usize,
+    pub slot: usize,
+}
+
+impl AheadPlace {
+    /// The lead of `turn`'s call.
+    #[must_use]
+    pub const fn lead(turn: usize) -> Self {
+        Self { turn, slot: 0 }
+    }
+
+    /// The rest job of `turn`'s call at `place` of the call's order.
+    #[must_use]
+    pub const fn rest(turn: usize, place: usize) -> Self {
+        Self {
+            turn,
+            slot: place + 1,
+        }
+    }
+
+    /// The place in the call's order of a rest job; `None` for the lead.
+    #[must_use]
+    pub const fn place(self) -> Option<usize> {
+        self.slot.checked_sub(1)
+    }
+}
+
+impl Drop for Drawn {
+    fn drop(&mut self) {
+        let mut in_flight = self
+            .admission
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        in_flight.runs = in_flight.runs.saturating_sub(self.runs);
+        self.admission.changed.notify_all();
+    }
+}
+
 impl Admission {
     /// The admission of `jobs`, reading the memory as the calling thread reads it (a test sets
     /// its memory there).
@@ -150,16 +260,44 @@ impl Admission {
     /// Waits until the next job is admitted, and counts it in flight from then until the answer
     /// is dropped. Every load held ([`Self::hold`]) counts against the memory, not the ceiling,
     /// and the job starts whatever the memory when no job is running, so a job never waits for
-    /// a held load to be given back.
+    /// a held load to be given back. While it waits, no work ahead is admitted
+    /// ([`Self::enter_ahead`]).
     pub fn enter(&self) -> Entered<'_> {
-        self.enter_when(false)
+        self.enter_when(None).0
     }
 
     /// [`Self::enter`] for work ahead (a lead made for a mutation to come): it starts only where
     /// the memory holds it beside every job in flight and every load held, each load held also
-    /// counted against the ceiling, unless nothing at all is running or held.
-    pub fn enter_ahead(&self) -> Entered<'_> {
-        self.enter_when(true)
+    /// counted against the ceiling, unless nothing at all is running or held; never while a job
+    /// of a call's own pool waits for admission; and only where the leads' runs drawn are fewer
+    /// than `runs.budget`. It draws the most runs the lead may make: `runs.cap`, or what is left
+    /// of the budget where that is less, at least one.
+    ///
+    /// A call's own jobs come first because the call is the command's critical path: nothing of
+    /// its row is written until it ends, and a lead is work for a later turn that the turn drops
+    /// when it is not made by then. Without it a lead woken by the same job's end as a waiting
+    /// call job could take the slot first, and keep it for every run it drew.
+    pub fn enter_ahead(self: &std::sync::Arc<Self>, runs: LeadRuns) -> (Entered<'_>, Drawn) {
+        let (entered, drawn) = self.enter_when(Some(runs));
+        (
+            entered,
+            Drawn {
+                admission: std::sync::Arc::clone(self),
+                runs: drawn,
+            },
+        )
+    }
+
+    /// The most mutant runs the leads drew at once ([`Self::enter_ahead`]), and the most one lead
+    /// kept ([`Drawn::settle`]).
+    #[cfg(test)]
+    #[must_use]
+    pub fn lead_runs_most(&self) -> (usize, usize) {
+        let in_flight = self
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        (in_flight.runs_most, in_flight.lead_most)
     }
 
     /// A load held unadopted (a lead's, kink-flow `search::ahead`), counted at the declared peak
@@ -179,41 +317,70 @@ impl Admission {
         }
     }
 
-    fn enter_when(&self, ahead: bool) -> Entered<'_> {
+    /// Admits a job of a call's own pool (`ahead` `None`) or a lead, and the runs the lead drew.
+    fn enter_when(&self, ahead: Option<LeadRuns>) -> (Entered<'_>, usize) {
         let peak_kib = peak_kib(self.jobs.memory_mb);
         let mut in_flight = self
             .in_flight
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        // Whether this job of a call's own pool is counted waiting.
+        let mut waits = false;
         loop {
+            // A lead starts only once no call job waits and the budget has a run left; neither
+            // has an idle escape, since a lead not made is only dropped at its turn.
+            // A budget of at least one run, so that every lead waiting is admitted once the
+            // leads drawn before it are given back.
+            let ahead_free = ahead
+                .is_none_or(|runs| in_flight.waiting == 0 && in_flight.runs < runs.budget.max(1));
             // With nothing in flight the memory is not read: the job starts.
-            let idle = in_flight.count == 0 && (!ahead || in_flight.held == 0);
-            let admitted = idle || {
-                let read: Option<Memory> = (self.memory)();
-                admits(
-                    read.map(|memory| memory.available_kib),
-                    read.map_or(0, |memory| reserve_of(self.jobs.reserve_kib, memory)),
-                    peak_kib,
-                    in_flight.kib.saturating_add(in_flight.held_kib),
-                    // A held load counts against the memory, and against the ceiling only for
-                    // work ahead, so that held leads never narrow a call's own pool.
-                    if ahead {
-                        in_flight.count + in_flight.held
-                    } else {
-                        in_flight.count
-                    },
-                    self.jobs.ceiling.get(),
-                )
-            };
+            let idle = in_flight.count == 0 && (ahead.is_none() || in_flight.held == 0);
+            let admitted = ahead_free
+                && (idle || {
+                    let read: Option<Memory> = (self.memory)();
+                    admits(
+                        read.map(|memory| memory.available_kib),
+                        read.map_or(0, |memory| reserve_of(self.jobs.reserve_kib, memory)),
+                        peak_kib,
+                        in_flight.kib.saturating_add(in_flight.held_kib),
+                        // A held load counts against the memory, and against the ceiling only
+                        // for work ahead, so that held leads never narrow a call's own pool.
+                        if ahead.is_some() {
+                            in_flight.count + in_flight.held
+                        } else {
+                            in_flight.count
+                        },
+                        self.jobs.ceiling.get(),
+                    )
+                });
             if admitted {
+                if waits {
+                    // Work ahead held back for this job asks again.
+                    in_flight.waiting -= 1;
+                    self.changed.notify_all();
+                }
                 in_flight.count += 1;
                 in_flight.kib = in_flight.kib.saturating_add(peak_kib);
-                return Entered {
-                    admission: self,
-                    peak_kib,
-                };
+                let drawn = ahead.map_or(0, |runs| {
+                    let drawn = runs.cap.max(1).min(runs.budget.max(1) - in_flight.runs);
+                    in_flight.runs += drawn;
+                    in_flight.runs_most = in_flight.runs_most.max(in_flight.runs);
+                    drawn
+                });
+                return (
+                    Entered {
+                        admission: self,
+                        peak_kib,
+                    },
+                    drawn,
+                );
             }
-            // Woken when a job ends, the one event that changes the answer.
+            if ahead.is_none() && !waits {
+                waits = true;
+                in_flight.waiting += 1;
+            }
+            // Woken when a job ends, a load or a lead's runs are given back, or a call job
+            // waiting is admitted: the events that change the answer.
             in_flight = self
                 .changed
                 .wait(in_flight)
@@ -316,5 +483,113 @@ mod tests {
         assert!(most.load(std::sync::atomic::Ordering::SeqCst) <= 3);
         assert_eq!(Jobs::of(NonZeroUsize::new(1), None, None), None);
         assert_eq!(Jobs::of(None, None, None), None);
+    }
+
+    /// A call's job waiting for admission is admitted before work ahead that a slot freed by the
+    /// same job's end would admit, and leads draw their runs from one budget: each at most its
+    /// cap, none while the budget is spent, and what a lead does not keep given back at once.
+    #[test]
+    fn a_calls_job_comes_before_work_ahead_and_leads_draw_from_one_budget() {
+        use std::sync::Arc;
+        use std::sync::mpsc::channel;
+        // A host whose memory holds every job, so that only the ceiling and the budget admit.
+        crate::compare::jobs::TEST_MEMORY.with(|memory| {
+            memory.set(Some(|| {
+                Some(Memory {
+                    available_kib: u64::MAX / 4,
+                    total_kib: 1 << 30,
+                })
+            }));
+        });
+        let admission = Arc::new(Admission::new(
+            Jobs::of(NonZeroUsize::new(2), None, None).unwrap(),
+        ));
+        let runs = LeadRuns { cap: 3, budget: 4 };
+        let waiting = |admission: &Admission| {
+            admission
+                .in_flight
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .waiting
+        };
+        let (sent, order) = channel();
+        let (first, second) = (admission.enter(), admission.enter());
+        std::thread::scope(|scope| {
+            let (release, released) = channel::<()>();
+            let call = sent.clone();
+            let admitted = &admission;
+            scope.spawn(move || {
+                let admission = admitted;
+                let entered = admission.enter();
+                call.send("call").unwrap();
+                released.recv().unwrap();
+                drop(entered);
+            });
+            while waiting(&admission) == 0 {
+                std::thread::yield_now();
+            }
+            let ahead = sent.clone();
+            let lead = scope.spawn(move || {
+                let (entered, drawn) = admitted.enter_ahead(runs);
+                ahead.send("ahead").unwrap();
+                drop(entered);
+                drawn
+            });
+            // One slot frees: the call's job takes it, whichever thread wakes first.
+            drop(first);
+            assert_eq!(order.recv().unwrap(), "call");
+            drop(second);
+            assert_eq!(order.recv().unwrap(), "ahead");
+            release.send(()).unwrap();
+            let mut drawn = lead.join().unwrap();
+            assert_eq!(drawn.runs(), 3);
+            // One run is left: the next lead draws it, and a third waits for runs given back.
+            let (entered, mut next) = admission.enter_ahead(runs);
+            drop(entered);
+            assert_eq!(next.runs(), 1);
+            let third = scope.spawn(|| {
+                let (entered, drawn) = admission.enter_ahead(runs);
+                drop(entered);
+                drawn.runs()
+            });
+            drawn.settle(1);
+            assert_eq!(third.join().unwrap(), 2);
+            next.settle(0);
+            assert_eq!(admission.lead_runs_most(), (4, 1));
+            // A rest job admitted with a lead's draw keeps one run of it, and gives back the
+            // rest at once; that is no lead's keep.
+            let (entered, mut rest) = admission.enter_ahead(runs);
+            drop(entered);
+            assert_eq!((rest.runs(), rest.trim(1)), (3, 1));
+            let (entered, more) = admission.enter_ahead(runs);
+            drop(entered);
+            assert_eq!(more.runs(), 2);
+            assert_eq!(admission.lead_runs_most(), (4, 1));
+        });
+    }
+
+    /// Jobs ahead are taken by turn, then by slot: a nearer turn's rest jobs before a farther
+    /// turn's lead, and within a turn the lead before its rest, the rest in its call's order.
+    #[test]
+    fn work_ahead_is_taken_by_turn_then_by_place() {
+        let mut queue = std::collections::BTreeSet::new();
+        queue.insert(AheadPlace::lead(3));
+        queue.insert(AheadPlace::rest(2, 3));
+        queue.insert(AheadPlace::rest(2, 1));
+        queue.insert(AheadPlace::lead(2));
+        queue.insert(AheadPlace::rest(4, 0));
+        let taken = std::iter::from_fn(|| queue.pop_first())
+            .map(|at| (at.turn, at.place()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            taken,
+            [
+                (2, None),
+                (2, Some(1)),
+                (2, Some(3)),
+                (3, None),
+                (4, Some(0))
+            ]
+        );
     }
 }

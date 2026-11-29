@@ -10,15 +10,15 @@
 #   The text: as c1408's, with rem at (R, Range) : R (RANGEMAP.removeRng, not total) in place of upd. Write
 #   n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and [a, b) for LblRangeMap'Coln'Range{}(a, b).
 #   The start is r(([0, 5) r|-> 1) [ [4, 2) <- undef ]): [4, 2) holds no key (t717 (1)).
-#   The strict end. t717 (2) reads 574-576 as giving M at such a range (remove-unchanged), and the entry
-#   names a second reading at the point remove-improper-range, remove-no-value, on an implementation's
-#   measured behaviour; under remove-unchanged the end is the one final r([0, 5) r|-> 1), under
-#   remove-no-value the start denotes nothing and the end is done of the empty set. Two readings of the
-#   unsettled entry part the end at that point (../SCHEMA.md 2.3, "Which end"): open on
-#   kk:t717-rangemap-update-improper-range.
+#   The strict end. t717 (2) reads 574-576 as giving M at such a range, and the text holds no other value
+#   there: remove-improper-range is no open point of the entry and has no reading of its own (t717 (2),
+#   (4)), so the point is settled by the text (expect.ts, CONTROL_DEPART_END). No rewrite
+#   axiom is written, so the start is final (kk:t06-final-configuration), and it denotes r([0, 5) r|-> 1):
+#   the strict end is that one final. The departure row's llvm column, an implementation's measured
+#   abort, gives no value (mutant remove-no-value), no reading of the text.
 #   The end under the registry's decided default rest (parameter rangemap-remove-improper-range, a
-#   departure, kcore/open-points.toml): in each interpretation the removal is M or has no value (the
-#   text's M and the measured no-value have no common outcome). So the application rem(M, [4, 2)) denotes
+#   departure from the text, kcore/open-points.toml): in each interpretation the removal is M or has no
+#   value (the text's M and the measured no-value have no common outcome). So the application rem(M, [4, 2)) denotes
 #   M in some interpretations and nothing in others, and no value it names; the end holds the application
 #   itself, as at a decided rest elsewhere (kk:t13-fn-no-equation's rest; the world controls c995 and
 #   c1125): r(rem(M, [4, 2))) denotes r(M) where the removal is M and nothing where it has none, so the one

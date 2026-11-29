@@ -1,0 +1,14 @@
+claim #1: failed (1 states, 0 unexplored)
+  stuck at depth 0
+    \and{SortGeneratedTopCell{}}(
+      Lbl'-LT-'generatedTop'-GT-'{}(
+        Lbl'-LT-'k'-GT-'{}(
+          kseq{}(inj{SortA{}, SortKItem{}}(Lblhold{}(VarX:SortA{}, Lblc{}())), dotk{}())
+        ),
+        Lbl'-LT-'generatedCounter'-GT-'{}(Var'Unds'Gen0:SortInt{})
+      ),
+      \and{SortGeneratedTopCell{}}(
+        \ceil{SortA{}, SortGeneratedTopCell{}}(Lblf{}(Lblc{}())),
+        \equals{SortA{}, SortGeneratedTopCell{}}(Lblf{}(VarX:SortA{}), Lblf{}(Lblc{}()))
+      )
+    )

@@ -45,9 +45,14 @@
 #   written here; guard (2) is at "null", where both agree, and puts SortJSON{} at String2JSON's
 #   result as well as at JSON2String's argument.
 #   What this control tells. A reader that gives j2s no value at the object (taking t795's no-value
-#   reading syntax beyond an entry alone, or failing to recognise SortJSON{} by its name) ends {e}; one
-#   that gives s2j("null") no value ends {d}; one that does not read JSON's sorts at all gives neither
-#   guard and leaves go final, {go}.
+#   reading syntax beyond an entry alone) ends {e}; one that gives s2j("null") no value ends {d}. A
+#   reader that does not recognise SortJSON{} by its name (t798 not read) puts j2s and s2j at signatures
+#   at which K's text does not state their hooks, kk:t207-hook-result-sort (7)'s point. Under t207's
+#   decided default hook-carries each is the library operation at its declared signature, so t475's
+#   values stand there and that reader ends {d, e}, this end: the control does not tell it apart. Only
+#   under t207's rest are the two values unstated there, each guard holding in an interpretation that
+#   gives its application an element and not in one that gives none; a reader that gives both none
+#   holds neither guard and leaves go final, {go}.
 
 [inputs]
 DEF = { "$file" = "c1320-sort-json-conversions.kore" }

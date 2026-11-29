@@ -61,8 +61,10 @@
 //! is rejected at a stage where it is refused there for what the stage reads: `input` where the
 //! decoder refuses its program's bytes or a typed input's document (not after a file the document
 //! names failed to be read, and not for kink's own refusals of a binding), `parse` where a K text
-//! it binds does not parse (not where the grammar gives no parser, `InputError::Grammar`, nor where
-//! the program text is read at a `start_sort` no module declares, at which no text parses). Such a
+//! it binds does not parse (not where the grammar gives no parser, `InputError::Grammar`, not where
+//! k-rust leaves the parse undecided, `InputError::InferenceDisagreement` or
+//! `InputError::LexingHalt`, nor where the program text is read at a `start_sort` no module
+//! declares, at which no text parses). Such a
 //! program is not refused: its statement is met ([`ProgramAdmission::rejected`]). One that
 //! admission admits is not refused either: its statement is unmet, a finding about the
 //! specification, which accepts what the corpus says it must not. One refused at the other stage
@@ -1314,7 +1316,8 @@ impl<'a> InputSession<'a> {
     /// [`Self::test_case`] with the initial configuration's exclusion ([`Self::exclusion`]),
     /// read once for both the value check and the program's admission; a refusal of a K text
     /// that does not parse rejects the program at the stage `parse` ([`Refused`]), and one of a
-    /// grammar that gives no parser does not (`InputError::Grammar`).
+    /// grammar that gives no parser does not (`InputError::Grammar`), nor one of a parse k-rust
+    /// leaves undecided (`InputError::InferenceDisagreement`, `InputError::LexingHalt`).
     fn case(
         &mut self,
         program: &Program,

@@ -134,7 +134,9 @@ no-value = ["c119-kdefaults-t208-no-value"]
 
 # kore.k section 3. Alternatives: stated-laws-only, t396-stated-laws-only-taken (c125) and, at the
 # apart fact, t396-stated-laws-only-taken-apart (c170-nomodel-t396-unit-ctor, since NOMODEL); no-confusion is recorded in
-# UNMUTATED.toml.
+# UNMUTATED.toml. The no-model check under the unit law (kore.k section 3, unitNoModel) reads both
+# rules through oneWayWhy and apartWhy; c125, c170 and c172-nomodel-t409-pair, whose ends are no model
+# by that check, are strict open on t396 with a [default_end] under constructors-for-sort (KDT396).
 [[default]]
 entry = "kk:t396-ctor-attribute-alone"
 parameter = "constructor-attribute-meaning"
@@ -447,11 +449,15 @@ labels = ["KORE-NATIVE.t183-substr-negative-start"]
 # COLLSLICE (HOOK-PLAN.md 5 (e), slice C3): two Set cell collections with an instance in common
 # have no concatenation, the Set sort's nilpotence carried to the collection's sort (kore.k
 # section 12, crossed at collCellSet). Controls: native/controls/c230-collslice-t207-cell-set-shared.
+# KDGAPS2 (KCore rel35, the row's scope at t207 (7)): FFI.free at one argument and a declared result
+# sort other than SortK{}, where the library's value .K is no element of that sort, has no value
+# (kore.k section 11, encodeH at hDotK). Control: native/controls/c1203-kdparam-t207-free-other-sig,
+# {}; rest's reading there, t207-free-off-sort-rest-taken, the residual c(fr(5)).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
@@ -964,8 +970,9 @@ labels = ["KORE-NATIVE.t717-update-improper-no-value"]
 
 # RANGE3: the removal at a range that holds no key, decided rest; since RANGE4 the application's
 # residual of unknown definedness, the rerun's mark read back by rmOn (kore.k section 12 (d), rmRem,
-# and removeAll's rmRemOne). Alternatives: remove-unchanged,
-# t717-remove-improper-range-remove-unchanged-taken; remove-no-value,
+# and removeAll's rmRemOne). Alternatives, the departure row's column mutants (the point has no
+# reading of its own, t717 (2), (4)): remove-unchanged, the text's M,
+# t717-remove-improper-range-remove-unchanged-taken; remove-no-value, the llvm column's,
 # t717-remove-improper-range-remove-no-value-taken. Control: native/controls/c1409-rangebuf-t717-remove-improper.
 [[default]]
 entry = "kk:t717-rangemap-update-improper-range"
