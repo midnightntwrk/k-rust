@@ -373,6 +373,18 @@ t789-any-member-taken = ["defaults"]
 t771-remove-none-unread = ["hooks"]
 t296-world-none-unread = ["hooks"]
 t778-free-rest-unread = ["hooks"]
+# Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
+# from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
+# kk:t456-list-mint-variants-off-range's (rest; a probe of the policy's other pick at a top-bit-1
+# index), and a probe of LIST.in at the empty list (kk:t504-list-membership-list2set, settled).
+t356-make-rest-taken = ["defaults"]
+t356-update-all-rest-taken = ["defaults"]
+t356-fill-rest-taken = ["defaults"]
+t356-update-all-from-back-taken = ["defaults"]
+t356-fill-from-back-taken = ["defaults"]
+t456-rest-taken = ["defaults"]
+t456-update-top-bit-no-value = ["defaults"]
+c1-list-in-empty-true = ["collections"]
 # KDMUTWAD: the family entries' own readings of t468's point at the world classes (t787 wIo, t775 wKrefl,
 # t781 wTimer, t788 wFfi) and at t792's undescribed KREFLECTION hooks, decided rest by t468's row:
 # closure-none (no value) and any-member (one unnamed value) are those entries' readings.

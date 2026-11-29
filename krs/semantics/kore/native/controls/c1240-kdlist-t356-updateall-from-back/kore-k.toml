@@ -1,0 +1,39 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1240-kdlist-t356-updateall-from-back.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   LIST.updateAll at a negative index whose replaced items lie within the list counted from its end,
+#   kk:t356-list-off-range (4)'s point updateList(L, -1, ListItem(8)) at L = k(1), k(2).
+#   The text: c1021's (S, KItem, N hooked INT.Int, L hooked LIST.List with concat cat, element el at
+#   KItem and unit nil; q and k constructors, K-shaped; ua hooked LIST.updateAll at (L, N, L) : L,
+#   function{}() and not total, as K's text declares updateList, domains.md:998, so it passes
+#   kk:t405-hook-attribute [ruling.kore] (2)'s test). No name is read.
+#   Let L12 be cat(el(k(1)), el(k(2))), the sequence k(1), k(2) (kk:t34-collection-values).
+#   The start is q(ua(L12, -1, el(k(8))), nil, nil, k(0), 0).
+#   The point. updateList(dest, index, src) is dest with the N elements starting at index replaced by
+#   src's, N the size of src (domains.md:993-995). Here N = 1 and index = -1: -K <= index with K = 2, and
+#   index + N = 0 <= 0, so the element replaced lies within the list counted from its end, t356 (4)'s
+#   window. "starting at `index`" does not say whether L[i]'s count from the end (960-963) holds: the
+#   point is open between from-back-update (the element L[-1] gets replaced, the value k(1), k(8)),
+#   no-value and rest (t356 (6)).
+#   The strict end. Under from-back-update the start is q(k(1), k(8), nil, nil, k(0), 0), under no-value
+#   it denotes nothing, under rest it is q at whatever list the interpretation gives or nothing: the end
+#   is open on kk:t356-list-off-range.
+#   The end under the registry's decided default no-value (parameter list-off-range,
+#   kcore/open-points.toml). ua's application has no value, so q at an argument with no value has none
+#   (kk:t10-fn-innermost (2)): the start denotes nothing, and the end is done of the empty set
+#   (kk:t07-undefined-initial-term). The application sits in the start, so no kk:t03-applied-rule-blocks
+#   default is leaned on. It kills t356-update-all-from-back-taken (a final q(cat(el(k(1)), el(k(8))),
+#   ...)) and t356-update-all-rest-taken (the hook ticket). Kept apart from c1241 (fillList at the same
+#   window): each ends {} under the default.
+
+[inputs]
+DEF = { "$file" = "c1240-kdlist-t356-updateall-from-back.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1240-KDLIST-T356-UPDATEALL-FROM-BACK"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
