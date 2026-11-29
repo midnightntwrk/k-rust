@@ -17,8 +17,12 @@
 #   element sumEI(a, v), and the written kore.txt:78 is false there.
 #   The end. r's left side sumEI(E, I) matches sumEI(a, v) at E = a, I = v: r applies, and the successor
 #   is c, one element. c and sumEI both carry constructor{}() and c is named by no overload attribute,
-#   so they are apart (kk:t396-ctor-attribute-alone, default constructors-for-sort), r does not
-#   apply to c, and the end is the finals {c}. Under kk:t407-overload-uncovered#distinct (t197's
+#   so they are apart (kk:t396-ctor-attribute-alone, default constructors-unless-equated: the one
+#   no-claim equation of the text, the overload axiom (:23), has sumEE on its left side and sumEI on its
+#   right, so neither c nor sumEI heads the left side of one, and each keeps its no confusion, as the
+#   reading's statement says of the more specific symbol on an overload axiom's right; the \equals of
+#   :13-18 stand under \exists and give no value; the other readings of t396 state the same apart, the
+#   equation speaking of no pair of c and sumEI), r does not apply to c, and the end is the finals {c}. Under kk:t407-overload-uncovered#distinct (t197's
 #   distinct, the restriction dropped) the start is apart from every sumEI term and the end is
 #   {sumEE(a, inj(v))}; under #as-written the theory has no model at that pair.
 #   The strict end. Since distinct and as-written move the end, at both points, the strict end is open on
