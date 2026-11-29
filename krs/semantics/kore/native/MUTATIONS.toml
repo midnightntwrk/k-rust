@@ -3866,6 +3866,24 @@ misunderstanding = "a BOOL hook's own equations and equalities are not decided a
   replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _) => E'''
 
 [[mutation]]
+id = "hook-eq-coll-order-ticket-kept"
+misunderstanding = "a collection concatenation's own associativity and unit sentences (as kompile writes them in every text's prelude for _List_, _Map_ and _Set_) are not decided against the hook, kore.k before HOOKEQC: every application of the concatenation answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though each is one of kk:t34-collection-values [ruling.kore] (2)(b)'s sentences, which the hook attribute adds at the sort (kk:t405-hook-attribute (D)), true of the hook at every element, and for SET.Set and MAP.Map also where one side has no value, the other then having none; a sentence true of the hook adds no value (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)). The edit is at the labelled rule t34-hook-eq-order-sifted (kore.k, section 9, HOOKEQC). native/controls/c1617-hookeqc-t34-list-order-eqs kills it: the final b(1, elem(2)) against the ticket; native/controls/c1618-hookeqc-t34-set-order-eqs too: the finals b(1, elem(2)) and b(2, elem(1)) against the ticket (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-order-sifted]: ccKeepAt(true, E, At, Sy, F:KoreSymbolId) => ccSet(E, F, ccSift(At, Sy, F, eqsAt(E, F)))'''
+  replace = '''rule [t34-hook-eq-order-sifted]: ccKeepAt(true, E, _, _, _) => E'''
+
+[[mutation]]
+id = "hook-eq-coll-unit-unchecked"
+misunderstanding = "a sentence of a collection concatenation's right unit form, concat(K, unit()) = R, is taken as the unit sentence of kk:t34-collection-values [ruling.kore] (2)(b) whatever its right side R, so it is dropped as adding no value even where R is not K and the sentence is false of the hook, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; its point (3): the list of one element is not the list of none). The edit is at the labelled rule t34-hook-eq-unit-right (kore.k, section 9, HOOKEQC). native/controls/c1619-hookeqc-t34-list-unit-false-kept kills it: concat(K, unit()) = unit() kept, the interim ticket (waived to nomodel(kk:t340-hook-eq-values) in FLOW.toml), against the final b(1, elem(2)) (krust krun of the mutant's own kcompile, answer.ts) [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t34-hook-eq-unit-right]: ccUnitR(At, Sy, F:KoreSymbolId, V:KorePattern, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), Q:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V) andBool V ==K Q'''
+  replace = '''rule [t34-hook-eq-unit-right]: ccUnitR(At, Sy, F:KoreSymbolId, V:KorePattern, `kore'App`(U:KoreSymbolId, .KoreSorts, .KorePatterns), _:KorePattern)
+    => ccUnit(Sy, At, F, U) andBool ccVar(V)'''
+
+[[mutation]]
 id = "t38-one-substitution-taken"
 misunderstanding = "a rule whose left side holds a collection pattern gives one successor, at one of the valuations under which its pattern denotes the configuration's collection, as a matcher that stops at the first match does (against kk:t38-collection-patterns, settled: [ruling] \"a rule gives a successor for each such substitution\", reason (2): the rule is an axiom that holds at every valuation, and at each every element the left side denotes has a successor among those the right side denotes). The edit is at the labelled rule t38-successor-each-substitution (kore.k section 5, resOf), which keeps the first valuation of matchedAll and drops the others. native/controls/c1900-kdcoll-t38-elem-beside-frame kills it: a(K |-> V M) => b(K, M) at a((1 |-> 2) (3 |-> 4)) ends {b(1, 3 |-> 4), b(3, 1 |-> 2)}, taken only the first; native/controls/c1903-kdcoll-t39-cell-elem-frame (the same at a cell collection) and c278-n16-map-two-frames (four splits) too (krust krun of the mutant's own kcompile, diff.ts, KDCOLL) [premise: collections]"
   [[mutation.edit]]

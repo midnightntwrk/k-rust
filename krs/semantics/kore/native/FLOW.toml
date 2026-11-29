@@ -425,6 +425,18 @@ cites = "kk:t336-ite-own-hook"
 ticket = "KK-ITE-SENTENCE-PER-INSTANCE"
 reason = "the ruling: a sentence of the text's own beside KEQUAL.ite that is true of the hook's value adds no value, so ite{N}(true, 1, 2) is 1, go steps to c(1) and c(1) is final; kore.k answers its interim hook-equation ticket at iteStrict, where a sentence applies ite"
 
+# A sentence of List's right unit form whose right side is the unit (HOOKEQC): false of LIST.concat at
+# every nonempty list, so the text has no model (kk:t340-hook-eq-values). kore.k decides only
+# kk:t34-collection-values [ruling.kore] (2)(b)'s own forms against the hook (ccKeep) and keeps this one
+# on concat's list, so it answers the interim ticket (TICKETS.toml, KK-WAVE0-S2-HOOK-EQ; plainHook).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1619-hookeqc-t34-list-unit-false-kept/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-EQ\\\"\",\"String\"))" } }] }
+cites = "kk:t340-hook-eq-values"
+ticket = "KK-WAVE0-S2-HOOK-EQ"
+reason = "the ruling: an equation false of a hook's values at some argument leaves the text no model; concat(K, unit()) = unit() states at K = elem(1) that the list of 1 is the list of none; kore.k answers its interim hook-equation ticket at the start's application of concat, where a sentence it does not decide applies concat"
+
 # A BYTES hook kore.k's host does not evaluate (BYTESSLICE increment 2, HOOK-PLAN.md 6.2 (c)): memset
 # of a run ending at the length has the description's value (kk:t449-memset-end-bound, settled), the
 # host's BYTES.memset inside its domain. krust does not evaluate BYTES.memset, so kore.k does not
