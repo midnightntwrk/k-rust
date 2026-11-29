@@ -964,8 +964,9 @@ labels = ["KORE-NATIVE.t717-update-improper-no-value"]
 
 # RANGE3: the removal at a range that holds no key, decided rest; since RANGE4 the application's
 # residual of unknown definedness, the rerun's mark read back by rmOn (kore.k section 12 (d), rmRem,
-# and removeAll's rmRemOne). Alternatives: remove-unchanged,
-# t717-remove-improper-range-remove-unchanged-taken; remove-no-value,
+# and removeAll's rmRemOne). Alternatives, the departure row's column mutants (the point has no
+# reading of its own, t717 (2), (4)): remove-unchanged, the text's M,
+# t717-remove-improper-range-remove-unchanged-taken; remove-no-value, the llvm column's,
 # t717-remove-improper-range-remove-no-value-taken. Control: native/controls/c1409-rangebuf-t717-remove-improper.
 [[default]]
 entry = "kk:t717-rangemap-update-improper-range"
