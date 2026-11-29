@@ -1499,3 +1499,161 @@ measure subst llvm -many 2> evidence-probe19-subst-06.llvm.kompile.err
 ```
 
 The omitted empty streams were LLVM stderr for every execution, Haskell stdout for every execution, krust stdout for JSON 01–10 and substitution 06, and krust stderr for substitution 01. All successful compilations had empty stdout and stderr. The failed LLVM compilation had empty stdout.
+
+## PROBE20 · fillList at a negative length; MInt's KORE width marks
+
+The reference install is K 7.1.337 (K `4a46d12314`, LLVM `f02284f098`, Haskell `38afc81fc9`).
+The krust runs used the same prebuilt 0.8.0 gate binary as PROBE19 in default mode (SHA-256 `dc0a4068f4d3cba7d44adc0175424d239d0a56c0f2f74a0f0a784499a7ce7c77`).
+Exit codes are in parentheses.
+
+**Part A · kk:t799-list-fill-negative-length.** Each program starts a fresh interpreter and calls `fillList(L, index, length, value)` with `L = ListItem(1) ListItem(2)`.
+Cases 01–04 are the entry's points. Cases 05–06 are in-range controls and 07–08 are two off-range points from kk:t356-list-off-range. [K fixture](evidence-probe20-fill.k)
+
+| Program | `index, length, value` | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| [01](evidence-probe20-fill-01.pgm) | `0, -1, 0` | [length −1](evidence-probe20-fill-01.llvm.err) (134) | [missing hook](evidence-probe20-fill-01.haskell.err) (1) | [unsupported hook](evidence-probe20-fill-01.krust.err) (1) |
+| [02](evidence-probe20-fill-02.pgm) | `1, -1, 0` | [length −1](evidence-probe20-fill-02.llvm.err) (134) | [missing hook](evidence-probe20-fill-02.haskell.err) (1) | [unsupported hook](evidence-probe20-fill-02.krust.err) (1) |
+| [03](evidence-probe20-fill-03.pgm) | `2, -1, 0` | [length −1](evidence-probe20-fill-03.llvm.err) (134) | [missing hook](evidence-probe20-fill-03.haskell.err) (1) | [unsupported hook](evidence-probe20-fill-03.krust.err) (1) |
+| [04](evidence-probe20-fill-04.pgm) | `5, -4, 0` | [length −4](evidence-probe20-fill-04.llvm.err) (134) | [missing hook](evidence-probe20-fill-04.haskell.err) (1) | [unsupported hook](evidence-probe20-fill-04.krust.err) (1) |
+| [05](evidence-probe20-fill-05.pgm) | `0, 1, 9` | [`[9, 2]`](evidence-probe20-fill-05.llvm.out) (0) | [missing hook](evidence-probe20-fill-05.haskell.err) (1) | [unsupported hook](evidence-probe20-fill-05.krust.err) (1) |
+| [06](evidence-probe20-fill-06.pgm) | `0, 0, 9` | [`[1, 2]`](evidence-probe20-fill-06.llvm.out) (0) | [missing hook](evidence-probe20-fill-06.haskell.err) (1) | [unsupported hook](evidence-probe20-fill-06.krust.err) (1) |
+| [07](evidence-probe20-fill-07.pgm) | `-1, 1, 0` | [index −1](evidence-probe20-fill-07.llvm.err) (134) | [missing hook](evidence-probe20-fill-07.haskell.err) (1) | [unsupported hook](evidence-probe20-fill-07.krust.err) (1) |
+| [08](evidence-probe20-fill-08.pgm) | `1, 5, 0` | [index out of range](evidence-probe20-fill-08.llvm.err) (134) | [missing hook](evidence-probe20-fill-08.haskell.err) (1) | [unsupported hook](evidence-probe20-fill-08.krust.err) (1) |
+
+In 01–04 LLVM threw `std::invalid_argument` with `[hook_LIST_fill]: Length is too large for fill: -1` (01–03) or `-4` (04).
+In 07 it reported `Index is too large for fill: -1`, and in 08 `Index out of range for fill: index=1, length=5, size=2`.
+Haskell reported `Error: missing hook` for `LIST.fill` and krust halted at depth 0 with `unsupported hook 'LIST.fill'` even on the two in-range controls. Neither produced a List.
+
+**Part B · kk:t800-mint-kore-width.** The `width` program calls `bitwidthMInt(0p64)`.
+The `signed255` program calls `MInt2Signed(Int2MInt(255):MInt{64})` (`MINT.integer` followed by `MINT.svalue`).
+Its operand is an Int with no MInt literal suffix. The signed result for 255 is −1 at eight bits and 255 at 64 bits. [Width fixture](evidence-probe20-width.k) · [Width program](evidence-probe20-width.pgm) · [Conversion fixture](evidence-probe20-signed255.k) · [Conversion program](evidence-probe20-signed255.pgm)
+
+Each edit starts from that backend's own `definition.kore` for that fixture.
+The Bun script edits parsed attributes for (a) and (b). For (c) it renames the declaration and every `Sort64` sort application in the binding's definition JSON, then prints the definition through the binding.
+It parses each result again and compares the full definition with the intended edit. The report records the declarations and the number of renamed applications. [Variant generator](evidence-probe20-width.variants.ts) · [Binding report](evidence-probe20-width.binding.out)
+
+| Edit | Declaration before | Declaration after |
+|---|---|---|
+| a | `sort Sort64{} [nat{}("64")]` | `sort Sort64{} [nat{}("8")]` |
+| b | `sort Sort64{} [nat{}("64")]` | `sort Sort64{} []` |
+| c | `sort Sort64{} [nat{}("64")]` | `sort SortW{} [nat{}("64")]` |
+
+| Text | Program | LLVM | Haskell | krust |
+|---|---|---|---|---|
+| orig | `width` | [codegen aborted](evidence-probe20-width-orig.llvm.codegen.err) (134) | [missing `MINT.bitwidth`](evidence-probe20-width-orig.haskell.err) (1) | [64](evidence-probe20-width-orig.krust.out) (0) |
+| orig | `signed255` | [255](evidence-probe20-signed255-orig.llvm.out) (0) | [missing `MINT.integer`](evidence-probe20-signed255-orig.haskell.err) (1) | [255](evidence-probe20-signed255-orig.krust.out) (0) |
+| a | `width` | [codegen aborted](evidence-probe20-width-a.llvm.codegen.err) (134) | [missing `MINT.bitwidth`](evidence-probe20-width-a.haskell.err) (1) | [64](evidence-probe20-width-a.krust.out) (0) |
+| a | `signed255` | [−1](evidence-probe20-signed255-a.llvm.out) (0) | [missing `MINT.integer`](evidence-probe20-signed255-a.haskell.err) (1) | [255](evidence-probe20-signed255-a.krust.out) (0) |
+| b | `width` | [matching failed](evidence-probe20-width-b.llvm.match.err) (1) | [missing `MINT.bitwidth`](evidence-probe20-width-b.haskell.err) (1) | [64](evidence-probe20-width-b.krust.out) (0) |
+| b | `signed255` | [matching failed](evidence-probe20-signed255-b.llvm.match.err) (1) | [missing `MINT.integer`](evidence-probe20-signed255-b.haskell.err) (1) | [255](evidence-probe20-signed255-b.krust.out) (0) |
+| c | `width` | [codegen aborted](evidence-probe20-width-c.llvm.codegen.err) (134) | [missing `MINT.bitwidth`](evidence-probe20-width-c.haskell.err) (1) | [invalid `0p64` at load](evidence-probe20-width-c.krust.err) (1) |
+| c | `signed255` | [255](evidence-probe20-signed255-c.llvm.out) (0) | [missing `MINT.integer`](evidence-probe20-signed255-c.haskell.err) (1) | [unevaluated conversion](evidence-probe20-signed255-c.krust.out) (0) |
+
+On `width`, LLVM code generation printed `MINT.bitwidth` and aborted on the original, (a) and (c). The original `kompile` reported `llvm-kompile returned nonzero exit code: 134` and exited 113.
+On `signed255`, changing only the `nat` string to `"8"` changed LLVM's result from 255 to −1. Renaming the sort to `SortW` with `nat{}("64")` retained 255.
+Removing `nat` stopped LLVM before code generation for both programs. The matching compiler reported `java.util.NoSuchElementException: None.get` in `SortCategory.getBitwidth`.
+Haskell loaded the texts and reported a missing hook on both programs in every case, giving no width measurement.
+krust returned the same integers for the original, (a) and (b). At (c) it rejected the width literal during module selection because the width sort had no numeral, and returned the concrete `MInt2Signed(Int2MInt(255))` application unevaluated in the suffix-free program.
+
+**Reproduction.** From the worktree root, set `R` to the checkout with the pinned K install, `KRUST` to the gate binary and `PROBE20_NAPI` to the prebuilt napi module.
+Run the following in Bash. Each compilation checks for at least 12 GiB available, and each invocation completes before the next one starts.
+
+```bash
+export PATH="$R/k/result/bin:$PATH" K_KOMPILE="$R/k/result/bin/kompile"
+export KRUST_READING_MODE=default PROBE20_NAPI
+export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
+export GHCRTS=-N1 KORE_EXEC_OPTS='--disable-log-timestamps --no-bug-report'
+ulimit -c 0
+scratch=$(mktemp -d)
+cp crates/k-rust/tests/fixtures/reference/hooks/evidence-probe20-*.{k,pgm,ts,kore} "$scratch/"
+cd "$scratch"
+preflight() {
+  free -g | awk '{print} /^Mem:/ {ok=$7 >= 12} END {exit !ok}' || exit 125
+}
+capture() {
+  local stem=$1 rc=0
+  shift
+  "$@" > "$stem.out" 2> "$stem.err" || rc=$?
+  printf '%s exit %d\n' "$stem" "$rc"
+  return "$rc"
+}
+for part in fill width signed255; do
+  module=EVIDENCE-PROBE20-${part^^}
+  for backend in llvm haskell krust; do
+    dir=$part-$backend
+    args=("evidence-probe20-$part.k" --main-module "$module" --syntax-module "$module-SYNTAX" -o "$dir")
+    if [[ $backend == krust ]]; then cmd=("$KRUST" kcompile); else cmd=(kompile --backend "$backend"); fi
+    preflight
+    capture "$dir.compile" "${cmd[@]}" "${args[@]}" || [[ $dir == width-llvm && $? == 113 ]] || exit 1
+  done
+done
+for backend in llvm haskell krust; do
+  dir=fill-$backend
+  for pgm in evidence-probe20-fill-*.pgm; do
+    stem=${pgm%.pgm}.$backend
+    if [[ $backend == krust ]]; then
+      cmd=("$KRUST" krun --definition "$dir" --sort Pgm "$pgm")
+    else
+      kparse --definition "$dir" "$pgm" > "$stem.parsed" || exit 1
+      llvm-krun -d "$dir" -c PGM "$stem.parsed" Pgm korefile --dry-run -o "$stem.init" || exit 1
+      if [[ $backend == llvm ]]; then cmd=("$dir/interpreter" "$stem.init" -1 /dev/stdout)
+      else cmd=(kore-exec "$dir/haskellDefinition.bin" --module EVIDENCE-PROBE20-FILL --pattern "$stem.init"); fi
+    fi
+    capture "$stem" "${cmd[@]}" || continue
+  done
+done
+```
+
+For Part B, each backend reads the same initial configuration for a given program. The depth-zero command below regenerates it from the program. [Width initial pattern](evidence-probe20-width-init.kore) · [Conversion initial pattern](evidence-probe20-signed255-init.kore)
+
+```bash
+for part in width signed255; do
+  "$KRUST" krun --definition "$part-krust" --sort Pgm --depth 0 "evidence-probe20-$part.pgm" > "$part.start" || exit 1
+  cmp "$part.start" "evidence-probe20-$part-init.kore" || exit 1
+  for backend in llvm haskell krust; do
+    bun evidence-probe20-width.variants.ts "$part-$backend" || exit 1
+  done
+done > evidence-probe20-width.binding.out
+
+for variant in orig a b c; do
+  for part in width signed255; do
+    module=EVIDENCE-PROBE20-${part^^}
+    for backend in llvm haskell krust; do
+      dir=$part-$backend
+      stem=evidence-probe20-$part-$variant.$backend
+      def=$dir/$variant.kore
+      [[ $variant == orig ]] && def=$dir/definition.kore
+      if [[ $backend == llvm ]]; then
+        dt=$dir/dt
+        interp=$dir/interpreter
+        if [[ $variant != orig ]]; then
+          dt=$dir/dt-$variant
+          interp=$dir/interpreter-$variant
+          mkdir -p "$dt"
+          preflight
+          capture "$stem.match" llvm-kompile-matching "$def" qbaL "$dt" 1/2 || continue
+          preflight
+          capture "$stem.compile" llvm-kompile "$def" "$dt" main -o "$interp" --
+        fi
+        if [[ ! -x $interp ]]; then
+          preflight
+          capture "$stem.codegen" llvm-kompile-codegen "$def" "$dt/dt.yaml" "$dt" --output=unused.ll
+          continue
+        fi
+        cmd=("$interp" "$part.start" -1 /dev/stdout)
+      else
+        cmd=(kore-exec)
+        [[ $backend == krust ]] && cmd=("$KRUST" kore-exec)
+        cmd+=("$def" --module "$module" --pattern "$part.start")
+      fi
+      capture "$stem" "${cmd[@]}" || continue
+    done
+  done
+done
+```
+
+In Part A the omitted empty streams were LLVM stdout on 01–04 and 07–08, LLVM stderr on 05–06, and Haskell and krust stdout on all eight programs.
+In Part B the omitted empty streams were Haskell stdout on every run, krust stderr on all runs except `width-c` (empty stdout), and LLVM interpreter stderr on every run that reached execution.
+All compilation stdout was empty. Successful compilations and successful matching runs had empty stderr, and matching stdout was empty on both failures.
+The LLVM compiler wrappers' three nonempty stderr captures for `width` (original, a, c) contain an absolute installation path. The separately captured `llvm-kompile-codegen` stderr is linked in their place. Its stdout was empty in all three runs.
+The six original definitions and their edited texts carry machine-local source paths and are omitted.
