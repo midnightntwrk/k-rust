@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c303-bytesslice-t178-replaceat-end.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -25,6 +26,9 @@
 #   What this control tells. Under t178's letter neither replaceAt has a value and the end is {}
 #   (t178-letter-taken); under rest the run is not run to one end (t178-rest-taken answers
 #   KK-WAVE0-S2-REPLACEAT-END).
+#   The strict end. Since letter and rest move the end, the strict end is open on
+#   kk:t178-replaceat-end-bound, and the default end {c(258, 2)} follows from the registry's decided
+#   reading (row replaceat-end-bound, description, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c303-bytesslice-t178-replaceat-end.kore" }

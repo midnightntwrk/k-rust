@@ -57,6 +57,8 @@ pub(super) fn evaluate(
         "STRING.ord" => ord(arguments),
         "STRING.token2string" => token_to_string(arguments),
         "STRING.string2token" => string_to_token(arguments, declaration),
+        // The conversions between a `Float` and its literal text (`builtin::float`).
+        "STRING.string2float" | "STRING.float2string" => super::float::evaluate(hook, arguments),
         _ => Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
         )),

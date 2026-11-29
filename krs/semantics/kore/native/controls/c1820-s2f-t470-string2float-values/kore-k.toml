@@ -29,6 +29,11 @@
 #   suffix gives 0.25 at binary64, one that leaves a literal unread a ticket), and no value at " 1.0": a
 #   kore.k taking the measured backend's value there (1 at " 1.0", t470's note) adds a second final, c2
 #   of a value 1 (the evidence mutant reads the rest, "1.0", by the literal decoder: c2(1.0p53x11)).
+#   The departing reference, weighed (owner, 2026-11-30). The measured LLVM leg gives c2(1.0) as a
+#   second final. It does not carry (kk:t470-string2float-off-syntax (6) and its notes): its value at
+#   " 1.0" comes from mpfr_set_str skipping leading white space (strings.cpp:446-480 makes no test of
+#   Float's syntax), C's strtod convention, which no K sentence asks for. The L2 leg could not apply.
+#   The end stands.
 
 [inputs]
 DEF = { "$file" = "c1820-s2f-t470-string2float-values.kore" }

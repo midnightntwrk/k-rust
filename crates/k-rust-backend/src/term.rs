@@ -3670,7 +3670,7 @@ fn constructor_like_difference(left: &Term, right: &Term) -> Option<bool> {
 /// Whether `term` holds an application of a production of a ruled overload family
 /// (`open_point::ruled_overload_family`) at any depth, and if so whether every such family is
 /// closed under meets.
-fn holds_ruled_overload(term: &Term) -> Option<bool> {
+pub(crate) fn holds_ruled_overload(term: &Term) -> Option<bool> {
     let mut held: Option<bool> = None;
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {

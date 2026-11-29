@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c980-kdweaker-keq-neg-nan-number.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: c951's, with the second operand 1.0 in place of NaN. Sorts K and KItem by the names t405
@@ -36,6 +37,10 @@
 #   (TICKETS.toml), never the decided end. Under the probe mutant sign-kept
 #   (t143-nan-sign-after-negation-sign-kept-taken) neg(NaN) is the literal NaN's element, still a NaN, so
 #   the text's end is unchanged there.
+#   The strict end. The end rests on neg-nan's decided reading: under that point's rest, --Float NaN is
+#   some datum of binary64 no sentence names, which may be 1's in an interpretation, where eqk is true.
+#   So the strict end is open on kk:t143-float-special-operands, and the default end {c(false)} follows
+#   from the registry's decided reading (row float-neg-nan, neg-nan, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c980-kdweaker-keq-neg-nan-number.kore" }

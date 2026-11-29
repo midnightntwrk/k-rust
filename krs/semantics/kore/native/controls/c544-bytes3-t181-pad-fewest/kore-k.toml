@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c544-bytes3-t181-pad-fewest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -25,6 +26,9 @@
 #   What this control tells. Under t181's at-least or rest the number of bytes added is one
 #   interpretation's, so the run is not run to one end (t181-rest-taken answers KK-WAVE0-S2-PAD-AT-LEAST),
 #   which differs from {c(5, 327680, 258, 3)}.
+#   The strict end. Since at-least and rest move the end, the strict end is open on kk:t181-pad-at-least,
+#   and the default end above follows from the registry's decided reading (row bytes-pad-added-length,
+#   fewest, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c544-bytes3-t181-pad-fewest.kore" }

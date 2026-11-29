@@ -26,7 +26,14 @@ none (kk:t10-fn-innermost (2), as at c243): the start denotes nothing, and the e
 empty set (kk:t07-undefined-initial-term). Under rest a run cannot name one end (the reading does not
 fix the value), which kore.k answers with a ticket. So the control kills a mutant that reads rest at
 this point (t356-range-rest-taken) or that gives range a value there.
+The strict end. Since rest moves the end, the strict end is open on kk:t356-list-off-range, and the
+default end {} follows from the registry's decided reading (row list-off-range, no-value,
+kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t356-list-off-range"
+
+[default_end]
 finals = []
+defaults = { list-off-range = "no-value" }

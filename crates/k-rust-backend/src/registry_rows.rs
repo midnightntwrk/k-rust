@@ -184,10 +184,11 @@ pub fn is_frontend_row(name: &str) -> bool {
 /// `None` for an `outside-domain` value of a hook the shared set has no row for: a hook a
 /// definition's own table serves outside krust's default table; and for `rangemap-order`, whose
 /// value K's text leaves open with no point (kk:t566-rangemap-keys-list-values, which
-/// `ChosenClass::ruling` names): no row reads it.
+/// `ChosenClass::ruling` names): no row reads it; likewise for `float-spelling`
+/// (kk:t471-float2string-spelling).
 pub fn chosen_row(hook: &str, class: ChosenClass) -> Option<&'static str> {
     Some(match class {
-        ChosenClass::RangeMapOrder => return None,
+        ChosenClass::RangeMapOrder | ChosenClass::FloatSpelling => return None,
         ChosenClass::Item if hook == "RANGEMAP.choice" => "rangemap-choice-which-key",
         ChosenClass::Order | ChosenClass::Item => "collection-member-order",
         ChosenClass::FloatDestination => FLOAT_DESTINATION,
@@ -366,6 +367,15 @@ mod tests {
             Some("kk:t566-rangemap-keys-list-values")
         );
         assert!(!is_known_row(ChosenClass::RangeMapOrder.name()));
+        // Which string Float2String(F) is, is no point either (kk:t471-float2string-spelling).
+        for hook in ["STRING.float2string", "ANY.hook"] {
+            assert_eq!(chosen_row(hook, ChosenClass::FloatSpelling), None, "{hook}");
+        }
+        assert_eq!(
+            ChosenClass::FloatSpelling.ruling(),
+            Some("kk:t471-float2string-spelling")
+        );
+        assert!(!is_known_row(ChosenClass::FloatSpelling.name()));
     }
 
     /// Every hook `builtin::chosen_value` classifies outside-domain names its row; a hook no

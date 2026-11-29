@@ -475,11 +475,12 @@ pub struct ComputedRuleAttributes {
     /// any other form. False for every other rule. Set when the definition is loaded, on every
     /// route.
     pub association_open: bool,
-    /// For a rewrite rule, and for a simplification or function equation, the registry rows its
-    /// `requires` reads where its condition slot's encoding `\equals{Bool, S}(P, true)` is read
-    /// as "`P` holds" ([`RequiresReads`]). A rewrite step asks them (`rewrite::apply`), and so
-    /// does an `smt-lemma`'s statement in the solver's prelude (`smt::lemma_assertions`). Empty
-    /// for every other rule. Set when the definition is loaded, on every route.
+    /// For a rewrite rule or a term equation (a function's, a simplification's, a ceil axiom's),
+    /// the registry rows its `requires` reads where its condition slot's encoding
+    /// `\equals{Bool, S}(P, true)` is read as "`P` holds" ([`RequiresReads`]). A rewrite step
+    /// and an equation's attempt ask them, and so does an `smt-lemma`'s statement in the solver's
+    /// prelude (`smt::lemma_assertions`). Empty for every other rule. Set when the definition is
+    /// loaded, on every route.
     pub requires_reads: RequiresReads,
     /// The literals of the sentence whose element the literal rules leave open, as written, in
     /// first-read order (`crate::literal`): an execution marks every attempt of the rule, and
@@ -2635,7 +2636,7 @@ pub fn internalize_axiom(
             let renaming = SharedRenaming::default();
             let rename =
                 |variable: &Variable| renaming.rename(variable, VariableProvenance::Equation);
-            let mut rule = make_rule(
+            let rule = make_rule(
                 rename_term(&lhs, rename),
                 rename_rhs(rhs, rename),
                 rename_predicates(&requires_predicates, rename),
@@ -2644,7 +2645,6 @@ pub fn internalize_axiom(
                 BTreeSet::new(),
                 None,
             );
-            rule.computed_attributes.requires_reads = equation_requires_reads(requires);
             Ok(vec![InternalizedRule::Term(RuleKind::Simplification, rule)])
         }
         ClassifiedAxiom::Function {
@@ -2821,7 +2821,7 @@ pub fn internalize_axiom(
                         (Cow::Borrowed(_), Cow::Borrowed(_)) => written.clone(),
                         (requires, rhs) => stated(requires, rhs)?,
                     };
-                    let mut rule = make_rule(
+                    let rule = make_rule(
                         rename_term(&substitute(&lhs, &reading.bindings), rename),
                         rhs,
                         requires,
@@ -2830,8 +2830,6 @@ pub fn internalize_axiom(
                         BTreeSet::new(),
                         split.then_some(index),
                     );
-                    rule.computed_attributes.requires_reads =
-                        equation_requires_reads(&reading.requires);
                     Ok(InternalizedRule::Term(RuleKind::Function, rule))
                 })
                 .collect()
@@ -2913,9 +2911,40 @@ pub fn internalize_axiom(
         {
             rule.computed_attributes.unbound_result_variables =
                 equation_unbound_result_variables(rule);
+            rule.computed_attributes.requires_reads = equation_requires_reads(axiom);
         }
     }
     Ok(rules)
+}
+
+/// [`RequiresReads`] of a term equation's `requires` (a function's with its evaluated premise
+/// conjoined, a simplification's, a ceil axiom's), the condition slot the load reads with
+/// [`PredicateReading::Slot`], its root a positive position. Empty for every other axiom.
+fn equation_requires_reads(axiom: &ClassifiedAxiom) -> RequiresReads {
+    let mut reads = RequiresReads::default();
+    match axiom {
+        ClassifiedAxiom::Function {
+            premise, requires, ..
+        } => {
+            if let Some(EquationPremise {
+                pattern,
+                reading: PremiseReading::Evaluated,
+                ..
+            }) = premise
+            {
+                visit_condition_encodings(pattern, true, &mut reads);
+            }
+            visit_condition_encodings(requires, true, &mut reads);
+        }
+        ClassifiedAxiom::Simplification { requires, lhs, .. } if is_term_pattern(lhs) => {
+            visit_condition_encodings(requires, true, &mut reads);
+        }
+        ClassifiedAxiom::Ceil { requires, .. } => {
+            visit_condition_encodings(requires, true, &mut reads);
+        }
+        _ => {}
+    }
+    reads
 }
 
 /// The free variables of a term equation's right-hand side and `ensures` that its left-hand
@@ -4496,7 +4525,10 @@ fn encoded_condition<'p>(
 ///   exactly one comparison holds).
 ///
 /// A rewrite step reads these rows only where the rule applies by the slot's reading
-/// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds.
+/// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds. A
+/// term equation's `requires` is the same slot ([`equation_requires_reads`]), and an attempt of
+/// it reads them where its `requires` is decided to hold, or, for an encoding in a position that
+/// is not positive, decided either way (`simplify::requires_reading_verdict`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RequiresReads {
     /// An encoding of a predicate at Bool (`requires-predicate-at-bool`).
@@ -4518,10 +4550,11 @@ impl RequiresReads {
         self.predicate_at_bool || self.several_values
     }
 
-    /// The readings work that takes the `requires` by the condition slot's reading takes: each
-    /// row's default, `can-evaluate-to-true` (a `requires` holds where `true` is among the values
-    /// it denotes), which is what reading `\equals{Bool, S}(P, true)` as "`P` holds" gives, each
-    /// with its point. Empty where the `requires` reads no row.
+    /// The readings work that takes the `requires` by the condition slot's reading takes (a step,
+    /// an attempt, or an `smt-lemma`'s statement): each row's default, `can-evaluate-to-true` (a
+    /// `requires` holds where `true` is among the values it denotes), which is what reading
+    /// `\equals{Bool, S}(P, true)` as "`P` holds" gives, each with its point. Empty where the
+    /// `requires` reads no row.
     #[must_use]
     pub(crate) fn readings(
         self,
@@ -4530,8 +4563,7 @@ impl RequiresReads {
         crate::open_point::ParameterReading,
     )> {
         use crate::open_point::{CAN_EVALUATE_TO_TRUE, OpenPoint, ParameterReading};
-        let mut readings = Vec::new();
-        for (read, point) in [
+        [
             (
                 self.several_values,
                 OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR,
@@ -4540,12 +4572,11 @@ impl RequiresReads {
                 self.predicate_at_bool,
                 OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
             ),
-        ] {
-            if read {
-                readings.push((point, ParameterReading::of(point, CAN_EVALUATE_TO_TRUE)));
-            }
-        }
-        readings
+        ]
+        .into_iter()
+        .filter(|&(read, _)| read)
+        .map(|(_, point)| (point, ParameterReading::of(point, CAN_EVALUATE_TO_TRUE)))
+        .collect()
     }
 }
 
@@ -4558,14 +4589,6 @@ fn requires_slot_reads(lhs: &kore::Pattern) -> RequiresReads {
             visit_condition_encodings(component, true, &mut reads);
         }
     }
-    reads
-}
-
-/// [`RequiresReads`] of an equation's `requires`, a condition slot whole
-/// ([`internalize_requires`]), as the load reads it.
-fn equation_requires_reads(requires: &kore::Pattern) -> RequiresReads {
-    let mut reads = RequiresReads::default();
-    visit_condition_encodings(requires, true, &mut reads);
     reads
 }
 

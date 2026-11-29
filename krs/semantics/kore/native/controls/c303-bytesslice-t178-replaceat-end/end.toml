@@ -26,7 +26,14 @@ So go steps to c(258, 2), which no rule rewrites (kk:t06-final-configuration).
 What this control tells. Under t178's letter neither replaceAt has a value and the end is {}
 (t178-letter-taken); under rest the run is not run to one end (t178-rest-taken answers
 KK-WAVE0-S2-REPLACEAT-END).
+The strict end. Since letter and rest move the end, the strict end is open on
+kk:t178-replaceat-end-bound, and the default end {c(258, 2)} follows from the registry's decided
+reading (row replaceat-end-bound, description, kcore/open-points.toml).
 '''
 
 [[end]]
+open = "kk:t178-replaceat-end-bound"
+
+[default_end]
 finals = ['Lblc{}(\dv{SortN{}}("258"), \dv{SortN{}}("2"))']
+defaults = { replaceat-end-bound = "description" }

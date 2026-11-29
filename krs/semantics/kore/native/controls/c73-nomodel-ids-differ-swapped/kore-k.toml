@@ -31,6 +31,11 @@
 #   least-candidate for equation-owise-beside-priority gives e1 40 whichever mark is written first,
 #   no fork is made, f(a) = b against q's c, and the end is nomodel("kk:t12-eq-priority-owise"),
 #   c72's.
+#   Why the end stays strict, an interim (k-rust-a8, END-SHAPE), as at c72: the end is kore.k's current
+#   answer, not a ruling that the text settles it. Across t425's readings the end is the interim
+#   KK-EQ-NO-MODEL, not a decision about a value, so the end does not take the open-plus-[default_end]
+#   shape of a registry-decided reading. Once that gap closes, with a no-model answer that carries a set
+#   of ids, the strict end becomes open on t425's point or that answer.
 
 [inputs]
 DEF = { "$file" = "c73-nomodel-ids-differ-swapped.kore" }

@@ -27,7 +27,9 @@ Under the hypothesis kk:t464-total-attribute-alone#at-least-one the run is the s
 Since KD-T400 f is also a symbol kk:t400-ctor-functional's reader's test selects ([ruling.kore] (3):
 a symbol sentence, result sort S, none of the excluded attributes; total{}() is not among them), and
 t400's decided default one-value (parameter constructor-term-value-count) makes f(a) one element, so
-not empty, whatever t464's reading.
+not empty, whatever t464's reading. t400's other reading, at-least-one, makes f(a) not empty as well,
+so the premise holds under every pair of t464's and t400's readings, and the end rests on neither
+default.
 Under states-nothing (no hypothesis kore.k reads; the mutation t464-states-nothing-taken) total{}()
 states nothing, but t400's default gives f(a) its one value, so the premise holds and the end stays
 {b}: this text no longer tells t464's readings apart, and
