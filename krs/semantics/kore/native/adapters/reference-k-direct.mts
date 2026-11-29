@@ -27,8 +27,11 @@
 //      kk:t440-hookless-token-dv reaches no hooked sort, so the attribute states nothing new there;
 //      a hookless sort is never touched, since there t440 leaves open what it would state), and
 //      each side φ of each rewrite axiom written `\and{S}(\top{S}(), φ)`, which denotes what φ
-//      denotes in every model. Neither is a hypothesis about a backend: the text run means what
-//      DEF means. A rewrite the binding refuses (a `\rewrites` off an axiom's spine) or a text it
+//      denotes in every model; except a left side `\and{S}(L, Q)` holding a requires clause Q
+//      (`\equals{T,S}(c, \dv{T}("true"))`), written `\and{S}(Q, L)` (reported
+//      requires-moved-first; one already so, requires-first), the same set since `\and` denotes
+//      intersection, which is commutative. Neither is a hypothesis about a backend: the text run
+//      means what DEF means. A rewrite the binding refuses (a `\rewrites` off an axiom's spine) or a text it
 //      cannot rewrite is could-not-apply with the binding's reason, resting on no start. The
 //      reading of PGM, of the start and of each final against MODULE stays on DEF as given (both
 //      rewrites keep its symbols, sorts and meaning, so a pattern reads against one as against the
@@ -254,7 +257,7 @@ export interface Binding extends FinalsBinding {
 // Step 0: DEF's form.
 
 // One side's report: a rewrite reached, at `rewrite` among its axiom's rewrites.
-export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped"; right: "wrapped" | "already-wrapped" };
+export type SideWrap = { module: string; sentence: number; rewrite: number; sort: string; left: "wrapped" | "already-wrapped" | "requires-moved-first" | "requires-first"; right: "wrapped" | "already-wrapped" };
 export type DomainValuesAdded = { module: string; sentence: number; sort: string };
 // markFreeConstructors' reports: a symbol given constructor{}(), and one left unmarked with the mark
 // that keeps it from the hypothesis (sortInjection, unit, anywhere, idem, ..), as the binding names it.
@@ -284,6 +287,8 @@ export function formMetrics(form: Form): Record<string, number> {
     "form-has-domain-values-added": form.domainValues.length,
     "form-rewrite-sides-wrapped": sides.filter((s) => s === "wrapped").length,
     "form-rewrite-sides-already-wrapped": sides.filter((s) => s === "already-wrapped").length,
+    "form-rewrite-requires-moved-first": sides.filter((s) => s === "requires-moved-first").length,
+    "form-rewrite-requires-first": sides.filter((s) => s === "requires-first").length,
     "form-free-constructors-marked": form.marks.applied.length,
     "form-free-constructors-left": form.marks.left.length,
   };
