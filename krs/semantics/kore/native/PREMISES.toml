@@ -41,6 +41,7 @@ t409-as-integer-taken = ["defaults"]
 t409-unstated-taken-signed = ["defaults"]
 t409-unstated-taken-minuszero = ["defaults"]
 t409-unread-is-50-taken-rule = ["defaults"]
+t409-as-integer-taken-rule = ["defaults"]
 t409-rule-refuses-when-agree = ["ends"]
 t411-outside-step-taken = ["defaults"]
 t411-outside-step-taken-positive = ["defaults"]
@@ -297,6 +298,7 @@ t143-zero-divisor-nan-and-negative-zero-taken = ["defaults"]
 # KDFOLLOWB: t143's point zero-divisor, decided per case (each pick taken at the other's case above);
 # its reading rest, the residual FLOAT5 took. t143's point abs-nan, decided abs-nan; its reading rest.
 t143-zero-divisor-rest-taken = ["defaults"]
+t143-zero-divisor-signed-limits-taken-nandividend = ["defaults"]
 t143-abs-nan-rest-taken = ["defaults"]
 # KDFOLLOWD: t143's point neg-nan, decided neg-nan; its reading rest.
 t143-neg-nan-rest-taken = ["defaults"]
@@ -508,6 +510,8 @@ t356-fill-rest-taken = ["defaults"]
 t356-update-all-from-back-taken = ["defaults"]
 t356-fill-from-back-taken = ["defaults"]
 t456-rest-taken = ["defaults"]
+t456-rest-taken-get = ["defaults"]
+t456-rest-taken-update = ["defaults"]
 t456-update-top-bit-no-value = ["defaults"]
 # Lane T799: LIST.fill at a negative length, rest at kk:t799-list-fill-negative-length's points and at
 # kk:t356-list-off-range's.
