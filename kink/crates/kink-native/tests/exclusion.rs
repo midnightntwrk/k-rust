@@ -1386,9 +1386,12 @@ fn builtin_files_leave_these_hook_values_open() {
 /// k-rust's Float conversions (krust-float-conversion e32059f110, ed912ba901) added the two
 /// `STRING` conversions with `Float`:
 /// - `String2Float` reads its argument as a literal is read, so at a string of Float's syntax its
-///   value is determined (the term that literal loads as). Off that syntax it is the open point
-///   `string2float-off-syntax`, decided `rest`: a default-mode run records krust's pick
-///   `unspecified` and leaves the application unevaluated, and a strict run stops there.
+///   value is determined (the term that literal loads as). Off that syntax it has no value,
+///   settled by `kk:t470-string2float-off-syntax` (KCore's rel51 dropped the row
+///   `string2float-off-syntax`): k-rust reads the application as `\bottom` in every reading
+///   mode, recording no reading and never stopping a strict run. A signed point-led mantissa
+///   (`+.5`, `-.5`, the row `float-literal-forms`, which this build has no rule for) and a
+///   suffix with a field of 0 or 1 are the unsupported-hook outcome.
 /// - `Float2String` is k-rust's class `float-spelling` wherever it writes a string
 ///   (kk:t471-float2string-spelling), judged by the run's list
 ///   (`float2string_is_a_k_rust_class_float_spelling`).
