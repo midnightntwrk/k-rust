@@ -12413,7 +12413,8 @@ module KORE-NATIVE
   // Two kinds of failure (k-rust-a8's ruling, KK-ALIAS-2):
   //   Validity, eager: a fault anywhere refuses the whole text, in validity order, read or not
   //     (checkModules: an alias's right side counts for kk:t417, kk:t412 and kk:t419 whether or not
-  //     it is applied). Where a sort in the right side is not read (\mu, \nu, a string, sugar), 4c
+  //     it is applied). Where a sort in the right side is not read (\mu, \nu, a string, sugar but a
+  //     one-operand chain at a symbol declared binary, kk:t691-assoc-chain (1)(e)), 4c
   //     (kk:t419) is not decided and the text may be invalid: KK-VALIDITY-UNDECIDED-4C, whether
   //     or not the alias is applied (aliasBodiesCheck). An alias sentence alone adds nothing else
   //     to the verdict (readSentence); an alias applied is checked as a symbol is (declSort).
