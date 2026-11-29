@@ -3,16 +3,21 @@ module C41-H1-BOOL-XOR
   sort SortS{} []
   // B is Bool's domain by its sort hook; its name says nothing
   hooked-sort SortB{} [hook{}("BOOL.Bool")]
-  symbol Lblgo{}() : SortS{} []
-  symbol Lblc{}(SortB{}) : SortS{} []
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   // xor is BOOL.xor and neg is BOOL.not, by their hooks, at (B, B) : B and (B) : B
-  hooked-symbol Lblxor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.xor")]
-  hooked-symbol Lblneg{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.not")]
+  hooked-symbol Lblxor{}(SortB{}, SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.xor"), functional{}()]
+  hooked-symbol Lblneg{}(SortB{}) : SortB{} [function{}(), total{}(), hook{}("BOOL.not"), functional{}()]
   // go and every c-term denote exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortB{}))) [functional{}()]
   // no element is both go and a c-term
   axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortB{}))) []
   // go steps to c(xor(true, neg(true))), a hook applied at another hook's value
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblxor{}(\dv{SortB{}}("true"), Lblneg{}(\dv{SortB{}}("true"))))) []
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortB{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortB{}), Lblc{}(Y0:SortB{})), Lblc{}(\and{SortB{}}(X0:SortB{}, Y0:SortB{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblxor{}(K0:SortB{}, K1:SortB{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortB{}, \equals{SortB{}, R}(Val:SortB{}, Lblneg{}(K0:SortB{}))) [functional{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortB{}, Lblc{}(X0:SortB{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

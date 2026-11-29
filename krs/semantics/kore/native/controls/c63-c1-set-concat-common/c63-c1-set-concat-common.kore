@@ -6,9 +6,15 @@ module C63-C1-SET-CONCAT-COMMON
   hooked-sort SortKItem{} [hook{}("INT.Int")]
   // T is Set's domain by its sort hook, its element symbol declared at (KItem); its name says nothing
   hooked-sort SortT{} [concat{}(Lblsconcat{}()), element{}(Lblitem{}()), hook{}("SET.Set"), unit{}(Lblsunit{}())]
-  symbol Lblc{}(SortT{}) : SortS{} []
+  symbol Lblc{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
   hooked-symbol Lblsunit{}() : SortT{} [function{}(), functional{}(), hook{}("SET.unit"), total{}()]
   hooked-symbol Lblitem{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("SET.element"), total{}()]
   hooked-symbol Lblsconcat{}(SortT{}, SortT{}) : SortT{} [function{}(), hook{}("SET.concat"), idem{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortT{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortT{}), Lblc{}(Y0:SortT{})), Lblc{}(\and{SortT{}}(X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblsunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblitem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \equals{SortT{}, R}(Lblsconcat{}(K:SortT{}, K:SortT{}), K:SortT{}) [idem{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortT{}, Lblc{}(X0:SortT{})), \bottom{SortS{}}()) [constructor{}()]
   // no rewrite axiom: the start is c(SetItem(1) SetItem(01))
 endmodule []

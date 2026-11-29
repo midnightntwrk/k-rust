@@ -2,5 +2,7 @@
 module T462-REQUESTED-MODULE-ABSENT
   // the text's one module; the module asked of is T462-NO-SUCH-MODULE, which the text does not have
   sort SortA{} []
-  symbol Lbla{}() : SortA{} []
+  symbol Lbla{}() : SortA{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortA{}, \equals{SortA{}, R}(Val:SortA{}, Lbla{}())) [functional{}()]
+  axiom{} \or{SortA{}}(Lbla{}(), \bottom{SortA{}}()) [constructor{}()]
 endmodule []

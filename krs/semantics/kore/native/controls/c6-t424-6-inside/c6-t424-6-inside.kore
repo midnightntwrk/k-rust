@@ -1,20 +1,21 @@
 []
 module C6-T424-6-INSIDE
   sort SortS{} []
-  symbol Lbla{}() : SortS{} []
-  symbol Lblb{}() : SortS{} []
-  symbol Lblc{}() : SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   // each constant denotes exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) [functional{}()]
   // no two constants denote one element
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) []
-  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblc{}())) [constructor{}()]
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) [constructor{}()]
   // r: a => b with owise{}() (200), priority{}("40") and priority{}("60"), three numbers; r': a => c
   // with priority{}("100"), a number above 60 and below 200: inside r's interval [40, 200], outside
   // [40, 60]
   axiom{} \rewrites{SortS{}} (Lbla{}(), Lblb{}()) [owise{}(), priority{}("40"), priority{}("60")]
   axiom{} \rewrites{SortS{}} (Lbla{}(), Lblc{}()) [priority{}("100")]
+  axiom{} \or{SortS{}}(Lbla{}(), Lblb{}(), Lblc{}(), \bottom{SortS{}}()) [constructor{}()]
 endmodule []
