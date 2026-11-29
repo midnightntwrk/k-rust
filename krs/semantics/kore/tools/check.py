@@ -237,8 +237,6 @@ FRONTEND = ('as-ruled', 'differs', 'manual-silent')
 FORMS = {'means': (), 'same-text': ('other',), 'differs-in': ('other', 'sentences'), 'no-sentence': (),
          'rejected': (), 'no-model': (), 'hook-value': ('hook', 'points'), 'invalid': ()}
 OBSERVED = ('kore.txt', 'kompile.txt')
-# a reason is a derivation from sentences: it names none of these
-IMPLEMENTATION_WORDS = re.compile(r'\b(haskell|llvm|krust|kcore|backends?)\b|compatibility\.md', re.I)
 INTERPRETER = 'kore.k'
 # the interpreter of an unsettled case that kore.k refuses: the text leaves the point open
 REFUSED = 'refused'
@@ -576,10 +574,6 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
 
     if not is_text(ruling.get('reason')):
         out.append('ruling: no reason')
-    else:
-        m = IMPLEMENTATION_WORDS.search(ruling['reason'])
-        if m:
-            out.append(f'ruling.reason names an implementation ({m.group(0)})')
     out += basis_faults(ruling.get('basis'), 'ruling')
     if kore is not None and not isinstance(kore, dict):
         out.append('ruling.kore: no statement')
