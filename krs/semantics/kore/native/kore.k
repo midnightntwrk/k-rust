@@ -6289,8 +6289,8 @@ module KORE-NATIVE
   // lexicographically); chr and ord, substr, find, rfind, findChar, rfindChar, replace, replaceAll,
   // replaceFirst and countAllOccurrences, and the conversions String2Int, Int2String, Base2String
   // and String2Base, each guarded by the domain its entries rule, as H2's are (strDom predicates below, h2Value's rows). replace and
-  // countAllOccurrences are computed by their library equations (domains.md:1896-1899, 1911-1916),
-  // the prefix before an occurrence and the rest after it being the described strings, never
+  // countAllOccurrences are computed by their library equations (domains.md:1896-1899, 1911-1916;
+  // the count only where no two occurrences of the needle overlap, [t733-count-overlap-rest]), the prefix before an occurrence and the rest after it being the described strings, never
   // substrString at an empty range (kk:t171-substr-empty-range's point).
   syntax HVal ::= hStr(String)     [symbol(hStr)]
   syntax DvLit ::= dvLitStr(String) [symbol(dvLitStr)]
