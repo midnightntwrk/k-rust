@@ -3,6 +3,7 @@ kind = "case"
 family = "integers"
 subject = "Three hooks whose MInt result's width no argument carries, only the sort context MInt{W}, at MInt{64}: Int2MInt (MINT.integer) at 5, -1 and 2^64, lengthBytes at MInt (BYTES.lengthMInt) of three bytes, and size at MInt (LIST.sizeMInt) of a list of two items, applied in the right side of the one rule go => c(...), every place of c declared MInt{64}, at the program go."
 rests_on = ["kk:t01-rule-applies", "kk:t02-step-successors", "kk:t06-final-configuration", "kk:t10-fn-innermost", "kk:t296-total-silent-hook", "kk:t397-functional-attribute-alone", "kk:t405-hook-attribute", "kk:t439-kompiled-start", "kk:t454-sort-parametric-hook-signature", "kk:t497-mint-bitwise", "kk:t526-int-to-mint"]
+holds_under = ["kk:t427-mint-literal-width", "kk:t456-list-mint-variants-off-range", "kk:t538-bytes-mint-signedness"]
 
 [text]
 files = ["def.k", "pgm"]
