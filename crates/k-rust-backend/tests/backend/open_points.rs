@@ -131,24 +131,21 @@ fn the_parameters_are_the_registry_rows_but_the_frontend_rows() {
     }
 }
 
-/// Every default and policy pick is one of its entry's readings at its point, but on a
-/// departure row ([`RowKind::Departure`]), whose default or pick may be `rest`, the decision's
-/// reserved outcome, or a value a measured implementation shows and agrees with (the registry's
-/// checker holds a departure to that). A failure lists every row's problem.
+/// Every default and policy pick is one of its entry's readings at its point, or, on a
+/// departure row ([`RowKind::Departure`]), `rest`, the decision's reserved outcome. A failure
+/// lists every row's problem.
 #[test]
-fn every_default_and_pick_is_a_reading_of_its_entry_but_a_departures() {
+fn every_default_and_pick_is_a_reading_of_its_entry_or_a_departures_rest() {
     let mut problems = Vec::new();
     for parameter in PARAMETERS {
-        if matches!(parameter.kind, RowKind::Departure { .. }) {
-            continue;
-        }
+        let departure = matches!(parameter.kind, RowKind::Departure { .. });
         let chosen: Vec<&str> = match &parameter.choice {
             Choice::Default(default) => vec![*default],
             Choice::Policy { picks, .. } => picks.to_vec(),
             Choice::Undecided => Vec::new(),
         };
         for reading in chosen {
-            if !parameter.readings.contains(&reading) {
+            if !parameter.readings.contains(&reading) && !(departure && reading == "rest") {
                 problems.push(format!(
                     "{}: {reading} is not one of {}'s readings {:?}",
                     parameter.name, parameter.entry, parameter.readings
