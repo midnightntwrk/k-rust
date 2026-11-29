@@ -2468,7 +2468,8 @@ module KORE-NATIVE
   //     marked: no answer rests on an injectivity that sentence may deny (its terms then answer the
   //     missing fact's, as at a symbol no attribute speaks of). An undeclared unit (unitUndeclared)
   //     names nothing, and no sentence is added.
-  // Any other sentence equates no pattern a symbol heads. A rewrite axiom is no equation (its
+  // Not read (a gap, on the unsound side): an \equals under another connective (\forall, a
+  // top-level \and, \iff, ..), which may equate a symbol's terms and marks nothing here. A rewrite axiom is no equation (its
   // relation is the step's, not equality; section "axiom kinds"). The functional axiom
   // \exists{R}(V, \equals(V, f(X1, .., Xn))) is no equation of f's terms with another pattern: the
   // \equals stands under \exists, so the sentence states that each f(X1, .., Xn) has some one
