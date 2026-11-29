@@ -1652,7 +1652,7 @@ mod tests {
         let kept = Term::set(set_definition(), vec![k2.clone(), item("a")], None);
         let library = sets();
         let difference_in = |declared: &CollectionMetadata| {
-            difference(&[left.clone(), right.clone()], into(declared)).unwrap()
+            difference(&[left.clone(), right.clone()], None, into(declared)).unwrap()
         };
         assert_reads_only_where_answering(point, DISTINCT_ELEMENTS, Some(Some(kept)), None, || {
             difference_in(&library)
