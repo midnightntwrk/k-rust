@@ -993,10 +993,6 @@ pub(crate) const AT_OR_BEFORE: &str = "at-or-before";
 /// index-taking sentence, so a negative index `i` with `-size <= i` and `i + n <= 0` (`n` the
 /// replaced length) replaces from the end; of the other points the reading states nothing.
 pub(crate) const FROM_BACK_UPDATE: &str = "from-back-update";
-/// kk:t441-mint-division-by-zero's reading `modulus-dividend`: `%sMInt` and `%uMInt` at a zero
-/// divisor give the dividend, the one value congruent to it modulo 0; a quotient there is not
-/// stated.
-pub(crate) const MODULUS_DIVIDEND: &str = "modulus-dividend";
 /// kk:t206-collection-order-choice's reading `empty-no-value`: `choice` of an empty collection
 /// has no value; of the order and the member chosen at two or more it states nothing.
 pub(crate) const EMPTY_NO_VALUE: &str = "empty-no-value";
@@ -1126,8 +1122,7 @@ pub(crate) const NAN_AND_NEGATIVE_ZERO: &str = "nan-and-negative-zero";
 /// zero-divisor): per instance, the one pick the instance's case names. The site that computes
 /// the instance names the case's pick ([`per_case_reading`]).
 const PER_CASE: &str = "per-case";
-/// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative,
-/// kk:t441-mint-division-by-zero):
+/// The policy `stated-value-else-none` (kk:t202-int-pow-negative, kk:t208-int-powmod-negative):
 /// the reading that states a value where one of its picks states one at the instance, and
 /// `no-value` elsewhere.
 const STATED_VALUE_ELSE_NONE: &str = "stated-value-else-none";
@@ -3044,7 +3039,6 @@ mod tests {
             CHARACTERS_IN_RANGE,
             AT_OR_BEFORE,
             FROM_BACK_UPDATE,
-            MODULUS_DIVIDEND,
             EMPTY_NO_VALUE,
             VALUE_ORDER,
             ZERO,
