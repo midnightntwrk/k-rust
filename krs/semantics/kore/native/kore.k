@@ -9564,7 +9564,7 @@ module KORE-NATIVE
   // Matching a collection pattern (lane KDCOLL; kk:t38-collection-patterns, kk:t34-collection-values,
   // kk:t36-map-concat, kk:t39-cell-collection-map). A rule's left side may hold, at a Map sort (the
   // library's by t405 [ruling.kore] (2), or a cell collection's by its (5): c1Sym), or at the
-  // library's Set sort (KDCOLLSET, below), a pattern of the
+  // library's Set sort (KDCOLLSET, below) or a Set cell collection's (KDCELLSETDEF, below), a pattern of the
   // sort's unit, element and concatenation symbols (lhsRole) over element patterns and frame
   // variables that holds a variable (collPat); a ground one is read as before, by its ticket.
   //   - The valuations. t38 [ruling.kore] (2) and (3): a concatenation of element patterns E1 .. En
