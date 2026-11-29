@@ -609,3 +609,108 @@ fn the_k_prelude_opens_c320_and_its_own_sentences_follow_unchanged() {
         ])
     );
 }
+
+/// The identities' JSON over a native control: each entry names its identity and statement, and
+/// the text reads back as the input with the listed change.
+#[test]
+fn the_identity_json_names_each_identity_applied() {
+    let c705 = include_str!(
+        "../../../krs/semantics/kore/native/controls/c705-lhs-top-step/c705-lhs-top-step.kore"
+    );
+    let named = call(form_rewrites::name_left_side_tops, c705);
+    let applied = named["applied"].as_array().unwrap();
+    assert_eq!(applied.len(), 1);
+    assert_eq!(applied[0]["identity"], "top-argument-fresh-variable");
+    assert_eq!(applied[0]["sort"], "SortExp{}");
+    assert_eq!(applied[0]["name"], "VarTop0:SortExp{}");
+    assert!(applied[0]["statement"].as_str().unwrap().contains("fresh"));
+    let before = read(c705);
+    let after = read(text_of(&named));
+    let index = usize::try_from(applied[0]["sentence"].as_u64().unwrap()).unwrap();
+    for (position, (old, new)) in before.modules[0]
+        .sentences
+        .iter()
+        .zip(&after.modules[0].sentences)
+        .enumerate()
+    {
+        assert_eq!(old == new, position != index, "sentence {position}");
+    }
+    let c95 = include_str!(
+        "../../../krs/semantics/kore/native/controls/c95-alias-validity-undecided/c95-alias-validity-undecided.kore"
+    );
+    let dropped: Value =
+        serde_json::from_str(&form_rewrites::drop_unapplied_aliases(c95, &["Lbla{}()"]).unwrap())
+            .unwrap();
+    assert_eq!(dropped["applied"][0]["identity"], "unapplied-alias-dropped");
+    assert_eq!(dropped["applied"][0]["name"], "fix");
+    let before = read(c95);
+    let after = read(text_of(&dropped));
+    assert_eq!(
+        after.modules[0].sentences.len() + 1,
+        before.modules[0].sentences.len()
+    );
+    assert!(form_rewrites::drop_unapplied_aliases(c95, &["Lbla{}("]).is_err());
+}
+
+/// Every native control through the four identity rewrites: which controls each touches. The
+/// identities keep meaning wherever they apply; this pins where they apply, so that a control the
+/// LLVM wrap newly changes is seen. Each control's text reads back (the rewrites check it).
+#[test]
+fn the_identities_touch_only_the_controls_they_were_admitted_for() {
+    let controls = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../krs/semantics/kore/native/controls");
+    let mut ids: Vec<_> = std::fs::read_dir(&controls)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|dir| dir.join("kore-k.toml").is_file())
+        .collect();
+    ids.sort();
+    let mut touched: Vec<(String, String)> = Vec::new();
+    for dir in &ids {
+        let id = dir.file_name().unwrap().to_string_lossy().into_owned();
+        let case: toml::Value =
+            toml::from_str(&std::fs::read_to_string(dir.join("kore-k.toml")).unwrap()).unwrap();
+        let text = match &case["inputs"]["DEF"] {
+            toml::Value::String(text) => text.clone(),
+            other => std::fs::read_to_string(dir.join(other["$file"].as_str().unwrap())).unwrap(),
+        };
+        let rewrites: [(&str, fn(&str) -> Result<String, String>); 3] = [
+            ("tops", form_rewrites::name_left_side_tops),
+            ("terminate", form_rewrites::terminate_equation_arguments),
+            ("bind", form_rewrites::bind_membership_variables),
+        ];
+        for (name, rewrite) in rewrites {
+            let result = call(rewrite, &text);
+            if !result["applied"].as_array().unwrap().is_empty() {
+                touched.push((id.clone(), name.to_owned()));
+            } else {
+                assert_eq!(text_of(&result), text, "{id} {name}");
+            }
+        }
+        let dropped: Value =
+            serde_json::from_str(&form_rewrites::drop_unapplied_aliases(&text, &[]).unwrap())
+                .unwrap();
+        if !dropped["applied"].as_array().unwrap().is_empty() {
+            touched.push((id.clone(), "drop".to_owned()));
+        }
+    }
+    let touched: Vec<(&str, &str)> = touched
+        .iter()
+        .map(|(id, name)| (id.as_str(), name.as_str()))
+        .collect();
+    eprintln!("{touched:?}");
+    assert_eq!(touched, TOUCHED);
+}
+
+/// The six admitted cases (a8, 2026-11-29), and c18, whose premise names the membership variable:
+/// the identity holds there too, and c18 stays outside the backend's fragment by its non-Bool
+/// premise.
+const TOUCHED: [(&str, &str); 7] = [
+    ("c10-t211-owise-premise", "terminate"),
+    ("c18-undefined-premise", "bind"),
+    ("c24-self-equation", "bind"),
+    ("c705-lhs-top-step", "tops"),
+    ("c706-lhs-top-and-apart", "tops"),
+    ("c840-selfcyc-self-application-final", "bind"),
+    ("c95-alias-validity-undecided", "drop"),
+];
