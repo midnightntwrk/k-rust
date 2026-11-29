@@ -3897,16 +3897,19 @@ pub(super) fn values_differ(sorts: Option<&SortGraph>, left: &Term, right: &Term
 /// A collection hook's `answer`, computed by term identity, where it rests on reading each of
 /// `rests_on` as one element (two occurrences of one term read as one key, element or value):
 /// the answer where it has one and each term's at most one value is read
-/// ([`Term::constructor_one_value_read`]), `None` otherwise. The hook computes its answer first
-/// and collects the terms it rests on, and they are asked here, only once the answer is settled:
-/// an application the hook leaves unevaluated for another cause (a later undecided binding, a
-/// result that does not fit the declared collection) rests on no reading, so a strict run does
-/// not stop there and a default-mode run records nothing.
+/// ([`Term::at_most_one_element_read`]: kk:t440-hookless-token-dv's sentence (b) at a hookless
+/// literal, the point `KEQUAL`'s `true` reads on the same literal, and kk:t400-ctor-functional's
+/// `one-value` at a constructor no written sentence states one value of), `None` otherwise.
+/// The hook computes its answer first and collects the terms it rests on, and they are asked
+/// here, only once the answer is settled: an application the hook leaves unevaluated for
+/// another cause (a later undecided binding, a result that does not fit the declared
+/// collection) rests on no reading, so a strict run does not stop there and a default-mode run
+/// records nothing.
 pub(super) fn answer_reading_one_values<'a>(
     answer: Option<Term>,
     rests_on: impl IntoIterator<Item = &'a Term>,
 ) -> Option<Term> {
-    answer.filter(|_| rests_on.into_iter().all(Term::constructor_one_value_read))
+    answer.filter(|_| rests_on.into_iter().all(Term::at_most_one_element_read))
 }
 
 /// Whether two operands of `KEQUAL` denote equal values, or `None` when that is not decided.

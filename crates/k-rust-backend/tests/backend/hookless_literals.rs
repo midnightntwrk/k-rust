@@ -274,8 +274,77 @@ const MEMBERSHIPS: &str = r#"
       doneK{}(lookupOrDefault{}(M:SortMap{}, K:SortKItem{}, D:SortKItem{}))) [label{}("lkD")]
 "#;
 
+/// `SET.union`, `SET.intersection`, `SET.inclusion`, `MAP.inclusion`, `MAP.difference` and
+/// `MAP.updateAll`, each applied by a rule `c(X, Y) => wrap(hook(X, Y))` that uses each variable
+/// once on the right-hand side. Used beside [`SETS`] and [`MEMBERSHIPS`].
+const COMBINATIONS: &str = r#"
+  hooked-symbol unionS{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), total{}(), hook{}("SET.union")]
+  hooked-symbol interS{}(SortSet{}, SortSet{}) : SortSet{}
+    [function{}(), total{}(), hook{}("SET.intersection")]
+  hooked-symbol inclS{}(SortSet{}, SortSet{}) : SortBool{}
+    [function{}(), total{}(), hook{}("SET.inclusion")]
+  hooked-symbol inclM{}(SortMap{}, SortMap{}) : SortBool{}
+    [function{}(), total{}(), hook{}("MAP.inclusion")]
+  hooked-symbol diffM{}(SortMap{}, SortMap{}) : SortMap{}
+    [function{}(), total{}(), hook{}("MAP.difference")]
+  hooked-symbol updAllM{}(SortMap{}, SortMap{}) : SortMap{}
+    [function{}(), total{}(), hook{}("MAP.updateAll")]
+  symbol doneS{}(SortSet{}) : SortC{} [constructor{}()]
+  symbol uS{}(SortSet{}, SortSet{}) : SortC{} [constructor{}()]
+  symbol iS{}(SortSet{}, SortSet{}) : SortC{} [constructor{}()]
+  symbol cS{}(SortSet{}, SortSet{}) : SortC{} [constructor{}()]
+  symbol cM{}(SortMap{}, SortMap{}) : SortC{} [constructor{}()]
+  symbol dM{}(SortMap{}, SortMap{}) : SortC{} [constructor{}()]
+  symbol aM{}(SortMap{}, SortMap{}) : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(uS{}(X:SortSet{}, Y:SortSet{}), \top{SortC{}}()),
+      doneS{}(unionS{}(X:SortSet{}, Y:SortSet{}))) [label{}("uS")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(iS{}(X:SortSet{}, Y:SortSet{}), \top{SortC{}}()),
+      doneS{}(interS{}(X:SortSet{}, Y:SortSet{}))) [label{}("iS")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(cS{}(X:SortSet{}, Y:SortSet{}), \top{SortC{}}()),
+      done{}(inclS{}(X:SortSet{}, Y:SortSet{}))) [label{}("cS")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(cM{}(X:SortMap{}, Y:SortMap{}), \top{SortC{}}()),
+      done{}(inclM{}(X:SortMap{}, Y:SortMap{}))) [label{}("cM")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(dM{}(X:SortMap{}, Y:SortMap{}), \top{SortC{}}()),
+      doneM{}(diffM{}(X:SortMap{}, Y:SortMap{}))) [label{}("dM")]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(aM{}(X:SortMap{}, Y:SortMap{}), \top{SortC{}}()),
+      doneM{}(updAllM{}(X:SortMap{}, Y:SortMap{}))) [label{}("aM")]
+"#;
+
 fn memberships() -> BackendDefinition {
-    definition(&format!("{SETS}\n{MEMBERSHIPS}"))
+    definition(&format!("{SETS}\n{MEMBERSHIPS}\n{COMBINATIONS}"))
+}
+
+/// The one-element set of `item`.
+fn set_of(item: &str) -> String {
+    format!("LblSetItem{{}}({item})")
+}
+
+/// `wrap(hook(left, right))` read at a hookless literal through `c(left, right)`, and at an `Int`
+/// through `c(int_left, int_right)` with no reading, each giving its `end`.
+fn assert_combination_reads(
+    definition: &BackendDefinition,
+    (constructor, wrap, hook): (&str, &str, &str),
+    (left, right, end): (&str, &str, &str),
+    (int_left, int_right, int_end): (&str, &str, &str),
+) {
+    assert_reads(
+        definition,
+        &format!("{constructor}{{}}({left}, {right})"),
+        &format!("{wrap}{{}}({hook}{{}}({left}, {right}))"),
+        end,
+    );
+    assert_decided(
+        definition,
+        &format!("{constructor}{{}}({int_left}, {int_right})"),
+        int_end,
+    );
 }
 
 /// An element found syntactically in a set (`SET.in`) is the element only where the operand and
@@ -344,6 +413,77 @@ fn a_lookup_or_default_at_a_bound_key_reads_the_point_at_a_hookless_literal() {
         &definition,
         &format!("lkD{{}}({map}, {}, {})", int(1), int(9)),
         &format!("doneK{{}}({})", int(0)),
+    );
+}
+
+/// The union and the intersection of `{k1}` with itself keep the element both hold once, which
+/// is one element only where the two occurrences of the hookless literal `k1` are one element:
+/// sentence (b). Each stops a strict run and records `distinct-elements` in a default one; the
+/// same sets of an `Int` read nothing. Moved: the shared hookless element was kept once with no
+/// reading.
+#[test]
+fn a_set_union_or_intersection_keeping_a_shared_element_reads_the_point_at_a_hookless_literal() {
+    let definition = memberships();
+    let (hookless, number) = (set_of(&key("k1")), set_of(&int(1)));
+    let (end, int_end) = (
+        format!("doneS{{}}({hookless})"),
+        format!("doneS{{}}({number})"),
+    );
+    for (constructor, hook) in [("uS", "unionS"), ("iS", "interS")] {
+        assert_combination_reads(
+            &definition,
+            (constructor, "doneS", hook),
+            (&hookless, &hookless, &end),
+            (&number, &number, &int_end),
+        );
+    }
+}
+
+/// `SET.inclusion` of `{k1}` in itself and `MAP.inclusion` of `k1 |-> 0` in itself are `true`
+/// only where the left literal `k1` is the right one, which it is only where `k1` denotes one
+/// element: sentence (b). The `Int` contrasts read nothing. Moved: both were `true` with no
+/// reading.
+#[test]
+fn a_set_or_map_inclusion_at_true_reads_the_point_at_a_hookless_literal() {
+    let definition = memberships();
+    let done_true = r#"done{}(\dv{SortBool{}}("true"))"#;
+    let (hookless, number) = (set_of(&key("k1")), set_of(&int(1)));
+    assert_combination_reads(
+        &definition,
+        ("cS", "done", "inclS"),
+        (&hookless, &hookless, done_true),
+        (&number, &number, done_true),
+    );
+    let (hookless, number) = (binding(&key("k1"), &int(0)), binding(&int(1), &int(0)));
+    assert_combination_reads(
+        &definition,
+        ("cM", "done", "inclM"),
+        (&hookless, &hookless, done_true),
+        (&number, &number, done_true),
+    );
+}
+
+/// `MAP.difference` of `k1 |-> 0` and itself is empty only where its bindings are read as the
+/// same ones, and `MAP.updateAll` of `k1 |-> 0` by `k1 |-> 1` replaces the binding only where
+/// the two `k1` are one key: both rest on sentence (b) at the hookless literal. The `Int`
+/// contrasts read nothing. Moved: both were decided with no reading.
+#[test]
+fn a_map_difference_or_update_all_at_a_shared_key_reads_the_point_at_a_hookless_literal() {
+    let definition = memberships();
+    let (zero, one) = (binding(&key("k1"), &int(0)), binding(&key("k1"), &int(1)));
+    let (int_zero, int_one) = (binding(&int(1), &int(0)), binding(&int(1), &int(1)));
+    let empty = "doneM{}(Lbl'Stop'Map{}())";
+    assert_combination_reads(
+        &definition,
+        ("dM", "doneM", "diffM"),
+        (&zero, &zero, empty),
+        (&int_zero, &int_zero, empty),
+    );
+    assert_combination_reads(
+        &definition,
+        ("aM", "doneM", "updAllM"),
+        (&zero, &one, &format!("doneM{{}}({one})")),
+        (&int_zero, &int_one, &format!("doneM{{}}({int_one})")),
     );
 }
 

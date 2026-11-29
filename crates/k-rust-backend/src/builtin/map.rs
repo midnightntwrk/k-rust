@@ -453,7 +453,7 @@ fn update_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     if original_rest.is_some() {
         // A map updated by itself is itself only where its keys are read as the same keys,
         // which holds only where each denotes at most one element
-        // (`Term::constructor_one_value_read`), asked once the result is adopted.
+        // (`Term::at_most_one_element_read`), asked once the result is adopted.
         return Ok(
             if original_entries == update_entries && original_rest == update_rest {
                 answer_reading_one_values(into.adopt(original), [original])
@@ -494,7 +494,7 @@ fn update_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
         update_rest.clone(),
     );
     // The update replaces the original's binding of a key both bind only where the key denotes
-    // at most one element (`Term::constructor_one_value_read`), asked once the result is built:
+    // at most one element (`Term::at_most_one_element_read`), asked once the result is built:
     // an update left undecided (`can_apply`) or unbuilt rests on no reading.
     Ok(answer_reading_one_values(built, replaced))
 }
@@ -591,7 +591,7 @@ fn remove_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
         }
     }
     // An element removes the binding of the key that is the same term only where it denotes at
-    // most one element (`Term::constructor_one_value_read`), asked once the result is built.
+    // most one element (`Term::at_most_one_element_read`), asked once the result is built.
     Ok(answer_reading_one_values(
         into.build_from(Cow::Owned(kept), definition, None),
         removing,
@@ -884,9 +884,10 @@ fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
                 ..
             },
             // A map holds its own bindings, read as the same keys and values, only where each
-            // denotes at most one element (`Term::constructor_one_value_read`).
+            // denotes at most one element (`Term::at_most_one_element_read`: a hookless
+            // literal's sentence (b), a constructor's `one-value`).
         ) if left_entries == right_entries && left_rest == right_rest => {
-            Ok(left.constructor_one_value_read().then(|| bool_term(true)))
+            Ok(left.at_most_one_element_read().then(|| bool_term(true)))
         }
         (
             TermKind::Map {
@@ -912,7 +913,7 @@ fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
             expect_sort("MAP.inclusion", right, &map_sort(definition))?;
             Ok(Some(bool_term(true)))
         }
-        _ if left == right => Ok(left.constructor_one_value_read().then(|| bool_term(true))),
+        _ if left == right => Ok(left.at_most_one_element_read().then(|| bool_term(true))),
         _ => Ok(None),
     }
 }
@@ -953,10 +954,11 @@ fn entry_inclusion(
     }
     // `true` reads each left binding as the right binding of the same key term to the same
     // value term, which it is only where each denotes at most one element
-    // (`Term::constructor_one_value_read`); `false` above rests on a difference of values.
+    // (`Term::at_most_one_element_read`), asked once `undecided` is settled; `false` above rests
+    // on a difference of values.
     Ok((!undecided
         && left_entries.iter().all(|(key, value)| {
-            key.constructor_one_value_read() && value.constructor_one_value_read()
+            key.at_most_one_element_read() && value.at_most_one_element_read()
         }))
     .then(|| bool_term(true)))
 }
@@ -1012,7 +1014,7 @@ fn difference(
         _ => None,
     };
     // A map without its own bindings is empty only where its keys and values are read as the
-    // same ones, each denoting at most one element (`Term::constructor_one_value_read`), asked
+    // same ones, each denoting at most one element (`Term::at_most_one_element_read`), asked
     // once the empty result is built. Not read, the bindings below are the same terms and
     // rest on the same reading, so nothing else decides the application.
     if left == right {
@@ -1076,7 +1078,7 @@ fn difference(
         .rev()
         .fold(entries.clone(), |kept, &index| kept.remove_at(index).0);
     // A removed binding is the right one, the same key and value terms, only where each
-    // denotes at most one element (`Term::constructor_one_value_read`), asked once every
+    // denotes at most one element (`Term::at_most_one_element_read`), asked once every
     // binding is decided and the result built.
     Ok(answer_reading_one_values(
         into.build_from(Cow::Owned(kept), definition, None),

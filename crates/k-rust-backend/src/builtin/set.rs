@@ -545,7 +545,7 @@ fn intersection(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<
         None,
     );
     // A common element is kept as one element only where it denotes at most one
-    // (`Term::constructor_one_value_read`), asked once the result is built.
+    // (`Term::at_most_one_element_read`), asked once the result is built.
     Ok(answer_reading_one_values(built, common))
 }
 
@@ -607,7 +607,7 @@ fn union(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<
         None,
     );
     // An element both hold is kept once only where it denotes at most one element
-    // (`Term::constructor_one_value_read`), asked once the result is built.
+    // (`Term::at_most_one_element_read`), asked once the result is built.
     Ok(answer_reading_one_values(built, shared))
 }
 
@@ -643,7 +643,7 @@ fn list_to_set(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<O
         .collect();
     elements.dedup();
     // A repeat is one element only where it denotes at most one
-    // (`Term::constructor_one_value_read`), asked once the result is built.
+    // (`Term::at_most_one_element_read`), asked once the result is built.
     Ok(answer_reading_one_values(
         into.build(elements, None),
         &repeats,
@@ -668,9 +668,10 @@ fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
         .iter()
         .all(|element| right_elements.search(element).is_ok());
     // `true` reads each left element as the right one that is the same term, which it is only
-    // where the term denotes at most one element (`Term::constructor_one_value_read`); `false`
-    // rests on an element no right one is, a difference of values.
-    if included && !left_elements.iter().all(Term::constructor_one_value_read) {
+    // where the term denotes at most one element (`Term::at_most_one_element_read`: a hookless
+    // literal's sentence (b), a constructor's `one-value`), asked once `included` is settled;
+    // `false` rests on an element no right one is, a difference of values.
+    if included && !left_elements.iter().all(Term::at_most_one_element_read) {
         return Ok(None);
     }
     Ok(Some(bool_term(included)))
