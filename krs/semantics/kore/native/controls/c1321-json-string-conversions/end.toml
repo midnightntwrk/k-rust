@@ -36,8 +36,13 @@ be a second final where it has one, and the end there parts the text from the de
 left out, and so is the plan's reference-K source: t798 settles the sort's recognition in a text
 written by hand.
 What this control tells. A reader that gives JSON2String or String2JSON no value where no sentence
-names it (or that does not recognise SortJSON{} by its name) gives go no successor under
-applied-blocks, {}; a mutant naming a string or a term there gives c of it.
+names it gives go no successor under applied-blocks, {}; a mutant naming a string or a term there
+gives c of it. A reader that does not recognise SortJSON{} by its name (t798 not read) puts j2s and
+s2j at signatures at which K's text does not state their hooks, kk:t207-hook-result-sort (7)'s point:
+under t207's decided default hook-carries each is the library operation at its declared signature,
+t475's values stand, and it gives this end, so the control does not tell it apart; only under t207's
+rest, where each application is an element the interpretation gives or none, does a reader that
+gives them none end {} under applied-blocks.
 '''
 
 [[end]]

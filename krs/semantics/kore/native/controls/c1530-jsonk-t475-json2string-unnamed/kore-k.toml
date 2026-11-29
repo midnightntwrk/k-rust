@@ -25,10 +25,15 @@
 #   The end. c's arguments each have one value, so c of them is one element; c is a constructor, go's rule
 #   has no requires and c-terms are no left side, so it is final (kk:t06-final-configuration). The end is
 #   {c(j2s(null), j2s([ 1 , "a" ]), j2s({ "k" : true }))}, settled.
-#   What this control tells. A reader that gives JSON2String no value where no sentence names it, that
-#   does not recognise SortJSON{} by its name, or that does not read a list's elements or an object's
-#   members as JSON-SYNTAX builds them, gives go no successor under applied-blocks, {}, or a ticket; a
-#   mutant naming a string there gives c of it.
+#   What this control tells. A reader that gives JSON2String no value where no sentence names it, or
+#   that does not read a list's elements or an object's members as JSON-SYNTAX builds them, gives go no
+#   successor under applied-blocks, {}, or a ticket; a mutant naming a string there gives c of it. A
+#   reader that does not recognise SortJSON{} by its name (t798 not read) puts j2s at a signature at
+#   which K's text does not state its hook, kk:t207-hook-result-sort (7)'s point: under t207's decided
+#   default hook-carries j2s is the library operation at its declared signature, t475's values stand,
+#   and it gives this end, so the control does not tell it apart; only under t207's rest, where each
+#   application is an element the interpretation gives or none, does a reader that gives them none end
+#   {} under applied-blocks.
 
 [inputs]
 DEF = { "$file" = "c1530-jsonk-t475-json2string-unnamed.kore" }

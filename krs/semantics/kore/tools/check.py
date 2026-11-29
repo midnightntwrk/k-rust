@@ -244,8 +244,8 @@ REFUSED = 'refused'
 # result, if any, is no evidence on the case's point; ruling.unsupported_ticket names the ticket
 UNSUPPORTED = 'unsupported'
 
-TOP_KEYS = {'id', 'kind', 'family', 'subject', 'retro', 'rests_on', 'origin', 'text', 'ruling',
-            'reading', 'default', 'disposition', 'observe', 'note', 'rules'}
+TOP_KEYS = {'id', 'kind', 'family', 'subject', 'retro', 'rests_on', 'holds_under', 'origin', 'text',
+            'ruling', 'reading', 'default', 'disposition', 'observe', 'note', 'rules'}
 # an entry's family (a8, graph v81; SCHEMA.md 2.1, "The families"): the subject matter its point is
 # of, one value of this closed list, written by hand. Outside the ruling hash (ruling_hash reads
 # [ruling] and [[reading]] only) and outside the answer hash. A value outside the list is a schema
@@ -551,6 +551,22 @@ def schema_faults(entry, directory, index, parameters=None, family_required=Fals
         elif status == 'settled' and index[r[3:]] != 'settled' and r not in kore_only:
             out.append(f'a settled entry rests on {r}, which is {index[r[3:]]}'
                        + ', and its open set does not name it')
+    # holds_under (SCHEMA.md 2.2): unsettled entries under every reading of whose point a settled
+    # entry's finals hold; its form only (that they hold is the reason's claim)
+    if 'holds_under' in entry:
+        holds = entry['holds_under']
+        if status != 'settled':
+            out.append('holds_under stands at an entry that is not settled')
+        if not is_texts(holds) or not holds or len(set(holds)) != len(holds):
+            out.append('holds_under is not a non-empty list of entries, each once')
+        else:
+            for h in holds:
+                if not h.startswith('kk:') or h[3:] not in index:
+                    out.append(f'holds_under: {h} names no entry')
+                elif index[h[3:]] == 'settled':
+                    out.append(f'holds_under: {h} is settled')
+                elif h in rests:
+                    out.append(f'holds_under: {h} is also in rests_on')
 
     if not is_text(ruling.get('reason')):
         out.append('ruling: no reason')
