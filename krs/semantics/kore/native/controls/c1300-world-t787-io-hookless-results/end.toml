@@ -75,9 +75,8 @@ every application is one element, c of the six is go's one successor, which no a
 has no final. So in every model the c-term of the six applications denotes exactly the finals, its
 definedness condition absorbed, each residual under an application only (../SCHEMA.md 2.3, CONDNF).
 The end is that one final, unconditioned.
-What this control tells. t468-closure-none-taken-world (no value at any argument), whose edit at
-kore.k's shared world rule reaches the IO hooks, and t787-closure-none-taken, the same edit at the IO
-hooks alone, give go no successor, {}; that is not the residual. Under t03's undefined-rhs-does-not-block go is final where
+What this control tells. t787-closure-none-taken (no value at the IO hooks) gives go no successor,
+{}; that is not the residual. Under t03's undefined-rhs-does-not-block go is final where
 an application has none, an end conditioned on the applications' definedness, so the end rests on
 t03's decided default applied-blocks as well as on t787's rest. A reader that does not pass a hooked
 symbol at SortIOInt{}, SortIOString{} or SortIOFile{} (t798 not read, t405 [ruling.kore] (2)'s list

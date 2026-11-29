@@ -62,9 +62,8 @@
 #   c of it has none (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term denotes
 #   exactly the finals, its definedness condition absorbed, each residual under an application only
 #   (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned.
-#   What this control tells. t468-closure-none-taken-world (no value at any argument), whose edit at
-#   kore.k's shared world rule reaches the FFI hooks, and t788-closure-none-taken, the same edit at the
-#   FFI hooks alone, give go no successor, {}; that is not the residual. A reader that does not pass a hooked symbol at
+#   What this control tells. t788-closure-none-taken (no value at the FFI hooks) gives go no successor,
+#   {}; that is not the residual. A reader that does not pass a hooked symbol at
 #   SortFFIType{} (t798 not read) leaves fc and fv outside the hook convention, at a signature K's text
 #   does not state FFI.call at (kk:t207-hook-result-sort (7)'s point), and does not give this end by the
 #   hook convention.

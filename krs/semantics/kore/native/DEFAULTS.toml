@@ -402,8 +402,8 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 # label. Alternatives at t468's hooks: closure-none, t468-closure-none-taken-world (c1126), {} in
 # place of the residual final; any-member, t468-any-member-taken-world (c1126), KK-WAVE0-L3-UNSTATED
 # in place of it (by meaning any-member's end is the residual's pattern there; kore.k stops at the
-# unnamed value's missing one-value fact). Those two edit the shared rule at every class, so they
-# move the family controls too (c995, c1120, c1122, c1124, c1125). The family entries' own readings
+# unnamed value's missing one-value fact). Those two edit the shared rule at t468's classes alone
+# (wRand, wRemove), so the family controls keep their ends under them. The family entries' own readings
 # at each class (KDMUTWAD): closure-none, t787-/t775-/t781-/t788-closure-none-taken (c995, c1276,
 # c1278, c1280); any-member, t787-/t775-/t781-/t788-any-member-taken (the dropped controls c1275,
 # c1277, c1279, c1281: {d} in place of KK-EQ-SILENT). KDPARAM: UNIFICATION's seven

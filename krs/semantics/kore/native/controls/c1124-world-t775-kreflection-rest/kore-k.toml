@@ -43,12 +43,11 @@
 #   (kk:t10-fn-innermost (2)) and go has no final. So in every model the c-term of the five
 #   applications denotes exactly the finals, its definedness condition absorbed, each residual under an
 #   application only (../SCHEMA.md 2.3, CONDNF). The end is that one final, unconditioned.
-#   What this control tells. t468-closure-none-taken-world (no value at any argument), whose edit at
-#   kore.k's shared world rule reaches KREFLECTION's world hooks, gives go no successor, {}; that is not
-#   the residual, and t775-closure-none-taken, the same edit at those hooks alone, gives {} by its edit
-#   too. t468-any-member-taken-world (one unnamed value at every
-#   argument) has this end's pattern by meaning, rest's definedness condition being absorbed, and is told
-#   apart only by kore.k's stop, KK-WAVE0-L3-UNSTATED (no one-value fact is written). Under t03's
+#   What this control tells. t775-closure-none-taken (no value at KREFLECTION's world hooks) gives go no
+#   successor, {}; that is not the residual. The reading any-member (one unnamed value at every argument)
+#   has this end's pattern by meaning, rest's definedness condition being absorbed, so this control does
+#   not tell it; c1277 does (t775-any-member-taken). t468's own mutants (t468-closure-none-taken-world,
+#   t468-any-member-taken-world) edit only t468's classes and leave this end. Under t03's
 #   undefined-rhs-does-not-block (t03-undefined-rhs-does-not-block-taken) go is final where an
 #   application has none, an end conditioned on the applications' definedness, which kore.k answers
 #   KK-EQ-SILENT; so the end rests on t03's default as well as t775's. Kept apart from getsymbol (KREFLECTION.getKLabel, c990's
