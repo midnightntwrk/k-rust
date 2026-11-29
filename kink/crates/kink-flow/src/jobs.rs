@@ -166,16 +166,63 @@ impl Drawn {
     /// Gives back every run drawn past `kept`, the runs the lead's session keeps (a lead that
     /// killed first, was refused, or kept no run gives back what it did not keep).
     pub fn settle(&mut self, kept: usize) {
-        let kept = kept.min(self.runs);
+        let kept = self.trim(kept);
         let mut in_flight = self
             .admission
             .in_flight
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        in_flight.runs = in_flight.runs.saturating_sub(self.runs - kept);
         in_flight.lead_most = in_flight.lead_most.max(kept);
-        self.runs = kept;
+    }
+
+    /// Gives back every run drawn past `most`, before the job runs: a job ahead that runs one
+    /// program (a rest job, [`AheadPlace::rest`]) admitted with the draw of the lead that was
+    /// first in the queue when it asked. Returns the runs still drawn.
+    pub fn trim(&mut self, most: usize) -> usize {
+        let most = most.min(self.runs);
+        let mut in_flight = self
+            .admission
+            .in_flight
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        in_flight.runs = in_flight.runs.saturating_sub(self.runs - most);
+        self.runs = most;
         self.admission.changed.notify_all();
+        most
+    }
+}
+
+/// Where a job ahead (`run --jobs`, kink-flow `search::ahead`) stands in its queue: by its
+/// mutation's turn, then by its slot in that turn's call, the lead first and each rest job at
+/// its place in the call's order after it. A worker admitted takes the least, so a nearer turn's
+/// work goes first: the turn the calling thread reaches next is the one whose waiting jobs it
+/// drops, and the one whose made jobs it takes first.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub struct AheadPlace {
+    pub turn: usize,
+    pub slot: usize,
+}
+
+impl AheadPlace {
+    /// The lead of `turn`'s call.
+    #[must_use]
+    pub const fn lead(turn: usize) -> Self {
+        Self { turn, slot: 0 }
+    }
+
+    /// The rest job of `turn`'s call at `place` of the call's order.
+    #[must_use]
+    pub const fn rest(turn: usize, place: usize) -> Self {
+        Self {
+            turn,
+            slot: place + 1,
+        }
+    }
+
+    /// The place in the call's order of a rest job; `None` for the lead.
+    #[must_use]
+    pub const fn place(self) -> Option<usize> {
+        self.slot.checked_sub(1)
     }
 }
 
@@ -509,6 +556,40 @@ mod tests {
             assert_eq!(third.join().unwrap(), 2);
             next.settle(0);
             assert_eq!(admission.lead_runs_most(), (4, 1));
+            // A rest job admitted with a lead's draw keeps one run of it, and gives back the
+            // rest at once; that is no lead's keep.
+            let (entered, mut rest) = admission.enter_ahead(runs);
+            drop(entered);
+            assert_eq!((rest.runs(), rest.trim(1)), (3, 1));
+            let (entered, more) = admission.enter_ahead(runs);
+            drop(entered);
+            assert_eq!(more.runs(), 2);
+            assert_eq!(admission.lead_runs_most(), (4, 1));
         });
+    }
+
+    /// Jobs ahead are taken by turn, then by slot: a nearer turn's rest jobs before a farther
+    /// turn's lead, and within a turn the lead before its rest, the rest in its call's order.
+    #[test]
+    fn work_ahead_is_taken_by_turn_then_by_place() {
+        let mut queue = std::collections::BTreeSet::new();
+        queue.insert(AheadPlace::lead(3));
+        queue.insert(AheadPlace::rest(2, 3));
+        queue.insert(AheadPlace::rest(2, 1));
+        queue.insert(AheadPlace::lead(2));
+        queue.insert(AheadPlace::rest(4, 0));
+        let taken = std::iter::from_fn(|| queue.pop_first())
+            .map(|at| (at.turn, at.place()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            taken,
+            [
+                (2, None),
+                (2, Some(1)),
+                (2, Some(3)),
+                (3, None),
+                (4, Some(0))
+            ]
+        );
     }
 }
