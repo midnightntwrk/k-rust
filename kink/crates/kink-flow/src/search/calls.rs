@@ -1,6 +1,6 @@
 //! The search's calls: the outcome cache, a candidate's call, its records and witnesses.
 
-use super::ahead::{CallRead, worker_call};
+use super::ahead::{CallRead, Made, worker_call};
 use super::*;
 
 /// Whether a worker's mutant run is inside k-rust's promise that an execute result is the same on
@@ -257,8 +257,8 @@ impl Search<'_, '_> {
         // making them. It is the serial call in every other respect.
         // The lead's load and runs stay counted against admission until the call has run on
         // them.
-        let (led, held) = match self.lead.take_if(|lead| lead.order == order) {
-            Some(lead) => {
+        let (led, mut held, mut ahead) = match self.lead.take_if(|lead| lead.order == order) {
+            Some(mut lead) => {
                 #[cfg(test)]
                 if let Some(read) = &lead.read {
                     crate::results::LEAD_READS.with(|reads| {
@@ -271,15 +271,35 @@ impl Search<'_, '_> {
                     });
                 }
                 let _taken = self.adopt_lead(lead.session);
+                if let Some(admission) = &self.jobs {
+                    admission.note_adopted(_taken);
+                }
                 #[cfg(test)]
                 if _taken > 0 {
                     crate::results::ADOPTED_LEADS.with(|leads| leads.set(leads.get() + 1));
                 }
-                (Some(lead.read), (lead.held, lead.drawn))
+                // The rest of the call made ahead: each program whose run was taken is made.
+                let mut made = Made {
+                    made: BTreeSet::new(),
+                    late: lead.late.iter().map(|(id, _)| id.clone()).collect(),
+                    kill: lead.kill,
+                };
+                let mut drawn = lead.drawn.into_iter().collect::<Vec<_>>();
+                for rest in std::mem::take(&mut lead.rests) {
+                    if self.adopt_rest(rest.session, false) {
+                        made.made.insert(rest.id);
+                    }
+                    drawn.push(rest.drawn);
+                }
+                (
+                    Some(lead.read),
+                    (lead.held, drawn),
+                    (made, std::mem::take(&mut lead.late)),
+                )
             }
-            None => (None, (None, None)),
+            None => (None, (None, Vec::new()), (Made::default(), Vec::new())),
         };
-        let ahead = self.pooled(order).inspect(|admission| {
+        let pooled = self.pooled(order).inspect(|admission| {
             self.run_ahead(
                 admission,
                 generation,
@@ -287,8 +307,19 @@ impl Search<'_, '_> {
                 &tests,
                 &stops,
                 led.clone().flatten(),
+                &ahead.0,
             );
         });
+        // The rest jobs ahead in flight at the turn, waited for once the call's own pool has run
+        // what was not made ahead ([`super::ahead::Leads::take`]); one that was not made gives
+        // nothing, and the call makes its program here, as the serial call does.
+        for (_, late) in std::mem::take(&mut ahead.1) {
+            if let Ok(rest) = late.recv() {
+                self.adopt_rest(rest.session, true);
+                held.1.push(rest.drawn);
+            }
+        }
+        let ahead = pooled;
         // The witness order (README 5.6 step 2): once the mutant's claim-free side compiles, the
         // runner asks which programs come first, from that side's compiled edit. The full
         // schedule keeps corpus order and only records the edit, for the row's `witnesses`.
@@ -1277,7 +1308,9 @@ impl<'a> Search<'a, '_> {
     /// order; `led` is the reading of the lead made ahead for this call ([`super::ahead::Leads`]),
     /// whose runs were already taken, in place of it: it ran the first tests of that order, as
     /// many as it drew or fewer. Once the lead has run, the rest of the order past the tests it
-    /// ran is queued, one program per job,
+    /// ran is queued, one program per job, less what `ahead` says was made ahead or is in flight
+    /// there, and under first-kill less what comes after a kill made ahead (each such program's
+    /// run is the run its job here would make, under the same key),
     /// unless the mutant was refused before any test ran (every job would be refused alike) or,
     /// under first-kill, a test the lead ran killed: then the call runs no other test. Under
     /// first-kill a job whose program comes after a kill a job found, in the call's order, is not
@@ -1304,6 +1337,22 @@ impl<'a> Search<'a, '_> {
             .adopt_mutant_runs(session, &mutant_run_inside_promise)
     }
 
+    /// Takes a rest job's session made ahead ([`super::ahead::Rest`]): its run where it is inside
+    /// k-rust's promise, as [`Self::adopt_lead`] takes a lead's; whether a run was taken.
+    fn adopt_rest(&self, session: kink_campaign::BaselineSession<'a>, _late: bool) -> bool {
+        let taken = self.adopt_lead(session);
+        if let Some(admission) = &self.jobs {
+            admission.note_adopted(taken);
+        }
+        #[cfg(test)]
+        crate::results::ADOPTED_REST_RUNS.with(|runs| {
+            let (all, late) = runs.get();
+            runs.set((all + taken, late + if _late { taken } else { 0 }));
+        });
+        taken > 0
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn run_ahead(
         &self,
         admission: &crate::jobs::Admission,
@@ -1312,6 +1361,7 @@ impl<'a> Search<'a, '_> {
         tests: &[TestCase],
         stops: &BTreeMap<String, BTreeSet<String>>,
         led: Option<CallRead>,
+        ahead: &Made,
     ) {
         let parts = self.worker_parts();
         let candidates = &self.candidates;
@@ -1372,19 +1422,22 @@ impl<'a> Search<'a, '_> {
         if read.refused || (read.killed && schedule == ScheduleMode::FirstKill) {
             return;
         }
-        // The rest of the call's order, by position in `order`, the lead's programs left out.
+        // The rest of the call's order, each at its place in the lead's order and by position in
+        // `order`: the lead's programs left out, and those made ahead or in flight there.
         let rest = read
             .order
             .iter()
+            .enumerate()
             .skip(read.ran)
-            .filter_map(|id| ids.iter().position(|known| known == id))
+            .filter(|(_, id)| !ahead.made.contains(*id) && !ahead.late.contains(*id))
+            .filter_map(|(place, id)| Some((place, ids.iter().position(|known| known == id)?)))
             .collect::<Vec<_>>();
-        // The earliest place in `rest` a job killed at (first-kill only).
-        let earliest = std::sync::atomic::AtomicUsize::new(usize::MAX);
+        // The earliest place a job killed at (first-kill only), from a kill made ahead on.
+        let earliest = std::sync::atomic::AtomicUsize::new(ahead.kill.unwrap_or(usize::MAX));
         let queued = rest
             .iter()
-            .enumerate()
-            .map(|(place, &p)| (place, p, self.runner.fork_session(&[ids[p]])))
+            .filter(|&&(place, _)| ahead.kill.is_none_or(|kill| place <= kill))
+            .map(|&(place, p)| (place, p, self.runner.fork_session(&[ids[p]])))
             .collect::<Vec<_>>();
         let answers = crate::jobs::run_admitted(admission, queued, &|(place, p, session)| {
             if earliest.load(std::sync::atomic::Ordering::SeqCst) < place {
