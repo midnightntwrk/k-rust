@@ -3284,36 +3284,25 @@ fn answer_reading_hookless(answer: Option<Term>, holds_hookless: bool) -> Option
 }
 
 /// What `compute` gives, asking the readings it rests on only where it answers (`answers`).
-/// It is computed first tentatively, apart from the enclosing scope, in default mode
-/// (`open_point::read_apart`), which takes every reading it meets: where that gives no answer
-/// (a later pair of a decider's loop undecided, a result refused), no reading is taken in any
-/// reading mode, so nothing a default-mode run records rests on it and a strict run does not
-/// stop where the hook would answer nothing; that tentative result is given, asking nothing.
-/// Where it answers and took a reading, `compute` runs again in the enclosing scope, which asks
-/// each reading as it meets it, as `compute` always did: a default-mode run records the same
-/// readings, a strict run stops at the first, and work that holds in every reading withholds.
+/// It is computed provisionally (`open_point::provisionally`), taking what a default-mode run
+/// takes and asking nothing of the enclosing scope; the points it met come back unasked. Where
+/// it gives no answer (a later pair of a decider's loop undecided, a result refused), they are
+/// never asked, in any mode: nothing is recorded and a strict run does not stop where the hook
+/// answers nothing. Where it answers, they are asked (`PendingReads::record`): a default-mode
+/// run takes each, records it and notes it on the path, as had `compute` asked it there, and the
+/// result is given, the work done once. Where the enclosing scope would not take them all (a
+/// strict run's, a withholding one), `compute` runs again in it, asking each as it meets it, as
+/// it always did: a strict run stops at the first, and work that holds in every reading
+/// withholds.
 pub(crate) fn asked_once_settled<T>(
     answers: impl FnOnce(&T) -> bool,
     mut compute: impl FnMut() -> T,
 ) -> T {
-    let (tentative, readings) = tentatively(&mut compute);
-    if readings.is_empty() || !answers(&tentative) {
-        return tentative;
+    let (value, pending) = crate::open_point::provisionally(&mut compute);
+    if pending.is_empty() || !answers(&value) || pending.record() {
+        return value;
     }
     compute()
-}
-
-/// What `compute` gives in default mode, apart from the enclosing scope
-/// (`open_point::read_apart`) and isolated from the run (`coverage::isolated_on_the_clock`: no
-/// path fact, such as the readings it takes, reaches the run's path, and no memo is filled),
-/// with the readings it took.
-pub(crate) fn tentatively<T>(
-    compute: impl FnOnce() -> T,
-) -> (T, Vec<crate::open_point::ParameterReading>) {
-    crate::coverage::isolated_on_the_clock(|| {
-        crate::open_point::read_apart(crate::open_point::ReadingMode::Default, compute)
-    })
-    .0
 }
 
 /// Whether a hook's evaluation gives an answer: a value, `\bottom`, an effect, a failure, or the

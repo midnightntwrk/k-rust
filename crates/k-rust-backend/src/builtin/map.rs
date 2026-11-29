@@ -2500,6 +2500,78 @@ endmodule []"#;
         );
     }
 
+    /// `MAP.lookup` of a hookless key absent from a map of hookless keys decides once: the key
+    /// is absent only where it is apart from each entry's key (kk:t440-hookless-token-dv's
+    /// sentence (a)), and each entry is compared with it once beside the search
+    /// (`ENTRY_COMPARISONS`), the reading the absence rests on asked only once every comparison
+    /// has decided (`asked_once_settled`). A default-mode run records `distinct-elements` and
+    /// gives `\bottom`; a strict run stops at the point, and work that holds in every reading
+    /// withholds it, both leaving the lookup undecided. Moved: the dry run before the real one
+    /// compared each entry twice in default mode.
+    #[test]
+    fn a_lookup_at_hookless_keys_compares_each_entry_once() {
+        use crate::builtin::open_point_scopes::in_scope;
+        use crate::open_point::{
+            DISTINCT_ELEMENTS, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        };
+        fn counted<T>(run: impl FnOnce() -> T) -> (T, usize) {
+            ENTRY_COMPARISONS.with(|count| count.set(0));
+            let value = run();
+            (value, ENTRY_COMPARISONS.with(Cell::get))
+        }
+        let point = OpenPoint::HOOKLESS_TOKEN_LITERAL;
+        let keys = ["k1", "k2", "k3"];
+        let map = Term::map(
+            definition("SortMap"),
+            keys.iter()
+                .map(|key| (hookless_key(key), value("a")))
+                .collect(),
+            None,
+        );
+        let probed = hookless_key("k4");
+        let TermKind::Map { entries, .. } = map.kind() else {
+            unreachable!("a map term")
+        };
+        let ((), searched) = counted(|| {
+            let _ = place_of(entries, &probed);
+        });
+        let arguments = [map.clone(), probed.clone()];
+        let ((result, readings), compared) = counted(|| {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            let result = super::super::evaluate_hook("MAP.lookup", &arguments);
+            (result, scope.readings())
+        });
+        assert!(
+            matches!(result, Ok(Ok(BuiltinResult::Bottom(_)))),
+            "default: {result:?}"
+        );
+        assert_eq!(
+            readings,
+            [ParameterReading::of(point, DISTINCT_ELEMENTS)],
+            "default"
+        );
+        assert_eq!(
+            compared,
+            searched + keys.len(),
+            "default: {compared} entries compared, the search compares {searched}"
+        );
+        assert_eq!(
+            in_scope(ReadingMode::Strict, || hook("MAP.lookup", &arguments)),
+            (BuiltinResult::NotApplicable, Vec::new(), Some(point)),
+            "strict"
+        );
+        let withheld = {
+            let scope = ReadingScope::withholding();
+            let result = hook("MAP.lookup", &arguments);
+            (result, scope.readings(), scope.opened())
+        };
+        assert_eq!(
+            withheld,
+            (BuiltinResult::NotApplicable, Vec::new(), None),
+            "withholding"
+        );
+    }
+
     /// `MAP.update` and `MAP.remove` at a key the map binds, and `MAP.concat` of two maps whose
     /// keys differ only at hookless literals, rest on kk:t440-hookless-token-dv: the key
     /// replaced or removed in place is one element (sentence (b)), the concatenated keys are

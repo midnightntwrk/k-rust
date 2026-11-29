@@ -2460,7 +2460,11 @@ fn a_collection_member_or_order_is_the_point_collection_member_order() {
             );
         } else {
             let unevaluated = (printed(&format!("{wrap}{{}}({application})")), vec![], None);
-            assert_eq!(default, [unevaluated.clone()], "{application}: default");
+            assert_eq!(
+                default,
+                std::slice::from_ref(&unevaluated),
+                "{application}: default"
+            );
             // That answer rests on no reading of the point, so a strict run does not stop
             // there: it ends where the default-mode run does (moved: it stopped at the point
             // whatever the collection, ruling a8).
