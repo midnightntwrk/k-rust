@@ -924,12 +924,11 @@ fn check_case(signature: &Signature, case: &Case, tally: &mut Tally) -> Result<(
     let result = signature.subst(body, replacement, target);
     match &result {
         BuiltinResult::NotApplicable if blocked => tally.blocked += 1,
-        // binder-middle-capture's `rest` names no value: the application is left unevaluated,
-        // naming the point.
-        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-            point: Some(point),
-            ..
-        }) if *point == MIDDLE_CAPTURE && !blocked => {
+        // The settled middle-scope point's value is one krust does not compute yet: the
+        // application is refused, naming ticket krust-rel51-pending-binder-middle-capture.
+        BuiltinResult::Unsupported(UnsupportedHookReason::ArgumentOutOfRange { detail })
+            if detail.contains(&crate::builtin::rel51_ticket(MIDDLE_CAPTURE_ROW)) && !blocked =>
+        {
             if !captured_in_a_middle {
                 return Err(format!("{result:?} without a middle capture"));
             }

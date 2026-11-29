@@ -190,15 +190,6 @@ open_points! {
     pub const STRING_COUNT_OVERLAPPING_OCCURRENCES: Self =
         Self::at("string-count-overlapping-occurrences");
 
-    /// kk:t785-replace-overlap: `replaceAll(S, N, R)` at a nonempty `N` two of whose occurrences
-    /// in `S` share a code point, where taking the occurrences from the left without overlap and
-    /// sizing the result from every occurrence give different Strings (`builtin::string`'s
-    /// `replace_all`). A departure decided `rest`: a default-mode run takes krust's own value,
-    /// the disjoint matches (the mutant `consume-disjoint-matches`), and records it; a strict run
-    /// stops there, and work that must hold in every reading withholds.
-    pub const STRING_REPLACE_OVERLAPPING_OCCURRENCES: Self =
-        Self::at("string-replace-overlapping-occurrences");
-
     /// kk:t469-rangemap-element-choice-writings (5): whether contiguous ranges of one value,
     /// written apart, are one range, as `size` and `find_range` observe (`builtin::rangemap`).
     pub const RANGEMAP_CONTIGUOUS_SPLIT_WRITING: Self =
@@ -419,31 +410,20 @@ open_points! {
     /// `END > lengthString(S)` (`builtin::string`).
     pub const SUBSTR_END_PAST_LENGTH: Self = Self::at("substr-end-past-length");
 
-    /// kk:t713-string-code-point-above-255: a `STRING` hook whose answer at a String holding a
-    /// code point above U+00FF differs between the code-point sense and the UTF-8-bytes sense
-    /// (`builtin::string`'s `above_255`). Decided `rest`: a strict run stops there, and work that
-    /// must hold in every reading withholds.
-    pub const STRING_CODE_POINT_ABOVE_255: Self = Self::at("string-code-point-above-255");
-
     /// kk:t183-substr-negative-start: `substrString(S, START, END)` at `START < 0` and
     /// `START < END`, whatever `END` is (`builtin::string`). Its pairs and
     /// [`Self::SUBSTR_END_PAST_LENGTH`]'s are disjoint, so an instance meets one of the two.
     pub const SUBSTR_NEGATIVE_START: Self = Self::at("substr-negative-start");
 
-    /// kk:t184-find-negative-index: `findString(S, N, I)` at `I < 0`; `findChar` reaches it
-    /// through its equations (`builtin::string`).
-    pub const FIND_NEGATIVE_INDEX: Self = Self::at("find-negative-index");
-
-    /// kk:t176-count-empty-needle: `countAllOccurrences(S, "")`, every `S`. A departure decided
-    /// `rest`, coupled to [`Self::SEARCH_AT_LENGTH`]: the text counts `n + 1` occurrences of
-    /// `""`, LLVM `n` (`builtin::string`).
+    /// kk:t176-count-empty-needle: `countAllOccurrences(S, "")`, every `S`. A departure whose
+    /// default is `description`, `n + 1`, coupled to [`Self::SEARCH_AT_LENGTH`]; LLVM counts `n`
+    /// (`builtin::string`).
     pub const COUNT_EMPTY_NEEDLE: Self = Self::at("count-empty-needle");
 
     /// kk:t186-replace-empty-needle: `replace(S, "", R, K)` at `K >= 2`, the empty `S` included
     /// (the entry's (7)), and `replaceAll(S, "", R)`, which is `replace` at the count
-    /// (`domains.md`:1917). A departure under the policy `description-within-length-else-rest`:
-    /// `description` (`R` before each of the first `K` code points) at `K <= n`, `rest` past the
-    /// length and at `replaceAll`, coupled to [`Self::SEARCH_AT_LENGTH`] (`builtin::string`).
+    /// (`domains.md`:1917). A departure whose default is `description`: `R` before each of the
+    /// first `min(K, n + 1)` indices, coupled to [`Self::SEARCH_AT_LENGTH`] (`builtin::string`).
     pub const REPLACE_EMPTY_NEEDLE: Self = Self::at("replace-empty-needle");
 
     /// kk:t245-rfind-direction, point `direction`: `rfindString(S, N, I)` where the last
@@ -461,8 +441,8 @@ open_points! {
     pub const RFIND_BELOW_ZERO: Self = Self::at("rfind-below-zero");
 
     /// kk:t712-chrchar-surrogate: `chrChar(N)` at a surrogate's number, `0xD800 <= N <= 0xDFFF`
-    /// (`builtin::string`). Decided `rest`; at a symbol not declared `total` (the library's
-    /// `chrChar`) a default-mode run takes krust's pick `no-value` and records it.
+    /// (`builtin::string`). Its default is `no-value`; at a symbol not declared `total` (the
+    /// library's `chrChar`) a default-mode run takes it and records it.
     pub const CHRCHAR_SURROGATE_NUMBER: Self = Self::at("chrchar-surrogate-number");
 
     /// kk:t407-overload-uncovered: whether an application of a production of an overload family
@@ -494,20 +474,22 @@ open_points! {
     /// ([`covered_overload_point`], `matching`).
     pub const CONSTRUCTOR_OVERLOADING_FUNCTION: Self = Self::at("constructor-overloading-function");
 
-    /// kk:t332-ovl-fun-lhs-int, a departure whose default is `rest`: whether a left side's
-    /// application of a constructor production that overloads a function production matches a
-    /// term of another root, which turns on whether some element of an argument sort the text
-    /// leaves unconfined is taken by the constructor to it. No reading gives krust a value
-    /// there: the matcher neither refutes nor matches such a pair and names the point
-    /// ([`separates_overloading_constructor_pattern`]).
+    /// kk:t332-ovl-fun-lhs-int, a departure whose default is `terms-only` (rel51): whether a
+    /// left side's application of a constructor production that overloads a function production
+    /// matches a term of another root, which turns on whether some element of an argument sort
+    /// the text leaves unconfined is taken by the constructor to it. krust computes no value
+    /// there under any reading yet: the matcher neither refutes nor matches such a pair and
+    /// names the point, a stop in every mode ([`separates_overloading_constructor_pattern`];
+    /// ticket krust-rel51-pending-overloading-constructor-in-left-side).
     pub const OVERLOADING_CONSTRUCTOR_IN_LEFT_SIDE: Self =
         Self::at("overloading-constructor-in-left-side");
 
-    /// kk:t790-hook-constant-recognition, decided `rest`: which mark of a symbol declaration, its
-    /// name or its `symbol'Kywd'` attribute, makes it one of `BYTES`' constants `LE`, `BE`,
-    /// `Signed` and `Unsigned` at `BYTES.bytes2int` and `BYTES.int2bytes`. The marks part only in
-    /// a written text. No site records the point yet: `builtin::bytes` recognises the constants
-    /// by name alone (`by-id`), silently (ticket krust-hook-constant-recognition).
+    /// kk:t790-hook-constant-recognition, whose default is `by-id` (rel51): which mark of a
+    /// symbol declaration, its name or its `symbol'Kywd'` attribute, makes it one of `BYTES`'
+    /// constants `LE`, `BE`, `Signed` and `Unsigned` at `BYTES.bytes2int` and `BYTES.int2bytes`.
+    /// The marks part only in a written text. No site records the point yet: `builtin::bytes`
+    /// recognises the constants by name alone, the default `by-id`, silently (ticket
+    /// krust-hook-constant-recognition).
     pub const HOOK_CONSTANT_RECOGNITION: Self = Self::at("hook-constant-recognition");
 }
 
@@ -798,7 +780,7 @@ impl Parameter {
     /// At a row whose choice gives `rest` ([`Self::gives_rest`]), a departure row's own column
     /// mutant ids are recordable too: they are the names of the values krust picks for itself
     /// there ([`Self::krust_pick`]), each naming an existing mutant and claiming no reading of the
-    /// entry (find-negative-index's `from-start`, search-at-length's `occurs-at-length`).
+    /// entry.
     pub fn records(&self, reading: &str) -> bool {
         self.readings.contains(&reading)
             || self.departure_value(reading)
@@ -3414,7 +3396,7 @@ mod tests {
     #[test]
     fn a_request_answer_is_decided_only_on_decided_readings() {
         let functional = FUNCTIONAL_AXIOM;
-        let pick = parameter_reading!(OpenPoint::FIND_NEGATIVE_INDEX, "from-start");
+        let pick = parameter_reading!(OpenPoint::REPLACEAT_EMPTY_OFF_RANGE, "letter");
         // A literal on purpose: no registry row has this name.
         let unknown = ParameterReading {
             parameter: "no-such-parameter",
@@ -3448,32 +3430,36 @@ mod tests {
     /// krust's picks at the rows the owner ruled (a8, 2026-11-28): each is recorded, not
     /// admitted by the row's choice, and so taken in default mode as krust's own value, not the
     /// registry's; `rest` itself and a decided default are no pick.
+    ///
+    /// Moved: rfind-below-zero, search-at-length, count-empty-needle, chrchar-surrogate-number,
+    /// replace-empty-needle and float-literal-above-range were rows decided `rest` with krust's
+    /// pick; each value krust computed there is now the row's default, admitted and no pick, and
+    /// find-negative-index is no row (cause: KCore's rel51).
     #[test]
     fn krust_picks_at_rest_rows_are_recorded_and_not_admitted() {
-        for (parameter, pick) in [
-            ("find-negative-index", "from-start"),
-            ("rfind-below-zero", "bound-at-or-before"),
-            ("search-at-length", "occurs-at-length"),
-            ("count-empty-needle", DESCRIPTION),
-            ("replaceat-empty-off-range", "letter"),
-            ("chrchar-surrogate-number", NO_VALUE),
-            ("replace-empty-needle", "description-past-length"),
-            // The mutant id of the row's krust column, recordable at a row decided `rest`.
-            ("float-literal-above-range", OVERFLOW_TO_INFINITY),
-        ] {
+        for (parameter, pick) in [("replaceat-empty-off-range", "letter")] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.krust_pick(pick), "{parameter} {pick}");
             assert!(row.records(pick), "{parameter} {pick}");
             assert!(!row.choice.admits(pick), "{parameter} {pick}");
             assert!(!row.krust_pick(REST), "{parameter}");
         }
+        for (parameter, default) in [
+            ("rfind-below-zero", "bound-at-or-before"),
+            ("search-at-length", "occurs-at-length"),
+            ("count-empty-needle", DESCRIPTION),
+            ("chrchar-surrogate-number", NO_VALUE),
+            ("replace-empty-needle", DESCRIPTION),
+            ("float-literal-above-range", OVERFLOW_TO_INFINITY),
+        ] {
+            let row = Parameter::named(parameter).expect("a registry row");
+            assert!(row.choice.admits(default), "{parameter} {default}");
+            assert!(!row.krust_pick(default), "{parameter} {default}");
+            assert!(!row.krust_pick(UNSPECIFIED), "{parameter}");
+        }
         // krust's value at a `total` symbol, recorded by name: a pick, but no reading of the
         // entry.
-        for parameter in [
-            "replaceat-empty-off-range",
-            "chrchar-surrogate-number",
-            "float-to-int-non-finite",
-        ] {
+        for parameter in ["replaceat-empty-off-range", "float-to-int-non-finite"] {
             let row = Parameter::named(parameter).expect("a registry row");
             assert!(row.krust_pick(UNSPECIFIED), "{parameter}");
             assert!(!row.records(UNSPECIFIED), "{parameter}");
@@ -3494,8 +3480,6 @@ mod tests {
         assert!(!decided.krust_pick(UNSPECIFIED));
         assert!(!decided.krust_pick(AT_OR_BEFORE));
         assert!(!decided.krust_pick("at-or-after"));
-        let policy = Parameter::named("replace-empty-needle").expect("a registry row");
-        assert!(!policy.krust_pick(DESCRIPTION));
     }
 
     /// A readings report marks a recorded reading as a pick exactly where a default-mode scope
@@ -3506,9 +3490,6 @@ mod tests {
         let reading = |parameter, reading| ParameterReading { parameter, reading };
         let default = ReadingMode::Default;
         for pick in [
-            reading("find-negative-index", "from-start"),
-            reading("chrchar-surrogate-number", NO_VALUE),
-            reading("chrchar-surrogate-number", UNSPECIFIED),
             reading("float-to-int-non-finite", UNSPECIFIED),
             reading("replaceat-empty-off-range", "letter"),
         ] {
@@ -3526,6 +3507,8 @@ mod tests {
             reading("int-pow-negative", NO_VALUE),
             reading("replaceat-empty-off-range", REST),
             reading("chrchar-surrogate-number", REST),
+            // Moved: krust's pick here before KCore's rel51 made it the row's default.
+            reading("chrchar-surrogate-number", NO_VALUE),
             reading("mint-literal-out-of-range", "residue"),
             TOTAL_ALONE_STATES_NOTHING,
             INJECTIVE_ALONE_ATTRIBUTE_ONLY,
