@@ -155,7 +155,13 @@ fn run(definition: &BackendDefinition, mode: ReadingMode) -> Vec<(String, Option
 /// value is not computed). It records the reading by its id on its leaves and stops at no open
 /// point; with no solver each leaf is indeterminate (with one, whether a leaf can end stuck or
 /// final holding the kept application is not checked here).
-fn assert_reads_in_order(definition: &BackendDefinition, source: &str) {
+///
+/// `blocks` says whether the kept application is a rule's right-hand side: its definedness then
+/// stays undecided, so the step's sub-case where it has no value is not shown empty, and the
+/// step also takes `applied-blocks` of `rule-blocks-with-undefined-result` there
+/// (kk:t03-applied-rule-blocks): under it those instances are no final configuration, under
+/// `undefined-rhs-does-not-block` they would be, d having no rule of a larger priority number.
+fn assert_reads_in_order(definition: &BackendDefinition, source: &str, blocks: bool) {
     let subject = Pattern {
         term: internal_term(definition, source),
         constraints: Vec::new(),
@@ -170,7 +176,6 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str) {
         },
         &k_rust_backend::smt::NoSolver,
     );
-    let point = OpenPoint::EQUATION_NONEXECUTABLE_BESIDE_OWISE;
     let mut ids = std::collections::BTreeSet::new();
     for leaf in &result.leaves {
         assert!(
@@ -180,15 +185,16 @@ fn assert_reads_in_order(definition: &BackendDefinition, source: &str) {
             leaf.halt_reason
         );
         for reading in leaf.readings() {
-            ids.insert(point.parameter().reading_id(reading.reading));
-            assert_eq!(reading.parameter, point.parameter_name(),"{source}");
+            let parameter = k_rust_backend::open_point::Parameter::named(reading.parameter)
+                .expect("a registry parameter");
+            ids.insert(parameter.reading_id(reading.reading));
         }
     }
-    assert_eq!(
-        ids.into_iter().collect::<Vec<_>>(),
-        ["kk:t214-eq-nonexec-owise#in-order"],
-        "{source}"
-    );
+    let mut expected = vec!["kk:t214-eq-nonexec-owise#in-order"];
+    if blocks {
+        expected.insert(0, "kk:t03-applied-rule-blocks#applied-blocks");
+    }
+    assert_eq!(ids.into_iter().collect::<Vec<_>>(), expected, "{source}");
 }
 
 /// [`run`] from `source`, with each leaf's halt reason as it prints.
@@ -598,7 +604,7 @@ fn a_definedness_decision_over_the_owise_application_takes_no_reading() {
         )],
         "strict"
     );
-    assert_reads_in_order(&at_one, "Lblc{}()");
+    assert_reads_in_order(&at_one, "Lblc{}()", false);
     for mode in MODES {
         assert_eq!(
             run_from(&at_two, "Lblc{}()", mode)
@@ -671,7 +677,7 @@ fn an_owise_equation_where_a_nonexecutable_sibling_may_match_stops() {
         )],
         "strict"
     );
-    assert_reads_in_order(&definition, "Lbld{}()");
+    assert_reads_in_order(&definition, "Lbld{}()", true);
 }
 
 /// At `source`, an application an owise equation applies to where a non-executable sibling may
@@ -773,7 +779,7 @@ fn a_nonexecutable_sibling_whose_requires_is_false_does_not_stop_the_owise_equat
         )],
         "strict"
     );
-    assert_reads_in_order(&at_a, "Lbld{}()");
+    assert_reads_in_order(&at_a, "Lbld{}()", true);
 }
 
 /// The run from d in `mode`, two steps deep: each leaf's term as the internal term prints, its

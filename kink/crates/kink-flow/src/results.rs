@@ -2996,6 +2996,10 @@ pub(crate) struct BaselineAnswer<'r> {
     runner: BaselineRunner<'r>,
 }
 
+/// The panic message of a test's stop of the command ([`STOP_AFTER_SLICES`]).
+#[cfg(test)]
+pub(crate) const STOPPED: &str = "stopped mid-mutation by the test";
+
 #[cfg(test)]
 thread_local! {
     /// A test's programs (by id) whose worker answer the calling thread reads as outside
@@ -3018,6 +3022,21 @@ thread_local! {
     /// How many mutant loads of leads made ahead across mutations (`run --jobs`) a call of the
     /// kill search took in place of loading and checking the mutant again.
     pub(crate) static ADOPTED_LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The most programs of one slice of a full row (`search::Search::full_slices`), in place of
+    /// the command's.
+    pub(crate) static FULL_SLICE: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
+    /// How many tier-1 records each slice of a full row wrote, slice after slice.
+    pub(crate) static FULL_SLICE_WRITES: std::cell::RefCell<Vec<usize>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// How many workers' mutant runs the command's session held for each pooled campaign call of
+    /// the kill search, call after call.
+    pub(crate) static HELD_MUTANT_RUNS: std::cell::RefCell<Vec<usize>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The command stops (panics with [`STOPPED`]) once this many slices of full rows wrote
+    /// their records, as a kill stops it mid-mutation.
+    pub(crate) static STOP_AFTER_SLICES: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
     /// Every worker's mutant load is read as one that met a stack stop, so none is adopted.
     pub(crate) static STACK_STOPPED_LOADS: std::cell::Cell<bool> =
         const { std::cell::Cell::new(false) };

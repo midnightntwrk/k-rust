@@ -1,0 +1,38 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1040-gram-iff-forall-floor.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text (n1 CASEPLAN group gram-iff-forall-floor), K-shaped: sorts S and T, constructors go, c1, c2
+#   of S and a, b of T, each with kompile's one-value axiom, pairwise apart, and no-junk axioms (M_S is
+#   go, c1, c2; M_T is a, b). Two rewrite axioms from go, each whose left side is go conjoined with a
+#   predicate of S:
+#   (1) \and{S}(go, \and{S}(\floor{T,S}(\iff{T}(\not{T}(\not{T}(a)), a)), \forall{S}(X:T, \ceil{T,S}(X:T)))) => c1;
+#   (2) \and{S}(go, \floor{T,S}(a)) => c2.
+#   The left side of (1). \not{T}(\not{T}(a)) denotes [a], and \iff{T}(P, Q) denotes the elements in both
+#   [P] and [Q] or in neither, so at two operands that denote one set it is M_T
+#   (kk:t745-propositional-connectives-quantifiers (2); (1) at that entry's text, :15). \floor{T,S}(P) is
+#   M_S where [P] is the whole of M_T and empty otherwise (kk:t746-definedness-equality-membership (1)), so
+#   the \floor is M_S. X:T denotes one element at every valuation, so \ceil{T,S}(X:T) is M_S at every
+#   valuation (t746 (1)), and \forall{S}(X:T, P), the intersection over every element of M_T of [P]
+#   (t745 (2)), is M_S. So the predicate, the \and of the two, holds at every valuation, and go with a
+#   predicate denotes [go] where the predicate holds and nothing where it does not (kk:t234-lhs-and-pred
+#   [ruling] (1)): (1) applies at go and gives c1.
+#   The left side of (2). [a] is one element, and M_T holds b apart from a (the no-confusion axiom), so [a]
+#   is not the whole of M_T and \floor{T,S}(a) is empty (t746 (1)); the predicate holds nowhere, so the left
+#   side denotes nothing (t234 [ruling] (1)) and (2) applies at no configuration.
+#   So go has the one successor c1 (kk:t02-step-successors). No left side holds c1 (c1 is apart from go),
+#   so c1 is final (kk:t06-final-configuration). Every result is a constructor term with one value, so no
+#   point of kk:t03-applied-rule-blocks is met. The end is {c1}, unconditioned.
+#   What this control tells. Reading \iff as anything but the biconditional at these operands, \forall as
+#   other than the intersection over M_T, or \floor as other than totality loses c1 or adds c2 to the
+#   finals.
+
+[inputs]
+DEF = { "$file" = "c1040-gram-iff-forall-floor.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1040-GRAM-IFF-FORALL-FLOOR"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc1\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

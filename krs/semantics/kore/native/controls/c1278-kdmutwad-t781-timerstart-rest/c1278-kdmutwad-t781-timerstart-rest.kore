@@ -1,0 +1,16 @@
+[]
+module C1278-KDMUTWAD-T781-TIMERSTART-REST
+  sort SortS{} []
+  sort SortK{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortK{}) : SortS{} []
+  // ts is TIMER.timerStart, by its hook, declared a function and not total, as K's text declares timerStart (timer.md:7)
+  hooked-symbol Lblts{}() : SortK{} [function{}(), hook{}("TIMER.timerStart")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortK{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortK{}))) []
+  // go steps to c of ts
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblts{}())) []
+endmodule []

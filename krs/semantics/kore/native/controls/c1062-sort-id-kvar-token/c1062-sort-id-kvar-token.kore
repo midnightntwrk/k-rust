@@ -1,0 +1,40 @@
+[]
+module C1062-SORT-ID-KVAR-TOKEN
+  sort SortS{} []
+  sort SortKItem{} []
+  // Id is a token sort with no hook, as K writes syntax Id [token] (domains.md:2288)
+  sort SortId{} [hasDomainValues{}(), token{}()]
+  // KVar is the KVar domain by its sort hook, a token sort, as K writes syntax KVar [token, hook(KVAR.KVar)] (substitution.md:44)
+  hooked-sort SortKVar{} [hasDomainValues{}(), hook{}("KVAR.KVar"), token{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the subsort pairs Id < KItem and KVar < KItem
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortId{}, SortKItem{}} (From:SortId{}))) [subsort{SortId{}, SortKItem{}}()]
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortKVar{}, SortKItem{}} (From:SortKVar{}))) [subsort{SortKVar{}, SortKItem{}}()]
+  // no element of KItem is both an injected Id and an injected KVar: the two sorts have no common lower sort
+  axiom{} \not{SortKItem{}} (\and{SortKItem{}} (inj{SortId{}, SortKItem{}} (I:SortId{}), inj{SortKVar{}, SortKItem{}} (V:SortKVar{}))) []
+  // go, c, bad1 and bad2 are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortKItem{}, SortKVar{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblbad1{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblbad2{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // go steps to c of the KVar x in KItem and the KVar _5
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(inj{SortKVar{}, SortKItem{}} (\dv{SortKVar{}}("x")), \dv{SortKVar{}}("_5"))) []
+  // a c whose first argument is the Id x steps to bad1
+  axiom{} \rewrites{SortS{}} (Lblc{}(inj{SortId{}, SortKItem{}} (\dv{SortId{}}("x")), Y:SortKVar{}), Lblbad1{}()) []
+  // a c whose second argument is the KVar _ steps to bad2
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortKItem{}, \dv{SortKVar{}}("_")), Lblbad2{}()) []
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortKItem{}, Y1:SortKVar{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblbad1{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblbad2{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortKItem{}, K1:SortKVar{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortKItem{}, X1:SortKVar{}), Lblc{}(Y0:SortKItem{}, Y1:SortKVar{})), Lblc{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortKVar{}}(X1:SortKVar{}, Y1:SortKVar{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortKItem{}, X1:SortKVar{}), Lblbad1{}())) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortKItem{}, X1:SortKVar{}), Lblbad2{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblbad1{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblbad1{}(), Lblbad2{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblbad2{}())) [functional{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(Val:SortId{}, inj{SortId{}, SortKItem{}}(Val:SortId{})), \exists{SortKItem{}}(ValV2:SortKVar{}, inj{SortKVar{}, SortKItem{}}(ValV2:SortKVar{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortKItem{}, \exists{SortS{}}(X1:SortKVar{}, Lblc{}(X0:SortKItem{}, X1:SortKVar{}))), Lblbad1{}(), Lblbad2{}(), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

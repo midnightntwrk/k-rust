@@ -1,0 +1,36 @@
+# The end the native kore.k must give the control c1001-float-integral-max-min-root (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1001-FLOAT-INTEGRAL-MAX-MIN-ROOT"
+argument = '''
+The text: sorts F and N declared with hook{}("FLOAT.Float") and hook{}("INT.Int"); floor, ceil and
+trunc declared with hook{}("FLOAT.floor"), ("FLOAT.ceil") and ("FLOAT.trunc"), function and total, as
+K's text declares floorFloat, ceilFloat and truncFloat (domains.md:1610-1612), each with the
+functional axiom kompile writes for a symbol declared total; root at (F, N) : F, max and min at
+(F, F) : F, declared with hook{}("FLOAT.root"), ("FLOAT.max") and ("FLOAT.min"), function and not
+total (1607, 1622, 1623); constructors go and c of nine arguments, K-shaped; and the one rewrite axiom
+go => c(floor(2.5), ceil(-2.5), trunc(5.0), floor(2.0f), max(1.0, 2.0), min(-3.0, 2.5),
+max(1.5f, 0.5f), root(2.25, 2), root(0.125f, 3)), each literal a \dv of its sort. No name is read
+(kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+The literals are data of their formats (kk:t90-float-literal-forms (2)): no suffix binary64, f
+binary32; none is a zero.
+The values, each an entry's own listed instance, none with a zero result:
+- floorFloat(2.5) is 2.0, ceilFloat(-2.5) is -2.0, truncFloat(5.0) is 5.0 and floorFloat(2.0f) is
+  2.0f (kk:t247-float-round-integral, settled, points 4, 5, 3 and 1);
+- maxFloat(1.0, 2.0) is 2.0, minFloat(-3.0, 2.5) is -3.0 and maxFloat(1.5f, 0.5f) is 1.5f
+  (kk:t523-float-max-min, settled, points 1, 2 and 3: two finite data of one format, neither a zero,
+  of different values);
+- rootFloat(2.25, 2) is 1.5 and rootFloat(0.125f, 3) is 0.5f (kk:t522-float-root, settled, points 1
+  and 2: the positive root is a datum of the operand's format).
+Each is written in its one spelling with its format's suffix. c is a constructor, go's rule has no
+requires, and c-terms are no left side, so its one successor is final (kk:t06-final-configuration).
+The end is {c(2.0p53x11, -2.0p53x11, 5.0p53x11, 2.0p24x8, 2.0p53x11, -3.0p53x11, 1.5p24x8, 1.5p53x11,
+0.5p24x8)}, settled.
+What this control tells. The direction of rounding (floor against ceil at 2.5 and -2.5), max against
+min, the format kept at binary32, and root's integer argument as the degree: a mutant that swaps any
+of these changes an argument.
+'''
+
+[[end]]
+finals = ['Lblc{}(\dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("-2.0p53x11"), \dv{SortF{}}("5.0p53x11"), \dv{SortF{}}("2.0p24x8"), \dv{SortF{}}("2.0p53x11"), \dv{SortF{}}("-3.0p53x11"), \dv{SortF{}}("1.5p24x8"), \dv{SortF{}}("1.5p53x11"), \dv{SortF{}}("0.5p24x8"))']
