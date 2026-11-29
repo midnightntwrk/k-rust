@@ -1226,6 +1226,20 @@ impl TranslationState {
             } if let Some(operation) = literal::read(symbol, &term.sort(), arguments) => {
                 operation.translate(self)
             }
+            // A `MINT` hook whose meaning `domains.md` states for every operand is its bit-vector
+            // operation (`mint_operation`), exact where the symbol is defined; a shift, declared
+            // without `total`, is read under its domain as every partial symbol is.
+            TermKind::Application {
+                symbol, arguments, ..
+            } if let Some(operation) =
+                mint_operation(symbol.attributes.hook.as_deref(), &term.sort(), arguments) =>
+            {
+                let operands = arguments
+                    .iter()
+                    .map(|argument| self.translate_term(argument))
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(operation.apply(operands))
+            }
             TermKind::Application {
                 symbol, arguments, ..
             } => match &symbol.attributes.smt {
@@ -1237,10 +1251,11 @@ impl TranslationState {
                     }
                 }
                 // A hook whose operation is not a term at the application's sorts (every
-                // `FLOAT` and `MINT` hook, an `INT` hook over a renamed `Int` sort) is no
-                // reading of it; the application is then an opaque value of its sort, as one
-                // without an `smt` attribute. That over-approximates: every K valuation extends
-                // to a model by giving the constant the application's value.
+                // `FLOAT` hook, an `INT` hook over a renamed `Int` sort, a `MINT` hook that
+                // `mint_operation` leaves out, a division or a conversion, at a machine-integer
+                // sort) is no reading of it; the application is then an opaque value of its
+                // sort, as one without an `smt` attribute. That over-approximates: every K
+                // valuation extends to a model by giving the constant the application's value.
                 Some(SmtType::Hook(hook))
                     if !hook_is_well_sorted(hook, &term.sort(), arguments) =>
                 {
@@ -1302,6 +1317,17 @@ impl TranslationState {
                     self.write_foreign_text();
                 }
                 Ok(SExpr::atom(value))
+            }
+            // A machine integer in its canonical text, `<residue>p<W>`, is the bit pattern of
+            // its residue. The text is the element the literal names: an out-of-range literal
+            // was given its element, the residue modulo `2^W` (mint-literal-out-of-range's
+            // reading `residue`), where its text was read, and a strict run stops before an
+            // attempt holding one (`crate::literal`), so no query reads another reading of it.
+            TermKind::DomainValue { sort, .. }
+                if let Some(width) = bit_vector_width(sort)
+                    && let Some(residue) = crate::builtin::mint_residue(term) =>
+            {
+                Ok(SExpr::atom(format!("(_ bv{residue} {width})")))
             }
             TermKind::Variable(variable) => {
                 match self
@@ -2813,9 +2839,10 @@ pub struct SmtPrelude {
     dropped_lemmas: Vec<String>,
     congruence: Option<Arc<CongruencePolicy>>,
     /// The sorts named `SortInt` and `SortBool` that the definition does not declare with the
-    /// hooks `INT.Int` and `BOOL.Bool` ([`unhooked_builtin_sorts`]): a query's predicate holding
+    /// hooks `INT.Int` and `BOOL.Bool`, and the bit-vector-read `SortMInt` sorts where it does
+    /// not hook `SortMInt` `MINT.MInt` ([`unhooked_builtin_sorts`]): a query's predicate holding
     /// a term of one is posed as an opaque Boolean (`SmtPrelude::readable_part`).
-    unhooked_builtin_sorts: Vec<Sort>,
+    unhooked_builtin_sorts: UnhookedSorts,
     #[cfg(any(feature = "z3", test))]
     source: Option<summary::Source>,
 }
@@ -2835,8 +2862,12 @@ struct ReadablePart {
 /// and `SortBool`, that `definition` does not give that builtin's kind by its hook
 /// ([`BackendDefinition::reads_as`]). Every other site of the translation reads those two names
 /// as the builtins; this list is what keeps a sort of either name without its hook out of them.
-fn unhooked_builtin_sorts(definition: &BackendDefinition) -> Vec<Sort> {
-    [
+///
+/// The machine-integer sorts `SortMInt{Sort<W>{}}` read by name as `(_ BitVec W)`
+/// ([`bit_vector_width`]) are among them where the definition declares `SortMInt` without the
+/// hook `MINT.MInt` (or without domain values): its values are then no bit patterns.
+fn unhooked_builtin_sorts(definition: &BackendDefinition) -> UnhookedSorts {
+    let builtins = [
         (BuiltinSort::Int, crate::term::DomainKind::Int),
         (BuiltinSort::Bool, crate::term::DomainKind::Bool),
     ]
@@ -2844,13 +2875,45 @@ fn unhooked_builtin_sorts(definition: &BackendDefinition) -> Vec<Sort> {
     .map(|(builtin, kind)| (Sort::builtin(builtin), kind))
     .filter(|(sort, kind)| !definition.reads_as(sort, *kind))
     .map(|(sort, _)| sort)
-    .collect()
+    .collect();
+    let mint_sort = k_rust_kore::names::MINT_SORT;
+    let word = Sort::application(mint_sort, vec![Sort::simple("Sort8")]);
+    let mint = definition
+        .sorts()
+        .keys()
+        .any(|name| name.as_ref() == mint_sort)
+        && !matches!(
+            definition.domain_kind(&word),
+            Some(crate::term::DomainKind::MInt(_))
+        );
+    UnhookedSorts { builtins, mint }
+}
+
+/// The sorts the translation reads by name as interpreted SMT-LIB sorts that a definition does
+/// not hook as their builtin ([`unhooked_builtin_sorts`]).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct UnhookedSorts {
+    /// `SortInt` or `SortBool`, where the definition does not hook it.
+    builtins: Vec<Sort>,
+    /// Whether the definition declares `SortMInt` without the hook `MINT.MInt`, so that every
+    /// sort read as a bit-vector sort ([`bit_vector_width`]) is unhooked.
+    mint: bool,
+}
+
+impl UnhookedSorts {
+    fn is_empty(&self) -> bool {
+        self.builtins.is_empty() && !self.mint
+    }
+
+    fn contains(&self, sort: &Sort) -> bool {
+        self.builtins.contains(sort) || (self.mint && bit_vector_width(sort).is_some())
+    }
 }
 
 /// The first sort of `unhooked` that a term or variable of `predicates` (or of `terms`) has, at
 /// any depth; `None` when `unhooked` is empty, at no cost.
 fn holds_unhooked_builtin_sort<'a>(
-    unhooked: &[Sort],
+    unhooked: &UnhookedSorts,
     predicates: impl IntoIterator<Item = &'a Predicate>,
     terms: impl IntoIterator<Item = &'a Term>,
 ) -> Option<Sort> {
@@ -3748,16 +3811,20 @@ fn lemma_subterms(rule: &RewriteRule, rhs: &Term) -> rustc_hash::FxHashSet<Term>
 
 /// The SMT-LIB sort that stands for a K sort in a translation (`sort_denotation`).
 ///
-/// Only `Int` and `Bool` are interpreted: they denote the K sort's values, and the SMT-LIB
-/// theory operations over them are the ones an `smt-hook` names. Every other sort is an
-/// uninterpreted sort, declared by the prelude, whose models need not have the K sort's values
-/// and over which no theory operation is defined. Interpreting a further sort (a floating-point
-/// or bit-vector sort) is a new variant here, and `hook_is_well_sorted` then decides which hooks
-/// it admits.
+/// `Int`, `Bool` and the machine integers of a width from 1 to [`BIT_VECTOR_WIDTH_LIMIT`] are
+/// interpreted: they denote the K sort's values. Over `Int` and `Bool` the SMT-LIB theory
+/// operations are the ones an `smt-hook` names; over a bit-vector sort they are the ones
+/// [`mint_operation`] writes for the `MINT` hooks, and `hook_is_well_sorted` admits no `smt-hook`
+/// there but the core's `=`, `distinct` and `ite`. Every other sort is an uninterpreted sort,
+/// declared by the prelude, whose models need not have the K sort's values and over which no
+/// theory operation is defined.
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum SmtSort {
     Int,
     Bool,
+    /// `(_ BitVec W)`, the `2^W` bit patterns of width `W`: the carrier of `MInt{W}`
+    /// ("machine integers of arbitrary bit width represented in 2's complement", `domains.md`).
+    BitVec(u32),
     /// The SMT-LIB sort expression that names the declared uninterpreted sort.
     Uninterpreted(String),
 }
@@ -3767,23 +3834,56 @@ impl SmtSort {
         match self {
             Self::Int => "Int".into(),
             Self::Bool => "Bool".into(),
+            Self::BitVec(width) => format!("(_ BitVec {width})"),
             Self::Uninterpreted(name) => name.clone(),
         }
     }
 
-    /// Whether the sort denotes the K sort's values: only an interpreted sort does.
+    /// Whether naming the sort keeps a model of the translation a K valuation: an `Int` or
+    /// `Bool` constant's model value is read back as a K value (`Z3Solver::extract_model`). A
+    /// bit-vector sort denotes its K sort's values too, so an `Unsat` over it is an answer about
+    /// them, but no model value of it is read back as a machine integer, so a model naming one
+    /// is no K valuation the backend could return: naming it records `Approximate`, as an
+    /// uninterpreted sort does, whose models need not have the K sort's values at all.
     const fn exactness(&self) -> Exactness {
         match self {
             Self::Int | Self::Bool => Exactness::Exact,
-            Self::Uninterpreted(_) => Exactness::Approximate,
+            Self::BitVec(_) | Self::Uninterpreted(_) => Exactness::Approximate,
         }
     }
 }
 
+/// The widest machine-integer sort read as a bit-vector sort; a wider one stays uninterpreted,
+/// so that no query bit-blasts an operation wider than the word readings do (`word.rs`).
+const BIT_VECTOR_WIDTH_LIMIT: u64 = 256;
+
+/// The width `W` of the bit-vector sort `(_ BitVec W)` that stands for the machine-integer sort
+/// `sort`, `MInt{W}`, read by `mint_width`, the one place the backend reads an `MInt` sort's
+/// width. `None` for any other sort, for `MInt{0}` (SMT-LIB has no bit-vector sort of width 0),
+/// for a sort of no numeral width, and above [`BIT_VECTOR_WIDTH_LIMIT`]: those stay
+/// uninterpreted.
+///
+/// The sort is read by its name, as `SortInt` and `SortBool` are; a definition that does not
+/// hook `SortMInt` `MINT.MInt` has no machine integers at that name, and a query's predicate
+/// over such a sort is posed as an opaque Boolean (`UnhookedSorts`).
+fn bit_vector_width(sort: &Sort) -> Option<u32> {
+    match crate::term::mint_width(sort)? {
+        crate::term::MIntWidth::Bits(bits) if (1..=BIT_VECTOR_WIDTH_LIMIT).contains(&bits) => {
+            u32::try_from(bits).ok()
+        }
+        crate::term::MIntWidth::Bits(_)
+        | crate::term::MIntWidth::Unrepresentable
+        | crate::term::MIntWidth::NoWidth => None,
+    }
+}
+
 /// The SMT-LIB sort that stands for `sort`: `Int` and `Bool` denote the K sorts named `SortInt`
-/// and `SortBool`; every other sort is declared as an uninterpreted sort
-/// (`SmtPrelude::from_definition`).
+/// and `SortBool`, and `(_ BitVec W)` the machine-integer sort `MInt{W}` ([`bit_vector_width`]);
+/// every other sort is declared as an uninterpreted sort (`SmtPrelude::from_definition`).
 fn sort_denotation(sort: &Sort) -> Result<SmtSort, TranslationError> {
+    if let Some(width) = bit_vector_width(sort) {
+        return Ok(SmtSort::BitVec(width));
+    }
     match sort.node() {
         SortNode::Variable(_) => Err(TranslationError::ParametricSort(*sort)),
         _ if sort.is_builtin(BuiltinSort::Int) => Ok(SmtSort::Int),
@@ -3810,10 +3910,12 @@ fn sort_denotation(sort: &Sort) -> Result<SmtSort, TranslationError> {
 /// An SMT-LIB function applied to arguments outside its rank is not a term of any signature: it
 /// denotes nothing, and a script containing it has no models to compare with K valuations. The
 /// theory operations a hook names (`+`, `<`, `fp.add`, `bvult`, `int2bv`, ...) are defined over
-/// interpreted sorts only, and the translation interprets only `Int` and `Bool` (`SmtSort`), so a
-/// hook is applied only where its result and every argument have an interpreted sort. Over any
-/// other sort (`Float`, `MInt{W}`, a sort hooked `INT.Int` under another name) its operands are
-/// constants of an uninterpreted sort that no theory operation accepts, whatever the hook says.
+/// interpreted sorts only, so a hook is applied only where its result and every argument have
+/// the sort `Int` or `Bool`. Over any other sort (`Float`, a sort hooked `INT.Int` under another
+/// name) its operands are constants of an uninterpreted sort that no theory operation accepts,
+/// whatever the hook says. Over a bit-vector sort (`MInt{W}`, `SmtSort::BitVec`) the hook's text
+/// is not read: the `MINT` hooks' operations are written from the hook attribute instead
+/// ([`mint_operation`]), and any other application there is an opaque value of its sort.
 ///
 /// The core operators `=` and `distinct` are defined at every sort, of their arguments taken
 /// together, and `ite` at every sort of its branches under a `Bool` condition; each is admitted
@@ -3836,9 +3938,12 @@ fn hook_is_well_sorted(hook: &SExpr, result: &Sort, arguments: &[Term]) -> bool 
     else {
         return false;
     };
+    // A bit-vector operand or result admits only the core operators below: the `MINT` hooks'
+    // `smt-hook`s are not all SMT-LIB terms (`bvuminus` is no SMT-LIB function, and `int2bv`
+    // needs its width as an index), so their operations are written by [`mint_operation`].
     let interpreted = |sort: &SmtSort| match sort {
         SmtSort::Int | SmtSort::Bool => true,
-        SmtSort::Uninterpreted(_) => false,
+        SmtSort::BitVec(_) | SmtSort::Uninterpreted(_) => false,
     };
     match hook {
         SExpr::Atom(operator) if operator == "=" || operator == "distinct" => {
@@ -3852,6 +3957,139 @@ fn hook_is_well_sorted(hook: &SExpr, result: &Sort, arguments: &[Term]) -> bool 
         ),
         SExpr::Atom(_) | SExpr::List(_) => interpreted(&result) && operands.iter().all(interpreted),
     }
+}
+
+/// The bit-vector reading of a `MINT` hook ([`mint_operation`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum MintOperation {
+    /// The SMT-LIB bit-vector operation of this name, applied to the operands as written.
+    Apply(&'static str),
+    /// `(= a b)` (`eq`) or `(not (= a b))` (`!eq`).
+    Equal(bool),
+    /// A comparison of a total order written through its `le` (`bvule` or `bvsle`), the only
+    /// comparisons Z3's search internalizes as written (`word::internalized_operators`): `a <= b`
+    /// is `(le a b)`, `a >= b` is `(le b a)`, `a < b` is `(not (le b a))` and `a > b` is
+    /// `(not (le a b))`.
+    Order {
+        le: &'static str,
+        swap: bool,
+        negate: bool,
+    },
+    /// The greater (`max`) or the lesser of two operands in the order `le`: the `smt-hook`
+    /// `(ite (lt a b) b a)` of `domains.md` is `(ite (le b a) a b)`, and `(ite (lt a b) a b)` is
+    /// `(ite (le b a) b a)`.
+    Extremum { le: &'static str, max: bool },
+}
+
+impl MintOperation {
+    fn apply(self, mut operands: Vec<SExpr>) -> SExpr {
+        match self {
+            Self::Apply(name) => SExpr::application(name, operands),
+            Self::Equal(equal) => {
+                let equation = SExpr::application("=", operands);
+                if equal {
+                    equation
+                } else {
+                    SExpr::application("not", vec![equation])
+                }
+            }
+            Self::Order { le, swap, negate } => {
+                if swap {
+                    operands.reverse();
+                }
+                let comparison = SExpr::application(le, operands);
+                if negate {
+                    SExpr::application("not", vec![comparison])
+                } else {
+                    comparison
+                }
+            }
+            Self::Extremum { le, max } => {
+                let [a, b] = <[SExpr; 2]>::try_from(operands).expect("two operands");
+                let (then, otherwise) = if max {
+                    (a.clone(), b.clone())
+                } else {
+                    (b.clone(), a.clone())
+                };
+                SExpr::application(
+                    "ite",
+                    vec![SExpr::application(le, vec![b, a]), then, otherwise],
+                )
+            }
+        }
+    }
+}
+
+/// The bit-vector operation that denotes the application of a symbol hooked `hook` to
+/// `arguments`, of sort `result`, where the hook is a `MINT` operation whose value `domains.md`
+/// states at every operand and every operand and the result are of one bit-vector sort
+/// `(_ BitVec W)` (a comparison's result `Bool`). A machine integer of `MInt{W}` is a `W`-bit
+/// pattern, read as its unsigned residue `u` or in two's complement as `s`
+/// (docs/compatibility.md, "Hook values at the edges of their domains"), and each operation
+/// below is the SMT-LIB bit-vector operation of that meaning (SMT-LIB's `FixedSizeBitVectors`
+/// theory and `QF_BV` logic):
+///
+/// - `+MInt`, `-MInt`, `*MInt` and `--MInt` are sum, difference, product and negation modulo
+///   `2^W` (`bvadd`, `bvsub`, `bvmul`, `bvneg`, whose value is `2^W - u` modulo `2^W`: the
+///   `smt-hook` `bvuminus` names no SMT-LIB function), and `~MInt`, `&MInt`, `|MInt` and
+///   `xorMInt` act on the bits (`bvnot`, `bvand`, `bvor`, `bvxor`);
+/// - `<<MInt`, `>>lMInt` and `>>aMInt` read their amount as `u` and give 0, 0 and the sign bits
+///   for an amount of `W` or more, as `bvshl`, `bvlshr` and `bvashr` do;
+/// - `==MInt` and `=/=MInt` compare the patterns, the unsigned orderings `u` and the signed
+///   ones `s` (`bvule`, `bvsle`), and `uMaxMInt`, `uMinMInt`, `sMaxMInt` and `sMinMInt` pick by
+///   those orders, as their `smt-hook`s state.
+///
+/// `None` for every other hook, which stays an opaque value of its sort: the four divisions, whose
+/// value at a zero divisor is the open point `mint-division-by-zero`; `^MInt`, for which
+/// `domains.md` gives no `smt-hook` and no width but 64 and 256; and the conversions to and from
+/// `Int`, `Bytes` and other widths, which this translation leaves out of the bit-vector fragment.
+fn mint_operation(hook: Option<&str>, result: &Sort, arguments: &[Term]) -> Option<MintOperation> {
+    let operation = hook?.strip_prefix("MINT.")?;
+    let first = arguments.first()?;
+    let width = bit_vector_width(&first.sort())?;
+    if arguments
+        .iter()
+        .any(|argument| bit_vector_width(&argument.sort()) != Some(width))
+    {
+        return None;
+    }
+    let order = |le, swap, negate| MintOperation::Order { le, swap, negate };
+    let extremum = |le, max| MintOperation::Extremum { le, max };
+    let (arity, value, operation) = match operation {
+        "not" => (1, true, MintOperation::Apply("bvnot")),
+        "neg" => (1, true, MintOperation::Apply("bvneg")),
+        "add" => (2, true, MintOperation::Apply("bvadd")),
+        "sub" => (2, true, MintOperation::Apply("bvsub")),
+        "mul" => (2, true, MintOperation::Apply("bvmul")),
+        "and" => (2, true, MintOperation::Apply("bvand")),
+        "or" => (2, true, MintOperation::Apply("bvor")),
+        "xor" => (2, true, MintOperation::Apply("bvxor")),
+        "shl" => (2, true, MintOperation::Apply("bvshl")),
+        "lshr" => (2, true, MintOperation::Apply("bvlshr")),
+        "ashr" => (2, true, MintOperation::Apply("bvashr")),
+        "umax" => (2, true, extremum("bvule", true)),
+        "umin" => (2, true, extremum("bvule", false)),
+        "smax" => (2, true, extremum("bvsle", true)),
+        "smin" => (2, true, extremum("bvsle", false)),
+        "eq" => (2, false, MintOperation::Equal(true)),
+        "ne" => (2, false, MintOperation::Equal(false)),
+        "ule" => (2, false, order("bvule", false, false)),
+        "uge" => (2, false, order("bvule", true, false)),
+        "ult" => (2, false, order("bvule", true, true)),
+        "ugt" => (2, false, order("bvule", false, true)),
+        "sle" => (2, false, order("bvsle", false, false)),
+        "sge" => (2, false, order("bvsle", true, false)),
+        "slt" => (2, false, order("bvsle", true, true)),
+        "sgt" => (2, false, order("bvsle", false, true)),
+        _ => return None,
+    };
+    let result = sort_denotation(result).ok()?;
+    let rank = if value {
+        result == SmtSort::BitVec(width)
+    } else {
+        result == SmtSort::Bool
+    };
+    (arguments.len() == arity && rank).then_some(operation)
 }
 
 /// The SMT-LIB sort that stands for `sort` in the prelude, which declares the trusted
@@ -5568,10 +5806,12 @@ mod tests {
         Term::variable(Variable::new(name, sort))
     }
 
-    /// The solver interprets only `Int` and `Bool`, so an `fp.*` or `bv*` operation applied to
-    /// constants of the uninterpreted `Float` or `MInt` sort is no SMT-LIB term, and `fg.gt` is
-    /// no SMT-LIB function at all. Each such application is an opaque value of its own sort, and
-    /// the translation is `Approximate`: the script names none of these operators.
+    /// The solver does not interpret `Float`, so an `fp.*` operation applied to constants of the
+    /// uninterpreted `Float` sort is no SMT-LIB term, and `fg.gt` is no SMT-LIB function at all.
+    /// Over the bit-vector sort of `MInt{8}` an `smt-hook`'s text is not read: only a symbol
+    /// hooked as a `MINT` operation is one (`mint_operation`), and these symbols carry no hook.
+    /// Each such application is an opaque value of its own sort, and the translation is
+    /// `Approximate`: the script names none of these operators.
     #[test]
     fn float_and_mint_hook_applications_are_opaque_values_of_their_sort() {
         let f = || variable("F", float());
@@ -5644,10 +5884,11 @@ mod tests {
     }
 
     /// `MInt2Unsigned(Int2MInt(X)) <Int 0` has `Int` leaves and total symbols, but its
-    /// intermediate value is a machine integer, which the solver does not interpret: the
+    /// intermediate value is a machine integer, and the translation reads no conversion between
+    /// `Int` and `MInt` (`mint_operation`; `int2bv` without its width is no SMT-LIB term): the
     /// `MInt2Unsigned` application is an `Int` constant, and the translation is `Approximate`,
     /// so a `Sat` for it shows no K valuation. Comparing two machine integers with `=` is a
-    /// well-sorted equation of two constants of the uninterpreted sort.
+    /// well-sorted equation of two constants of the bit-vector sort.
     #[test]
     fn an_int_over_an_uninterpreted_intermediate_value_is_not_exact() {
         let int2mint = |argument| {
@@ -5686,10 +5927,140 @@ mod tests {
         assert_eq!(exactness, Exactness::Approximate);
         assert!(text.contains("(= SMT-1 SMT-2)"), "{text}");
         assert!(
-            text.contains("(declare-const SMT-1 (|SortMInt| |Sort8|))"),
+            text.contains("(declare-const SMT-1 (_ BitVec 8))"),
             "{text}"
         );
         assert!(!text.contains("bv"), "{text}");
+    }
+
+    fn mint_hooked(name: &str, hook: &str, arguments: Vec<Sort>, result: Sort) -> Arc<Symbol> {
+        let mut symbol = Arc::unwrap_or_clone(symbol(name, None, arguments, result));
+        symbol.attributes.hook = Some(hook.into());
+        Arc::new(symbol)
+    }
+
+    fn mint_literal(sort: Sort, text: &str) -> Term {
+        Term::raw_domain_value(sort, text)
+    }
+
+    /// A machine integer of `MInt{W}` is a `W`-bit pattern, so its sort is `(_ BitVec W)` and a
+    /// literal in its canonical text, `<residue>p<W>`, the pattern of its residue; `MInt{0}`,
+    /// which SMT-LIB has no bit-vector sort for, a sort of no numeral width, and a width above
+    /// the limit stay uninterpreted. A text that is not canonical (`01p8`) is no element the
+    /// hooks read, and stays an opaque constant.
+    #[test]
+    fn machine_integer_sorts_and_literals_are_bit_vectors() {
+        let width = |digits: &str| Sort::application("SortMInt", vec![Sort::simple(digits)]);
+        assert_eq!(sort_denotation(&width("Sort8")), Ok(SmtSort::BitVec(8)));
+        assert_eq!(sort_denotation(&width("Sort256")), Ok(SmtSort::BitVec(256)));
+        for sort in [width("Sort0"), width("Sort257"), width("SortFoo")] {
+            assert!(
+                matches!(sort_denotation(&sort), Ok(SmtSort::Uninterpreted(_))),
+                "{sort:?}"
+            );
+        }
+        assert_eq!(SmtSort::BitVec(8).name(), "(_ BitVec 8)");
+        let mut translation = TranslationState::new();
+        assert_eq!(
+            translation
+                .translate_term(&mint_literal(mint(), "255p8"))
+                .unwrap(),
+            SExpr::atom("(_ bv255 8)")
+        );
+        assert_eq!(
+            translation
+                .translate_term(&mint_literal(mint(), "0p8"))
+                .unwrap(),
+            SExpr::atom("(_ bv0 8)")
+        );
+        assert!(translation.mappings.is_empty());
+        assert_eq!(
+            translation
+                .translate_term(&mint_literal(mint(), "01p8"))
+                .unwrap(),
+            SExpr::atom("SMT-1")
+        );
+    }
+
+    /// Each `MINT` hook whose value `domains.md` states at every operand is its bit-vector
+    /// operation, the orderings written through `bvule` and `bvsle` only; a division, `^MInt`
+    /// and a conversion stay opaque values, as does an application whose operands are of two
+    /// widths or whose arity is not the hook's.
+    #[test]
+    fn mint_hooks_with_stated_values_are_bit_vector_operations() {
+        let a = || variable("A", mint());
+        let b = || variable("B", mint());
+        let translate = |hook: &str, result: Sort, arguments: Vec<Term>| {
+            let sorts = arguments.iter().map(Term::sort).collect();
+            let application = Term::application(
+                mint_hooked("op", hook, sorts, result),
+                Vec::new(),
+                arguments,
+            );
+            let mut translation = TranslationState::new();
+            translation
+                .translate_term(&application)
+                .unwrap()
+                .to_string()
+        };
+        for (hook, expected) in [
+            ("MINT.add", "(bvadd SMT-1 SMT-2)"),
+            ("MINT.sub", "(bvsub SMT-1 SMT-2)"),
+            ("MINT.mul", "(bvmul SMT-1 SMT-2)"),
+            ("MINT.and", "(bvand SMT-1 SMT-2)"),
+            ("MINT.or", "(bvor SMT-1 SMT-2)"),
+            ("MINT.xor", "(bvxor SMT-1 SMT-2)"),
+            ("MINT.shl", "(bvshl SMT-1 SMT-2)"),
+            ("MINT.lshr", "(bvlshr SMT-1 SMT-2)"),
+            ("MINT.ashr", "(bvashr SMT-1 SMT-2)"),
+            ("MINT.umax", "(ite (bvule SMT-2 SMT-1) SMT-1 SMT-2)"),
+            ("MINT.umin", "(ite (bvule SMT-2 SMT-1) SMT-2 SMT-1)"),
+            ("MINT.smax", "(ite (bvsle SMT-2 SMT-1) SMT-1 SMT-2)"),
+            ("MINT.smin", "(ite (bvsle SMT-2 SMT-1) SMT-2 SMT-1)"),
+        ] {
+            assert_eq!(translate(hook, mint(), vec![a(), b()]), expected, "{hook}");
+        }
+        for (hook, expected) in [
+            ("MINT.eq", "(= SMT-1 SMT-2)"),
+            ("MINT.ne", "(not (= SMT-1 SMT-2))"),
+            ("MINT.ule", "(bvule SMT-1 SMT-2)"),
+            ("MINT.uge", "(bvule SMT-2 SMT-1)"),
+            ("MINT.ult", "(not (bvule SMT-2 SMT-1))"),
+            ("MINT.ugt", "(not (bvule SMT-1 SMT-2))"),
+            ("MINT.sle", "(bvsle SMT-1 SMT-2)"),
+            ("MINT.sge", "(bvsle SMT-2 SMT-1)"),
+            ("MINT.slt", "(not (bvsle SMT-2 SMT-1))"),
+            ("MINT.sgt", "(not (bvsle SMT-1 SMT-2))"),
+        ] {
+            assert_eq!(
+                translate(hook, boolean(), vec![a(), b()]),
+                expected,
+                "{hook}"
+            );
+        }
+        assert_eq!(translate("MINT.not", mint(), vec![a()]), "(bvnot SMT-1)");
+        assert_eq!(translate("MINT.neg", mint(), vec![a()]), "(bvneg SMT-1)");
+        for hook in [
+            "MINT.udiv",
+            "MINT.urem",
+            "MINT.sdiv",
+            "MINT.srem",
+            "MINT.pow",
+        ] {
+            assert_eq!(translate(hook, mint(), vec![a(), b()]), "SMT-1", "{hook}");
+        }
+        assert_eq!(translate("MINT.uvalue", int(), vec![a()]), "SMT-1");
+        assert_eq!(
+            translate("MINT.integer", mint(), vec![integer("1")]),
+            "SMT-1"
+        );
+        let wide = variable(
+            "W",
+            Sort::application("SortMInt", vec![Sort::simple("Sort16")]),
+        );
+        assert_eq!(translate("MINT.add", mint(), vec![a(), wide]), "SMT-1");
+        assert_eq!(translate("MINT.add", mint(), vec![a()]), "SMT-1");
+        assert_eq!(translate("MINT.eq", mint(), vec![a(), b()]), "SMT-1");
     }
 
     /// `=`, `distinct` and `ite` are defined at every sort, so they are stated over operands of
