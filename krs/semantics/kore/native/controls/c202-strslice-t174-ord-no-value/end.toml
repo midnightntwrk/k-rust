@@ -31,7 +31,16 @@ What this control tells. c201-strslice-t174-chr-no-value pins t174's default at 
 ordChar, the other rule of the same parameter. Under some-value ord("ab") is an integer no sentence
 names (KK-WAVE0-S2-STR-UNNAMED); under rest the run cannot be run to an end under every
 interpretation (KK-WAVE0-S2-CHR-ORD). Neither is {}.
+The strict end. Both points move the end (under some-value go steps to a c-term; under
+undefined-rhs-does-not-block go is final, {go}), so the strict end is open on kk:t03-applied-rule-blocks
+and kk:t174-chr-off-range. The default end {} follows from the registry's decided readings (rows
+chr-ord-off-range, no-value, and rule-blocks-with-undefined-result, applied-blocks,
+kcore/open-points.toml).
 '''
 
 [[end]]
+open = ["kk:t03-applied-rule-blocks", "kk:t174-chr-off-range"]
+
+[default_end]
 finals = []
+defaults = { chr-ord-off-range = "no-value", rule-blocks-with-undefined-result = "applied-blocks" }

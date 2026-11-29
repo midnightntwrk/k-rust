@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c504-floatslice-literal-underflow.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -20,6 +21,10 @@
 #   abs at a zero is kk:t143-float-special-operands's point abs-zero, decided abs-positive-zero
 #   (parameter float-abs-zero): binary32's positive zero, written 0.0p24x8. So the end is
 #   {c(0.0p24x8)}.
+#   The strict end. abs-zero's rest gives abs at the zero some datum no sentence names, so the strict
+#   end is open on kk:t143-float-special-operands. The default end above follows from the registry's
+#   decided reading (row float-abs-zero, abs-positive-zero, kcore/open-points.toml), under which abs
+#   gives the positive zero at either zero, so the literal's sign (t290's point) does not bear on it.
 #   What this control tells. A reader that answers every magnitude below the least datum as past the
 #   range gives KK-WAVE0-S2-FLOAT-RANGE (mutation float-literal-underflow-range-taken).
 

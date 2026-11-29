@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c810-kdfloat7-t143-infinity-rest.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: a sort F declared with hook{}("FLOAT.Float"); neg and abs declared with hook{}("FLOAT.neg")
@@ -11,8 +12,8 @@
 #   The tokens. Infinity is a token of binary64 and -Infinityf one of binary32 (domains.md:1496, the
 #   suffix naming the format, 1484-1490). Under both of kk:t144-float-comparisons's readings each names
 #   one value of its format in each interpretation (ends: the value above, or below, every other; rest:
-#   some value of the format), and the registry decides ends (parameter float-infinity-token-order); so
-#   each \dv is one element (rule t144-infinity-token-one-value). Which value, and its sign bit, are not
+#   some value of the format), so each \dv is one element whichever reading holds (the registry's
+#   decision ends, parameter float-infinity-token-order, is not what this end turns on) (rule t144-infinity-token-one-value). Which value, and its sign bit, are not
 #   read here.
 #   neg(Infinity) and abs(-Infinityf). kk:t143-float-special-operands's points neg-infinity and
 #   abs-infinity: no sentence states the negation or the absolute value of an infinity (t143, "The
@@ -29,6 +30,10 @@
 #   application stands unnamed in the c-term. A reader that does not take the token for one element
 #   (mutation t144-infinity-token-one-value-unread, a probe) answers KK-WAVE0-S2-FLOAT-INFINITY at the
 #   start's tokens.
+#   The strict end. Since rest moves the end at both points, the strict end is open on
+#   kk:t143-float-special-operands, and the default end above follows from the registry's decided
+#   readings (rows float-neg-infinity, neg-infinity, and float-abs-infinity, abs-infinity,
+#   kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c810-kdfloat7-t143-infinity-rest.kore" }

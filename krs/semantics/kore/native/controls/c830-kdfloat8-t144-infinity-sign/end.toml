@@ -31,7 +31,14 @@ What this control tells. Under t144's rest, the text's own column, the token nam
 format and its sign bit is stated by no sentence: KK-WAVE0-S2-FLOAT-INFINITY (mutation
 t144-infinity-sign-rest-taken). A reader that does not read the token's sign (the probe
 t144-infinity-sign-unread, the bit always clear) ends c(false, false, false, false, false).
+The strict end. Since rest leaves the sign bits unstated, the strict end is open on
+kk:t144-float-comparisons, and the default end above follows from the registry's decided reading
+(row float-infinity-token-order, ends, kcore/open-points.toml).
 '''
 
 [[end]]
-finals = ['Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"))']
+open = "kk:t144-float-comparisons"
+
+[default_end]
+defaults = { float-infinity-token-order = "ends" }
+finals =['Lblc{}(\dv{SortB{}}("false"), \dv{SortB{}}("false"), \dv{SortB{}}("true"), \dv{SortB{}}("false"), \dv{SortB{}}("true"))']

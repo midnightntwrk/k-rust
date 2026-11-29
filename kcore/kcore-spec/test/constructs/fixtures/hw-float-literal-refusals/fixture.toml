@@ -1,9 +1,6 @@
 # Hand-written KORE: the kompiled text of fixture e6-float-literals (K 7.1.337, sha256
 # d0d2cc5799297eec8d192c013fb909aa9d7f819c943c37ce8d30de4a29f19b7b), BUILTIN/ and FIXTURE/ restored as
-# paths, and five domain values changed, each a string of FLOAT-SYNTAX's decimal production that
-# denotes no datum the text states: rule go(1)'s right side holds \dv{SortFloat{}}("1.0p1x8") and
-# go(2)'s "0.3p4x1" (a format with one precision bit or one exponent bit), go(5)'s "1.25p2x2" (halfway
-# between the data 1 and 1.5 of p2x2), go(3)'s "1e400" (above binary64's largest finite datum) and
-# go(4)'s "1e-400" (nonzero, nearer to zero than to binary64's least nonzero datum). Expected: five
-# sentences refused literal, one per string.
+# paths, and five domain values changed. The reader accepts go(1)'s "1.0p1x8" and go(2)'s "0.3p4x1" at thin formats.
+# At binary64, go(3)'s "1e400" rounds to positive infinity and go(4)'s "1e-400" rounds to positive zero.
+# Only go(5)'s "1.25p2x2" is refused. It lies halfway between the data 1 and 1.5.
 kore = "test/constructs/fixtures/hw-float-literal-refusals/hw-float-literal-refusals.kore"
