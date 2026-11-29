@@ -3567,6 +3567,9 @@ pub enum LeftOutReason {
     /// does not declare with that builtin's hook: stated, the lemma would read the sort as
     /// SMT-LIB's `Int` or `Bool`, which is no reading of it (`SmtPrelude::readable_part`).
     UnhookedBuiltinSort(Sort),
+    /// The lemma's `requires` encodes a condition whose reading a registry row decides
+    /// (`rule::RequiresReads`), and the prelude's construction took no reading of it.
+    RequiresReading,
 }
 
 impl fmt::Display for LeftOutReason {
@@ -3583,6 +3586,9 @@ impl fmt::Display for LeftOutReason {
             Self::AbstractedTerm => "its ceil condition holds a term with no SMT reading",
             Self::UnhookedBuiltinSort(_) => {
                 "it holds a term of a sort named for a builtin its definition does not hook"
+            }
+            Self::RequiresReading => {
+                "its condition's encoding is read by a registry row no reading of which was taken"
             }
         })
     }
@@ -3648,6 +3654,20 @@ fn lemma_assertions(
         for rule in smt_lemmas(definition) {
             let (translation, rests_on) =
                 crate::open_point::read_for_prelude(definition.load_readings(), || {
+                    // The lemma states `l = r` where its `requires` holds by the condition
+                    // slot's reading ("`P` holds"), which an encoding over a predicate at Bool,
+                    // or over terms that may denote several values, reads only under a row's
+                    // reading (`rule::RequiresReads`): the statement rests on it.
+                    let rows = rule.computed_attributes.requires_reads.readings();
+                    if let Some(&(point, _)) = rows.first() {
+                        let readings: Vec<_> = rows.iter().map(|&(_, reading)| reading).collect();
+                        if !crate::open_point::takes_readings(point, &readings) {
+                            return Ok(LemmaTranslation::LeftOut {
+                                operand: None,
+                                reason: LeftOutReason::RequiresReading,
+                            });
+                        }
+                    }
                     translate_smt_lemma(definition, congruence.clone(), rule)
                 });
             match translation? {

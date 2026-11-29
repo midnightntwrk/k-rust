@@ -1334,7 +1334,7 @@ impl ParameterReading {
     /// that the row's choice takes `reading` or krust picks it ([`Parameter::krust_pick`]), which
     /// a release build leaves out. It is for a point or a reading chosen at run time:
     /// [`answer_readings_of`]'s (a reading [`chosen_reading`] gave), [`takes_overload_equations`]'
-    /// and `rewrite::apply::requires_readings`' (a point among several), and
+    /// and `rule::RequiresReads::readings`' (a point among several), and
     /// `term::head::ReadingPair`'s float-zero read (the pair's point); and in tests, where it
     /// runs as the test does. Where both are constants, name the reading through
     /// `parameter_reading!`, which checks it at compile time. Its point's row is always checked,

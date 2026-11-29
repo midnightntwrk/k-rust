@@ -5267,6 +5267,64 @@ mod tests {
         (answer, scope.readings(), scope.opened())
     }
 
+    /// a8 ruling: a lemma whose `requires` encodes a predicate at Bool, `q(X) = 0 requires
+    /// \equals{Bool}(\equals{Int, Bool}(X, X), true)`, states `q(X) = 0` only under
+    /// kk:t307's `can-evaluate-to-true` (the written equality holds nowhere, a predicate at Bool
+    /// denoting nothing or the whole of Bool): a default-mode query is decided by it and records
+    /// the reading, a strict one is not and records nothing, in either order.
+    #[test]
+    fn a_lemma_whose_requires_reads_a_row_serves_only_default_scopes_which_record_it() {
+        use crate::open_point::{
+            CAN_EVALUATE_TO_TRUE, OpenPoint, ParameterReading, ReadingMode, ReadingScope,
+        };
+        let syntax = parse_definition(
+            r#"[]
+            module MAIN
+                hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
+                hooked-sort SortBool{} [hook{}("BOOL.Bool"), hasDomainValues{}()]
+                symbol q{}(SortInt{}) : SortInt{} [function{}(), total{}(), smtlib{}("q")]
+                axiom{R} \implies{R}(
+                    \equals{SortBool{}, R}(
+                        \equals{SortInt{}, SortBool{}}(X:SortInt{}, X:SortInt{}),
+                        \dv{SortBool{}}("true")),
+                    \equals{SortInt{}, R}(q{}(X:SortInt{}),
+                        \and{SortInt{}}(\dv{SortInt{}}("0"), \top{SortInt{}}())))
+                    [simplification{}(), smt-lemma{}(), label{}("q-zero")]
+            endmodule []"#,
+        )
+        .expect("definition should parse");
+        let definition =
+            BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize");
+        let reading =
+            ParameterReading::of(OpenPoint::REQUIRES_PREDICATE_AT_BOOL, CAN_EVALUATE_TO_TRUE);
+        let scoped = SmtPrelude::scoped(&definition).expect("the preludes are built");
+        assert_eq!(scoped.readings, [reading]);
+        assert!(scoped.reading_free.is_some());
+        let checked = Predicate::Equals(
+            term(&definition, r#"q{}(\dv{SortInt{}}("4"))"#),
+            term(&definition, r#"\dv{SortInt{}}("0")"#),
+        );
+        let ask = |solver: &Z3Solver, mode| {
+            let scope = ReadingScope::enter(mode);
+            let answer =
+                solver.check_predicates(&[], &Substitution::new(), std::slice::from_ref(&checked));
+            (answer, scope.readings(), scope.opened())
+        };
+        for order in [
+            [ReadingMode::Strict, ReadingMode::Default],
+            [ReadingMode::Default, ReadingMode::Strict],
+        ] {
+            let solver = Z3Solver::new(&definition).expect("Z3 should start");
+            for mode in order {
+                let expected = match mode {
+                    ReadingMode::Default => (Ok(Ok(Validity::Valid)), vec![reading], None),
+                    ReadingMode::Strict => (Ok(Ok(Validity::Contingent)), Vec::new(), None),
+                };
+                assert_eq!(ask(&solver, mode), expected, "{mode:?} in {order:?}");
+            }
+        }
+    }
+
     /// a8 ruling: a lemma whose statement rests on a reading is in the default prelude, with the
     /// reading, and out of the prelude that holds in every reading. `p-zero` rests on
     /// `functional-axiom` alone.
