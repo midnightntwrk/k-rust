@@ -1729,6 +1729,18 @@ struct MutantRuns {
     loads: Vec<StoredLoad>,
     /// How many given loads the session's calls took in place of loading.
     loads_taken: usize,
+    /// The outside stop of the session's mutant runs ([`BaselineSession::with_cancel`]).
+    cancel: Option<kink_native::execution::CancelHandle>,
+}
+
+impl MutantRuns {
+    /// Whether the session's mutant runs were stopped from outside
+    /// ([`BaselineSession::with_cancel`]).
+    fn cancelled(&self) -> bool {
+        self.cancel
+            .as_ref()
+            .is_some_and(kink_native::execution::CancelHandle::is_cancelled)
+    }
 }
 
 /// A mutant's load and check kept for another session's call (kink-flow `run --jobs`): the
@@ -1921,6 +1933,19 @@ impl<'v> BaselineSession<'v> {
         self
     }
 
+    /// The session, every mutant run of its calls stopped from outside once `cancel` is
+    /// cancelled (kink-native `CancelHandle`; a fork's job, kink-flow `run --jobs`, placed after a
+    /// kill its call found). Only the mutant's runs are under it, never its load, its checks or a
+    /// baseline run. A run the handle stopped, or one it was cancelled during or before, is no
+    /// evidence ([`ExecutionFailureKind::Cancelled`]): it is neither kept nor judged, every test
+    /// of the call after it is planned `Failed(Cancelled)` with no run, and the session is never
+    /// adopted ([`Self::adopt_mutant_runs`]). A handle never cancelled changes nothing.
+    #[must_use]
+    pub fn with_cancel(mut self, cancel: kink_native::execution::CancelHandle) -> Self {
+        self.mutants.cancel = Some(cancel);
+        self
+    }
+
     /// Whether the session holds a mutant's load ([`Self::with_mutant_load_kept`]).
     #[must_use]
     pub fn holds_mutant_load(&self) -> bool {
@@ -1959,6 +1984,10 @@ impl<'v> BaselineSession<'v> {
             std::ptr::eq(self.validator, other.validator),
             "a session adopts only the runs of a session of its own validator"
         );
+        // A session whose runs were stopped from outside gives nothing ([`Self::with_cancel`]).
+        if other.mutants.cancelled() {
+            return 0;
+        }
         let mut taken = 0;
         for load in other.mutants.loads {
             let digest = load.sides.runtime.digest;
@@ -4688,6 +4717,11 @@ fn run_tests_sharing(
             });
             continue;
         }
+        // A session stopped from outside runs nothing more: the test is no evidence.
+        if mutants.cancelled() {
+            cancelled_test(test, &mut tests, &mut evidence);
+            continue;
+        }
         let key = (sides.evidence_key(), test.id.clone());
         let cached = observations
             .evidence
@@ -4748,23 +4782,35 @@ fn run_tests_sharing(
                 match stored {
                     Some(stored) => stored,
                     None => {
-                        let (evidence, cache) = sides.runtime.run_compared(
-                            campaign,
-                            request,
-                            RunBounds {
-                                max_work: None,
-                                max_polls: pair.mutant_max_polls,
-                            },
-                            baseline_record(baseline),
-                        );
+                        let mut run = || {
+                            sides.runtime.run_compared(
+                                campaign,
+                                request,
+                                RunBounds {
+                                    max_work: None,
+                                    max_polls: pair.mutant_max_polls,
+                                },
+                                baseline_record(baseline),
+                            )
+                        };
+                        let (made, cache) = match &mutants.cancel {
+                            Some(cancel) => kink_native::execution::cancelling(cancel, run),
+                            None => run(),
+                        };
+                        // A run the handle was cancelled during or before is neither kept nor
+                        // judged, whatever it gave ([`BaselineSession::with_cancel`]).
+                        if mutants.cancelled() {
+                            cancelled_test(test, &mut tests, &mut evidence);
+                            continue;
+                        }
                         if let Some(key) = shared.filter(|_| mutants.keep) {
                             mutants.runs.push(StoredMutantRun {
                                 key,
-                                evidence: evidence.clone(),
+                                evidence: made.clone(),
                                 cache: cache.clone(),
                             });
                         }
-                        (evidence, cache)
+                        (made, cache)
                     }
                 }
             }
@@ -4911,6 +4957,26 @@ fn run_tests_sharing(
         evidence.push(mutant);
     }
     (tests, evidence, recordings)
+}
+
+/// Plans `test` as a run stopped from outside ([`ExecutionFailureKind::Cancelled`],
+/// [`BaselineSession::with_cancel`]), with evidence of no run: no end, no note, nothing judged.
+fn cancelled_test(test: &TestCase, tests: &mut Vec<TestPlan>, evidence: &mut Vec<TestEvidence>) {
+    tests.push(TestPlan {
+        test_id: test.id.clone(),
+        run: TestRun::Failed(ExecutionFailureKind::Cancelled),
+    });
+    evidence.push(TestEvidence {
+        test_id: test.id.clone(),
+        run: SideRun::Failed(ExecutionFailureKind::Cancelled),
+        notes: RunNotes::default(),
+        ends: BTreeSet::new(),
+        undefined_steps: false,
+        one_sided_ends: BTreeSet::new(),
+        stop_ends: BTreeSet::new(),
+        end_readings: BTreeMap::new(),
+        payloads: BTreeMap::new(),
+    });
 }
 
 /// The baseline's record of its channels in its run's evidence `evidence`, when it has one.
@@ -7404,6 +7470,7 @@ impl From<&ExecutionAdapterFailure> for ExecutionFailureKind {
             | ExecutionAdapterFailure::ContractViolation(_)
             | ExecutionAdapterFailure::UninhabitedVariable(_) => Self::Infrastructure,
             ExecutionAdapterFailure::StopCondition(_) => Self::StopCondition,
+            ExecutionAdapterFailure::Cancelled => Self::Cancelled,
         }
     }
 }

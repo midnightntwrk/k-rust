@@ -11,7 +11,8 @@ use super::*;
 /// undecided stop condition, and no judgement of it was left unjudged; and so is the evidence of
 /// the request its stop set ended (its outcome's). A timeout is kept, as a baseline's is: it
 /// depends on the clock wherever it is made. A run outside the promise is not taken, and the call
-/// makes it on the calling thread at its turn, as the serial call does.
+/// makes it on the calling thread at its turn, as the serial call does. So is a run stopped from
+/// outside (`Cancelled`, [`Search::run_ahead`]), which no session keeps or gives anyway.
 fn mutant_run_inside_promise(evidence: &kink_campaign::TestEvidence) -> bool {
     use kink_campaign::{ExecutionFailureKind as Kind, SideRun};
     #[cfg(test)]
@@ -27,6 +28,7 @@ fn mutant_run_inside_promise(evidence: &kink_campaign::TestEvidence) -> bool {
                     | Kind::AllowanceRefusal
                     | Kind::Infrastructure
                     | Kind::StopCondition
+                    | Kind::Cancelled
             )
         )
         && evidence
