@@ -1,0 +1,28 @@
+[]
+module C1980-KDCOLLSET-T38-REPEATED-KEY-VALUE
+  sort SortS{} []
+  // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements, is
+  // Int's domain here by its sort hook
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  // M is Map's domain by its sort hook, its element symbol declared at (KItem, KItem)
+  hooked-sort SortM{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("MAP.Map"), unit{}(Lblunit{}())]
+  symbol Lbla{}(SortM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}(SortM{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblunit{}() : SortM{} [function{}(), functional{}(), hook{}("MAP.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}, SortKItem{}) : SortM{} [function{}(), functional{}(), hook{}("MAP.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortM{}, SortM{}) : SortM{} [function{}(), hook{}("MAP.concat")]
+  // every a-term and every b-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortM{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortM{}))) [functional{}()]
+  // a(X) and a(Y) are one element only where X and Y are one map
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lbla{}(Y0:SortM{})), Lbla{}(\and{SortM{}} (X0:SortM{}, Y0:SortM{}))) [constructor{}()]
+  // no element is both an a-term and a b-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortM{}), Lblb{}(Y0:SortM{}))) [constructor{}()]
+  // a(K |-> K M) steps to b(M): the element pattern's key and value one variable, so it takes only a
+  // pair whose key and value are one integer
+  axiom{} \rewrites{SortS{}} (Lbla{}(Lblconcat{}(Lblelem{}(K:SortKItem{}, K:SortKItem{}), M:SortM{})), Lblb{}(M:SortM{})) []
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblb{}(X0:SortM{}), Lblb{}(Y0:SortM{})), Lblb{}(\and{SortM{}}(X0:SortM{}, Y0:SortM{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblelem{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortM{}, Lbla{}(X0:SortM{})), \exists{SortS{}}(X0:SortM{}, Lblb{}(X0:SortM{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

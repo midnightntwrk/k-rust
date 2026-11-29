@@ -512,3 +512,8 @@ hook-eq-bool-ticket-kept = ["hooks"]
 t38-one-substitution-taken = ["collections"]
 t38-frame-one-pair-taken = ["collections"]
 t38-empty-frame-apart-taken = ["collections"]
+# KDCOLLSET: three more misreadings of kk:t38-collection-patterns at the Map matcher: the pattern matched
+# in written order, a pattern of no frame matched as an inclusion, the pattern's own symbols on a path.
+t38-written-order-taken = ["collections"]
+t38-no-frame-sub-map-taken = ["collections"]
+t38-pairs-path-symbols-taken = ["collections"]
