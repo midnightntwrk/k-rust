@@ -788,18 +788,6 @@ parameter = "float-infinity-token-order"
 reading = "kk:t144-float-comparisons#ends"
 labels = ["KORE-NATIVE.t144-infinity-token-order-ends", "KORE-NATIVE.t144-infinity-isnan-ends", "KORE-NATIVE.t144-floatformat-infinity-ends"]
 
-# KDDEFCITE-A: kk:t147-float-defined-ops, decided ends (registry float-isinfinite-at-infinity-tokens),
-# coupled to t144's ends above: isInfinite has no hook, and its one equation (domains.md:1673) is
-# evaluated over >Float and <Float at the token, which kore.k compares in the extended order
-# (t144-infinity-token-order-ends; the token's format by fPrec), so isInfinite is true at both tokens.
-# Alternative: rest, the same edit as t144's, t144-rest-taken (killed by c762). No control evaluates
-# isInfinite's equation at a token yet.
-[[default]]
-entry = "kk:t147-float-defined-ops"
-parameter = "float-isinfinite-at-infinity-tokens"
-reading = "kk:t147-float-defined-ops#ends"
-labels = ["KORE-NATIVE.t144-infinity-token-order-ends"]
-
 # FLOAT4 (kore.k, FLOATSLICE, fNoPoint and fPointFrac): t90's point literal-forms by its policy
 # either-form-value: productions at a mantissa with no decimal point (1e3 is 1000), prose-form at a
 # sign before a mantissa with no integer part (-.5 is -1/2). prose-form's third pick, no value at a
