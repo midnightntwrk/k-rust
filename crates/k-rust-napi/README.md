@@ -390,10 +390,15 @@ a `\dv` of it in the text) gets no no-junk axiom and is listed in `skipped`. Kom
 injection `inj{From, To}(From) : To [sortInjection{}()]` is shaped too: the subsort relation is
 the one the text's subsort axioms (`[subsort{A, B}()]`) state, the injection composition axiom is
 written (`injection-composition-axiom`), and a sort's no-junk axiom takes a disjunct
-`\exists{S}(Val:A, inj{A, S}(Val:A))` per sort below it in the transitive closure. It throws,
+`\exists{S}(Val:A, inj{A, S}(Val:A))` per sort below it in the transitive closure. An anywhere
+symbol declared as kompile declares an overloading symbol (`anywhere{}()`, `functional{}()`,
+`injective{}()`, no `constructor` or `total`) gets every axiom a constructor gets and no mark, and
+an axiom whose `symbol-overload` attribute names it must be kompile's overload equation
+`f(K0, inj(K1), …) = g(K0, K1, …)`. It throws,
 naming the sentence, for a text of other than one module, a symbol of another class (hooked,
-collection laws, `anywhere`, macros, an injection declared otherwise), an axiom equating a
-constructor's applications, and a subsort relation kompile would not state (a `subsort` attribute
+collection laws, macros, an injection or anywhere symbol declared otherwise), an axiom equating a
+constructor's applications, another axiom carrying an anywhere symbol's overload attribute, and a
+subsort relation kompile would not state (a `subsort` attribute
 off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named as an
 overloading symbol).
 

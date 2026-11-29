@@ -133,8 +133,11 @@ pub fn mark_free_constructors(text: &str) -> Result<String, String> {
 /// # Errors
 ///
 /// A text that does not parse; one with other than one module; a symbol of another class than
-/// function, constructor or kompile's sort injection, one with an attribute the classification
-/// does not know, a constructor with sort parameters, an axiom equating a constructor's
+/// function, constructor, kompile's sort injection or an anywhere symbol as kompile declares one
+/// (it gets a constructor's axioms and no mark), an axiom whose `symbol-overload` attribute names
+/// an anywhere symbol and is not kompile's overload equation, a symbol with an attribute the
+/// classification does not know, a constructor with sort parameters, an axiom equating a
+/// constructor's
 /// applications, or a subsort relation kompile's axioms would not state (a `subsort` attribute
 /// off kompile's subsort axiom, a cycle, `inj` applied outside the closure, a constructor named
 /// as an overloading symbol), refused with a reason naming the module and sentence; and a text

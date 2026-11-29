@@ -470,7 +470,13 @@ fn every_native_control_is_shaped_to_a_fixed_point_or_refused_for_a_known_reason
                 }
             }
             Err(error) => {
-                let reason = if error.contains("it equates applications of") {
+                // The arms test phrases in turn; the later reasons' phrases come first, as an
+                // earlier reason's phrase may occur in them.
+                let reason = if error.contains("carries anywhere but") {
+                    "anywhere-declaration"
+                } else if error.contains("not the overload equation kompile writes") {
+                    "overload-form"
+                } else if error.contains("it equates applications of") {
                     "equated-constructor"
                 } else if error.contains("shows its applications evaluated") {
                     "evaluated-class"

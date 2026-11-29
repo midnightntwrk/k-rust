@@ -653,6 +653,7 @@ pub fn mark_free_constructors(text: &str) -> Result<HypothesisRewritten, FormRew
         &definition,
         &marked,
         &evaluated_symbols,
+        &[],
         "marked neither function nor constructor",
         "marking it a free constructor would contradict the text",
     )?;
@@ -767,6 +768,7 @@ const SORT_INJECTION: &str = "sortInjection";
 const SUBSORT: &str = "subsort";
 const SIMPLIFICATION: &str = "simplification";
 const SYMBOL_OVERLOAD: &str = "symbol-overload";
+const ANYWHERE: &str = "anywhere";
 
 /// `text`, a one-module KORE definition, converted into the control kompile writes for the same
 /// declarations, as far as its constructors and total functions go: every byte of the input kept,
@@ -832,6 +834,22 @@ const SYMBOL_OVERLOAD: &str = "symbol-overload";
 /// and an injection (contract's axioms applying `inj` are the composition axiom, the subsort
 /// axioms, no-junk axioms and rules), so none is written here.
 ///
+/// An anywhere symbol is one declared as kompile declares the overloading symbol of an overload
+/// family: `anywhere{}()`, `functional{}()` and `injective{}()`, no `constructor{}()` or
+/// `total{}()`, and otherwise only attributes about how it is written (t197-overload-ctor
+/// sentence 135; overload OVERLOAD 284 and 285). Kompile writes for it every axiom it writes for a
+/// constructor, in the same declaration-order run and no-junk axiom: its functional and
+/// injectivity axioms, no-confusion with each later constructor of its sort, its overloads
+/// among them (t197 246-248), and its disjunct in its sort's no-junk axiom (OVERLOAD 2958-2960,
+/// 3002); its declaration gets no mark. So it is shaped here as a constructor whose declaration
+/// keeps its own marks. Kompile writes, beside these, the overload equation of each more specific
+/// overload `g` of it, `f(K0, inj(K1), …) = g(K0, K1, …)` (t197 264, OVERLOAD 3022, 3023), whose
+/// attribute `symbol-overload{}(f(), g())` is the text's only record of the overload; an axiom
+/// carrying it is that equation or is refused, and it is not refused as an equation of
+/// constructor applications. This is kompile's shape, not a consequence of the marks: where the
+/// arguments' sorts are inhabited, the overload equation equates applications of `f` and `g`
+/// that their no-confusion axiom states disjoint, and kompile writes both.
+///
 /// This is a conversion, not a meaning-preserving rewrite: the text written is a new control that
 /// states these marks and axioms itself, whether or not the input did. Every one it adds is
 /// listed in `applied`. An axiom of the text equal to one it would add (same parameters and
@@ -844,10 +862,12 @@ const SYMBOL_OVERLOAD: &str = "symbol-overload";
 ///
 /// A text that does not parse; [`FormRewriteError::RefusedText`] for one with other than one
 /// module; and [`FormRewriteError::Refused`], naming the declaration or axiom, where the text
-/// declares a symbol of another class than function, constructor or the sort injection
-/// (`hooked-symbol`, or a mark of [`EVALUATED_MARKS`]: its class's kompile shape is not built
-/// here), a symbol carrying `sortInjection` declared otherwise than kompile declares the sort
-/// injection, a symbol carrying an attribute the classification does not know, a constructor with
+/// declares a symbol of another class than function, constructor, anywhere symbol or the sort
+/// injection (`hooked-symbol`, or a mark of [`EVALUATED_MARKS`]: its class's kompile shape is not
+/// built here), a symbol carrying `sortInjection` or `anywhere` declared otherwise than kompile
+/// declares the sort injection or an anywhere symbol, an axiom with a `symbol-overload` attribute
+/// naming an anywhere symbol that is not kompile's overload equation for the pair, a symbol
+/// carrying an attribute the classification does not know, a constructor with
 /// sort parameters or a sort holding a sort variable, a total function with a sort parameter named
 /// `R` (the variable its functional axiom binds for the result sort), or an axiom with an `\equals` on its spine
 /// an operand of which is headed by a constructor, neither being headed by a function or an
@@ -891,6 +911,8 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
     let mut constructors: Vec<(usize, &str, &[Sort], &Sort)> = Vec::new();
     // The constructors and total functions, in declaration order: kompile's order of their axioms.
     let mut declared: Vec<Declared<'_>> = Vec::new();
+    // The anywhere symbols, declared as kompile declares them; each is among the constructors.
+    let mut anywhere_symbols: Vec<&str> = Vec::new();
     // Whether the text declares the sort injection as kompile does.
     let mut injection = false;
     for (index, sentence) in module.sentences.iter().enumerate() {
@@ -920,9 +942,29 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                 ),
             });
         }
+        // An anywhere symbol declared as kompile declares one gets a constructor's axioms and no
+        // constructor mark; one declared otherwise is refused.
+        let anywhere = attribute(attributes, ANYWHERE).is_some();
+        if anywhere && !is_kompile_anywhere(*hooked, attributes) {
+            return Err(FormRewriteError::Refused {
+                module: module.name.clone(),
+                sentence: index,
+                reason: format!(
+                    "symbol {} carries anywhere but is not declared as kompile declares an \
+                     anywhere symbol, with anywhere{{}}(), functional{{}}() and injective{{}}() \
+                     and no function{{}}(), constructor{{}}(), total{{}}() or other mark of its \
+                     class, so the axioms kompile writes for it are not determined",
+                    symbol.name
+                ),
+            });
+        }
         // A symbol marked `constructor{}()` that also carries a mark of evaluation is refused as
         // well: the axioms written here would contradict that mark.
-        let class = symbol_class(*hooked, attributes);
+        let class = if anywhere {
+            SymbolClass::Constructor { marked: false }
+        } else {
+            symbol_class(*hooked, attributes)
+        };
         let missing: Vec<(&str, ShapeAddition)> = if let SymbolClass::Function = class {
             evaluated.push(symbol.name.as_str());
             // A function with no `total{}()` gets nothing: kompile writes the functional axiom
@@ -964,6 +1006,7 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
                 SymbolClass::Unknown(unknown) => {
                     return Err(unknown_marks(&module.name, index, &symbol.name, &unknown));
                 }
+                SymbolClass::Constructor { .. } if anywhere => None,
                 SymbolClass::Constructor { .. } if *hooked => Some("hooked-symbol".to_owned()),
                 SymbolClass::Constructor { .. } => attribute_names(attributes)
                     .find(|name| EVALUATED_MARKS.contains(name))
@@ -997,6 +1040,12 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
             }
             declared.push(Declared::Constructor(constructors.len()));
             constructors.push((index, symbol.name.as_str(), argument_sorts, result_sort));
+            if anywhere {
+                // Kompile's anywhere declaration carries functional and injective, and no
+                // constructor mark (t197 sentence 135, overload OVERLOAD 284 and 285).
+                anywhere_symbols.push(symbol.name.as_str());
+                continue;
+            }
             [
                 (CONSTRUCTOR, ShapeAddition::ConstructorMark),
                 (FUNCTIONAL, ShapeAddition::FunctionalMark),
@@ -1035,6 +1084,11 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         }
         insertions.push((list.end - 1, written));
     }
+    let overloads = overload_equations(module, &constructors, &anywhere_symbols)?;
+    let exempt: Vec<(&str, usize)> = overloads
+        .iter()
+        .map(|index| (module.name.as_str(), *index))
+        .collect();
     let marked: Vec<(&str, usize, &str)> = constructors
         .iter()
         .map(|(index, name, _, _)| (module.name.as_str(), *index, *name))
@@ -1043,11 +1097,11 @@ pub fn kompile_shape(text: &str) -> Result<KompileShaped, FormRewriteError> {
         &definition,
         &marked,
         &evaluated,
+        &exempt,
         "a constructor",
         "the injectivity and no-confusion axioms kompile writes for a constructor would \
          contradict the text",
     )?;
-    refuse_overloading_constructor(module, &constructors)?;
     let below = subsort_closure(module, injection)?;
 
     // The axioms, in kompile's order, each with what it adds and the attribute it carries.
@@ -1749,16 +1803,111 @@ fn subsort_closure(
     Ok(below)
 }
 
-/// Refuses `module` where an axiom's `symbol-overload{}(f(), g())` attribute names a constructor
-/// of `constructors` as `f`, the overloading symbol: the overload equates `f`'s applications at
-/// arguments of subsorts with `g`'s, so `f` is evaluated (kompile marks it `anywhere`), and the
-/// constructor axioms written for it would contradict the overload.
-fn refuse_overloading_constructor(
+/// Whether a declaration is an anywhere symbol as kompile declares one: not hooked, marked
+/// `anywhere{}()`, `functional{}()` and `injective{}()`, and carrying no other attribute but those
+/// about how the symbol is written or where it came from (t197-overload-ctor sentence 135;
+/// k2lean/tests/fixtures/overload, module OVERLOAD, sentences 284 and 285). So neither
+/// `constructor{}()` nor `total{}()`, which kompile does not write on one, nor `function{}()` or
+/// another mark of evaluation.
+fn is_kompile_anywhere(hooked: bool, attributes: &Attributes) -> bool {
+    !hooked
+        && [ANYWHERE, FUNCTIONAL, INJECTIVE]
+            .iter()
+            .all(|name| attribute(attributes, name).is_some())
+        && attributes.0.iter().all(|pattern| match pattern {
+            Pattern::Application { symbol, .. } => {
+                let name = symbol.name.as_str();
+                name == ANYWHERE || (name != TOTAL && CONSTRUCTOR_CONSISTENT_MARKS.contains(&name))
+            }
+            _ => false,
+        })
+}
+
+/// The overload equation kompile writes where `overloading`, an anywhere symbol, is overloaded by
+/// `overloaded`, as its parameters and pattern: `axiom{R} \equals{S, R}(f(A0, …), B)`, `S` the
+/// sort of `f`, each `Ai` the variable `Ki` at the sort of `g`'s argument `i`, injected
+/// `inj{Gi, Fi}(Ki:Gi)` where it differs from `f`'s, and `B` the application `g(K0, …)`, injected
+/// into `S` where `g`'s sort differs (t197-overload-ctor sentence 264; k2lean/tests/fixtures/
+/// overload, module OVERLOAD, sentences 3022 and 3023). `None` where the module does not declare
+/// both with no sort parameter and the same arity.
+fn overload_equation(
+    module: &Module,
+    overloading: &str,
+    overloaded: &str,
+) -> Option<(Vec<String>, Pattern)> {
+    let declared = |name: &str| {
+        module.sentences.iter().find_map(|sentence| match sentence {
+            Sentence::SymbolDeclaration {
+                symbol,
+                argument_sorts,
+                result_sort,
+                ..
+            } if symbol.name == name && symbol.sort_parameters.is_empty() => {
+                Some((argument_sorts, result_sort))
+            }
+            _ => None,
+        })
+    };
+    let (f_arguments, f_sort) = declared(overloading)?;
+    let (g_arguments, g_sort) = declared(overloaded)?;
+    if f_arguments.len() != g_arguments.len() {
+        return None;
+    }
+    let arguments = f_arguments
+        .iter()
+        .zip(g_arguments)
+        .enumerate()
+        .map(|(position, (f_argument, g_argument))| {
+            let variable = element(format!("K{position}"), g_argument);
+            if f_argument == g_argument {
+                variable
+            } else {
+                injection(g_argument, f_argument, variable)
+            }
+        })
+        .collect();
+    let applied = applied_to(overloaded, g_arguments, "K");
+    let right = if f_sort == g_sort {
+        applied
+    } else {
+        injection(g_sort, f_sort, applied)
+    };
+    Some((
+        vec!["R".to_owned()],
+        Pattern::Equals {
+            operand_sort: Box::new(f_sort.clone()),
+            result_sort: Sort::Variable("R".to_owned()),
+            left: Box::new(application(overloading, arguments)),
+            right: Box::new(right),
+        },
+    ))
+}
+
+/// The positions of `module`'s overload equations: the axioms whose `symbol-overload{}(f(), g())`
+/// attribute names an anywhere symbol of `anywhere` as `f`, the overloading symbol, each the
+/// equation [`overload_equation`] gives for `f` and `g`. Kompile writes that equation beside the
+/// constructor axioms of `f` (t197-overload-ctor sentences 246-248 and 264), so it is not refused
+/// as an equation of constructor applications.
+///
+/// # Errors
+///
+/// [`FormRewriteError::Refused`], naming the axiom, where an attribute names an anywhere symbol and
+/// the axiom is not that equation; or where it names a constructor of `constructors` not marked
+/// anywhere as `f`: the overload equates `f`'s applications at arguments of subsorts with `g`'s,
+/// so `f` is evaluated (kompile marks it `anywhere`), and the text is not kompile's.
+fn overload_equations(
     module: &Module,
     constructors: &[(usize, &str, &[Sort], &Sort)],
-) -> Result<(), FormRewriteError> {
+    anywhere: &[&str],
+) -> Result<Vec<usize>, FormRewriteError> {
+    let mut equations = Vec::new();
     for (index, sentence) in module.sentences.iter().enumerate() {
-        let Sentence::Axiom { attributes, .. } = sentence else {
+        let Sentence::Axiom {
+            parameters,
+            pattern,
+            attributes,
+        } = sentence
+        else {
             continue;
         };
         let Some(Pattern::Application { arguments, .. }) = attribute(attributes, SYMBOL_OVERLOAD)
@@ -1768,6 +1917,33 @@ fn refuse_overloading_constructor(
         let Some(Pattern::Application { symbol, .. }) = arguments.first() else {
             continue;
         };
+        if anywhere.contains(&symbol.name.as_str()) {
+            let expected = match arguments.get(1) {
+                Some(Pattern::Application {
+                    symbol: overloaded, ..
+                }) => overload_equation(module, &symbol.name, &overloaded.name),
+                _ => None,
+            };
+            if expected
+                .as_ref()
+                .is_some_and(|(p, q)| p == parameters && q == &**pattern)
+            {
+                equations.push(index);
+                continue;
+            }
+            return Err(FormRewriteError::Refused {
+                module: module.name.clone(),
+                sentence: index,
+                reason: format!(
+                    "its symbol-overload attribute names anywhere symbol {} as overloaded by \
+                     another symbol, but its pattern is not the overload equation kompile writes \
+                     for the pair, `axiom{{R}} \\equals{{S, R}}(f(K0, …), g(K0, …))` with inj on \
+                     each argument and on g's application whose sort differs from f's, so what \
+                     it states of {} is not determined",
+                    symbol.name, symbol.name
+                ),
+            });
+        }
         if constructors
             .iter()
             .any(|(_, name, _, _)| *name == symbol.name)
@@ -1784,7 +1960,7 @@ fn refuse_overloading_constructor(
             });
         }
     }
-    Ok(())
+    Ok(equations)
 }
 
 /// The names of the sorts of the domain values `\dv{S}(…)` the definition writes anywhere.
@@ -1898,11 +2074,12 @@ fn unknown_marks(
 /// declaration; the reason describes the symbol as `class` and ends with `consequence`. An
 /// equation one operand of which is headed by a symbol of `evaluated` (marked `function`, or left
 /// for a mark of evaluation) is about that symbol's value, which a constructor application may
-/// be, and is not refused.
+/// be, and is not refused. Nor is an axiom of `exempt` (its module's name and its position).
 fn refuse_equated(
     definition: &Definition,
     marked: &[(&str, usize, &str)],
     evaluated: &[&str],
+    exempt: &[(&str, usize)],
     class: &str,
     consequence: &str,
 ) -> Result<(), FormRewriteError> {
@@ -1914,6 +2091,9 @@ fn refuse_equated(
             let Sentence::Axiom { pattern, .. } = sentence else {
                 continue;
             };
+            if exempt.contains(&(module.name.as_str(), index)) {
+                continue;
+            }
             let mut work: Vec<&Pattern> = vec![pattern];
             while let Some(node) = work.pop() {
                 match node {
@@ -3153,5 +3333,164 @@ endmodule []
         ));
         assert_eq!(sentence, 7);
         assert!(reason.contains("overloading symbol"), "{reason}");
+    }
+
+    /// The overload fixture's `Ids` and `Exps` lists (k2lean/tests/fixtures/overload, module
+    /// OVERLOAD, sentences 282-285, 3022 and 3023), the labels shortened: `Exps`'s productions
+    /// overload `Ids`'s, so kompile declares them anywhere symbols; the overload equations kept,
+    /// no other axiom.
+    const OVERLOAD: &str = "  sort SortExp{} []\n  sort SortExps{} []\n  \
+        sort SortId{} [hasDomainValues{}(), token{}()]\n  sort SortIds{} []\n  \
+        symbol inj{From, To}(From) : To [sortInjection{}()]\n  \
+        symbol LblcommaIds{}(SortId{}, SortIds{}) : SortIds{} [constructor{}(), functional{}(), injective{}()]\n  \
+        symbol LblnilIds{}() : SortIds{} [constructor{}(), functional{}(), injective{}()]\n  \
+        symbol LblcommaExps{}(SortExp{}, SortExps{}) : SortExps{} [anywhere{}(), functional{}(), injective{}()]\n  \
+        symbol LblnilExps{}() : SortExps{} [anywhere{}(), functional{}(), injective{}(), symbol'Kywd'{}(\".List{Exps}\")]\n  \
+        axiom{R} \\exists{R}(Val:SortExp{}, \\equals{SortExp{}, R}(Val:SortExp{}, inj{SortId{}, SortExp{}}(From:SortId{}))) [subsort{SortId{}, SortExp{}}()]\n  \
+        axiom{R} \\exists{R}(Val:SortExps{}, \\equals{SortExps{}, R}(Val:SortExps{}, inj{SortIds{}, SortExps{}}(From:SortIds{}))) [subsort{SortIds{}, SortExps{}}()]\n  \
+        axiom{R} \\equals{SortExps{}, R}(LblcommaExps{}(inj{SortId{}, SortExp{}}(K0:SortId{}), inj{SortIds{}, SortExps{}}(K1:SortIds{})), inj{SortIds{}, SortExps{}}(LblcommaIds{}(K0:SortId{}, K1:SortIds{}))) [symbol-overload{}(LblcommaExps{}(), LblcommaIds{}())]\n  \
+        axiom{R} \\equals{SortExps{}, R}(LblnilExps{}(), inj{SortIds{}, SortExps{}}(LblnilIds{}())) [symbol-overload{}(LblnilExps{}(), LblnilIds{}())]";
+
+    /// What kompile wrote for them (OVERLOAD sentences 2954-2961 and 3002), the labels shortened:
+    /// the anywhere symbols' axioms are a constructor's, in the one declaration-order run.
+    const OVERLOAD_KOMPILED: &str = r"[]
+module M
+  axiom{R} \exists{R}(Val:SortIds{}, \equals{SortIds{}, R}(Val:SortIds{}, LblcommaIds{}(K0:SortId{}, K1:SortIds{}))) [functional{}()]
+  axiom{} \implies{SortIds{}}(\and{SortIds{}}(LblcommaIds{}(X0:SortId{}, X1:SortIds{}), LblcommaIds{}(Y0:SortId{}, Y1:SortIds{})), LblcommaIds{}(\and{SortId{}}(X0:SortId{}, Y0:SortId{}), \and{SortIds{}}(X1:SortIds{}, Y1:SortIds{}))) [constructor{}()]
+  axiom{} \not{SortIds{}}(\and{SortIds{}}(LblcommaIds{}(X0:SortId{}, X1:SortIds{}), LblnilIds{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortIds{}, \equals{SortIds{}, R}(Val:SortIds{}, LblnilIds{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortExps{}, \equals{SortExps{}, R}(Val:SortExps{}, LblcommaExps{}(K0:SortExp{}, K1:SortExps{}))) [functional{}()]
+  axiom{} \implies{SortExps{}}(\and{SortExps{}}(LblcommaExps{}(X0:SortExp{}, X1:SortExps{}), LblcommaExps{}(Y0:SortExp{}, Y1:SortExps{})), LblcommaExps{}(\and{SortExp{}}(X0:SortExp{}, Y0:SortExp{}), \and{SortExps{}}(X1:SortExps{}, Y1:SortExps{}))) [constructor{}()]
+  axiom{} \not{SortExps{}}(\and{SortExps{}}(LblcommaExps{}(X0:SortExp{}, X1:SortExps{}), LblnilExps{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortExps{}, \equals{SortExps{}, R}(Val:SortExps{}, LblnilExps{}())) [functional{}()]
+  axiom{} \or{SortExps{}}(\exists{SortExps{}}(X0:SortExp{}, \exists{SortExps{}}(X1:SortExps{}, LblcommaExps{}(X0:SortExp{}, X1:SortExps{}))), LblnilExps{}(), \exists{SortExps{}}(Val:SortIds{}, inj{SortIds{}, SortExps{}}(Val:SortIds{})), \bottom{SortExps{}}()) [constructor{}()]
+endmodule []
+";
+
+    #[test]
+    fn anywhere_symbols_get_a_constructors_axioms_and_no_mark_and_their_overloads_stay() {
+        let text = module(OVERLOAD);
+        let result = shaped(&text);
+        let written = sentences(&result.text);
+        let input = sentences(&text);
+        // The anywhere declarations and the overload equations are kept as they are; the
+        // constructors already carry their marks.
+        assert_eq!(written[..input.len()], input[..]);
+        let picked: Vec<Sentence> = result
+            .applied
+            .iter()
+            .filter(|added| {
+                added.sort.starts_with("SortIds") && added.added != ShapeAddition::NoJunkAxiom
+                    || added.sort.starts_with("SortExps")
+            })
+            .map(|added| written[added.sentence].clone())
+            .collect();
+        assert_eq!(picked, sentences(OVERLOAD_KOMPILED));
+        let added = kinds(&result);
+        assert!(!added.iter().any(|(_, _, _, kind)| kind.ends_with("-mark")));
+        // After the composition axiom and the four axioms of `Ids`'s constructors.
+        assert!(added.contains(&(
+            input.len() + 7,
+            Some("LblcommaExps"),
+            Some("LblnilExps"),
+            "no-confusion-axiom"
+        )));
+        let again = shaped(&result.text);
+        assert_eq!(again.text, result.text);
+        assert!(again.applied.is_empty(), "{:?}", again.applied);
+    }
+
+    /// The t197-overload-ctor family as c380-ovl-covered-lower writes it: `sumEE` anywhere,
+    /// `sumEI` its overload at a subsort, and kompile's axioms of t197 sentences 246-250, the
+    /// sorts renamed.
+    #[test]
+    fn an_anywhere_symbol_is_confused_with_no_constructor_its_overload_included() {
+        let text = module(
+            "  sort SortE{} []\n  sort SortV{} []\n  \
+             symbol inj{From, To}(From) : To [sortInjection{}()]\n  \
+             symbol Lblv{}() : SortV{} []\n  \
+             symbol LblsumEE{}(SortE{}, SortE{}) : SortE{} [anywhere{}(), functional{}(), injective{}()]\n  \
+             symbol LblsumEI{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]\n  \
+             axiom{R} \\exists{R}(Val:SortE{}, \\equals{SortE{}, R}(Val:SortE{}, inj{SortV{}, SortE{}}(From:SortV{}))) [subsort{SortV{}, SortE{}}()]\n  \
+             axiom{R} \\equals{SortE{}, R}(LblsumEE{}(K0:SortE{}, inj{SortV{}, SortE{}}(K1:SortV{})), LblsumEI{}(K0:SortE{}, K1:SortV{})) [symbol-overload{}(LblsumEE{}(), LblsumEI{}())]",
+        );
+        let result = shaped(&text);
+        let written = sentences(&result.text);
+        let run: Vec<Sentence> = result
+            .applied
+            .iter()
+            .filter(|added| {
+                added
+                    .symbol
+                    .as_deref()
+                    .is_some_and(|name| name.starts_with("Lblsum"))
+            })
+            .map(|added| written[added.sentence].clone())
+            .collect();
+        let expected = sentences(
+            r"[]
+module M
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, LblsumEE{}(K0:SortE{}, K1:SortE{}))) [functional{}()]
+  axiom{} \implies{SortE{}}(\and{SortE{}}(LblsumEE{}(X0:SortE{}, X1:SortE{}), LblsumEE{}(Y0:SortE{}, Y1:SortE{})), LblsumEE{}(\and{SortE{}}(X0:SortE{}, Y0:SortE{}), \and{SortE{}}(X1:SortE{}, Y1:SortE{}))) [constructor{}()]
+  axiom{} \not{SortE{}}(\and{SortE{}}(LblsumEE{}(X0:SortE{}, X1:SortE{}), LblsumEI{}(Y0:SortE{}, Y1:SortV{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortE{}, \equals{SortE{}, R}(Val:SortE{}, LblsumEI{}(K0:SortE{}, K1:SortV{}))) [functional{}()]
+  axiom{} \implies{SortE{}}(\and{SortE{}}(LblsumEI{}(X0:SortE{}, X1:SortV{}), LblsumEI{}(Y0:SortE{}, Y1:SortV{})), LblsumEI{}(\and{SortE{}}(X0:SortE{}, Y0:SortE{}), \and{SortV{}}(X1:SortV{}, Y1:SortV{}))) [constructor{}()]
+endmodule []
+",
+        );
+        assert_eq!(run, expected);
+        assert_eq!(shaped(&result.text).text, result.text);
+    }
+
+    #[test]
+    fn an_anywhere_symbol_or_overload_kompile_would_not_write_is_refused_naming_the_reason() {
+        let refusal = |body: &str| match kompile_shape(&module(body)) {
+            Err(FormRewriteError::Refused {
+                sentence, reason, ..
+            }) => (sentence, reason),
+            other => panic!("expected a refusal, got {other:?}"),
+        };
+        // c131, c132, c134, c135 and c173's shapes: anywhere declared otherwise than kompile does.
+        for marks in [
+            "anywhere{}(), functional{}()",
+            "anywhere{}(), injective{}()",
+            "anywhere{}(), total{}()",
+            "anywhere{}()",
+            "anywhere{}(), constructor{}(), functional{}(), injective{}()",
+            "anywhere{}(), functional{}(), injective{}(), total{}()",
+            "anywhere{}(), function{}(), functional{}(), injective{}()",
+        ] {
+            let (sentence, reason) = refusal(&format!(
+                "  sort S{{}} []\n  symbol k{{}}(S{{}}) : S{{}} [{marks}]"
+            ));
+            assert_eq!(sentence, 1, "{marks}");
+            assert!(reason.contains("carries anywhere but"), "{marks}: {reason}");
+        }
+        let family = "  sort SortE{} []\n  sort SortV{} []\n  \
+             symbol inj{From, To}(From) : To [sortInjection{}()]\n  \
+             symbol LblsumEE{}(SortE{}, SortE{}) : SortE{} [anywhere{}(), functional{}(), injective{}()]\n  \
+             symbol LblsumEI{}(SortE{}, SortV{}) : SortE{} [constructor{}(), functional{}(), injective{}()]\n  \
+             symbol Lblc{}() : SortE{} []\n  \
+             axiom{R} \\exists{R}(Val:SortE{}, \\equals{SortE{}, R}(Val:SortE{}, inj{SortV{}, SortE{}}(From:SortV{}))) [subsort{SortV{}, SortE{}}()]\n";
+        // An overload attribute naming the anywhere symbol on another pattern than kompile's
+        // equation for the pair.
+        let (sentence, reason) = refusal(&format!(
+            "{family}  axiom{{R}} \\top{{R}}() [symbol-overload{{}}(LblsumEE{{}}(), LblsumEI{{}}())]"
+        ));
+        assert_eq!(sentence, 7);
+        assert!(reason.contains("not the overload equation"), "{reason}");
+        let (_, reason) = refusal(&format!(
+            "{family}  axiom{{R}} \\equals{{SortE{{}}, R}}(LblsumEE{{}}(K0:SortE{{}}, K1:SortE{{}}), LblsumEI{{}}(K0:SortE{{}}, K1:SortV{{}})) [symbol-overload{{}}(LblsumEE{{}}(), LblsumEI{{}}())]"
+        ));
+        assert!(reason.contains("not the overload equation"), "{reason}");
+        // Another equation of the anywhere symbol's applications is refused as a constructor's.
+        let (sentence, reason) = refusal(&format!(
+            "{family}  axiom{{R}} \\equals{{SortE{{}}, R}}(LblsumEE{{}}(K0:SortE{{}}, K1:SortE{{}}), Lblc{{}}()) []"
+        ));
+        assert_eq!(sentence, 7);
+        assert!(
+            reason.contains("equates applications of LblsumEE"),
+            "{reason}"
+        );
     }
 }
