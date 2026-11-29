@@ -1,0 +1,61 @@
+id = "t799-list-fill-negative-length"
+kind = "text"
+family = "collections"
+subject = "fillList(L, index, length, v) at a negative length with its index in the list, 0 <= index < size(L): at L = ListItem(1) ListItem(2), fillList(L, 0, -1, 0) and fillList(L, 1, -1, 0). kk:t356-list-off-range names fillList off range only at index < 0 or index + length > size(L), neither of which holds here."
+rests_on = ["kk:t405-hook-attribute"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/domains.md:1007 (K 7.1.337)", quote = '''syntax List ::= fillList(List, index: Int, length: Int, value: KItem) [function, hook(LIST.fill)]''' }
+kompile = "not-run"
+
+[ruling]
+status = "unsettled"
+hook = ["LIST.fill"]
+reason = '''
+(1) What is stated. fillList is declared function and not total (domains.md:1007): at most one value at each argument (user_manual.md:540-544), and no sentence asks for one. Its sentence: "You can create a new `List` where the `length` elements starting at `index` are replaced with `value`" (1003-1004). It counts the elements it replaces by length. At L = ListItem(1) ListItem(2), index 0 and index 1 are indices of L (a list is an ordered collection, 919; 1 is at index 0 and 2 at index 1), and length is -1: no run of a list holds -1 elements, so "the `length` elements starting at `index`" names no elements of L, and the sentence describes no list. This is kk:t356-list-off-range (1)'s step at makeList(-1, v), "no list has -1 elements" (984-985), and its (3)'s at range, which "removes no negative number of elements" (1012-1014).
+(2) Not kk:t356-list-off-range's points. That entry names fillList off the indices its prose describes at index < 0 or index + length > size(L) (its subject, and its (1), (4)). Here 0 <= index, and index + length = index - 1 < size(L), so neither holds, and t356's readings name no application of fillList at a negative length with its index in the list. Its default (list-off-range) is stated of its points, so it does not reach these.
+(3) No other sentence decides it. LIST's one equation is pushList's (955; the module LIST, 909-1044, holds no other rule). ARRAY's fillArray carries the same sentence (120-121), and its equation applies fillList to the list after ensureOffsetList(L, IDX + LEN - 1, D) (183). At IDX = 0, LEN = -1 and L of size 2, IDX + LEN - 1 = -2 < size(L), so ensureOffsetList gives L itself (175), and fillArray's value is arr(fillList(L, 0, -1, VAL), I, D): ARRAY states the array by the very application this entry asks about, and decides nothing. No sentence of K's text names a list at these points.
+(4) A run read as a range of indices. One could read "the `length` elements starting at `index`" as the positions index <= j < index + length, an empty run at a negative length, which would leave L unchanged. No sentence writes the run so: the sentence counts the elements by length, as makeList's counts its elements by length (984-985), where kk:t356-list-off-range reads no empty list at -1. An unchanged L is one value an interpretation may give under rest; it is no reading of a sentence.
+(5) So the point is open. no-value and rest are candidates, not readings of a sentence, as at kk:t356-list-off-range (6): the absence of a value at these arguments, and the choice each interpretation makes.'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:1003-1004 (K 7.1.337)"
+quote = "You can create a new `List` where the `length` elements starting at `index` are replaced with `value`, in O(length*log(N)) time, or effectively linear."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:1007 (K 7.1.337)"
+quote = '''syntax List ::= fillList(List, index: Int, length: Int, value: KItem) [function, hook(LIST.fill)]'''
+
+[[ruling.basis]]
+source = "domains"
+locator = "k-distribution/include/kframework/builtin/domains.md:984-985 (K 7.1.337)"
+quote = "You can create a list with `length` elements, each containing `value`, in O(N) time."
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:183 (K 7.1.337)"
+quote = '''rule fillArray(arr(L::List, I::Int, D::KItem), IDX::Int, LEN::Int, VAL::KItem) => arr(fillList(ensureOffsetList(L, IDX +Int LEN -Int 1, D), IDX, LEN, VAL), I, D)'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/domains.md:175 (K 7.1.337)"
+quote = '''rule ensureOffsetList(L::List, IDX::Int, _::KItem) => L                                      requires notBool IDX >=Int size(L)'''
+
+[[reading]]
+name = "no-value"
+statement = "fillList at a negative length with its index in the list has no value. No sentence states it; it is the candidate that reads fillList's description as holding of every argument, so that none is left where no list fits."
+answer = "fillList(L, 0, -1, 0) and fillList(L, 1, -1, 0) denote nothing."
+consequence = "A rule whose right side applies fillList at a negative length gives no successor there."
+value = "none"
+
+[[reading]]
+name = "rest"
+statement = "The text does not choose: in each interpretation fillList at a negative length with its index in the list takes some list or none, as the interpretation gives, and the text holds of it only what holds under every choice."
+answer = "fillList(L, 0, -1, 0) and fillList(L, 1, -1, 0) are what each interpretation gives: a list, or none; L itself is one candidate."
+consequence = "A consumer may compute fillList only at a length >= 0; at a negative length a value it computes is one interpretation's, not the text's."
+value = "some-or-none"
+
+[rules]
+hook = ["LIST.fill"]
