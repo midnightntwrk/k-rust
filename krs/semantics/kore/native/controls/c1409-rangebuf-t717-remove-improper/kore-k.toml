@@ -1,33 +1,24 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c1409-rangebuf-t717-remove-improper.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
-#   Lane RANGE3: the removal at a range that holds no key, kk:t717-rangemap-update-improper-range's point
-#   remove-improper-range, at the registry's decided default rest (parameter rangemap-remove-improper-range;
-#   native/DEFAULTS.toml).
+#   Lane RANGE3: the removal at a range that holds no key, which kk:t717-rangemap-update-improper-range
+#   (2) settles: the text's M (R51A: the registry row rangemap-remove-improper-range, which departed from
+#   it with rest, is dropped by a8's ruling on KCore's rel51, 2026-11-29, so the strict end is the answer
+#   and no [default_end] is written).
 #   The text: as c1408's, with rem at (R, Range) : R (RANGEMAP.removeRng, not total) in place of upd. Write
 #   n for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and [a, b) for LblRangeMap'Coln'Range{}(a, b).
 #   The start is r(([0, 5) r|-> 1) [ [4, 2) <- undef ]): [4, 2) holds no key (t717 (1)).
 #   The strict end. t717 (2) reads 574-576 as giving M at such a range, and the text holds no other value
 #   there: remove-improper-range is no open point of the entry and has no reading of its own (t717 (2),
-#   (4)), so the point is settled by the text (expect.ts, CONTROL_DEPART_END). No rewrite
-#   axiom is written, so the start is final (kk:t06-final-configuration), and it denotes r([0, 5) r|-> 1):
-#   the strict end is that one final. The departure row's llvm column, an implementation's measured
-#   abort, gives no value (mutant remove-no-value), no reading of the text.
-#   The end under the registry's decided default rest (parameter rangemap-remove-improper-range, a
-#   departure from the text, kcore/open-points.toml): in each interpretation the removal is M or has no
-#   value (the text's M and the measured no-value have no common outcome). So the application rem(M, [4, 2)) denotes
-#   M in some interpretations and nothing in others, and no value it names; the end holds the application
-#   itself, as at a decided rest elsewhere (kk:t13-fn-no-equation's rest; the world controls c995 and
-#   c1125): r(rem(M, [4, 2))) denotes r(M) where the removal is M and nothing where it has none, so the one
-#   final, the start, denotes the end in every model. Its arguments are written as they are; no rewrite
-#   axiom is written, so the start is final (kk:t06-final-configuration) and no kk:t03-applied-rule-blocks
-#   default is leaned on.
-#   The end: the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]). It kills
-#   t717-remove-improper-range-remove-unchanged-taken (the one final r([0, 5) r|-> 1)) and
-#   t717-remove-improper-range-remove-no-value-taken (done of the empty set).
+#   (4)), so the point is settled by the text. No rewrite axiom is written, so the start is final
+#   (kk:t06-final-configuration), and it denotes r([0, 5) r|-> 1): the end is that one final, and no
+#   kk:t03-applied-rule-blocks default is leaned on. LLVM's measured abort there ("Delete empty range
+#   from range map", the entry's [[note]]) gives no value, no reading of the text.
+#   What this control tells. t717-remove-rest-taken (the dropped row's rest: the application a residual)
+#   gives the one final r(([0, 5) r|-> 1) [ [4, 2) <- undef ]), and t717-remove-no-value-evidence (the
+#   measured abort) done of the empty set; neither is r([0, 5) r|-> 1).
 
 [inputs]
 DEF = { "$file" = "c1409-rangebuf-t717-remove-improper.kore" }
@@ -36,4 +27,4 @@ MODULE = "C1409-RANGEBUF-T717-REMOVE-IMPROPER"
 READINGS = "readings{}()"
 
 [expect]
-ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblrem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"4\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"LblRangeMap'Coln'Range\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"5\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

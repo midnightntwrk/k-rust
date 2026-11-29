@@ -12,9 +12,9 @@ open TieCheck Faithful KoreAML ML
      rmConcat, rmLookup, rmFindRange, rmElem, rmUpdate, rmRemove, rmRemoveAll,
      intPow, intPowMod, stringChr, stringOrd, stringReplace, stringFind,
      stringFindChar, stringRfind, stringRfindChar, string2Bool,
-     stringCountAll, stringReplaceAll, bytesMemset, bytes2Int, int2Bytes,
+     stringCountAll, stringReplaceAll, bytesReplaceAt, bytesMemset, bytes2Int, int2Bytes,
      floatRound, int2Float, floatMaxValue, floatMinValue, floatAdd, floatSub,
-     floatMul, floatDiv, floatRem, floatAbs, floatFloor, floatCeil,
+     floatMul, floatDiv, floatRem, floatFloor, floatCeil,
      floatTrunc, floatSqrt, floatIsInfinite].mergeSort
 
 private def sem : Semantics :=
@@ -76,13 +76,13 @@ theorem unitPower_not_silentBottom (k : Kore.Definition) (c : Semantics) :
   simp [silentBottomAt, hv]
 
 
-/-! An in-reach FLOAT.abs declaration, without any written literal or equation.
+/-! An in-reach FLOAT.floor declaration, without any written literal or equation.
 The signed infinity sentences exclude the singleton interpretation. The application at +0
 has an owned bottom graph when the evaluator supplies no value. -/
 
-private def absText : Kore.Definition := by_elab
+private def floorText : Kore.Definition := by_elab
   let src := "[] module M hooked-sort SortFloat{} [hook{}(\"FLOAT.Float\")] hooked-symbol " ++
-    sem.symName floatAbs ++ "{}(SortFloat{}) : SortFloat{} [function{}(), hook{}(\"FLOAT.abs\")] endmodule []"
+    sem.symName floatFloor ++ "{}(SortFloat{}) : SortFloat{} [function{}(), hook{}(\"FLOAT.floor\")] endmodule []"
   match Kore.parseDefinition src with
   | .ok k => return Lean.toExpr k
   | .error e => throwError "{e}"
@@ -140,15 +140,15 @@ private theorem eval_truth {p : P} {b : Bool} (h : truth p = some b)
     · intro hb B hp; exact hp () ((ih h _).mpr hb)
 
 private abbrev F := Spec.namedSort "SortFloat"
-private def absDecl := (Spec.symDecls absText)[0]'(by decide)
+private def floorDecl := (Spec.symDecls floorText)[0]'(by decide)
 
-example : Spec.hookReach? absText absDecl = some .spec := by decide
+example : Spec.hookReach? floorText floorDecl = some .spec := by decide
 
 /-- Opposite infinities in a declared Float sort rule out the singleton interpretation. -/
-theorem abs_singleton_excluded : ¬ (world ⊧ᴵP theory [] [] [] absText) := by
+theorem floor_singleton_excluded : ¬ (world ⊧ᴵP theory [] [] [] floorText) := by
   let ax := Spec.dvApartAx F "Infinity" "-Infinity"
-  let p := (Spec.readingItem absText "kk:t405-hook-attribute" ax).pat
-  have apart : Spec.dvInfinitySentences absText p :=
+  let p := (Spec.readingItem floorText "kk:t405-hook-attribute" ax).pat
+  have apart : Spec.dvInfinitySentences floorText p :=
     ⟨F, List.Mem.head _, "Infinity", "-Infinity", ⟨false, 53, 11⟩, ⟨true, 53, 11⟩, by decide, by decide,
       .inr (.inl ⟨by decide, rfl⟩)⟩
   intro h
@@ -156,10 +156,10 @@ theorem abs_singleton_excluded : ¬ (world ⊧ᴵP theory [] [] [] absText) := b
   exact Bool.noConfusion ((eval_truth (p := p) (b := false) (by decide) val0 ()).mp (sat val0 ()))
 
 /-- A model realizing a value at positive zero contradicts the owned bottom graph there. -/
-theorem abs_zero_conflict {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
-    (hI : I ⊧ᴵP theory [] [] [] absText) {e : Valuation M} {a : M}
-    (ha : (KoreAML.den (symApp sem floatAbs (GroundTerm.koreList sem
-      [.dv Srt.float (.float 1 1 0)]))).interpret I e a) : ¬ SchemaFallback [] [] [] absText sem :=
+theorem floor_zero_conflict {M : Type} [Inhabited M] {I : Interpretation KoreAML.Sym M}
+    (hI : I ⊧ᴵP theory [] [] [] floorText) {e : Valuation M} {a : M}
+    (ha : (KoreAML.den (symApp sem floatFloor (GroundTerm.koreList sem
+      [.dv Srt.float (.float 1 1 0)]))).interpret I e a) : ¬ SchemaFallback [] [] [] floorText sem :=
   not_schemaFallback_of_silentValue (by decide +kernel) hI ha
 
 end KCore.SchemaFallbackTest

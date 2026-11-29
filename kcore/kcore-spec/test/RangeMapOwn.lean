@@ -108,13 +108,11 @@ example : hook rmConcat [.map S [(rangeT 0 3, kint 7)], .map S [(rangeT 5 7, kin
 /-- No junk at the own sort. -/
 example : stdI cO ⊧ᴵ collNoJunk cO kO := sat_collNoJunk hypO kO_mem
 
-/-- The element parameter at `[5, 3)`: the interpretation's value (`paramVal` through `hookRes`),
-none under `HookParams.none` and the map an interpretation gives there otherwise; at `[0, 3)` the
-one-entry map of the own sort. -/
+/-- An interpretation offering the empty map cannot give an empty interval a value. -/
 def hE : HookParams := ⟨fun f _ => if f == rmElem then some (rmV []) else none⟩
 
 example : (cO.withHooks HookParams.none).paramVal eS [rangeT 5 3, kint 7] = none ∧
-    (cO.withHooks hE).paramVal eS [rangeT 5 3, kint 7] = some (.map S []) ∧
+    (cO.withHooks hE).paramVal eS [rangeT 5 3, kint 7] = none ∧
     cO.paramVal eS [rangeT 0 3, kint 7] = some (.map S [(rangeT 0 3, kint 7)]) := by
   decide +kernel
 

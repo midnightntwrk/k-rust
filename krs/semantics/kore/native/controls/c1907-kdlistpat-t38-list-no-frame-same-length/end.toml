@@ -1,0 +1,33 @@
+# The end the native kore.k must give the control c1907-kdlistpat-t38-list-no-frame-same-length (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDLISTPAT); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries a List pattern of two element patterns and no frame at a list of
+# two items: the items in their order, one successor.
+module = "C1907-KDLISTPAT-T38-LIST-NO-FRAME-SAME-LENGTH"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: as c1904-kdlistpat-t38-list-head-beside-frame's, but b of two arguments at (KItem, KItem), its
+one-value, no-confusion, apart and no-junk axioms accordingly, and the rewrite axiom
+a(concat(elem(X), elem(Y))) => b(X, Y), X and Y element variables of KItem, at T, the library's List sort
+(kk:t405-hook-attribute [ruling.kore] (2)'s test, as in c1904). The start is
+a(concat(elem(1), elem(2))), a(t) with t the list 1, 2 in that order (kk:t34-collection-values [ruling]
+and [ruling.kore] (2)(b)).
+The match. By a's no-confusion axiom, a(concat(elem(X), elem(Y))) denotes a(t) exactly where
+concat(elem(X), elem(Y)) denotes t (kk:t38-collection-patterns [ruling] reason (2), said of any left side,
+a pattern with no frame among them). concat(elem(X), elem(Y)) is the list X, Y; two lists are one exactly
+where they have the same items in the same order, the number of items equal
+(kk:t34-collection-values [ruling.kore] (2)(c) and (3)). So it denotes t exactly at X = 1, Y = 2: one
+valuation. X = 2, Y = 1 is none: the list 2, 1 is another list than t (t34 [ruling]: "ListItem(1)
+ListItem(2) and ListItem(2) ListItem(1) are two lists").
+The step. a(t) has one successor, b(1, 2), one element by b's one-value axiom, and no other
+(kk:t38-collection-patterns [ruling] reasons (2) and (5), kk:t02-step-successors [ruling.kore] (2) and
+(3)). No b-term is an a-term by the apart axiom, so it is final (kk:t06-final-configuration).
+The end: the final b(1, 2). No unsettled entry bears, as in c1904. The end is the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lblb{}(\dv{SortKItem{}}("1"), \dv{SortKItem{}}("2"))''',
+]

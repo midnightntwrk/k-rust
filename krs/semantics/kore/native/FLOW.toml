@@ -117,9 +117,9 @@ kind = "accepts"
 # kill trusts"): kore.k's design of record never rests on a host's free choice (HOOK-PLAN: outside
 # the ruled domain it gives the decided answer, never silently the host's choice), so a mutant whose
 # run reads a value the host chooses where kore.k's reads none is a real defect. The slot,
-# `determinacy`, follows every other. KDFLOAT10: float-literal-range-host-read, which builds a
-# past-range Float literal on the host and reads its overflow value, is killed at c324 by it, where
-# kore.k answers the unnamed application with no host read (rule t296-range-abs-unnamed).
+# `determinacy`, follows every other. KDFLOAT10's float-literal-range-host-read, killed at c324 by
+# it, is retired (KDT90B): since KDT90 a past-range literal names the decided infinity, which is the
+# host's overflow value too, so its host read is no free choice.
 [run]
 determinacy = true
 
@@ -201,6 +201,20 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-U
 cites = "kk:t332-ovl-fun-lhs-int"
 ticket = "KK-WAVE0-L3-UNSTATED"
 reason = "at an even n t332's text settles done(0): the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) makes run(dblExp(inj(2))) denote run(inj(4)) (end.toml's argument); kore.k's matcher cannot invert dblInt to find V, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(4))"
+
+# The odd n of the same text (KDV2, 2026-11-30): run(inj(3)), where t332's readings part. Its default
+# end is {done(1)} under the registry's overloading-constructor-in-left-side = terms-only (rel51: under
+# constructor-terms-finite's generated every element of Exp is an injected integer, none taken by
+# dblExp to inj(3)). kore.k answers the same ticket as at c1881 (krust krun of the KDV2 branch's
+# kore.k plus answer.ts, 2026-11-30): section 3b does not read the family, so its matcher cannot decide
+# whether run(dblExp(V)) meets run(inj(3)).
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1940-kdv2-t332-odd-terms-only/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-L3-UNSTATED\\\"\",\"String\"))" } }] }
+cites = "kk:t332-ovl-fun-lhs-int"
+ticket = "KK-WAVE0-L3-UNSTATED"
+reason = "at an odd n t332's decided default terms-only gives done(1): every element of Exp is an injected integer, so none is taken by dblExp to inj(3) and the owise rule applies (end.toml's argument); kore.k does not read the overload family's restriction at the function, and answers KK-WAVE0-L3-UNSTATED where it cannot decide whether run(dblExp(V)) meets run(inj(3))"
 
 # The dropped residual (REVD, 2026-11-29): a world or undescribed hook's application, not total and
 # with no one-value fact, in go's right side, which c(X) => d then drops. Under the hook's entry's own
@@ -670,6 +684,10 @@ reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-H
 cites = "kk:t475-json-string-conversions"
 ticket = "KK-WAVE0-S2-HOOK"
 reason = "t475 settles no value at String2JSON(\"NaN\"), so go's rule (1) gives no successor and the end is {d} (end.toml's argument); kore.k reads no JSON.string2json and answers the gate's hook ticket"
+
+# c1821's waiver (KDS2F2, KK-WAVE0-S2-FLOAT-INFINITY) is gone since KDINF: kore.k's matcher decides a
+# token Infinity against a past-range literal by t90's overflow-to-infinity (rule
+# t90-out-of-range-match-token) and reaches the default end {e}, measured by krust krun.
 
 # The reference leg (README.md, "The reference leg"): kore.k kompiled by reference K on the Haskell
 # backend (reference-k.pin), run by reference krun on each program's four inputs, its answer cell

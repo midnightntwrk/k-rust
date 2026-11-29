@@ -1,4 +1,5 @@
 /-
+  This proof uses the literal-equality mutant for the raw compiled requires.
   The tie (C14) on `f2-examples/e3-ml-req-ceil.kompile.kore`, the kompiled text of construct fixture e3-ml-req-ceil
   (`test/constructs/fixtures/e3-ml-req-ceil`), sentence by sentence, against the translation of the text as
   written (`trS ad := trAxiom k.symbolDecls k.aliasNames ad`), on the literals `kore` and `defn`, for
@@ -14,9 +15,9 @@
   - `absent_proj_below`: the 14 no-direction sentences that are equations of a projection
     `project:X` are of sorts X that are K, KItem or below KItem in Γ (`GenEqs.projBelowB`).
   - `attrs_agree`: the attributes the translation does not read agree with `defn`.
-  - `sig_origin`: each of the 208 items of `sigItems c` is a declaration's item of the text or a
-    surplus one; `decls_entailed`: Γ entails the item of each declaration without sort parameters
-    of a symbol Γ has (both by ranges of the lists).
+  - `sig_origin` accounts for all 209 signature items, including the arity of `Lblite{K}` from
+    its parametric declaration. `decls_entailed` proves the converse for each declaration without
+    sort parameters of a symbol Γ has.
   - The definition reads no confined sort (`readsConfined_c`), has no open generator (`noRaw`) and
     owes no fact (`term_named`, `total_named`, `agree_named`, `match_named`), so Γ with the step's
     closure has a model for every H (`consistent`).
@@ -31,9 +32,8 @@
     text's signature `nonemptyItem ⟨"SortInt", [], true⟩` (`Rules.ruleSigAux`; each an item of
     `(Theory.ofDefinition kore).signature`, `Rules.ruleSigAux_text`) and the text's signature
     (`ΓSig`), `Rules.ruleText` in `ruleItems`' order (`Rules.rule_from_text_aux`, W1, every H;
-    `Rules.rules_account`). `ΓSig` holds the items of the text's declarations or surplus ones, the
-    sort constant of a registry sort or the arity of a hooked symbol that the text does not declare
-    at that shape (`sig_origin`), and the arity of every literal (`dvArityAll`). Two limits, argued
+    `Rules.rules_account`). `ΓSig` holds declaration items, the concrete conditional arity,
+    surplus registry items (`sig_origin`), and the arity of every literal (`dvArityAll`). Two limits, argued
     and not proved: that a surplus item of a name the text declares with sort parameters adds no
     consequence in the text's symbols; and that `dvArityAll` at a literal no axiom of the text
     writes, no item of the text, adds none either. The section's other headline statements (its
@@ -52,6 +52,8 @@
   The sentences with no counterpart in f2-examples/ens.kompile.kore are `unmapped` (17);
   the sentences of a class with a theorem that no theorem here holds of are `uncovered` (0).
 -/
+import KcoreTests.LiteralRequires
+import KcoreTests.TieSignatureNames
 import KcoreSpec
 
 set_option autoImplicit false
@@ -62,7 +64,7 @@ namespace KCore.TieE3MlReqCeil
 open KCore ML Faithful KoreAML
 
 kore_term kore from "f2-examples/e3-ml-req-ceil.kompile.kore"
-definition_of defn from "f2-examples/e3-ml-req-ceil.kompile.kore"
+literal_requires_definition defn from "f2-examples/e3-ml-req-ceil.kompile.kore"
 user_axioms U from "f2-examples/e3-ml-req-ceil.kompile.kore" module "E3-ML-REQ-CEIL"
 
 noncomputable abbrev c : Semantics := defn.sem
@@ -116,7 +118,7 @@ def classes : List (String × List Nat) :=
       151, 152, 153, 154, 155, 156, 159, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171,
       172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189,
       190, 191, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208,
-      209, 210, 211, 212, 248, 249, 250, 251, 266, 267]),
+      209, 210, 211, 212, 246, 247, 248, 249, 250, 251, 266, 267]),
    ("set idempotence", [61]),
    ("set-variable lemma", [128, 129, 130, 131, 132, 268]),
    ("function law", []),
@@ -126,7 +128,7 @@ def classes : List (String × List Nat) :=
    ("parameter lemma", []),
    ("user lemma", []),
    ("user lemma at values", []),
-   ("no direction", [36, 40, 42, 73, 75, 85, 102, 115, 116, 160, 192, 213, 214, 215, 216, 246, 247, 252, 253, 254,
+   ("no direction", [36, 40, 42, 73, 75, 85, 102, 115, 116, 160, 192, 213, 214, 215, 216, 252, 253, 254,
       255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265])]
 
 /-- The indices of a class. -/
@@ -141,7 +143,7 @@ theorem account : (classes.flatMap (·.2)).isPerm (userAxioms.map (·.index)) = 
 
 /-- The class sizes. -/
 theorem account_sizes : classes.map (fun cl => (cl.1, cl.2.length)) =
-    [("function equation", 29), ("rewrite rule", 2), ("priority equation", 0), ("constructor functional", 9), ("subsort", 15), ("injectivity", 5), ("distinctness", 3), ("no junk", 11), ("function functional", 15), ("hooked functional", 47), ("collection law", 9), ("library", 82), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 31)] := by
+    [("function equation", 29), ("rewrite rule", 2), ("priority equation", 0), ("constructor functional", 9), ("subsort", 15), ("injectivity", 5), ("distinctness", 3), ("no junk", 11), ("function functional", 15), ("hooked functional", 47), ("collection law", 9), ("library", 84), ("set idempotence", 1), ("set-variable lemma", 6), ("function law", 0), ("open generator law", 0), ("open generator functional", 0), ("parameter functional", 0), ("parameter lemma", 0), ("user lemma", 0), ("user lemma at values", 0), ("no direction", 29)] := by
   decide +kernel
 
 /-- The classes are the tie's (`tieClasses`, which gives each its direction), in its order. -/
@@ -224,33 +226,47 @@ theorem tieAllE_range {α : Type} {l : List α} {p : α → Bool} {a n : Nat}
 theorem tieAllE_whole {α : Type} {l : List α} {p : α → Bool} (h : (l.drop 0).all p = true) :
     l.all p = true := h
 
-/-- The item of Γ's signature is a declaration's item of the text, or a surplus one. -/
+/-- The item is a text declaration, a sort instance of one, or a surplus registry item. -/
 noncomputable def sigFrom (it : Item) : Bool :=
-  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it
+  (Theory.ofDefinition kore).signature.any (·.pat == it.pat) ||
+    KoreAML.instItem kore it || surplusItem kore it
 
-theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFrom = true := by decide +kernel
-theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_203 : ((sigItems c).drop 203).all sigFrom = true := by decide +kernel
+/-- The concrete conditional arity follows from the sort-parametric declaration. -/
+theorem sig_inst_entailed (it : Item) (h : KoreAML.instItem kore it = true) :
+    itemsPremises (Theory.ofDefinition kore).signature ⊧ it.pat :=
+  KoreAML.instItem_sound h
 
-theorem sig_sizes : (sigItems c).length = 208 := by decide +kernel
+tie_signature_names names for kore from "f2-examples/e3-ml-req-ceil.kompile.kore"
 
-/-- **Every item of Γ's signature has its origin**: the item of a declaration of the text, or the
-sort constant of a registry sort or the arity of an interpreted hooked symbol that the text does not
-declare at that shape. -/
+local macro "decide_sig" : tactic =>
+  `(tactic| (
+    delta sigFrom
+    simp only [surplusItem, Parse.Names.sortNameOf, names.sorts_eq, names.syms_eq]
+    decide +kernel))
+
+theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFrom = true := by decide_sig
+theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFrom = true := by decide_sig
+theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFrom = true := by decide_sig
+theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFrom = true := by decide_sig
+theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFrom = true := by decide_sig
+theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFrom = true := by decide_sig
+theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFrom = true := by decide_sig
+theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFrom = true := by decide_sig
+theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFrom = true := by decide_sig
+theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFrom = true := by decide_sig
+theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFrom = true := by decide_sig
+theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFrom = true := by decide_sig
+theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFrom = true := by decide_sig
+theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFrom = true := by decide_sig
+theorem sigE_203 : ((sigItems c).drop 203).all sigFrom = true := by decide_sig
+
+theorem sig_sizes : (sigItems c).length = 209 := by decide +kernel
+
+/-- **Every signature item** comes from a declaration, a sort instance of one, or a registry sort
+or interpreted hook the text does not declare at that shape. -/
 theorem sig_origin : (sigItems c).all (fun it =>
-    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it) = true :=
+    (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || KoreAML.instItem kore it ||
+      surplusItem kore it) = true :=
   tieAllE_whole (p := sigFrom) <|
     tieAllE_range (a := 0) (n := 34) sigE_0 <|
     tieAllE_range (a := 34) (n := 13) sigE_34 <|
@@ -991,6 +1007,7 @@ end KCore.TieE3MlReqCeil
 #check @KCore.TieE3MlReqCeil.lists_in_account
 #check @KCore.TieE3MlReqCeil.attrs_agree
 #check @KCore.TieE3MlReqCeil.sig_origin
+#check @KCore.TieE3MlReqCeil.sig_inst_entailed
 #check @KCore.TieE3MlReqCeil.decls_entailed
 #check @KCore.TieE3MlReqCeil.consistent
 #check @KCore.TieE3MlReqCeil.fnFun_indices
@@ -1032,6 +1049,7 @@ end KCore.TieE3MlReqCeil
 #print axioms KCore.TieE3MlReqCeil.lists_in_account
 #print axioms KCore.TieE3MlReqCeil.attrs_agree
 #print axioms KCore.TieE3MlReqCeil.sig_origin
+#print axioms KCore.TieE3MlReqCeil.sig_inst_entailed
 #print axioms KCore.TieE3MlReqCeil.decls_entailed
 #print axioms KCore.TieE3MlReqCeil.consistent
 #print axioms KCore.TieE3MlReqCeil.fnFun_indices

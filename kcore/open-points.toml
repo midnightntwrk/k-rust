@@ -94,7 +94,7 @@ entry = "kk:t410-two-priority-attributes"
 default = "priority-smaller"
 reason = "KCore's choice: a rewrite or equation axiom whose marks state two numbers is read at its least stated number everywhere, which is also the number it has where the two readings agree (kk:t410-two-priority-attributes (4) keeps the one form there). The attributes' order does not matter. An equation's number restricts its premise as a rule's does (kk:t12-eq-priority-owise, re-ruled), so one choice serves both, as equation-owise-beside-priority follows rule-owise-beside-priority."
 status = "decided"
-lean = "Rewrite axioms: Spec.numOf gives Num.clash ns false; Spec.below holds a pair open where t410's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, the least stated number (Spec.settled_lt_iff). Equation axioms: a gap. Parse.eqnPrio (Parse.lean:3208) reads the first priority attribute (attrStr?), so the number depends on attribute order; it should read Spec.numOf's least, or refuse priorityConflict where the order matters, as rewrite axioms do."
+lean = '''Agrees on rank for rewrite axioms, weaker for some equations. Num.prioritySmaller selects the least of two or more distinct explicit numerals and owise's 200 if present. ConvReading.prioritySmaller supplies restricted rule, closure and equation sentences under the named reading. Parse.statedRules and AttrsAgree.prioOf use the least rank. Parse.eqnPrio reads an equation at its least number only where every reading orders it alike against its siblings. Elsewhere eqnPriorityGuard refuses priorityConflict, where the default reads the least: marks {40, 60} beside a rank-50 sibling, and with owise, marks {250, 300} beside a rank-210 sibling (equation-owise-beside-priority's case). A single explicit number N beside owise reads min N 200. The configuration-free executor still requires a supported rule shape.'''
 
 [[parameter]]
 name = "rule-owise-beside-priority"
@@ -103,7 +103,7 @@ policy = "least-candidate"
 picks = ["priority-attribute", "priority-owise"]
 reason = "The same policy as rule-with-two-priorities, over the sources: priority-attribute where N < 200, priority-owise where N > 200, and at N = 200 the two agree (kk:t246-owise-prio200-agree). Each pick is the reading of one K sentence, never a selection no sentence states. Owise beside two or more numbers takes rule-with-two-priorities' default (kk:t424-rewrite-owise-beside-another-priority (6))."
 status = "decided"
-lean = "Spec.numOf gives Num.clash [N] true; Spec.below holds a pair open where t424's two readings order it differently (clashKeys names them). The reader (Parse.priorityGuard) refuses such a text priorityConflict, and reads every other at Num.least, min N 200 (Spec.settled_lt_iff); alone at its sort the rule is read (kk:t213-rule-owise-prio40, kk:c61-rule-owise-prio40-only)."
+lean = '''Agrees on rank. Parse.statedRules and rulePrio compare the least stated rank, including owise's 200. Spec.selectedRuleNumber uses the least at each rule when both policy picks are selected, and priorityStepSchema forms its restricted rules and closures. Two distinct explicit numerals beside owise are handled by prioritySmaller.'''
 
 [[parameter]]
 name = "equation-owise-beside-priority"
@@ -138,7 +138,7 @@ entry = "kk:t409-priority-not-numeral"
 default = "unstated"
 reason = '''K's text gives each rule and equation a natural-number priority, tried in increasing order starting at zero, a rule with no attribute indicating its priority being assigned 50 (user_manual.md:1726-1730, 1748-1749), and names no number for an attribute whose argument is no natural numeral ("-1", "+5", ""). Reading such an attribute as no indication (unread-is-50) or as a signed integer (as-integer) each supplies a rank no sentence names. unstated reads exactly what is written: the axiom has some rank each interpretation fixes. It has a model at every rank. Under it a consumer computes a result exactly where the rank does not change it, a lone axiom keeping its guard under every rank, and withholds the result where it does (priority(-1) beside a priority-50 competitor: {b(n)}, {b(n), c(n)} or {c(n)} by rank). A default names a hypothesis; it discharges nothing.'''
 status = "decided"
-lean = "Spec.numOf returns Num.unread and unreadKeys names all three readings; Parse.priorityGuard refuses a rewrite (priorityConflict) when the relative order differs between ranks and otherwise rulePrio uses 50; Parse.eqnPrio has its own digit reader and fallback for equations. KCore withholds where the rank matters for rules; equations are to be checked against the same rule."
+lean = '''Num.unstated treats an unread mark, including a negative spelling, as ranging over natural ranks. The named reading states rank-independent rule and equation premises, including the guard of a rank-zero sibling. Configured readers keep a lone axiom and withhold competing rewrites or same-function equations whose order can vary. They can refuse even when disjoint matches or equal results would settle a particular start. A lone ordinary equation with an unread mark is read. With owise beside an unread mark the reader refuses owisePriority even with no sibling, which is weaker than the default. For a lone priority("") Parse records rank 0, on which no step depends, since there is no competitor. The tie's AttrsAgree.prioOf keeps a string-argument fallback that Spec.numOf does not: a sort-parameterized priority mark carrying "40" gives prioOf 40 where numOf's least is 50. The theory omits a joint model condition selecting one consistent natural rank per unread axiom.'''
 
 [[parameter]]
 name = "rewrite-free-set-variable"
@@ -146,7 +146,7 @@ entry = "kk:t411-rewrite-free-set-variable"
 default = "model-condition"
 reason = '''The axiom is in the text and holds at every valuation of its set variable, its singleton instances included, so the diagonal step a(n) => b(n) is required in every model. outside-step makes the axiom no rule of K's step while the axiom still holds; a step closure that omits it then contradicts the axiom's required instances, so outside-step has no model on kk:t411-rewrite-free-set-variable's text. model-condition reads a step as an instance of a rule at some valuation, set variables included. The relation of exactly the diagonal steps is a model, and adding a cross edge a(n) => b(m), witnessed by the set {n, m}, is another, so it has models and keeps both the axiom and K's description of a step as a rule's application. The existential choice of a set is a condition on models because KORE has no existential set binder. A default names a hypothesis; it discharges nothing.'''
 status = "decided"
-lean = "Spec.noSetVar and ruleState mark the axiom open and setVarKeys names both readings; Parse.svRewrite? and ruleBodyUncut translate one set variable under applications into fresh element variables with a right-side membership condition and refuse other forms. That proves the positive obligation for supported shapes and does not establish the set-valued closure, so KCore is weaker than the default at the closure."
+lean = '''Weaker at the set-valued step closure. Spec.ruleState withholds a closure or competitor it cannot form with a free set variable. Parse.ruleOf refuses a right-side free set variable because restricting all its successors to the singleton-instance translation would exclude allowed cross edges. The positive-instance proofs use that translation explicitly. Application-only left occurrences with a set-independent right side can still be read.'''
 
 [[parameter]]
 name = "cell-below-its-collection"
@@ -162,7 +162,7 @@ entry = "kk:t214-eq-nonexec-owise"
 default = "in-order"
 reason = "The model check decides it. Under outside-order the [owise] equation's premise skips the non-executable equation, so at choose(b,a) both it and the [owise] equation apply with values a and b, which the text states distinct: the text has no model (kk:t214-eq-nonexec-owise [ruling.kore]). in-order has one (choose(b,a) = a, choose(x,y) = y elsewhere). non-executable is an attribute about a backend's use and no sentence gives it meaning in the theory, so kk:t12-eq-priority-owise's restriction applies to every equation by number."
 status = "decided"
-lean = "A differ: Parse.nonExec / Clause.aside (Parse.lean:3008, 4930) omit a non-executable equation from the [owise] premise, which is outside-order, and Γ then has no model (test/NonExecOwiseTie.lean:30). Until the premise excludes every earlier match, KCore refuses a text whose [owise] equation stands beside a non-executable one, naming this row. Distinguish an explicit non-executable equation from an overload equation, which share the parser flag."
+lean = '''Agrees on the configured reader's supported forms. Spec.eqReading under in-order and Parse.asideEquation include explicit non-executable equations in numerical competition. Parse.nonExec still pairs kompile's written fallback disjuncts, which omit these equations. Symbol-overload axioms keep their separate reading. At choose(b,a) the rank-50 equation gives a and blocks the fallback.'''
 kind = "depart"
 columns = [
   { source = "text", relation = "unsettled", outcome = "unsettled", evidence = "krs/semantics/kore/texts/t214-eq-nonexec-owise/entry.toml:14" },
@@ -245,7 +245,7 @@ entry = "kk:t447-replaceat-memset-negative-start"
 default = "no-value"
 reason = '''replaceAtBytes and memsetBytes overwrite a run of dest's bytes starting at index (domains.md:2143-2144, 2158-2160). From a negative start the run's first position is none of dest's, so there is no run of dest to overwrite (kk:t447-replaceat-memset-negative-start (1)-(3)); clipping the run would write fewer bytes than asked and wrapping would write other ones, neither of which the caller asked for. This is how row replaceat-end-bound reads the #False sentence, of the replaced positions: no value where a replaced position lies outside dest. The row covers both operations at every memset value, as the entry does.'''
 status = "decided"
-lean = "replaceAtBytes follows the default (StringDomain.lean:246-247, not silent, Hooks.lean:664-667). memsetBytes is weaker: the point is silent (Hooks.lean:983), so its value is the interpretation's (Evaluation.lean:79, hookRes), ⊥ only at HookParams.none; it should be made non-silent at index < 0 so that KCore claims no-value there."
+lean = '''Agrees. Nonempty writes starting below zero give ⊥ at both hooks for every byte argument and interpretation.'''
 
 [[parameter]]
 name = "replaceat-empty-off-range"
@@ -253,7 +253,7 @@ entry = "kk:t448-replaceat-empty-off-range"
 default = "description"
 reason = '''replaceAtBytes(dest, index, src) gives dest with the N bytes starting at index replaced by src's (domains.md:2143-2147), and its #False sentence is about those replaced positions, as row replaceat-end-bound reads it. At an empty src there is no replaced position, so none lies outside dest and nothing is replaced: the result is dest at every integer index, the law replaceAtBytes(B, I, .Bytes) = B of replacing nothing (kk:t448-replaceat-empty-off-range, description). This is consistent with row bytes-negative-start, where a replaced position outside dest gives no value; letter would refuse an operation that asks nothing of dest, and rest would leave open a value the operation's meaning fixes.'''
 status = "decided"
-lean = '''A differ: replaceAtBytes gives no value at an empty src off range (StringDomain.lean:246: 0 <= index and index + N <= the length of dest; not silent, Hooks.lean:664-667), letter's answer, where the default gives dest. Until the point follows the default, KCore refuses a text that reaches it, naming this row.'''
+lean = '''Weaker than the default. For an empty replacement before the start or past the end, hookRes uses the interpretation, where the default gives dest; KBytes.replaceAt gives dest at the end.'''
 
 [[parameter]]
 name = "rangemap-off-domain"
@@ -363,7 +363,7 @@ entry = "kk:t464-total-attribute-alone"
 default = "at-least-one"
 reason = '''K's text defines total without condition: a total symbol's application "cannot be equal to bottom" (user_manual.md:546-548), and :551-552 restates that meaning in its own parenthesis while speaking of what tools implement. At-least-one is the sentence that definition states (definedness at every argument). Exactly one is not a reading of the text for total alone; with function{}() it is kk:t465-total-with-function's settled case. States-nothing is the weakest reading and stays the invariant baseline: it claims nothing the default does not.'''
 status = "decided"
-lean = "No Lean reading yet: Γ states no sentence for total alone, so KCore is weaker than the default (states-nothing). The named reading kk:t464-total-attribute-alone#at-least-one (definedness of the application at every argument) is to be added. kompile writes total only with function in the census corpus (expected +0 by id)."
+lean = '''Agrees. ReadingId.totalAttr adds totalAxiom, a definedness sentence at every argument of a symbol carrying total{}() without function{}(), including each sort instance. It imposes no upper bound.'''
 
 [[parameter]]
 name = "injective-attribute-meaning"
@@ -371,7 +371,7 @@ entry = "kk:t493-injective-attribute-alone"
 default = "injectivity-unless-equated"
 reason = '''injective{}() names the no confusion of the symbol with itself, two applications at different arguments sharing no element (introduction-to-matching-logic.tex:1017-1027): K's row labels a production as injective (user_manual.md:3120), the word has that one sense and its gloss, each input with an output of its own, reads the same way, so the attribute is on the stating side of kk:t758-update-attribute (3), as functional is (row functional-attribute-meaning), and unique-output and attribute-only both misread it. What it states yields to the symbol's own equations: where the symbol heads the left side of a no-claim equation of the theory, written or added by a convention (the sentence gives the symbol's values; equality is symmetric in matching logic, so the side is the text's convention, its equations putting the term they give a value to on the left), the attribute states no injectivity of that symbol's terms, since where explicit axioms give a symbol's values they are its meaning and the label adds nothing (kore-syntax.md:223-228). This keeps kk:t396-ctor-attribute-alone (10)'s structure and widens its side condition, because at a symbol that carries injective{}() and not function{}() the equations it heads, an anywhere rule's or an overload's, are its normal sentences whatever their other side. So f(a) = f(b) = a in kk:t493-injective-attribute-alone (3), kk:t491-anywhere-production-value's anywhere equation and kk:t330-ovl-fun-ctor's overload equation each leave their text a model, and a symbol that carries injective{}() and heads no such equation is injective; the scope is unchanged, a symbol without function{}() or with anywhere{}().'''
 status = "decided"
-lean = '''KCore reads the attribute only (ParseAttr), so KCore is weaker than the default (attribute-only): it states no injectivity at these symbols, which claims nothing injectivity-unless-equated excludes. A named ReadingId keyed kk:t493-injective-attribute-alone#injectivity-unless-equated, stating the symbol's no confusion with itself at a symbol without function{}() or with anywhere{}() that heads no equation of the theory, is to be added. Expected +0 by id.'''
+lean = '''KCore follows the default, weaker at one point. ReadingId.injectiveAttr states noConfusionSelf, and no functional axiom, at each symbol carrying injective{}() and lacking function{}() or carrying anywhere{}(), unless the symbol heads the left side of a no-claim equation: written (writtenEquationHeads; simplifications, premises and right sides, overload right sides included, keep the statement) or added by a convention (conventionEquates: the unit law, the injection triangle, the hook equations in reach). The weak point: at the injection, any subsort edge from a cell's element sort to its collection sort drops the statement whether or not a singleton equation is added there.'''
 
 [[parameter]]
 name = "anywhere-production-value"
@@ -399,7 +399,7 @@ point = "abs-zero"
 default = "abs-positive-zero"
 reason = '''absFloat is function and total (domains.md:1608), so it has a value at both zeros and no-value is no reading. The text states the absolute value (1578); at 0.0 and -0.0 the value is 0 (1638), and kk:t143-float-special-operands names two readings of "absolute value" that part there: not below 0 (kk:t144-float-comparisons) admits either zero, and the operand without its sign gives the positive zero. The positive zero of the operand's format, at every format alike (kk:t141-float-thin-formats), is the one datum inside every reading's set. A default names a hypothesis; it discharges nothing.'''
 status = "decided"
-lean = "KCore's frozen FLOAT layer gives no value at both zeros (FloatDomain.lean:219-226, KFloat.abs?), and the points are silent (Hooks.lean:887): KCore is weaker than the default. The named reading kk:t143-float-special-operands/abs-zero#abs-positive-zero is to be added (SILENTFIX-C)."
+lean = '''Agrees. KFloat.abs? clears the sign at both zeros in every format. absFloat has a fixed value at every Float literal.'''
 
 [[parameter]]
 name = "float-abs-infinity"
@@ -508,53 +508,24 @@ status = "decided"
 lean = "A differ, weaker than the default: KStr.substrString gives none at a < 0 (StringDomain.lean:37, substr's 0 <= a), and STRING.substr is silent there (Hooks.lean:977), so under HookParams.none KCore gives no value, which no model of the text has. Fix: a negative startIndex acts as 0, not silent there. With substr-start-after-end, substr-empty-range-inside and substr-end-past-length, substrString then has no silent point: the characters of S at the indices in [startIndex..endIndex)."
 
 [[parameter]]
-name = "find-negative-index"
-entry = "kk:t184-find-negative-index"
-default = "rest"
-reason = "Text against an implementation (a8, 2026-11-28: where the text and a backend disagree, the answer is rest). The text column gives from-start: 1763-1765 read as a bound, the first occurrence at or after a negative index being the first from 0 (kk:t184-find-negative-index). Haskell gives the same, findString(\"abc\", \"c\", -1) = 2 [measured: HOOKPROBE case 33, crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.* and evidence-exceptions.*]; LLVM's gs throws at a negative index (strings.cpp:72-77) [measured, same case], and an LLVM throw counts as no-value (owner's evidence ruling via a8, 2026-11-28). The two disagree, so the decision is rest: each interpretation gives its own value or none. The prelude's note that a function off its domain behaves undefined (domains.md:14-16) names no input of findString. A default names a hypothesis; it discharges nothing."
-status = "decided"
-lean = "KCore follows the decision: KStr.find gives none at a negative index and STRING.find is silent there (Hooks.lean:978), so the value is the interpretation's, and ⊥ at HookParams.none is one of the outcomes rest allows for a symbol that is not total. findChar takes the same answer through its equation (domains.md:1891)."
-kind = "depart"
-columns = [
-  { source = "text", relation = "departs", outcome = "from-start: the first occurrence from 0", mutant = "from-start", evidence = "krs/semantics/kore/texts/t184-find-negative-index/entry.toml" },
-  { source = "llvm", relation = "departs", outcome = "throws: no value", mutant = "no-value", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err" },
-  { source = "haskell", relation = "departs", outcome = "from-start: findString(\"abc\", \"c\", -1) = 2", mutant = "from-start", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.err" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
-
-[[parameter]]
 name = "count-empty-needle"
 entry = "kk:t176-count-empty-needle"
-default = "rest"
+default = "description"
 kind = "depart"
-reason = "Two written sentences of K's text conflict at the empty needle (NORTH-STAR, \"Two sentences of K's text in conflict\"): the prose (1848-1849) with the total declaration (1855) counts the occurrences of the empty string, n + 1 at a string of length n by kk:t185-find-empty-needle (5) (description), and the second equation of countAllOccurrences (domains.md:1898-1899), c = 1 + c, holds only where the application has no value (1898-holds). LLVM's hook counts the empty string at each index below n, giving n: 3, 0 and 1 at (\"abc\", \"\"), (\"\", \"\") and (\"a\", \"\") [measured]. Haskell has no evaluator and runs the equations, looping at depth 0 on all three [measured]: 1898-holds executed. Where the empty string occurs is search-at-length's point, decided rest (the text's occurrence at n against LLVM's none). So the text's value and LLVM's part at every S, and countAllOccurrences(S, \"\") is rest at every S, coupled to that one choice, not a wildcard: its live values are n + 1 and n. Each column's alternative is a mutant: description (n + 1), below-length (n) and 1898-holds (no value). replaceAll at the empty needle is replace at that count (1917), so rest too. A default names a hypothesis; it discharges nothing."
+reason = "countAllOccurrences counts the occurrences of its needle, and under search-at-length's occurs-at-length the empty string occurs at each of the n + 1 indices of a string of length n, so countAllOccurrences(S, \"\") = n + 1: 4 at (\"abc\", \"\") and 1 at (\"\", \"\") (kk:t185-find-empty-needle (5)). The declaration is total (domains.md:1855), so the count has a value at every needle. The second equation (1898-1899) recurses on the same S at the empty needle, c = 1 + c, which no Int satisfies: it defines the count by consuming a nonempty match and states nothing a total function could take at the empty one. replaceAll at the empty needle is replace at this count (1917), so it replaces all n + 1 occurrences (replace-empty-needle). LLVM's n is the count under not-at-length, which leaves out the occurrence at index n, and row search-at-length sets that sense aside because the empty string occurs at the length as at every other index, so LLVM's column follows a search the default does not take."
 status = "decided"
-lean = "KCore agrees: KStr.countAll gives none at the empty needle (StringDomain.lean:119-120) and the point is silent (Hooks.lean:984), which is rest. The second equation is libLeft and refuted at the empty needle on a nonempty haystack (test/LibEvCountAllEmptyFlt.lean s294_refuted). The live values are to come from search-at-length's one shared choice (whether the empty string occurs at index n), a later node."
-columns = [
-  { source = "text", outcome = "two sentences: description gives n + 1, 1898-holds gives no value", relation = "departs", mutant = "description", evidence = "krs/semantics/kore/texts/t176-count-empty-needle/entry.toml" },
-  { source = "llvm", outcome = "n at a string of length n", relation = "departs", mutant = "below-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.llvm.out:2" },
-  { source = "haskell", outcome = "no value: the equations loop", relation = "departs", mutant = "1898-holds", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.haskell.err" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
+lean = '''Weaker than the default: KStr.countAll gives none at the empty needle (StringDomain.lean:119-120) and the point is silent (Hooks.lean:984), where the default gives n + 1. The second equation is libLeft and refuted at the empty needle on a nonempty haystack (test/LibEvCountAllEmptyFlt.lean s294_refuted). Fix: countAllOccurrences(S, "") = n + 1.'''
+columns = [{source = "text", outcome = "two sentences: description gives n + 1, 1898-holds gives no value", relation = "departs", mutant = "1898-holds", evidence = "krs/semantics/kore/texts/t176-count-empty-needle/entry.toml"}, {source = "llvm", outcome = "n at a string of length n", relation = "departs", mutant = "below-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.llvm.out:2"}, {source = "haskell", outcome = "no value: the equations loop", relation = "departs", mutant = "1898-holds", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.haskell.err"}, {source = "kompile", outcome = "unmeasured"}, {source = "krust", outcome = "unmeasured"}]
 
 [[parameter]]
 name = "replace-empty-needle"
 entry = "kk:t186-replace-empty-needle"
-policy = "description-within-length-else-rest"
-picks = ["description", "rest"]
+default = "description"
 kind = "depart"
-reason = "Two written sentences of K's text conflict at the empty needle on a nonempty haystack at a count of at least 2 (NORTH-STAR, \"Two sentences of K's text in conflict\"): the prose replaces the first k occurrences (domains.md:1845; description), and the replace equation (1911-1914) with its owise equation (1915-1916) puts R before the whole of S k times (equation). The policy picks description at 1 <= k <= n: the occurrences replaced are those at 0 to k - 1 whether or not the empty string occurs at n, so replace(\"ab\", \"\", \"x\", 1) = \"xab\" and (..., 2) = \"xaxb\", as LLVM gives [measured]. It picks rest at k > n, the empty haystack at k >= 1 included: description adds R after the last character (\"xaxbx\" at k = 3) and LLVM does not (\"xaxb\" [measured]), which is search-at-length's point, decided rest, and this rest stays coupled to it. Haskell runs the equations and gives \"xab\", \"xxab\", \"xxxab\" [measured]: equation executed, the mutant killed by replace(\"ab\", \"\", \"x\", 2) = \"xaxb\". At count 0 the readings agree (S). replaceAll is replace at the count (1917), and the count is rest (count-empty-needle), so replaceAll is rest; replaceFirst(\"ab\", \"\", \"x\") = \"xab\" under every reading and on both backends [measured]. A default names a hypothesis; it discharges nothing."
+reason = "replace replaces the first k occurrences of its needle (domains.md:1845), and under search-at-length's occurs-at-length the empty string occurs at each index 0 to n. So replace(S, \"\", R, k) puts R before each of the first min(k, n + 1) indices: replace(\"ab\", \"\", \"x\", 1) = \"xab\", (..., 2) = \"xaxb\", (..., 3) = \"xaxbx\", and replace(\"\", \"\", \"x\", 1) = \"x\". The replace equation (1911-1916) finds the empty needle at 0 again after each step and puts R k times before S, which replaces one occurrence k times rather than k occurrences; it is the recursion for a nonempty needle, as count-empty-needle reads 1898. replaceAll is replace at the count n + 1 (1917), and replaceFirst(\"\", \"\", R) is R. LLVM's result, R before each index below min(k, n) and none after the last character, is replace under not-at-length, which drops the occurrence at index n that row search-at-length keeps, so its column follows a search the default does not take."
 status = "decided"
-lean = "A differ: KCore follows equation on main. KStr.replaceN (StringDomain.lean:97-101) finds the empty needle at index 0 at every step and gives R repeated k times, then S, and fnReplace_holds, fnReplace_ev and fo_hv_stringReplace state the written equation. Fix (DECIDESTRL): at the empty needle and 1 <= k <= n, R before each of the first k indices; silent at k > n (the empty haystack at k >= 1 included); 1911 is libLeft and refuted at the empty needle with 2 <= k <= n. The values past the length are to come from search-at-length's one shared choice, a later node."
-columns = [
-  { source = "text", outcome = "two sentences: description gives R after the last character at k > n, equation gives R k times before S", relation = "departs", mutant = "description-past-length", evidence = "krs/semantics/kore/texts/t186-replace-empty-needle/entry.toml" },
-  { source = "llvm", outcome = "R before each index below min(k, n); none after the last character", relation = "departs", mutant = "not-past-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.llvm.out:5" },
-  { source = "haskell", outcome = "R repeated k times, then S", relation = "departs", mutant = "equation", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.haskell.out:2" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
+lean = '''A differ: KCore follows equation on main. KStr.replaceN (StringDomain.lean:97-101) finds the empty needle at index 0 at every step and gives R repeated k times, then S, and fnReplace_holds, fnReplace_ev and fo_hv_stringReplace state the written equation. Fix: at the empty needle, R before each of the first min(k, n + 1) indices; 1911 is libLeft and refuted at the empty needle with k >= 2.'''
+columns = [{source = "text", outcome = "two sentences: description puts R before each of the first min(k, n + 1) indices, equation puts R k times before S", relation = "departs", mutant = "equation", evidence = "krs/semantics/kore/texts/t186-replace-empty-needle/entry.toml"}, {source = "llvm", outcome = "R before each index below min(k, n); none after the last character", relation = "departs", mutant = "not-past-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.llvm.out:5"}, {source = "haskell", outcome = "R repeated k times, then S", relation = "departs", mutant = "equation", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-empty-needle.haskell.out:2"}, {source = "kompile", outcome = "unmeasured"}, {source = "krust", outcome = "unmeasured"}]
 
 [[parameter]]
 name = "rfind-direction"
@@ -569,35 +540,19 @@ lean = "KCore is weaker than the default: KStr.rfind computes only where the two
 name = "search-at-length"
 entry = "kk:t245-rfind-direction"
 point = "length"
-default = "rest"
-reason = "Text against an implementation (a8, 2026-11-28: where the text and a backend disagree, the decision is rest). The point is where the empty string occurs at the length. The text column has it occur at every index 0 to n (kk:t185-find-empty-needle (2)), so findString(S, \"\", n) = n and findString(\"\", \"\", 0) = 0 (kk:t245-rfind-direction (4), (5)). LLVM's find gives -1 at every index at or past the length, the empty haystack included (findString(\"abc\", \"\", 3) and findString(\"\", \"\", 0) are -1 [measured: HOOKPROBE cases 02 and 03]), consistently with its own count, which counts n occurrences [measured: evidence-empty-needle]: no defect, a sense of its own. Haskell gives 0 at both [measured]: at (\"\", \"\", 0) the text's value, and at n > 0 its un-rebased offset, a recorded differ (docs/compatibility.md, the STRING.find bullet), not a reading. The decision is rest at findString(S, \"\", n) for every S, (\"\", \"\", 0) included. It is ONE shared choice, whether the empty string occurs at index n, and not an independent silence at each application: occurs-at-length (the text) and not-at-length (LLVM) each fix the whole group together, and an interpretation that mixes them (LLVM's find with the text's count) breaks equations 1896, 1904 and 1915 at (\"\", \"\"). By the composition rule the choice fixes: rfindString(S, \"\", I) at I >= n under at-or-before (n or n - 1), rfindString(\"\", \"\", 0), countAllOccurrences(S, \"\") (n + 1 or n; count-empty-needle), replaceAll(S, \"\", R), replace(S, \"\", R, k) at k > n (replace-empty-needle), and replaceFirst(\"\", \"\", R) (R or \"\"). Outside the point: at a nonempty needle at the length every reading and both backends agree (findString -1; rfindString the last occurrence, at-or-before), and rfindString(S, \"\", I) = I for 0 <= I < n is rfind-direction's pick (at-or-before; the same under either notion of occurrence, while at-or-after would give the last occurrence at or after I), recorded as that row's reading; LLVM's -1 there contradicts its own find(\"abc\", \"\", 1) = 1, a defect. A default names a hypothesis; it discharges nothing."
+default = "occurs-at-length"
+reason = "The empty string is part of every string at each index from 0 to its length: S is S +String \"\", and substrString(S, n, n) is \"\" (kk:t185-find-empty-needle (2)), so \"\" occurs at the length too. So findString(S, \"\", n) = n and findString(\"\", \"\", 0) = 0 (kk:t245-rfind-direction (4), (5)); under not-at-length \"\" would not be found in \"\" at all, which no K user writing a search expects. The point is one choice for its group: rfindString at the empty needle at I >= n, countAllOccurrences(S, \"\") (count-empty-needle) and replace at the empty needle past the length (replace-empty-needle) are computed from it together. LLVM's -1 at the length (not-at-length) and Haskell's un-rebased offset at n > 0 remain mutants. Haskell's 0 at n > 0 counts the match from the start index rather than from the start of S, while the occurrences a search finds are at indices of S from 0 to n (kk:t245-rfind-direction (4)), so it is an offset from another origin and no answer to where the empty string occurs."
 status = "decided"
-lean = "A differ, stronger than the decision: isPos admits I = length (StringDomain.lean:32), so KStr.find gives n at the empty needle at n, and 0 at (\"\", \"\", 0), which is occurs-at-length; countAllOccurrences at the empty needle is silent independently. Fix (a later node, after DECIDESTRL3): one shared interpretation choice, whether the empty string occurs at index n, from which find, rfind, count, replace, replaceAll and replaceFirst at the empty needle are computed together; independent silences admit mixed interpretations that break 1896, 1904 and 1915."
-kind = "depart"
-columns = [
-  { source = "text", relation = "departs", outcome = "findString(S, \"\", n) = n and findString(\"\", \"\", 0) = 0", mutant = "occurs-at-length", evidence = "krs/semantics/kore/texts/t245-rfind-direction/entry.toml" },
-  { source = "llvm", relation = "departs", outcome = "findString(S, \"\", n) = -1, the empty haystack included", mutant = "not-at-length", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.llvm.err" },
-  { source = "haskell", relation = "departs", outcome = "0 at both: the text's value at (\"\", \"\", 0), the un-rebased offset at n > 0", mutant = "un-rebased-offset", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probes.haskell.err" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
+lean = '''KCore follows the default: isPos admits I = length (StringDomain.lean:32), so KStr.find gives n at the empty needle at n, and 0 at ("", "", 0), which is occurs-at-length. countAllOccurrences and replace at the empty needle are still computed independently (count-empty-needle, replace-empty-needle).'''
 
 [[parameter]]
 name = "rfind-below-zero"
 entry = "kk:t494-rfind-out-of-range"
 point = "below-zero"
-default = "rest"
-reason = "Text against an implementation (a8, 2026-11-28). Under the decided direction (rfind-direction, at-or-before) the text gives -1 below 0: no occurrence starts at or before a negative index (kk:t494-rfind-out-of-range). LLVM's gs throws at a negative index (strings.cpp:72-77, called at :128): rfindString(\"abc\", \"b\", -1) throws [measured: HOOKPROBE case 34], and an LLVM throw counts as no-value (owner's evidence ruling via a8, 2026-11-28). Haskell has no STRING.rfind evaluator. The two disagree, so the decision is rest: each interpretation gives its own value or none. rfindChar takes the same answer through its equation (1893). Past the length the entry has no row: its answer is rfind-direction's pick (at-or-before, the last occurrence), on which the text and LLVM agree. A default names a hypothesis; it discharges nothing."
+default = "bound-at-or-before"
+reason = '''Under rfind-direction's at-or-before, rfindString(S, T, I) is the last occurrence of T at a position of at most I. Below 0 no position is, so the value is -1, the "not found" of domains.md:1763-1765: rfindString("abc", "b", -1) = -1 (kk:t494-rfind-out-of-range). The index bounds the search on its direction's side only, as a negative index bounds nothing away at findString (kk:t184-find-negative-index, settled): it is a search position, not an invalid argument, and no sentence makes rfindString partial there. rfindChar takes the same answer through its equation (1893).'''
 status = "decided"
-lean = "KCore follows the decision on main: KStr.rfind gives none at I < 0 and the point is silent (Hooks.lean:978), which is rest."
-kind = "depart"
-columns = [
-  { source = "text", relation = "departs", outcome = "-1 under at-or-before", mutant = "below-zero-not-found", evidence = "krs/semantics/kore/texts/t494-rfind-out-of-range/entry.toml" },
-  { source = "llvm", relation = "departs", outcome = "throws: no value", mutant = "below-zero-no-value", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
+lean = '''Weaker than the default: KStr.rfind gives none at I < 0 and the point is silent (Hooks.lean:978), where the default gives -1. Fix: -1 at I < 0.'''
 
 [[parameter]]
 name = "literal-equal-prec-regex"
@@ -621,7 +576,7 @@ entry = "kk:t145-float-arith-two-formats"
 default = "some-value"
 reason = '''+Float computes "the sum of two floats" (domains.md:1559), and Float is one sort: a format belongs to a value, not to a sort, so the declaration (1569) takes every pair of Floats, as the comparisons relate values of two formats (kk:t144-float-comparisons (1)). So 1.0f +Float 1.0 has a sum to compute, and neither a sentence nor what addition is for sets that pair aside; what the text leaves open is only the format of the result (kk:t145-float-arith-two-formats), which some-value keeps unnamed. A K user who adds a binary32 and a binary64 value expects a number, as C, which converts both to a common format, gives one.'''
 status = "decided"
-lean = "A differ, stronger than the default: fl2 gives no value unless both operands have one format (Hooks.lean:330-335) and the operations are silent (Hooks.lean:973-974), so under HookParams.none Γ asserts the application is ⊥ at two formats, no-value's answer. Fix: at two formats the application has a value (some), unnamed, as at a total symbol's silent point."
+lean = '''Agrees for admitted interpretations. Semantics.mixedFloatValue requires a value for all five operations on differently formatted Floats and leaves the result datum and format to the interpretation.'''
 differs = "LLVM gives the first operand's format; another implementation may choose another or refuse."
 
 [[parameter]]
@@ -630,7 +585,7 @@ entry = "kk:t146-float-rem-tie"
 default = "quotient-2"
 reason = '''The sentence's remainder, x - y * n with n the integer nearest x / y (domains.md:1556-1558), is the remainder operation of IEEE 754 and of C's remainder, and its smt-hook names fp.rem (1567): that operation takes the even integer at a tie, which is what a K user implementing a language's remainder expects. Ties to even is also how the library rounds to nearest everywhere else (rows float-inexact-conversion and float-inexact-arithmetic-rounding), so "nearest" means one thing throughout FLOAT. So 5.0 %Float 2.0 takes the quotient 2 and is 1.0 (kk:t146-float-rem-tie). LLVM's %Float is mpfr_remainder, whose quotient rounds ties to even (MPFR 4.2.2 manual, mpfr_remainder), as evidence only.'''
 status = "decided"
-lean = "A differ, weaker than the default: remainder gives no value at a quotient halfway between two integers (FloatDomain.lean:297-305, line 303) and %Float is silent (Hooks.lean:974), so under HookParams.none Γ asserts ⊥ at the tie. Fix: take the even quotient there."
+lean = '''Agrees. Both same-format paths use KFloat.remainderBy, which chooses the even quotient at a tie.'''
 
 [[parameter]]
 name = "float-isinfinite-at-infinity-tokens"
@@ -661,11 +616,10 @@ differs = "LLVM's getMInt reads its index signed (lists.cpp:69-75, ssize_t, coun
 [[parameter]]
 name = "memset-empty-off-range"
 entry = "kk:t459-memset-empty-off-range"
-policy = "valid-end-else-none"
-picks = ["description", "no-value"]
-reason = "Rule 2, the sense of the evaluating backend, per instance. LLVM's memsetBytes at count = 0 returns dest where index + count is at most the length of dest (llvm-backend runtime/strings/bytes.cpp:290-303: no throw at uend = the length) and throws, a no-value, at index > the length (298-303) and at index < 0 (the start's unsigned conversion, 115-121, 288) [source]; measured beside it, memsetBytes(b\"abcde\", -1, 2, 0) throws at that conversion (crates/k-rust/tests/fixtures/reference/hooks/evidence-exceptions.llvm.err) [measured]. So the policy picks description at index = the length of dest (memsetBytes(b\"abcd\", 4, 0, 0) is b\"abcd\") and no-value at index < 0 and index > the length (memsetBytes(b\"abcd\", 5, 0, 0) and memsetBytes(b\"abcd\", -1, 0, 0) denote nothing). This is the bound row memset-bounds and kk:t449-memset-end-bound take at count >= 1, 0 <= index and index + count at most the length, carried to count = 0. The Haskell backend has no memset evaluator (kore/src/Kore/Builtin/InternalBytes.hs:547-561 lists none) [source]. A default names a hypothesis; it discharges nothing."
+default = "description"
+reason = '''memsetBytes replaces the count bytes starting at index (domains.md:2158-2160), the description replaceAtBytes has (2143-2144). At count = 0 no byte is replaced and none is written, so the value is dest at every index, the law of replacing nothing that replaceat-empty-off-range's description takes (kk:t448-replaceat-empty-off-range): memsetBytes(b"abcd", 5, 0, 0) and memsetBytes(b"abcd", -1, 0, 0) are b"abcd". This is consistent with bytes-negative-start, whose no-value is about a written position outside dest, of which count 0 has none, and the exception sentence states nothing there (kk:t449-memset-end-bound (4)). memset-empty-value-range keeps its own reading, its sentence being about v.'''
 status = "decided"
-lean = "KCore follows the policy at the parsed default: KBytes.memset has a value exactly where 0 <= index, 0 <= count and index + count <= the length (StringDomain.lean:252-255), so dest at index = the length; elsewhere memsetBytes is silent (Hooks.lean:983) and HookParams.none gives no value. Weaker under another HookParams; make the no-value points non-silent."
+lean = '''A differ, stronger than the default: at count zero and an acceptable byte KBytes.memset returns dest only within the closed bounds (dest at its length included); before the start or past the end the hook gives none and the point is non-silent, where the default gives dest. Fix: dest at count zero at every index.'''
 
 [[parameter]]
 name = "memset-negative-count"
@@ -673,7 +627,7 @@ entry = "kk:t460-memset-negative-count"
 default = "no-value"
 reason = '''memsetBytes replaces "the `count` bytes starting at `index`" with count bytes of value v (domains.md:2158-2160). No run of dest has -1 bytes, so at a negative count the description names no run and no bytes to write, at every index and every v (kk:t460-memset-negative-count (2)). Reading the count as zero, or as a run counted back from index, would give a value the caller did not ask for and hide the mistake of a negative count. The neighbours that take a count or a length give no value there: padLeftBytes and padRightBytes, whose text makes a negative length #False (2176-2177), and range and makeList under list-off-range.'''
 status = "decided"
-lean = "KCore follows the default at the parsed default: KBytes.memset gives none at a negative count (StringDomain.lean:252-255), the point is silent (Hooks.lean:983), and HookParams.none gives no value. Weaker under another HookParams; make it non-silent at count < 0."
+lean = '''Agrees. KBytes.memset gives none at every negative count and silentTable excludes these points.'''
 
 [[parameter]]
 name = "bytes-string-char-map"
@@ -694,91 +648,51 @@ lean = "KCore follows the default at the parsed default: KBytes.memset gives non
 differs = "LLVM reads v by mpz_get_si (bytes.cpp:304), so a v beyond a signed long may pass the range test as its low bits; unmeasured."
 
 [[parameter]]
-name = "string2float-off-syntax"
-entry = "kk:t470-string2float-off-syntax"
-default = "rest"
-reason = '''Text against an implementation (a8, 2026-11-28: where the text and a backend disagree, the decision is rest). The text column is no-value. "The String will be represented in the syntax of the `Float` sort" (domains.md:1799-1801) states the strings String2Float converts. It is a domain sentence of the shape kk:t466-string-int-conversions-off-syntax (5) rules so for String2Int, and the strings of kk:t470-string2float-off-syntax (4) fall outside it, so the prelude's "not defined" (14-15) speaks there. LLVM was measured at the entry's eight strings and at one more (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:55-78; evidence-kkreg-batch.llvm.err:29-61) [measured]. It gives a value at five of them: "1.0p24" (1, at precision 24 and exponent width 1), "1.0", NUL, "abc" (1 in binary64), " 1.0" (1), and "+NaN" and "nan" (NaN). At "abc", "", "1,5" and "inf" it aborts with "Can't convert to float", which is no-value. Its source reads a format from the string and hands the rest to mpfr_set_str (llvm-backend runtime/strings/strings.cpp:260-264, init_float2, 446-479) [source]. So the text and LLVM disagree at "1.0p24", " 1.0", "+NaN", "nan" and the NUL string, and the decision is rest: each interpretation gives a Float or none. Haskell registers no STRING.string2float (builtinFunctions, Kore/Builtin/String.hs:423-452) and is unmeasured. A default names a hypothesis; it discharges nothing.'''
-status = "decided"
-lean = "KCore follows the decision. String2Float is a library parameter (Hooks.lean:22) whose value is the interpretation's at every string (Evaluation.lean:241-249, paramVal), so the theorems hold under rest. ⊥ at HookParams.none is one of the outcomes rest allows, though there it also gives none at strings of Float's syntax, weaker than kk:t470-string2float-off-syntax (2)."
-kind = "depart"
-columns = [
-  { source = "text", relation = "departs", outcome = "no-value: the strings converted are those of Float's syntax (domains.md:1799-1801)", mutant = "no-value", evidence = "krs/semantics/kore/texts/t470-string2float-off-syntax/entry.toml:15" },
-  { source = "llvm", relation = "departs", outcome = 'a Float at "1.0p24", "1.0"+NUL+"abc", " 1.0", "+NaN" and "nan"; aborts at "abc", "", "1,5" and "inf"', mutant = "mpfr-read", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:57" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
-
-[[parameter]]
 name = "k-sequence-freeness"
 entry = "kk:t104-kseq-attributes"
 default = "free-sequences"
-reason = '''The K text states assoc and unit for ~> and .K (kast.md:98-100; user_manual.md:958-963), and no sentence says whether sequences are free or finite (kk:t104-kseq-attributes [ruling]), so the text leaves a choice. LLVM, the evaluating backend, takes free-sequences [source]: dotk is a leaf block (llvm-backend include/runtime/header.h:333-335), kseq a symbol block with its own header (runtime/io/io.cpp:31-32), and ==K is structural: leaf blocks by identity, blocks by canonical header and then child by child, a leaf against a block false (runtime/collections/kelemle.cpp:13-207). So two sequences built differently are different, and .K is no kseq. No backend evidence bears on (c), finiteness; the default takes the reading whole, and stated-laws-only is the mutant. In the written KORE, (a) and (b) are already carried by rows constructor-attribute-meaning and functional-attribute-meaning (kk:t396-ctor-attribute-alone#constructors-for-sort, kk:t397-functional-attribute-alone#functional-axiom; kk:t104-kseq-attributes [ruling.kore]). What the default adds there is (c), finiteness by \mu, of which the written KORE carries no trace. No ground run tells (c) apart, so a run computes the same under both readings. A default names a hypothesis; it discharges nothing.'''
+reason = '''K is the sort of computations: the K cell holds a sequence of tasks done in order, and rules such as heating and cooling take its first item and leave the rest (user_manual.md:1789-1797), which needs each non-empty sequence to have one first item and one rest and .K to be no sequence of items, (a) and (b). The tutorial gives K two constructors, roughly KItem ~> K and ".", and has compiled rules treat it as a cons-list (k-tutorial 1_basic/13_rewrite_rules/README.md:42-54); a sort of constructors is built by finitely many steps, as row constructor-terms-finite reads T ::= z | s(T), and a computation that finitely many rewrites build and consume is a finite sequence, so (c) is part of the same meaning. The text states only assoc and unit (kast.md:98-100; user_manual.md:958-963) and leaves the rest (kk:t104-kseq-attributes [ruling]), and stated-laws-only would let a ~> b equal b ~> a and a ~> K equal .K, which no K user who writes a sequence of tasks means. In the written KORE, (a) and (b) are already carried by rows constructor-attribute-meaning and functional-attribute-meaning (kk:t104-kseq-attributes [ruling.kore]), and the default adds (c), of which the written KORE carries no trace.'''
 status = "decided"
-lean = "Weaker than the default at (c). Under constructors-for-sort KCore states kseq's no confusion and the one-step coverage of SortK by dotk and kseq (KcoreSpec/Spec.lean:386-405, seqCtorAxioms), which its comment says is not (c)'s \\mu (Spec.lean:388). (a) comes from functional-attribute-meaning (Spec.lean:422). No Lean sentence states finiteness."
+lean = '''Agrees on the K sequence signature. FunctionalAttr and ctorsForSort supply functionality and no confusion. ReadingId.freeSequences adds the least fixed point generated by dotk and kseq with an existential KItem head, giving finite tails at every element of SortK.'''
 
 [[parameter]]
 name = "literal-two-token-productions"
 entry = "kk:t430-literal-two-prec"
-default = "rest"
-reason = '''No sentence chooses between per-production and one-terminal (kk:t430-literal-two-prec (4)). No evaluating backend lexes a program: LLVM and Haskell read the KORE kompile writes, and kompile 7.1.337 refuses the text [measured: krs/semantics/kore/texts/t430-literal-two-prec/kompile.txt:6], so no implementation behaves at the point. Common-value finds no outcome both readings allow: bar(abc) parses under both, foo(abc) under one-terminal only. So the default is rest. The text is valid, bar(abc) parses with abc a token of sort Bar, and foo(abc) is refused, naming kk:t430-literal-two-prec. kompile's refusal departs from every reading, since each makes the text valid. A default names a hypothesis; it discharges nothing.'''
+default = "per-production"
+reason = "Two token productions that write one string give the lexer two tokens of two sorts, and the lexer sorts a token without consulting the parse (user_manual.md:673-677). The literals are equally specific, so specificity orders nothing between them, and the prec sentence (683-686) applies as written: the production with higher precedence is tried first, and the user wrote 2 above 1. So abc lexes as Bar: bar(abc) parses and foo(abc) does not (kk:t430-literal-two-prec). one-terminal would leave a literal token production's prec ordering nothing, and kompile 7.1.337's refusal of the text departs from every reading. No sentence of K's text makes two token productions that write one literal at two precedences an error, and ordering such tokens is what the prec sentence is for, so kompile's \"Inconsistent token precedence detected\" is a check of its own and not a sentence of the text, under which the text is valid at every reading (kk:t430-literal-two-prec (2))."
 status = "decided"
 lean = "No Lean: KCore reads KORE, and lexing is a frontend matter that leaves the text's KORE unchanged. krs (the frontend) is the implementation the row binds."
-kind = "depart"
-columns = [
-  { source = "text", relation = "unsettled", outcome = "unsettled", evidence = "krs/semantics/kore/texts/t430-literal-two-prec/entry.toml:14" },
-  { source = "kompile", relation = "departs", outcome = "refuses the text with Inconsistent token precedence detected, at Bar's \"abc\" [token, prec(2)]; no text delivered", mutant = "inconsistent-precedence-refusal", evidence = "krs/semantics/kore/texts/t430-literal-two-prec/kompile.txt:6" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "llvm", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
 
 [[parameter]]
 name = "literal-keyword-and-token-production"
 entry = "kk:t431-literal-keyword-and-token"
-default = "rest"
-reason = '''No sentence chooses among per-production-keyword, per-production-token, per-production-arbitrary and one-terminal (kk:t431-literal-keyword-and-token (3)). No evaluating backend lexes a program, and kompile 7.1.337 refuses the text [measured: krs/semantics/kore/texts/t431-literal-keyword-and-token/kompile.txt:6], so no implementation behaves at the point. Common-value finds no outcome all readings allow: exp(abc) parses under per-production-keyword and one-terminal and not under per-production-token, foo(abc) the converse, and per-production-arbitrary parses one of the two. So the default is rest. The text is valid, and exp(abc) and foo(abc) are refused, naming kk:t431-literal-keyword-and-token. rest keeps its live readings coupled to row literal-own-prec-below-regex: per-production-token stands only with kk:t433-literal-own-prec-before-regex#literal-first (kk:t431-literal-keyword-and-token (4)). kompile's refusal departs from every reading, since each makes the text valid. A default names a hypothesis; it discharges nothing.'''
+default = "per-production-token"
+reason = '''Exp's keyword abc and Foo's literal abc are one string and equally specific, so, as at literal-two-token-productions, the prec sentence (user_manual.md:683-686) orders them as written: the keyword writes no prec and has the default zero, Foo's token writes 1, and Foo's is tried first. So foo(abc) parses and exp(abc) does not (kk:t431-literal-keyword-and-token). No sentence of the text ranks a keyword above a token production whatever precedence the user wrote, and kk:t432-literal-before-regex gives a literal its lead only against a regular expression. per-production-token stands with literal-own-prec-below-regex's literal-first (kk:t431-literal-keyword-and-token (4)).'''
 status = "decided"
 lean = "No Lean: KCore reads KORE, and lexing is a frontend matter that leaves the text's KORE unchanged. krs (the frontend) is the implementation the row binds."
-kind = "depart"
-columns = [
-  { source = "text", relation = "unsettled", outcome = "unsettled", evidence = "krs/semantics/kore/texts/t431-literal-keyword-and-token/entry.toml:14" },
-  { source = "kompile", relation = "departs", outcome = "refuses the text with Inconsistent token precedence detected, at Foo's \"abc\" [token, prec(1)]; no text delivered", mutant = "inconsistent-precedence-refusal", evidence = "krs/semantics/kore/texts/t431-literal-keyword-and-token/kompile.txt:6" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "llvm", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
 
 [[parameter]]
 name = "literal-own-prec-below-regex"
 entry = "kk:t433-literal-own-prec-before-regex"
-default = "rest"
-reason = '''No sentence chooses between literal-first and prec-order (kk:t433-literal-own-prec-before-regex (3)). No evaluating backend lexes a program, and kompile 7.1.337 refuses the text [measured: krs/semantics/kore/texts/t433-literal-own-prec-before-regex/kompile.txt:6], so no implementation behaves at the point. The readings' outcomes are disjoint at abc (Kw under literal-first, Name under prec-order), so common-value finds none, and the default is rest. The text is valid, name(cab) parses, and kw(abc) and name(abc) are refused, naming kk:t433-literal-own-prec-before-regex. This is one choice for several rows (composition): literal-own-prec-in-rule-view (kk:t435-literal-rule-view) reads the same two readings in the rule parser and stays coupled to it, per-production-token of kk:t431-literal-keyword-and-token stands only with literal-first, and literal-equal-prec-regex's literal-first holds under either live reading. kompile's refusal departs from every reading, since each makes the text valid. A default names a hypothesis; it discharges nothing.'''
+default = "literal-first"
+reason = "kk:t432-literal-before-regex (5) settles that a literal is taken ahead of every regular expression that matches it: the prec order (user_manual.md:683-686) does not place a literal against a regular expression, and the more specific token wins. So a literal's own prec cannot make it lose to one: prec orders tokens equally specific, and raising a literal's precedence above the default would otherwise demote it, the opposite of what \"token productions with higher precedence are tried first\" (684-685) is for. So abc lexes as Kw: kw(abc) and name(cab) parse, and name(abc) does not (kk:t433-literal-own-prec-before-regex). kompile 7.1.337 refuses the text, which departs from every reading. No sentence of K's text makes a literal token production that writes a prec attribute an error, and the text is valid under each reading (kk:t433-literal-own-prec-before-regex), so kompile's \"Inconsistent token precedence detected\" at Kw's \"abc\", the one production that writes abc, is a check of its own and not a sentence of the text."
 status = "decided"
 lean = "No Lean: KCore reads KORE, and lexing is a frontend matter that leaves the text's KORE unchanged. krs (the frontend) is the implementation the row binds."
-kind = "depart"
-columns = [
-  { source = "text", relation = "unsettled", outcome = "unsettled", evidence = "krs/semantics/kore/texts/t433-literal-own-prec-before-regex/entry.toml:14" },
-  { source = "kompile", relation = "departs", outcome = "refuses the text with Inconsistent token precedence detected, at Kw's \"abc\" [token, prec(1)]; no text delivered", mutant = "inconsistent-precedence-refusal", evidence = "krs/semantics/kore/texts/t433-literal-own-prec-before-regex/kompile.txt:6" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "llvm", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
 
 [[parameter]]
 name = "literal-own-prec-in-rule-view"
 entry = "kk:t435-literal-rule-view"
-default = "rest"
-reason = '''The entry's two readings are those of kk:t433-literal-own-prec-before-regex, read where K's lexemes are in view (kk:t435-literal-rule-view (1)-(4)). They part on the text's validity: under literal-first the rule kw(abc) parses, and under prec-order #LowerId takes abc and the rule does not parse. No evaluating backend lexes, and no implementation behaves at the point. By composition this rest is row literal-own-prec-below-regex's rest, the same choice and not a wildcard: its live readings are literal-first and prec-order, coupled to that row, and a decision there decides here. Under rest the text states no definition, and a consumer refuses it, naming kk:t435-literal-rule-view. A default names a hypothesis; it discharges nothing.'''
+default = "literal-first"
+reason = "The entry's readings are those of kk:t433-literal-own-prec-before-regex, read where K's lexemes are in view (kk:t435-literal-rule-view (1)-(4)), and the ground is the same: the prec order does not place a literal against a regular expression (kk:t432-literal-before-regex (5)), so Kw's own prec cannot make its literal abc lose to #LowerId. So the rule kw(abc) parses and the text is valid. The two rows are one choice, and literal-own-prec-below-regex takes literal-first too. kompile's refusal, \"Inconsistent token precedence detected\" at Kw's \"abc\" [token, prec(1)] and not at the rule, rests on no sentence of K's text, which makes no literal token production that writes a prec attribute an error, so it is a check of its own and gives no ground to read the text as invalid."
 status = "decided"
 lean = "No Lean: KCore reads KORE, and lexing is a frontend matter that leaves the text's KORE unchanged. krs (the frontend) is the implementation the row binds."
-differs = "kompile 7.1.337 also refuses the text (krs/semantics/kore/texts/t435-literal-rule-view/kompile.txt:6), so it agrees with rest in outcome. Its reason is another one, though: Inconsistent token precedence detected, at Kw's \"abc\" [token, prec(1)], and neither the rule nor the open point. That is no departure, and no evidence for either reading."
+differs = '''kompile 7.1.337 refuses the text (krs/semantics/kore/texts/t435-literal-rule-view/kompile.txt:6) with Inconsistent token precedence detected, at Kw's "abc" [token, prec(1)]. Under literal-first the text is valid and the rule kw(abc) parses, so kompile departs from the default; the row is not a departure, so no column records it.'''
 
 [[parameter]]
 name = "hookless-token-beyond-regex"
 entry = "kk:t443-hookless-token-beyond-regex"
 default = "element"
-reason = '''Whether #token(t, S) has a value at a hookless token sort S, at a text t no production of S parses, is not determined by the text (kk:t443-hookless-token-beyond-regex (3)-(6)). Both evaluating backends take element [measured: krs/semantics/kore/cases/c39-tokens-preds/evidence.json, implementations llvm and haskell]. At kk:c39-tokens-preds, where #token("x", "Key") is such a term, each gives two finals, z and r(true, false, true, false, false, false), whose fifth argument is x ==K #token("x", "Key") false. Those are element's finals. no-value's is z alone. The default is element, and no-value is the mutant. It agrees with row hookless-token-literal (kk:t440-hookless-token-dv#distinct-elements), whose one element at every string literal of such a sort this default supports beyond the texts its productions parse. A default names a hypothesis; it discharges nothing.'''
+reason = '''A token of a hookless token sort is a typed string, a sort and a text (k-tutorial 1_basic/03_parsing/README.md:364-365; user_manual.md:695-699), and #token(t, S) names one by those two parts (kast.md:79), so #token("x", "Key") should denote the token of Key whose text is x, as every other #token term denotes its token. A sort's productions are its lexical syntax, what a parse of program text recognizes, and K's text writes no sentence that bounds the sort's elements by them (kk:t443-hookless-token-beyond-regex (4)-(5)); a token sort with a string2token conversion has tokens of any text (user_manual.md:634-638), and no-value would make a term's denotation turn on whether a regular expression matches its text and leave x ==K #token("x", "Key") without a value. This agrees with row hookless-token-literal, one element at every string of such a sort in a KORE text, and with row hookless-token-sort-inhabitants. LLVM and the Haskell backend agree at kk:c39-tokens-preds, each giving element's two finals (krs/semantics/kore/cases/c39-tokens-preds/evidence.json), as evidence only.'''
 status = "decided"
 lean = "KCore follows the default. hooklessTokenSentences states one element and apartness at every string of a hookless token sort, unwritten ones included (KcoreSpec/Spec.lean:983-987), and dvOK admits every token text at a token sort (KcoreSpec/Value.lean:166-170). That is element's answer."
 
@@ -803,10 +717,10 @@ differs = "kompile writes the overload axioms beside the constructors' unrestric
 [[parameter]]
 name = "overloading-constructor-in-left-side"
 entry = "kk:t332-ovl-fun-lhs-int"
-default = "rest"
-reason = '''Text against both backends (a8, 2026-11-28: where the text and a backend disagree, the decision is rest). At an odd n, whether run(n) steps to done(1) turns on whether some element of Exp outside the injected integers is taken by dblExp to inj(n). No sentence states it (kk:t332-ovl-fun-lhs-int (3)). At an even n the text states done(0) under both readings: the overload axiom dblExp(inj(K0)) = inj(dblInt(K0)) (krs/semantics/kore/texts/t332-ovl-fun-lhs-int/kore.txt:112) makes run(dblExp(inj(2))) denote run(inj(4)), so the first rule applies (kk:t332-ovl-fun-lhs-int (1)-(3)). Both backends of K 7.1.337 were measured (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:6, 10; evidence-kkreg-batch.haskell.out:70, 74) [measured]. Each steps run(3) and run(4) to done(1). Their sense is that run(dblExp(V)) never matches an injected integer: done(1) at every n. That is no reading of the entry. It agrees with terms-only at run(3), but contradicts terms-only and the settled text at run(4), so the backends' answer at run(3) is no evidence of terms-only's sense. The text and the backends disagree, and the decision is the entry's rest: done(0) at every even n, and at an odd n done(1) or done(0) per interpretation. terms-only, which no sentence states and no implementation shows as its sense, is a probe mutant. A default names a hypothesis; it discharges nothing.'''
+default = "terms-only"
+reason = '''Under constructor-terms-finite's generated, an element of a constructor sort is built finitely from its constructors (kk:t710-ctor-terms-finite). An element of Exp is then inj(i), or dblExp(v) for an element v built before it, and since dblExp(inj(i)) = inj(2 * i) (kk:t332-ovl-fun-lhs-int (1)), induction makes every element of Exp an injected integer. So no element is taken by dblExp to an odd inj(n): run(n) is done(1) at an odd n and done(0) at an even n, which is terms-only. LLVM and Haskell give done(1) at run(4) too, against the overload axiom, and are recorded as departing columns.'''
 status = "decided"
-lean = "Weaker than the default. KCore refuses the text openRequires at the [owise] rule, a condition with a variable under dblExp of a sort the text leaves unconfined (Parse.lean:254-260; kk:t332-ovl-fun-lhs-int's kcore note). It computes neither run(3) nor run(4)."
+lean = '''Weaker on the settled even inputs. The configured reader's openRefusal checks the unconfined variable under the function-overloaded symbol and withholds this text as openRequires. It assigns no fixed outcome at odd inputs, and does not derive the forced done(0) on the even overload image.'''
 differs = "LLVM and Haskell step run(4) to done(1), against the text's done(0) at every even n, although kompile writes the overload axiom (krs/semantics/kore/texts/t332-ovl-fun-lhs-int/kore.txt:112): the backends' matching does not use it."
 kind = "depart"
 columns = [
@@ -832,7 +746,7 @@ entry = "kk:t495-bytes-foreign-enum-value"
 default = "described"
 reason = '''The either-or sentences are said of the conversions: a byte array "can be treated as either little endian ... or big endian" and "either signed or unsigned" when converting, and Bytes2Int reads its Bytes "in the specified byte order" (domains.md:2038-2040, 2049-2050, 2059-2072), so at whatever Endianness or Signedness a definition passes, each conversion is one the prose describes (kk:t495-bytes-foreign-enum-value (3)). No sentence closes either sort, so closed-sort would put outside the text a module adding a constructor, which a K sort otherwise admits; rest would let Bytes2Int(b"ab", ME, Unsigned) be an integer b"ab" reads as in no byte order. The treatment is the value's, one at all three conversions, which keeps Int2BytesNoLen's result "convertible back to the original integer via `Bytes2Int`" (2074-2077) at ME; which of the two it is the text leaves to each interpretation, at Bytes2Int as at kk:t357-endianness-extended.'''
 status = "decided"
-lean = "Weaker than the default: Bytes2Int and Int2Bytes are silent at an Endianness or Signedness that is no constructor of BYTES (Hooks.lean:930-931, 983), and Int2BytesNoLen is a parameter symbol held only by BYTES' equations (test/LibEvInt2BytesNoLen.lean:6-11), so each value no equation reaches is the interpretation's: rest. Fix: at a foreign value, the conversions at one of the described treatments, the same at all three."
+lean = '''Agrees under BytesParamLaws. BytesEnumLaws requires one byte order and one signedness for each foreign value, consistently across Bytes2Int, Int2Bytes and Int2BytesNoLen. The witness chooses LE and Signed.'''
 differs = "Haskell leaves Bytes2Int and Int2Bytes unevaluated at ME and Biased (rest). LLVM's treatment, LE and Signed, is one of described's choices, which described does not fix. At i2bNoLenBiased() LLVM has no treatment: Int2BytesNoLen has no hook, no BYTES equation matches Biased at 97, and LLVM aborts at an application no equation covers (kk:c11-fn-no-equation, its llvm disposition), against the total declaration every accepting reading keeps (domains.md:2084): a divergence, not a reading; unmeasured at this text."
 
 [[parameter]]
@@ -842,39 +756,25 @@ point = "input-precision"
 default = "own-precision"
 reason = '''A conversion with no precision writes as many digits as the precision p of the mpfr_t carrying F calls for (kk:t472-floatformat-mpfr-precision (6)), so p decides how much of F is printed. A Float of format pNxM has exactly N bits of precision (domains.md:1486-1487), so the mpfr_t carrying it should have N: a smaller p would round F before printing it, and a larger one would print digits F does not have. So Float2String(1.5, "%Re") has 16 digits after the point and Float2String(1.0f, "%Re") 8. No backend computes floatFormat (LLVM's is not implemented), so there is no evidence either way.'''
 status = "decided"
-lean = "Weaker than the default: Float2String at a format is a parameter whose value K's documentation leaves open (Hooks.lean:22), so KCore states no digit count there."
+lean = '''Weaker. Float2String with a format is a library parameter. It imposes no MPFR missing-precision digit count derived from the operand’s precision.'''
 
 [[parameter]]
 name = "floatformat-exponent-digits"
 entry = "kk:t472-floatformat-mpfr-precision"
 point = "exponent-digits"
-default = "rest"
-reason = '''The text leaves a choice: two-digit (printf's normative sentence, N1570 and N3220) and minimal (MPFR's instance '8e+1') are the point's two readings, and an example that contradicts a normative sentence makes the point open (kk:t472-floatformat-mpfr-precision (5)(d); krs/semantics/kore/SCHEMA.md 2.2, the reference chain). No backend evaluates Float2String at a format, so no backend's sense can choose: LLVM's STRING.floatFormat aborts with "not implemented: STRING.floatFormat" [measured: crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.llvm.err:3], krust has no evaluator [measured: crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.krust.err:40], and the Haskell backend has none [source]; a stub or a missing evaluator is no evidence. The two readings share no value (Float2String(85.0, "%.0RNe") is "8e+01" under two-digit and "8e+1" under minimal), so the decision is rest. A backend that implements the hook, measured at Float2String(85.0, "%.0RNe"), is new evidence that reopens the row. A default names a hypothesis; it discharges nothing.'''
+default = "two-digit"
+reason = '''Float2String(F, format) is what passing format to mpfr_printf writes (domains.md:1806-1808), and MPFR's manual gives its conversions the meaning they have for the standard printf (kk:t472-floatformat-mpfr-precision (5), the handover). printf's sentence for e and E is that the exponent always contains at least two digits (N1570 and N3220; its (5)(d)), so Float2String(85.0, "%.0RNe") is "8e+01". The manual's '8e+1' illustrates the tie rule at precision zero, the digit and the exponent's value (its (4)(c)), not the exponent's digit count. A K user who writes a printf format expects printf's output.'''
 status = "decided"
-lean = "Float2String at a format is a parameter (Hooks.lean:22): no exponent digit count is stated, which is rest."
-kind = "depart"
-columns = [
-  { source = "text", relation = "departs", outcome = "two readings that share no value: two-digit writes Float2String(85.0, \"%.0RNe\") as 8e+01, minimal as 8e+1; both are mutants", mutant = "two-digit", evidence = "krs/semantics/kore/texts/t472-floatformat-mpfr-precision/entry.toml:285" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "llvm", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
+lean = '''Weaker than the default: Float2String at a format is a parameter (Hooks.lean:22), so no exponent digit count is stated.'''
 
 [[parameter]]
 name = "floatformat-negative-zero-sign"
 entry = "kk:t472-floatformat-mpfr-precision"
 point = "zero-sign"
-default = "rest"
-reason = '''The text leaves a choice: negative-sign (N3220, and N1570 read with its note 276) and negative-value (N1570 read alone) are the point's two readings, an edition point (kk:t472-floatformat-mpfr-precision (5)(e)). No backend evaluates Float2String at a format, so no backend's sense can choose: LLVM's STRING.floatFormat aborts with "not implemented: STRING.floatFormat" [measured: crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.llvm.err:3], krust has no evaluator [measured: crates/k-rust/tests/fixtures/reference/hooks/evidence-float3-cases.krust.err:40], and the Haskell backend has none [source]; a stub or a missing evaluator is no evidence. The two readings share no value (Float2String(--Float 0.0, "%.1Rf") is "-0.0" under negative-sign and "0.0" under negative-value), so the decision is rest. A backend that implements the hook, measured at Float2String(--Float 0.0, "%.1Rf"), is new evidence that reopens the row. A default names a hypothesis; it discharges nothing.'''
+default = "negative-sign"
+reason = '''A Float has two zeros and its sign is part of the datum: --Float 0.0 is the negative zero (domains.md:1552-1554), which float-zero-literal-sign has a literal write. A conversion that writes the sign of every other negative value and drops this one loses what the Float holds, so Float2String(--Float 0.0, "%.1Rf") is "-0.0". N3220's "a value with a negative sign" says so, and N1570's own note 276 reads its "negative value" the same way (kk:t472-floatformat-mpfr-precision (5)(e)).'''
 status = "decided"
-lean = "Float2String at a format is a parameter (Hooks.lean:22): the sign of a zero is not stated, which is rest."
-kind = "depart"
-columns = [
-  { source = "text", relation = "departs", outcome = "two readings that share no value: negative-sign writes Float2String(--Float 0.0, \"%.1Rf\") as -0.0, negative-value as 0.0; both are mutants", mutant = "negative-sign", evidence = "krs/semantics/kore/texts/t472-floatformat-mpfr-precision/entry.toml:301" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "llvm", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
+lean = '''Weaker than the default: Float2String at a format is a parameter (Hooks.lean:22), so the sign of a zero is not stated.'''
 
 [[parameter]]
 name = "substitution-variable-position"
@@ -883,16 +783,16 @@ point = "kvar-position"
 default = "variable-last"
 reason = '''substitution.md:76-77 names one KVar and one KItem of T[A / B], and not which position holds which (kk:t476-substitution-capture-aware (6)). T[A / B] is the lambda calculus's t[s/x], s put in place of x, and K's own copy of the lambda tutorial writes beta-reduction and mu so: (lambda X:KVar . E:Exp) V:Val => E[V / X] and mu X . E => E[(mu X . E) / X] (k-distribution/tests/regression-new/pl-tutorial/1_k/1_lambda/lesson_8/lambda.k:39, 50), the bound KVar after the slash each time. So a K user who writes E[V / X] means V in X's place: B is the KVar replaced and A the KItem put there, and x[y / x] is y. LLVM agrees at PROBE19 Part B, cases 01-04 (crates/k-rust/tests/fixtures/reference/hooks); that is evidence, not the reason.'''
 status = "decided"
-lean = "KCore names no SUBSTITUTION hook (no match for substOne under kcore/kcore-spec/KcoreSpec); a builtin hook outside the frozen layer is a parameter (Hooks.lean:1-24), with no value at HookParams.none: weaker than the default."
+lean = '''Weaker. The standard sort-parametric SUBSTITUTION.substOne declaration has no implementation in hookImplAt. Parse.classify leaves an unused parametric hooked symbol unread, and the reader has no instantiation for this hook at an application. The singleton declaration reader also refuses this hook. No Lean substitution reader assigns the KVar to either argument.'''
 
 [[parameter]]
 name = "substitution-uncovered-argument"
 entry = "kk:t476-substitution-capture-aware"
 point = "uncovered-argument"
-default = "uncovered-rest"
-reason = '''Where the KVar's position (variable-last's B) holds a KItem that is no KVar, or a key of T[M]'s map is no KVar, the description (substitution.md:76-78) names no value and writes no absence (kk:t476-substitution-capture-aware (7)), so no domain sentence places the input outside the domain. LLVM [source] gives a value there: it replaces every subterm equal to B by A (runtime/meta/substitution.cpp:181-196, hook_KEQUAL_eq against to_replace), a value no sentence names. Haskell has no SUBSTITUTION hook [source]. uncovered-no-value is read by no sentence ("No sentence states it", the reading's own statement) and contradicted by LLVM's behaviour, so it is a mutant; uncovered-rest admits LLVM's value as one interpretation's. A default names a hypothesis; it discharges nothing.'''
+default = "uncovered-no-value"
+reason = '''T[A / B] and T[M] substitute a KItem for a KVar (substitution.md:76-78) and are declared function and not total (95-96). Where the KVar's position (variable-last's B) holds a KItem that is no KVar, or a key of T[M]'s map is no KVar, there is no variable to substitute for, so the description names no term and the operation, being partial, has no value there (kk:t476-substitution-capture-aware (7)). That is how row list-off-range, row memset-negative-count and row decodebytes-ill-formed-input read operations that are not total off their description, and a value there would hide the caller's mistake of substituting for something that is no variable. uncovered-rest would leave open a value the operation's meaning rules out; LLVM's replacement of every subterm equal to B is an operation the text does not describe, recorded and not followed.'''
 status = "decided"
-lean = "KCore names no SUBSTITUTION hook; as a parameter (Hooks.lean:1-24) it has no value at HookParams.none, uncovered-no-value's answer at the default interpretation, and agrees with uncovered-rest under a lawful one."
+lean = '''KCore names no SUBSTITUTION hook; as a parameter (Hooks.lean:1-24) it has no value at HookParams.none, which is uncovered-no-value's answer, so KCore follows the default at the default interpretation and is weaker under another.'''
 
 [[parameter]]
 name = "claim-without-path-attribute"
@@ -901,7 +801,7 @@ point = "claim-modality"
 default = "claim-all-path"
 reason = "The manual's one-path and all-path attributes clarify which kind of claim a rule is, and a module attribute or a frontend option sets a default (user_manual.md:2317-2331), so for a claim with neither the question is which statement an unmarked claim should make (kk:t230-claim-reading (d)). A user who writes sum-spec and has it proved means that the program, run from the left configuration, reaches the right one, and only claim-all-path says that of every run; claim-one-path says that some run does, a weaker, existential statement that a nondeterministic program can meet while its other runs fail, and a user who wants it can mark it one-path. For a deterministic program the two coincide, so all-path loses nothing there. The frontend's --default-claim-type defaults to all-path and writes sum-spec with the all-path alias weakAlwaysFinally, which the Haskell backend proves as an all-path claim (kk:t230-claim-reading's kprove note), agreeing evidence."
 status = "decided"
-lean = "KCore reads no claim: a claim sentence is inert (Parse.classify, Parse.lean:7420-7422). Reachability.lean:24 defines AllPath, which no reader of a claim uses: weaker than the default."
+lean = '''Weaker. Parse.classify keeps a configured claim inert, and the singleton declaration scan refuses a claim. Reachability.AllPath defines the modality, but no claim reader selects it when path attributes are absent.'''
 
 [[parameter]]
 name = "claim-unmentioned-counter"
@@ -910,7 +810,7 @@ point = "unmentioned-counter"
 default = "counter-any"
 reason = "K completes the cells a rule does not mention, and asks a user to mention only the cells a rule needs, so that a definition's configuration can grow without every rule being rewritten (15_configurations/README.md:165-168, 183-189; kk:t230-claim-reading (e)). A claim spans a path of many steps, and a cell it does not mention, here the generated counter, may change along it: every fresh value advances the counter. Under counter-unchanged a claim would fail wherever its path generates a value, though it says nothing of the counter, and adding a cell a claim does not need could make it false; counter-any lets an unmentioned cell end with any value, which is what saying nothing of it means. The frontend writes the right side's counter bound by an existential (kk:t230-claim-reading [ruling.kore] (3)), and the Haskell backend proves the claim so written, agreeing evidence."
 status = "decided"
-lean = "KCore reads no claim (Parse.classify, Parse.lean:7420-7422): weaker than the default."
+lean = '''Weaker. Configured claims are inert in Parse.classify and the singleton declaration scan refuses a claim. No claim target is constructed, so no Lean claim reader binds the right-hand counter or constrains it to its initial value.'''
 
 [[parameter]]
 name = "recursive-alias-application"
@@ -943,7 +843,7 @@ entry = "kk:t142-float-inexact-rounding"
 default = "nearest-even"
 reason = '''Int2Float and roundFloat put a number into a format (domains.md:1579-1582, 1653-1654), and the library's other conversions into a value round to the nearest one: a literal is "rounded to the nearest possible value" of its format (1481-1483) and Float2Int rounds "to the nearest integer" (1655-1656), while the operations that round another way say so by name (floorFloat, ceilFloat, truncFloat). So Int2Float(N, P, E) should be the datum the literal of N at that format names, and at a tie the even one, the tie rule the smt-hooks of the neighbouring arithmetic name (1565-1570) and row float-inexact-arithmetic-rounding takes, so that FLOAT rounds one way throughout (kk:t142-float-inexact-rounding). Int2Float(5, 2, 3) is then 4 in p2x3. LLVM agrees at four instances (crates/k-rust/tests/fixtures/reference/hooks, evidence-kkreg-batch: Int2Float(5, 2, 3) = 4, Int2Float(22, 3, 5) = 24, Int2Float(21, 3, 5) = 20, roundFloat(18.0, 3, 5) = 16), as evidence only. The text column's rest gives no direction at an inexact input, but the conversion section offers Int2Float to convert an integer to a float of the given precision and exponent range (1653-1654) with no word limiting it to integers the format holds exactly, and roundFloat is an operation named for rounding into a format, needed only where its input is not already a datum of it (1579-1582), so a reading that states no value at those inputs would leave both offers empty, and the departure is recorded and not followed.'''
 status = "decided"
-lean = "Weaker than the default. ofInt? keeps only a value the format holds (FloatDomain.lean:338-342, held? at 204), and roundFloat and Int2Float are silent at a value the format does not hold (Hooks.lean:884-886, 975). So the value at an inexact point is the interpretation's, and HookParams.none gives none there. Fix: round to nearest, ties to even, at both hooks."
+lean = '''Agrees. Int2Float and roundFloat round finite nonzero inputs to nearest, ties to even, in the requested format, with signed overflow and underflow.'''
 differs = "nearest-even is no [[reading]] of kk:t142-float-inexact-rounding. The catalogue is to hold it as a [[note]] (kcore/open-points.toml header)."
 kind = "depart"
 columns = [
@@ -960,7 +860,7 @@ entry = "kk:t307-req-predicate-at-bool"
 default = "can-evaluate-to-true"
 reason = '''This is kk:t125-req-or's point, at a requires that is a matching-logic predicate at Bool and so denotes nothing or both Booleans, never true alone (kk:t307-req-predicate-at-bool (1), "Where the readings part"). Its readings are named after kk:t125-req-or's. The point defers to that one, decided can-evaluate-to-true (row requires-of-several-values-or), and takes its value. The measurements at this text do not contradict it. LLVM's kompile refuses the text with an uncaught internal exception, NoSuchElementException: key not found: VarY (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.err:10) [measured], which answers nothing at the point; the frontend accepts the text (evidence-kkreg-batch.haskell.out:14). Haskell steps gc(0) to other, where both readings agree (evidence-kkreg-batch.haskell.out:41). At gt(0) and gc(1), where the readings part, it takes the rule of priority 50 and gives no other. It prints done conjoined with the residual condition {true #Equals #Top}, the written requires left undischarged, and final-state search prints the same single result (evidence-kkreg-batch.haskell.out:16-24, 25-38, 44-52, 53-66) [measured]. evaluates-to-true's answer there, other by the rule of priority 60, is absent. Read per its condition, as the Haskell disposition of krs/semantics/kore/cases/c11-fn-no-equation reads a conditional result, the result is done where the written equality holds, which is nowhere (kk:t307-req-predicate-at-bool [ruling.kore]). So Haskell's column is unsettled, and the decision rests on the deferral. kompile's sentence states evaluates-to-true here and can-evaluate-to-true at kk:t125-req-or. Two answers to one question are a recorded defect of kompile's, not a reading. evaluates-to-true is the mutant. A default names a hypothesis; it discharges nothing.'''
 status = "decided"
-lean = "A differ. KCore reads \\equals{SortBool{},S}(B, true), with B a predicate at Bool, as the literal false (predicateAtBool, Parse.lean:1912-1915; TieReqBool.lean). That is evaluates-to-true's answer, against KCore's own can-evaluate-to-true at kk:t125-req-or (Parse.lean:2395-2414). Fix: read such a requires as holding where the predicate denotes the whole of Bool."
+lean = '''The selected predicateRequires convention reads membership of true in the predicate in the rule, its competitors and the step closure. The raw equality under ensures stays literal. Parse.ruleRequiresCnj puts supported predicates in the rule precondition; top enables the rule and ceil of a term tests definedness. It reads leading quantifiers with local binders and tests a floor at its operand sort. The configured reader still refuses unsupported nested forms or colliding binder names, and the executable step checks only its supported atoms.'''
 differs = "Haskell's result at gt(0) and gc(1) keeps the written equality {true #Equals #Top} as a residual condition. By its meaning that condition holds at no valuation (kk:t307-req-predicate-at-bool [ruling.kore]), yet Haskell neither drops the branch nor takes the rule of priority 60."
 kind = "depart"
 columns = [
@@ -994,7 +894,7 @@ point = "empty-range-element"
 default = "empty-range-no-value"
 reason = '''An element of a range map "is constructed via the `r|->` operator. The range of keys is on the left, and the value is on the right" (domains.md:521-522), and a range map is a map whose keys are stored as ranges, made of range/value pairs whose number size gives (498-499, 657), so R r|-> V is the range map of the one pair R and V. A range that holds no key, empty or reversed, stores no key and so is no range a range map can hold, and there is no pair to make: [3, 3) r|-> 1 has no value, which r|->, declared function and not total (525), allows, rather than .RangeMap, which holds no pair and would make r|-> an element constructor whose result has size 0 (kk:t469-rangemap-element-choice-writings (3)). This is consistent with row rangemap-update-improper-range's update-no-value (kk:t717-rangemap-update-improper-range), where M [ R <- V ] has no pair to insert; removal at such an R gives M (row rangemap-remove-improper-range) because removing an empty set of keys is meaningful, while constructing a pair over one is not. LLVM agrees, aborting with "Insert empty range in range map" at [3, 3) r|-> 1 (crates/k-rust/tests/fixtures/reference/hooks, evidence-kkreg-batch), as evidence only.'''
 status = "decided"
-lean = "Weaker than the default. rmElem gives a value only at a proper range (Hooks.lean:773-774; asRange, Value.lean:231-236), and the point is silent (Hooks.lean:988), so the value is the interpretation's, ⊥ only at HookParams.none. Fix: make it non-silent at an empty or reversed range, so that KCore claims no-value."
+lean = '''Agrees. rmElemSilent excludes Int-bounded intervals, so an empty or reversed range gives ⊥ under every interpretation, including at a carrier of the definition.'''
 
 [[parameter]]
 name = "rangemap-element-injective"
@@ -1003,7 +903,7 @@ point = "injective-attribute"
 default = "injectivity-unless-equated"
 reason = '''injective{}() names the no confusion of r|-> with itself, two applications at different arguments sharing no element: K's row labels the production injective (user_manual.md:3120), and its gloss, each input with an output of its own, reads the same way, as row injective-function-symbol-meaning reads the word at every other function symbol. What it states yields to the symbol's own equations by the criterion of row injective-attribute-meaning, the attribute stating nothing of a symbol's injectivity where the symbol heads the left side of a no-claim equation of the theory, written or added by a convention (the sentence gives the symbol's values; equality is symmetric in matching logic, so the side is the text's convention, its equations putting the term they give a value to on the left); that criterion is not keyed on function{}() and holds a fortiori at a function symbol, whose equations are its definition: the hook convention adds an equation with r|-> on its left side at every proper range, where K's text states the element (kk:t405-hook-attribute [ruling.kore] (2); kk:t469-rangemap-element-choice-writings (1)), so the attribute states no injectivity of r|-> beyond those sentences (kore-syntax.md:223-228). r|-> is injective at proper ranges all the same, by what an element is, a binding of [A, B)'s keys to V, which fixes A, B and V, as K's text makes _|->_ and SetItem injective (kk:t801-injective-function-symbol (6)); at an empty or reversed range the attribute adds nothing, and the value there is row rangemap-empty-range-element's.'''
 status = "decided"
-lean = '''KCore follows the default. ParseAttr reads injective at a symbol as inert (ParseAttr.lean:386), and the frozen hook rmElem (Hooks.lean:773-774) is r|->'s graph; the default adds nothing beyond r|->'s equations.'''
+lean = '''KCore follows the default. r|-> heads the hook convention's equations, so the attribute adds nothing there; rmElem_injective proves the graph's own injectivity, two element applications sharing a map having the same interval and stored value on the ruled Int ranges, and empty or reversed intervals have no value.'''
 
 [[parameter]]
 name = "rangemap-choice-key-or-range"
@@ -1012,14 +912,14 @@ point = "choice-key-or-range"
 default = "choice-key"
 reason = '''choice gives "an arbitrarily chosen key" (domains.md:676-679), and although keys lists ranges (619-625), the module's operations that take a key take an Int a range holds: lookup, find_range and in_keys (533-539, 554-559, 639-643). choice is there to pick something the map can then be asked about, as Map's choice is used with its lookup: with choice-key, M [ choice(M) ] has a value at every nonempty M, while a range is no key of M and its lookup would have none. So choice(M) is one of the keys M binds, which one left open (kk:t469-rangemap-element-choice-writings (4)). LLVM gives 0 at choice([0, 2) r|-> 1) (crates/k-rust/tests/fixtures/reference/hooks, evidence-kkreg-batch), agreeing evidence.'''
 status = "decided"
-lean = "Weaker than the default. RangeMap:choice is a library parameter (Hooks.lean:19-21) whose value is the interpretation's, and KCore states no sentence that it is a key or a range."
+lean = '''Agrees. CollectionMemberLaws.rangeMapChoice requires the parameter to return an Int key in a half-open interval of each nonempty canonical map. The interpretation chooses which key.'''
 
 [[parameter]]
 name = "rangemap-choice-empty"
 entry = "kk:t469-rangemap-element-choice-writings"
 point = "choice-empty"
 default = "empty-no-value"
-reason = '''Composition: the point's readings take over kk:t206-collection-order-choice's (kk:t469-rangemap-element-choice-writings (4)), and row collection-order-and-choice decides empty-no-value there, so this point takes it. The evaluating backend agrees. LLVM aborts at choice(.RangeMap) with "Cannot choose from an empty range map" (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:90, evidence-kkreg-batch.llvm.err:97) [measured], which counts as no-value. The Haskell backend has no RANGEMAP builtin and is unmeasured. A default names a hypothesis; it discharges nothing.'''
+reason = '''choice gives "an arbitrarily chosen key of a RangeMap" (domains.md:676-679), a key the map binds under row rangemap-choice-key-or-range's choice-key, and .RangeMap, "The RangeMap with zero elements" (513), binds none, so there is nothing for choice(.RangeMap) to be; choice is declared function and not total (682), which leaves room for that absence, and a KItem that is a key of no map would defeat what choice is for, picking something the map can then be asked about. This is the reading kk:t469-rangemap-element-choice-writings (4) takes over from kk:t206-collection-order-choice, and row collection-order-and-choice takes empty-no-value at Map and Set, so choice agrees at the empty collection of all three. LLVM agrees, aborting at choice(.RangeMap) (crates/k-rust/tests/fixtures/reference/hooks, evidence-kkreg-batch), as evidence only.'''
 status = "decided"
 lean = "RangeMap:choice is a library parameter (Hooks.lean:19-21). At the parsed default, HookParams.none, Γ states it ⊥ at every map. That agrees at .RangeMap and is refuted at a map with a binding, as at collection-order-and-choice."
 
@@ -1033,31 +933,14 @@ status = "decided"
 lean = "KCore follows the default. rmConcat writes the canonical entries, with touching intervals of one value merged (Hooks.lean:775-778; rmMerge and rmCanon, 717-727), so the two writings are one value."
 
 [[parameter]]
-name = "string2json-invalid-json"
-entry = "kk:t475-json-string-conversions"
-default = "rest"
-reason = '''Text against an implementation (a8, 2026-11-28: where the text and a backend disagree, the decision is rest). The text column is no-value. "Given a string written in valid JSON, you can convert it to the `JSON` sort with the `String2JSON` function" (json.md:34-35) states the strings String2JSON converts. It is a domain sentence of the shape kk:t466-string-int-conversions-off-syntax (5) rules so, and kk:t475-json-string-conversions (6)'s strings fall outside it. LLVM was measured (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:81, 83, 84; evidence-kkreg-batch.llvm.err:69-78) [measured]. At "" and "NaN", which are not valid JSON, it aborts without a JSON diagnostic, which is no-value. At "null", NUL, "x", which is not written in valid JSON either, it gives null. Its source copies the string with a NUL after it and runs rapidjson's Reader, which ends the document at the first NUL (llvm-backend runtime/strings/strings.cpp:188-195; runtime/json/json.cpp:265-275; deps/rapidjson/include/rapidjson/reader.h:495-510) [source]. So the text and LLVM disagree at that string, and the decision is rest: each interpretation gives a term or none. Haskell has no JSON builtin and is unmeasured. A default names a hypothesis; it discharges nothing.'''
-status = "decided"
-lean = "KCore follows the decision. JSON2String and String2JSON are library parameters (BuiltinNames.lean:210-211; Hooks.lean:19-20) whose value is the interpretation's, so the theorems hold under rest. ⊥ at HookParams.none is one of the outcomes rest allows."
-differs = "A narrower alternative KCore may prefer: a policy that picks rest only at a string whose part before its first NUL is written in valid JSON, where LLVM gives a value, and no-value elsewhere, where the text and LLVM agree."
-kind = "depart"
-columns = [
-  { source = "text", relation = "departs", outcome = "no-value: String2JSON converts strings written in valid JSON (json.md:34-35)", mutant = "no-value", evidence = "krs/semantics/kore/texts/t475-json-string-conversions/entry.toml:15" },
-  { source = "llvm", relation = "departs", outcome = 'null at "null"+NUL+"x"; aborts at "" and "NaN"', mutant = "nul-terminated-parse", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:81" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
-
-[[parameter]]
 name = "float-literal-forms"
 entry = "kk:t90-float-literal-forms"
 point = "literal-forms"
 policy = "either-form-value"
 picks = ["productions", "prose-form"]
-reason = '''The text leaves a choice between two sentences about one syntax: the productions (domains.md:1495-1497) and the prose's form (1469-1476). They part at three kinds of string (kk:t90-float-literal-forms, "Where the readings part"): a sign before a mantissa with no integer part (+.5, -.5), which only the prose admits; a mantissa with no decimal point (1e3), which only the productions admit; and a pNxM with a zero field (1.0p0x0), which only the productions admit. LLVM, the evaluating backend, was measured at the four strings, each both as String2Float and as a hand-written \dv{SortFloat{}}, with the same results both ways (crates/k-rust/tests/fixtures/reference/hooks/evidence-kkreg-batch.llvm.out:15, 19, 23, 28, 32, 36; evidence-kkreg-batch.llvm.err:12, 21) [measured]. "+.5" is 0.5 and "-.5" is -0.5, prose-form's values, where productions gives none. "1e3" is 1000, the productions' value. "1.0p0x0" aborts at MPFR's precision assertion, a no-value: prose-form names no format there, and row float-format-nonpositive-field decides no-value at a zero field of roundFloat and Int2Float. Only a zero precision is measured, since both aborts are the precision assertion. At a zero exponent width with a positive precision, the pick rests on prose-form and that row alone. So LLVM's sense is neither reading alone. At each string of one form only, it takes the reading under which the string has a stated value, and at a zero precision it gives none. The policy states that sense. It picks productions at a mantissa without a decimal point, and prose-form at a sign before a point-led mantissa and at a zero field. kompile refuses +.5 and -.5 in a K text (krs/semantics/kore/texts/t90-float-literal-forms/kompile.txt:18-19): that is the productions' sense in the K scanner, recorded as a departure. The Haskell backend has no FLOAT evaluator and is unmeasured. Strings outside both forms (+NaN, 1.0p24) are kk:t470-string2float-off-syntax's. A default names a hypothesis; it discharges nothing.'''
+reason = '''The prose's form (domains.md:1469-1476) and the productions (1495-1497) are two descriptions of one syntax, neither said to be the definition, and the value sentence (1478-1483) computes a value from any mantissa, exponent and suffix, so a string either description admits should have the value that sentence gives it wherever the suffix names a format. At +.5 and -.5, which the prose admits with its optional sign and the productions' point-led alternative omits, that is 0.5 and -0.5, as C's strtod and Java's Double.parseDouble read them; at 1e3, which only the productions admit, it is 1000, since the sentence reads the mantissa as a rational with or without a decimal point. At a pNxM with a zero field, which only the productions admit, no type represented like an IEEE754 type has zero bits of precision or of exponent, and the prose asks N and M to be positive, so the string names no format and has no value, as row float-format-nonpositive-field decides of roundFloat and Int2Float there. kompile's scanner refuses +.5 and -.5 in a K text (krs/semantics/kore/texts/t90-float-literal-forms/kompile.txt:18-19), the productions alone, and stays the recorded departure; LLVM gives 0.5, -0.5 and 1000 and aborts at 1.0p0x0, as String2Float and as a \dv (evidence-kkreg-batch), as evidence only.'''
 status = "decided"
-lean = "Agrees at a mantissa without a decimal point and at a zero field, and differs at +.5 and -.5. floatLit? (Parse.lean:1363-1388) reads the productions' strings, 1e3 among them, and gives none at +.5, -.5 and at a format without a model. KcoreGen.lean:4260 records kk:t90-float-literal-forms#prose-form for the zero field (row float-format-nonpositive-field). A Float string it does not read is refused (RefusalKind.lean:135). Fix: give +.5 and -.5 their prose values, 1/2 and -1/2."
+lean = '''Agrees at the syntax alternatives: floatLit? accepts signed point-led mantissas and exponents without a decimal point, and refuses a zero field.'''
 kind = "depart"
 columns = [
   { source = "text", relation = "unsettled", outcome = "unsettled", evidence = "krs/semantics/kore/texts/t90-float-literal-forms/entry.toml:19" },
@@ -1071,27 +954,21 @@ columns = [
 name = "float-literal-above-range"
 entry = "kk:t90-float-literal-forms"
 point = "out-of-range-literal"
-default = "rest"
+default = "overflow-to-infinity"
 kind = "depart"
-reason = "A Float literal whose decimal value x is above its format's largest finite value MAX and where IEEE 754 overflows: where x, rounded to the format's precision with an unbounded exponent and ties to even, exceeds MAX. For a format whose MAX is normal that is x at or above T = (2 - 2^-p) * 2^emax, the midpoint between MAX and the next power of two: (2 - 2^-24) * 2^127 at p24x8 and (2 - 2^-53) * 2^1023 at p53x11. At T itself ties-to-even rounds to that power of two, which overflows. At a thin format the grid at MAX's binade decides it: at p2x1, MAX = 1 and the next grid value is 1.5, so the threshold is the midpoint 1.25, exclusive, since ties-to-even there rounds to MAX. At p1x1, whose MAX is a zero (kk:t525-float-bounds-no-positive-datum (5)), every positive literal rounds to a positive power of two and overflows, so the row covers every positive literal of p1x1, as kk:t525-float-bounds-no-positive-datum (8) sends such a literal to kk:t90-float-literal-forms. Between MAX and that threshold every sense of the value sentence gives MAX: MAX is the format's nearest value, and IEEE 754 does not overflow there (a8, 2026-11-28, narrowing this row on reopen; also forced by kk:t471-float2string-spelling's settled round trip, since a spelling of binary32's MAX lies there). The implementations agree with that, so the band takes no row [measured: PROBE12, crates/k-rust/tests/fixtures/reference/hooks/evidence-floatband12-cases.llvm.out and .krust.out, cases 001-018 and 037-048]. LLVM and krust read 3.4028235e38f, 3.40282347e38f, 3.4028235677973366e38f and 1.7976931348623158e308 as MAX. LLVM's own Float2String spells binary32's MAX 0.340282347e39f, a value in the band, and reads it back as MAX (cases 097-102). Where IEEE 754 overflows the senses part: the nearest value of the format is still MAX, IEEE rounding gives +Infinity, and the text states no rounding there (kk:t90-float-literal-forms (3)). The implementations give three answers there [measured]. LLVM reads a finite value outside the format: the next power of two at T and above (2^128, 2^1024; PROBE12 cases 019-030, 049-060; and H = 2^128 above M and equal to +Infinity at once, Float2Int giving H, cases 521-525). krust reads +Infinity (PROBE12 cases 019-030, 049-060). KCore's literal reader gives none. The text and the implementations share no value, so the decision is rest: a consumer computes no value for such a literal, and each column's answer is a mutant (finite-outside-format, overflow-to-infinity). LLVM's value is also a recorded divergence, since no value outside the format is a Float of the format. At p2x1 LLVM reads 1.3p2x1 as 1.5 and gives maxValueFloat(2, 1) = 2, its known divergence at thin formats (kk:t141-float-thin-formats); krust refuses exponent-width-1 literals and is no evidence there. Below the smallest subnormal the text gives 0 and kk:t290-float-literal-neg-zero decides which zero, so that case takes no row here. Negative literals mirror all of this. A default names a hypothesis; it discharges nothing."
+reason = "A Float literal whose value lies where IEEE 754 rounding to nearest overflows its format: at or above T = (2 - 2^-p) * 2^emax where MAX is normal, and at a thin format where the grid at MAX's binade places it (kk:t90-float-literal-forms (3)), every positive literal of p1x1 included (kk:t525-float-bounds-no-positive-datum (5), (8)). domains.md:1481-1483 says a Float is \"represented like an IEEE754 floating-point type\", so the nearest value a literal denotes is IEEE's rounding to nearest, under which a magnitude past that threshold rounds to the infinity of its sign; least distance over the finite values would saturate at MAX, which IEEE rounding never does. Int2Float and the nearest-even rows (float-inexact-conversion, float-inexact-arithmetic-rounding) read \"rounded\" the same way, so 1e400 and an overflowing M +Float M name one datum, as a literal below the smallest subnormal is a zero of its sign (float-zero-literal-sign). Between MAX and T every reading gives MAX and the band takes no row; LLVM's finite value outside the format is a departing column. A finite value outside the format is no possible value of a type represented like an IEEE754 type with the literal's precision and exponent range (1481-1483), so LLVM's result rounds the literal into no format at all and is no reading of the value sentence."
 status = "decided"
-lean = "KCore agrees at and above T: the literal reader gives none above M (Parse.lean, the Float literal reader; test/FloatProbe3.lean case 524). Between MAX and the overflow threshold it also gives none, a differ: the text and both executors give MAX there (PROBE12). Below the smallest subnormal it gives none too, which is weaker than the text's 0 under kk:t290-float-literal-neg-zero's written-sign. Both are fixes for the Lean follow-up lane."
-columns = [
-  { source = "text", outcome = "no rounding stated where IEEE 754 overflows", relation = "unsettled", evidence = "krs/semantics/kore/texts/t90-float-literal-forms/entry.toml" },
-  { source = "llvm", outcome = "a finite value outside the format", relation = "departs", mutant = "finite-outside-format", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:92" },
-  { source = "krust", outcome = "+Infinity", relation = "departs", mutant = "overflow-to-infinity", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:92" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "kompile", outcome = "unmeasured" },
-]
+lean = '''A differ: where IEEE 754 overflows, floatLit? gives no datum, so the literal denotes nothing, where the default gives the infinity of the literal's sign. Fix: read such a literal as that infinity.'''
+columns = [{source = "text", outcome = "no rounding stated past the format; the default reads 1481-1483 as IEEE rounding to nearest", relation = "unsettled", evidence = "krs/semantics/kore/texts/t90-float-literal-forms/entry.toml"}, {source = "llvm", outcome = "a finite value outside the format", relation = "departs", mutant = "finite-outside-format", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:92"}, {source = "krust", outcome = "+Infinity", relation = "agrees", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:92"}, {source = "haskell", outcome = "unmeasured"}, {source = "kompile", outcome = "unmeasured"}]
 
 [[parameter]]
 name = "float-inexact-arithmetic-rounding"
 entry = "kk:t140-float-ieee-references"
 default = "nearest-even"
 kind = "depart"
-reason = "+Float, -Float, *Float and /Float are functions, not total, and their sentences name no rounding (kk:t140-float-ieee-references (3)): at an inexact result such as 0.1 +Float 0.2 the text states no value, so its column is rest. Both executors round to nearest with ties to even wherever they evaluate [measured]: B + 1 by addition and (B/2 + 1) * 3 (cases 107-108), and 3u/2 at the smallest subnormal u, which gives 2u (case 206), the same on LLVM and on krust. On overflow and underflow the two agree on the sign of the exact result: (+-M) * 2 gives +-Infinity (cases 301-302), and (+-u)/2 and (+-u)/3 give +-0 with the operand's sign (cases 303-306). nearest-even here is that convention: round to nearest, ties to even, an overflowing result is the infinity of the exact result's sign and an underflowing one the zero of that sign (IEEE 754 roundTiesToEven; kk:t142-float-inexact-rounding takes the same for conversions). The text leaves the value, and the evaluating backend and krust take nearest-even, so the decision is nearest-even, an implementation-only alternative: the catalogue holds it as a [[note]], and rest, the text's answer, is the mutant. kore.k calls the host's hooks, which agree. A default names a hypothesis; it discharges nothing."
+reason = '''+Float, -Float, *Float and /Float compute the sum, difference, product and quotient of two floats (domains.md:1556-1559), and their result is a Float of the operands' format, which holds that format's data only and keeps it "when performing further computation" (1579-1582), so where the exact result is no datum of the format the operation has to put it into the format. FLOAT puts an exact value into a format in one way, to "the nearest possible value in a floating-point type represented like an IEEE754 floating-point type" (1481-1483), and in that representation nearest is IEEE 754's roundTiesToEven, with overflow to the infinity and underflow to the zero of the exact result's sign; the four smt-hooks name the same mode (1565-1570), which states no value (kk:t140-float-ieee-references (6)) but shows what the section is for, and a K user who writes 0.1 +Float 0.2 to implement a language's + expects that datum. The sentences name no rounding and the operations are not total, so the text's floor states no value at an inexact result (kk:t140-float-ieee-references (3), (7)), and the row keeps that text column as its departure: rest would leave almost every Float computation without a value, which is not what an arithmetic is for. LLVM and krust agree (PROBE3, evidence-float3-cases, cases 107-108, 206 and 301-306), as evidence only.'''
 status = "decided"
-lean = "A differ: KCore's interpreted arithmetic hooks give none at an inexact result (FloatDomain.lean; test/FloatProbe3.lean cases 107-108, 206, 301-306), which is rest, weaker than the default. Fix (Lean follow-up lane): the operations round to nearest, ties to even, with signed overflow and underflow, over the existing rounding (FloatThinRound's tnRound, FloatNearest)."
+lean = '''Agrees. Same-format finite arithmetic rounds to nearest, ties to even, with signed overflow and underflow. The hooks use Lean’s rounding and division at modeled formats and roundRatio at thin formats.'''
 columns = [
   { source = "text", outcome = "rest: no stated value at an inexact result", relation = "departs", mutant = "rest", evidence = "krs/semantics/kore/texts/t140-float-ieee-references/entry.toml:15" },
   { source = "llvm", outcome = "nearest-even", relation = "agrees", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:74" },
@@ -1132,7 +1009,7 @@ entry = "kk:t532-float-atan2"
 default = "ordinate-first"
 reason = '''atan2Float is the arctangent "of two floats" beside atanFloat's "of a float" (domains.md:1596-1597), and the two-argument arctangent of C's atan2(y, x), and of the languages and libraries that take it from C, Java's Math.atan2 and MPFR's mpfr_atan2 among them, puts the ordinate first, so that at a positive second argument it is the arctangent of the first divided by the second. A K user who reaches for atan2Float to implement such a language's atan2 expects that order, and nothing in the declaration (1621) asks for the other (kk:t532-float-atan2 (4)). The row fixes the order only: where ordinate-first states no value (an irrational angle, the origin), none is stated. LLVM calls mpfr_atan2 with the first operand as the ordinate and gives atan2Float(0.0, 1.0) = 0 (PROBE7, evidence-order7-cases, cases 01-06), as evidence only.'''
 status = "decided"
-lean = "atan2Float is silent in KCore: FLOAT.atan2 has a registered name only (BuiltinNames.lean:105) and no evaluator in Hooks.lean or FloatDomain.lean, so it computes no value at any pair, weaker than the default. Fix: atan2 gives a zero of the operands' format at (0.0, X) for X positive finite, sign unstated, and no value where ordinate-first states none."
+lean = '''Agrees under Atan2OrdinateFirst. A positive-zero first operand and a positive finite second operand of the same format give a zero of that format, with either sign. The parameter remains open at the origin and at unrepresentable angles.'''
 
 [[parameter]]
 name = "constructor-terms-finite"
@@ -1140,7 +1017,7 @@ entry = "kk:t710-ctor-terms-finite"
 default = "generated"
 reason = '''syntax T ::= z | s(T) declares an inductive sort: a K user writes it so that its elements are z, s(z), s(s(z)) and so on, and defines functions over it by equations at z and s(N) meant to reach every element. Matching logic's gloss of no junk, all elements are built with constructors (introduction-to-matching-logic.tex:991-993), says so in its word "built", a finite construction, by which no element e = s(e) is built, although the one-step no-junk pattern (:1002-1009) admits one (kk:t710-ctor-terms-finite (3)-(4)). Row constructor-attribute-meaning takes the ground constructor terms to be the model at the sort, which holds only where every element is a finite term, so generated is what that row already relies on: an equation X = c(..., X, ...) at the family's constructors has no solution. The Haskell backend leaves check(Y, s(Y)) under check(X, X) => found stuck with no branch (crates/k-rust/tests/fixtures/reference/hooks, PROBE8, evidence-occurs8-cases), agreeing evidence.'''
 status = "decided"
-lean = "KCore executes ground configurations, where every term is a finite term and the point does not bear. Its theory states one-step no junk only: ReadingId.ctorsForSort gives seqCtorAxioms (Spec.lean:421; ClosedEntail.seqNoJunk_of_ctorsForSort), no finiteness, so at a symbolic X = s(X) KCore is weaker than the default. Fix (when KCore reasons symbolically): a generated-constructors premise from which acyclicity of the family's terms follows."
+lean = '''Weaker for general constructor families. ReadingId.ctorsForSort gives SortK one-step coverage, and the separate freeSequences reading gives SortK finite generation by dotk and kseq. No premise requires finite generation across the sorts of an arbitrary family. Ground configurations are finite terms.'''
 
 [[parameter]]
 name = "bytes-mint-argument-signedness"
@@ -1156,7 +1033,7 @@ entry = "kk:t541-decodebytes-ill-formed"
 default = "no-value"
 reason = '''decodeBytes(E, B) recovers the String that B encodes in E (domains.md:2012), and Bytes whose code units are ill-formed in E's form encode none: as kk:t541-decodebytes-ill-formed (3) reads the Unicode Standard (its quotes unverified by tool), the ill-formed part is an error and no characters. decodeBytes is declared function and not total (2015), so the error is its having no value, as String2Int has none off INT's syntax (kk:t466-string-int-conversions-off-syntax (5)); then decodeBytes(E, B) has a value exactly where B is the encoding of a String. Substituting U+FFFD (maximal-subparts) would give a String the Bytes do not encode, and K has no argument to ask for it or to learn it happened: <C2 41 42> would decode to the same String as <EF BF BD 41 42>, the UTF-8 of U+FFFD, A, B. Haskell gives #Bottom at all ten malformed inputs across the five encodings (crates/k-rust/tests/fixtures/reference/hooks, evidence-bytes10-cases, PROBE10 cases 38-47), agreeing evidence.'''
 status = "decided"
-lean = "KCore is weaker than the default: decodeBytes is a library parameter (Hooks.lean:20-23, Builtins.lean), so at ill-formed input each interpretation gives its own String or none, which is rest's answer, not none's. Fix: give the parameter the law that it has no value where the code unit sequence is ill-formed in E's form, or evaluate decodeBytes."
+lean = '''Agrees under BytesConvLaws.decodeInvalid. The parameter has no value at an ill-formed sequence in any of the five named encodings.'''
 
 [[parameter]]
 name = "decodebytes-partial-code-unit"
@@ -1165,7 +1042,7 @@ default = "no-value"
 kind = "depart"
 reason = '''At a UTF-16 or UTF-32 name, Bytes whose length is no whole number of code units serialize no code unit sequence at all (kk:t542-decodebytes-partial-code-unit (2)), so they encode no String, and no sentence says more there ((4)), the text's column being rest. By what decoding is for this is row decodebytes-ill-formed-input's case: decodeBytes is not total (domains.md:2015) and has no value where the Bytes encode no String, so that it has a value exactly at the encodings of Strings. Dropping the trailing bytes or replacing them would give a String the Bytes do not encode, so that dropping would decode <41 00 41> at UTF-16LE as if it were <41 00>. Haskell gives #Bottom at all five inputs, <41 00 41> included (crates/k-rust/tests/fixtures/reference/hooks, evidence-bytes10-cases, PROBE10 cases 48-52), agreeing evidence.'''
 status = "decided"
-lean = "KCore is weaker than the default: decodeBytes is a library parameter (Hooks.lean:20-23, Builtins.lean), so at such Bytes each interpretation gives its own String or none, which is rest, the text's column. Fix: as at decodebytes-ill-formed-input, no value where the length is no whole number of the scheme's code units."
+lean = '''Agrees under BytesConvLaws.decodeInvalid. The parameter has no value at a trailing partial UTF-16 or UTF-32 code unit in either byte order.'''
 columns = [
   { source = "text", outcome = "rest: no stated value at a trailing partial code unit", relation = "departs", mutant = "rest", evidence = "krs/semantics/kore/texts/t542-decodebytes-partial-code-unit/entry.toml:21" },
   { source = "haskell", outcome = "no-value", relation = "agrees", evidence = "crates/k-rust/tests/fixtures/reference/hooks/README.md:577" },
@@ -1177,10 +1054,10 @@ columns = [
 [[parameter]]
 name = "encodebytes-surrogate"
 entry = "kk:t543-encodebytes-surrogate"
-default = "rest"
-reason = '''The text states nothing here, and no implementation gives the point a sense, so rest (a8, 2026-11-28: a reading is a sense K's sentences carry and silence gives none; where the text leaves a choice, the evaluating backend's sense decides, and here there is none to take). At a String holding a surrogate code point the encoding forms map scalar values only and name no Bytes, and encodeBytes is not total, so the sentences leave room for no value without stating it: no-value is a candidate no sentence states, and the entry's own reading of the text is that it does not choose (kk:t543-encodebytes-surrogate (4)), which is rest. No backend evaluates encodeBytes at such a String [measured: PROBE10 cases 58-80, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:112-182 and the .llvm.out and .krust.out captures of the same cases]. LLVM excludes the [symbolic] codec module and aborts at chrChar(55296) (Ord must be <= 255). Haskell rejects the literal "\uD800" and turns chrChar(55296) and chrChar(56320) into U+FFFD before encodeBytes is reached (haskell-backend kore/src/Kore/Builtin/String.hs:384) [source]: that answers kk:t802-string-surrogate-characters's point (formerly kk:t405-hook-attribute (12)), whether a String holds a surrogate, not this point. krust rejects the literal (invalid Unicode scalar) and leaves encodeBytes(E, chrChar(55296)) unevaluated with its definedness condition. So no implementation behaves either way here. Default rest: at such a String each interpretation gives its own Bytes or none, and a consumer computes nothing. no-value is the text-reading mutant, killed by encodeBytes("UTF-8", S) for S holding U+D800, which has no value under no-value and is left to the interpretation under rest. The point has instances only where a String holds a surrogate, which is kk:t802-string-surrogate-characters's point (formerly kk:t405-hook-attribute (12)) and is not decided here. A default names a hypothesis; it discharges nothing.'''
+default = "no-value"
+reason = '''encodeBytes(E, S) is the bytes the named encoding gives for S (domains.md:2012), and the Unicode encoding forms map scalar values only, so at a String holding a surrogate code point they give none (kk:t543-encodebytes-surrogate (3)). encodeBytes is not total (2016), so there it has no value. This is decodeBytes' answer in the other direction (decodebytes-ill-formed-input, decodebytes-partial-code-unit): a value exists in each direction exactly where the encoding relates a String and Bytes, and bytes that are not UTF-8 never pass as "UTF-8". The point has instances only under string-surrogate-code-points' mutant, since its default scalar-values-only gives no String a surrogate.'''
 status = "decided"
-lean = "KCore follows the default: encodeBytes is a library parameter (Hooks.lean:20-23, Builtins.lean), so at every String, a surrogate-holding one included, each interpretation gives its own Bytes or none, which is rest."
+lean = '''Weaker than the default: encodeBytes is a library parameter (Hooks.lean:20-23, Builtins.lean), so at a surrogate-holding String each interpretation gives its own Bytes or none, where the default gives none.'''
 
 [[parameter]]
 name = "string-surrogate-code-points"
@@ -1193,10 +1070,10 @@ lean = "KCore follows the default: a String literal holds a Lean String (Core.le
 [[parameter]]
 name = "chrchar-surrogate-number"
 entry = "kk:t712-chrchar-surrogate"
-default = "rest"
-reason = '''chrChar at a surrogate's number (chrChar(55296), chrChar(56320)). The point turns on kk:t802-string-surrogate-characters's point (formerly kk:t405-hook-attribute (12); kk:t712-chrchar-surrogate (2)), which row string-surrogate-code-points decides as scalar-values-only, so this row takes side (b): no String holds a surrogate, no character has the number 55296, and the text states neither a value nor that there is none, the shape of kk:t174-chr-off-range. The readings there are no-value and rest, and surrogate-string stands only with that row's mutant surrogates-are-characters. The implementations: Haskell gives a String of one code point, U+FFFD (fffd-substitution, a value no sentence writes there, so an implementation alternative and no reading) [measured: PROBE10 cases 62-63, crates/k-rust/tests/fixtures/reference/hooks/evidence-bytes10-cases.haskell.out:122-129]. LLVM gives no value: it aborts with "Ord must be <= 255", a bound consistent with its byte storage of a String, so a sense and not a recorded defect [measured: PROBE10 cases 62-63, evidence-bytes10-cases.llvm.err:111-124; PROBE11, bc16707fc5]. krust leaves the application unevaluated, so it is no evidence. The two evaluating backends share no value, and Haskell's value is one no reading has, so the decision is rest (a8, 2026-11-28): each interpretation gives its own string or none, and a consumer computes nothing. This differs from row chr-ord-off-range (no-value at a number that is no code point), where both backends give no value. Mutants: no-value, killed by chrChar(55296) having a value in an interpretation; fffd-substitution, Haskell's, killed by chrChar(55296) left to the interpretation; and surrogate-string, with string-surrogate-code-points' mutant. A default names a hypothesis; it discharges nothing.'''
+default = "no-value"
+reason = '''chrChar(n) is the character whose number is n (domains.md:1738-1739). Under string-surrogate-code-points' scalar-values-only no String holds a surrogate, so no character has the number 55296 or 56320, and the case is chr-ord-off-range's, a number that is no character's, whose value is none (kk:t174-chr-off-range). chrChar is not total, so chrChar(55296) has no value; U+FFFD would be a character the caller did not name. surrogate-string stands only with string-surrogate-code-points' mutant surrogates-are-characters.'''
 status = "decided"
-lean = "A differ, stronger than the default: KStr.chr gives none at a surrogate (StringDomain.lean:225-226) and Hooks.stringChr inherits it (Hooks.lean:644), no-value's answer, where the row leaves the value to the interpretation. Fix: make chrChar silent at 0xD800..0xDFFF, as at a rest row, while keeping none at a number that is no code point (chr-ord-off-range)."
+lean = '''KCore follows the default: KStr.chr gives none at a surrogate (StringDomain.lean:225-226) and Hooks.stringChr inherits it (Hooks.lean:644).'''
 
 [[parameter]]
 name = "constructor-cycle-through-injection"
@@ -1204,7 +1081,7 @@ entry = "kk:t711-ctor-cycle-through-inj"
 default = "injection-inclusion"
 reason = '''A subsort production syntax U ::= T says that every T is also a U (11_casts/README.md:163-168), and inj{T,U}(v) is v itself taken as an element of U (kk:t298-inj-triangle-chains (1)): an injection builds nothing. So with syntax U ::= T and T ::= z | s(U), an element e = s(inj(e)) is s of itself, the cycle constructor-terms-finite's generated excludes, and a K user writing s(Y) at Y : T reads it so. injection-leaf would stop the finite construction at every subsort boundary, so that whether a sort's elements are finite would depend on how its productions are split across sorts rather than on what they build (kk:t711-ctor-cycle-through-inj). The Haskell backend refutes the cycle through the injection (crates/k-rust/tests/fixtures/reference/hooks, PROBE9, evidence-occurs9-cases), agreeing evidence.'''
 status = "decided"
-lean = "KCore executes ground configurations, where every term is finite and the point does not bear. Its theory states one-step no junk only (ReadingId.ctorsForSort; Spec.lean:421), so at a symbolic X = c(inj(X)) KCore is weaker than the default, as at constructor-terms-finite. Fix (when KCore reasons symbolically): with constructor-terms-finite's generated premise, acyclicity through injections along the written subsort relation."
+lean = '''Weaker. Spec.subsortRel and injAxioms state relations between written subsort injections. They give no generated-family premise that follows a constructor dependency through such an injection. FreeSequences supplies finite sequence tails only. No general symbolic cycle exclusion follows.'''
 
 [[parameter]]
 name = "float-nan-literal-identity"
@@ -1223,31 +1100,6 @@ default = "rest"
 reason = "The sign of a zero or an infinity is part of what K writes and computes with: the literals -0.0 and -Infinity carry it (domains.md:1495-1496), and quotients and the order depend on it (rows float-zero-divisor, float-infinity-token-order), which is why rows float-neg-zero and float-neg-infinity read --Float as the datum of the other sign. A NaN's sign has no such part: the NaN token writes none (1497), a NaN compares unequal to everything (1636-1638), Float2String writes \"NaN\" for every NaN (row float-nan-literal-identity), and only signFloat would read it. So nothing a NaN is for decides whether negation flips that sign, making an element no literal names, or keeps the literal's element, and the default fixes neither (rest): the sign of a negated NaN, and whether it is the literal's element, are the interpretation's, while row float-neg-nan decides that it is a NaN (kk:t143-float-special-operands). LLVM's results at PROBE14 contradict one another, so they are evidence for neither."
 status = "decided"
 lean = "Stronger than the default: KFloat.neg? returns the format's one NaN at NaN (FloatDomain.lean:205-210, neg-nan), so KCore states --Float NaN is the literal's element (sign-kept), where the default leaves that to the interpretation. Fix: at NaN make --Float a NaN of the format whose identity with the literal's element is the interpretation's, without disturbing float-neg-nan, which decides that the result is a NaN."
-
-[[parameter]]
-name = "string-code-point-above-255"
-entry = "kk:t713-string-code-point-above-255"
-default = "rest"
-kind = "depart"
-reason = '''Text against an implementation (a8, 2026-11-28: where the text and a backend disagree, decide rest, a depart row where the text gives a value). The text is settled: a String is a sequence of code points, so lengthString("Ā") = 1, ordChar("Ā") = 256, chrChar(256) = "Ā", findString("aĀb", "b", 0) = 2 and substrString("aĀb", 1, 2) = "Ā", while lengthString("\xc4\x80") = 2, and \dv{SortString{}}("Ā") holds one code point apart from "\xc4\x80"'s two (kk:t713-string-code-point-above-255, [ruling.kore]). Measured at the KORE level, on hand-written \dv{SortString{}} inputs that k-rust's KORE parser reads as [256] and [97, 256, 98], run against one compiled definition [measured: PROBE13 cases 004-013, crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.*]:
-- LLVM answers on UTF-8 bytes. lengthString is 2 and 4, substrString(S, 1, 2) is [128] and [196], findString(S, "b", 0) is -1 and 3, S ==String "\xc4\x80" is true at "Ā", and ordChar aborts, its string having length 2. Its scanner appends the UTF-8 bytes C4 80 for U+0100 (llvm-backend lib/parser/KOREScanner.l:75-91) [source], and chrChar(n) aborts for every n above 255 (PROBE11). That is one byte model held across its hooks, a sense and not a recorded defect.
-- Haskell and krust answer on code points, as the text does: lengths 1 and 3, ordChar 256, substrString [] and [256], findString -1 and 2, ==String false.
-- kompile writes the K literal "Ā", escaped or verbatim, as \dv{SortString{}}("\u0100"), one code point (PROBE13 cases 001-002).
-- krun's macro-expansion step, kore-expand-macros, prints that \dv as "\xc4\x80", two code points, before either backend reads it (k-distribution bin/krun:570-578; llvm-backend lib/ast/AST.cpp:1440-1458) [source; measured: cases 001-003]. So a K program run through krun reaches both backends with two code points where the text has one. That is a recorded divergence of krun's input step, not a backend's sense, and it is why PROBE11's literal cases gave [196, 128] on Haskell too.
-The text and LLVM share no value at every String operation whose answer turns on a character above U+00FF: lengthString, ordChar, chrChar above 255, substrString, findString and ==String. So the decision is rest there: a consumer computes no value for such an operation. The answers are mutants: code-points (the text's, Haskell's, krust's and kompile's) and utf8-bytes (LLVM's). Strings of code points up to U+00FF take no row, since all columns agree there. A default names a hypothesis; it discharges nothing.'''
-status = "decided"
-lean = "A differ, stronger than the default: KCore's String is a list of Lean Chars, code points (Core.lean:48, StringDomain.lean), so it computes the text's code-point answers, where the row leaves them to the interpretation. Fix: make the String operations silent where their answer turns on a character above U+00FF, as at a rest row."
-columns = [
-  { source = "text", outcome = "code points: lengthString(\"Ā\") = 1, ordChar(\"Ā\") = 256, chrChar(256) = \"Ā\"", relation = "departs", mutant = "code-points", evidence = "krs/semantics/kore/texts/t713-string-code-point-above-255/entry.toml" },
-  { source = "llvm", outcome = "UTF-8 bytes at the KORE level: lengthString(\\dv \"Ā\") = 2; chrChar above 255 aborts", relation = "departs", mutant = "utf8-bytes", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.llvm.out" },
-  { source = "haskell", outcome = "code points at the KORE level: lengthString(\\dv \"Ā\") = 1", relation = "departs", mutant = "code-points", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.haskell.out" },
-  { source = "krust", outcome = "code points (its own pick)", relation = "departs", mutant = "code-points", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.krust.out" },
-  { source = "kompile", outcome = "writes \"Ā\" as \\dv{SortString{}}(\"\\u0100\"), one code point", relation = "departs", mutant = "code-points", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-str13-cases.binding.out" },
-]
-
-# K source locators are relative to runtimeverification/k at 4a46d1231473b599c699160132fd6e76a5c46406.
-# domains.md is k-distribution/include/kframework/builtin/domains.md there.
-# LLVM locators are relative to its llvm-backend/src/main/native/llvm-backend submodule at f02284f09858cd2b9f310ad0142b3e04054295ec.
 
 [[parameter]]
 name = "rangemap-choice-which-key"
@@ -1270,26 +1122,9 @@ name = "rangemap-update-improper-range"
 entry = "kk:t717-rangemap-update-improper-range"
 point = "update-improper-range"
 default = "update-no-value"
-reason = '''M [ R <- V ] inserts a range/value pair (domains.md:564-569), and a range/value pair is the element R r|-> V that RANGEMAP builds (521-525). At an empty or reversed R that element has no value (row rangemap-empty-range-element, kk:t469-rangemap-element-choice-writings (3)), so there is no pair to insert and the update has none (update-no-value). A removal at the same R is a different operation: it removes the keys R holds, of which there are none, and gives M (kk:t717-rangemap-update-improper-range (2), row rangemap-remove-improper-range). LLVM's abort "Insert empty range in range map" agrees (the entry's note), as evidence only.'''
+reason = '''M [ R <- V ] inserts a range/value pair (domains.md:564-569), and a range/value pair is the element R r|-> V that RANGEMAP builds (521-525). At an empty or reversed R that element has no value (row rangemap-empty-range-element, kk:t469-rangemap-element-choice-writings (3)), so there is no pair to insert and the update has none (update-no-value). A removal at the same R is a different operation: it removes the keys R holds, of which there are none, and gives M (kk:t717-rangemap-update-improper-range (2), which settles the removal, so it takes no row). LLVM's abort "Insert empty range in range map" agrees (the entry's note), as evidence only.'''
 status = "decided"
 lean = "Agrees at HookParams.none. asRange requires a < b (KcoreSpec/Value.lean:231-236), so rmUpdate returns none (KcoreSpec/Hooks.lean:793-796). The point is silent and a different hook parameter can supply a value (KcoreSpec/RangeMapHooks.lean:56-65 and KcoreSpec/Evaluation.lean:72-82)."
-
-[[parameter]]
-name = "rangemap-remove-improper-range"
-entry = "kk:t717-rangemap-update-improper-range"
-point = "remove-improper-range"
-default = "rest"
-kind = "depart"
-reason = '''At K 4a46d12314, domains.md:574-579 removes the part of a range present in M, and 610-616 removes that part for every range in the set. An empty or reversed Int range contains no key. Thus the text gives removeRng(M,R) = M and removeAll(M,SetItem(R)) = M (kk:t717-rangemap-update-improper-range (2)), which the entry states as settled, so the point has no reading of its own; the abort gives no value, which is no reading of the text (the entry's note at :96). Neither operation needs to construct a range/value pair. Both LLVM hooks call deleted, which rejects start >= end (runtime/collections/rangemaps.cpp:87-94,207-214 and include/runtime/collections/rangemap.h:87,445-448 [source]). For both forms each of [3,3), [4,2), [9,9) and [9,7) reported “Delete empty range from range map” with no result (krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:96 [measured]). Rule 7 counts the abort as no value. The stated M and the observed no-value have no common outcome, so rule 3 decides rest. A default names a hypothesis; it discharges nothing.'''
-status = "decided"
-lean = "rmRemove and rmRemoveAll require proper ranges (KcoreSpec/Value.lean:231-241 and KcoreSpec/Hooks.lean:797-800,808-812). Both failures are silent, yielding no value at HookParams.none. The general sort-checked fallback also permits maps other than M, so it is weaker than rest between M and no value (KcoreSpec/RangeMapHooks.lean:56-65 and KcoreSpec/Evaluation.lean:72-82)."
-columns = [
-  { source = "text", relation = "departs", outcome = "M at both removals", mutant = "remove-unchanged", evidence = "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:18" },
-  { source = "llvm", relation = "departs", outcome = "no value at both removals (delete abort)", mutant = "remove-no-value", evidence = "krs/semantics/kore/texts/t717-rangemap-update-improper-range/entry.toml:96" },
-  { source = "haskell", outcome = "unmeasured" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
 
 [[parameter]]
 name = "float-exponent-value"
@@ -1340,22 +1175,6 @@ columns = [
 ]
 
 [[parameter]]
-name = "string-replace-large-count"
-entry = "kk:t534-replace-ordinary"
-kind = "depart"
-default = "rest"
-status = "decided"
-reason = '''At a nonempty needle with disjoint occurrences, “replace replaces the first times occurrences” and the equations give the same String for every nonnegative Int count (domains.md:1842-1846,1853,1911-1916). In replace("a","a","b",18446744073709551616) the first step replaces the only "a" and the suffix has no match, so the answer is "b". LLVM converts the count before searching. Its gs helper throws unless mpz_fits_ulong_p holds, even when the haystack has only one character (runtime/strings/strings.cpp:72-77,284-294 [source]). PROBE17 case 008 reports “Arg too large for int64_t” and no result on LLVM, while Haskell gives "b". Both give "b" at count 1 in 009 (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.llvm.err:5, .haskell.out:8-9 and .llvm.out:8 [measured]). A throw counts as no value under rule 7. The text gives a value and a backend contradicts it, so a8's rule requires a departure with default rest, even though the text settles the ordinary operation. This row covers a nonnegative count above the native unsigned-long range at disjoint occurrences. A default names a hypothesis; it discharges nothing.'''
-lean = "Stronger than rest. KcoreSpec/Hooks.lean:626-630 calls KStr.replace, which takes an Int, converts a nonnegative count to Nat, and stops at the first suffix with no match (KcoreSpec/StringDomain.lean:95-105). It gives the text's one replacement on this input."
-columns = [
-  { source = "text", relation = "departs", outcome = '"b" at replace("a","a","b",2^64)', mutant = "replace-through-last-match", evidence = "krs/semantics/kore/texts/t534-replace-ordinary/entry.toml:15" },
-  { source = "llvm", relation = "departs", outcome = "no value at count 2^64, error in gs [measured]", mutant = "reject-large-count", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.llvm.err:5" },
-  { source = "haskell", relation = "departs", outcome = '"b" at count 2^64 [measured]', mutant = "replace-through-last-match", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.haskell.out:8" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
-
-[[parameter]]
 name = "hookless-token-sort-inhabitants"
 entry = "kk:t766-token-sort-only-tokens"
 default = "inhabited-includes-dvs"
@@ -1372,28 +1191,12 @@ reason = '''IOInt ::= Int | IOError and IOString ::= String | IOError (domains.m
 lean = "Agrees on the distinguishing extension. sortOf obtains a constructor's result sort from its declared signature and checks injections against the declared subsorts (KcoreSpec/Value.lean:437-449). The two injections per sort in the stock K-IO example are recorded in KCORE-AUDIT.md:95."
 
 [[parameter]]
-name = "string-replace-overlapping-occurrences"
-entry = "kk:t785-replace-overlap"
-kind = "depart"
-default = "rest"
-status = "decided"
-reason = '''At replace("aaa","aa","b",2) the equations consume the first "aa" and leave the last "a", giving "ba". For replaceAll the limit is the count: 1 and 2 each exhaust the single disjoint match (domains.md:1896-1899,1911-1917). “Replaces every occurrence” at 1846 names neither a second result String nor no value when two occurrences share a character. The two incompatible Int values in kk:t733-string-count-overlap therefore do not give incompatible Strings in the text. LLVM's hook resumes its search one byte after each match start and records offsets 0 and 1. It allocates 3 - 2*(2 - 1) = 1 result byte, writes "b" and exits at that length. replaceAll calls the same hook with limit 3, with the same two matches and result (runtime/strings/strings.cpp:284-337 [source]). In PROBE17 cases 005-006 LLVM returns "b" twice and Haskell returns "ba" twice. Both return "bb" for disjoint matches in 007 (crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.llvm.out:5-7 and .haskell.out:5-7 [measured]). The settled text gives "ba" and a backend gives "b", so a8's rule requires a departure with default rest. The LLVM result is an implementation mutant. A default names a hypothesis; it discharges nothing.'''
-lean = "Stronger than rest. KcoreSpec/StringDomain.lean:95-105,107-125 drops the entire matched needle before recursing and uses the disjoint count for replaceAll. Both hook entries (KcoreSpec/Hooks.lean:626-630,637-640) give the text's “ba” here."
-columns = [
-  { source = "text", relation = "departs", outcome = '"ba" at replaceAll("aaa","aa","b") and replace("aaa","aa","b",2)', mutant = "consume-disjoint-matches", evidence = "krs/semantics/kore/texts/t785-replace-overlap/entry.toml:15" },
-  { source = "llvm", relation = "departs", outcome = '"b" at both calls [measured]', mutant = "size-from-overlapping-matches", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.llvm.out:5" },
-  { source = "haskell", relation = "departs", outcome = '"ba" at both calls [measured]', mutant = "consume-disjoint-matches", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe17-cases.haskell.out:5" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
-
-[[parameter]]
 name = "hook-constant-recognition"
 entry = "kk:t790-hook-constant-recognition"
-default = "rest"
+default = "by-id"
 status = "decided"
-reason = "At K 4a46d12314, domains.md names the BYTES constants LE, BE, Signed and Unsigned by their K labels, and BYTES.bytes2int and BYTES.int2bytes give a value that depends on which constant an argument is. A KORE text carries two marks for each: the symbol id and the symbol'Kywd' attribute. kompile writes both from one symbol(_) declaration, so on a kompiled text they never part; they part only in a written text. No sentence says which mark a KORE reader keys on, so the text gives no value where they part. The two measured backends take different senses: the Haskell backend keys on symbol'Kywd' (by-kywd) and LLVM on the id (by-id). Renaming one mark aborts the backend that keys on it, and swapping BE and LE, or Signed and Unsigned, in one mark flips that backend's answer and only that backend's (crates/k-rust/tests/fixtures/reference/hooks/README.md, section PROBE18; crates/k-rust/tests/fixtures/reference/hooks/evidence-probe18-cases.binding.out [measured]). By-kywd and by-id agree wherever the marks agree and share no value where they part, so neither backend's sense can be taken: the decision is rest, a constant being recognised where both marks name it and the hook application having no stated value where they part. by-kywd and by-id stay readings and mutants. user_manual.md:326-332 says a production's identifier can reference it externally, for example when constructing terms by hand, and shows it as the KORE symbol's name. That is about how a term refers to a production of a definition, where the identifier stands in both marks; it does not say which mark identifies a symbol declaration whose marks disagree, so it does not settle this point. FFI and JSON dispatch on constants the same way, but no stated value turns on it there (kk:t778-ffi-hooks-ffitype, kk:t788-ffi-world-results, kk:t475-json-string-conversions), so they are not claimed; hooks whose result is a constant raise the reverse question, which this row does not rule. A default names a hypothesis; it discharges nothing."
-lean = "KCore recognises the four constants by KORE id (KcoreSpec/BuiltinNames.lean:156-159, mapped to the fixed symbols at FixedSignature.lean:225-228) and treats symbol'Kywd' as an inert attribute (DefinitionWf.lean:1277). That is by-id: stronger than the default where the marks part, and the same where they agree."
+reason = '''In a KORE text a symbol is its declared name: the manual gives a production's identifier as that name and uses it to reference the production when constructing terms by hand (user_manual.md:326-344), and a name is declared once (kore-syntax.md:309). symbol'Kywd' is an attribute no sentence describes, only a hint (kore-syntax.md:223-228; kk:t756-symbol-label-names), so it states nothing a reader could key on. So LE, BE, Signed and Unsigned are recognised by their ids, and two differently named symbols can never both be LE (kk:t790-hook-constant-recognition). This is the ground kk:t800-mint-kore-width's by-name takes at sorts; by-kywd stays a reading and a mutant.'''
+lean = '''KCore recognises the four constants by KORE id (KcoreSpec/BuiltinNames.lean:156-159, mapped to the fixed symbols at FixedSignature.lean:225-228) and treats symbol'Kywd' as an inert attribute (DefinitionWf.lean:1277). That is by-id, the default.'''
 
 [[parameter]]
 name = "json2string-non-json-term"
@@ -1419,23 +1222,6 @@ default = "variable-last"
 status = "decided"
 reason = '''This is kk:t476-substitution-capture-aware's kvar-position at a binder of three nonterminals (kk:t796-binder-middle-nonterminals (5), (6)). Which argument T[A / B] replaces is a fact of the operation and cannot turn on the shape of the binder it meets, so the point reads as row substitution-variable-position reads it: B, after the slash, is the KVar replaced, as in the beta rule E[V / X] of K's lambda tutorial. So (let x = x in x)[y / x] is let x = y in x, the middle x free and replaced. LLVM gives that term at PROBE19 Part B, case 04 (crates/k-rust/tests/fixtures/reference/hooks); it agrees and is not the reason, and the capture case is row binder-middle-capture's.'''
 lean = "KCore names no SUBSTITUTION hook; as a parameter (Hooks.lean:1-24) it has no value at HookParams.none: weaker than the default."
-
-[[parameter]]
-name = "binder-middle-capture"
-entry = "kk:t796-binder-middle-nonterminals"
-point = "middle-scope"
-default = "rest"
-kind = "depart"
-status = "decided"
-reason = '''Text against an implementation (a8, 2026-11-28: where the text gives a value and a backend contradicts it, the decision is rest). The text is settled: an occurrence of the bound variable in a middle nonterminal of a binder lies outside the bound term, so it is free and replaced, and one in the last nonterminal is bound and kept (kk:t796-binder-middle-nonterminals (1), (2), (6)). At the capture case, where the replacement is the binder's own bound variable, the inserted variable lands outside the binder's scope, so no capture arises and no renaming is called for. Under variable-last (the kvar-position default), (let y = x in y)[y / x] is let y = y in y; under variable-first it is let y = x in y, unchanged. LLVM gives let y = y0 in y [measured: PROBE19, crates/k-rust/tests/fixtures/reference/hooks/README.md, section PROBE19, Part B, case 05]. It renames the inserted free variable while keeping the binder, as if the middle were under the binder. That term has other free variables than the text's under either reading, so it is not an alpha-variant of either, and alpha-equivalence is outside kk:t476-substitution-capture-aware's point in any case (kk:t476-substitution-capture-aware (8)). The text and LLVM share no value at that term, so the decision is rest: a consumer computes no value for a middle-nonterminal substitution whose inserted term holds the binder's bound variable free, and records the point. Away from the capture case, LLVM agrees with the text: (let x = x in x)[y / x] is let x = y in x (case 04). Haskell has no SUBSTITUTION hook ("missing hook"), no evidence. krust follows the decision since 45ca4926a1 (crates/k-rust-backend/src/builtin/substitution.rs, MIDDLE_CAPTURE): at the capture case it records rest and variable-last and leaves the application unevaluated, a follower and no evidence. Before that it gave let y = y in y, the text's value, its own pick (PROBE19 case 05). Mutants: middle-free (the text's) and rename-inserted (LLVM's). T[M] is not reached: LLVM's interpreter does not link (undefined hook_SUBSTITUTION_substMany, case 06), a stub. A default names a hypothesis; it discharges nothing.'''
-lean = "KCore names no SUBSTITUTION hook; as a parameter (Hooks.lean:1-24) it has no value at HookParams.none, which is one of the outcomes rest allows."
-columns = [
-  { source = "text", relation = "departs", outcome = "middle occurrences free, so no capture: (let y = x in y)[y / x] is let y = y in y under variable-last, let y = x in y under variable-first", mutant = "middle-free", evidence = "krs/semantics/kore/texts/t796-binder-middle-nonterminals/entry.toml:22" },
-  { source = "llvm", relation = "departs", outcome = "(let y = x in y)[y / x] is let y = y0 in y: the inserted free variable renamed", mutant = "rename-inserted", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe19-subst-05.llvm.out" },
-  { source = "haskell", relation = "unsettled", outcome = "missing hook for SUBSTITUTION.substOne: no evaluator, no evidence", evidence = "crates/k-rust/tests/fixtures/reference/hooks/evidence-probe19-subst-05.haskell.err" },
-  { source = "kompile", outcome = "unmeasured" },
-  { source = "krust", outcome = "unmeasured" },
-]
 
 [[parameter]]
 name = "unparsekore-results"

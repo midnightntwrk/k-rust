@@ -124,6 +124,15 @@ private def declOf (n : String) : SymDecl :=
   ((symDecls hdef).find? (·.name = n)).getD ⟨"", [], [], srt "", false, []⟩
 private def iv (n : String) : Kore.Pattern := .dv (srt "SortInt") n
 
+/- The literal hook equations give add its values without any written equation.
+An unknown hook at the same signature supplies no such equation. -/
+#guard
+  let int := srt "SortInt"
+  let sym := fun n h => hsym n [int, int] int (ap "injective" :: hk h)
+  let k := { hdef with modules := hdef.modules.map fun m =>
+    { m with sentences := m.sentences ++ [sym "add" "INT.add", sym "other" "X.other"] } }
+  readingAxioms k .injectiveAttr == ((symDecls k).filter (·.name == "other")).map noConfusionSelf
+
 /-- `plus` (INT.add at Int) is in reach, and its model at literals is spec's: `plus(1, 2) = 3`. -/
 example : hookReach? hdef (declOf "plus") = some .spec := by decide
 

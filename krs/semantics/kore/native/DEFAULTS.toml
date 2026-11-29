@@ -219,17 +219,21 @@ parameter = "replaceat-empty-off-range"
 reading = "kk:t448-replaceat-empty-off-range#description"
 labels = ["KORE-NATIVE.t448-replaceat-empty-description"]
 
-# KD790, constMark: an Endianness or Signedness constant of BYTES.int2bytes or BYTES.bytes2int whose
-# id and symbol'Kywd' name different constants, or one a constant and the other none, decided rest,
-# the application staying a residual; where both marks name one constant, that constant.
-# Alternatives: by-kywd, t790-by-kywd-taken; by-id, t790-by-id-taken. Controls:
-# c796-kd790-t790-endian-swapped, c797-kd790-t790-sign-swapped, c798-kd790-t790-id-renamed and
-# c799-kd790-t790-kywd-renamed, each killing both.
+# KD790, constMark (rel51, by-id): an Endianness or Signedness constant of BYTES.int2bytes or
+# BYTES.bytes2int is the constant its id names, whatever its symbol'Kywd' holds (an id that names
+# none, a value outside BYTES' constants, t495's point). Alternatives: by-kywd, t790-by-kywd-taken
+# (killed by c797-kd790-t790-sign-swapped, c798-kd790-t790-id-renamed and
+# c799-kd790-t790-kywd-renamed); rest, t790-rest-taken (killed by those three and
+# c796-kd790-t790-endian-swapped). The same at t790 (9)'s other hooks: RANGEMAP's range constructor
+# (rmMarks, [t790-range-by-id]; t790-by-kywd-taken-range and t790-rest-taken-range, killed by
+# c1780-rangebuf-t790-kywd-renamed) and JSON.json2string's JSON-SYNTAX constructors (jsonCtorBy,
+# [t790-json-by-id]; t790-by-kywd-taken-json and t790-rest-taken-json, killed by
+# c1781-jsonk-t790-kywd-renamed).
 [[default]]
 entry = "kk:t790-hook-constant-recognition"
 parameter = "hook-constant-recognition"
-reading = "kk:t790-hook-constant-recognition#rest"
-labels = ["KORE-NATIVE.t790-marks-part-rest"]
+reading = "kk:t790-hook-constant-recognition#by-id"
+labels = ["KORE-NATIVE.t790-marks-by-id", "KORE-NATIVE.t790-range-by-id", "KORE-NATIVE.t790-json-by-id"]
 
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]
@@ -273,18 +277,15 @@ parameter = "memset-empty-value-range"
 reading = "kk:t478-memset-empty-in-range#letter"
 labels = ["KORE-NATIVE.t478-memset-empty-value-letter"]
 
-# t459, a policy at v within -128..127: alternatives t459-end-no-value-taken (c542),
-# t459-off-description-taken (c543), t459-rest-taken (both). Off dest with v outside the range no
-# entry rules: KK-WAVE0-S2-MEMSET-EMPTY-OFF.
+# t459, decided description at v within -128..127 (R51A, rel51: dest at every index): alternatives
+# t459-no-value-taken-end (c542), t459-no-value-taken-off (c543, the policy valid-end-else-none's
+# pick this replaces), t459-rest-taken (both). Off dest with v outside the range no entry rules:
+# KK-WAVE0-S2-MEMSET-EMPTY-OFF.
 [[default]]
 entry = "kk:t459-memset-empty-off-range"
 parameter = "memset-empty-off-range"
-policy = "valid-end-else-none"
-picks = ["description", "no-value"]
-labels = ["KORE-NATIVE.t459-memset-empty-end-description", "KORE-NATIVE.t459-memset-empty-off-no-value"]
-[default.controls]
-description = ["c542-bytes3-t459-memset-empty-end"]
-no-value = ["c543-bytes3-t459-memset-empty-off"]
+reading = "kk:t459-memset-empty-off-range#description"
+labels = ["KORE-NATIVE.t459-memset-empty-end-description", "KORE-NATIVE.t459-memset-empty-off-description"]
 
 # t181: alternatives at-least and rest, one edit, t181-rest-taken (c544).
 [[default]]
@@ -383,15 +384,16 @@ parameter = "chr-ord-off-range"
 reading = "kk:t174-chr-off-range#no-value"
 labels = ["KORE-NATIVE.t174-chr-no-value", "KORE-NATIVE.t174-ord-no-value"]
 
-# KDDEFCITE, chrDom: chrChar at a surrogate's number (55296 to 57343), decided rest, the application
-# staying a residual (the KK-WAVE0-S2-STR-SURROGATE ticket it answered is retired). Alternative:
-# no-value, t712-no-value-taken, killed by c820-kddefcite-t712-chrchar-surrogate (chr(55296), the
-# residual; {} under no-value). surrogate-string has no mutant (native/UNMUTATED.toml).
+# KDDEFCITE, chrDom: chrChar at a surrogate's number (55296 to 57343), decided no-value since a8's
+# ruling on KCore's rel51 (2026-11-29; rest before, the KK-WAVE0-S2-STR-SURROGATE ticket before that,
+# retired). Alternatives: rest, t712-rest-taken, and the probe t712-fffd-substitution, killed by
+# c1308-strslice-t712-chrchar-surrogate-no-value ({d}; {c(chr(55296)), d} under rest).
+# surrogate-string has no mutant (native/UNMUTATED.toml).
 [[default]]
 entry = "kk:t712-chrchar-surrogate"
 parameter = "chrchar-surrogate-number"
-reading = "kk:t712-chrchar-surrogate#rest"
-labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
+reading = "kk:t712-chrchar-surrogate#no-value"
+labels = ["KORE-NATIVE.t712-chrchar-surrogate-no-value"]
 
 # t468's point at further hooks (rel32, 2026-11-29): each family entry has a registry row of its own,
 # decided rest as t468's random-and-uuid-results is, and a row here citing the rule that answers it.
@@ -520,11 +522,17 @@ labels = ["KORE-NATIVE.t183-substr-negative-start"]
 # sort other than SortK{}, where the library's value .K is no element of that sort, has no value
 # (kore.k section 11, encodeH at hDotK). Control: native/controls/c1203-kdparam-t207-free-other-sig,
 # {}; rest's reading there, t207-free-off-sort-rest-taken, the residual c(fr(5)).
+# KDCELLSETDEF (the matcher at (5)): a rule's left side holding a Set cell collection's pattern is
+# matched as the library Set's, the frame and the element patterns holding no instance in common,
+# since under hook-carries a concatenation at a shared instance has no value (kore.k section 12,
+# lhsRole, rule t207-hook-at-declared-sort-cell-set-pattern). Control:
+# native/controls/c1985-kdcollset2-t38-cell-set-pattern; dedup's and rest's readings there,
+# t207-dedup-taken-cellset (four finals) and t207-rest-taken-cellset (the gate's ticket).
 [[default]]
 entry = "kk:t207-hook-result-sort"
 parameter = "hook-at-declared-sort"
 reading = "kk:t207-hook-result-sort#hook-carries"
-labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value"]
+labels = ["KORE-NATIVE.t207-hook-at-declared-sort", "KORE-NATIVE.t207-free-off-sort-no-value", "KORE-NATIVE.t207-hook-at-declared-sort-cell-set-pattern"]
 
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
@@ -851,62 +859,40 @@ point = "direction"
 reading = "kk:t245-rfind-direction/direction#at-or-before"
 labels = ["KORE-NATIVE.t245-direction-at-or-before"]
 
-# searchAtLength: whether the empty string occurs at index n, n the length, one choice for
-# findString(S, "", n) and rfindString(S, "", I) at I >= n (findAtLength, rfindAtLength), decided
-# rest: each application stays a residual. The entry writes no [[reading]] of the point; its
-# alternatives are the registry row's departing columns, each one edit of the rule:
-# occurs-at-length, t245-length-occurs-at-length-taken; not-at-length,
-# t245-length-not-at-length-taken; un-rebased-offset, t245-length-un-rebased-offset-taken. Control:
-# c279-strslice-search-at-length, fnd("ab", "", 2) and rfnd("ab", "", 5), the two residuals, which
-# kills all three. c274 and c275 stand at the length with a needle not empty, where the point is
-# not met.
-[[default]]
-entry = "kk:t245-rfind-direction"
-parameter = "search-at-length"
-point = "length"
-reading = "kk:t245-rfind-direction/length#rest"
-labels = ["KORE-NATIVE.t245-search-at-length-rest"]
+# searchAtLength (t245's length point) and findDom at I < 0 (kk:t184-find-negative-index) have no
+# row here since a8's ruling on KCore's rel47 (2026-11-29): the text settles each (occurs-at-length;
+# from-start), the registry rows search-at-length and find-negative-index go (rel51), and kore.k's
+# rules [t245-search-at-length-occurs-at-length] and [t184-find-negative-from-start] give the text's
+# value. Their mutants (t245-length-rest-taken, -not-at-length-taken, -un-rebased-offset-taken;
+# t184-rest-taken, t184-no-value-taken) are `hooks` in PREMISES.toml, killed by c279 and c268.
 
-# rfindBelowZero: rfindString and rfindChar at I < 0, decided rest (the registry row departs from the
-# text's -1 under at-or-before), the application staying a residual. Alternatives: the readings
-# bound-at-or-before (-1, the text column's), t494-below-zero-bound-at-or-before-taken,
-# and bound-at-or-after, t494-below-zero-bound-at-or-after-taken (the last occurrence in S); the
-# LLVM column, t494-below-zero-below-zero-no-value-taken. Controls, each killing all three:
-#   c269-strslice-rfind-neg:     rfnd("ab", "b", -1), the residual;
-#   c271-strslice-rfindchar-neg: rfch("ab", "b", -1), the residual.
+# rfindBelowZero: rfindString and rfindChar at I < 0, decided bound-at-or-before (a8's ruling on
+# KCore's rel47, 2026-11-29: the text's -1 under rfind-direction's at-or-before), a value.
+# Alternatives: the reading bound-at-or-after, t494-below-zero-bound-at-or-after-taken (the last
+# occurrence in S); the former decision rest, t494-below-zero-rest-taken; the LLVM column,
+# t494-below-zero-below-zero-no-value-taken. Controls, each killing all three:
+#   c269-strslice-rfind-neg:     rfnd("ab", "b", -1), {c(-1)};
+#   c271-strslice-rfindchar-neg: rfch("ab", "b", -1), {c(-1)}.
 [[default]]
 entry = "kk:t494-rfind-out-of-range"
 parameter = "rfind-below-zero"
 point = "below-zero"
-reading = "kk:t494-rfind-out-of-range/below-zero#rest"
-labels = ["KORE-NATIVE.t494-below-zero-rest"]
+reading = "kk:t494-rfind-out-of-range/below-zero#bound-at-or-before"
+labels = ["KORE-NATIVE.t494-below-zero-bound-at-or-before"]
 
-# findDom, and findChar through findCharDom: findString and findChar at I < 0, decided rest (the
-# registry row departs from the settled text's from-start, findString(S, T, I) = findString(S, T, 0)),
-# the application staying a residual. kk:t184-find-negative-index is settled and has no [default]:
-# the registry row carries the decision, its text column citing the entry, so this row's reading is
-# the registry's default alone. Alternatives, the registry row's departing columns: from-start,
-# t184-from-start-taken; no-value, t184-no-value-taken; both killed by c268-strslice-findchar-neg
-# (fch("ab", "b", -1), the residual).
-[[default]]
-entry = "kk:t184-find-negative-index"
-parameter = "find-negative-index"
-reading = "kk:t184-find-negative-index#rest"
-labels = ["KORE-NATIVE.t184-find-negative-rest"]
-
-# countDom (KDSTR4): countAllOccurrences(S, "") at every S, decided rest (the registry row departs
-# from both sentences, the prose's n + 1 and the second equation's no value), the application
-# staying a residual; replaceAll(S, "", R) through it (replaceAllAt), a residual too. Alternatives,
-# the registry row's departing columns: description, t176-description-taken (n + 1);
-# below-length, t176-below-length-taken (n); 1898-holds, t176-1898-holds-taken (no value). Controls:
-#   c207-strslice-t176-count-empty:      cnt("ab", ""), the residual, which kills all three;
-#   c264-strslice-t176-replaceall-empty: rpa("ab", "", "x"), the residual, which kills below-length
-#                                        (replace at 2, "xaxb") and 1898-holds (no value).
+# countDom (KDSTR4; R51A, rel51): countAllOccurrences(S, "") at every S, decided description, n + 1
+# (the registry row departs from the second equation's no value); replaceAll(S, "", R) through it
+# (replaceAllAt), replace at n + 1. Alternatives: rest, the decision this replaces, t176-rest-taken
+# (a residual); the departing column below-length, t176-below-length-taken (n); 1898-holds,
+# t176-1898-holds-taken (no value). Controls:
+#   c207-strslice-t176-count-empty:      cnt("ab", ""), {c(3)}, which kills all three;
+#   c264-strslice-t176-replaceall-empty: rpa("ab", "", "x"), {c("xaxbx")}, which kills all three
+#                                        (a residual, replace at 2 "xaxb", no value).
 [[default]]
 entry = "kk:t176-count-empty-needle"
 parameter = "count-empty-needle"
-reading = "kk:t176-count-empty-needle#rest"
-labels = ["KORE-NATIVE.t176-count-empty-rest"]
+reading = "kk:t176-count-empty-needle#description"
+labels = ["KORE-NATIVE.t176-count-empty-description"]
 
 # countDom (KDGAPS): countAllOccurrences(S, T) at a non-empty T two of whose occurrences in S overlap
 # (overlapIn, decided on the host strings), decided rest (the registry row departs from both readings,
@@ -923,23 +909,18 @@ parameter = "string-count-overlapping-occurrences"
 reading = "kk:t733-string-count-overlap#rest"
 labels = ["KORE-NATIVE.t733-count-overlap-rest"]
 
-# replaceEmptyPick (KDSTR4): replace(S, "", R, k) at k > 0, S of length n. Each pick taken where it
-# is not the policy's: t186-rest-taken (c562); the readings and columns no pick takes:
-# t186-equation-taken (c562, c563), t186-description-past-length-taken (c563),
-# t186-not-past-length-taken (c563). description-within-length-else-rest: one replaceEmptyPick rule
-# per pick, description at k <= n, rest at k > n (the empty S at every k >= 1 included). Controls,
-# by the count and haystack each text applies (read in each control's end argument):
-#   c562: rpl("ab", "", "x", 1) and rpl("ab", "", "x", 2), k <= n = 2;
-#   c563: rpl("ab", "", "x", 3), k > n = 2, and rpl("", "", "x", 1), the empty S.
+# replaceEmptyPick (KDSTR4; R51A, rel51): replace(S, "", R, k) at k > 0, S of length n, decided
+# description at every k (R before each of the first min(k, n + 1) indices), one rule. Alternatives:
+# equation, t186-equation-taken (c562, c563); the departing column not-past-length,
+# t186-not-past-length-taken (c563); rest past the length, the policy this replaces,
+# t186-rest-taken (c563). Controls:
+#   c562: rpl("ab", "", "x", 1) and rpl("ab", "", "x", 2), k <= n = 2, {c("xab", "xaxb")};
+#   c563: rpl("ab", "", "x", 3), k > n = 2, and rpl("", "", "x", 1), the empty S, {c("xaxbx", "x")}.
 [[default]]
 entry = "kk:t186-replace-empty-needle"
 parameter = "replace-empty-needle"
-policy = "description-within-length-else-rest"
-picks = ["description", "rest"]
-labels = ["KORE-NATIVE.t186-replace-empty-description", "KORE-NATIVE.t186-replace-empty-rest"]
-[default.controls]
-description = ["c562-strslice-t186-replace-empty-description"]
-rest = ["c563-strslice-t186-replace-empty-rest"]
+reading = "kk:t186-replace-empty-needle#description"
+labels = ["KORE-NATIVE.t186-replace-empty-description"]
 
 # OVLSLICE increment 1 (kore.k section 3b, and section 4's two match rules): the overload
 # restriction at covered arguments of a constructor family. Alternatives: distinct,
@@ -1059,18 +1040,10 @@ point = "update-improper-range"
 reading = "kk:t717-rangemap-update-improper-range/update-improper-range#update-no-value"
 labels = ["KORE-NATIVE.t717-update-improper-no-value"]
 
-# RANGE3: the removal at a range that holds no key, decided rest; since RANGE4 the application's
-# residual of unknown definedness, the rerun's mark read back by rmOn (kore.k section 12 (d), rmRem,
-# and removeAll's rmRemOne). Alternatives, the departure row's column mutants (the point has no
-# reading of its own, t717 (2), (4)): remove-unchanged, the text's M,
-# t717-remove-improper-range-remove-unchanged-taken; remove-no-value, the llvm column's,
-# t717-remove-improper-range-remove-no-value-taken. Control: native/controls/c1409-rangebuf-t717-remove-improper.
-[[default]]
-entry = "kk:t717-rangemap-update-improper-range"
-parameter = "rangemap-remove-improper-range"
-point = "remove-improper-range"
-reading = "kk:t717-rangemap-update-improper-range/remove-improper-range#rest"
-labels = ["KORE-NATIVE.t717-remove-improper-rest", "KORE-NATIVE.t717-remove-all-improper-rest"]
+# The removal at a range that holds no key takes no row: t717 (2) settles it, the text's M (row
+# rangemap-remove-improper-range dropped, a8's ruling on KCore's rel51, 2026-11-29; R51A). kore.k's
+# rules t717-remove-improper-unchanged and t717-remove-all-improper-unchanged, mutants
+# t717-remove-rest-taken and t717-remove-no-value-evidence (c1409).
 
 # RANGE4: size of a range map counts its entries with contiguous entries of one value merged, however
 # the map was built (kore.k section 12 (d), rmMerge). Alternative as-written: t736-as-written-taken
@@ -1101,8 +1074,8 @@ labels = ["KORE-NATIVE.t476-variable-last"]
 entry = "kk:t476-substitution-capture-aware"
 parameter = "substitution-uncovered-argument"
 point = "uncovered-argument"
-reading = "kk:t476-substitution-capture-aware/uncovered-argument#uncovered-rest"
-labels = ["KORE-NATIVE.t476-uncovered-rest"]
+reading = "kk:t476-substitution-capture-aware/uncovered-argument#uncovered-no-value"
+labels = ["KORE-NATIVE.t476-uncovered-no-value"]
 
 # T770 (kore.k section 18, the either-or sentence of IOInt and IOString; t770NoModel, read by
 # ioResultBy after the unit law's check): a symbol t401's scope test selects at a sort named

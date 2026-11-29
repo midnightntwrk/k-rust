@@ -2,12 +2,13 @@
 //! small text. When krust's behaviour at a row is changed to record its reading, the test of that
 //! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
 //! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
-//! `binder-middle-capture`, `substitution-variable-position`, `bytes-pad-added-length`,
-//! `start-counter`, and `requires-of-several-values-or` and `requires-predicate-at-bool` at a term
-//! equation's `requires`, below). `start-counter` is recorded where a run starts from a kompiled
-//! definition's admitted start (krun's route); the routes that still run the assembled
-//! initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass no start
-//! readings (docs/compatibility.md, pending).
+//! `substitution-variable-position`, `bytes-pad-added-length`, `start-counter`, and
+//! `requires-of-several-values-or` and `requires-predicate-at-bool` at a term equation's
+//! `requires`, below; `binder-middle-capture` is no row since KCore's rel51 settled its point,
+//! and its test shows krust's refusal there). `start-counter` is recorded where a run starts
+//! from a kompiled definition's admitted start (krun's route); the routes that still run the
+//! assembled initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass no
+//! start readings (docs/compatibility.md, pending).
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
@@ -31,21 +32,6 @@
 //!   equation's at the evaluator's attempts, record both; ticket krust-equation-requires-readings.
 //! - `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
 //!   ticket krust-constructor-attribute-sites.
-//! - `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
-//!   krust-string-code-point-term-layer:
-//!   - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
-//!     only rfind-direction's `at-or-before` (there a strict run stops, at rfind-direction);
-//!   - the term layer (`==K`, matching, unification, apartness), which separates two `String`
-//!     values whose byte spellings agree (`"Ā"`, `"\xc4\x80"`);
-//!   - `String2Token` at a `Bytes`-kind sort of a `String` holding a code point above U+00FF,
-//!     which names no element, where the byte sense names the token of its UTF-8 bytes.
-//! - `string-replace-large-count` and `string-replace-overlapping-occurrences`: at
-//!   `replace(S, N, R, K)`, which has no evaluator, the definition's `domains.md` equations give
-//!   the value, replacing through the last match at a count of 2^64 or more
-//!   (`replace-through-last-match`) and consuming each match where two occurrences share a code
-//!   point (`consume-disjoint-matches`); no step records either and a strict run does not stop.
-//!   `replaceAll` records the latter (`builtin::string`'s `replace_all`); ticket
-//!   krust-replace-equation-rows.
 //! - `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
 //!   apartness), which separates two `Array` values written by the library's private `arr`
 //!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
@@ -58,6 +44,12 @@
 //!   keyword another or none), krust gives the by-id value with no record and a strict run does
 //!   not stop; where they agree, as on every kompiled text, every reading gives that value;
 //!   ticket krust-hook-constant-recognition.
+//!
+//! KCore's rel51 dropped `string-code-point-above-255`, `string-replace-large-count` and
+//! `string-replace-overlapping-occurrences` from this list: their entries are settled at the
+//! values krust gives silently (code points at every site, the term layer included; the
+//! equations' replacement through the last match at a count of 2^64 or more; disjoint matches),
+//! so those sites read no row.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
@@ -2287,14 +2279,18 @@ fn a_binder_middle_substitution_records_its_variable_position() {
     );
 }
 
-/// binder-middle-capture (kk:t796-binder-middle-nonterminals, point middle-scope, decided
-/// `rest`): `(let y = x in y)[y / x]`, the replacement `y` landing in the middle nonterminal and
-/// holding the binder's bound variable free. The default `rest` names no value, so a
-/// default-mode run gives none: its one leaf holds the application unevaluated, not the text's
-/// `let y = y in y` nor a renamed term, and records `rest` (beside `variable-last`, under which
-/// the case arises, and substitution-variable-position's, on which that rests). A strict run
-/// stops before the step at the point. Moved: krust gave `let y = y in y`
-/// with no record and a strict run stepped to it (ticket krust-binder-middle-substitution).
+/// The capture case of kk:t796-binder-middle-nonterminals' point middle-scope:
+/// `(let y = x in y)[y / x]`, the replacement `y` landing in the middle nonterminal and holding
+/// the binder's bound variable free. The point is settled (`middle-free`, KCore's rel51 dropped
+/// the row binder-middle-capture), at a value krust does not compute yet: a default-mode run
+/// takes `variable-last` (under which the case arises, and substitution-variable-position's, on
+/// which that rests), records it, and refuses the step's application naming ticket
+/// krust-rel51-pending-binder-middle-capture, ending on neither the text's `let y = y in y` nor
+/// any other value. A strict run stops before the step at binder-middle-variable-position.
+/// Moved: krust gave `let y = y in y` with no record and a strict run stepped to it (ticket
+/// krust-binder-middle-substitution); then the default-mode run recorded the row's `rest`,
+/// stuck on the application, and the strict run stopped at binder-middle-capture (cause: KCore's
+/// rel51).
 #[test]
 fn a_binder_middle_capture_gives_no_value() {
     let body = let_in("y", &exp_var("x"), &exp_var("y"));
@@ -2309,27 +2305,18 @@ fn a_binder_middle_capture_gives_no_value() {
             strict.as_slice(),
             [leaf] if leaf.pattern.term == internal_term(&definition, &go(&body))
                 && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
-                    if names_point(reason, "binder-middle-capture"))
+                    if names_point(reason, "binder-middle-variable-position"))
                 && leaf.readings().is_empty()
         ),
         "{strict:#?}"
     );
-    let unevaluated = internal_term(
-        &definition,
-        &format!("done{{}}({})", subst_one(&body, &exp_var("y"), "x")),
-    );
-    assert_ne!(unevaluated, text_value);
     let default = executing(&definition, &body, ReadingMode::Default);
     assert!(
         matches!(
             default.as_slice(),
-            [leaf] if leaf.pattern.term == unevaluated
-                && matches!(leaf.halt_reason, HaltReason::Stuck)
+            [leaf] if leaf.pattern.term != text_value
+                && !matches!(leaf.halt_reason, HaltReason::Stuck)
                 && leaf.readings() == [
-                    ParameterReading {
-                        parameter: "binder-middle-capture",
-                        reading: "rest",
-                    },
                     ParameterReading {
                         parameter: "binder-middle-variable-position",
                         reading: "variable-last",
@@ -2337,6 +2324,10 @@ fn a_binder_middle_capture_gives_no_value() {
                     SUBSTITUTION_VARIABLE_LAST,
                 ]
         ),
+        "{default:#?}"
+    );
+    assert!(
+        format!("{default:?}").contains("krust-rel51-pending-binder-middle-capture"),
         "{default:#?}"
     );
 }

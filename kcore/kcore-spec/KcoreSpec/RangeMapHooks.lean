@@ -60,12 +60,12 @@ there is none. A range argument that is not a proper Int range (`r|->`, `update`
 maps with a key in common (`_RangeMap_`), and a key in no interval (`lookup`, `find_range`). These
 are the RANGEMAP rows of `silentTable` (`rangeMapSilent_silentTable`). -/
 def rangeMapSilent : List (Sym × (List GroundTerm → Bool)) :=
-  [(rmElem, fun _ => true), (rmConcat, fun _ => true), (rmLookup, fun _ => true),
+  [(rmElem, fun vs => rmElemSilent vs), (rmConcat, fun _ => true), (rmLookup, fun _ => true),
    (rmFindRange, fun _ => true), (rmUpdate, fun _ => true), (rmRemove, fun _ => true),
    (rmRemoveAll, fun _ => true)]
 
-/-- `silentTable` holds `rangeMapSilent`'s rows: the same keys, each silent everywhere. -/
-theorem rangeMapSilent_silentTable : ∀ e ∈ rangeMapSilent, silentKey e.1 = true ∧ ∀ vs, silent e.1 vs = true := by
+/-- `silentTable` holds `rangeMapSilent`'s rows: the same keys and argument predicates. -/
+theorem rangeMapSilent_silentTable : ∀ e ∈ rangeMapSilent, silentKey e.1 = true ∧ ∀ vs, silent e.1 vs = e.2 vs := by
   intro e he
   simp only [rangeMapSilent, List.mem_cons, List.not_mem_nil, or_false] at he
   rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨by decide +kernel, fun _ => rfl⟩
@@ -126,6 +126,22 @@ theorem rmTriples_of_rangesOK : ∀ {es : Entries}, rangesOK es = true → (rmTr
 /-- A proper range term reads back as its bounds. -/
 theorem asRange_rangeT {a b : Int} (h : a < b) : asRange (rangeT a b) = some (a, b) := by
   simp [asRange, rangeT, asKInt, kint, asInt, int, h]
+
+/-- On Int ranges, equal element results determine the interval and the stored value.
+Empty and reversed ranges contribute no result. -/
+theorem rmElem_injective {a b x y : Int} {v w m : GroundTerm}
+    (h : hook rmElem [rangeT a b, v] = some (some m))
+    (h' : hook rmElem [rangeT x y, w] = some (some m)) :
+    (rangeT a b, v) = (rangeT x y, w) := by
+  have graph (i j : Int) (z : GroundTerm) :
+      hook rmElem [rangeT i j, z] =
+        some (if i < j then some (rmV [(rangeT i j, z)]) else none) := by
+    change some ((asRange (rangeT i j)).map _) = _
+    by_cases hij : i < j <;> simp [asRange, rangeT, asKInt, kint, asInt, int, hij]
+  rw [graph] at h h'
+  split at h <;> cases h
+  split at h' <;> cases h'
+  rfl
 
 /-- Insertion by lower bound permutes. -/
 theorem rmInsert_perm (t : RmTriple) : ∀ l : List RmTriple, (rmInsert t l).Perm (t :: l)

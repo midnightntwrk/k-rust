@@ -1997,25 +1997,33 @@ fn from_token(
 /// float-literal-above-range decides: its above-range text, the term the literal itself loads as,
 /// so a hook applied to it reads that row as at the literal.
 ///
-/// A string outside Float's syntax (`inf`, ` 1.0`, `1.0p24`, kk:t470-string2float-off-syntax) is
-/// the open point string2float-off-syntax, decided `rest`: krust computes no value there, so a
-/// default-mode run leaves the application unevaluated as krust's own pick `unspecified` (not the
-/// registry's `rest`) and records it, as at float-to-int-non-finite, and a strict run stops
-/// there. A string whose
-/// suffix has a field of 0 (row float-literal-forms, which names no format there), a field of 1,
-/// or a text beyond the bound is the unsupported-hook outcome.
+/// A string of Float's syntax under neither the productions nor the prose's form (`inf`, ` 1.0`,
+/// `1.0p24`, `+NaN`, `abc`) has no value: "The String will be represented in the syntax of the
+/// `Float` sort" (`domains.md`:1799-1801) states the strings the conversion converts, these fall
+/// outside them, and there the function is "not defined" (`domains.md`:14-15), so the
+/// application is `\bottom` in every model, in every reading mode, recording nothing
+/// (kk:t470-string2float-off-syntax, settled). A signed point-led mantissa (`+.5`, `-.5`) is the
+/// prose's form only, row float-literal-forms's point, whose policy this build has no rule for
+/// (`open_point::KNOWN_POLICIES`), so it is refused, as is a string whose suffix has a field of 0
+/// (the productions' form only, the same row), a field of 1, or a text beyond the bound: the
+/// unsupported-hook outcome.
 fn string_to_float(hook: &str, arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity(hook, arguments, 1)?;
     let Some(text) = super::string::read_string(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
     if !is_float_syntax(text) {
-        use crate::open_point::{OpenPoint, UNSPECIFIED, chosen_or_picked, is_krust_pick};
-        let point = OpenPoint::STRING2FLOAT_OFF_SYNTAX;
-        let reading = chosen_or_picked(point, false, UNSPECIFIED);
-        return super::at_open_point(point, &[reading], &arguments[0], || {
-            is_krust_pick(point, reading).then_some(super::Stated::Nothing)
-        });
+        let prose_form_only = text
+            .strip_prefix(['+', '-'])
+            .is_some_and(|unsigned| unsigned.starts_with('.') && is_float_syntax(unsigned));
+        if prose_form_only {
+            return Ok(out_of_range(format!(
+                "this backend does not evaluate String2Float at {text:?}: a signed point-led \
+                 mantissa is the prose's form only, row float-literal-forms, whose policy this \
+                 build has no rule for"
+            )));
+        }
+        return Ok(BuiltinResult::Bottom(super::Undefinedness::Stated));
     }
     Ok(match canonical_float_text(text) {
         Ok(canonical) => BuiltinResult::Value(canonical_float_term(canonical)),
@@ -3510,37 +3518,44 @@ mod tests {
             value(evaluate("STRING.string2float", &[string("1.0e400")])),
             float("1.e400p53x11")
         );
-        // Strings outside Float's syntax are the open point string2float-off-syntax, decided
-        // rest: a default-mode evaluation records krust's pick `unspecified` and leaves the
-        // application unevaluated, a strict one stops there.
+        // kk:t470-string2float-off-syntax's eight strings, and `1.0x8` (kk:t90-float-literal-forms
+        // (4)), are of Float's syntax under neither the productions nor the prose's form, where
+        // String2Float has no value: `\bottom` in every model, in every reading mode, recording no
+        // reading. Moved: a default-mode evaluation recorded krust's pick `unspecified` at the
+        // row string2float-off-syntax and left the application unevaluated, and a strict one
+        // stopped there (cause: KCore's rel51 dropped the row, its entry settled at no value).
         {
-            use crate::builtin::open_point_scopes::in_mode;
-            use crate::open_point::{OpenPoint, ReadingMode};
-            for text in ["inf", " 1.0", "1.0p24", "+NaN", "abc", ""] {
+            use crate::builtin::{Undefinedness, open_point_scopes::in_mode};
+            use crate::open_point::ReadingMode;
+            for text in [
+                "abc", "", " 1.0", "1,5", "+NaN", "1.0p24", "inf", "nan", "1.0x8",
+            ] {
                 let arguments = [string(text)];
-                let evaluation = || evaluate("STRING.string2float", &arguments);
-                assert!(
-                    in_mode(ReadingMode::Strict, evaluation).is_err(),
-                    "{text:?}"
-                );
-                match in_mode(ReadingMode::Default, evaluation) {
-                    Ok((
-                        BuiltinResult::Unsupported(UnsupportedHookReason::Unspecified {
-                            point: Some(point),
-                            ..
-                        }),
-                        readings,
-                    )) => {
-                        assert_eq!(point, OpenPoint::STRING2FLOAT_OFF_SYNTAX, "{text:?}");
-                        assert!(
-                            readings
-                                .iter()
-                                .any(|reading| reading.parameter == "string2float-off-syntax"
-                                    && reading.reading == crate::open_point::UNSPECIFIED),
-                            "{text:?}: {readings:?}"
-                        );
-                    }
-                    other => panic!("{text:?}: {other:?}"),
+                for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                    assert_eq!(
+                        in_mode(mode, || evaluate("STRING.string2float", &arguments)),
+                        Ok((BuiltinResult::Bottom(Undefinedness::Stated), Vec::new())),
+                        "{text:?} in {mode:?}"
+                    );
+                }
+            }
+            // A signed point-led mantissa is the prose's form only, row float-literal-forms's
+            // point, whose policy this build has no rule for: refused, never `\bottom`.
+            for text in ["+.5", "-.5", "-.5e2f"] {
+                let arguments = [string(text)];
+                for mode in [ReadingMode::Default, ReadingMode::Strict] {
+                    assert!(
+                        matches!(
+                            in_mode(mode, || evaluate("STRING.string2float", &arguments)),
+                            Ok((
+                                BuiltinResult::Unsupported(
+                                    UnsupportedHookReason::ArgumentOutOfRange { .. }
+                                ),
+                                ref readings,
+                            )) if readings.is_empty()
+                        ),
+                        "{text:?} in {mode:?}"
+                    );
                 }
             }
         }

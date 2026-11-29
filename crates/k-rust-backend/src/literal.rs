@@ -37,11 +37,9 @@
 //! undecided) by every evaluation outside a run; an attempt whose left-hand side cannot match
 //! takes no reading.
 //!
-//! No hook builds a `Float` from text: `STRING.string2float` and `STRING.float2string` have no
-//! evaluator (their applications are the unsupported-hook outcome). An evaluator added for them
-//! must read `String2Float`'s argument as a literal is read (AM-8), and treat `Float2String`'s
-//! spelling of every value as open: the round trip `domains.md` states fixes the value a text
-//! reads back as, not the text.
+//! `STRING.string2float` reads its argument as a literal is read (AM-8), and `Float2String`'s
+//! spelling of every value is open, k-rust's class `float-spelling`: the round trip `domains.md`
+//! states fixes the value a text reads back as, not the text (`builtin::float`).
 
 use std::{cell::RefCell, sync::Arc};
 

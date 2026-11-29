@@ -26,9 +26,9 @@
 
   Hooked functional, `LibEv.functional_ev` (one kernel decision per list):
   - `fun_entailed`: the 64 sentences of symbols that are not partial, for every H;
-  - `funInt_entailed`: `--Float` (25), `exponentBitsFloat` (117), `isNaN` (143), `precisionFloat` (159), of
+  - `funInt_entailed`: `--Float` (25), `absFloat` (103), `exponentBitsFloat` (117), `isNaN` (143), `precisionFloat` (159), of
     `floatLitTotal`, for every H (`floatShapeOK`, from `coreOK`);
-  - `funSilent_entailed`: the eight sentences of symbols of `totalSilentKeys` (44, 103, 108, 113, 119, 134, 162, 173), for
+  - `funSilent_entailed`: the seven sentences of symbols of `totalSilentKeys` (44, 108, 113, 119, 134, 162, 173), for
     every H meeting `silentTotal`. test/LibEvFloatFlt.lean states the nine FLOAT ones one by one too.
   Collection law: `laws_entailed`, for every H (LibEvLaw.lean).
 
@@ -80,11 +80,11 @@ def funIdx : List Nat :=
    104, 120, 124, 149, 150, 152, 154, 155, 158, 160, 161, 163, 164, 169, 170, 171, 172]
 
 /-- Hooked functional: the sentences of symbols of `floatLitTotal`. -/
-def funIntIdx : List Nat := [25, 117, 143, 159]
+def funIntIdx : List Nat := [25, 103, 117, 143, 159]
 
 /-- Hooked functional: the sentences of symbols of `totalSilentKeys`. -/
 def funSilentIdx : List Nat :=
-  [44, 103, 108, 113, 119, 134, 162, 173]
+  [44, 108, 113, 119, 134, 162, 173]
 
 /-- Collection law. -/
 def lawIdx : List Nat := [79, 80, 81, 83, 84, 85, 86, 88, 89]

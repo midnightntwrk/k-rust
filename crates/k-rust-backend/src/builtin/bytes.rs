@@ -305,11 +305,12 @@ impl Replacement {
 ///   (`Undefinedness::Stated`).
 /// - At `N >= 1`, `INDEX < 0` with `0 <= INDEX + N < L`: `INDEX + N` is a valid index and the
 ///   description names no element at a negative start; no sentence rules it. That is the open
-///   point bytes-negative-start (kk:t447-replaceat-memset-negative-start, unsettled between
-///   `no-value` and `rest`), whose default `no-value` a default-mode run takes and records: the
-///   application has no value ([`negative_start`]).
+///   point bytes-negative-start (kk:t447-replaceat-memset-negative-start, whose readings are
+///   `no-value` and `rest`; KCore decides `no-value`), whose default `no-value` a default-mode
+///   run takes and records: the application has no value ([`negative_start`]).
 /// - At `N = 0`, `INDEX < 0` or `INDEX > L`: the open point replaceat-empty-off-range
-///   (kk:t448-replaceat-empty-off-range, unsettled between `letter`, `description` and `rest`).
+///   (kk:t448-replaceat-empty-off-range, whose readings are `letter`, `description` and `rest`;
+///   KCore decides `description`, no pick of krust's is left there).
 ///   Its default `description` reads the `#False` sentence of the replaced positions: an empty
 ///   `SRC` replaces none, so none lies outside `DEST`, and the result is `DEST`. A default-mode
 ///   run takes it, records it, and gives `DEST` ([`empty_off_range`]); a strict run stops at a
@@ -1608,8 +1609,9 @@ mod tests {
     /// their entries had no registry row, then stopped in both modes while their parameters were
     /// undecided. KCore decided them (DECIDE4): at bytes-negative-start a default-mode run takes
     /// `no-value`, records it, and gives no value, while a strict run stops. At
-    /// replaceat-empty-off-range a default-mode run takes `rest`, records it, and leaves the
-    /// application unevaluated, its definedness unknown, while a strict run stops (moved: it
+    /// replaceat-empty-off-range, then decided `rest`, a default-mode run took `rest`, recorded
+    /// it, and left the application unevaluated, its definedness unknown, while a strict run
+    /// stopped (moved: it
     /// stopped in default mode too, taking no reading, after DECIDE4 first landed; rest:
     /// recorded). Outside a scope either application is left unevaluated, its definedness
     /// unknown. Moved: at replaceat-empty-off-range a default-mode run took `rest` and left the

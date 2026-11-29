@@ -26,8 +26,8 @@ theorem spec64 : spec? 53 11 = some Format.binary64 := by
 example (a q : Int) : nearest? Format.binary32 a q = tnNearest? 24 8 a q := nearest?_eq_tn spec32 a q
 example (a q : Int) : nearest? Format.binary64 a q = tnNearest? 53 11 a q := nearest?_eq_tn spec64 a q
 example : held? Format.binary32 = tnHeld? 24 8 := held?_eq_tn spec32
-example : sum? Format.binary64 = sumBy (tnHeld? 53 11) := by
-  rw [sum?_eq_sumBy, held?_eq_tn spec64]
+example : sumBy (held? Format.binary64) = sumBy (tnHeld? 53 11) := by
+  rw [held?_eq_tn spec64]
 
 /-! ## A result is a datum of the format, none nearer, even at a tie -/
 

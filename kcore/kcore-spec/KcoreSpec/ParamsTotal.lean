@@ -29,7 +29,7 @@
     admits meet it. `HookParams.totals` does in every semantics (`silentTotal_totals`), and under it
     such a symbol has a value at every argument list of its sorts (`total_hook_value`).
   - `Semantics.floatShapeOK c`: every value of sort Float is a Float literal (`shape_float`); then
-    `--Float`, `isNaN`, `precisionFloat` and `exponentBitsFloat` (`floatLitTotal`) have a value at every Float
+    `--Float`, `absFloat`, `isNaN`, `precisionFloat` and `exponentBitsFloat` (`floatLitTotal`) have a value at every Float
     (`fmt_total`), the third case of `total_hook_value`.
 -/
 import KcoreSpec.CallRank
@@ -203,11 +203,11 @@ theorem total_of_restTotal_nil {c : Semantics} {H : HookParams} (h : RestTotal c
 /-- The interpreted symbols with silent points that the builtin text declares `total`: at a silent
 point of one, the text states that a value of the result sort exists and not which. domains.md
 (K 7.1.337): `Bytes2Int` 2082, `Int2Bytes` 2083, `isInfinite`
-1545, `absFloat` 1608, `floorFloat` 1610, `ceilFloat` 1611, `truncFloat` 1612,
+1545, `floorFloat` 1610, `ceilFloat` 1611, `truncFloat` 1612,
 `replaceAll` 1852, `countAllOccurrences` 1855
 (checked against the builtin text by test/SilentTotal.lean). -/
 def totalSilentKeys : List Sym :=
-  [bytes2Int, int2Bytes, floatIsInfinite, floatAbs,
+  [bytes2Int, int2Bytes, floatIsInfinite,
    floatFloor, floatCeil, floatTrunc, stringCountAll, stringReplaceAll]
 
 theorem totalSilentKeys_silent : ∀ f ∈ totalSilentKeys, silentKey f = true := by decide +kernel
@@ -218,7 +218,7 @@ theorem totalSilentKeys_hook : ∀ f ∈ totalSilentKeys, (hook f []).isSome = t
 theorem totalSilentKeys_everywhere : ∀ f ∈ totalSilentKeys, ∀ vs, silent f vs = true := by
   intro f hf vs
   simp only [totalSilentKeys, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- `totalSilent`'s symbols are among them. -/
 theorem totalSilent_sub : ∀ f ∈ totalSilent, f ∈ totalSilentKeys := by decide
@@ -242,13 +242,13 @@ theorem fallbackTotal_of_silentTotal {c : Semantics} {H : HookParams} (h : (c.wi
   exact Option.isSome_iff_exists.mp this
 
 /-- A value of the result sort of each symbol of `totalSilentKeys`: the argument for a Float result
-(each such symbol has one argument, of sort Float), and `false`, `0`, `""`, the empty Bytes for
-Bool, Int, String, Bytes. -/
+(each such symbol has one argument, of sort Float), the datum's infinity test for Bool, and `0`, `""`, the empty Bytes for
+Int, String, Bytes. -/
 def totalsVal (f : Sym) (vs : List GroundTerm) : Option GroundTerm :=
   match lookupSig hookSigs f with
   | some k =>
     if k.result == Srt.float then vs.head?
-    else if k.result == Srt.bool then some (bool false)
+    else if k.result == Srt.bool then some (bool ((vs.head? >>= asDatum).any KFloat.isInf))
     else if k.result == Srt.int then some (int 0)
     else if k.result == Srt.string then some (strV [])
     else if k.result == Srt.bytes then some (bytesV [])
@@ -283,7 +283,7 @@ theorem totalsVal_sort (c : Semantics) {k : CtorSig} (hk : k ∈ hookSigs) (hkey
     exact ⟨v, by simp [hr], by rw [hr]; exact h1⟩
   · simp only [List.contains_iff_mem, List.mem_cons, List.not_mem_nil, or_false] at hr
     rcases hr with hr | hr | hr | hr <;> rw [hr]
-    · exact ⟨bool false, by simp +decide [hr], rfl⟩
+    · exact ⟨bool ((vs.head? >>= asDatum).any KFloat.isInf), by simp +decide [hr], rfl⟩
     · exact ⟨int 0, by simp +decide [hr], rfl⟩
     · exact ⟨strV [], by simp +decide [hr], rfl⟩
     · refine ⟨bytesV [], by simp +decide [hr], ?_⟩
@@ -402,12 +402,12 @@ theorem asDatum_sorted {c : Semantics} (hf : c.floatShapeOK = true) {v : GroundT
   | none => exact ⟨KFloat.tnUnpack p e b, by simp [asDatum, hs, ht hs]⟩
 
 /-- FLOAT's symbols of one Float that the text declares `total` (domains.md 1544, 1511, 1519) and
-that are no key of `silentTable`: `--Float`, `isNaN`, `precisionFloat` and `exponentBitsFloat`. `hook` gives
+that are no key of `silentTable`: `--Float`, `absFloat`, `isNaN`, `precisionFloat` and `exponentBitsFloat`. `hook` gives
 each a value at every Float literal, and none at a value of sort Float that is no literal, which a
 semantics with `floatShapeOK` does not have. -/
-def floatLitTotal : List Sym := floatNeg :: floatIsNaN :: floatResInt
+def floatLitTotal : List Sym := floatNeg :: floatAbs :: floatIsNaN :: floatResInt
 
-/-- `--Float`, `isNaN`, `precisionFloat` and `exponentBitsFloat` take one Float. -/
+/-- `--Float`, `absFloat`, `isNaN`, `precisionFloat` and `exponentBitsFloat` take one Float. -/
 theorem floatLitTotal_args : ∀ k ∈ hookSigs, floatLitTotal.contains k.name = true → k.args = [Srt.float] := by
   decide +kernel
 
@@ -419,14 +419,14 @@ theorem hook_floatPrecision (vs : List GroundTerm) :
 theorem hook_floatExponentBits (vs : List GroundTerm) :
     hook floatExponentBits vs = some (flFmt (fun (_ e : Nat) => (e : Int)) vs) := rfl
 
-/-- **`--Float`, `isNaN`, `precisionFloat` and `exponentBitsFloat` have a value at every Float, under
+/-- **`--Float`, `absFloat`, `isNaN`, `precisionFloat` and `exponentBitsFloat` have a value at every Float, under
 `floatShapeOK`**: `hook`'s, whether the literal's datum is Not-a-Number, and the literal's precision
 or exponent width. -/
 theorem fmt_total {c : Semantics} (h : c.floatShapeOK = true) {f : Sym} (hf : f ∈ floatLitTotal)
     {vs : List GroundTerm} (hvs : c.sortsOf vs = some [Srt.float]) : ∃ w, hook f vs = some (some w) := by
   obtain ⟨v, rfl, hv⟩ := sortsOf_one hvs
   simp only [floatLitTotal, floatResInt, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl
+  rcases hf with rfl | rfl | rfl | rfl | rfl
   · obtain ⟨p, e, b, rfl, hok⟩ := shape_float h hv
     have hh : hook floatNeg [.dv Srt.float (.float p e b)] =
         some (flOr (fl1 fun _ => KFloat.neg?) (tfl1 fun _ _ => KFloat.neg?) _) := rfl
@@ -437,6 +437,16 @@ theorem fmt_total {c : Semantics} (h : c.floatShapeOK = true) {f : Sym} (hf : f 
       have ht : thinAt p e = true := (Bool.and_eq_true_iff.mp (show KFloat.thinOK p e b = true by
         simpa [KFloat.ok, hs] using hok)).1
       simp [flOr, fl1, tfl1, asFloat, asThin, hs, ht, KFloat.neg?]
+  · obtain ⟨p, e, b, rfl, hok⟩ := shape_float h hv
+    have hh : hook floatAbs [.dv Srt.float (.float p e b)] =
+        some (flOr (fl1 fun _ => KFloat.abs?) (tfl1 fun _ _ => KFloat.abs?) _) := rfl
+    rw [hh]
+    cases hs : KFloat.spec? p e with
+    | some sp => simp [flOr, fl1, asFloat, hs, KFloat.abs?]
+    | none =>
+      have ht : thinAt p e = true := (Bool.and_eq_true_iff.mp (show KFloat.thinOK p e b = true by
+        simpa [KFloat.ok, hs] using hok)).1
+      simp [flOr, fl1, tfl1, asFloat, asThin, hs, ht, KFloat.abs?]
   · obtain ⟨u, hu⟩ := asDatum_sorted h hv
     have hh : hook floatIsNaN [v] = some (flTest KFloat.isNaN [v]) := rfl
     exact ⟨bool (KFloat.isNaN u), by rw [hh]; simp [flTest, hu]⟩
@@ -450,7 +460,7 @@ theorem fmt_total {c : Semantics} (h : c.floatShapeOK = true) {f : Sym} (hf : f 
 /-- **A symbol the text declares `total` has a value at every argument list of its sorts, under an
 interpretation the text admits**: off `partialHooks` `hook`'s (`hook_total`, where the sorts
 interpreted symbols read have their shapes), on `totalSilentKeys` `hook`'s or, at a silent point,
-the interpretation's, and `--Float`, `isNaN`, `precisionFloat`, `exponentBitsFloat` (`floatLitTotal`) `hook`'s where every
+the interpretation's, and `--Float`, `absFloat`, `isNaN`, `precisionFloat`, `exponentBitsFloat` (`floatLitTotal`) `hook`'s where every
 Float value is a Float literal (`fmt_total`). Every interpreted symbol the text declares `total` is
 one of the three (test/SilentTotal.lean). -/
 theorem total_hook_value {c : Semantics} (hs : c.shapesOK = true) (ht : c.silentTotal) {k : CtorSig}

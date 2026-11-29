@@ -34,7 +34,7 @@
   | `BYTES.length` | DOM 2201 "the length of a `Bytes` term"; `total` 2205 |
   | `BYTES.concat` | DOM 2212-2213 "concatenating two `Bytes` objects"; `total` 2216 |
 
-  The six rows with a region where the prose states that there is no value, and no unstated region
+  The five rows with a region where the prose states that there is no value, and no unstated region
   (none is a key of `silentTable`, each is among `partialHooks`, `groups`): `hook` gives no value
   exactly on the region (`*_none`, at every argument list of literals; every argument list of the
   signature is one under `shapesOK`, `covered_bii`, `covered_bi`), and there Γ states ⊥ in every
@@ -46,13 +46,13 @@
   | `BYTES.get` | DOM 2114-2115 "The result is `#False` if `index` is not a valid index (see above)"; 2118, no `total` | index < 0, index ≥ length |
   | `BYTES.substr` | DOM 2124-2126 the range `[startIndex..endIndex)`; 2136-2139 "The function is not total: … is `#Bottom` if `startIndex <Int 0` or `endIndex <Int startIndex` or `lengthBytes(B) <Int endIndex`"; 2132, no `total` | start < 0, end < start, length < end |
   | `BYTES.padRight`, `BYTES.padLeft` | DOM 2172-2177 "The result is `#False` if `value` is not in the range `[0..255]`, or if the length is negative"; 2183, 2184, no `total`; the `#Ceil` rules 2241-2242 state the same region (a simplification block: a consequence, not a source) | length < 0, value < 0, value > 255 |
-  | `BYTES.replaceAt` | DOM 2143-2144 "equal to `dest` except the `N` elements starting at `index` are replaced with the contents of `src`" (N the length of `src`), 2146-2147 "The result is `#False` if `index` + `N` is not a valid index"; 2152, no `total`. The defining sentence names N elements of `dest` exactly when 0 ≤ index and index + N ≤ length, and has a value there, the last byte included (index + N = length: `boundary_hook`); the `#False` sentence is read of every other range, one that leaves `dest` (ruling 1 below) | index < 0, index + N > length (`replaceAt_none`, `replaceAt_bot`) |
 
-  The three keys of `silentTable`:
+  The four keys of `silentTable`:
 
   | row | prose | where `hook` gives no value | silent predicate |
   |---|---|---|---|
-  | `BYTES.memset` | DOM 2158-2164 "This will throw an exception if `index` + `count` is not a valid index. The acceptable range of values for `v` is -128 to 127. This will throw an exception if `v` is outside of this range"; 2167, no `total` | index < 0, count < 0, index + count > length, v < -128, v > 127 (`memset_none`); a value at index + count = length, the count bytes being the last ones (ruling 2) | true at every argument list (`keys_silent`): the whole region is unstated |
+  | `BYTES.replaceAt` | DOM 2143-2147 | index < 0 or index + N > length | empty src |
+  | `BYTES.memset` | DOM 2158-2164 "This will throw an exception if `index` + `count` is not a valid index. The acceptable range of values for `v` is -128 to 127. This will throw an exception if `v` is outside of this range"; 2167, no `total` | index < 0, count < 0, index + count > length, v < -128, v > 127 (`memset_none`); a value at index + count = length, the count bytes being the last ones (ruling 2) | false at negative counts, nonempty negative starts and empty off-range writes with signed-byte v |
   | `BYTES.int2bytes` | DOM 2065-2072; `total` 2083 | length < 0 (`int2Bytes_none`), and an Endianness that is no constructor of BYTES | true at every argument list: a negative length is not described, and `total` says a value exists, not which |
   | `BYTES.bytes2int` | DOM 2059-2063; `total` 2082 | nowhere at an argument list of the signature under `shapesOK` (`covered_bytes2Int`): only at an Endianness or Signedness that is no constructor of BYTES (DOM 2043-2044, 2053-2054 give two each) | true at every argument list; the region is empty where the two sorts have only BYTES' constructors, so the prose covers every argument list there |
 
@@ -86,9 +86,7 @@
      `index` + `N` is not a valid index" with the definition of 2104-2105 ("less than zero or
      greater than or equal to the length") would deny that value by one position; where a
      sentence's bound contradicts the operation's own defining sentence by one position, the
-     defining sentence decides. The `#False` sentence is about a range that leaves `dest`: index < 0
-     or index + N > length, where it is `#False` and Γ states ⊥. `replaceAtBytes` is no key of
-     `silentTable`.
+     defining sentence decides. Outside the bounds a nonempty replacement gives ⊥, and an empty replacement is silent.
   2. `memsetBytes` likewise has a value at index + count = length (DOM 2158-2160 names the `count`
      bytes starting at `index`, which are bytes of `dest` there).
   3. `memsetBytes`: "will throw an exception" twice, no `#False`: unstated by the ruling on such
@@ -406,11 +404,11 @@ def rows : List (Sym × String) :=
 /-- The four rows declared `total` whose value the prose describes at every argument list. -/
 def plain : List Sym := [bytesEmpty, bytesReverse, bytesLength, bytesConcat]
 
-/-- The six rows with a region where the prose states `#False` or `#Bottom`, and no unstated one. -/
-def bottoms : List Sym := [bytesUpdate, bytesGet, bytesSubstr, bytesPadRight, bytesPadLeft, bytesReplaceAt]
+/-- The five rows with a region where the prose states `#False` or `#Bottom`, and no unstated one. -/
+def bottoms : List Sym := [bytesUpdate, bytesGet, bytesSubstr, bytesPadRight, bytesPadLeft]
 
-/-- The three rows with an unstated region. -/
-def keys : List Sym := [bytesMemset, bytes2Int, int2Bytes]
+/-- The four rows with an unstated region. -/
+def keys : List Sym := [bytesReplaceAt, bytesMemset, bytes2Int, int2Bytes]
 
 /-- The rows are the registry's entries with a `BYTES.` hook, and `plain`, `bottoms` and `keys` part
 them. -/
@@ -470,26 +468,24 @@ theorem not_silent : ∀ f ∈ plain ++ bottoms, ∀ vs : List GroundTerm, silen
   intro f hf vs
   refine silent_of_not_silentKey ?_ vs
   simp only [plain, bottoms, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
+  rcases hf with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide +kernel
 
-/-- **The predicate of `memsetBytes`, `Bytes2Int` and `Int2Bytes` is true at every argument list**:
+/-- **The predicate of `Bytes2Int` and `Int2Bytes` is true at every argument list**:
 their silent points are the argument lists where `hook` gives no value. -/
-theorem keys_silent : ∀ f ∈ [bytesMemset, bytes2Int, int2Bytes], ∀ vs : List GroundTerm, silent f vs = true := by
+theorem keys_silent : ∀ f ∈ [bytes2Int, int2Bytes], ∀ vs : List GroundTerm, silent f vs = true := by
   intro f hf vs
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with rfl | rfl | rfl <;> rfl
+  rcases hf with rfl | rfl <;> rfl
 
-/-- **`replaceAtBytes` has no silent point**: it is no key of `silentTable`. -/
-theorem replaceAt_silent (vs : List GroundTerm) : silent bytesReplaceAt vs = false :=
-  not_silent _ (by decide) vs
+/-- When the hook gives none, an empty replacement is silent. -/
+theorem replaceAt_silent (d : String) (i : Int) (s : String) :
+    silent bytesReplaceAt [bv d, int i, bv s] = s.toList.isEmpty := rfl
 
-/-- Where `hook` gives `replaceAtBytes` no value, the range leaves `dest` (a negative index, or an
-end index + N above the length), which DOM 2146-2147 states as `#False`; the point is not silent. -/
-theorem replaceAt_bot_region (d : String) (i : Int) (s : String) :
+/-- A nonempty replacement outside the bounds gives ⊥ in every interpretation. -/
+theorem replaceAt_bot_region (d : String) (i : Int) (s : String) (hne : s.toList.isEmpty = false) :
     (hook bytesReplaceAt [bv d, int i, bv s] = some none ∧ silent bytesReplaceAt [bv d, int i, bv s] = false) ↔
       (i < 0 ∨ (d.toList.length : Int) < i + (s.toList.length : Int)) := by
-  rw [replaceAt_none]
-  exact ⟨fun h => h.1, fun h => ⟨h, replaceAt_silent _⟩⟩
+  simp only [replaceAt_none, replaceAt_silent, hne, and_true]
 
 /-! ## The sort row `BYTES.Bytes` -/
 
@@ -633,9 +629,9 @@ theorem padLeft_bot (c : Semantics) (H : HookParams) {t : String} (ht : IsBytes 
 /-- **`replaceAtBytes` is ⊥ at a negative index and where the end index + N is above the length**
 (DOM 2146-2147: the range leaves `dest`). -/
 theorem replaceAt_bot (c : Semantics) (H : HookParams) {d s : String} (hd : IsBytes d) (hs : IsBytes s) {i : Int}
-    (h : i < 0 ∨ (d.toList.length : Int) < i + (s.toList.length : Int)) :
+    (hne : s.toList.isEmpty = false) (h : i < 0 ∨ (d.toList.length : Int) < i + (s.toList.length : Int)) :
     Γ (c.withHooks H) (appP (c.withHooks H) (sig bytesReplaceAt) [bv d, int i, bv s] ≡ ⊥) :=
-  have hr := (replaceAt_bot_region d i s).mpr h
+  have hr := (replaceAt_bot_region d i s hne).mpr h
   bot_of _ (as := [Srt.bytes, Srt.int, Srt.bytes]) (r := Srt.bytes) (by decide)
     (sorts_cons _ (bytes_value _ hd) (sorts_cons _ (int_value _ i) (sorts_cons _ (bytes_value _ hs) sortsOf_nil)))
     hr.1 hr.2
@@ -769,7 +765,11 @@ index -1 and 3 (2115); `substrBytes(b"abcd", …)` at start -1, at end 2 < start
 an end 3 + 2 = 5 above the length 4, and at a negative index with the end -3 + 2 = -1 below 0, the
 end -1 + 2 = 1 within the bytes, and the end -1 + 3 = 2 = the length (2146-2147, ruling 1). -/
 def bots : List Pt :=
-  [⟨bytesUpdate, [b "abc", int (-1), int 0], b ""⟩, ⟨bytesUpdate, [b "abc", int 3, int 0], b ""⟩,
+  [⟨bytesMemset, [b "abcd", int (-1), int 2, int 0], b ""⟩,
+   ⟨bytesMemset, [b "abcd", int 0, int (-1), int 0], b ""⟩,
+   ⟨bytesMemset, [b "abcd", int 5, int 0, int 0], b ""⟩,
+   ⟨bytesMemset, [b "abcd", int (-1), int 0, int 0], b ""⟩,
+   ⟨bytesUpdate, [b "abc", int (-1), int 0], b ""⟩, ⟨bytesUpdate, [b "abc", int 3, int 0], b ""⟩,
    ⟨bytesUpdate, [b "abc", int 0, int 256], b ""⟩, ⟨bytesUpdate, [b "abc", int 0, int (-1)], b ""⟩,
    ⟨bytesGet, [b "abc", int (-1)], int 0⟩, ⟨bytesGet, [b "abc", int 3], int 0⟩,
    ⟨bytesSubstr, [b "abcd", int (-1), int 2], b ""⟩, ⟨bytesSubstr, [b "abcd", int 3, int 2], b ""⟩,
@@ -783,7 +783,7 @@ def bots : List Pt :=
 
 /-- Every row of `bottoms` has a point, and every point is of one. -/
 theorem bots_rows : (bottoms.all (fun f => bots.any (·.f == f)) &&
-    bots.all (fun p => bottoms.contains p.f)) = true := by
+    bots.all (fun p => bottoms.contains p.f || p.f == bytesMemset || p.f == bytesReplaceAt)) = true := by
   decide +kernel
 
 theorem bots_ok : bots.all (fun p => decide (sig p.f ∈ hookSigs) && (sig p.f).name == p.f &&
@@ -809,12 +809,12 @@ theorem bots_entails : ∀ p ∈ bots, ∀ H : HookParams,
 
 /-! ## Statement 2, unstated: a point of each part of each unstated region -/
 
-/-- `memsetBytes(b"abcd", …)`: an end 3 + 2 = 5 above the length; index -1 with the end 1 valid;
-count -1; `v` = 128 and -129 (DOM 2162-2164, ruling 3). `Int2Bytes(-1, 0, BE)`: a negative length
+/-- `memsetBytes(b"abcd", …)`: an end 3 + 2 = 5 above the length; `v` = 128 and -129 (DOM 2162-2164, ruling 3). `Int2Bytes(-1, 0, BE)`: a negative length
 (finding 4). The value `v` has the result sort. -/
 def pts : List Pt :=
-  [⟨bytesMemset, [b "abcd", int 3, int 2, int 0], b ""⟩, ⟨bytesMemset, [b "abcd", int (-1), int 2, int 0], b ""⟩,
-   ⟨bytesMemset, [b "abcd", int 0, int (-1), int 0], b ""⟩, ⟨bytesMemset, [b "abcd", int 0, int 1, int 128], b ""⟩,
+  [⟨bytesReplaceAt, [b "abcd", int (-1), b ""], b ""⟩,
+   ⟨bytesReplaceAt, [b "abcd", int 5, b ""], b ""⟩,
+   ⟨bytesMemset, [b "abcd", int 3, int 2, int 0], b ""⟩, ⟨bytesMemset, [b "abcd", int 0, int 1, int 128], b ""⟩,
    ⟨bytesMemset, [b "abcd", int 0, int 1, int (-129)], b ""⟩,
    ⟨int2Bytes, [int (-1), int 0, big], b ""⟩]
 
@@ -846,12 +846,15 @@ theorem pts_undetermined : ∀ p ∈ pts,
 /-! ## `Bytes2Int` and `Int2Bytes` at an Endianness that is no constructor of BYTES -/
 
 /-- The next symbol number of `strbytes`. -/
-noncomputable def midN : Sym := c.symBase + (c.symNames.length - c.sortNames.length)
+noncomputable def midN : Sym := c.symBase + (c.ctors.filter fun k => nRegSyms ≤ k.name).length
 
 /-- `strbytes` with one more constructor of sort Endianness (as test/SilentPoints.lean's `c2`):
 `coreOK` admits it, and `enumShapesOK` does not. -/
 noncomputable def c2 : Semantics :=
-  { c with ctors := c.ctors ++ [⟨midN, [], Srt.endianness⟩], symNames := c.symNames ++ ["LblmidEndianBytes"] }
+  { c with ctors := c.ctors ++ [⟨midN, [], Srt.endianness⟩]
+           symNames := c.symNames.insertIdx (midN - nRegSyms) "LblmidEndianBytes"
+           params := c.params.map fun p =>
+             if midN ≤ p.sig.name then { p with sig.name := p.sig.name + 1 } else p }
 
 theorem c2_coreOK : c2.coreOK = true := by decide_cheap
 theorem c2_enumShapes : c2.enumShapesOK = false := by decide +kernel

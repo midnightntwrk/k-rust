@@ -168,9 +168,9 @@ def prioOf (as : List Kore.AppPattern) : Nat :=
 
 /-- The symbol at the head of an equation's left side: `\implies{R}(prem, \equals{s, R}(f(…), _))`
 or `\equals{s, R}(f(…), _)`. -/
-def eqnHead : Kore.Pattern → Option String
-  | .implies _ _ (.equals _ _ (.app h _ _) _) => some h.ident.name
-  | .equals _ _ (.app h _ _) _ => some h.ident.name
+def eqnHead (p : Kore.Pattern) : Option String :=
+  match Spec.equationLhs? p with
+  | some (.app h _ _) => some h.ident.name
   | _ => none
 
 def isRewrite : Kore.Pattern → Bool
@@ -246,8 +246,9 @@ def instHeadName (h : Kore.SymbolIdent) (ss : List Kore.KSort) : Option String :
 
 /-- The symbol at the head of an equation's left side (`eqnHead`'s forms) is `n`: by its declared
 name, or, where it is applied at sort arguments, by its instance's name (`instHeadName`). -/
-def eqnHeadIs (n : String) : Kore.Pattern → Bool
-  | .implies _ _ (.equals _ _ (.app h ss _) _) | .equals _ _ (.app h ss _) _ =>
+def eqnHeadIs (n : String) (p : Kore.Pattern) : Bool :=
+  match Spec.equationLhs? p with
+  | some (.app h ss _) =>
     h.ident.name == n || (match ss with
       | [] => false
       | _ => instHeadName h ss == some n)
