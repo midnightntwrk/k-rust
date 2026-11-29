@@ -1,0 +1,29 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1791-kdt806-t806-key-non-int.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane T806: in_keys and lookupOrDefault at a key that is not an Int, kk:t806-rangemap-non-int-arguments
+#   (settled).
+#   The text: as c1788's, with B declared with BOOL.Bool's sort hook, ink at (KItem, R) : B (RANGEMAP.in_keys,
+#   total) and lod at (R, KItem, KItem) : KItem (RANGEMAP.lookupOrDefault, total). Write n for
+#   inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and "s" for inj{SortT{}, SortKItem{}}(\dv{SortT{}}("s")); no
+#   sort is below N or T, so the injections of N and of T into KItem share no element
+#   (kk:t401-inj-ctor-distinct (2)) and "m" is no Int.
+#   The start is r("m" in_keys M, M [ "m" ] orDefault 9), M = [0, 10) r|-> 1, a range map at a proper Int
+#   range (kk:t469-rangemap-element-choice-writings (1), every reading). A key that is not an Int is in no
+#   range map (t806's statement): in_keys is false, and lookupOrDefault gives its default 9. Each hook gives
+#   that value, one element (kk:t405-hook-attribute (A)), and r of values is one element, a constructor.
+#   The end. One final, r(false, 9), and no rule, so the run ends there. The end is settled.
+#   It kills t806-in-keys-non-int-key-true-taken (taken, in_keys is true at a key of no range: {r(true, 9)})
+#   and t806-or-default-non-int-key-no-value-taken (taken, lookupOrDefault has no value at a key that is not
+#   an Int, so r has none and the end is done of the empty set).
+
+[inputs]
+DEF = { "$file" = "c1791-kdt806-t806-key-non-int.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1791-KDT806-T806-KEY-NON-INT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblr\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"false\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"inj\",\"KoreId\"),`kore'Sorts`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`kore'Sorts`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),`.List{\"kore'Sorts\"}`(.KList))),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

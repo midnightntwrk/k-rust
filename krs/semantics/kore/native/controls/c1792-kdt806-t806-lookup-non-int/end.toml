@@ -1,0 +1,21 @@
+# The end the native kore.k must give the control c1792-kdt806-t806-lookup-non-int (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml beside
+# it from this file.
+module = "C1792-KDT806-T806-LOOKUP-NON-INT"
+argument = '''
+Lane T806: lookup at a key that is not an Int, kk:t806-rangemap-non-int-arguments (settled).
+The text: as c1788's, with look at (R, KItem) : KItem (RANGEMAP.lookup, function, not total). Write n for
+inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and "s" for inj{SortT{}, SortKItem{}}(\dv{SortT{}}("s")); "m"
+is no Int, the injections of N and of T into KItem sharing no element (kk:t401-inj-ctor-distinct (2)).
+The start is r(M [ "m" ]), M = [0, 10) r|-> 1, a range map at a proper Int range
+(kk:t469-rangemap-element-choice-writings (1), every reading). A key that is not an Int is in no range
+map, and lookup has no value at it (t806's statement: ([ 0 , 10 ) r|-> 1) [ "m" ] denotes nothing). So r
+has none; the start denotes nothing, and the end is done of the empty set
+(kk:t07-undefined-initial-term); no rewrite axiom is written. The end is settled.
+It guards rule t806-lookup-non-int-no-value: the key's value is t806's, not kk:t355-rangemap-off-domain's
+(a key of the map's sort that no range holds), so t355-rest-taken does not move it.
+'''
+
+[[end]]
+finals = []

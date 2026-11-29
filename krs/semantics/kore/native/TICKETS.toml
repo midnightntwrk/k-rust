@@ -277,9 +277,9 @@ prose = "LIST.range or LIST.push (lane COLL3, kore.k section 12) at a list sort 
 [[ticket]]
 ticket = "KK-WAVE0-S2-RANGE-ARG"
 family = "KK-WAVE0-S2"
-construct = "a RANGEMAP range, bound or key that is no Int literal, or a range no constructor of K's Range builds"
+construct = "a RANGEMAP bound or key not known to be an Int literal or no Int, a non-Int one at find_range or removeAll, or a range no constructor of K's Range builds"
 function = "ticketRangeArg"
-prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range bound or key that is no Int literal under an injection, or a range whose head carries neither mark of K's RangeMap:Range (kk:t761's foreign element), as idxOf answers at a List index. Answered when such keys are read by the matcher's facts."
+prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range bound or key that is neither an Int literal under an injection nor a value kore.k reads as no Int (lane T806, rmKeyOther: inj{S,T}(\\dv{S}(L)) apart from every injection of an Int sort, where kk:t806-rangemap-non-int-arguments's answers apply at elementRng, updateRng, removeRng, lookup, lookupOrDefault and in_keys), such as a residual, a variable, an Int injected along a chain or a sort meeting an Int sort; at a non-Int key of find_range or a non-Int bound in removeAll's Set, none of t806's hooks; or at a range whose head carries neither mark of K's RangeMap:Range (kk:t761's foreign element), as idxOf answers at a List index. Answered when such keys are read by the matcher's facts."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-JSON-ARG"

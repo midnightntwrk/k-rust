@@ -1,0 +1,26 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1789-kdt806-t806-update-non-int-bound.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Lane T806: updateRng at a pair with an Int lower and a String upper bound,
+#   kk:t806-rangemap-non-int-arguments (settled).
+#   The text: as c1788's, with upd at (R, Range, KItem) : R (RANGEMAP.updateRng, function, not total). Write n
+#   for inj{SortN{}, SortKItem{}}(\dv{SortN{}}("n")) and "s" for inj{SortT{}, SortKItem{}}(\dv{SortT{}}("s")).
+#   The start is r(lod(M [ [0, "z") <- 2 ], 5, 9)), M = [0, 10) r|-> 1, a range map at a proper Int range
+#   (kk:t469-rangemap-element-choice-writings (1), every reading). "z" is a String, no Int: [0, "z") is no
+#   range of a range map, and updateRng has no value at it (t806's statement: M [ [ "a" , 5 ) <- 1 ] denotes
+#   nothing, for every M; one non-Int bound suffices). So lod, total, has none at it (kk:t30-hooks-strict) and
+#   r has none. The start denotes nothing, and the end is done of the empty set
+#   (kk:t07-undefined-initial-term); no rewrite axiom is written. The end is settled.
+#   It kills t806-update-non-int-bound-unchanged-taken: taken, the pair is read as a range holding no key and
+#   the update as M unchanged, so lod gives 1 at 5 and the end is {r(1)}.
+
+[inputs]
+DEF = { "$file" = "c1789-kdt806-t806-update-non-int-bound.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1789-KDT806-T806-UPDATE-NON-INT-BOUND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`.Set`(.KList))" } }]
