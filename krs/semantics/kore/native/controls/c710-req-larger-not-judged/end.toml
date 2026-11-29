@@ -6,6 +6,9 @@ module = "C710-REQ-LARGER-NOT-JUDGED"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts are go and s one-to-one, z apart from s, and the no-junk
+axioms of SortM{} and SortS{}; loop is not total and gains no one-value axiom, so no equation or
+added fact gives an application of loop a value, and s's facts only keep its arguments new.
 cases/c46-prio-nonterm-requires's shape: r1 = go(X) => b (50) and r2 = go(X) => c requires loop(X)
 [priority(60)], as kompile writes them, with the one equation loop(X) = loop(s(X)), so the
 evaluation of loop(z) does not end. The start is go(z).

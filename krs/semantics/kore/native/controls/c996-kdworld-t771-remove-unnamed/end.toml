@@ -6,6 +6,8 @@ module = "C996-KDWORLD-T771-REMOVE-UNNAMED"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts (go apart from c, c one-to-one, SortS{}'s no-junk) speak of
+SortS{} alone; none names rm("f")'s element (R has no constructor and gains no no-junk axiom).
 The text: c992-kdundesc-t296-total-unnamed's shape, with rm declared with hook{}("IO.remove") at
 (T) : R, T a sort hooked STRING.String and R a sort of the text's own, function{}() and total{}() with
 the functional axiom kompile writes for it, as K's text declares #remove total, and the rewrite axiom

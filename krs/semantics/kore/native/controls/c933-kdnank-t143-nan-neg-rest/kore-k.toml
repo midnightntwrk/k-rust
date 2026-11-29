@@ -5,6 +5,9 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Decided point read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk
+#   and neg's one value, which its total{}() already states and the reading's some relies on; none
+#   names which NaN neg(NaN) is.
 #   The text: a sort F declared with hook{}("FLOAT.Float"); neg declared with hook{}("FLOAT.neg"), a
 #   function and total, at the sorts K's text declares --Float (domains.md:1562); constants go and c of
 #   one argument; the one-value axioms of go and of every c-term; the apart axiom; and the one rewrite

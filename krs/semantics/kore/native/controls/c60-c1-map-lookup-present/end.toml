@@ -4,8 +4,9 @@
 # this file.
 module = "C60-C1-MAP-LOOKUP-PRESENT"
 argument = '''
-Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-derivation below uses only the hand-written sentences, which the shaped text keeps.
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the argument says no
+sentence of the text applies unit, elem, concat or lookup; the shaped text adds the one-value axioms
+of unit and elem, sentences that apply them.
 HOOK-PLAN.md section 5 (e)'s first control of slice C1: a lookup of a present key steps to its value.
 The text: KItem is declared with hook{}("INT.Int"); M with hook{}("MAP.Map"), its element{}() attribute
 naming elem; unit, elem, concat and lookup with hook{}("MAP.unit"), ("MAP.element"), ("MAP.concat")

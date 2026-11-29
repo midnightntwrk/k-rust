@@ -6,6 +6,9 @@ module = "C873-CASES2-T721-BYTES2INT-NONEMPTY"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Absence read (KSHAPE3): the added facts are go apart from c, c one-to-one, LE apart from BE and Sg
+from Us, the no-junk axioms of SortS{}, SortE{} and SortG{}, and the one values of i2b and b2i,
+which their total{}() already states; none gives a Bytes literal a value or names a value of b2i.
 The text: a sort B declared with hook{}("BYTES.Bytes"), N with hook{}("INT.Int"), plain sorts E and
 G; constants LE, BE at E and Sg, Us at G, declared with symbol'Kywd'{}("littleEndianBytes"),
 ("bigEndianBytes"), ("signedBytes"), ("unsignedBytes"), the attributes K's text gives LE, BE, Signed

@@ -6,6 +6,9 @@ module = "C833-KDFLOAT8-RANGE-MATCH-NUMBER"
 argument = '''
 Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 derivation below uses only the hand-written sentences, which the shaped text keeps.
+Open match read (KSHAPE3): the added facts are go and e apart from d, d one-to-one (what "d a
+constructor" below already uses) and SortS{}'s no-junk; none relates two literals of F, so whether
+1.0e39f names 1 stays open.
 The text: a sort F declared with hook{}("FLOAT.Float"); constants go and e, and d of one argument,
 a constructor; the one-value axioms of go, e and every d-term; the apart axioms; and two rewrite
 axioms, go => d(1.0e39f) and d(1.0f) => e, each literal a \dv of F. No name is read

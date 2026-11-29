@@ -8,8 +8,8 @@
 module = "T462-NO-SUCH-MODULE"
 module_absent = true
 argument = '''
-Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
-derivation below uses only the hand-written sentences, which the shaped text keeps.
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): the argument says the text
+is kk:t462-requested-module-absent's .kore file byte for byte, copied; the shaped text is not.
 The text and the start are kk:t462-requested-module-absent's, byte for byte (its .kore file and
 start.kore, copied): a valid text whose one module is T462-REQUESTED-MODULE-ABSENT, declaring SortA
 and Lbla, and the start Lbla{}(). The module asked of is T462-NO-SUCH-MODULE, the name the entry's

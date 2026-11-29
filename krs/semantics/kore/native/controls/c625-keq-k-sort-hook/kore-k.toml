@@ -5,6 +5,9 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): "the two hooks add no sentence" is a claim about the sort hooks, which the
+#   shaping leaves so; the added facts (go apart from c, kseq apart from dotk, c, kseq and k one-to-one,
+#   eqk's one value, SortS{}'s no-junk) are the text's own, and the derivation below, c56's, uses none.
 #   The text: c56-h3-keq-true's, but for K's sorts: SortK{} declared with hook{}("K.K") and SortKItem{}
 #   with hook{}("K.KItem"), the sort hooks K's text writes on its sorts K and KItem (kast.md:27, 38). The
 #   rest is c56's: N and B by INT.Int's and BOOL.Bool's sort hooks, eqk declared with hook{}("KEQUAL.eq")

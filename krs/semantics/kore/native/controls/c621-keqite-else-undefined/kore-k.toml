@@ -5,6 +5,9 @@
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
 #   derivation below uses only the hand-written sentences, which the shaped text keeps.
+#   Absence read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and
+#   ite's one value; a one-value axiom quantifies over elements, so it gives ite(true, 1, tdiv(1, 0))
+#   no value (tdiv, not total, gains none), and the right side still denotes nothing.
 #   The text: a sort N declared with hook{}("INT.Int") and a sort B declared with hook{}("BOOL.Bool");
 #   constants go and c of one argument at N; a symbol ite{SortSort} declared with hook{}("KEQUAL.ite")
 #   at (B, SortSort, SortSort) : SortSort, the library's form (domains.md:2330); a symbol tdiv declared

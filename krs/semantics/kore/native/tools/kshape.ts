@@ -67,12 +67,14 @@ const KEPT_BY_HAND: Record<string, string> = {
   "c102-kerr-t35-implies-kept": "the added idem law is t35's unconditional form, which c102 is written not to hold",
   "c20-ends-undecided": "the added no-confusion axiom states that b and c are apart, the fact c20's end rests on missing",
   "c100-kerr-t100-no-unit": "the argument says no symbol carries constructor{}(); c98's near miss, shaped by hand with c98",
+  "c60-c1-map-lookup-present": "the argument says no sentence of the text applies unit, elem, concat or lookup; the added one-value axioms of unit and elem apply them",
   "c61-c1-map-lookup-missing": "the argument says the text has no axiom",
   "c62-c1-map-concat-shared": "the argument says the text has no axiom",
   "c932-kdnank-nan-spelling-map": "the argument says the text has no axiom",
   "c421-nd-t206-choice-empty": "the argument says the text has no axiom",
   "c1-t409-alone": "adapters/reference-k-direct.test.mts runs its unmarked text as the free-constructors fixture (step 0c, 'marked')",
   "c703-rhs-bottom-blocks": "adapters/reference-k-direct.test.mts runs its unmarked text as a free-constructors fixture ('marked')",
+  "c82-mainmod-t462-module-absent": "the argument says the text is kk:t462-requested-module-absent's .kore file byte for byte, copied; the shaped text is not",
   "c900-cases3-t34-list-order": "the added unit laws and one-value axiom of cat state no value LIST.concat's hook does not, so the four finals stand by meaning on either text; kore.k reads no equation of a hooked symbol (KK-WAVE0-S2-HOOK-EQ), and the text exists to kill two t34 mutations",
   // KSHAPE3a (2026-11-29): a total hook's added one-value axiom at element arguments removes a no-value
   // reading the argument holds open; or the added axioms state what the argument says the text is silent on.
