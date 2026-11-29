@@ -1284,6 +1284,40 @@ fn an_observer_reads_a_range_map_standing_in_the_configuration() {
     }
 }
 
+/// Two writings of one range map are never told apart by comparing them: `A B` and `B A`, and a
+/// split writing `[0, 1) r|-> 1 [1, 2) r|-> 1` and `[0, 2) r|-> 1`, denote one map each. A
+/// `KEQUAL.eq` over them never ends on `false`.
+#[test]
+fn equality_of_two_writings_of_one_range_map_is_never_false() {
+    let eq = r#"hooked-symbol eqR{}(SortRangeMap{}, SortRangeMap{}) : SortBool{}
+        [function{}(), total{}(), hook{}("KEQUAL.eq")]"#;
+    let (a, b) = (range_element(0, 2, 1), range_element(5, 7, 2));
+    for (left, right) in [
+        (range_concat(&a, &b), range_concat(&b, &a)),
+        (
+            range_concat(&range_element(0, 1, 1), &range_element(1, 2, 1)),
+            range_element(0, 2, 1),
+        ),
+    ] {
+        let application = format!("eqR{{}}({left}, {right})");
+        let definition = definition(&format!("{eq}\n{}", go("go{}()", "doneZ", &application)));
+        let falsity = format!(
+            "{:?}",
+            internal_term(&definition, r#"doneZ{}(\dv{SortBool{}}("false"))"#)
+        );
+        for mode in MODES {
+            let result = run(&definition, "go{}()", mode);
+            for leaf in &result.leaves {
+                assert_ne!(
+                    format!("{:?}", leaf.pattern.term),
+                    falsity,
+                    "{application} {mode:?}"
+                );
+            }
+        }
+    }
+}
+
 /// A standing range map is read as a value (`simplify::read_as_value`), so an observer that meets
 /// one and gives no value is still uncomputed and refused, as on constructor-like arguments: here
 /// a key that is no Int (a range injected into `KItem`), which the evaluators do not read. The
