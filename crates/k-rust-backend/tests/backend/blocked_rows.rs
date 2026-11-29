@@ -2,60 +2,60 @@
 //! small text. When krust's behaviour at a row is changed to record its reading, the test of that
 //! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
 //! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
-//! `binder-middle-capture`, `substitution-variable-position`, `bytes-pad-added-length` and
-//! `start-counter`, below). `start-counter` is recorded where a run starts from a kompiled
-//! definition's admitted start (krun's route); the routes that still run the assembled
-//! initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass no start
-//! readings (docs/compatibility.md, pending).
+//! `binder-middle-capture`, `substitution-variable-position`, `bytes-pad-added-length`,
+//! `start-counter` and `constructor-terms-finite`, below; `constructor-term-value-count` at the
+//! collection hooks that decide by term identity). `start-counter` is recorded where a run
+//! starts from a kompiled definition's admitted start (krun's route); the routes that still run
+//! the assembled initializer application (kink, krs-exec, `krust fuzz`, the napi binding) pass
+//! no start readings (docs/compatibility.md, pending).
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
-//! 1. `constructor-term-value-count`: read where a step uses a constructor's at most one value
-//!   (`SymbolAttributes::constructor_one_value_read`), not yet at the collection hooks that
-//!   decide by term identity (`SET.in`, `SET.union`, `MAP.inclusion`, ...; no count rests on it,
-//!   ruling a8); ticket krust-ctor-value-count-load-reading.
+//! 1. `constructor-term-value-count`: one-value, read where a run's step or a collection hook
+//!    uses a constructor's at most one value (`SymbolAttributes::constructor_one_value_read`,
+//!    `Term::constructor_one_value_read`), but built in at the load's claims, which a run uses as
+//!    given (docs/compatibility.md, parked by ruling a8 2026-11-28); ticket
+//!    krust-ctor-value-count-load-reading.
 //! 2. `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
-//!   the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
+//!    the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
 //! 3. `hookless-token-beyond-regex`: element, in the frontend's `#token` lowering; ticket
-//!   krust-hookless-dv-reading.
+//!    krust-hookless-dv-reading.
 //! 4. `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
-//!   krust-claim-without-path-attribute.
+//!    krust-claim-without-path-attribute.
 //! 5. `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
-//!   krust-claim-unmentioned-counter.
+//!    krust-claim-unmentioned-counter.
 //! 6. `requires-of-several-values-or` and `requires-predicate-at-bool`: can-evaluate-to-true at an
-//!   equation's and a claim's `requires` (a rewrite rule's records both); ticket
-//!   krust-equation-requires-readings.
-//! 7. `constructor-terms-finite`: generated, at the occurs check's refutation of `X = c(..X..)`;
-//!   ticket krust-constructor-attribute-sites.
-//! 8. `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
-//!   krust-string-code-point-term-layer:
+//!    equation's and a claim's `requires` (a rewrite rule's records both); ticket
+//!    krust-equation-requires-readings.
+//! 7. `string-code-point-above-255`: code-points, still taken silently at these sites; ticket
+//!    krust-string-code-point-term-layer:
 //!    - `rfindString` where its directions differ (`builtin::string`'s `directed`), which records
 //!      only rfind-direction's `at-or-before` (there a strict run stops, at rfind-direction);
 //!    - the term layer (`==K`, matching, unification, apartness), which separates two `String`
 //!      values whose byte spellings agree (`"Ā"`, `"\xc4\x80"`);
 //!    - `String2Token` at a `Bytes`-kind sort of a `String` holding a code point above U+00FF,
 //!      which names no element, where the byte sense names the token of its UTF-8 bytes.
-//! 9. `string-replace-large-count` and `string-replace-overlapping-occurrences`: at
-//!   `replace(S, N, R, K)`, which has no evaluator, the definition's `domains.md` equations give
-//!   the value, replacing through the last match at a count of 2^64 or more
-//!   (`replace-through-last-match`) and consuming each match where two occurrences share a code
-//!   point (`consume-disjoint-matches`); no step records either and a strict run does not stop.
-//!   `replaceAll` records the latter (`builtin::string`'s `replace_all`); ticket
-//!   krust-replace-equation-rows.
-//! 10. `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
-//!   apartness), which separates two `Array` values written by the library's private `arr`
-//!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
-//!   map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
-//!   ticket krust-array-value-identity.
-//! 11. `hook-constant-recognition`: by-id, in `Bytes2Int` and `Int2Bytes` with a length
-//!   (`builtin::bytes`, `read_endianness` and `read_signedness`), which take a nullary symbol for
-//!   `LE`, `BE`, `Signed` or `Unsigned` by its name alone (`LbllittleEndianBytes`, ...) and never
-//!   read its `symbol'Kywd'`. Where a written text's two marks part (the name one constant, the
-//!   keyword another or none), krust gives the by-id value with no record and a strict run does
-//!   not stop; where they agree, as on every kompiled text, every reading gives that value;
-//!   ticket krust-hook-constant-recognition.
-//! 12. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec,
-//!   `krust fuzz`, the napi binding); ticket krust-start-counter-reading.
+//! 8. `string-replace-large-count` and `string-replace-overlapping-occurrences`: at
+//!    `replace(S, N, R, K)`, which has no evaluator, the definition's `domains.md` equations give
+//!    the value, replacing through the last match at a count of 2^64 or more
+//!    (`replace-through-last-match`) and consuming each match where two occurrences share a code
+//!    point (`consume-disjoint-matches`); no step records either and a strict run does not stop.
+//!    `replaceAll` records the latter (`builtin::string`'s `replace_all`); ticket
+//!    krust-replace-equation-rows.
+//! 9. `array-value-identity`: representations, at the term layer (`==K`, matching, unification,
+//!    apartness), which separates two `Array` values written by the library's private `arr`
+//!    constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
+//!    map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
+//!    ticket krust-array-value-identity.
+//! 10. `hook-constant-recognition`: by-id, in `Bytes2Int` and `Int2Bytes` with a length
+//!     (`builtin::bytes`, `read_endianness` and `read_signedness`), which take a nullary symbol for
+//!     `LE`, `BE`, `Signed` or `Unsigned` by its name alone (`LbllittleEndianBytes`, ...) and never
+//!     read its `symbol'Kywd'`. Where a written text's two marks part (the name one constant, the
+//!     keyword another or none), krust gives the by-id value with no record and a strict run does
+//!     not stop; where they agree, as on every kompiled text, every reading gives that value;
+//!     ticket krust-hook-constant-recognition.
+//! 11. `start-counter` at the start routes that pass no start readings (above: kink, krs-exec,
+//!     `krust fuzz`, the napi binding); ticket krust-start-counter-reading.
 
 use k_rust_backend::definition::BackendDefinition;
 use k_rust_backend::matching::{FailReason, MatchMode, MatchResult, match_terms_in_definition};
@@ -2625,6 +2625,195 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
                     ..
                 }] if point.parameter_name() == "start-counter"
             ),
+        "{strict:#?}"
+    );
+}
+
+/// A leaf of a run: its term, its readings as `(parameter, reading)`, and the registry row it
+/// halted at, before a step or in the simplification of its state.
+type ReadLeaf = (
+    k_rust_backend::term::Term,
+    Vec<(String, String)>,
+    Option<String>,
+);
+
+/// Each leaf of a run ([`ReadLeaf`]).
+fn read_leaves(definition: &BackendDefinition, initial: &str, mode: ReadingMode) -> Vec<ReadLeaf> {
+    run(definition, initial, mode)
+        .into_iter()
+        .map(|leaf| {
+            let readings = leaf
+                .readings()
+                .iter()
+                .map(|reading| (reading.parameter.to_string(), reading.reading.to_string()))
+                .collect();
+            let halted = match &leaf.halt_reason {
+                HaltReason::Indeterminate(IndeterminateReason::OpenPoint { point, .. })
+                | HaltReason::Simplification(
+                    k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. },
+                ) => Some(point.parameter_name().to_string()),
+                _ => None,
+            };
+            (leaf.pattern.term, readings, halted)
+        })
+        .collect()
+}
+
+/// A `SET.Set` sort of `KItem`s with `SET.in` (`inSet`) and `SET.union` (`unionSet`), the
+/// constructor `c`, declared without `functional{}()`, and with its one-value sentence (form F1)
+/// where `stated`, and the rules `inS(K, S) => done(inSet(K, S))` and `unS(L, R) =>
+/// doneS(unionSet(L, R))`.
+fn identity_hook_text(stated: bool) -> BackendDefinition {
+    let f1 = if stated {
+        r#"axiom{R} \exists{R}(Val:SortP{}, \equals{SortP{}, R}(Val:SortP{}, c{}())) []"#
+    } else {
+        ""
+    };
+    load(&format!(
+        r#"
+  sort SortKItem{{}} []
+  hooked-sort SortBool{{}} [hook{{}}("BOOL.Bool"), hasDomainValues{{}}()]
+  sort SortP{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}}(Value:SortKItem{{}},
+      \equals{{SortKItem{{}}, R}}(Value:SortKItem{{}}, inj{{SortP{{}}, SortKItem{{}}}}(From:SortP{{}})))
+      [subsort{{SortP{{}}, SortKItem{{}}}}()]
+  symbol c{{}}() : SortP{{}} [constructor{{}}()]
+  symbol d{{}}() : SortP{{}} [constructor{{}}()]
+  axiom{{R}} \exists{{R}}(Val:SortP{{}}, \equals{{SortP{{}}, R}}(Val:SortP{{}}, d{{}}())) []
+  {f1}
+  hooked-sort SortSet{{}}
+    [hook{{}}("SET.Set"), unit{{}}(Lbl'Stop'Set{{}}()), element{{}}(LblSetItem{{}}()),
+     concat{{}}(Lbl'Unds'Set'Unds'{{}}())]
+  hooked-symbol Lbl'Stop'Set{{}}() : SortSet{{}} [function{{}}(), total{{}}(), hook{{}}("SET.unit")]
+  hooked-symbol LblSetItem{{}}(SortKItem{{}}) : SortSet{{}}
+    [function{{}}(), total{{}}(), hook{{}}("SET.element")]
+  hooked-symbol Lbl'Unds'Set'Unds'{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
+    [function{{}}(), hook{{}}("SET.concat"), assoc{{}}(), comm{{}}(), idem{{}}()]
+  hooked-symbol inSet{{}}(SortKItem{{}}, SortSet{{}}) : SortBool{{}}
+    [function{{}}(), total{{}}(), hook{{}}("SET.in")]
+  hooked-symbol unionSet{{}}(SortSet{{}}, SortSet{{}}) : SortSet{{}}
+    [function{{}}(), total{{}}(), hook{{}}("SET.union")]
+  sort SortC{{}} []
+  symbol done{{}}(SortBool{{}}) : SortC{{}} [constructor{{}}()]
+  symbol doneS{{}}(SortSet{{}}) : SortC{{}} [constructor{{}}()]
+  symbol inS{{}}(SortKItem{{}}, SortSet{{}}) : SortC{{}} [constructor{{}}()]
+  symbol unS{{}}(SortSet{{}}, SortSet{{}}) : SortC{{}} [constructor{{}}()]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(inS{{}}(K:SortKItem{{}}, S:SortSet{{}}), \top{{SortC{{}}}}()),
+      done{{}}(inSet{{}}(K:SortKItem{{}}, S:SortSet{{}}))) [label{{}}("in")]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(unS{{}}(L:SortSet{{}}, R:SortSet{{}}), \top{{SortC{{}}}}()),
+      doneS{{}}(unionSet{{}}(L:SortSet{{}}, R:SortSet{{}}))) [label{{}}("union")]
+"#
+    ))
+}
+
+/// constructor-term-value-count (kk:t400-ctor-functional, decided `one-value`) at the collection
+/// hooks that decide by term identity: `c() in SetItem(c())` is `true`, and `SetItem(c()) |Set
+/// SetItem(c())` keeps `c()` once, only where `c()` denotes at most one element (under
+/// `at-least-one` the operand may be one element of `c()` and the set hold another, giving
+/// `false` and a set of two). No written sentence states `c`'s one value, so a default-mode run
+/// takes `one-value` and records it, and a strict run stops at the point. With the one-value
+/// sentence written (form F1) neither mode reads the row; `c() in SetItem(d())` is `false` by
+/// a difference of values in both texts, reading nothing. Moved: these hooks gave the identity
+/// answer with no record and a strict run went on (ticket krust-ctor-value-count-load-reading).
+#[test]
+fn the_collection_hooks_deciding_by_term_identity_read_a_constructors_one_value() {
+    const ONE_VALUE: (&str, &str) = ("constructor-term-value-count", "one-value");
+    let c = "inj{SortP{}, SortKItem{}}(c{}())";
+    let d = "inj{SortP{}, SortKItem{}}(d{}())";
+    let item = |element: &str| format!("LblSetItem{{}}({element})");
+    let starts = [
+        (
+            format!("inS{{}}({c}, {})", item(c)),
+            r#"done{}(\dv{SortBool{}}("true"))"#.to_owned(),
+        ),
+        (
+            format!("unS{{}}({}, {})", item(c), item(c)),
+            format!("doneS{{}}({})", item(c)),
+        ),
+    ];
+    let unstated = identity_hook_text(false);
+    let stated = identity_hook_text(true);
+    let one_value = (ONE_VALUE.0.to_owned(), ONE_VALUE.1.to_owned());
+    for (start, end) in &starts {
+        let default = read_leaves(&unstated, start, ReadingMode::Default);
+        assert!(
+            matches!(default.as_slice(), [(term, readings, None)]
+                if *term == internal_term(&unstated, end) && readings.contains(&one_value)),
+            "{start}: {default:#?}"
+        );
+        let strict = read_leaves(&unstated, start, ReadingMode::Strict);
+        assert!(
+            matches!(strict.as_slice(), [(term, readings, Some(point))]
+                if *term != internal_term(&unstated, end)
+                    && readings.is_empty()
+                    && point == "constructor-term-value-count"),
+            "{start}: {strict:#?}"
+        );
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = read_leaves(&stated, start, mode);
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == internal_term(&stated, end) && !readings.contains(&one_value)),
+                "{start} {mode:?}: {leaves:#?}"
+            );
+        }
+    }
+    let absent = format!("inS{{}}({c}, {})", item(d));
+    let falsity = r#"done{}(\dv{SortBool{}}("false"))"#;
+    for definition in [&unstated, &stated] {
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
+            let leaves = read_leaves(definition, &absent, mode);
+            assert!(
+                matches!(leaves.as_slice(), [(term, readings, None)]
+                    if *term == internal_term(definition, falsity) && !readings.contains(&one_value)),
+                "{mode:?}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// constructor-terms-finite (kk:t710-ctor-terms-finite, decided `generated`): the rule
+/// `chk(X, X) => found` attempted on `chk(Y, s(Y))` asks `Y = s(Y)`, which has no solution only
+/// where `s`'s terms are finite (under `one-step` an element `e = s(e)` satisfies every written
+/// pattern). A default-mode run takes `generated`, records it, and finds the rule does not
+/// apply; a strict run stops at the attempt. Moved: the occurs check refuted the equation with
+/// no record and a strict run went on (ticket krust-constructor-attribute-sites).
+#[test]
+fn the_occurs_check_records_constructor_terms_finite() {
+    let definition = load(
+        r#"
+  sort SortT{} []
+  sort SortC{} []
+  symbol z{}() : SortT{} [constructor{}(), functional{}()]
+  symbol s{}(SortT{}) : SortT{} [constructor{}(), functional{}(), injective{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, z{}())) []
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, s{}(K0:SortT{}))) []
+  symbol chk{}(SortT{}, SortT{}) : SortC{} [constructor{}()]
+  symbol found{}() : SortC{} [constructor{}()]
+  axiom{} \rewrites{SortC{}}(
+      \and{SortC{}}(chk{}(X:SortT{}, X:SortT{}), \top{SortC{}}()),
+      found{}()) [label{}("check")]
+"#,
+    );
+    let start = "chk{}(Y:SortT{}, s{}(Y:SortT{}))";
+    let generated = (
+        "constructor-terms-finite".to_owned(),
+        "generated".to_owned(),
+    );
+    let initial = internal_term(&definition, start);
+    let default = read_leaves(&definition, start, ReadingMode::Default);
+    assert!(
+        matches!(default.as_slice(), [(term, readings, None)]
+            if *term == initial && readings.contains(&generated)),
+        "{default:#?}"
+    );
+    let strict = read_leaves(&definition, start, ReadingMode::Strict);
+    assert!(
+        matches!(strict.as_slice(), [(term, readings, Some(point))]
+            if *term == initial && readings.is_empty() && point == "constructor-terms-finite"),
         "{strict:#?}"
     );
 }

@@ -450,8 +450,14 @@ fn update_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
         return Ok(None);
     };
     if original_rest.is_some() {
+        // A map updated by itself is itself only where its keys are read as the same keys,
+        // which holds only where each denotes at most one element
+        // (`Term::constructor_one_value_read`).
         return Ok(
-            if original_entries == update_entries && original_rest == update_rest {
+            if original_entries == update_entries
+                && original_rest == update_rest
+                && original.constructor_one_value_read()
+            {
                 into.adopt(original)
             } else {
                 None
@@ -469,6 +475,11 @@ fn update_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     let (mut shared, mut shared_symbolic) = (0, 0);
     for (key, _) in update_entries {
         if let Some(index) = bound_at(&kept, key) {
+            // The update replaces the original's binding of a key both bind only where the key
+            // denotes at most one element (`Term::constructor_one_value_read`).
+            if !key.constructor_one_value_read() {
+                return Ok(None);
+            }
             kept = kept.remove_at(index).0;
             shared += 1;
             shared_symbolic += usize::from(!key.attributes().constructor_like);
@@ -576,6 +587,11 @@ fn remove_all(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Op
     let mut kept = entries.clone();
     for element in elements {
         if let Some(index) = bound_at(&kept, element) {
+            // The element removes the binding of the key that is the same term only where it
+            // denotes at most one element (`Term::constructor_one_value_read`).
+            if !element.constructor_one_value_read() {
+                return Ok(None);
+            }
             kept = kept.remove_at(index).0;
         }
     }
@@ -679,7 +695,11 @@ fn lookup_or_default(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResul
         return Ok(None);
     };
     Ok(match binding(sorts, key, definition, entries, rest) {
-        Binding::Bound(value) => Some(value.clone()),
+        // The bound value is the value at the key only where the key operand and the bound key,
+        // the same term, denote one element (`Term::constructor_one_value_read`); otherwise the
+        // default is a value too. (`MAP.lookup` asks nothing: there a key the map does not bind
+        // has no value, so the bound value is the lookup's only one either way.)
+        Binding::Bound(value) => key.constructor_one_value_read().then(|| value.clone()),
         Binding::Unbound => Some(default.clone()),
         Binding::Undecided => None,
     })
@@ -699,7 +719,9 @@ fn in_keys(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option<T
         return Ok(None);
     };
     Ok(match binding(sorts, key, definition, entries, rest) {
-        Binding::Bound(_) => Some(bool_term(true)),
+        // `true` reads the key operand as the bound key, the same term, which it is only where
+        // the term denotes at most one element (`Term::constructor_one_value_read`).
+        Binding::Bound(_) => key.constructor_one_value_read().then(|| bool_term(true)),
         Binding::Unbound => Some(bool_term(false)),
         Binding::Undecided => None,
     })
@@ -855,7 +877,11 @@ fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
                 rest: right_rest,
                 ..
             },
-        ) if left_entries == right_entries && left_rest == right_rest => Ok(Some(bool_term(true))),
+            // A map holds its own bindings, read as the same keys and values, only where each
+            // denotes at most one element (`Term::constructor_one_value_read`).
+        ) if left_entries == right_entries && left_rest == right_rest => {
+            Ok(left.constructor_one_value_read().then(|| bool_term(true)))
+        }
         (
             TermKind::Map {
                 entries: left_entries,
@@ -880,7 +906,7 @@ fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
             expect_sort("MAP.inclusion", right, &map_sort(definition))?;
             Ok(Some(bool_term(true)))
         }
-        _ if left == right => Ok(Some(bool_term(true))),
+        _ if left == right => Ok(left.constructor_one_value_read().then(|| bool_term(true))),
         _ => Ok(None),
     }
 }
@@ -919,7 +945,14 @@ fn entry_inclusion(
         }
         return Ok(Some(bool_term(false)));
     }
-    Ok((!undecided).then(|| bool_term(true)))
+    // `true` reads each left binding as the right binding of the same key term to the same
+    // value term, which it is only where each denotes at most one element
+    // (`Term::constructor_one_value_read`); `false` above rests on a difference of values.
+    Ok((!undecided
+        && left_entries.iter().all(|(key, value)| {
+            key.constructor_one_value_read() && value.constructor_one_value_read()
+        }))
+    .then(|| bool_term(true)))
 }
 
 /// `M1 -Map M2`: the bindings of `M1` that `M2` does not hold with the same value
@@ -972,7 +1005,11 @@ fn difference(
         }
         _ => None,
     };
-    if left == right || (source.is_some() && closed_empty(left)) {
+    // A map without its own bindings is empty only where its keys and values are read as the
+    // same ones, each denoting at most one element (`Term::constructor_one_value_read`).
+    if (left == right && left.constructor_one_value_read())
+        || (source.is_some() && closed_empty(left))
+    {
         return Ok(result
             .map(source)
             .and_then(|into| into.build(Vec::new(), None)));
@@ -1006,7 +1043,14 @@ fn difference(
     let mut removed = Vec::new();
     for (index, (key, value)) in entries.iter().enumerate() {
         let remove = match bound_at(right_entries, key).and_then(|at| right_entries.get(at)) {
-            Some((_, other)) if value == other => true,
+            // The binding is the right one, the same key and value terms, only where each
+            // denotes at most one element (`Term::constructor_one_value_read`).
+            Some((_, other)) if value == other => {
+                if !key.constructor_one_value_read() || !value.constructor_one_value_read() {
+                    return Ok(None);
+                }
+                true
+            }
             Some((_, other)) if values_differ(sorts, value, other) => false,
             Some(_) => return Ok(None),
             None if absent(sorts, key, right_entries, right_rest) => false,
@@ -1110,9 +1154,15 @@ mod tests {
     fn fu17_map_keys() -> (Term, Term, Term) {
         let int = Sort::simple("SortInt");
         let key_sort = Sort::simple("SortKey");
+        // The constructors' one value is stated (form F1), as a kompiled text states it, so that
+        // reading two of their terms as one key rests on no reading of kk:t400.
         let application = |name, variable| {
+            let mut symbol = crate::term::Symbol::constructor(name, vec![int], key_sort);
+            symbol.attributes = symbol.attributes.with_stated_facts(
+                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+            );
             Term::application(
-                Arc::new(crate::term::Symbol::constructor(name, vec![int], key_sort)),
+                Arc::new(symbol),
                 Vec::new(),
                 vec![Term::variable(Variable::new(variable, int))],
             )

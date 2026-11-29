@@ -294,7 +294,11 @@ fn contains(arguments: &[Term], sorts: Option<&SortGraph>) -> HookResult<Option<
         Operand::Unrelated => return Ok(None),
     };
     if place_of(elements, &element).is_ok() {
-        Ok(Some(bool_term(true)))
+        // `E` is one of the set's elements as a term, which makes it the element only where the
+        // term denotes at most one element (`Term::constructor_one_value_read`).
+        Ok(element
+            .constructor_one_value_read()
+            .then(|| bool_term(true)))
     } else if absent(sorts, &element, elements, rest) {
         Ok(Some(bool_term(false)))
     } else {
@@ -529,11 +533,16 @@ fn intersection(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<
         return Ok(None);
     };
     let (smaller, larger) = smaller_first(left_elements, right_elements);
-    let common = smaller
+    let common: Vec<Term> = smaller
         .iter()
         .filter(|element| larger.search(element).is_ok())
         .cloned()
         .collect();
+    // A common element is kept as one element only where it denotes at most one
+    // (`Term::constructor_one_value_read`).
+    if !common.iter().all(Term::constructor_one_value_read) {
+        return Ok(None);
+    }
     Ok(into.build_from(Items::from_vec(common), &definition.element_sort, None))
 }
 
@@ -581,11 +590,16 @@ fn union(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<Option<
     // united with the larger operand's tree: `O(m log n)` for operands of `m <= n` elements, and
     // the result shares the larger tree's nodes that receive none of them.
     let (smaller, larger) = smaller_first(left_elements, right_elements);
-    let missing = smaller
-        .iter()
-        .filter(|element| larger.search(element).is_err())
-        .cloned()
-        .collect();
+    let mut missing = Vec::new();
+    for element in smaller.iter() {
+        if larger.search(element).is_err() {
+            missing.push(element.clone());
+        } else if !element.constructor_one_value_read() {
+            // An element both hold is kept once only where it denotes at most one element
+            // (`Term::constructor_one_value_read`).
+            return Ok(None);
+        }
+    }
     Ok(into.build_from(
         larger.union(&Items::from_vec(missing)),
         &definition.element_sort,
@@ -618,6 +632,14 @@ fn list_to_set(arguments: &[Term], result: ResultCollection<'_>) -> HookResult<O
         return Ok(None);
     };
     elements.sort();
+    // A repeat is one element only where it denotes at most one
+    // (`Term::constructor_one_value_read`).
+    if elements
+        .windows(2)
+        .any(|pair| pair[0] == pair[1] && !pair[0].constructor_one_value_read())
+    {
+        return Ok(None);
+    }
     elements.dedup();
     Ok(into.build(elements, None))
 }
@@ -636,11 +658,16 @@ fn inclusion(arguments: &[Term]) -> HookResult<Option<Term>> {
     if left_definition != right_definition {
         return Ok(None);
     }
-    Ok(Some(bool_term(
-        left_elements
-            .iter()
-            .all(|element| right_elements.search(element).is_ok()),
-    )))
+    let included = left_elements
+        .iter()
+        .all(|element| right_elements.search(element).is_ok());
+    // `true` reads each left element as the right one that is the same term, which it is only
+    // where the term denotes at most one element (`Term::constructor_one_value_read`); `false`
+    // rests on an element no right one is, a difference of values.
+    if included && !left_elements.iter().all(Term::constructor_one_value_read) {
+        return Ok(None);
+    }
+    Ok(Some(bool_term(included)))
 }
 
 /// The definition and the elements of `term` when it is a set without a rest whose elements are
@@ -701,6 +728,21 @@ mod tests {
         Term::raw_domain_value(Sort::simple("SortKItem"), value)
     }
 
+    /// A constructor of one `SortInt` argument whose one value a written sentence states (form
+    /// F1), as a kompiled text states it, so that reading two of its terms as one element rests
+    /// on no reading of kk:t400-ctor-functional.
+    fn stated_constructor(name: &str) -> Arc<crate::term::Symbol> {
+        let mut symbol = crate::term::Symbol::constructor(
+            name,
+            vec![Sort::simple("SortInt")],
+            Sort::simple("SortKItem"),
+        );
+        symbol.attributes = symbol.attributes.with_stated_facts(
+            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
+        );
+        Arc::new(symbol)
+    }
+
     fn set(values: &[&str]) -> Term {
         Term::set(
             set_definition(),
@@ -709,17 +751,59 @@ mod tests {
         )
     }
 
+    /// `c(1) in SetItem(c(1))` at a constructor `c` no written sentence states one value of is
+    /// `true` only where `c(1)` denotes at most one element, kk:t400-ctor-functional's
+    /// `one-value`: under `at-least-one` the operand may be one element of `c(1)` and the set
+    /// hold another. A default-mode scope takes the reading and records it, a strict one stops
+    /// there, and work no run answers with leaves the application. Absence (`c(1) in
+    /// SetItem(c(2))`) rests on a difference of values and asks nothing.
+    #[test]
+    fn membership_of_a_constructor_term_reads_its_one_value() {
+        use crate::open_point::{ONE_VALUE, OpenPoint, ReadingMode, ReadingScope};
+        let int = Sort::simple("SortInt");
+        let c = Arc::new(crate::term::Symbol::constructor(
+            "c",
+            vec![int],
+            Sort::simple("SortKItem"),
+        ));
+        let term = |value: &str| {
+            Term::application(
+                c.clone(),
+                Vec::new(),
+                vec![Term::raw_domain_value(int, value)],
+            )
+        };
+        let collection = Term::set(set_definition(), vec![term("1")], None);
+        let member = || super::super::evaluate_hook("SET.in", &[term("1"), collection.clone()]);
+        let absent = || super::super::evaluate_hook("SET.in", &[term("2"), collection.clone()]);
+        let truth = BuiltinResult::Value(bool_term(true));
+        let falsity = BuiltinResult::Value(bool_term(false));
+
+        assert_ne!(member().unwrap().unwrap(), truth, "no run's scope");
+        assert_eq!(absent().unwrap().unwrap(), falsity, "no run's scope");
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert_eq!(absent().unwrap().unwrap(), falsity);
+        assert!(default.readings().is_empty());
+        assert_eq!(member().unwrap().unwrap(), truth);
+        assert_eq!(default.readings(), [ONE_VALUE]);
+        drop(default);
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert_ne!(member().unwrap().unwrap(), truth);
+        assert_eq!(
+            strict.opened(),
+            Some(OpenPoint::CONSTRUCTOR_TERM_VALUE_COUNT)
+        );
+    }
+
     #[test]
     fn fu17_set_membership_separates_symbolic_elements() {
         let int = Sort::simple("SortInt");
         let element_sort = Sort::simple("SortKItem");
         let application = |name, variable| {
             Term::application(
-                Arc::new(crate::term::Symbol::constructor(
-                    name,
-                    vec![int],
-                    element_sort,
-                )),
+                stated_constructor(name),
                 Vec::new(),
                 vec![Term::variable(Variable::new(variable, int))],
             )
@@ -1022,15 +1106,7 @@ mod tests {
         let int = Sort::simple("SortInt");
         let element_sort = Sort::simple("SortKItem");
         let application = |name, argument: Term| {
-            Term::application(
-                Arc::new(crate::term::Symbol::constructor(
-                    name,
-                    vec![int],
-                    element_sort,
-                )),
-                Vec::new(),
-                vec![argument],
-            )
+            Term::application(stated_constructor(name), Vec::new(), vec![argument])
         };
         let symbolic = |name| Term::variable(Variable::new(name, int));
         let one = Term::raw_domain_value(int, "1");

@@ -2607,7 +2607,8 @@ fn reports_the_least_duplicate_map_key() {
 /// A pattern variable bound to a subject variable reaches a map key, so that matching binds the
 /// subject variable `X` to the subject key: `pair(K, {K |-> V})` against `pair(X, {key(X) |->
 /// 1})` asks `X = key(X)`. Through the free constructor `succ` the equation has no finite
-/// solution, and the refutation carries the cycle; through the function `g` it holds when
+/// solution, and the refutation carries the cycle where a run takes kk:t710-ctor-terms-finite's
+/// `generated` (outside a run's scope the pair is left); through the function `g` it holds when
 /// `g(X)` evaluates to `X`, so the pair is left to the caller in every mode, as it is through an
 /// injection.
 #[test]
@@ -2672,6 +2673,24 @@ fn a_variable_cycle_refutes_a_match_only_through_free_constructors() {
             ),
             "{mode:?}: {result:?}"
         );
+        // Outside every run's scope the refutation, which rests on kk:t710-ctor-terms-finite's
+        // `generated`, is not drawn: the pair is left to the caller.
+        let result = match_terms(
+            mode,
+            &sort_graph(),
+            &pattern,
+            &subject(through_constructor.clone()),
+        );
+        assert!(
+            matches!(
+                &result,
+                MatchResult::Indeterminate { remainder, .. }
+                    if remainder.contains(&(Term::variable(x.clone()), through_constructor.clone()))
+            ),
+            "{mode:?}: {result:?}"
+        );
+        // A default-mode run takes `generated` there and records it.
+        let scope = ReadingScope::enter(ReadingMode::Default);
         let result = match_terms(
             mode,
             &sort_graph(),
@@ -2686,6 +2705,15 @@ fn a_variable_cycle_refutes_a_match_only_through_free_constructors() {
             ),
             "{mode:?}: {result:?}"
         );
+        assert!(
+            scope
+                .readings()
+                .iter()
+                .any(|reading| reading.parameter == "constructor-terms-finite"
+                    && reading.reading == "generated"),
+            "{mode:?}"
+        );
+        drop(scope);
         let result = match_terms(
             mode,
             &sort_graph(),

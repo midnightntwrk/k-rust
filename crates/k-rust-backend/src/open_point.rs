@@ -303,6 +303,14 @@ open_points! {
     /// ([`K_SEQUENCE_FREE_SEQUENCES`]).
     pub const K_SEQUENCE_FREENESS: Self = Self::at("k-sequence-freeness");
 
+    /// kk:t710-ctor-terms-finite: whether being constructors for a sort states that every
+    /// element of the family is a finite term of its constructors (`generated`, the decided
+    /// default) or only the one-step no junk its patterns state (`one-step`), under which an
+    /// element `e = s(e)` may exist. A step that refutes `X = c(..., X, ...)` by a rigid cycle
+    /// through a free constructor other than `kseq` (`term::head::RigidCycle::refutes`) rests on
+    /// `generated`, and reads it ([`CONSTRUCTOR_TERMS_GENERATED`]).
+    pub const CONSTRUCTOR_TERMS_FINITE: Self = Self::at("constructor-terms-finite");
+
     /// kk:t464-total-attribute-alone: what `total{}()` on a symbol without `function{}()`,
     /// `functional{}()` or `constructor{}()` states of its applications. krust takes the weakest
     /// reading, `states-nothing` (`definition::symbol_attributes`), which claims nothing the
@@ -1076,6 +1084,11 @@ pub(crate) const OVERLOAD_COVERED_EQUAL: ParameterReading =
 /// sequence holds itself below a `kseq` (its sentence (c)).
 pub(crate) const K_SEQUENCE_FREE_SEQUENCES: ParameterReading =
     ParameterReading::at(OpenPoint::K_SEQUENCE_FREENESS, "free-sequences");
+/// kk:t710-ctor-terms-finite's reading `generated`, the registry's default of
+/// `constructor-terms-finite`: every element of a constructor family is the value of a finite
+/// term of its constructors, so with no confusion no element is a proper subterm of itself.
+pub(crate) const CONSTRUCTOR_TERMS_GENERATED: ParameterReading =
+    ParameterReading::at(OpenPoint::CONSTRUCTOR_TERMS_FINITE, "generated");
 /// kk:t464-total-attribute-alone's reading `states-nothing`: `total{}()` without `function{}()`
 /// states nothing of a symbol's applications. It is not the registry's default (`at-least-one`);
 /// krust takes it because it is the weakest reading, common to every other.

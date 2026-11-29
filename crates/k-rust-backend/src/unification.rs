@@ -779,8 +779,12 @@ mod tests {
         assert!(result.constraints.is_empty());
     }
 
+    /// A default-mode run refutes `X = g(X)`, reading kk:t710-ctor-terms-finite's `generated`
+    /// (`a_cycle_through_a_free_constructor_reads_constructor_terms_finite`).
     #[test]
     fn rejects_occurs_check_cycles() {
+        let _scope =
+            crate::open_point::ReadingScope::enter(crate::open_point::ReadingMode::Default);
         let result = unify_term_pairs(
             &definition(),
             Substitution::new(),
@@ -797,9 +801,9 @@ mod tests {
     /// `X = c(inj(X))` is no rigid cycle: that a value built through an injection is never one
     /// of its own parts is withheld pending KRS's catalogue entry on it, and no registry
     /// parameter covers it, so default, strict and no-scope work alike keep the equation,
-    /// reading nothing and opening nothing. `X = g(X)`, through a free constructor only, stays
-    /// refuted in all three, as does `X = p(X, kseq(inj(X), a))` without reading
-    /// `k-sequence-freeness`.
+    /// reading nothing and opening nothing. `X = g(X)`, through a free constructor only, is
+    /// refuted in a default-mode run, reading kk:t710-ctor-terms-finite's `generated`, as is
+    /// `X = p(X, kseq(inj(X), a))` without reading `k-sequence-freeness`.
     #[test]
     fn keeps_a_cycle_through_an_injection_as_an_equation() {
         use crate::open_point::{ReadingMode, ReadingScope};
@@ -857,6 +861,11 @@ mod tests {
             };
             assert!(result.substitution.is_empty(), "{result:?}");
             assert_eq!(result.constraints, [Predicate::Equals(y, rooted)]);
+        };
+        // The refutations through free constructors alone, `X = g(X)` and `X = p(X,
+        // kseq(inj(X), a))`, whose occurrence below `kseq` lies under an injection (no path of
+        // the cycle), so that it reads `generated` and nothing of `k-sequence-freeness`.
+        let refuted = || {
             assert!(matches!(
                 unify_term_pairs(
                     &definition(),
@@ -895,6 +904,12 @@ mod tests {
             assert!(scope.readings().is_empty(), "{mode:?}");
             assert_eq!(scope.opened(), None, "{mode:?}");
         }
+        let scope = ReadingScope::enter(ReadingMode::Default);
+        refuted();
+        assert_eq!(
+            scope.readings(),
+            [crate::open_point::CONSTRUCTOR_TERMS_GENERATED]
+        );
     }
 
     /// `X = kseq(a, X)` has no solution only among finite sequences, sentence (c) of
@@ -935,7 +950,9 @@ mod tests {
         assert_eq!(strict.opened(), Some(OpenPoint::K_SEQUENCE_FREENESS));
         drop(strict);
 
-        // A cycle through another free constructor reads nothing of the row.
+        // A cycle through another free constructor reads nothing of the row: its refutation
+        // rests on kk:t710-ctor-terms-finite's `generated` instead
+        // (`a_cycle_through_a_free_constructor_reads_constructor_terms_finite`).
         let default = ReadingScope::enter(ReadingMode::Default);
         let other = unify_term_pairs(
             &definition(),
@@ -943,7 +960,43 @@ mod tests {
             [(var("X"), constructor("g", vec![var("X")]))],
         );
         assert!(refuted(&other));
-        assert!(default.readings().is_empty());
+        assert!(!default.readings().contains(&K_SEQUENCE_FREE_SEQUENCES));
+    }
+
+    /// `X = g(X)` at a free constructor `g` has no solution only where `g`'s terms are finite,
+    /// kk:t710-ctor-terms-finite's `generated`, which no attribute of the written KORE carries
+    /// (under `one-step` an element `e = g(e)` satisfies every written pattern): a default-mode
+    /// run refutes it and records `generated`, a strict run stops there, and work no run answers
+    /// with keeps the equation.
+    #[test]
+    fn a_cycle_through_a_free_constructor_reads_constructor_terms_finite() {
+        use crate::open_point::{
+            CONSTRUCTOR_TERMS_GENERATED, OpenPoint, ReadingMode, ReadingScope,
+        };
+        let cycle = || {
+            unify_term_pairs(
+                &definition(),
+                Substitution::new(),
+                [(var("X"), constructor("g", vec![var("X")]))],
+            )
+        };
+        let refuted = |result: &UnificationResult| {
+            matches!(
+                result,
+                UnificationResult::Bottom(UnificationFailure::VariableRecursion(_))
+            )
+        };
+
+        assert!(!refuted(&cycle()), "no run's scope: the equation is kept");
+
+        let default = ReadingScope::enter(ReadingMode::Default);
+        assert!(refuted(&cycle()));
+        assert_eq!(default.readings(), [CONSTRUCTOR_TERMS_GENERATED]);
+        drop(default);
+
+        let strict = ReadingScope::enter(ReadingMode::Strict);
+        assert!(!refuted(&cycle()));
+        assert_eq!(strict.opened(), Some(OpenPoint::CONSTRUCTOR_TERMS_FINITE));
     }
 
     /// regression-new spec-rule-application def62: after `Y2 := X2 -Int 1` the deferred pair

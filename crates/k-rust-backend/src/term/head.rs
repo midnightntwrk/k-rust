@@ -1375,17 +1375,70 @@ impl RigidCycle {
         occurs_rigidly_below_k_sequence(&self.variable, &self.term, false)
     }
 
-    /// Whether a step may refute `variable = term` by this cycle. A cycle through `kseq` reads
-    /// `k-sequence-freeness` (`open_point::OpenPoint::K_SEQUENCE_FREENESS`): a default-mode run
-    /// takes `free-sequences` and records it, a strict run stops there, and work no run answers
-    /// with withholds, leaving the pair to its caller.
+    /// Whether an occurrence of the variable that makes the cycle lies below `kseq` applications
+    /// only: every free constructor on its path from the root is `kseq`.
+    fn through_k_sequences_only(&self) -> bool {
+        occurs_below_k_sequences_only(&self.variable, &self.term)
+    }
+
+    /// Whether a step may refute `variable = term` by this cycle, which rests on the cycle's
+    /// constructors building finite terms only, a reading no attribute of the written KORE
+    /// carries (no confusion holds of an element `e = s(e)` too, kk:t710-ctor-terms-finite
+    /// (3)). Where some occurrence lies below `kseq` applications only, the refutation rests on
+    /// sentence (c) of kk:t104-kseq-attributes, every element of `SortK{}` a finite sequence
+    /// (`k-sequence-freeness`'s `free-sequences`). Otherwise it rests on
+    /// kk:t710-ctor-terms-finite's `generated` (`constructor-terms-finite`), every element of a
+    /// constructor family a finite term of its constructors, and, where the cycle also passes a
+    /// `kseq`, on `free-sequences` beside it. Each is asked here: a default-mode run takes it
+    /// and records it, a strict run stops there, and work no run answers with withholds, leaving
+    /// the pair to its caller, which keeps it as an equation (one-step admits a solution).
     #[must_use]
     pub(crate) fn refutes(&self) -> bool {
-        !self.through_k_sequence()
-            || crate::open_point::answer(
-                crate::open_point::OpenPoint::K_SEQUENCE_FREENESS,
-                &[crate::open_point::K_SEQUENCE_FREE_SEQUENCES],
-            ) == crate::open_point::Answer::Read
+        use crate::open_point::{
+            Answer, CONSTRUCTOR_TERMS_GENERATED, K_SEQUENCE_FREE_SEQUENCES, OpenPoint, answer,
+        };
+        let read = if self.through_k_sequences_only() {
+            answer(OpenPoint::K_SEQUENCE_FREENESS, &[K_SEQUENCE_FREE_SEQUENCES])
+        } else if self.through_k_sequence() {
+            answer(
+                OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+                &[CONSTRUCTOR_TERMS_GENERATED, K_SEQUENCE_FREE_SEQUENCES],
+            )
+        } else {
+            answer(
+                OpenPoint::CONSTRUCTOR_TERMS_FINITE,
+                &[CONSTRUCTOR_TERMS_GENERATED],
+            )
+        };
+        read == Answer::Read
+    }
+}
+
+/// Whether `variable` occurs in `term` through `kseq` applications only, the free constructor
+/// `kseq` at every node of the path above it (`term` itself an application).
+#[deny(clippy::wildcard_enum_match_arm)]
+fn occurs_below_k_sequences_only(variable: &Variable, term: &Term) -> bool {
+    if !term.attributes().variables.contains(variable) {
+        return false;
+    }
+    match term.kind() {
+        TermKind::Application {
+            symbol, arguments, ..
+        } => {
+            matches!(symbol.attributes.head_role(), HeadRole::FreeConstructor)
+                && symbol.is(k_rust_kore::names::WellKnownSymbol::KSeq)
+                && arguments.iter().any(|argument| {
+                    matches!(argument.kind(), TermKind::Variable(found) if found == variable)
+                        || occurs_below_k_sequences_only(variable, argument)
+                })
+        }
+        TermKind::Variable(_)
+        | TermKind::Injection { .. }
+        | TermKind::And(..)
+        | TermKind::DomainValue { .. }
+        | TermKind::Map { .. }
+        | TermKind::List { .. }
+        | TermKind::Set { .. } => false,
     }
 }
 
