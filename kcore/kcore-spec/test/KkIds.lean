@@ -22,7 +22,7 @@ open KCore.Parse KCore.Spec
 
 /-- Every finite reading of `Spec.lean`. -/
 def readingIds : List ReadingId :=
-  [.ctorNoConfusion, .ctorsForSort, .functionalAttr, .cellSetDedup, .tokenDistinctElements]
+  [.ctorNoConfusion, .ctorsForSort, .functionalAttr, .totalAttr, .injectiveAttr, .freeSequences, .cellSetDedup, .tokenDistinctElements]
 
 theorem readingIds_complete (r : ReadingId) : r ∈ readingIds := by cases r <;> decide
 
@@ -33,7 +33,8 @@ theorem hookReadingIds_complete (r : HookReadingId) : r ∈ hookReadingIds := by
 
 /-- Every conventions' reading. -/
 def convReadings : List ConvReading :=
-  [.appliedRuleBlocks, .undefinedRhsDoesNotBlock, .ctorOneValue, .ctorDefined,
+  [.appliedRuleBlocks, .undefinedRhsDoesNotBlock, .ctorOneValue, .ctorDefined, .prioritySmaller,
+   .rulePriorityAttribute, .rulePriorityOwise, .unstatedPriority, .predicateRequires,
    .overloadEqual, .overloadEqualCoveredOnly, .overloadDistinct, .overloadAsWritten,
    .eqNonExecInOrder, .eqNonExecOutsideOrder, .oneCellCollection, .cellCollectionApart]
 

@@ -10,14 +10,11 @@
     the text gets its own parameter implemented by FLOAT.isNaN and the library declaration is missing.
   - `f2-examples/flt-lit.kompile.kore` (`flt-lit.k`): a Float literal `0.0`, read as binary64's +0.
   - Float literals read (`Parse.floatLit?`): the decimal value rounded to the nearest datum of the
-    format, the sign after, where K's text states which that is (refused at a tie, above the
-    largest finite datum, and nonzero rounding to zero); the suffixes `f` (binary32), none or `d` (binary64), `pNxM`;
+    format, the sign after, where K's text states which that is (including the finite band above MAX and signed underflow to zero); the suffixes `f` (binary32), none or `d` (binary64), `pNxM`;
     `Infinity`, `NaN` (the canonical NaN). The literal's text (`Lit.text`, `KFloat.text`) is its
     exact decimal value with its format, which reads back to the same literal.
-  - FLOAT's interpreted operations on concrete values, in the kernel (`hook`): exact results, a
-    subnormal one among them, no value where K's text states none (an inexact result such as
-    `0.1 + 0.2` or `1 / 3`, above the largest finite datum, a zero result of unstated sign, an
-    infinite or NaN operand, an inexact `Int2Float` or `sqrtFloat`), signed zeros
+  - FLOAT's interpreted operations on concrete values, in the kernel (`hook`): exact and rounded finite results, overflow,
+    unsigned exact-zero results left open, and an inexact square root left open; signed zeros
     and NaN compared, binary32, two formats, rounding to integral, `Int2Float`, `%Float`,
     `sqrtFloat`, the format's properties.
   - in the kernel, for `f2-examples/fltadd.kompile.kore` (`fltadd.k`: `Number ::= Int | Float`, a
@@ -98,21 +95,27 @@ example : Parse.floatLit? "1.5e3f" = some (.float 24 8 0x44BB8000) ∧
     Parse.floatLit? "0.1f" = some (.float 24 8 0x3DCCCCCD) := by decide +kernel
 /-- The explicit format `p24x8` is binary32. -/
 example : Parse.floatLit? "0.1p24x8" = Parse.floatLit? "0.1f" := by decide +kernel
-/-- `Infinity`, `-Infinity`, `NaN` (the canonical quiet NaN); a decimal above the largest finite
-datum, or nonzero and rounding to zero, is refused (K's text does not say whether an infinity or
-which zero is its nearest value). -/
+/-- `Infinity`, `-Infinity`, `NaN` (the canonical quiet NaN); a decimal past the overflow threshold is refused. A tiny positive magnitude reads as positive zero. -/
 example : Parse.floatLit? "Infinity" = some (.float 53 11 0x7FF0000000000000) ∧
     Parse.floatLit? "-Infinityf" = some (.float 24 8 0xFF800000) ∧
     Parse.floatLit? "NaN" = some (.float 53 11 0x7FF8000000000000) ∧
     Parse.floatLit? "1e400" = none ∧
     Parse.floatLit? "4.9e-324" = some (.float 53 11 1) ∧
-    Parse.floatLit? "1e-400" = none := by decide +kernel
+    Parse.floatLit? "1e-400" = some (.float 53 11 0) := by decide +kernel
+/-- The upper midpoint is exclusive for a normal maximum, inclusive at p2x1.
+Every positive p1x1 literal overflows. Negative magnitudes mirror positive ones. -/
+example : Parse.floatLit? "3.4028235e38f" = some (.float 24 8 0x7f7fffff) ∧
+    Parse.floatLit? "3.25p2x2" = some (.float 2 2 5) ∧ Parse.floatLit? "3.5p2x2" = none ∧
+    Parse.floatLit? "1.25p2x1" = some (.float 2 1 1) ∧ Parse.floatLit? "1.251p2x1" = none ∧
+    Parse.floatLit? "-0.49p2x1" = some (.float 2 1 4) ∧ Parse.floatLit? "0.001p1x1" = none := by
+  decide +kernel
+
 /-- A decimal halfway between two data of its format is refused (K's text names no tie rule):
 `1.25` is halfway between `1` and `1.5`, the two data of `p2x2` nearest it, each read. -/
 example : Parse.floatLit? "1.25p2x2" = none ∧ (Parse.floatLit? "1.0p2x2").isSome ∧
     (Parse.floatLit? "1.5p2x2").isSome := by decide +kernel
 /-- Not a Float literal: no digit, a format without a model. -/
-example : Parse.floatLit? "." = none ∧ Parse.floatLit? "1.0p1x8" = none ∧ Parse.floatLit? "abc" = none := by
+example : Parse.floatLit? "." = none ∧ Parse.floatLit? "1.0p1x8" = some (.float 1 8 127) ∧ Parse.floatLit? "abc" = none := by
   decide +kernel
 
 /-! One case per production of FLOAT-SYNTAX (domains.md:1495-1497) and the strings outside every
@@ -145,9 +148,9 @@ example : Parse.floatLit? "+Infinity" = some (.float 53 11 0x7FF0000000000000) �
 example : Parse.floatLit? "NaNf" = some (.float 24 8 0x7FC00000) ∧
     Parse.floatLit? "NaNP24X8" = Parse.floatLit? "NaNf" ∧ Parse.floatLit? "NaNd" = Parse.floatLit? "NaN" := by
   decide +kernel
-/-- Outside every production: a sign before a mantissa without an integer part, a signed NaN, a
-`p` without its `x` and an `x` without its `p`. -/
-example : Parse.floatLit? "+.5" = none ∧ Parse.floatLit? "-.5" = none ∧ Parse.floatLit? "-.5e2" = none ∧
+/-- A signed point-led mantissa has its prose value. Signed NaN and malformed suffixes are refused. -/
+example : Parse.floatLit? "+.5" = some (.float 53 11 0x3FE0000000000000) ∧
+    Parse.floatLit? "-.5" = some (.float 53 11 0xBFE0000000000000) ∧ Parse.floatLit? "-.5e2" = Parse.floatLit? "-50.0" ∧
     Parse.floatLit? "+NaN" = none ∧ Parse.floatLit? "-NaN" = none ∧
     Parse.floatLit? "1.0p24" = none ∧ Parse.floatLit? "1.0x8" = none := by
   decide +kernel
@@ -196,10 +199,8 @@ rounding of `m·10^(-k)` (unsigned: the body starts with a digit). -/
 theorem floatLit?_dec53 {t : String} {M k : Nat}
     (h : t.toList = (Nat.toDigits 10 M ++ 'e' :: '-' :: Nat.toDigits 10 k) ++ ['p', '5', '3', 'x', '1', '1']) :
     Parse.floatLit? t = (do
-      let s ← KFloat.spec? 53 11
-      let s' ← KFloat.spec? 54 11
-      let u ← KFloat.ofDecimal? s s' M (-(k : Int))
-      pure (.float 53 11 (KFloat.packBits s u))) := by
+      let u ← KFloat.literalDecimal? 53 11 M (-(k : Int))
+      pure (.float 53 11 (KFloat.packBits Float.Model.Format.binary64 u))) := by
   have hb : ∀ c ∈ Nat.toDigits 10 M ++ 'e' :: '-' :: Nat.toDigits 10 k, c ≠ 'p' ∧ c ≠ 'P' := by
     intro c hc
     simp only [List.mem_append, List.mem_cons] at hc
@@ -219,8 +220,6 @@ theorem floatLit?_dec53 {t : String} {M k : Nat}
     simp only [beq_eq_false_iff_ne]; rintro ⟨⟩; cases hd
   have hdec := decimal?_digits_exp M k
   rw [hdr] at hdec ⊢
-  obtain ⟨s0, hs0⟩ : ∃ s, KFloat.spec? 53 11 = some s := ⟨_, rfl⟩
-  obtain ⟨s1, hs1⟩ : ∃ s, KFloat.spec? 54 11 = some s := ⟨_, rfl⟩
   -- the sign split of `floatLit?` (its compiled matcher is `expDigits?`'s, which has the same patterns)
   have hq : Parse.expDigits?.match_1 (fun _ => Bool × List Char) (d :: r) (fun r => (true, r))
       (fun r => (false, r)) (fun r => (false, r)) = (false, d :: r) := by
@@ -228,8 +227,8 @@ theorem floatLit?_dec53 {t : String} {M k : Nat}
     · rename_i heq; simp only [List.cons.injEq] at heq; exact absurd heq.1 hm1
     · rename_i heq; simp only [List.cons.injEq] at heq; exact absurd heq.1 hm2
     · rfl
-  simp only [Option.bind_eq_bind, Option.bind_some, hs0, show 53 + 1 = 54 from rfl, hs1, hn, hi, hq, hdec,
-    Bool.false_eq_true, ↓reduceIte, bne_self_eq_false, Bool.false_and]
+  simp only [Option.bind_eq_bind, Option.bind_some, hn, hi, hq, hdec, Bool.false_eq_true, ↓reduceIte]
+  rfl
 
 /-- The text of the least subnormal binary64 datum (encoding 1): `5^1074` written out, `e-1074`,
 `p53x11` (`KFloat.text`: significand 1, exponent field 0 read as 1, shift 1075). -/
@@ -287,21 +286,20 @@ example : (Parse.floatLit? "0.1") = some (.float 53 11 (0.1 : Float).toBits.toNa
 def f64 (b : Nat) : GroundTerm := .dv Srt.float (.float 53 11 b)
 def f32 (b : Nat) : GroundTerm := .dv Srt.float (.float 24 8 b)
 
-/-- `0.1 + 0.2` and `1 / 3` are no data of binary64, and the sentences name no rounding
-(kk:t140-float-ieee-references): no value. `0.5 + 0.25` is `0.75`, `3 / 2` is `1.5`. -/
-example : hook floatAdd [f64 0x3FB999999999999A, f64 0x3FC999999999999A] = some none ∧
-    hook floatDiv [f64 0x3FF0000000000000, f64 0x4008000000000000] = some none ∧
+/-- Binary64 nearest-even addition and division, with exact controls. -/
+example : hook floatAdd [f64 0x3FB999999999999A, f64 0x3FC999999999999A] = some (some (f64 0x3fd3333333333334)) ∧
+    hook floatDiv [f64 0x3FF0000000000000, f64 0x4008000000000000] = some (some (f64 0x3fd5555555555555)) ∧
     hook floatAdd [f64 0x3FE0000000000000, f64 0x3FD0000000000000] = some (some (f64 0x3FE8000000000000)) ∧
     hook floatDiv [f64 0x4008000000000000, f64 0x4000000000000000] = some (some (f64 0x3FF8000000000000)) := by
   decide +kernel
-/-- Above the largest finite datum, no value: `1e308 * 10`. -/
-example : hook floatMul [f64 0x7FE1CCF385EBC8A0, f64 0x4024000000000000] = some none := by
+/-- Overflow gives positive infinity at `1e308 * 10`. -/
+example : hook floatMul [f64 0x7FE1CCF385EBC8A0, f64 0x4024000000000000] = some (some (f64 0x7ff0000000000000)) := by
   decide +kernel
 /-- Subnormals: the smallest normal over 4, a datum; three times the smallest subnormal over 2 and
-the smallest subnormal over 2 are no data: no value. -/
+the smallest subnormal over 2 tie to two units and zero respectively. -/
 example : hook floatDiv [f64 0x0010000000000000, f64 0x4010000000000000] = some (some (f64 0x0004000000000000)) ∧
-    hook floatDiv [f64 1, f64 0x4000000000000000] = some none ∧
-    hook floatDiv [f64 3, f64 0x4000000000000000] = some none := by decide +kernel
+    hook floatDiv [f64 1, f64 0x4000000000000000] = some (some (f64 0)) ∧
+    hook floatDiv [f64 3, f64 0x4000000000000000] = some (some (f64 2)) := by decide +kernel
 /-- Zero over zero gives NaN. Infinity minus itself remains silent. -/
 example : hook floatDiv [f64 0, f64 0] = some (some (f64 0x7ff8000000000000)) ∧
     hook floatSub [f64 0x7FF0000000000000, f64 0x7FF0000000000000] = some none := by
@@ -312,12 +310,10 @@ example : hook floatEq [f64 0x8000000000000000, f64 0] = some (some (bool true))
     hook floatEq [f64 0x7FF8000000000000, f64 0x7FF8000000000000] = some (some (bool false)) ∧
     hook floatNe [f64 0x7FF8000000000000, f64 0x7FF8000000000000] = some (some (bool true)) ∧
     hook floatLe [f64 0x7FF8000000000000, f64 0] = some (some (bool false)) := by decide +kernel
-/-- binary32: `0.1f + 0.2f` is no datum, no value; `roundFloat` of binary64's `1.5` to binary32 is `1.5f`,
-which binary32 holds; of binary64's `1 / 3`, which it does not hold, no value (the text names no
-direction to round in). -/
-example : hook floatAdd [f32 0x3DCCCCCD, f32 0x3E4CCCCD] = some none ∧
+/-- Binary32 addition and narrowing binary64 to binary32 both use nearest-even. -/
+example : hook floatAdd [f32 0x3DCCCCCD, f32 0x3E4CCCCD] = some (some (f32 0x3e99999a)) ∧
     hook floatRound [f64 0x3FF8000000000000, int 24, int 8] = some (some (f32 0x3FC00000)) ∧
-    hook floatRound [f64 0x3FD5555555555555, int 24, int 8] = some none := by decide +kernel
+    hook floatRound [f64 0x3FD5555555555555, int 24, int 8] = some (some (f32 0x3eaaaaab)) := by decide +kernel
 /-- Two formats: compared by their exact values (`1.0 == 1.0f`, `0.1 < 0.1f`); added, undefined. -/
 example : hook floatEq [f64 0x3FF0000000000000, f32 0x3F800000] = some (some (bool true)) ∧
     hook floatLt [f64 0x3FB999999999999A, f32 0x3DCCCCCD] = some (some (bool true)) ∧
@@ -328,11 +324,11 @@ example : hook floatFloor [f64 0xC004000000000000] = some (some (f64 0xC00800000
     hook floatCeil [f64 0xBFE0000000000000] = some none ∧
     hook floatTrunc [f64 0x400599999999999A] = some (some (f64 0x4000000000000000)) ∧
     hook floatFloor [f64 0x3FE0000000000000] = some none := by decide +kernel
-/-- `Int2Float(2^53 + 1, 53, 11)`, which binary64 does not hold: no value; `5 %Float 3 = -1`; at
+/-- `Int2Float(2^53 + 1, 53, 11)`, rounds to 2^53; `5 %Float 3 = -1`; at
 precision 1 and 8 exponent bits, `Int2Float(1, 1, 8)` is `1.0p1x8` (the exponent field 127, no
 significand field); at precision 24 and one exponent bit, `Int2Float(1, 24, 1)` is `1.0p24x1` (bias
 0, every finite datum subnormal: the significand field 2^22, 2^22·2^-22). -/
-example : hook int2Float [int 9007199254740993, int 53, int 11] = some none ∧
+example : hook int2Float [int 9007199254740993, int 53, int 11] = some (some (f64 0x4340000000000000)) ∧
     hook floatRem [f64 0x4014000000000000, f64 0x4008000000000000] = some (some (f64 0xBFF0000000000000)) ∧
     hook int2Float [int 1, int 1, int 8] = some (some (.dv Srt.float (.float 1 8 127))) ∧
     hook int2Float [int 1, int 24, int 1] = some (some (.dv Srt.float (.float 24 1 (2 ^ 22)))) := by

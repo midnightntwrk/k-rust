@@ -1,4 +1,5 @@
 /-
+  All concrete aside clauses below realize the outside-order mutant of t214.
   Clauses that are `aside` (a `non-executable` equation: an axiom of the text that no `[owise]`
   premise negates, so it blocks no clause). Run from the package root after `lake build KcoreSpec KcoreTests`:
   `lake env lean test/AsideClauses.lean`.
@@ -38,7 +39,12 @@ open KCore
 
 namespace E5
 
-definition_of defn from "f2-examples/owisene.kompile.kore"
+definition_of inOrder from "f2-examples/owisene.kompile.kore"
+
+/-- The outside-order mutant puts this fixture's non-executable clause aside. -/
+noncomputable abbrev defn : Definition :=
+  { inOrder with sem.fns := inOrder.sem.fns.modify 0 fun f =>
+      { f with clauses := f.clauses.modify 1 fun cl => { cl with aside := true } } }
 
 noncomputable abbrev c : Semantics := defn.sem
 

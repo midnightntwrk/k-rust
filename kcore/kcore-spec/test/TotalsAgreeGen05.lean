@@ -56,6 +56,7 @@
 
   Run from the package root: `lake env lean test/TotalsAgreeGen05.lean`.
 -/
+import KcoreTests.SetVariableInstances
 import KcoreSpec
 
 set_option autoImplicit false
@@ -157,7 +158,7 @@ end t_e3_setvar_nonlinear
 
 namespace t_e3_setvar_rewrite
 kore_term kore from "f2-examples/e3-setvar-rewrite.kompile.kore"
-definition_of defn from "f2-examples/e3-setvar-rewrite.kompile.kore"
+positive_instance_definition defn from "f2-examples/e3-setvar-rewrite.kompile.kore"
 theorem totals_agree : AttrsAgree.totals kore defn.sem = true := by decide +kernel
 end t_e3_setvar_rewrite
 

@@ -9,7 +9,7 @@
     `silentTable` calls silent, two interpretations (the one giving nothing, `HookParams.none`, and
     one giving a value `v` of the result sort) both have models of Γ, and the models differ there:
     the application is ⊥ in every model of the first and `v` in every model of the second.
-  - The schema at one point of every key of `silentTable` (`pts`; the six Float comparisons, negation and
+  - The schema at one point of every key of `silentTable` (`pts`; the six Float comparisons, negation, absolute value and
     `isNaN` have a value at every Float literal and are no keys: `fltValued`), in the semantics of
     `f2-examples/strbytes.kompile.kore` (`coreOK`, no function): `hook` gives no value, the point is
     silent, its arguments have the signature's sorts and `v` has exactly the result sort (decided),
@@ -17,16 +17,16 @@
     `Bytes2Int` gives no value only at an Endianness or Signedness that is no constructor of BYTES:
     its points are in `strbytes` with one more Endianness constructor, which `coreOK` admits
     (`bytes2Int_extra`, with `Int2Bytes` at that constructor). RANGEMAP's (`lookup` and
-    `find_range` off the keys, `r|->`, update, `[_ <- undef]` and `removeAll` at no proper range,
+    `find_range` off the keys, `r|->` at a non-Int bound, update, `[_ <- undef]` and `removeAll` at no proper range,
     `_RangeMap_` at two maps with a key in common, `[_ <- undef]` and `removeAll` at a proper range
     no part of which is in the map) are in a semantics with the Range constructor
-    (`rangeMap_undetermined`), `[5, 3) r|-> 7` among them.
+    (`rangeMap_undetermined`).
   - At a described point of the same keys, the result is `hook`'s value whatever the
     interpretation (`vals_hookRes`).
   - Where the text says there is no value, Γ states ⊥ for every semantics (`gamma_bot`), at each
     `#False` / `#Bottom` point of the text (`bots`), `replaceAtBytes` at a range that leaves `dest`
     included.
-  - `replaceAtBytes` has no silent point; `isInfinite` against its equation on the
+  - `replaceAtBytes` at an empty off-range write is silent; `isInfinite` against its equation on the
     special data of binary32 and binary64; the residual at a surrogate: no String value has a code
     point 0xD800 … 0xDFFF, so `ordChar(chrChar(55296)) = 55296` is refuted at every interpretation.
   - The evaluation-level part at a one-entry table made here (`hookResWith`).
@@ -206,9 +206,8 @@ def f32 (n : Nat) : GroundTerm := .dv Srt.float (.float 24 8 n)
 exponent field the 8 bits below it, no significand field, the NaN the code 512. -/
 def f18 (n : Nat) : GroundTerm := .dv Srt.float (.float 1 8 n)
 def be : GroundTerm := .ctor bigEndianBytes []
-/-- `0.0p1x1` and `NaNp1x1` (codes 0 and 4), values of the format of precision 1 and one exponent
-bit, whose finite data are the two zeros: `maxValueFloat(1, 1)`, and with it `isInfinite`, has no
-value there (`thinAt`, `tflInf`); the roundings to an integer have none at a NaN. -/
+/-- The positive zero and NaN of p1x1. The fixed maxValueFloat hook delegates to the
+interpretation, and admission requires a signed zero. The integral roundings are silent at NaN. -/
 def z11 : GroundTerm := .dv Srt.float (.float 1 1 0)
 def n11 : GroundTerm := .dv Srt.float (.float 1 1 4)
 def sig (f : Sym) : CtorSig := (lookupSig hookSigs f).getD default
@@ -234,7 +233,7 @@ def pts : List Pt :=
    ⟨floatDiv, [f64 0x3FF0000000000000, f32 0x3F800000], f64 0⟩,
    ⟨floatRem, [f64 0x3FF0000000000000, f32 0x3F800000], f64 0⟩,
    ⟨floatRound, [f64 0x3FF0000000000000, int 0, int 8], f64 0⟩,
-   ⟨floatRound, [f64 0x3FF0000000000000, int 1, int 1], f64 0⟩,
+   ⟨floatRound, [f64 0, int 1, int 1], f64 0⟩,
    ⟨int2Float, [int 1, int 24, int 0], f64 0⟩,
    ⟨floatMaxValue, [int 0, int 8], f64 0⟩,
    ⟨floatMinValue, [int 1, int 1], f64 0⟩,
@@ -251,10 +250,11 @@ def pts : List Pt :=
    ⟨string2Bool, [s "x"], bool true⟩,
    ⟨stringCountAll, [s "a", s ""], int 0⟩,
    ⟨stringReplaceAll, [s "a", s "", s "b"], s ""⟩,
+   ⟨bytesReplaceAt, [b "ab", int 3, b ""], b ""⟩,
    ⟨bytesMemset, [b "abc", int 0, int 1, int 200], b ""⟩,
    ⟨int2Bytes, [int (-1), int 0, be], b ""⟩,
    ⟨floatSqrt, [f64 0x8000000000000000], f64 0⟩, ⟨floatSqrt, [f64 0], f64 0⟩,
-   ⟨floatAbs, [z11], f64 0⟩, ⟨floatFloor, [n11], f64 0⟩,
+   ⟨floatFloor, [n11], f64 0⟩,
    ⟨floatCeil, [n11], f64 0⟩, ⟨floatTrunc, [n11], f64 0⟩,
    ⟨floatIsInfinite, [z11], bool true⟩,
    ⟨intPowMod, [int 2, int (-1), int 5], int 0⟩,
@@ -267,9 +267,9 @@ def pts : List Pt :=
 /-- RANGEMAP's seven keys of `silentTable`. -/
 def rmKeysSilent : List Sym := [rmElem, rmConcat, rmLookup, rmFindRange, rmUpdate, rmRemove, rmRemoveAll]
 
-/-- The six Float comparisons, negation and `isNaN`: a value at every Float literal (`asDatum` has a datum at
+/-- The six Float comparisons, negation, absolute value and `isNaN`: a value at every Float literal (`asDatum` has a datum at
 every format), and no key of `silentTable`. -/
-def fltValued : List Sym := [floatLe, floatLt, floatGe, floatGt, floatEq, floatNe, floatIsNaN, floatNeg]
+def fltValued : List Sym := [floatLe, floatLt, floatGe, floatGt, floatEq, floatNe, floatIsNaN, floatNeg, floatAbs]
 
 theorem fltValued_notKey : fltValued.all (fun f => !silentKey f) = true := by decide +kernel
 
@@ -376,12 +376,12 @@ theorem fnHyp3 (H : HookParams) : FnHyp (c3.withHooks H) := by
   refine ⟨?_, ?_, ?_, ?_, openDecided_of_readsConfined hrc, openLaws_of_plain (c := c3.withHooks H) (show ∀ k ∈ c3.params, k.raw = false by decide +kernel)⟩ <;> intro fn hfn <;> rw [h] at hfn <;>
     exact absurd hfn List.not_mem_nil
 
-/-- `[5, 3) r|-> 7`; `[0,3) ↦ 7` with `[2,5) ↦ 8` (the key 2 in both); `lookup` and `find_range`
+/-- An element with the range `[0,1)` as its lower bound; `[0,3) ↦ 7` with `[2,5) ↦ 8` (the key 2 in both); `lookup` and `find_range`
 off the keys (of `[0,3) ↦ 7`, at 5); update, `[_ <- undef]` and `removeAll` at the range `[3, 3)`
 and at the member `7`: no proper ranges; `[_ <- undef]` and `removeAll` of `[0,3) ↦ 7` at the
 proper range `[5, 7)`, no part of which is in the map. -/
 def ptsR : List Pt :=
-  [⟨rmElem, [rangeT 5 3, ki 7], rmV []⟩,
+  [⟨rmElem, [.ctor rangeCtor [.inj Srt.range Srt.kitem (rangeT 0 1), ki 3], ki 7], rmV []⟩,
    ⟨rmConcat, [rmV [(rangeT 0 3, ki 7)], rmV [(rangeT 2 5, ki 8)]], rmV []⟩,
    ⟨rmRemove, [rmV [(rangeT 0 3, ki 7)], rangeT 5 7], rmV []⟩,
    ⟨rmRemoveAll, [rmV [(rangeT 0 3, ki 7)], st [.inj Srt.range Srt.kitem (rangeT 5 7)]], rmV []⟩,
@@ -521,10 +521,11 @@ theorem bots_entailed (p : Pt) (hp : p ∈ bots) (H : HookParams) :
 
 /-! ## `replaceAtBytes`, `isInfinite`'s equation, the surrogate residual -/
 
-/-- `replaceAtBytes` has no silent point: where `hook` gives it no value (a negative index, an end
-above the length) the text says `#False` (2146-2147). -/
-theorem replaceAt_guard (vs : List GroundTerm) : silent bytesReplaceAt vs = false :=
-  silent_of_not_silentKey (by decide +kernel) vs
+/-- Only empty replacements may use the interpretation when the write is off range. -/
+theorem replaceAt_guard (d s : String) (i : Int) :
+    silent bytesReplaceAt [b d, int i, b s] = s.toList.isEmpty := by
+  change ((asBytes (b s)).any List.isEmpty) = _
+  simp [b, asBytes, bytesV]
 
 /-- `isInfinite(F)` by its equation (domains.md 1673): `F >Float maxValueFloat(p, e)` or
 `F <Float --Float maxValueFloat(p, e)`, `p` and `e` F's precision and exponent width. -/

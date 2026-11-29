@@ -445,7 +445,7 @@ def attrVerdict : AttrClassE2 → AttrKeyE2 → AttrVerdict
   | .rule, .coolLike => .inert "marks a rule as cooling-like for strictness; the axiom states the rule"
   | .rule, .left => .refused .ruleAttribute (erased "LEFT_INTERNAL(left)@any")
   | .rule, .nat => .refused .ruleAttribute (ruled "NAT(nat)@any")
-  | .rule, .nonExecutable => .refused .ruleAttribute "the key may leave the axiom a rule like any other, or leave it out of what a rule of a larger priority number excludes (as it does for an equation, Clause.aside); the two give different steps where the rule overlaps such a rule, and no sentence of the text chooses between them (a priority is an attribute)"
+  | .rule, .nonExecutable => .refused .ruleAttribute "the key may leave the axiom a rule like any other, or leave it out of what a rule of a larger priority number excludes; the two give different steps where the rule overlaps such a rule, and no sentence of the text chooses between them (a priority is an attribute)"
   | .rule, .preservesDefinedness => .inert "no K text gives it a meaning (kore-syntax.md:223-229; the user manual has no occurrence); kompile writes it on the axiom and no sentence beside it; the axiom states the rule"
   | .rule, .priorities => .refused .ruleAttribute (erased "PRIORITIES(priorities)@any")
   | .rule, .right => .refused .ruleAttribute (erased "RIGHT_INTERNAL(right)@any")

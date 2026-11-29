@@ -56,6 +56,8 @@
   The sentences with no counterpart in f2-examples/ens.kompile.kore are `unmapped` (22);
   the sentences of a class with a theorem that no theorem here holds of are `uncovered` (0).
 -/
+import KcoreTests.SetVariableInstances
+import KcoreTests.TieSignatureNames
 import KcoreSpec
 
 set_option autoImplicit false
@@ -66,7 +68,7 @@ namespace KCore.TieE3SetvarRewrite
 open KCore ML Faithful KoreAML
 
 kore_term kore from "f2-examples/e3-setvar-rewrite.kompile.kore"
-definition_of defn from "f2-examples/e3-setvar-rewrite.kompile.kore"
+positive_instance_definition defn from "f2-examples/e3-setvar-rewrite.kompile.kore"
 user_axioms U from "f2-examples/e3-setvar-rewrite.kompile.kore" module "E3-SETVAR-REWRITE"
 
 noncomputable abbrev c : Semantics := defn.sem
@@ -228,21 +230,29 @@ theorem tieAllE_whole {α : Type} {l : List α} {p : α → Bool} (h : (l.drop 0
 noncomputable def sigFrom (it : Item) : Bool :=
   (Theory.ofDefinition kore).signature.any (·.pat == it.pat) || surplusItem kore it
 
-theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFrom = true := by decide +kernel
-theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFrom = true := by decide +kernel
-theorem sigE_203 : ((sigItems c).drop 203).all sigFrom = true := by decide +kernel
+tie_signature_names names for kore from "f2-examples/e3-setvar-rewrite.kompile.kore"
+
+local macro "decide_sig" : tactic =>
+  `(tactic| (
+    delta sigFrom
+    simp only [surplusItem, Parse.Names.sortNameOf, names.sorts_eq, names.syms_eq]
+    decide +kernel))
+
+theorem sigE_0 : (((sigItems c).drop 0).take 34).all sigFrom = true := by decide_sig
+theorem sigE_34 : (((sigItems c).drop 34).take 13).all sigFrom = true := by decide_sig
+theorem sigE_47 : (((sigItems c).drop 47).take 13).all sigFrom = true := by decide_sig
+theorem sigE_60 : (((sigItems c).drop 60).take 13).all sigFrom = true := by decide_sig
+theorem sigE_73 : (((sigItems c).drop 73).take 13).all sigFrom = true := by decide_sig
+theorem sigE_86 : (((sigItems c).drop 86).take 13).all sigFrom = true := by decide_sig
+theorem sigE_99 : (((sigItems c).drop 99).take 13).all sigFrom = true := by decide_sig
+theorem sigE_112 : (((sigItems c).drop 112).take 13).all sigFrom = true := by decide_sig
+theorem sigE_125 : (((sigItems c).drop 125).take 13).all sigFrom = true := by decide_sig
+theorem sigE_138 : (((sigItems c).drop 138).take 13).all sigFrom = true := by decide_sig
+theorem sigE_151 : (((sigItems c).drop 151).take 13).all sigFrom = true := by decide_sig
+theorem sigE_164 : (((sigItems c).drop 164).take 13).all sigFrom = true := by decide_sig
+theorem sigE_177 : (((sigItems c).drop 177).take 13).all sigFrom = true := by decide_sig
+theorem sigE_190 : (((sigItems c).drop 190).take 13).all sigFrom = true := by decide_sig
+theorem sigE_203 : ((sigItems c).drop 203).all sigFrom = true := by decide_sig
 
 theorem sig_sizes : (sigItems c).length = 209 := by decide +kernel
 
@@ -1073,9 +1083,9 @@ defined, holds from the Cons-Fun items of the right side's generators (`SvR.sent
 theorem rule_entailed (H : HookParams) : Γ (cH H) ⊧ (trS U.ax104).pat := by
   intro M _ I hI
   haveI : OvlOK (cH H) := ovlOK_of_core (coreOKH H)
-  obtain ⟨σe, hE, hσe⟩ := sortSing hI (s := 32)
+  obtain ⟨σe, hE, hσe⟩ := sortSing (c := cH H) hI (s := 32)
     (by decide +kernel : (32 : Srt) < nRegSorts + c.sortNames.length)
-  obtain ⟨σt, hT, hσt⟩ := sortSing hI (s := topCellSort)
+  obtain ⟨σt, hT, hσt⟩ := sortSing (c := cH H) hI (s := topCellSort)
     (by decide +kernel : topCellSort < nRegSorts + c.sortNames.length)
   rw [show (cH H).sortName 32 = "Exp" from (by decide +kernel : c.sortName 32 = "Exp")] at hE
   rw [show (cH H).sortName topCellSort = "GeneratedTopCell" from

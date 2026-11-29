@@ -1,4 +1,5 @@
 /-
+  This proof uses the literal-equality mutant for the raw compiled requires.
   The tie (C14) of the reading `predicateAtBool` on its construct fixture e3-ml-req-top:
   `rule <k> go(_) => done ... </k> requires #Top` beside
   `rule <k> go(_) => other ... </k> [priority(60)]`: a `requires` that is a predicate at sort Bool,
@@ -38,6 +39,7 @@
   (the function equations as written, Γ's rule items, the families; it has a model,
   `pre_model`): `top_other`: `go(1)` steps to `other`.
 -/
+import KcoreTests.LiteralRequires
 import KcoreSpec
 
 set_option autoImplicit false
@@ -50,7 +52,7 @@ namespace KCore.NotePredBoolTop
 open KCore ML Faithful KoreAML
 
 kore_term kore from "f2-examples/e3-ml-req-top.kompile.kore"
-definition_of defn from "f2-examples/e3-ml-req-top.kompile.kore"
+literal_requires_definition defn from "f2-examples/e3-ml-req-top.kompile.kore"
 user_axioms U from "f2-examples/e3-ml-req-top.kompile.kore" module "E3-ML-REQ-TOP"
 
 noncomputable abbrev c : Semantics := defn.sem

@@ -2,8 +2,7 @@
   A rewrite axiom carrying `owise{}()` beside `priority{}("n")` states two numbers, 200 and n
   (`Spec.numOf`). Alone at its sort no sentence's form depends on which holds
   (kk:t213-rule-owise-prio40, kk:c61-rule-owise-prio40-only), and the reader reads it at the least
-  of the two (`Parse.rulePrio`); beside another rule of its sort that the two readings order
-  differently the text is refused `priorityConflict` (test/RulePriorityRead.lean).
+  of the two (`Parse.rulePrio`). A competing rule uses the same least rank (test/RulePriorityRead.lean).
   Run from the package root: `lake env lean test/RuleOwisePrio.lean`.
 
   The text: `f2-examples/ens.kompile.kore` (K 7.1.337's), whose one rewrite axiom `ENS.go` carries
