@@ -491,7 +491,7 @@ rule [t409-unstated]: numReadings(eqn(_, _, _, _, _, As), _, _)
 
 [[mutation]]
 id = "t409-as-integer-taken"
-misunderstanding = "kk:t409-priority-not-numeral's reading as-integer is taken at an equation axiom: a priority attribute whose argument is a sign and digits gives the equation that integer, below 0 for a minus sign (against the registry's decided default unstated, parameter priority-not-a-numeral: a rank is a natural number, and the equation has one no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A)). The edit is numReadings's rule [t409-unstated]: as-integer's integer alone where the argument states one (asIntOf), unstated's classes elsewhere, a form that is no integer being open under as-integer too. native/controls/c21-t409-equation kills it (the default: the residual end {f(a)}, KDROWS3c; taken, e has -1, below e''s 50, f(a) = b and d steps to b, the end {b}). It is ROWS3KK's eq-t409-as-integer-taken (kdinteg), written here against the labelled rule"
+misunderstanding = "kk:t409-priority-not-numeral's reading as-integer is taken at an equation axiom: a priority attribute whose argument is a minus sign and digits gives the equation that integer, below 0 (against the registry's policy nonnegative-numeral-else-unstated, parameter priority-not-a-numeral, which picks unstated where the integer is negative: a rank is a natural number, and the equation has one no sentence names, fixed by each interpretation; KDROWS3, k-rust-a8's ruling (A); a sign and digits naming a non-negative integer are that integer under the policy too, rel64). The edit is numReadings's rule [t409-unstated]: as-integer's integer alone where the argument states one (asIntOf), unstated's classes elsewhere, a form that is no integer being open under as-integer too. native/controls/c21-t409-equation kills it (the default: the residual end {f(a)}, KDROWS3c; taken, e has -1, below e''s 50, f(a) = b and d steps to b, the end {b}). It is ROWS3KK's eq-t409-as-integer-taken (kdinteg), written here against the labelled rule"
   [[mutation.edit]]
   file = "kore.k"
   find = '''
@@ -500,6 +500,22 @@ rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:Kore
   replace = '''
 rule [t409-unstated]: numReadings(eqn(I, F:KoreSymbolId, Ts:KorePatterns, P:KorePattern, Q:KorePattern, As), Es, Sg)
     => #if asIntOf(As) =/=K .List #then asIntOf(As) #else allInts(classes(sortInts(siblingNums(eqn(I, F, Ts, P, Q, As), Es, Sg), .List)) ListItem(0), .List) #fi'''
+
+[[mutation]]
+id = "t409-nonnegative-numeral-unread-taken"
+misunderstanding = "kk:t409-priority-not-numeral's reading unstated is taken at every signed form: a priority attribute whose argument is a sign followed by digits states no number, whatever integer they name, so priority{}(\"+5\") and priority{}(\"-0\") give their axiom a natural number no sentence names, as \"-1\" does (the decided default before rel64; against the registry's policy nonnegative-numeral-else-unstated, row priority-not-a-numeral, which picks as-integer where the sign and digits name a non-negative integer: priorities start at 0 and go up, a priority being any non-negative integer, so \"+5\" names the place \"5\" names and \"-0\" the place \"0\" names). The edit is section 1's rule [t409-nonnegative-numeral-as-integer], whose right side becomes badNum. native/controls/c1731-kdv4-t409-plus-numeral kills it (r = a => b with priority{}(\"+5\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409), as does native/controls/c1732-kdv4-t409-minus-zero (priority{}(\"-0\"): the end {b}; taken, refused)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => priorityEsc(false, substrString(S, 1, lengthString(S)))'''
+  replace = '''rule [t409-nonnegative-numeral-as-integer]: priorityEsc(false, S) => badNum'''
+
+[[mutation]]
+id = "t409-minus-zero-unstated-taken"
+misunderstanding = "kk:t409-priority-not-numeral's policy picks as-integer at a plus sign and digits alone, and unstated at a minus sign and digits whatever integer they name: priority{}(\"-0\") states no number (the policy KCore first wrote, plus-numeral-else-unstated, RELEASE.md's open question 2; against a8's answer of 2026-11-30 and the registry's policy nonnegative-numeral-else-unstated: the test is the integer the string names and that it is non-negative, not the sign, and \"-0\" names 0, a place in the order). The edit is signedRest's rule, which [t409-nonnegative-numeral-as-integer] reads, its minus case dropped. native/controls/c1732-kdv4-t409-minus-zero kills it (r = a => b with priority{}(\"-0\") beside q = a => c at 50: the end {b}; taken, r's classes end {b}, {b, c} and {c}, refused naming kk:t409); native/controls/c1731-kdv4-t409-plus-numeral does not (\"+5\" is 5 under both)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule signedRest(G, D) => (G ==String "+" andBool digitsOnly(D)) orBool (G ==String "-" andBool zerosOnly(D))'''
+  replace = '''rule signedRest(G, D) => G ==String "+" andBool digitsOnly(D)'''
 
 # --- equations (KORE-K-EQUATIONS) ----------------------------------------------------------------
 
@@ -1522,24 +1538,26 @@ misunderstanding = "kk:t176-count-empty-needle's reading 1898-holds is taken, th
   replace = '''rule [t176-count-empty-description]: countDom(ListItem(hStr(_)) ListItem(hStr(T))) => h2None requires T ==String ""'''
 
 # --- overlapping occurrences (KDGAPS): kk:t733-string-count-overlap's row
-# string-count-overlapping-occurrences (decided rest, kind depart). Each reading is a -taken mutant of
-# the labelled rule; rest, the default, is no mutant.
+# string-count-overlapping-occurrences (decided left-to-right, rel64; before it rest, kind depart).
+# every-index, the reading the default does not take, is a -taken mutant of the labelled rule; rest,
+# the decision rel64 replaces, is a guard of it (no reading of t733). t733-left-to-right-taken is
+# retired: left-to-right is the default.
 
 [[mutation]]
 id = "t733-every-index-taken"
-misunderstanding = "kk:t733-string-count-overlap's reading every-index is taken: the prose with the total declaration holds where two occurrences of a non-empty needle overlap, and countAllOccurrences(S, T) is the number of indices at which T occurs in S (domains.md:1848-1849, kk:t185-find-empty-needle (2)), the equations 1896-1899 yielding there (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: go => c(cnt(\"aaa\", \"aa\"), cnt(\"aabaa\", \"aa\")) ends at {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(2, 2)}"
+misunderstanding = "kk:t733-string-count-overlap's reading every-index is taken: the prose with the total declaration holds where two occurrences of a non-empty needle overlap, and countAllOccurrences(S, T) is the number of indices at which T occurs in S (domains.md:1848-1849, kk:t185-find-empty-needle (2)), the equations 1896-1899 yielding there (against the registry's decided default, row string-count-overlapping-occurrences, left-to-right: the equations' count, countN). native/controls/c1470-kdgaps-t733-count-overlap kills it: go => c(cnt(\"aaa\", \"aa\"), cnt(\"aabaa\", \"aa\")) ends at {c(1, 2)}; taken, {c(2, 2)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
-  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countEach(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  find = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countEach(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
 
 [[mutation]]
-id = "t733-left-to-right-taken"
-misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is taken: the equations 1896-1899 hold where two occurrences of a non-empty needle overlap, countAllOccurrences(S, T) counting the occurrences a search from index 0 finds, each next search resuming past the whole of the last, none overlapping one counted before it, and the prose 1848-1849 read in its second sense (against the registry's decided default, row string-count-overlapping-occurrences, rest: the application stays a residual). native/controls/c1470-kdgaps-t733-count-overlap kills it: the end is {c(cnt(\"aaa\", \"aa\"), 2)}; taken, {c(1, 2)}"
+id = "t733-rest-taken"
+misunderstanding = "the decision rel64 replaces is kept at kk:t733-string-count-overlap's point: where two occurrences of a non-empty needle overlap, the prose's every index and the equations' left to right name different counts, so the row departs from both and each interpretation gives the application its own one integer, which stays a residual (against the registry's decided default, row string-count-overlapping-occurrences, left-to-right: countAllOccurrences stands beside replaceAll, whose count it is (1917), and the settled kk:t785-replace-overlap reads replaceAll's occurrences left to right, so the count is the equations', countN). native/controls/c1470-kdgaps-t733-count-overlap kills it: the end is {c(1, 2)}; taken, the residual {c(cnt(\"aaa\", \"aa\"), 2)}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
-  replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  find = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+  replace = '''rule [t733-count-overlap-left-to-right]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
 
 # --- evidence mutants at settled STRING points (KDVALUE2D, a8's ruling of 2026-11-29): a measured
 # backend's behaviour where the text settles the value, no reading of the text. KCore's rel51 drops
