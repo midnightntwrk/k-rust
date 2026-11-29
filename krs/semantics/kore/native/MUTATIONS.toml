@@ -291,6 +291,22 @@ misunderstanding = "kk:t691-assoc-chain (1)(f) is not taken: a \\left-assoc or \
   find = '''rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => chainOfNone(P) orBool patsNoOperand(subPatterns(P))'''
   replace = '''rule [t691-no-operand-invalid]: patNoOperand(P:KorePattern) => patsNoOperand(subPatterns(P))'''
 
+[[mutation]]
+id = "t691-one-operand-written-application-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is not taken: \\left-assoc{}(foo(P1)) and \\right-assoc{}(foo(P1)) at a symbol foo declared binary are read as the written application foo(P1), whose one argument fails condition 1b's number, so the text is refused naming kk:t412-ill-sorted-application (against t691 (1)(e) and (2): the construct stands for its chain, the chain of one operand is P1 and has no application, so no condition on foo's arguments arises). The edit is rule [t691-one-operand-sort], which answers ill. c1915-kdt691k-assoc-one-operand kills it (go => r(\\left-assoc{}(p(b))), r(\\right-assoc{}(p(b))) => done: {done} against the refusal)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => sortOf(Ns, P)'''
+  replace = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => unsorted(ill &&C checkAny(Ns, P))'''
+
+[[mutation]]
+id = "t691-one-operand-head-sorts-taken"
+misunderstanding = "kk:t691-assoc-chain (1)(e) is taken only in part: a one-operand chain at a symbol foo declared binary stands for P1, but at foo's result sort, P1 checked against it, so a P1 of another sort is ill sorted and the text is refused naming kk:t412-ill-sorted-application (against t691 (1)(e): its sort is P1's, and P1 need not have foo's sorts). The edit is rule [t691-one-operand-sort], which gives foo's result sort and checks P1 at it. c1915-kdt691k-assoc-one-operand kills it (b of sort T under p(S, S) : S: {done} against the refusal)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => sortOf(Ns, P)'''
+  replace = '''rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, R:KoreSort), P:KorePattern) => sorted(R, checkAt(Ns, P, R))'''
+
 # --- the theory of a valid text (t413)-------------------------------------------------------
 
 [[mutation]]

@@ -28,7 +28,7 @@ ticket = "KK-WAVE0-S2-ASSOC"
 family = "KK-WAVE0-S2"
 construct = "assoc sugar"
 function = "ticketAssoc"
-prose = "A \\left-assoc or \\right-assoc anywhere in the text but an alias's right side (the reader, sortOf). In an alias's right side, applied or not, it leaves definition condition 4c undecided, and the text answers KK-VALIDITY-UNDECIDED-4C instead (aliasBodiesCheck, section 15; KK-ALIAS-2); before KK-ALIAS-2 this ticket stood there, at the right side's head only. An alias at the head of such sugar in an axiom or the start answers KK-WAVE0-S2-ALIAS (lazy)."
+prose = "A \\left-assoc or \\right-assoc of two or more operands anywhere in the text but an alias's right side (the reader, sortOf), or of one operand whose head is no symbol declared binary at its written sort arguments (an alias, a symbol of another arity, an undeclared head, sort arguments not the declaration's number or naming an undeclared sort; t691 (3)(a) is unstated). Since KDT691K a chain of one operand at a symbol declared binary is read as its operand, at the operand's sort (kk:t691-assoc-chain (1)(e), sortOf's oneSort, and oneRead at the verdict), and one of no operand is refused by kk:t691-assoc-chain (1)(f) before the reader (check 2b, KDT691). In an alias's right side, applied or not, it leaves definition condition 4c undecided, and the text answers KK-VALIDITY-UNDECIDED-4C instead (aliasBodiesCheck, section 15; KK-ALIAS-2); before KK-ALIAS-2 this ticket stood there, at the right side's head only. An alias at the head of such sugar in an axiom or the start answers KK-WAVE0-S2-ALIAS (lazy)."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-STRING"

@@ -1,0 +1,34 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1915-kdt691k-assoc-one-operand.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text, K-shaped: sorts S, T and R, constructors p(S, S) : S, a : S, b : T, go : R, r(T) : R and
+#   done : R, with kompile's one-value, injectivity, no-confusion and no-junk axioms. Two rewrite axioms:
+#   go => r(\left-assoc{}(p(b))) and r(\right-assoc{}(p(b))) => done.
+#   What the chains stand for. Each is a chain of p over the one operand b. p is a symbol declared binary,
+#   p(S, S) : S, and at one operand \left-assoc{}(p(P1)) and \right-assoc{}(p(P1)) each stand for P1, of
+#   P1's sort, which need not be one of p's sorts (kk:t691-assoc-chain (1)(e)). So both stand for b, of
+#   sort T, and the two axioms are go => r(b) and r(b) => done.
+#   Validity. The chain of one operand has no application, so no condition on p's arguments arises
+#   (t691 (1)(e), (2)): b need not be of sort S. r's argument b is of r's argument sort T, and each
+#   \rewrites{R} has two operands of sort R; the text is valid.
+#   The run. go's rule has no condition and applies at go (kk:t01-rule-applies); its right side r(b) is one
+#   element, every symbol in it a constructor with one value, so go has the one successor r(b)
+#   (kk:t02-step-successors). The second rule's left side is r(b), which r(b) matches, so r(b) has the one
+#   successor done; no point of kk:t03-applied-rule-blocks is met. No left side holds done (go and r(..)
+#   are apart from done), so done is final (kk:t06-final-configuration). The end is {done}.
+#   What this control tells. Reading a one-operand chain as an application of p with one argument, whose
+#   number fails condition 1b, or as a pattern of one of p's sorts, refuses the text
+#   (kk:t412-ill-sorted-application), since b is of T; leaving the chain unread answers its ticket; and a
+#   theory that kept the chain in the second rule's left side, not reading it as b, would match no term
+#   there, so the end would be {r(b)}.
+
+[inputs]
+DEF = { "$file" = "c1915-kdt691k-assoc-one-operand.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1915-KDT691K-ASSOC-ONE-OPERAND"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lbldone\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList))))" } }]

@@ -102,7 +102,8 @@ module KORE-NATIVE
 
   // The tickets of an unsupported answer.
   //   KK-WAVE0-S2's tickets: a construct a later slice reads, each its own ticket (section 10,
-  //     native/TICKETS.toml): \mu, \nu, \left-assoc, \right-assoc, a string literal as a pattern,
+  //     native/TICKETS.toml): \mu, \nu, \left-assoc, \right-assoc (but one operand at a symbol
+  //     declared binary, read as its operand: kk:t691-assoc-chain (1)(e)), a string literal as a pattern,
   //     an alias sentence, a claim sentence; and what the step meets beyond slice 1 ("the step").
   //   KK-WAVE0-L2: the start is not a valid pattern of the theory, which
   //     kk:t463-start-not-valid-pattern now rules refused (not read here yet). Within the reader it
@@ -884,12 +885,55 @@ module KORE-NATIVE
     => sorted(S, sortKnown(Ns, S) &&C checkAt(Ns, P, S) &&C checkAt(Ns, Q, S))
   // Domain values.
   rule sortOf(Ns, \dv { S:KoreSort } ( _:KoreString )) => sorted(S, sortKnown(Ns, S))
-  // Syntactic sugar: not read in slice 1. The chain's application is no application of its symbol
-  // at its own arity, so only its arguments are checked.
-  rule sortOf(Ns, \left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) ))
-    => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, Ps))
-  rule sortOf(Ns, \right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, Ps:KorePatterns) ))
-    => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, Ps))
+  // Syntactic sugar (kk:t691-assoc-chain), by the number of operands. The chain's application is no
+  // application of its symbol at its own arity, so its 1b is never read of the written application.
+  //   None: no valid pattern (t691 (1)(f)), refused before (check 2b); its ticket keeps sortOf total.
+  //   One: the construct stands for its operand, at the operand's sort (t691 (1)(e)), where the head
+  //     is a symbol declared binary, read at its written sort arguments (assocHead); at an alias
+  //     head, a head not binary (t691 (3)(a), unstated), an undeclared head, or sort arguments that
+  //     are not the declaration's number or name an undeclared sort ((1)(e) speaks of none of them),
+  //     the chain is not read and only its operand is checked.
+  //   Two or more: not read; only the operands are checked.
+  // The three shapes of the operand list are written apart, so no two rules overlap.
+  rule sortOf(_, \left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) ))
+    => unsorted(partial(ticketAssoc()))
+  rule sortOf(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
+    => oneSort(Ns, assocHead(Ns, F, Ss), P)
+  rule sortOf(Ns, \left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
+    => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))))
+  rule sortOf(_, \right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, .KorePatterns) ))
+    => unsorted(partial(ticketAssoc()))
+  rule sortOf(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
+    => oneSort(Ns, assocHead(Ns, F, Ss), P)
+  rule sortOf(Ns, \right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Ps:KorePatterns))) ))
+    => unsorted(partial(ticketAssoc()) &&C checkAll(Ns, `kore'Patterns`(P, `kore'Patterns`(Q, Ps))))
+
+  // The head of a one-operand chain: binHead(A1, A2, R), a symbol declared binary, at the instance
+  // its written sort arguments give, or noBinHead. The declaration is looked up only where the
+  // symbol has one (in_keys), and read by its form.
+  syntax AssocHead ::= binHead(KoreSort, KoreSort, KoreSort) [symbol(binHead)]
+                     | "noBinHead"                           [symbol(noBinHead)]
+  syntax AssocHead ::= assocHead(Names, KoreSymbolId, KoreSorts)   [function, total, symbol(assocHead)]
+                     | assocHeadAt(SymDecl, KoreSorts, Check)      [function, total, symbol(assocHeadAt)]
+                     | assocHeadInst(Inst, KoreSort, KoreSort, KoreSort) [function, total, symbol(assocHeadInst)]
+  rule assocHead(names(So, Sy), F:KoreSymbolId, Ss:KoreSorts)
+    => assocHeadAt({Sy:Map [ F ]}:>SymDecl, Ss, sortsKnown(names(So, Sy), Ss))
+    requires F in_keys(Sy)
+  rule assocHead(names(_, Sy), F:KoreSymbolId, _) => noBinHead
+    requires notBool F in_keys(Sy)
+  rule assocHeadAt(sym(Vs:KoreSortVars, `kore'Sorts`(A1:KoreSort, `kore'Sorts`(A2:KoreSort, .KoreSorts)), R:KoreSort, _), Ss:KoreSorts, pass)
+    => assocHeadInst(instOf(Vs, Ss, .Map), A1, A2, R)
+  rule assocHeadAt(_, _, _) => noBinHead [owise]
+  rule assocHeadInst(theta(Th), A1:KoreSort, A2:KoreSort, R:KoreSort)
+    => binHead(substSort(Th, A1), substSort(Th, A2), substSort(Th, R))
+  rule assocHeadInst(_, _, _, _) => noBinHead [owise]
+
+  // t691 (1)(e): at one operand the chain has no application, so no condition on the head's
+  // arguments arises, and the pattern is its operand P1, of P1's sort, which need not be one of the
+  // head's sorts. The theory reads the operand in the construct's place (oneRead, the verdict).
+  syntax SortOf ::= oneSort(Names, AssocHead, KorePattern) [function, total, symbol(oneSort)]
+  rule [t691-one-operand-sort]: oneSort(Ns, binHead(_, _, _), P:KorePattern) => sortOf(Ns, P)
+  rule oneSort(Ns, noBinHead, P:KorePattern) => unsorted(partial(ticketAssoc()) &&C checkAny(Ns, P))
 
   // A sentence's patterns are checked each at no sort (checkPatterns). Attributes are not
   // patterns of the theory and are not checked: an attribute's symbol has no declaration
@@ -1230,8 +1274,14 @@ module KORE-NATIVE
        <missing> X:Set </missing>
        <answer> _ => unsupported(T) </answer>
     requires notBool (T ==String ticketUnruled() andBool X =/=K .Set)
-  // A valid text: its axioms by kind, then the step from the start.
-  rule <k> verdict(pass, Ax) => stepFrom </k>
+  // A valid text: its axioms, each one-operand chain read as its operand (oneRead, kk:t691-assoc-chain
+  // (1)(e)), by kind, then the step from the start, read so too.
+  syntax KItem ::= theoryHeld(List) [symbol(theoryHeld)]   // the axioms read
+  rule <k> verdict(pass, Ax) => theoryHeld(oneReadAll(names(So, Sy), Ax)) </k>
+       <start> P:KorePattern => oneRead(names(So, Sy), P) </start>
+       <sorts> So </sorts>
+       <symbols> Sy </symbols>
+  rule <k> theoryHeld(Ax) => stepFrom </k>
        <rules> _ => rulesOf(Ax) </rules>
        <stated> _ => statedOf(Ax) </stated>
 
@@ -12718,6 +12768,51 @@ module KORE-NATIVE
   rule rebuild(\right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, _:KorePatterns) ), Th, expl(L))
     => expd(\right-assoc { } ( `kore'App`(F, substSorts(Th, Ss), toPats(L)) ))
   rule rebuild(_, _, _) => expStop(ticketUnbuilt()) [owise]
+
+  // A one-operand chain read as its operand (kk:t691-assoc-chain (1)(e)). The construct is a
+  // notation for its chain ((1)(a), (b)), and the chain of one operand is that operand, so a valid
+  // text's theory and its start hold \left-assoc{}(foo(P1)) and \right-assoc{}(foo(P1)), foo a symbol
+  // declared binary (assocHead, as sortOf reads it), as P1. They are read so at the verdict
+  // (verdict(pass, ..)), after every alias is expanded, since an alias's right side may hold one; so
+  // no reader of <rules>, <stated> or <start> meets such a chain. A chain sortOf does not read (any
+  // other head, or another number of operands) is left as written: in an axiom its ticket is the
+  // verdict's already, and at the start stepFrom's sortChecked answers it. An axiom or a start with
+  // no one-operand chain is kept as it is (oneChainIn), so a text without one is read as before.
+  // The other forms are rebuilt from their operands read (rebuild, at no instance).
+  syntax List ::= oneReadAll(Names, List) [function, total, symbol(oneReadAll)]   // axiom sentences
+  syntax KorePattern ::= oneRead(Names, KorePattern)                       [function, total, symbol(oneRead)]
+                       | oneReadAt(Names, KorePattern)                     [function, total, symbol(oneReadAt)]
+                       | oneHead(Names, AssocHead, KorePattern, KorePattern) [function, total, symbol(oneHead)]   // .., the chain, its operand
+                       | oneBuilt(Exp, KorePattern)                        [function, total, symbol(oneBuilt)]
+  syntax Exps ::= oneReadList(Names, List) [function, total, symbol(oneReadList)]
+  syntax Bool ::= oneChainIn(KorePattern) [function, total, symbol(oneChainIn)]
+                | oneChainAny(List)       [function, total, symbol(oneChainAny)]
+  rule oneReadAll(_, .List) => .List
+  rule oneReadAll(Ns, ListItem(axiom { Vs:KoreSortVars } P:KorePattern As:KoreAttrs) L)
+    => ListItem(axiom { Vs } oneRead(Ns, P) As) oneReadAll(Ns, L)
+  rule oneReadAll(Ns, ListItem(S) L) => ListItem(S) oneReadAll(Ns, L) [owise]
+  rule oneRead(Ns, P:KorePattern) => oneReadAt(Ns, P) requires oneChainIn(P)
+  rule oneRead(_, P:KorePattern) => P requires notBool oneChainIn(P)
+  rule oneReadAt(Ns, \left-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
+    => oneHead(Ns, assocHead(Ns, F, Ss), \left-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)) ), P)
+  rule oneReadAt(Ns, \right-assoc { } ( `kore'App`(F:KoreSymbolId, Ss:KoreSorts, `kore'Patterns`(P:KorePattern, .KorePatterns)) ))
+    => oneHead(Ns, assocHead(Ns, F, Ss), \right-assoc { } ( `kore'App`(F, Ss, `kore'Patterns`(P, .KorePatterns)) ), P)
+  rule oneReadAt(_, `kore'ElemVar`(X:KoreId, S:KoreSort)) => `kore'ElemVar`(X, S)
+  rule oneReadAt(_, `kore'SetVar`(X:KoreSetVarId, S:KoreSort)) => `kore'SetVar`(X, S)
+  rule oneReadAt(Ns, P:KorePattern) => oneBuilt(rebuild(P, .Map, oneReadList(Ns, subPatterns(P))), P) [owise]
+  rule [t691-one-operand-read]: oneHead(Ns, binHead(_, _, _), _, P:KorePattern) => oneReadAt(Ns, P)
+  rule oneHead(_, noBinHead, Q:KorePattern, _) => Q
+  rule oneBuilt(expd(Q:KorePattern), _) => Q
+  rule oneBuilt(_, P:KorePattern) => P [owise]   // no form rebuild leaves unbuilt reaches here
+  rule oneReadList(_, .List) => expl(.List)
+  rule oneReadList(Ns, ListItem(P:KorePattern) L) => expCons(expd(oneReadAt(Ns, P)), oneReadList(Ns, L))
+  rule oneReadList(_, _) => expsStop(ticketUnbuilt()) [owise]
+  rule oneChainIn(\left-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)) )) => true
+  rule oneChainIn(\right-assoc { } ( `kore'App`(_:KoreSymbolId, _:KoreSorts, `kore'Patterns`(_:KorePattern, .KorePatterns)) )) => true
+  rule oneChainIn(P:KorePattern) => oneChainAny(subPatterns(P)) [owise]
+  rule oneChainAny(.List) => false
+  rule oneChainAny(ListItem(P:KorePattern) L) => oneChainIn(P) orBool oneChainAny(L)
+  rule oneChainAny(ListItem(_) L) => oneChainAny(L) [owise]
 
   // The names free in P (an element variable's KoreId, a set variable's KoreSetVarId); B, the
   // names bound around it (freeVars's walk).
