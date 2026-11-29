@@ -1,0 +1,28 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1812-kdoverload-t330-capgas-uncovered.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: c1810-kdoverload-t330-capgas-overload's, kk:t330-ovl-fun-ctor's sentences of the cap pair
+#   as kompile wrote them (its kore.txt:8-150, listed there). No rewrite axiom stands. The start is
+#   capGas(inf), capGas at an argument the overload does not cover.
+#   inf is no injected element of N: inf is a constructor production of Gas (constructor{}(), no
+#   function, overload, anywhere, idem or unit attribute) and N < Gas, so no element of Gas is both inf
+#   and inj{N, Gas}(v) for an element v of N (kk:t401-inj-ctor-distinct [ruling] (1)). So the overload
+#   axiom :132, whose left side is capGas(inj(K0)), states nothing of capGas(inf) under either reading of
+#   t330.
+#   - Under overload-equal capGas's constructor sentences hold at the arguments the overload does not
+#     cover (the reading's statement): capGas(inf) is one element (:88), capGas's own term.
+#   - Under distinct they hold at every argument: the same.
+#   The end is the start's state, no rule applying anywhere (kk:t06-final-configuration): the finals
+#   capGas(inf), in the strict run and in default mode. t330's point does not bear; this control states
+#   that the overload equation is not applied where its argument pattern is apart.
+
+[inputs]
+DEF = { "$file" = "c1812-kdoverload-t330-capgas-uncovered.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1812-KDOVERLOAD-T330-CAPGAS-UNCOVERED"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"LblcapGas\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblinf\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

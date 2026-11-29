@@ -72,6 +72,16 @@ t423-condnf-cut-dropped = ["silent"]
 t14-condreq-interim-taken = ["silent"]
 t14-condreq-not-taken-dropped = ["silent"]
 t14-condreq-lookup-dropped = ["silent"]
+# KDC26: a cut state that steps (CONDNF; a8's spelling \not(\ceil(\and(L, T))) of 2026-11-29): the
+# carried cut predicate dropped, and the interim ticket answered again.
+t13-condnf-cut-carry-dropped = ["silent"]
+t13-condnf-cut-interim-taken = ["silent"]
+t13-condnf-cut-lookup-dropped = ["silent"]
+# KDCONDFOLLOW: several split verdicts in turn (t14-condnf-each) answered as the interim again, or
+# split where only some can be; and the dropped heads-differ guard restored in splitTest.
+t14-condnf-each-interim-taken = ["silent"]
+t14-condnf-each-some-split-taken = ["silent"]
+t14-condnf-heads-differ-taken = ["silent"]
 "c11-closure-none+undefined-rhs-does-not-block-taken" = ["defaults", "ends"]
 match-keeps-first-ticket = ["commute"]
 and-keeps-first-ticket = ["commute"]
@@ -129,12 +139,19 @@ t208-rest-taken = ["defaults"]
 t208-integer-power-taken = ["defaults"]
 t208-no-value-taken = ["defaults"]
 t464-states-nothing-taken = ["defaults"]
+t493-unique-output-taken = ["defaults"]
 t493-attribute-only-taken = ["defaults"]
 t493-injectivity-axiom-taken = ["defaults"]
-t396-stated-laws-only-taken = ["defaults"]
-t396-stated-laws-only-taken-apart = ["defaults"]
+t493-criterion-unit-law-unread = ["defaults"]
+t493-criterion-premise-unread = ["defaults"]
+t493-criterion-and-unread = ["defaults"]
+t493-criterion-forall-unread = ["defaults"]
+t396-constructors-for-sort-taken = ["defaults"]
+t801-injective-word-taken = ["defaults"]
 # kk:t396-ctor-attribute-alone's no-confusion has no mutation and so no entry: no in-place edit of
-# kore.k expresses it (native/UNMUTATED.toml).
+# kore.k expresses it (native/UNMUTATED.toml). Its stated-laws-only (the pairwise criterion) has
+# none either since KCore's rel53: equatedOf's items name heads alone (MUTATIONS.toml,
+# t396-constructors-for-sort-taken).
 t397-stated-laws-only-taken = ["defaults"]
 t400-at-least-one-taken = ["defaults"]
 t174-some-value-taken = ["defaults"]
@@ -328,6 +345,7 @@ t451-values-refuses-when-one-value = ["defaults"]
 "t407-as-written-taken" = ["defaults"]
 "t407-distinct-taken" = ["defaults"]
 "t407-meet-test-dropped" = ["defaults"]
+"t330-distinct-taken" = ["defaults"]
 t401-inj-ctor-unread = ["conventions"]
 t401-relation-written-pairs-only = ["conventions"]
 t401-overload-unread = ["conventions"]
@@ -513,3 +531,10 @@ hook-eq-bool-ticket-kept = ["hooks"]
 t38-one-substitution-taken = ["collections"]
 t38-frame-one-pair-taken = ["collections"]
 t38-empty-frame-apart-taken = ["collections"]
+# KDCOLLSET: three more misreadings of kk:t38-collection-patterns at the Map matcher: the pattern matched
+# in written order, a pattern of no frame matched as an inclusion, the pattern's own symbols on a path.
+t38-written-order-taken = ["collections"]
+t38-no-frame-sub-map-taken = ["collections"]
+t38-pairs-path-symbols-taken = ["collections"]
+# KDCOLLSET: the library Set sort's pattern left on the ticket, against t38 reason (6).
+t38-set-unruled-taken = ["collections"]

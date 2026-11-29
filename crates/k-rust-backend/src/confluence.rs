@@ -1298,7 +1298,7 @@ impl std::fmt::Display for ViolationKind {
             ),
             Self::PinnedByInjectiveTotal(symbol) => write!(
                 formatter,
-                "`{symbol}` is total into a hooked sort and no model collapses it, so no model keeps the values its arguments can hold apart"
+                "`{symbol}` is total into a hooked sort, and no interpretation of it at new arguments is known to be a model in every reading, so the equation heads its arguments can hold get no claim"
             ),
         }
     }
@@ -1324,12 +1324,15 @@ pub enum ViolationKind {
     OverloadShape(Name),
     /// Two members of one family with a common upper bound and no unique least one.
     NoLeastCommonOverload(Name, Name),
-    /// A total symbol the model cannot collapse (an algebraic or residual one) into a hooked
-    /// sort whose argument sorts can hold equation heads: no model of the construction
-    /// interprets it on new elements, so those heads get no value claims (the symbol table,
-    /// `symbols.rs`). The name is historical: a declared `injective` no longer pins, since krust
-    /// reads no injectivity from it (kk:t493 does not reach a function without `anywhere`, and
-    /// its unique-output elsewhere states one value per application).
+    /// A total symbol into a hooked sort whose argument sorts can hold equation heads, which the
+    /// model of the construction may not collapse in every reading: an algebraic or residual
+    /// one, which no reading lets collapse, or one whose collapse the readings of its
+    /// `injective{}()` decide differently (kk:t493's and kk:t801's default
+    /// `injectivity-unless-equated` states its injectivity where no equation heads it, and their
+    /// other readings do not; `symbols::Collapse::Undecided`). No interpretation of it on new
+    /// elements is known to be a model in every reading, so those heads get no value claims (the
+    /// symbol table, `symbols.rs`). The row is undecided: it concludes neither that the symbol
+    /// collapses nor that it does not, and a client may assume it met. The name is historical.
     PinnedByInjectiveTotal(Name),
 }
 
@@ -2823,8 +2826,12 @@ fn check_pass(
     for equation in &equations {
         let violation = match &equation.group.index {
             TermIndex::Symbol(name) => definition.symbols().get(name).and_then(|symbol| {
-                (symbol.attributes.head_role() == HeadRole::FreeConstructor)
-                    .then(|| ViolationKind::ConstructorHeaded(name.clone()))
+                // A constructor that heads an equation is no free constructor
+                // (`SymbolAttributes::constructor_equated`), and its equations stay outside the
+                // check's reasoning, as every constructor's.
+                (symbol.attributes.head_role() == HeadRole::FreeConstructor
+                    || symbol.attributes.constructor_equated())
+                .then(|| ViolationKind::ConstructorHeaded(name.clone()))
             }),
             TermIndex::Injection => Some(ViolationKind::InjectionHeaded),
             index @ (TermIndex::Map | TermIndex::List | TermIndex::Set | TermIndex::Variable) => {

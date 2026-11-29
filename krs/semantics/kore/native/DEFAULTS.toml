@@ -132,15 +132,18 @@ labels = ["KORE-NATIVE.t208-powmod-negative-integer-power", "KORE-NATIVE.t208-po
 integer-power = ["c118-kdefaults-t202-unit-base"]
 no-value = ["c119-kdefaults-t208-no-value"]
 
-# kore.k section 3. Alternatives: stated-laws-only, t396-stated-laws-only-taken (c125) and, at the
-# apart fact, t396-stated-laws-only-taken-apart (c170-nomodel-t396-unit-ctor, since NOMODEL); no-confusion is recorded in
-# UNMUTATED.toml. The no-model check under the unit law (kore.k section 3, unitNoModel) reads both
-# rules through oneWayWhy and apartWhy; c125, c170 and c172-nomodel-t409-pair, whose ends are no model
-# by that check, are strict open on t396 with a [default_end] under constructors-for-sort (KDT396).
+# kore.k section 3. Default constructors-unless-equated since KCore's rel53 (k-rust-a8's ruling of
+# 2026-11-29), with t493's criterion (equatedOf). Alternatives: constructors-for-sort, the default
+# before, t396-constructors-for-sort-taken (c125, c170-nomodel-t396-unit-ctor,
+# c172-nomodel-t409-pair: no model under it, by the no-model check under the unit law, kore.k
+# section 3, which reads both rules through oneWayWhy and apartWhy); stated-laws-only has no
+# mutation since rel53 (MUTATIONS.toml, t396-constructors-for-sort-taken); no-confusion is recorded
+# in UNMUTATED.toml. c125, c170 and c172 are strict open on t396 with a [default_end] under
+# constructors-unless-equated.
 [[default]]
 entry = "kk:t396-ctor-attribute-alone"
 parameter = "constructor-attribute-meaning"
-reading = "kk:t396-ctor-attribute-alone#constructors-for-sort"
+reading = "kk:t396-ctor-attribute-alone#constructors-unless-equated"
 labels = ["KORE-NATIVE.t396-one-way", "KORE-NATIVE.t396-apart"]
 
 # kore.k section 3 (oneValueWhy) and section 7 (uncoveredBy). Alternative stated-laws-only:
@@ -172,14 +175,26 @@ parameter = "total-attribute-meaning"
 reading = "kk:t464-total-attribute-alone#at-least-one"
 labels = ["KORE-NATIVE.t464-at-least-one"]
 
-# kore.k section 3, injectiveOneValue and injectiveOneWay. Alternatives: attribute-only,
-# t493-attribute-only-taken (c132-kd400-t493-injective-unselected); injectivity-axiom,
-# t493-injectivity-axiom-taken (c132, c116-kdefaults-t493-one-way-unstated).
+# kore.k section 3, injectiveOneValue, injectiveOneWay and the criterion equatedOf (KCore's rel44b,
+# k-rust-a8's ruling of 2026-11-29). Alternatives: unique-output, t493-unique-output-taken
+# (c132-kd400-t493-injective-unselected, c116-kdefaults-t493-one-way-unstated); attribute-only,
+# t493-attribute-only-taken (c116); injectivity-axiom, which is also the default with its criterion
+# ignored, t493-injectivity-axiom-taken (c1660-kdt493new-injective-equated).
 [[default]]
 entry = "kk:t493-injective-attribute-alone"
 parameter = "injective-attribute-meaning"
-reading = "kk:t493-injective-attribute-alone#unique-output"
-labels = ["KORE-NATIVE.t493-one-value", "KORE-NATIVE.t493-one-way"]
+reading = "kk:t493-injective-attribute-alone#injectivity-unless-equated"
+labels = ["KORE-NATIVE.t493-unless-equated-no-value", "KORE-NATIVE.t493-unless-equated-one-way", "KORE-NATIVE.t493-unless-equated-equation", "KORE-NATIVE.t493-unless-equated-premise", "KORE-NATIVE.t493-unless-equated-forall"]
+
+# kore.k section 3, injFunctionOneWay, with t493's criterion equatedOf (KCore's rel53, k-rust-a8's
+# ruling of 2026-11-29; the ticket KK-T801-INJECTIVE-FUNCTION is answered). Alternatives:
+# injective-word, the default before, t801-injective-word-taken (c1755-kdt396-t801-function-unit); injective-gloss
+# and unique-output have no mutation yet (READINGS-BASELINE.toml).
+[[default]]
+entry = "kk:t801-injective-function-symbol"
+parameter = "injective-function-symbol-meaning"
+reading = "kk:t801-injective-function-symbol#injectivity-unless-equated"
+labels = ["KORE-NATIVE.t801-unless-equated-one-way"]
 
 # KD-DECIDE4's rows, t214's and t13's choice rules.
 # kk:t447-replaceat-memset-negative-start and kk:t448-replaceat-empty-off-range have their rows below
@@ -959,6 +974,18 @@ labels = ["KORE-NATIVE.t407-overload-equal-uncovered"]
 [default.controls]
 overload-equal = ["c381-ovl-uncovered-ticket"]
 overload-equal-covered-only = ["c640-ovl-not-meet-closed", "c113-t407-not-meet-closed"]
+
+# KDOVERLOAD (kore.k section 3b, ovlFnAxiom and rule [t330-overload-equal]; section 6, rule
+# [t330-overload-equal-read]; section 7, ctorEqs): a constructor overloading a function takes the
+# overload axiom's right side at the arguments it covers, the axiom read as an equality of the
+# constructor alone. Alternative: distinct, t330-distinct-taken (c1616-kdt493ctl-t330-plusexp-overload,
+# c1810-kdoverload-t330-capgas-overload). Controls of no reading: c1811 (capN(z), {inf} under both),
+# c1812 (capGas(inf), uncovered, {capGas(inf)} under both).
+[[default]]
+entry = "kk:t330-ovl-fun-ctor"
+parameter = "constructor-overloading-function"
+reading = "kk:t330-ovl-fun-ctor#overload-equal"
+labels = ["KORE-NATIVE.t330-overload-equal", "KORE-NATIVE.t330-overload-equal-read"]
 
 # KDNANK: t90's nan-literal-identity, decided one-positive-nan (controls c930-c932), and t143's
 # nan-sign-after-negation, decided rest (control c933).

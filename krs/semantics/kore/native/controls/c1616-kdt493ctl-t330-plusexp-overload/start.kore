@@ -1,0 +1,1 @@
+LblplusExp{}(inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("1")), inj{SortInt{}, SortExp{}}(\dv{SortInt{}}("2")))

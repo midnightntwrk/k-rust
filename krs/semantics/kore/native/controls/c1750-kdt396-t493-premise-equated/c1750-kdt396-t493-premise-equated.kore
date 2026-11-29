@@ -1,0 +1,20 @@
+[]
+module C1750-KDT396-T493-PREMISE-EQUATED
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // k carries injective{}() alone: no constructor{}(), no functional{}()
+  symbol Lblk{}(SortS{}) : SortS{} [injective{}()]
+  // a, b, c and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortS{}))) []
+  // a and b are apart; no sentence states whether k is injective
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  // an equation headed by k under a premise: where \top holds, k(c) is a
+  axiom{R} \implies{R} (\top{R}(), \equals{SortS{}, R} (Lblk{}(Lblc{}()), Lbla{}())) []
+  // k(a) steps to a
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lbla{}()), Lbla{}()) []
+endmodule []

@@ -970,17 +970,29 @@ fn review_1_f4_a_cancelled_request_gets_the_same_verdict() {
     assert_confluent(&cancelled);
 }
 
-/// A total function into a builtin carrier declared `injective` pins nothing: under the decided
-/// unique-output reading of kk:t493 the attribute states one value per application, which
-/// totality already gives, so the model may collapse `toInt` onto one literal, and the heads
-/// its argument sort can hold keep their claims, exactly as without the attribute. (Under the
-/// injectivity-axiom reading `toInt` needed a fresh literal for each new element, was reported
-/// as pinned, and withdrew `v`.)
+/// A total function into a builtin carrier declared `injective`, which no equation heads, is
+/// injective under kk:t801's default `injectivity-unless-equated` and not under its other
+/// readings, so whether a model may collapse `toInt` onto one literal is undecided across the
+/// readings, and the load, which takes no reading, concludes nothing from it either way (ruling
+/// a8, 2026-11-29). No interpretation of `toInt` at new elements is known to be a model in every
+/// reading (a collapse is none under the default, and `Int` holds no formal element), so `v`,
+/// which its argument sort can hold, gets no claim, and `toInt` is reported by the pinned row,
+/// which is undecided: a client may assume it. Without the attribute every reading lets the
+/// model collapse it, and the heads keep their claims. (Re-recorded by meaning: first "pins
+/// nothing", a conclusion through a collapse under unique output; then "pinned" because "no
+/// model collapses" `toInt` under the default; now unresolved, with the latter's outcome as the
+/// don't-know of a claim.)
 #[test]
-fn a_total_injective_function_into_a_builtin_sort_pins_nothing() {
-    for to_int in [
-        "symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}(), injective{}()]",
-        "symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}()]",
+fn a_total_injective_function_into_a_builtin_sort_is_pinned() {
+    for (to_int, pinned) in [
+        (
+            "symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}(), injective{}()]",
+            true,
+        ),
+        (
+            "symbol toInt{}(SortB{}) : SortInt{} [function{}(), total{}()]",
+            false,
+        ),
     ] {
         let declarations = format!(
             r"
@@ -1001,21 +1013,26 @@ fn a_total_injective_function_into_a_builtin_sort_pins_nothing() {
             )],
         );
         let claims = definition.value_claims();
-        assert!(
-            !claims.violations().iter().any(|violation| matches!(
+        assert_eq!(
+            claims.violations().iter().any(|violation| matches!(
                 &violation.kind,
                 k_rust_backend::confluence::ViolationKind::PinnedByInjectiveTotal(_)
             )),
+            pinned,
+            "{to_int}: {:?}",
+            claims.violations()
+        );
+        // The row is the check's don't-know, never a decided fact about the definition.
+        assert!(
+            claims.violations().iter().all(|violation| {
+                !k_rust_backend::data_term::Finding::Precondition(violation.clone()).is_decided()
+            }),
             "{to_int}: {:?}",
             claims.violations()
         );
         let tainted = claims.tainted_symbols();
-        assert!(
-            !tainted
-                .iter()
-                .any(|symbol| symbol.as_ref() == "v" || symbol.as_ref() == "w"),
-            "{to_int}: {tainted:?}"
-        );
+        let names = ["v", "w"].map(|name| tainted.iter().any(|symbol| symbol.as_ref() == name));
+        assert_eq!(names, [pinned, false], "{to_int}: {tainted:?}");
     }
 }
 

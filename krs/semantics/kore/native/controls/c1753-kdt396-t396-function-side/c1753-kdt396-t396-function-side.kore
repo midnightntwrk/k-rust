@@ -1,0 +1,23 @@
+[]
+module C1753-KDT396-T396-FUNCTION-SIDE
+  sort SortS{} []
+  symbol Lbla{}() : SortS{} []
+  symbol Lblb{}() : SortS{} []
+  symbol Lblc{}() : SortS{} []
+  // k carries constructor{}() alone, the one symbol of S that does
+  symbol Lblk{}(SortS{}) : SortS{} [constructor{}()]
+  // g carries function{}() alone
+  symbol Lblg{}(SortS{}) : SortS{} [function{}()]
+  // a, b, c and every k-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblk{}(K0:SortS{}))) []
+  // a and b are apart, and b and c; no sentence states whether k is injective
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(), Lblb{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblb{}(), Lblc{}())) []
+  // an equation headed by k whose right side is headed by the function symbol g: k(c) is g(c)
+  axiom{R} \equals{SortS{}, R} (Lblk{}(Lblc{}()), Lblg{}(Lblc{}())) []
+  // k(a) steps to a
+  axiom{} \rewrites{SortS{}} (Lblk{}(Lbla{}()), Lbla{}()) []
+endmodule []

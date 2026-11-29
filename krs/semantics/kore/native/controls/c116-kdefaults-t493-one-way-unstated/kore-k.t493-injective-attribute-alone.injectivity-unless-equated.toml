@@ -1,0 +1,47 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c116-kdefaults-t493-one-way-unstated.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: native/controls/c86-kplain-one-way-unstated's, with k carrying injective{}() alone. One
+#   sort S; constants a and b, which carry no attribute, and k of S to S, which carries injective{}()
+#   with no constructor{}(), no functional{}() and no sentence of its injectivity,
+#   kk:t493-injective-attribute-alone's form; the one-value axioms of a, of b and of every k-term, each
+#   \exists{R}(Val, \equals(Val, h(K0, ..))) with distinct variable arguments; the apart axiom
+#   \not(\and(a, b)); and the rewrite axiom k(a) => a.
+#   The step at k(b). k(b) is one element (k's and b's written axioms). Whether k(a)'s rule applies at
+#   that element is whether it is k(a)'s (kk:t02-step-successors [ruling.kore] (1) and (2)). a and b are
+#   apart, but k(a) and k(b) are apart only where k builds no common element from two different
+#   arguments: k's one-way fact \implies(\and(k(X0), k(Y0)), k(\and(X0, Y0))), the no confusion of k
+#   with itself (introduction-to-matching-logic.tex:1017-1027). No sentence writes it, and k carries no
+#   constructor{}(), so kk:t396-ctor-attribute-alone's point is not met; whether injective{}() states it
+#   is t493's open point (k carries no function{}(), so the entry's readings reach it, its reason (9)).
+#   The readings. Under unique-output the attribute states k's functional pattern, which the text
+#   already writes, and no injectivity; under attribute-only it states nothing. Either way the one-way
+#   fact stays unstated, as in c86: in a model where k is injective, k(b) is final and the end is the
+#   finals k(b); in one where k(a) and k(b) are one element (carrier {0, 1}, a = {0}, b = {1},
+#   k(0) = k(1) = {0}, which satisfies every written sentence), k(b) steps to a, so the ends differ by
+#   models. Under injectivity-axiom the attribute states k's no confusion with itself: k(a) and k(b)
+#   are apart, k(b) is final, and the end is the finals k(b). Under injectivity-unless-equated (the
+#   registry's default, parameter injective-attribute-meaning, KCore's rel44b) the attribute states
+#   the same no confusion unless a sentence of the theory that is no claim equates a pattern headed by
+#   k with another pattern of S (the reading's statement). None does: the rewrite axiom is no equation
+#   (it is the step's relation, not equality), and k's one-value axiom \exists{R}(Val, \equals(Val,
+#   k(K0))) equates k(K0) with no pattern: its other side is bound by \exists, so it states that each
+#   k-term has some one value and fixes none, and it holds in the model where k is injective (k(0) =
+#   {1}, k(1) = {0}). So k is one way, and the end is the finals k(b).
+#   So t493's point bears, and the strict end is open on it. In default mode the end is the finals
+#   k(b), the [default_end] below; under the hypothesis
+#   kk:t493-injective-attribute-alone#injectivity-unless-equated, which assumes the default, the same.
+#   The mutations t493-attribute-only-taken and t493-unique-output-taken (injectiveOneWay false) leave
+#   k's one-way fact unstated, and kore.k answers the missing fact's ticket,
+#   unsupported("KK-WAVE0-L3-UNSTATED"), which is not the finals.
+
+[inputs]
+DEF = { "$file" = "c116-kdefaults-t493-one-way-unstated.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C116-KDEFAULTS-T493-ONE-WAY-UNSTATED"
+READINGS = "readings{}(\"kk:t493-injective-attribute-alone#injectivity-unless-equated\")"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`.List{\"kore'Patterns\"}`(.KList)),`.List{\"kore'Patterns\"}`(.KList)))))" } }]

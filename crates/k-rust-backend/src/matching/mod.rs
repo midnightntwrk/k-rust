@@ -4419,15 +4419,15 @@ fn compares_applications(
         return false;
     }
     // Two free-constructor applications are equal exactly when their symbols and arguments are
-    // (kk:t396 constructors-for-sort, kk:t400 one-value).
+    // (kk:t396 constructors-unless-equated, kk:t400 one-value).
     (is_free_constructor(pattern) && is_free_constructor(subject))
         // An equation-head pattern against an application of its own symbol, whose root is fixed
         // (the gate), so that its arguments are those of the normal form it denotes; the pattern
         // is read as written, although its instances need not be normal forms (Q1). A function
-        // declared `injective` is not compared by its arguments here: krust reads no
-        // injectivity from the attribute (kk:t493 does not reach a function without
-        // `anywhere`, and beside `anywhere` its unique-output states one value per
-        // application, not that equal values have equal arguments).
+        // declared `injective` is not compared by its arguments here: kk:t493 does not reach a
+        // function without `anywhere`, and the one way its default states at an injective
+        // symbol of its scope no equation heads is read by apartness and the unifier only; the
+        // matcher, reading none, keeps the weaker answer.
         || (is_equation_head(pattern) && facts.same_name())
         || match mode {
             // A rule's left-hand side is matched as written: its fixed or residual root against
