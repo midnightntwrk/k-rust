@@ -656,6 +656,22 @@ misunderstanding = "kk:t13-fn-no-equation's reading any-member is taken: an appl
   replace = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => unnamedValue(F, Vs)"
 
 [[mutation]]
+id = "t423-condnf-interim-taken"
+misunderstanding = "where a ground left side meets a state whose heads differ and the match rests on an inspected unnamed value (kk:t13-fn-no-equation's residual under rest, kk:t14-total-no-equation's unnamed value) or on the apart fact no sentence states (kk:t423-unstated-fact-conditional-end), the run has no end kore.k can write, and it answers the interim ticket of the verdict, KK-EQ-SILENT or KK-WAVE0-L3-UNSTATED (against t423, settled: the end is one finals list whose patterns carry the undecided match as a condition, the same in every model, and ../SCHEMA.md 2.3, CONDNF, k-rust-a8's ruling of 2026-11-28, which writes it: W1 the state cut by the left side, W2 the successor under \\ceil of the left side met with the state; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t423-condnf-verdict (kore.k section 5b), which makes no split. native/controls/c13-t13-uncovered and c24-self-equation (KK-EQ-SILENT against the one W1 final), c14-t14-silent (the same), c85-kplain-apart-unstated (KK-WAVE0-L3-UNSTATED against the one W1 final) and texts/t423-unstated-fact-conditional-end (KK-WAVE0-L3-UNSTATED against its two finals) kill it, krust krun of the mutant's own kcompile (KDCONDEND)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-verdict]: splitVerdict(L:KorePattern, S:KoreSort, undecided(A:Answer)) => split(L, S, A)"
+  replace = "rule [t423-condnf-verdict]: splitVerdict(_:KorePattern, _:KoreSort, undecided(_:Answer)) => noSplit"
+
+[[mutation]]
+id = "t423-condnf-cut-dropped"
+misunderstanding = "where the match is undecided as at t423-condnf-interim-taken, the run goes on only where the left side is met (W2's branch, the successor under \\ceil of the left side met with the state), and the complementary branch, the state where it lies outside the left side, gives nothing (against kk:t423-unstated-fact-conditional-end, settled: the finals are the union of the two branches', the start cut by the left side, \\and(b, \\not(a)), where it is not a's element, beside c under \\ceil(\\and(a, b)) where it is; ../SCHEMA.md 2.3, CONDNF's W1). The edit drops the cut state from the split (rule t423-condnf-split, kore.k section 5b). texts/t423-unstated-fact-conditional-end kills it (taken, its one final c under the predicate), and native/controls/c13-t13-uncovered, c24-self-equation, c14-t14-silent and c85-kplain-apart-unstated (taken, the met branch steps to the same state under the same predicate, endlessly, finals none), krust krun of the mutant's own kcompile (KDCONDEND)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> explore(Cx, Rs, Sg, ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),"
+  replace = "=> explore(Cx, Rs, Sg, ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),"
+
+[[mutation]]
 id = "c11-closure-none+undefined-rhs-does-not-block-taken"
 misunderstanding = "kk:c11-fn-no-equation's reading closure-none+undefined-rhs-does-not-block is taken: an application whose value no equation fixes denotes nothing (kk:t13-fn-no-equation's closure-none), and a rule whose left side matches and whose requires holds, but whose right side has no value, has been tried and failed, so the rules of the next number are tried and, where none applies, the configuration is final (kk:t03-applied-rule-blocks's undefined-rhs-does-not-block). It is c11's one reading that is the meeting of two alternatives at once, against both registry defaults (t13's rest, parameter function-application-without-equation, and t03's applied-blocks, parameter rule-blocks-with-undefined-result; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edits are the two labelled rules, [t13-rest] as t13-closure-none-taken has it and [t03-applied-blocks-default] as t03-undefined-rhs-does-not-block-taken has it; neither of those alone takes this reading, since each keeps the other point's default. native/controls/c182-t13-residual-in-successor kills it (d => e(f(c)), f(c) uncovered: the defaults give the residual end {e(f(c))}; taken, f(c) and so d's right side have no value, d's rule is tried and failed, no other rule applies, d is final, the end {d}; under closure-none alone the end is {}, under undefined-rhs-does-not-block alone the residual in the successor answers the conditioned-end interim KK-EQ-SILENT), as does c136-kd4-t13-uninspected (start f(c), no rewrite axiom: the default's {f(c)}; taken, the start has no value, the end {})"
   [[mutation.edit]]
@@ -1378,6 +1394,42 @@ misunderstanding = "kk:t733-string-count-overlap's reading left-to-right is take
   file = "kore.k"
   find = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Rest requires T =/=String "" andBool overlapIn(S, T)'''
   replace = '''rule [t733-count-overlap-rest]: countDom(ListItem(hStr(S)) ListItem(hStr(T))) => h2Val(countN(S, T, 0)) requires T =/=String "" andBool overlapIn(S, T)'''
+
+# --- evidence mutants at settled STRING points (KDVALUE2D, a8's ruling of 2026-11-29): a measured
+# backend's behaviour where the text settles the value, no reading of the text. KCore's rel51 drops
+# the departure rows these points carried (string-replace-overlapping-occurrences,
+# string-replace-large-count, string-code-point-above-255), so kore.k gives the text's value; each
+# mutant is required to be killed and counts toward no reading's coverage (tools/check.py, EVIDENCE).
+
+[[mutation]]
+id = "t785-size-from-overlapping-matches-evidence"
+misunderstanding = "An evidence mutant of kk:t785-replace-overlap, no reading of its text: a measured implementation's values at overlapping occurrences (LLVM, PROBE17 cases 005-006: \"b\" at replace(\"aaa\", \"aa\", \"b\", 2) and at replaceAll(\"aaa\", \"aa\", \"b\")). Its matches are found each one past the start of the last, overlapping ones included, up to the count, and the result is |S| less each match's |T| - |R| long. The edits write that length's prefix of the equations' string (replaceN) at replace and at replaceAll, which states the measured answers and no more; where no two occurrences overlap, countEach is countN and the edit is the identity. It is no reading of the text: kk:t785-replace-overlap is settled, the equations 1911-1917 replacing left to right and resuming past each occurrence replaced, so replace(\"aaa\", \"aa\", \"b\", 2) and replaceAll(\"aaa\", \"aa\", \"b\") are \"ba\". native/controls/c1306-depart-t785-replace-overlapping kills it: go => c(rep(\"aaa\", \"aa\", \"b\", 2)) ends {c(\"ba\")}; taken, {c(\"b\")}. native/controls/c262-strslice-replace-values kills it too (rpa(\"aaa\", \"aa\", \"b\"): \"b\" in place of \"ba\"). Both measured by krust krun of the mutant's definition (KDVALUE2D)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "STRING.replace", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => hStr(replaceN(S, T, R, N))'''
+  replace = '''rule h2Value(h2In, "STRING.replace", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R)) ListItem(hInt(N))) => hStr(prefixOf(replaceN(S, T, R, N), minInt(lengthString(replaceN(S, T, R, N)), lengthString(S) -Int minInt(countEach(S, T, 0), N) *Int (lengthString(T) -Int lengthString(R)))))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule h2Value(h2In, "STRING.replaceAll", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => hStr(replaceN(S, T, R, countN(S, T, 0)))'''
+  replace = '''rule h2Value(h2In, "STRING.replaceAll", ListItem(hStr(S)) ListItem(hStr(T)) ListItem(hStr(R))) => hStr(prefixOf(replaceN(S, T, R, countN(S, T, 0)), minInt(lengthString(replaceN(S, T, R, countN(S, T, 0))), lengthString(S) -Int countEach(S, T, 0) *Int (lengthString(T) -Int lengthString(R)))))'''
+
+[[mutation]]
+id = "t534-reject-large-count-evidence"
+misunderstanding = "An evidence mutant of kk:t534-replace-ordinary, no reading of its text: a measured implementation's no value (LLVM, PROBE17 case 008: the count is converted to an unsigned long before the search and refused above its range), so replace has no value at a non-empty needle and a count above 2^64 - 1. The edit widens t175's no-value rule to that count at a non-empty needle (the empty needle stays t186's point, so the two rules stay apart). It is no reading of the text: kk:t534-replace-ordinary is settled, and neither the prose (1845) nor the equations (1911-1916) bound the count, so replace(\"a\", \"a\", \"b\", 2^64) is \"b\". native/controls/c1305-depart-t534-replace-large-count kills it: go => c(rep(\"a\", \"a\", \"b\", 2^64)) ends {c(\"b\")}; taken, go's one rule applies with no result and gives no successor, {} (measured by krust krun of the mutant's definition, KDVALUE2D)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None
+    requires N <Int 0'''
+  replace = '''rule [t175-replace-no-value]: replaceDom(ListItem(hStr(_)) ListItem(hStr(T)) ListItem(hStr(_)) ListItem(hInt(N))) => h2None
+    requires N <Int 0 orBool (N >Int 18446744073709551615 andBool T =/=String "")'''
+
+[[mutation]]
+id = "t713-utf8-bytes-evidence"
+misunderstanding = "An evidence mutant of kk:t713-string-code-point-above-255, no reading of its text: a measured implementation's sense at ordChar (LLVM, PROBE13 cases 004-013: a String read as its UTF-8 bytes, so a code point above U+00FF is at least two bytes, a string of length at least 2, where ordChar aborts). The edit gives ordChar no value at a one-code-point string above U+00FF, as at a string of length other than 1 (t174's no-value rule; its added operand is defined at every S, the first character of S +String \"a\"). It is no reading of the text: kk:t713-string-code-point-above-255 is settled, a String a sequence of code points, so ordChar(\"\\u0100\") is 256. native/controls/c1307-strslice-t713-ord-above-255 kills it: go => c(ord(U+0100's string)) ends {c(256)}; taken, go's one rule applies with no result and gives no successor, {} (measured by krust krun of the mutant's definition, KDVALUE2D)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1'''
+  replace = '''rule [t174-ord-no-value]: ordDom(ListItem(hStr(S))) => h2None requires lengthString(S) =/=Int 1 orBool ordChar(substrString(S +String "a", 0, 1)) >Int 255'''
 
 [[mutation]]
 id = "t186-rest-taken"
@@ -3049,10 +3101,40 @@ id = "t476-bound-replaced"
 misunderstanding = "A misreading, no reading: the substitution replaces the occurrences of a key inside a binder whose bound variable is that key (against kk:t476-substitution-capture-aware (2), under every reading: such an occurrence is bound and stays, substitution.md:13-15 and 65-68; (lambda x . x)[y / x] is lambda x . x). The edit is at the labelled rule t476-bound-stays (kore.k section 16, SUBSTSLICE). native/controls/c1490-kdsubst-t476-substone kills it: (lambda x . x)[y / x] is lambda x . x; taken, lambda x . y. So does native/controls/c1493-kdsubst-t476-substmany: (lambda y . app(x, y))[x |-> z y |-> z] is lambda y . app(z, y); taken, lambda y . app(z, z)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
-    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))'''
-  replace = '''rule [t476-bound-stays]: swBind(Fa, M, Bd, F:KoreSymbolId, Z:KorePattern, kvIs(X:KorePattern), Bo:KorePattern)
-    => swWrap(F, .KoreSorts, sCons(sOk(Z), sCons(sw(Fa, M, Bd |Set SetItem(X), Bo), sOks(.KorePatterns))))'''
+  find = '''rule [t476-bound-stays]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(Bo:KorePattern, .KorePatterns))
+    => sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), Bo), sOks(.KorePatterns))'''
+  replace = '''rule [t476-bound-stays]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(Bo:KorePattern, .KorePatterns))
+    => sCons(sw(Fa, M, Bd |Set SetItem(X), Bo), sOks(.KorePatterns))'''
+
+[[mutation]]
+id = "t796-middle-bound"
+misunderstanding = "A misreading, no reading: a binder's arguments between the first and the last are under the binder, as its last is, so there the bound KVar's occurrences stay and a value put in with that KVar free is a capture (against kk:t796-binder-middle-nonterminals (1), (2) and (6), settled: substitution.md:67-68 names the last nonterminal as the one holding the term that is bound, so a middle one is outside it, its occurrences free and replaced, and a value put in there captured by no binding of that KVar; (4) considers a scope reaching the middle nonterminals, as a recursive binding would, and finds no sentence naming it). It is the scope the departure row binder-middle-capture, dropped by KCore's rel51, read at the capture case. The edits are at the labelled rules t796-middle-free (the walk) and t796-middle-free-fv (the free KVars of a value), kore.k section 16, SUBSTSLICE. native/controls/c1309-kdsubst-t796-middle-capture kills it: (let y = x in y)[x |-> y] is let y = y in y, so go => c(..) ends {c(let y = y in y)}; taken, the inserted y in the middle is captured by let's y, the capture is prevented and the value is the unnamed application itself (t476-capture-unnamed), {c((let y = x in y)[x |-> y])} (measured by krust krun of the mutant's definition, KDSUBSTWALK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t796-middle-free]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, M, Bd, P), swRest(Fa, M, Bd, X, `kore'Patterns`(Q, Qs)))'''
+  replace = '''rule [t796-middle-free]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, removeAll(M, SetItem(X)), Bd |Set SetItem(X), P), swRest(Fa, M, Bd, X, `kore'Patterns`(Q, Qs)))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t796-middle-free-fv]: fvRest(Fa, Kv, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => fvUnion(fvOf(Fa, P), fvRest(Fa, Kv, `kore'Patterns`(Q, Qs)))'''
+  replace = '''rule [t796-middle-free-fv]: fvRest(Fa, Kv, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => fvUnion(fvBind(Kv, fvOf(Fa, P)), fvRest(Fa, Kv, `kore'Patterns`(Q, Qs)))'''
+
+[[mutation]]
+id = "t796-rename-inserted-evidence"
+misunderstanding = "An evidence mutant of kk:t796-binder-middle-nonterminals, no reading of its text: a measured implementation's value at the capture case (LLVM, PROBE19 Part B case 05: (let y = x in y)[y / x] is let y = y0 in y, the inserted y renamed in the middle while the binder and its bound term keep y, as if the middle were under the binder; the registry's former departure row binder-middle-capture, column rename-inserted). The edits state that and no more: in a middle argument of a binder whose bound KVar is X, a value put in that is X itself is put in as the KVar named X's text followed by 0 (the walk's map carries the renamed value under the mark kvIs(X), which no KVar key equals, and the occurrence rule swVar puts the marked value where one is given); elsewhere the walk is unchanged. It is no reading of the text: kk:t796-binder-middle-nonterminals is settled at middle-scope ((2), (6)): the inserted y lands outside the binder's bound term, so no capture arises and no renaming is called for, and (let y = x in y)[y / x] is let y = y in y under the kvar-position default variable-last; let y = y0 in y has another free KVar than that term, so it is no alpha-variant of it. LLVM does not link substMany (case 06), so the T[M] form is this sense carried to substMany, as the walk is one for both. native/controls/c1309-kdsubst-t796-middle-capture kills it: go => c((let y = x in y)[x |-> y]) ends {c(let y = y in y)}; taken, {c(let y = y0 in y)} (measured by krust krun of the mutant's definition, KDSUBSTWALK)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t796-middle-free]: swRest(Fa, M, Bd, X:KorePattern, `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, M, Bd, P), swRest(Fa, M, Bd, X, `kore'Patterns`(Q, Qs)))'''
+  replace = '''rule [t796-middle-free]: swRest(Fa, M, Bd, \dv { K:KoreSort } ( L:KoreString ), `kore'Patterns`(P:KorePattern, `kore'Patterns`(Q:KorePattern, Qs:KorePatterns)))
+    => sCons(sw(Fa, M [ kvIs(\dv { K } ( L )) <- `kore'App`(#token("inj", "KoreId"), `kore'Sorts`(K, `kore'Sorts`(kitemSort(), .KoreSorts)), `kore'Patterns`(strDv(K, unquote(kstring(L)) +String "0"), .KorePatterns)) ], Bd, P), swRest(Fa, M, Bd, \dv { K } ( L ), `kore'Patterns`(Q, Qs)))'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ X ]}:>KorePattern) requires X in_keys(M)'''
+  replace = '''rule swVar(Fa, M, Bd, S:KoreSort, kvIs(X:KorePattern), _) => swPut(Fa, Bd, S, {M [ kvarOf(Fa, {M [ X ]}:>KorePattern) ] orDefault M [ X ]}:>KorePattern) requires X in_keys(M)'''
 
 [[mutation]]
 id = "t469-empty-range-element-empty-range-unit-taken"
@@ -3203,8 +3285,8 @@ id = "t770-exhaustive-taken"
 misunderstanding = "kk:t770-io-result-error-sorts's reading exhaustive is taken: the either-or sentence of domains.md:2505-2506 states the whole carriers of IOInt and IOString, so every element of a sort declared SortIOInt{} or SortIOString{} with no hook attribute (which the sentence reaches by that name, kk:t798-hookless-library-sort-recognition [ruling.kore] (5)) is an injected Int, String or IOError (against the registry's decided default inclusive, parameter io-result-sort-membership: the sentence names what the sorts contain and says nothing of other elements). The edit is at the labelled rule t770-io-result-inclusive (kore.k section 18, the either-or sentence of IOInt and IOString), whose right side becomes the meeting t770Point computes: a symbol of the sort that kk:t401-inj-ctor-distinct's scope test selects, with a sort below the sort in the closed subsort relation and a value; its element is apart from every injection into the sort (t401 (1)), so under the reading the theory has no model and the run answers nomodel(kk:t401-inj-ctor-distinct), the apart fact the reading meets, before any step. Not modelled: which of the text's sorts below the sort are K's Int, String and IOError (the edit reads only that some sort lies below it, every injection into it being apart from the symbol), and a text where the added symbol has no value or is outside t401's scope, where the reading adds a fact no answer here reads. native/controls/c1065-sort-io-result-sorts kills it: IOInt with the injections of Int and IOError and the added constructor extra(); under inclusive go steps to c(extra(), inj(#EOF)), which neither c rule matches (extra apart from both injections), the end {c(extra(), inj{IOError,IOFile}(#EOF))}; taken, nomodel(kk:t401-inj-ctor-distinct) (krust krun of the mutant, answer.ts)"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t770-io-result-inclusive]: t770Excludes(_:Bool) => false'''
-  replace = '''rule [t770-io-result-inclusive]: t770Excludes(B:Bool) => B'''
+  find = '''rule [t770-io-result-inclusive]: t770Excludes(_:Facts, _:KoreSymbolId) => false'''
+  replace = '''rule [t770-io-result-inclusive]: t770Excludes(Fa:Facts, C:KoreSymbolId) => t770Point(Fa, C)'''
 
 [[mutation]]
 id = "t356-make-rest-taken"
@@ -3501,3 +3583,19 @@ misunderstanding = "#Rat2Float's ruled domain is read as any nonzero denominator
   file = "kore.k"
   find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
   replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
+
+[[mutation]]
+id = "hook-eq-bool-unchecked"
+misunderstanding = "a BOOL hook's own equation or equality is taken as true of the hook without asking it, so the sentence adds nothing and the hook gives the symbol's value even where the sentence states another value, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; kk:t237-hook-eq-owed (4), kk:t193-hook-eq-user (3)). The edit is at the labelled rule t340-hook-eq-false (kore.k, section 9, HOOKEQB). native/controls/c1840-hookeqb-t340-bool-eq-false kills it: nomodel(kk:t340-hook-eq-values) against the finals c(false), or(B, true) = B being false at B = false [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t340-hook-eq-false]: hbSame(false) => hbFails'''
+  replace = '''rule [t340-hook-eq-false]: hbSame(false) => hbHolds'''
+
+[[mutation]]
+id = "hook-eq-bool-ticket-kept"
+misunderstanding = "a BOOL hook's own equations and equalities are not decided against the hook, kore.k before HOOKEQB: every application of the symbol answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though each such sentence of Bool variables is decided by its valuations at true and false (kk:t405-hook-attribute (D)) and is true of the hook (adding no value, kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)) or false of it (no model, kk:t340-hook-eq-values). The edit is at the labelled rule t193-hook-eq-sifted (kore.k, section 9, HOOKEQB). native/controls/c1841-hookeqb-t193-bool-eq-true kills it: the finals c(true, true) against the ticket; native/controls/c1840-hookeqb-t340-bool-eq-false too: nomodel(kk:t340-hook-eq-values) against the ticket [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, eqsAt(E, F), .List, false))'''
+  replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _) => E'''

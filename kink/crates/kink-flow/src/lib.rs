@@ -77,6 +77,7 @@ pub mod fuzz_filter;
 pub(crate) mod fuzz_goal;
 pub mod grammar_set;
 pub mod guards;
+pub(crate) mod heap;
 pub(crate) mod jobs;
 pub mod lock;
 pub mod manifest;
