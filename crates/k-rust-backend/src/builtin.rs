@@ -1985,7 +1985,9 @@ fn evaluate_hook_with_context(
         }
         "IO.write" => {
             return io_write(arguments, result_sort, definition, execution);
-        }        _ => {
+        }
+        "FFI.free" => return ffi_free(arguments, result_sort, facts),
+        _ => {
             return match HookName::parse(hook).map(HookName::kind) {
                 Some(HookNamespace::List) => {
                     list::evaluate(hook, arguments, sort_graph, result_collection)
@@ -2019,6 +2021,42 @@ fn evaluate_hook_with_context(
         }
     }?;
     Ok(result.into())
+}
+
+/// `FFI.free` at a declared result sort that cannot hold its value. K's text states `#free`'s
+/// value, `.K`, at every argument (kk:t778-ffi-hooks-ffitype (2)), an element of `K`. A sort
+/// holds it only where it is `SortK{}` or a sort above it (kk:t405-hook-attribute [ruling.kore]
+/// (2) names `SortK{}` K's sort); at any other declared result sort (`(N) : N`, `N` hooked
+/// `INT.Int`) the library's value lies outside the sort, and the application's value, an element
+/// of that sort or none (kk:t207-hook-result-sort (1)), is the open point hook-at-declared-sort
+/// at (7): under `hook-carries` the operation's graph at the declared sorts holds no pair there,
+/// so the application has no value (the registry row's scope note at (7)); `dedup` is
+/// `hook-carries`' at (7); under `rest` the interpretation gives it an element of the sort or
+/// none, which krust leaves unevaluated. Where the sort can hold `.K` the hook is not
+/// evaluated, as before: krust builds no `.K` here.
+fn ffi_free(
+    arguments: &[Term],
+    result_sort: Option<&Sort>,
+    facts: Option<&dyn DeclarationFacts<Sort = Sort>>,
+) -> HookResult<BuiltinResult> {
+    expect_arity("FFI.free", arguments, 1)?;
+    let k = Sort::simple("SortK");
+    let holds_k = result_sort.is_none_or(|sort| {
+        *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort))
+    });
+    if holds_k {
+        return Ok(BuiltinResult::Unsupported(
+            UnsupportedHookReason::NotImplemented,
+        ));
+    }
+    let point = crate::open_point::OpenPoint::HOOK_AT_DECLARED_SORT;
+    let reading = crate::open_point::chosen_reading(point, false);
+    at_open_point(point, &[reading], &arguments[0], || match reading? {
+        crate::open_point::HOOK_CARRIES | crate::open_point::DEDUP => {
+            Some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
+        }
+        _ => None,
+    })
 }
 
 fn execution_context(

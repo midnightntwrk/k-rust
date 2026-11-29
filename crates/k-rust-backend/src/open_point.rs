@@ -857,6 +857,9 @@ pub(crate) const APPLIED_BLOCKS: &str = "applied-blocks";
 /// other `SET.Set` sort the concatenation of two sets with an element in common has no value, as
 /// it has none at the library's `Set`.
 pub(crate) const HOOK_CARRIES: &str = "hook-carries";
+/// kk:t207-hook-result-sort's reading `dedup`: at a cell `Set` collection's shared instance the
+/// de-duplicated collection; at (6) and (7), `hook-carries`' answer.
+pub(crate) const DEDUP: &str = "dedup";
 /// kk:t410-two-priority-attributes' reading `priority-smaller`: the least stated number holds.
 pub(crate) const SMALLER_PRIORITY: &str = "priority-smaller";
 /// kk:t424-rewrite-owise-beside-another-priority's reading `priority-attribute`: the priority
@@ -2967,6 +2970,7 @@ mod tests {
         let constants = [
             APPLIED_BLOCKS,
             HOOK_CARRIES,
+            DEDUP,
             SMALLER_PRIORITY,
             PRIORITY_ATTRIBUTE,
             PRIORITY_OWISE,

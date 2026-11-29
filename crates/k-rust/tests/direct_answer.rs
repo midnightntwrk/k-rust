@@ -1395,3 +1395,39 @@ fn keq_of_apart_sequences_at_a_bool_sort_of_another_name_is_false_there() {
         }
     }
 }
+
+/// c1203-kdparam-t207-free-other-sig: `fr` hooked `FFI.free` at `(N) : N`, `N` hooked `INT.Int`.
+/// The library's value `.K` is no integer, so it lies outside the declared result sort, the
+/// point kk:t207-hook-result-sort (7). A strict run stops there, naming the row
+/// hook-at-declared-sort. Under its decided default `hook-carries` (the row's scope note at (7))
+/// `fr(5)` has no value; go's right side then denotes nothing, and under t03's default
+/// `applied-blocks` go has no successor and is no final: the end is no finals, both readings
+/// recorded. Before, every mode stopped at `FFI.free` having no evaluator (after the load, which
+/// refused `\dv{SortN{}}` for want of hasDomainValues). end.toml's `[default_end]` still names
+/// KK-T207-FFI-FREE-SIG, written before the scope note.
+#[test]
+fn c1203_free_at_an_int_sort_has_no_value_under_hook_carries() {
+    let control = "c1203-kdparam-t207-free-other-sig";
+    match control_record(control, ReadingModeArg::Strict).answer {
+        DirectAnswer::Unsupported { ticket, cause } => {
+            assert_eq!(ticket, tickets::STRICT_STOP, "{cause}");
+            assert!(cause.contains("hook-at-declared-sort"), "{cause}");
+        }
+        other => panic!("strict: {other:?}"),
+    }
+    let record = control_record(control, ReadingModeArg::Default);
+    match &record.answer {
+        DirectAnswer::Finals(finals) => assert!(finals.is_empty(), "{finals:?}"),
+        other => panic!("default: {other:?}"),
+    }
+    for reading in [
+        "kk:t207-hook-result-sort#hook-carries",
+        "kk:t03-applied-rule-blocks#applied-blocks",
+    ] {
+        assert!(
+            record.readings.iter().any(|taken| taken == reading),
+            "{reading}: {:?}",
+            record.readings
+        );
+    }
+}
