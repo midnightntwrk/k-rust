@@ -676,15 +676,15 @@ fn halt_message(wrap: &str, application: &str) -> (u64, Option<String>) {
 /// applications off their described arguments (`registry_rows::refusal_rows`): `fillList` at a
 /// negative length alone (list-fill-negative-length, beside list-off-range), `replace` at a
 /// negative count, `memsetBytes` (memset-bounds, memset-value-range, bytes-negative-start), and
-/// any `RANGEMAP` hook (rangemap-update-improper-range, rangemap-remove-improper-range),
-/// whichever a value's shape
-/// makes refused first. Contrast: `L[i <- v]` in its range has an evaluator, steps, and names no
-/// row (a hook without an evaluator and without rows is `registry_rows`' unit test's).
+/// any `RANGEMAP` hook (rangemap-update-improper-range), whichever a value's shape makes refused
+/// first. Contrast: `L[i <- v]` in its range has an evaluator, steps, and names no row (a hook
+/// without an evaluator and without rows is `registry_rows`' unit test's). Moved: the
+/// `RANGEMAP` refusal named the row of kk:t717's point remove-improper-range too (cause:
+/// KCore's rel51 drops it, the point settled at `M`).
 #[test]
 fn the_refusal_of_an_unevaluated_hook_names_its_registry_rows() {
     let pair = list(&[1, 2]);
-    let rangemap_rows =
-        "registry row rangemap-update-improper-range, rangemap-remove-improper-range";
+    let rangemap_rows = "registry row rangemap-update-improper-range,";
     for (wrap, application, rows) in [
         (
             "doneL",
@@ -1324,17 +1324,12 @@ fn an_empty_range_inside_a_string_is_the_point_substr_empty_range_inside() {
     }
 }
 
-/// kk:t713-string-code-point-above-255, decided `rest`: `findString("aĀb", "b", 0)` is 2
-/// by code points and 3 under the mutant `utf8-bytes`, `ordChar("Ā")` 256 and no value,
-/// `chrChar(256)` the string of U+0100 and no value. A strict run stops before the step at the
-/// row; a default-mode run gives krust's own pick, the code-point answer, and records it by
-/// name, `code-points` (moved: it recorded nothing before krust's picks at the rows decided
-/// `rest` were recordable, `Parameter::krust_pick`). The runs
-/// alternate on one thread and one definition, so no result a default run computed is served to
-/// the strict run that follows it.
+/// kk:t713-string-code-point-above-255, settled: `findString("aĀb", "b", 0)` is 2,
+/// `ordChar("Ā")` 256, `chrChar(256)` the string of U+0100, in every mode, reading nothing.
+/// Moved: a strict run stopped at the registry row of the entry and a default-mode run recorded
+/// krust's pick `code-points` (cause: KCore's rel51 drops the row, the entry settled).
 #[test]
-fn an_answer_on_code_points_above_255_stops_strict_and_is_krusts_pick_by_default() {
-    let point = OpenPoint::STRING_CODE_POINT_ABOVE_255;
+fn an_answer_on_code_points_above_255_is_the_code_point_answer_in_every_mode() {
     for (wrap, application, value) in [
         ("doneI", find("a\\u0100b", "b", 0), int(2)),
         (
@@ -1349,40 +1344,26 @@ fn an_answer_on_code_points_above_255_stops_strict_and_is_krusts_pick_by_default
             go("go{}()", wrap, &application)
         ));
         let printed = |source: &str| format!("{:?}", internal_term(&definition, source));
-        let start = printed("go{}()");
         let end = printed(&format!("{wrap}{{}}({value})"));
-        for mode in [
-            ReadingMode::Default,
-            ReadingMode::Strict,
-            ReadingMode::Default,
-            ReadingMode::Strict,
-        ] {
-            let expected = match mode {
-                ReadingMode::Strict => (start.clone(), vec![], Some(point)),
-                _ => (end.clone(), vec![(point.parameter_name(),"code-points")], None),
-            };
+        for mode in [ReadingMode::Default, ReadingMode::Strict] {
             assert_eq!(
                 leaves(&run(&definition, "go{}()", mode)),
-                [expected],
+                [(end.clone(), vec![], None)],
                 "{application}: {mode:?}"
             );
         }
     }
 }
 
-/// krust's pick at string-code-point-above-255, at one site, `lengthString("aĀb")`: 3 by code
-/// points, 4 under the mutant `utf8-bytes`. A default-mode run takes the code-point answer and
-/// records it by name, `code-points`, never `rest`, inside the run's reading scope: at a step
-/// (`go()`) and in the simplification of the starting state (`init()`, whose one equation gives
-/// `doneI(lengthString("aĀb"))`). A strict run stops at the row from either start. Work outside
-/// a run, which must hold in every reading, takes no pick: the application stays unevaluated.
-/// Below U+0100 (`"a\xffb"`, one byte per code point in both senses) nothing is read: 3 in every
-/// mode, recording nothing.
+/// `lengthString("aĀb")` is 3, the number of code points (kk:t713-string-code-point-above-255,
+/// settled), in every mode and outside a run, at a step (`go()`) and in the simplification of
+/// the starting state (`init()`, whose one equation gives `doneI(lengthString("aĀb"))`),
+/// reading nothing; beside the rows at the empty needle a run records only those rows'
+/// defaults. Moved: a default-mode run recorded krust's pick `code-points`, a strict run stopped
+/// at the row, and work outside a run left the application unevaluated (cause: KCore's rel51
+/// drops the row of kk:t713 and kk:t184, and makes the empty-needle rows' values defaults).
 #[test]
-fn a_length_above_255_records_krusts_pick_code_points_by_default() {
-    let point = OpenPoint::STRING_CODE_POINT_ABOVE_255;
-    assert!(point.parameter().krust_pick("code-points"));
-    assert!(!point.parameter().krust_pick("rest"));
+fn a_length_above_255_is_the_number_of_code_points() {
     const LENGTH: &str = r#"
   hooked-symbol lengthString{}(SortString{}) : SortInt{}
     [function{}(), total{}(), hook{}("STRING.length")]
@@ -1404,17 +1385,13 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
     let printed = |source: &str| format!("{:?}", internal_term(&above, source));
     let end = printed(&format!("doneI{{}}({})", int(3)));
     for start in ["go{}()", "init{}()"] {
-        assert_eq!(
-            leaves(&execution(&above, start, ReadingMode::Default)),
-            [(end.clone(), vec![(point.parameter_name(),"code-points")], None)],
-            "{start}: default"
-        );
-        // `lengthString` is `total`: the stop comes when the step's result is simplified.
-        let strict = strict_leaves(&execution(&above, start, ReadingMode::Strict));
-        assert!(
-            strict.len() == 1 && strict[0].1.is_empty() && strict[0].2 == Some(point),
-            "{start}: strict: {strict:?}"
-        );
+        for mode in MODES {
+            assert_eq!(
+                leaves(&execution(&above, start, mode)),
+                [(end.clone(), vec![], None)],
+                "{start}: {mode:?}"
+            );
+        }
     }
     let outside = crate::support::unstopped::simplify(
         &above,
@@ -1424,12 +1401,10 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
     .expect("simplification outside a run");
     assert_eq!(
         format!("{:?}", outside.term),
-        printed(&wide),
-        "outside a run: unevaluated"
+        printed(&int(3)),
+        "outside a run: the value"
     );
-    // Beside krust's picks at other rows decided `rest`, where the picks' value counts code
-    // points and the byte sense's differs, the run records `code-points` too; a strict run stops
-    // at the other row. `replaceAll("Ā", "", "")` is `"Ā"` in both senses and reads nothing of it.
+    // At the empty needle the run records the rows' defaults alone; a strict run stops there.
     const COUPLED: &str = r#"
   hooked-symbol rfindString{}(SortString{}, SortString{}, SortInt{}) : SortInt{}
     [function{}(), hook{}("STRING.rfind")]
@@ -1438,9 +1413,8 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
   hooked-symbol replaceAll{}(SortString{}, SortString{}, SortString{}) : SortString{}
     [function{}(), total{}(), hook{}("STRING.replaceAll")]
 "#;
-    let code_points = (point.parameter_name(),"code-points");
     let picks_at_length = [
-        ("replace-empty-needle", "description-past-length"),
+        ("replace-empty-needle", "description"),
         ("count-empty-needle", "description"),
         ("search-at-length", "occurs-at-length"),
     ];
@@ -1453,15 +1427,7 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
         )
     };
     for (wrap, application, value, halt, mut readings) in [
-        // From the start: 2 by code points, 3 by bytes.
-        (
-            "doneI",
-            find("a\\u0100b", "b", -1),
-            int(2),
-            OpenPoint::FIND_NEGATIVE_INDEX,
-            vec![("find-negative-index", "from-start"), code_points],
-        ),
-        // At or past the length: 3 by code points, the byte length 4 by bytes.
+        // At or past the length: 3.
         (
             "doneI",
             format!(
@@ -1475,10 +1441,9 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
             vec![
                 ("search-at-length", "occurs-at-length"),
                 ("rfind-direction", "at-or-before"),
-                code_points,
             ],
         ),
-        // `n + 1` = 4 by code points, `m + 1` = 5 by bytes.
+        // `n + 1` = 4.
         (
             "doneI",
             format!(
@@ -1491,16 +1456,15 @@ fn a_length_above_255_records_krusts_pick_code_points_by_default() {
             vec![
                 ("count-empty-needle", "description"),
                 ("search-at-length", "occurs-at-length"),
-                code_points,
             ],
         ),
-        // `R` around each code point, not between the bytes of U+0100.
+        // `R` around each code point.
         (
             "doneS",
             replace_all("x"),
             text("x\\u0100x"),
             OpenPoint::REPLACE_EMPTY_NEEDLE,
-            [picks_at_length.as_slice(), &[code_points]].concat(),
+            picks_at_length.to_vec(),
         ),
         (
             "doneS",
@@ -1676,31 +1640,23 @@ fn the_empty_strings_one_empty_range_is_empty_by_empty_range() {
     );
 }
 
-/// kk:t184-find-negative-index: `findString` from a negative start is the open point
-/// find-negative-index. Its default `rest` names no value: a default-mode run takes krust's own
-/// pick `from-start`, records it by name and gives the search from 0; a strict run stops before
-/// the step. The row is a departure (`kind = "depart"`): `rest` is its reserved outcome.
+/// kk:t184-find-negative-index, settled: `findString` from a negative start is the search from
+/// 0, 2 here, in every mode, reading nothing.
 ///
-/// Moved: a default-mode run took `rest` and split on the unknown definedness; it takes krust's
-/// pick `from-start` (a column mutant id, recordable at this `rest` row), records it and gives 2
-/// (cause: the owner's ruling, relayed by a8 2026-11-28, that krust picks its own value at a
-/// `rest` row in default mode).
+/// Moved: a default-mode run recorded krust's pick `from-start` at the registry row of the
+/// entry and a strict run stopped there (cause: KCore's rel51 drops the row, the entry settled).
 #[test]
-fn a_search_from_a_negative_index_is_the_point_find_negative_index() {
-    let point = OpenPoint::FIND_NEGATIVE_INDEX;
-    assert_eq!(
-        point.parameter().reading_id("rest"),
-        "kk:t184-find-negative-index#rest"
-    );
+fn a_search_from_a_negative_index_is_the_search_from_0() {
     let application = find("abc", "c", -1);
-    assert_reads_beside(
-        STRINGS,
-        "doneI",
-        &application,
-        point,
-        "from-start",
-        Pick::Value(int(2)),
-    );
+    let definition = definition(&format!("{STRINGS}\n{}", go("go{}()", "doneI", &application)));
+    let end = format!("{:?}", internal_term(&definition, &format!("doneI{{}}({})", int(2))));
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        assert_eq!(
+            leaves(&run(&definition, "go{}()", mode)),
+            [(end.clone(), vec![], None)],
+            "{mode:?}"
+        );
+    }
 }
 
 /// The contrasts beside the `STRING` points take no reading in either mode: a valid range, the

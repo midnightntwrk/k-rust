@@ -222,9 +222,10 @@ fn outside_domain_row(hook: &str) -> Option<&'static str> {
 /// refuses first depends on the value's shape (`updateRng(.RangeMap, R, V)` is refused at
 /// `RANGEMAP.unit`), so every `RANGEMAP` refusal names the rows of the hooks still without an
 /// evaluator off their described arguments: `updateRng` at an improper range
-/// (rangemap-update-improper-range) and `removeRng` and `removeAll` at one
-/// (rangemap-remove-improper-range). rangemap-off-domain's and rangemap-empty-range-element's
-/// points have an evaluator, and a refusal names them no longer.
+/// (rangemap-update-improper-range). `removeRng` and `removeAll` at one give `M` unchanged, the
+/// text's answer at kk:t717-rangemap-update-improper-range's settled point remove-improper-range
+/// (KCore's rel51 dropped its row), which no row reads. rangemap-off-domain's and
+/// rangemap-empty-range-element's points have an evaluator, and a refusal names them no longer.
 const REFUSALS: &[(&str, &[&str])] = &[
     ("LIST.fill", &["list-off-range", LIST_FILL_NEGATIVE_LENGTH]),
     (
@@ -244,10 +245,7 @@ const REFUSALS: &[(&str, &[&str])] = &[
 ];
 
 /// The rows every `RANGEMAP` refusal names ([`REFUSALS`]).
-const RANGEMAP_REFUSAL_ROWS: &[&str] = &[
-    "rangemap-update-improper-range",
-    "rangemap-remove-improper-range",
-];
+const RANGEMAP_REFUSAL_ROWS: &[&str] = &["rangemap-update-improper-range"];
 
 /// The registry row of an equation whose marks state `owise` beside another number.
 pub const EQUATION_OWISE_BESIDE_PRIORITY: &str = "equation-owise-beside-priority";
