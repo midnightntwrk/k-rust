@@ -1,0 +1,39 @@
+# The end the native kore.k must give the control c1642-widthname-lengthmint-band (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file, from [default_end]. The mutant t538-signed-taken-length's control
+# (MUTATIONS.toml): lengthMInt in the band 2^(W-1) <= n < 2^W.
+module = "C1642-WIDTHNAME-LENGTHMINT-BAND"
+argument = '''
+The text: c1640-widthname-lengthmint-name's, with the width sort declared sort Sort8{} [nat{}("8")],
+len at (B) : M{Sort8}, declared without sort parameters, function and total, with
+hook{}("BYTES.lengthMInt"), an instance of K's {Width} MInt{Width} ::= lengthBytes(Bytes)
+(domains.md:2206; kk:t454-sort-parametric-hook-signature, per instance); c of one argument at
+M{Sort8}; and the one rewrite axiom go => c(len(i2b(200, 0, BE))).
+The Bytes. i2b(200, 0, BE) is B200, 200 zero bytes (kk:t180-int2bytes-length (2)), so its length n is
+200 (domains.md:2201-2202).
+The width. No MInt literal is written at M{Sort8}; Sort8's two marks, its name Sort followed by 8 and
+nat{}("8"), give one width, so under every reading of kk:t800-mint-kore-width Sort8 writes 8 ((4)).
+The value. 2^7 <= 200 < 2^8: 200 is the unsigned value of one machine integer of 8 bits and the
+signed value of none, the band kk:t538-bytes-mint-signedness (9) reads as its point ((5)-(7)):
+- unsigned: lengthBytes(B200) at MInt{8} is the machine integer whose unsigned value is 200, 200p8 at
+  M{Sort8} in its one spelling "200p8"; go steps to the one element of c(200p8) and to no other
+  (kk:t02-step-successors [ruling.kore] (2) and (3)), final by the apart axiom
+  (kk:t06-final-configuration): {c(200p8)}.
+- signed: no machine integer of 8 bits has the signed value 200, and the prose names none; len is
+  total, so its value is one element no sentence names (t538 (9), kk:t296-total-silent-hook), and
+  the end is not {c(200p8)}.
+They differ, so the strict end is t538's open point, open("kk:t538-bytes-mint-signedness")
+(../SCHEMA.md 2.3, `open`).
+The default-mode end. The registry decides t538's point, parameter bytes-mint-argument-signedness, at
+unsigned, the one decided reading the end rests on (t800's point does not arise, (4)): {c(200p8)},
+the [default_end] below. It kills t538-signed-taken-length (taken, lengthMInt's band read signed:
+the unnamed value).
+'''
+
+[[end]]
+open = "kk:t538-bytes-mint-signedness"
+
+[default_end]
+finals = ['''Lblc{}(\dv{SortM{Sort8{}}}("200p8"))''']
+defaults = { bytes-mint-argument-signedness = "unsigned" }

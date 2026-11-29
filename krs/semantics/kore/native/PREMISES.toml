@@ -469,3 +469,7 @@ t800-marks-part-unchecked = ["hooks"]
 # readings, by-nat and rest, taken.
 t800-by-nat-taken = ["hooks"]
 t800-rest-taken = ["hooks"]
+# WIDTHNAME: lengthMInt read, its result's width by name (rule t800-result-width-by-name); the width
+# read as none (by-nat's and rest's answer at a sort with no nat), and the band read signed (t538).
+t800-result-width-unread = ["hooks"]
+t538-signed-taken-length = ["defaults"]

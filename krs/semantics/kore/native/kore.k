@@ -5758,6 +5758,35 @@ module KORE-NATIVE
     => unquote(kstring(M)) =/=String Int2String(N)
     requires F ==K #token("nat", "KoreId")
   rule natAttrPart(_, _) => false [owise]
+  // A hook whose MInt is its result and which no MInt argument carries the width of (lengthMInt,
+  // WIDTHNAME): the width is the one the result sort SortMInt{X}'s parameter X writes, by
+  // mint-kore-width's pick (kk:t800-mint-kore-width#by-name, rel33b): X's name, whole, Sort followed by
+  // the decimal numeral of a positive integer with no leading zero, whatever its declaration's
+  // attributes (rule t800-result-width-by-name). A name that is no numeral after Sort writes no width
+  // under by-name (wNone); a numeral with a leading zero or 0 (Sort08, Sort0) is t800 (8)'s unruled
+  // spelling (wUnruled). The hook's value is then computed at the width read (widthValue, at the hook),
+  // and encodeH writes it at R; no literal is read here, so t800-mint-marks-part's guard is untouched.
+  syntax HVal ::= hAtWidth(String, List)       [symbol(hAtWidth)]   // the hook, its held arguments: its value needs the result's width
+  syntax WidthRd ::= rwN(Int) [symbol(rwN)] | "rwNone" [symbol(rwNone)] | "rwUnruled" [symbol(rwUnruled)]
+  syntax WidthRd ::= resultWidth(KoreSort)     [function, total, symbol(resultWidth)]
+                   | nameWidth(String)         [function, total, symbol(nameWidth)]
+                   | nameWidthAt(String, String) [function, total, symbol(nameWidthAt)]   // the name's first four characters, the rest
+                   | digitsWidth(String, String) [function, total, symbol(digitsWidth)]   // the rest's first character, the rest
+  syntax HVal ::= widthValue(String, WidthRd, List) [function, total, symbol(widthValue)]   // the hook, the result's width, the held arguments
+  rule encodeH(R:KoreSort, hAtWidth(H, L)) => encodeH(R, widthValue(H, resultWidth(R), L))
+  rule [t800-result-width-by-name]: resultWidth(`kore'Sort'App`(_:KoreId, `kore'Sorts`(`kore'Sort'App`(X:KoreId, .KoreSorts), .KoreSorts))) => nameWidth(idString(X))
+  rule resultWidth(_) => rwNone [owise]   // a sort variable, or a parameter with arguments: no name t800 reads
+  rule nameWidth(T) => nameWidthAt(substrString(T, 0, 4), substrString(T, 4, lengthString(T))) requires lengthString(T) >Int 4
+  rule nameWidth(T) => rwNone requires lengthString(T) <=Int 4
+  rule nameWidthAt(P, D) => digitsWidth(substrString(D, 0, 1), D) requires P ==String "Sort" andBool digitsOnly(D)
+  rule nameWidthAt(_, _) => rwNone [owise]
+  rule digitsWidth(F, D) => rwN(String2Int(D)) requires F =/=String "0" andBool digitsOnly(D) andBool D =/=String ""
+  rule digitsWidth(F, _) => rwUnruled requires F ==String "0"
+  rule digitsWidth(_, _) => rwNone [owise]
+  // No width, or an unruled spelling of one: t800 (8) (and, at a name with no numeral, kk:t207-hook-result-sort
+  // (7)'s point) leaves the value unstated, ticketMIntWidth; a width kore.k writes as no sort, ticketMIntHostWidth.
+  rule widthValue(_, rwNone, _) => hTicket(ticketMIntWidth())
+  rule widthValue(_, rwUnruled, _) => hTicket(ticketMIntWidth())
   rule litWhy(dvLitMInt(_, _)) => noWhy
   rule litWhy(dvLitTicket(T)) => why(unsupported(T))
   rule dvValue(dvLitMInt(N, U), S:KoreSort, _) => vals(ListItem(mintDv(S, N, U)))
@@ -7535,9 +7564,9 @@ module KORE-NATIVE
   // argument (getMInt, updateMInt, substrMInt, replaceAtMInt, padLeftMInt, padRightMInt) are read
   // below (KDBYTES5): each MInt argument by the integer kk:t538-bytes-mint-signedness's decided
   // default names, then the Int variant's points, the host's MInt hook inside them (KDMINTHOOKS).
-  // lengthMInt, whose MInt is its result, is not read: no argument carries the result's width; a
-  // literal at the result sort marks it (t454 (6)), and where none reaches that sort which width it
-  // writes is kk:t800-mint-kore-width's point. kore.k reads no result width.
+  // lengthMInt, whose MInt is its result, is read since WIDTHNAME (below the six): no argument
+  // carries the result's width, so it is the one the result sort's parameter writes by name, the
+  // registry's decided kk:t800-mint-kore-width#by-name (rule t800-result-width-by-name).
   syntax HVal ::= hBytes(Bytes) [symbol(hBytes)]    // a host Bytes, inside one application only
                 | hEnum(String) [symbol(hEnum)]     // an Endianness or Signedness constructor, by its keyword, both marks naming it (constMark)
   syntax DvLit ::= dvLitBytes(String) [symbol(dvLitBytes)]   // the carrier's text, one character per byte
@@ -7938,6 +7967,40 @@ module KORE-NATIVE
   rule bMIntCall("BYTES.padRightMInt", ListItem(hBytes(B)) ListItem(hMInt(256, N)) ListItem(hMInt(256, V))) => hBytes(padRightBytes(B, mi256(N), mi256(V)))
     requires MInt2Unsigned(mi256(N)) ==Int N andBool MInt2Unsigned(mi256(V)) ==Int V
   rule bMIntCall(_, _) => hTicket(ticketMIntHostWidth()) [owise]
+  // lengthBytes at MInt{Width} (BYTES.lengthMInt, domains.md:2201-2206), function and total, read
+  // since WIDTHNAME at an instance of {Width} MInt{Width} ::= lengthBytes(Bytes) (msig). Its MInt is
+  // its result, so its width W is the one the result sort's parameter writes, by name
+  // (kk:t800-mint-kore-width#by-name, rule t800-result-width-by-name, MINTSLICE). At the length n of B
+  // (kk:t538-bytes-mint-signedness (9), (10)): n < 2^(W-1), one machine integer of W bits whose
+  // unsigned and signed values are n, under every reading; 2^(W-1) <= n < 2^W, t538's point, decided
+  // unsigned (bytes-mint-argument-signedness): the machine integer whose unsigned value is n (rule
+  // t538-bytes-mint-unsigned-length); n >= 2^W, a value the declaration's total gives and no sentence
+  // names (kk:t296-total-silent-hook), the unnamed value, no host call. The value is the host's
+  // BYTES.lengthMInt at MInt{W} (krust evaluates it since e1's krust-bytes-mint-hooks), read back by
+  // MInt2Unsigned, at the widths kore.k writes as sorts; elsewhere ticketMIntHostWidth.
+  rule hookSig("BYTES.lengthMInt") => msig(ListItem("BYTES.Bytes"), "MINT.MInt")
+  rule hookValue("BYTES.lengthMInt", L) => hAtWidth("BYTES.lengthMInt", L)
+  rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(B))) => bLenMInt(W, lengthBytes(B), B)
+    requires W ==Int 8 orBool W ==Int 64 orBool W ==Int 256
+  rule widthValue("BYTES.lengthMInt", rwN(W), ListItem(hBytes(_))) => hTicket(ticketMIntHostWidth())
+    requires notBool (W ==Int 8 orBool W ==Int 64 orBool W ==Int 256)
+  rule widthValue(_, _, _) => hNone [owise]   // another hook, or no Bytes held: no value built
+  syntax HVal ::= bLenMInt(Int, Int, Bytes) [function, total, symbol(bLenMInt)]   // the width, the length, the Bytes
+                | bLenCall(Int, Bytes)      [function, total, symbol(bLenCall)]   // the width, the Bytes
+  rule bLenMInt(W, N, B) => bLenCall(W, B) requires N <Int 2 ^Int (W -Int 1)
+  rule [t538-bytes-mint-unsigned-length]: bLenMInt(W, N, B) => bLenCall(W, B)
+    requires 2 ^Int (W -Int 1) <=Int N andBool N <Int 2 ^Int W
+  rule [t296-length-mint-unnamed]: bLenMInt(W, N, _) => hUnnamed requires N >=Int 2 ^Int W
+  syntax MInt{8}   ::= ml8(Bytes)   [function, total, symbol(ml8)]
+  syntax MInt{64}  ::= ml64(Bytes)  [function, total, symbol(ml64)]
+  syntax MInt{256} ::= ml256(Bytes) [function, total, symbol(ml256)]
+  rule ml8(B) => lengthBytes(B)
+  rule ml64(B) => lengthBytes(B)
+  rule ml256(B) => lengthBytes(B)
+  rule bLenCall(8, B) => hMInt(8, MInt2Unsigned(ml8(B)))
+  rule bLenCall(64, B) => hMInt(64, MInt2Unsigned(ml64(B)))
+  rule bLenCall(256, B) => hMInt(256, MInt2Unsigned(ml256(B)))
+  rule bLenCall(_, _) => hTicket(ticketMIntHostWidth()) [owise]
 
   // KDBYTES5: encodeBytes and decodeBytes (domains.md:2012-2016), function and neither total.
   //   - An encoding String none of "UTF-8", "UTF-16LE", "UTF-16BE", "UTF-32LE", "UTF-32BE" (codecName):
@@ -12374,7 +12437,9 @@ module KORE-NATIVE
   // written (t454 (6), t427 (4)): every such hook has an MInt argument, held as a literal of its width
   // (dvLitMInt), so the instance's width is that literal's suffix, as MINTSLICE reads it, and the
   // result, at the same SortMInt{X}, is written at that width. Where no argument is an MInt literal
-  // no width is read (hookArgs' argTicket, litTicket). The value is the table's (hookValue, its guards
+  // no width is read (hookArgs' argTicket, litTicket); lengthMInt, whose MInt is its result alone,
+  // reads it at the instance's result sort by name (WIDTHNAME, rule t800-result-width-by-name,
+  // MINTSLICE). The value is the table's (hookValue, its guards
   // and host tickets unchanged: two widths at one sort, a zero divisor, a negative signed operand, a
   // hook krust does not evaluate), at the instance's result sort (instResult); nothing is computed
   // here. A literal whose suffix differs from the numeral the sort's name writes (by-name, decided),
