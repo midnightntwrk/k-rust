@@ -12,7 +12,7 @@
 #   The start is r(([0, 5) r|-> 1) [ [4, 2) <- undef ]): [4, 2) holds no key (t717 (1)).
 #   The strict end. t717 (2) reads 574-576 as giving M at such a range, and the text holds no other value
 #   there: remove-improper-range is no open point of the entry and has no reading of its own (t717 (2),
-#   (4); a8, 2026-11-29), so the point is settled by the text (expect.ts, CONTROL_DEPART_END). No rewrite
+#   (4)), so the point is settled by the text (expect.ts, CONTROL_DEPART_END). No rewrite
 #   axiom is written, so the start is final (kk:t06-final-configuration), and it denotes r([0, 5) r|-> 1):
 #   the strict end is that one final. The departure row's llvm column, an implementation's measured
 #   abort, gives no value (mutant remove-no-value), no reading of the text.

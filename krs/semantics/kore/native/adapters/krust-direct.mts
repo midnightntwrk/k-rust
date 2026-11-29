@@ -66,9 +66,9 @@
 //     reading of H's point other than H's, or never met the point, its end is not shown to be one
 //     under H, and the request is answered could-not-apply, `class` adapter-refused, its reason
 //     naming the ids of H the record does not list. The answer gives no end, yet it states the
-//     record's `readings` (and `picks` where the run picked any), as every answer of the run does
-//     (k-rust-a8's ruling, 2026-11-29): they are facts of the run, and refusing H does not unmake
-//     what the run took. The binding's `readings` argument (named readings) is not passed: its record lists the named
+//     record's `readings`, as every answer of the run does (k-rust-a8's ruling, 2026-11-29: they
+//     are facts of the run, and refusing H does not unmake what the run took); for the same
+//     reason it states the record's `picks` where the run picked any. The binding's `readings` argument (named readings) is not passed: its record lists the named
 //     readings whole whether or not a step took them, so it would not show that the run met H's
 //     points, and the run it makes is not the default run the ruling names.
 //   - In `strict` mode the run takes no reading, so no end of it is under H: the request is answered
