@@ -783,14 +783,17 @@ fn off_the_characters(at: &Term) -> HookResult<BuiltinResult> {
 /// `[0, 0x10FFFF]` is no character: the open point [`off_the_characters`].
 ///
 /// A surrogate's number (U+D800 to U+DFFF) is the open point chrchar-surrogate-number
-/// (kk:t712-chrchar-surrogate), whose default is `no-value`: no character has a surrogate's
-/// number. `STRING.chr` is not `total`, so no value is excluded there: a default-mode run takes
-/// `no-value`, records it and gives `\bottom`, which every model of that reading gives
-/// (`Undefinedness::Stated`, as at [`off_the_characters`]); a strict run stops there, and work
-/// that must hold in every reading leaves the application unevaluated
-/// (`super::at_open_point`). At a symbol a definition declares `total` the declaration excludes
-/// `no-value`: the application is left unevaluated, naming the point, with no reading recorded
-/// (`super::at_open_points`'s total rule); a strict run there stops.
+/// (kk:t712-chrchar-surrogate), default `no-value`: chrChar(N) is the character whose number is
+/// N, and under string-surrogate-code-points' default `scalar-values-only` no character has a
+/// surrogate's number, so the case is [`off_the_characters`]'s, a number that is no character's,
+/// and is answered as it is. `STRING.chr` is not `total`, so no value is excluded there: a
+/// default-mode run takes `no-value`, records it and gives `\bottom`, which every model of that
+/// reading gives (`Undefinedness::Stated`, as at [`off_the_characters`]); a strict run stops
+/// there, and work that must hold in every reading leaves the application unevaluated
+/// (`super::absent_at_open_point`). At a symbol a definition declares `total` the declaration
+/// excludes `no-value`, and every reading it leaves gives the application a value: it is left
+/// unevaluated, defined, nothing rests on the point, and no reading is taken or recorded and no
+/// run stops, in either mode (`super::at_open_points`'s total rule), as at chr-ord-off-range.
 fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("STRING.chr", arguments, 1)?;
     // A symbolic code point may be valid on some instances and invalid on others.
@@ -805,15 +808,14 @@ fn chr(arguments: &[Term]) -> HookResult<BuiltinResult> {
         // (kk:t713-string-code-point-above-255, settled).
         return Ok(BuiltinResult::Value(string_term(character.to_string())));
     }
-    use crate::open_point::{NO_VALUE, OpenPoint, chosen_or_picked};
-    let point = OpenPoint::CHRCHAR_SURROGATE_NUMBER;
-    let reading = chosen_or_picked(point, false, NO_VALUE);
-    // `no-value`, the registry's default (or krust's pick where the choice is `rest`), gives
-    // `\bottom`; under `rest` the application left unevaluated is the reading's answer.
-    super::at_open_point(point, &[reading], &arguments[0], || {
-        (reading == Some(NO_VALUE))
-            .then_some(Stated::Answer(BuiltinResult::Bottom(Undefinedness::Stated)))
-    })
+    // `surrogate-string` states a value KORE cannot write, which krust does not compute: the
+    // application left unevaluated is its answer. No reading states nothing here.
+    super::absent_at_open_point(
+        crate::open_point::OpenPoint::CHRCHAR_SURROGATE_NUMBER,
+        crate::open_point::NO_VALUE,
+        &[],
+        &arguments[0],
+    )
 }
 
 /// `ordChar(S)` is the number of the one code point of S. A string of any other length is the
@@ -1536,7 +1538,11 @@ mod tests {
     /// kk:t174-chr-off-range: `ordChar` of a string that is not one code point (`"ab"`, `""`) and
     /// `chrChar` of a number that is no code point (-1, 0x110000) are the open point
     /// chr-ord-off-range: a strict run stops there, and a default-mode run takes `no-value`,
-    /// records it, and gives no value. At a symbol declared `total` it is no point.
+    /// records it, and gives no value. At a symbol declared `total` it is no point. `chrChar` of
+    /// a surrogate's number (kk:t712-chrchar-surrogate, default `no-value`) is answered the same
+    /// way at its own point, chrchar-surrogate-number. Moved: at a `total` symbol a strict run
+    /// stopped at chrchar-surrogate-number (cause: ruling a8, that the case is answered exactly
+    /// as chr-ord-off-range is, so nothing rests on the point where `total` excludes `no-value`).
     #[test]
     fn a_conversion_off_the_characters_is_the_point_chr_ord_off_range() {
         use crate::builtin::open_point_scopes::{assert_reads, in_mode};
@@ -1553,6 +1559,15 @@ mod tests {
                 super::evaluate("STRING.chr", &[int_term(number.into())], declared(None))
             });
         }
+        // A surrogate's number, the point chrchar-surrogate-number, is answered alike.
+        for number in [0xd800, 0xdfff] {
+            assert_reads(
+                OpenPoint::CHRCHAR_SURROGATE_NUMBER,
+                NO_VALUE,
+                &stated,
+                || super::evaluate("STRING.chr", &[int_term(number.into())], declared(None)),
+            );
+        }
         // At a symbol declared `total` (the application's scope, `crate::builtin::Application`)
         // the declaration excludes `no-value`, and every reading it leaves gives an unnamed
         // value: defined, unevaluated, in both modes, with no reading.
@@ -1564,6 +1579,7 @@ mod tests {
         for (hook, argument) in [
             ("STRING.ord", string_term("ab")),
             ("STRING.chr", int_term((-1).into())),
+            ("STRING.chr", int_term(0xd800.into())),
         ] {
             for mode in [ReadingMode::Default, ReadingMode::Strict] {
                 assert!(
@@ -1826,8 +1842,8 @@ mod tests {
     /// Work that must hold in every reading (outside a run's reading scope: a proof, a probe)
     /// takes no pick at a row decided `rest`: at every site where a default-mode run takes
     /// krust's own value (`the_at_length_group_reads_one_shared_choice`,
-    /// `substr_and_find_read_their_open_points`, `chrChar` at a surrogate's number) the
-    /// application is left unevaluated, naming its point, and no reading is taken.
+    /// `substr_and_find_read_their_open_points`) the application is left unevaluated, naming its
+    /// point, and no reading is taken.
     #[test]
     fn krust_picks_are_withheld_outside_a_run() {
         use crate::open_point::OpenPoint;
@@ -1864,12 +1880,6 @@ mod tests {
                 "STRING.replaceAll",
                 vec![s("ab"), s(""), s("x")],
                 OpenPoint::REPLACE_EMPTY_NEEDLE,
-            ),
-            (
-                "chrChar(55296)",
-                "STRING.chr",
-                vec![i(0xd800)],
-                OpenPoint::CHRCHAR_SURROGATE_NUMBER,
             ),
         ] {
             assert!(
@@ -2106,10 +2116,9 @@ mod tests {
 
     /// A number outside the code points is no character: outside a run's scope, `chrChar` of one
     /// is withheld as `Unspecified`, the open point chr-ord-off-range taking no reading
-    /// (`a_conversion_off_the_characters_is_the_point_chr_ord_off_range`). Whether a String holds
-    /// a surrogate code point the definition does not settle (K's string syntax writes one,
-    /// KORE's literals cannot), the open point chrchar-surrogate-number, so outside a run's scope
-    /// `chrChar` of one stays unevaluated as `Unspecified`, taking no reading.
+    /// (`a_conversion_off_the_characters_is_the_point_chr_ord_off_range`). A surrogate's number
+    /// is the open point chrchar-surrogate-number, so outside a run's scope `chrChar` of one
+    /// stays unevaluated as `Unspecified`, taking no reading.
     /// `ordChar(chrChar(N)) == N` wherever `chrChar(N)` is computed.
     #[test]
     fn chr_of_a_surrogate_or_a_non_code_point_is_unspecified() {

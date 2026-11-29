@@ -787,11 +787,9 @@ fn string_model(hook: &str, arguments: &[Val]) -> Spec {
         // A string holding the one code point. A number outside the code points, and for
         // `ordChar` a string that is not one code point, is the open point chr-ord-off-range
         // (kk:t174-chr-off-range), whose default `no-value` the models' default-mode scope takes:
-        // no value. Whether a String holds a surrogate the definition does not settle (K's string
-        // syntax writes one, KORE's literals cannot): the open point chrchar-surrogate-number,
-        // decided `rest`, where the default-mode scope takes krust's pick `no-value`. Moved: a
-        // surrogate was unspecified (cause: the owner's ruling, relayed by a8 2026-11-28, that
-        // krust picks its own value at a `rest` row in default mode).
+        // no value. A surrogate's number is the open point chrchar-surrogate-number, whose
+        // default `no-value` the default-mode scope takes: no character has that number under
+        // string-surrogate-code-points' `scalar-values-only`, so no value.
         ("STRING.chr", [Int(value)]) => match value.to_u32().filter(|value| *value <= 0x10ffff) {
             None => Spec::bottom(),
             Some(value) => char::from_u32(value).map_or_else(Spec::bottom, |character| {
