@@ -381,7 +381,7 @@ Comparing the entire list also checks that the reading contributes no functional
   let expected := (symDecls k).filter (fun d => ["specific", "premise", "lemma", "e"].contains d.name)
   readingAxioms k .injectiveAttr == expected.map noConfusionSelf
 
-/- A single subsort edge gives the injection a value-count sentence.
+/- A single subsort edge leaves the injection its self-no-confusion sentence.
 Adding a second edge materialises a triangle equation headed by the injection. -/
 #guard
   let inj := match injSym "inj" with
