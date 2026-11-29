@@ -656,6 +656,46 @@ misunderstanding = "kk:t13-fn-no-equation's reading any-member is taken: an appl
   replace = "rule [t13-rest]: uncoveredBy(F:KoreSymbolId, Vs:KorePatterns, false, false, false, false) => unnamedValue(F, Vs)"
 
 [[mutation]]
+id = "t423-condnf-interim-taken"
+misunderstanding = "where a ground left side meets a state whose heads differ and the match rests on an inspected unnamed value (kk:t13-fn-no-equation's residual under rest, kk:t14-total-no-equation's unnamed value) or on the apart fact no sentence states (kk:t423-unstated-fact-conditional-end), the run has no end kore.k can write, and it answers the interim ticket of the verdict, KK-EQ-SILENT or KK-WAVE0-L3-UNSTATED (against t423, settled: the end is one finals list whose patterns carry the undecided match as a condition, the same in every model, and ../SCHEMA.md 2.3, CONDNF, k-rust-a8's ruling of 2026-11-28, which writes it: W1 the state cut by the left side, W2 the successor under \\ceil of the left side met with the state; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t423-condnf-verdict (kore.k section 5b), which makes no split. native/controls/c13-t13-uncovered and c24-self-equation (KK-EQ-SILENT against the one W1 final), c14-t14-silent (the same), c85-kplain-apart-unstated (KK-WAVE0-L3-UNSTATED against the one W1 final) and texts/t423-unstated-fact-conditional-end (KK-WAVE0-L3-UNSTATED against its two finals) kill it, krust krun of the mutant's own kcompile (KDCONDEND)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t423-condnf-verdict]: splitVerdict(L:KorePattern, S:KoreSort, undecided(A:Answer)) => split(L, S, A)"
+  replace = "rule [t423-condnf-verdict]: splitVerdict(_:KorePattern, _:KoreSort, undecided(_:Answer)) => noSplit"
+
+[[mutation]]
+id = "t423-condnf-cut-dropped"
+misunderstanding = "where the match is undecided as at t423-condnf-interim-taken, the run goes on only where the left side is met (W2's branch, the successor under \\ceil of the left side met with the state), and the complementary branch, the state where it lies outside the left side, gives nothing (against kk:t423-unstated-fact-conditional-end, settled: the finals are the union of the two branches', the start cut by the left side, \\and(b, \\not(a)), where it is not a's element, beside c under \\ceil(\\and(a, b)) where it is; ../SCHEMA.md 2.3, CONDNF's W1). The edit drops the cut state from the split (rule t423-condnf-split, kore.k section 5b). texts/t423-unstated-fact-conditional-end kills it (taken, its one final c under the predicate), and native/controls/c13-t13-uncovered, c24-self-equation, c14-t14-silent and c85-kplain-apart-unstated (taken, the met branch steps to the same state under the same predicate, endlessly, finals none), krust krun of the mutant's own kcompile (KDCONDEND)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> explore(Cx, Rs, Sg, ListItem(condCut(condsOf(Sg), S, L, T, A)) ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),"
+  replace = "=> explore(Cx, Rs, Sg, ListItem(condTake(condsOf(Sg), S, L, T, A)) condQueue(S, A, Q),"
+
+[[mutation]]
+id = "t14-condreq-interim-taken"
+misunderstanding = "where the step's one undecided verdict is a rule's requires, judged at its term part's valuation, and the judgment rests on a value no sentence names matched against a literal (kk:t14-total-no-equation's unnamed value, the requires p(3) = true at a total p with no equation), the run has no end kore.k can write, and it answers the interim ticket KK-WAVE0-S2-DV-MATCH (against t14, settled: which element p(3) is, is a fact the theory does not decide, and the end is the same under every hypothesis; kk:t01-rule-applies: the rule applies exactly where its requires holds; kk:t423-unstated-fact-conditional-end and ../SCHEMA.md 2.3, CONDNF's W3, k-rust-a8's ruling of 2026-11-28, which writes that end: the successor under the requires instantiated, and the other rule's successor under its \\not; a8: a silent answer hides a point kore.k computes). The edit is the labelled rule t14-condreq-verdict (kore.k section 5b), which makes no split. native/controls/c1890-condreq-unnamed-literal kills it (KK-WAVE0-S2-DV-MATCH against its two conditioned finals), krust krun of the mutant's own kcompile (KDCONDEND2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t14-condreq-verdict]: reqSplitBy(reqEq(S2:KoreSort, P:KorePattern), condSortOf(S:KoreSort), jStop(evStop(A:Answer)), C) => splitReq(P, S, A)"
+  replace = "rule [t14-condreq-verdict]: reqSplitBy(reqEq(S2:KoreSort, P:KorePattern), condSortOf(S:KoreSort), jStop(evStop(A:Answer)), C) => noSplit"
+
+[[mutation]]
+id = "t14-condreq-not-taken-dropped"
+misunderstanding = "where the requires is undecided as at t14-condreq-interim-taken, the run goes on only where the requires holds (the successor under the requires instantiated), and where it does not hold the state gives nothing (against kk:t01-rule-applies, settled: where the requires does not evaluate to true the rule does not apply and the rules of the next number are tried, here go(X) => no(X) of priority 200, kk:t04-rule-priority-owise; the finals are the union of the two branches', ../SCHEMA.md 2.3, CONDNF's W3: no(3) under the requires' \\not beside yes(3) under the requires). The edit drops the state under \\not from the split (rule t14-condreq-split, kore.k section 5b). native/controls/c1890-condreq-unnamed-literal kills it (taken, its one final yes(3) under the requires), krust krun of the mutant's own kcompile (KDCONDEND2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "=> explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, \\not { S } ( P ), T, A)) ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),"
+  replace = "=> explore(Cx, Rs, Sg, ListItem(condUnder(condsOf(Sg), S, P, T, A)) condQueue(S, A, Q),"
+
+[[mutation]]
+id = "t14-condreq-lookup-dropped"
+misunderstanding = "a state under the predicate that a rule's requires holds, the requires instantiated at the state's match (../SCHEMA.md 2.3, CONDNF's W3), is judged as with no predicate, so the requires is undecided there again and the run answers its interim ticket KK-WAVE0-S2-DV-MATCH (against kk:t01-rule-applies, settled: under the predicate the requires holds at that valuation, so the rule applies and gives its right side, here yes(3); a predicate of the state is a fact of every model it holds in). The edit is the labelled rule t14-condreq-taken (kore.k section 5b), which judges the rule as residResults does. native/controls/c1890-condreq-unnamed-literal kills it (KK-WAVE0-S2-DV-MATCH against its two conditioned finals: the split is not made again under its own predicate, condReqKnown), krust krun of the mutant's own kcompile (KDCONDEND2)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = "rule [t14-condreq-taken]: condReqRes(_, _, I, _, R:KorePattern, _, crTaken(Th)) => ListItem(res(I, matched(Th), R))"
+  replace = "rule [t14-condreq-taken]: condReqRes(Cx, Sg, I, L:KorePattern, R:KorePattern, T:KorePattern, crTaken(_)) => residResults(Cx, Sg, ListItem(rl(I, L, R)), T)"
+
+[[mutation]]
 id = "c11-closure-none+undefined-rhs-does-not-block-taken"
 misunderstanding = "kk:c11-fn-no-equation's reading closure-none+undefined-rhs-does-not-block is taken: an application whose value no equation fixes denotes nothing (kk:t13-fn-no-equation's closure-none), and a rule whose left side matches and whose requires holds, but whose right side has no value, has been tried and failed, so the rules of the next number are tried and, where none applies, the configuration is final (kk:t03-applied-rule-blocks's undefined-rhs-does-not-block). It is c11's one reading that is the meeting of two alternatives at once, against both registry defaults (t13's rest, parameter function-application-without-equation, and t03's applied-blocks, parameter rule-blocks-with-undefined-result; KDEFAULTS, KD-DECIDE4, k-rust-a8's ruling (A)). The edits are the two labelled rules, [t13-rest] as t13-closure-none-taken has it and [t03-applied-blocks-default] as t03-undefined-rhs-does-not-block-taken has it; neither of those alone takes this reading, since each keeps the other point's default. native/controls/c182-t13-residual-in-successor kills it (d => e(f(c)), f(c) uncovered: the defaults give the residual end {e(f(c))}; taken, f(c) and so d's right side have no value, d's rule is tried and failed, no other rule applies, d is final, the end {d}; under closure-none alone the end is {}, under undefined-rhs-does-not-block alone the residual in the successor answers the conditioned-end interim KK-EQ-SILENT), as does c136-kd4-t13-uninspected (start f(c), no rewrite axiom: the default's {f(c)}; taken, the start has no value, the end {})"
   [[mutation.edit]]
@@ -1705,19 +1745,19 @@ misunderstanding = "kk:t179-memset-bounds's point (a memset run of count >= 1 th
 
 [[mutation]]
 id = "t448-letter-taken"
-misunderstanding = "kk:t448-replaceat-empty-off-range's reading letter is taken: replaceAtBytes of an empty src at an index below 0 or past dest's length has no value, by the #False sentence alone; the registry's decided default is rest (kcore/open-points.toml replaceat-empty-off-range), the two sentences conflicting there so that the text states nothing. The edit is at the labelled rule t448-replaceat-empty-rest (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below (index -1) and c822-kddefcite-t448-replaceat-empty-past (index 3) kill it: under rest the application is a residual whose definedness the c-term's step to d does not settle, KK-EQ-SILENT; under letter go's rule gives go no successor (t03's decided default applied-blocks), {}"
+misunderstanding = "kk:t448-replaceat-empty-off-range's reading letter is taken: replaceAtBytes of an empty src at an index below 0 or past dest's length has no value, by the #False sentence alone; the registry's decided default is description (kcore/open-points.toml replaceat-empty-off-range), the #False sentence being about the replaced positions, of which an empty src has none, so the value is dest. The edit is at the labelled rule t448-replaceat-empty-description (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below (index -1) and c822-kddefcite-t448-replaceat-empty-past (index 3) kill it: under description go steps to c of dest and that to d, {d}; under letter go's rule gives go no successor (t03's decided default applied-blocks), {}"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest'''
-  replace = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2None'''
+  find = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
+  replace = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, _, _) => h2None'''
 
 [[mutation]]
-id = "t448-description-taken"
-misunderstanding = "kk:t448-replaceat-empty-off-range's reading description is taken: replaceAtBytes of an empty src at an index below 0 or past dest's length is dest, the vacuous replacement of no bytes; the registry's decided default is rest (kcore/open-points.toml replaceat-empty-off-range). The edit is at the labelled rule t448-replaceat-empty-rest (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below and c822-kddefcite-t448-replaceat-empty-past kill it: under rest KK-EQ-SILENT; under description go steps to c of dest and that to d, {d}"
+id = "t448-rest-taken"
+misunderstanding = "kk:t448-replaceat-empty-off-range's reading rest is taken: at an empty src at an index below 0 or past dest's length the text's two sentences are read as conflicting, the #False sentence giving no value and the description dest, so the text states nothing and the application is a residual of unknown definedness (h2Rest); the registry's decided default is description (kcore/open-points.toml replaceat-empty-off-range: the #False sentence is about the replaced positions, of which an empty src has none, so the value is dest). The edit is at the labelled rule t448-replaceat-empty-description (kore.k BYTESSLICE, replAtDom). native/controls/c821-kddefcite-t448-replaceat-empty-below and c822-kddefcite-t448-replaceat-empty-past kill it: under description {d}; under rest the residual's definedness is not settled by the c-term's step to d, KK-EQ-SILENT"
   [[mutation.edit]]
   file = "kore.k"
-  find = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, _, _) => h2Rest'''
-  replace = '''rule [t448-replaceat-empty-rest]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
+  find = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, D, _) => h2Bytes(D)'''
+  replace = '''rule [t448-replaceat-empty-description]: replAtDom(L, I, N, _, _) => h2Rest'''
 
 [[mutation]]
 id = "t790-by-kywd-taken"
@@ -3034,6 +3074,16 @@ misunderstanding = "kk:t803-json-sort-subsort-only's reading inherited-construct
   find = '''rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, C:JCls) => C'''
   replace = '''rule [t803-json-subsort-own-sort-productions]: jsonSubRead(true, _:JCls) => jRest'''
 
+# --- JSONK (kore.k section 11): kk:t795-json2string-non-json-term's reading syntax at a second site, an
+# injected term of kk:t803-json-sort-subsort-only's sort (kdjsoninj).
+[[mutation]]
+id = "t795-syntax-taken-injected"
+misunderstanding = "kk:t795-json2string-non-json-term's reading syntax is taken at an injected term of a sort with a constructor of its own below JSON (syntax JSON ::= Foo, kk:t803-json-sort-subsort-only's text, read unextended under the registry's decided own-sort-productions): json.md:8-12 holds there and JSON2String(inj{Foo, JSON}(foo())) has no value, foo() being none of a JSON value's kinds, json.md:35-37 notwithstanding (against the registry's decided default converted, row json2string-non-json-term: one string no sentence names). The edit is at the labelled rule t795-t803-json2string-injected-converted (kore.k section 11, JSONK, jsonVal); t795-syntax-taken is the same reading at t795's other terms. native/controls/c1880-kdjsoninj-injected-converted kills it: under converted j2s(inj{Foo, JSON}(foo())) is one string no sentence names and the end is {d}; taken, go's rule gives go no successor (t03's decided default applied-blocks), {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t795-t803-json2string-injected-converted]: jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns))) => jNon'''
+  replace = '''rule [t795-t803-json2string-injected-converted]: jsonVal(facts(Fu, _, _, At, Sy), `kore'App`(G:KoreSymbolId, `kore'Sorts`(A:KoreSort, `kore'Sorts`(B:KoreSort, .KoreSorts)), `kore'Patterns`(`kore'App`(F:KoreSymbolId, .KoreSorts, _:KorePatterns), .KorePatterns))) => jNoVal'''
+
 # --- SUBSTSLICE (kore.k section 16): kk:t476-substitution-capture-aware's readings off the registry's
 # decided defaults (variable-last, uncovered-rest), and two misreadings of the operation every reading
 # states (t476 (2)): a capture not prevented, and substitution under a binder of the key's own name.
@@ -3311,6 +3361,22 @@ misunderstanding = "kk:t356-list-off-range's reading from-back-update is taken a
   replace = '''rule [t356-list-fill-from-back]: fillAt(idx(I), idx(N), Es, At, T:KorePattern, V:KorePattern) => vals(ListItem(replAll(At, T, size(Es) +Int I, makeList(N, V))))'''
 
 [[mutation]]
+id = "t799-rest-taken"
+misunderstanding = "kk:t799-list-fill-negative-length's reading rest is taken: K's text states no value of LIST.fill at a negative length where 0 <= index and index + length <= size(L), each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-fill-negative-length). The edit is at the labelled rule t799-list-fill-negative-length (kore.k section 12, fillAt). native/controls/c1610-t799-fill-negative-length kills it (fillList(k(1), k(2), 0, -1, k(0)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)); c1611, t356's point, is untouched by it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t799-list-fill-negative-length]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
+id = "t356-rest-taken-fillnegative"
+misunderstanding = "kk:t356-list-off-range's reading rest is taken at fillList's points at a negative length: K's text states no value of LIST.fill at a negative length where index < 0 or index + length > size(L), each interpretation giving its own list or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK there (against the registry's decided default no-value, parameter list-off-range). The edit is at the labelled rule t356-list-fill-negative-off-range (kore.k section 12, fillAt). native/controls/c1611-t799-t356-fill-negative-past-end kills it (fillList(k(1), k(2), 5, -1, k(0)): done of the empty set under the default; taken, unsupported(KK-WAVE0-S2-HOOK)); c1610, t799's point, is untouched by it"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => vals(.List)'''
+  replace = '''rule [t356-list-fill-negative-off-range]: fillAt(idx(I), idx(N), Es, _, _, _) => evStop(unsupported(ticketHook()))'''
+
+[[mutation]]
 id = "t456-rest-taken"
 misunderstanding = "kk:t456-list-mint-variants-off-range's reading rest is taken: K's text states no value of LIST.getMInt or LIST.updateMInt at an MInt index off the list, nor of LIST.updateMInt at an index whose top bit is 1, each interpretation giving its own value or none, so kore.k answers the hook ticket KK-WAVE0-S2-HOOK at the three (against the registry's decided policy unsigned-index-else-none, parameter list-mint-variants-off-range: no-value off the list, unsigned-index at a top-bit-1 index in the list). The edits are at the labelled rules t456-get-off-range, t456-update-off-range and t456-update-unsigned-index (kore.k section 12, mGetAt and mUpdAt). native/controls/c1242-kdlist-t456-get-off-list (L[2p64] at a list of two: done of the empty set under the policy; taken, unsupported(KK-WAVE0-S2-HOOK)) kills it, and so do c1243-kdlist-t456-update-off-list and c1244-kdlist-t456-update-top-bit"
   [[mutation.edit]]
@@ -3557,3 +3623,67 @@ misunderstanding = "#Rat2Float's ruled domain is read as any nonzero denominator
   file = "kore.k"
   find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
   replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
+
+[[mutation]]
+id = "t454-mint-instance-unread"
+misunderstanding = "A probe, no reading: a MINT hook declared with sort parameters, as the library declares it at {Width}, is read at no instance, so its applications keep the gate's KK-WAVE0-S2-PARAM even where a literal at the instance's MInt sort marks its width. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and (4) (settled): the test is passed per instance, and an instance whose MInt places are one SortMInt{X} passes where X writes a width, which a literal at SortMInt{X} marks, its suffix's (t454 reason (6); kk:t427-mint-literal-width (4), stated under every reading of its point); t454 (1): the instance is the symbol a declaration without sort parameters at its sorts is, which kore.k reads. The edit makes rule t454-mint-instance (mintParamInst, kore.k section 16, MINTWIDTH) pass no instance. native/controls/c1580-mintwidth-instance-values kills it ({c(8p8, 100, 14p8)}; taken, KK-WAVE0-S2-PARAM), as does c1581-mintwidth-instance-two-params ({c(8p8)})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(Th), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), msig(Ds, D))'''
+  replace = '''rule [t454-mint-instance]: mintParamInst(_, msig(_:List, _:String), theta(_), _:KoreSorts, _:KoreSort)
+    => false'''
+
+[[mutation]]
+id = "t454-mint-signature-by-declaration"
+misunderstanding = "A probe, no reading: a MINT hook declared with sort parameters passes kk:t405-hook-attribute [ruling.kore] (2)'s test by its declaration's signature, read with its sort variables as written, so that each place the library writes MInt{Width} must be one sort of the declaration itself. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and reason (4) (settled): the test is passed or failed per instance, by whether the instance's sorts are an instance of the library declaration's signature, the same sort at every place the library gives one Width. The edit tests sigPasses at the declaration's sorts, not substituted by the instance's (rule t454-mint-instance, kore.k section 16, MINTWIDTH). native/controls/c1581-mintwidth-instance-two-params kills it (and{W1, W2}(M{W1}, M{W2}) : M{W1} hooked MINT.and, applied at {Eight, Eight}: {c(8p8)}; taken, its two MInt places are two sorts and kore.k answers KK-WAVE0-S2-PARAM). c1580 does not: its declarations have the library's form"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(Th), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), msig(Ds, D))'''
+  replace = '''rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(_), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, As, R, false), msig(Ds, D))'''
+
+[[mutation]]
+id = "t800-marks-part-unchecked"
+misunderstanding = "An MInt literal is read at its suffix's width whatever the sort's own marks write, as if the literal's sentence alone gave its sort's width, though kk:t800-mint-kore-width (3a) gives the literal its sort's width only where the sort's own marks write no other width, and (8), with kk:t427-mint-literal-width (4), leaves unruled a \\dv whose suffix differs from the width its sort's marks write (\\dv{SortMInt{Sort64{}}}(\"0p8\")). The edit makes rule t800-mint-marks-part (mintMarked, kore.k section 11, MINTSLICE) keep the literal where a mark of the sort is another numeral. native/controls/c1582-mintwidth-t800-marks-slice kills it (uv(\\dv{M{Sort64}}(\"5p8\")) at a declaration without sort parameters, Sort64 [nat{}(\"64\")]: KK-WAVE0-S2-MINT-WIDTH; taken, {c(5)}), as do c1583-mintwidth-t800-marks-instance (the same at uv{Sort64}, an instance of a {W} declaration, MINTWIDTH) and c1584-mintwidth-t800-marks-binary (and(5p8, 6p8) at M{Sort64}, two arguments: taken, {c(4p8)}) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t800-mint-marks-part]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, _))
+    => dvLitTicket(ticketMIntWidth())
+    requires marksPart(At, X, N)'''
+  replace = '''rule [t800-mint-marks-part]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, U))
+    => dvLitMInt(N, U)
+    requires marksPart(At, X, N)'''
+
+[[mutation]]
+id = "t800-by-nat-taken"
+misunderstanding = "kk:t800-mint-kore-width's reading by-nat, against the registry's decided by-name (parameter mint-kore-width, rel33b): the width sort X writes the numeral its declaration's nat{}(\"N\") holds, whatever X's name, so that a literal parts from its sort's marks where nat holds another numeral, and a sort with no nat writes no width of its own. The edit makes rule t800-mint-width-by-name (marksPart, kore.k section 11, MINTSLICE) read nat in place of the name. native/controls/c1588-mintwidth-t800-name-only-parts kills it (uv(\\dv{M{Sort64}}(\"5p8\")), Sort64 []: by-name's KK-WAVE0-S2-MINT-WIDTH; taken, no nat writes no width and the literal gives {c(5)}), as does c1589-mintwidth-t800-name-parts-nat (Sort64 [nat{}(\"8\")]: taken, nat writes 8, {c(5)}) (krust krun of the mutant's own kcompile); and native/controls/c1595-mintwidth-t800-nat-only-parts kills it the other way (SortW [nat{}(\"64\")], 5p8: by-name's {c(5)}, the name writing no width and the literal giving 8; taken, nat writes 64, which parts from the literal: KK-WAVE0-S2-MINT-WIDTH) (krust krun of the mutant's own kcompile, answer.ts: differs)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t800-mint-width-by-name]: marksPart(_, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => nameMarkPart(idString(X), N)'''
+  replace = '''rule [t800-mint-width-by-name]: marksPart(At, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => natMarkPart(At, X, N)'''
+
+[[mutation]]
+id = "t800-rest-taken"
+misunderstanding = "kk:t800-mint-kore-width's reading rest, against the registry's decided by-name (parameter mint-kore-width, rel33b): X writes a width only where its name and its nat{}() both give it, so that a sort with its name alone, or whose name and nat part, writes no width of its own and its literal gives the width. The edit makes rule t800-mint-width-by-name (marksPart, kore.k section 11, MINTSLICE) take a part only where both marks are other numerals than the literal's width; at a name and a nat that part from each other and both from the suffix (Sort64 [nat{}(\"32\")], 5p8) it fires where rest writes no width, which no control holds. native/controls/c1588-mintwidth-t800-name-only-parts kills it (Sort64 []: by-name's KK-WAVE0-S2-MINT-WIDTH; taken, one mark writes no width, {c(5)}), as does c1589-mintwidth-t800-name-parts-nat (Sort64 [nat{}(\"8\")]: taken, the marks part, {c(5)}) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t800-mint-width-by-name]: marksPart(_, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => nameMarkPart(idString(X), N)'''
+  replace = '''rule [t800-mint-width-by-name]: marksPart(At, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => nameMarkPart(idString(X), N) andBool natMarkPart(At, X, N)'''
+
+[[mutation]]
+id = "hook-eq-bool-unchecked"
+misunderstanding = "a BOOL hook's own equation or equality is taken as true of the hook without asking it, so the sentence adds nothing and the hook gives the symbol's value even where the sentence states another value, against kk:t340-hook-eq-values (settled, no-model: an equation false of a hook's values at some argument leaves the text no model; kk:t237-hook-eq-owed (4), kk:t193-hook-eq-user (3)). The edit is at the labelled rule t340-hook-eq-false (kore.k, section 9, HOOKEQB). native/controls/c1840-hookeqb-t340-bool-eq-false kills it: nomodel(kk:t340-hook-eq-values) against the finals c(false), or(B, true) = B being false at B = false [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t340-hook-eq-false]: hbSame(false) => hbFails'''
+  replace = '''rule [t340-hook-eq-false]: hbSame(false) => hbHolds'''
+
+[[mutation]]
+id = "hook-eq-bool-ticket-kept"
+misunderstanding = "a BOOL hook's own equations and equalities are not decided against the hook, kore.k before HOOKEQB: every application of the symbol answers its eqTicket (KK-WAVE0-S2-HOOK-EQ), though each such sentence of Bool variables is decided by its valuations at true and false (kk:t405-hook-attribute (D)) and is true of the hook (adding no value, kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5)) or false of it (no model, kk:t340-hook-eq-values). The edit is at the labelled rule t193-hook-eq-sifted (kore.k, section 9, HOOKEQB). native/controls/c1841-hookeqb-t193-bool-eq-true kills it: the finals c(true, true) against the ticket; native/controls/c1840-hookeqb-t340-bool-eq-false too: nomodel(kk:t340-hook-eq-values) against the ticket [premise: hooks]"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, At, Sy, F:KoreSymbolId) => hbSet(E, F, hbSiftOf(At, Sy, eqsAt(E, F), .List, false))'''
+  replace = '''rule [t193-hook-eq-sifted]: hbKeepAt(true, E, _, _, _) => E'''

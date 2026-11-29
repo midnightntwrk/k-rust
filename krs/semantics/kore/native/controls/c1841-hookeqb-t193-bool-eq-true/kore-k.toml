@@ -1,0 +1,41 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1841-hookeqb-t193-bool-eq-true.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: B declared with hook{}("BOOL.Bool"); or, eq and ne at (B, B) : B and not at (B) : B,
+#   declared with hook{}("BOOL.or"), hook{}("BOOL.eq"), hook{}("BOOL.ne") and hook{}("BOOL.not"),
+#   function, total and functional, as K's text declares _orBool_, _==Bool_, _=/=Bool_ and notBool_;
+#   constructors go and c of two arguments at B, with their one-value and apart axioms written by hand;
+#   the rewrite axiom go => c(or(false, true), ne(true, false)), each literal a \dv of B; and five
+#   sentences of the text's own, in the form kompile writes for BOOL's equations: or's four
+#   (true orBool _ => true, _ orBool true => true, false orBool B => B, B orBool false => B) and
+#   B1 =/=Bool B2 => notBool (B1 ==Bool B2), each \implies(the \in premises of its arguments, the
+#   application = \and(its right side, \top)). No name is read (kk:t405-hook-attribute [ruling.kore] (1)
+#   to (3)).
+#   The values. The hooks give or, eq, ne and not the disjunction, equality, inequality and negation of
+#   Bools at every argument (kk:t405-hook-attribute A; domains.md's _orBool_, _==Bool_, _=/=Bool_ and
+#   notBool_ carry hook(BOOL.or), hook(BOOL.eq), hook(BOOL.ne) and hook(BOOL.not)), and B's elements are
+#   true and false, distinct, and no other (kk:t405-hook-attribute (D)).
+#   The sentences. Each premise holds exactly where each argument is the value its membership names, so
+#   the five state or(true, b) = true, or(b, true) = true, or(false, b) = b, or(b, false) = b and
+#   ne(b1, b2) = not(eq(b1, b2)) at every b, b1, b2 of B (kk:t11-eq-applies). Each is true of the hooks'
+#   values at each of its valuations (b, b1, b2 each true or false), so each adds no value: the text has
+#   the model in which the four symbols are the hooks' operations, and in every model they are
+#   (kk:t193-hook-eq-user (3), kk:t341-hook-eq-owise (5), kk:t237-hook-eq-owed).
+#   The step. go is go's left side, so go steps to c(or(false, true), ne(true, false)), which is
+#   c(true, true), and to no other (kk:t02-step-successors); no c-term is go's element by the apart
+#   axiom, so c(true, true) is final (kk:t06-final-configuration).
+#   The end: the finals pattern c(\dv{B}("true"), \dv{B}("true")). No unsettled entry bears.
+#   What this control kills. hook-eq-bool-ticket-kept (MUTATIONS.toml), kore.k before HOOKEQB, decides
+#   no BOOL hook's own sentence (rule t193-hook-eq-sifted), and the run answers or's
+#   KK-WAVE0-S2-HOOK-EQ.
+
+[inputs]
+DEF = { "$file" = "c1841-hookeqb-t193-bool-eq-true.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1841-HOOKEQB-T193-BOOL-EQ-TRUE"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

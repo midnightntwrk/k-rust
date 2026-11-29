@@ -2935,6 +2935,11 @@ pub(crate) fn update_results_with<'r>(
             row
         })
         .collect::<Vec<_>>();
+    // The workers' runners were freed here, each after its row adopted its live run, past the
+    // pool's own release (`crate::jobs::run_admitted`): give that heap back too (RUNMEM).
+    if jobs.is_some() {
+        crate::heap::release_freed();
+    }
     ResultsUpdate {
         spec_digest,
         execution,
