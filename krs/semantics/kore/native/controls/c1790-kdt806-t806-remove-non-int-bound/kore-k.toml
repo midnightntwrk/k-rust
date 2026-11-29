@@ -14,7 +14,7 @@
 #   order that would make ["a", 5) hold every Int below 5). So lod, total, has none at it
 #   (kk:t30-hooks-strict) and r has none. The start denotes nothing, and the end is done of the empty set
 #   (kk:t07-undefined-initial-term); no rewrite axiom is written. The end is settled.
-#   It kills t806-remove-non-int-bound-unchanged-taken (derived, to be measured by krust krun): taken, the pair is read as a range holding no key and
+#   It kills t806-remove-non-int-bound-unchanged-taken (measured by krust krun of the mutant's own kcompile, T806): taken, the pair is read as a range holding no key and
 #   the removal as M, as kk:t717-rangemap-update-improper-range (2) gives at a range of Int bounds that holds
 #   no key, so lod gives 1 at 3 and the end is {r(1)}.
 
