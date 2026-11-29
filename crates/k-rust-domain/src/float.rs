@@ -15,6 +15,10 @@ pub mod rounding_model;
 pub use canonical::{
     FloatTextRefusal, KoreKFloatRefusal, MAX_FLOAT_CANONICAL_BITS, above_range_overflow_text,
     above_range_sign, canonical_float_text, float_canonical_bits_estimate, kore_k_float_text,
+    value::{
+        FloatMagnitude, FloatValue, Rounding, largest_finite, least_positive, read_float_value,
+        round_to_format,
+    },
 };
 
 /// A Float format `pNxM`: `N` bits of precision and `M` exponent bits, both positive integers

@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c506-floatslice-t145-two-formats.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -26,6 +27,9 @@
 #   What this control tells. Under no-value (mutation t145-no-value-taken) the right side has no value
 #   and the end is {}. Under rest (mutation t145-rest-taken) the application is a residual of unknown
 #   definedness, which stands here as the same term; c811-kdfloat7-unnamed-defined tells the two apart.
+#   The strict end. Since no-value moves the end, the strict end is open on
+#   kk:t145-float-arith-two-formats, and the default end above follows from the registry's decided
+#   reading (row float-arith-mixed-formats, some-value, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c506-floatslice-t145-two-formats.kore" }

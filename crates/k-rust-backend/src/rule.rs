@@ -475,11 +475,12 @@ pub struct ComputedRuleAttributes {
     /// any other form. False for every other rule. Set when the definition is loaded, on every
     /// route.
     pub association_open: bool,
-    /// For a rewrite rule, and for a simplification or function equation, the registry rows its
-    /// `requires` reads where its condition slot's encoding `\equals{Bool, S}(P, true)` is read
-    /// as "`P` holds" ([`RequiresReads`]). A rewrite step asks them (`rewrite::apply`), and so
-    /// does an `smt-lemma`'s statement in the solver's prelude (`smt::lemma_assertions`). Empty
-    /// for every other rule. Set when the definition is loaded, on every route.
+    /// For a rewrite rule or a term equation (a function's, a simplification's, a ceil axiom's),
+    /// the registry rows its `requires` reads where its condition slot's encoding
+    /// `\equals{Bool, S}(P, true)` is read as "`P` holds" ([`RequiresReads`]). A rewrite step
+    /// and an equation's attempt ask them, and so does an `smt-lemma`'s statement in the solver's
+    /// prelude (`smt::lemma_assertions`). Empty for every other rule. Set when the definition is
+    /// loaded, on every route.
     pub requires_reads: RequiresReads,
     /// The literals of the sentence whose element the literal rules leave open, as written, in
     /// first-read order (`crate::literal`): an execution marks every attempt of the rule, and
@@ -1445,6 +1446,15 @@ pub enum AxiomError {
     /// fixed (ticket krust-priority-unstated-follows) and refuses the axiom at load, naming the
     /// row.
     PriorityNotANumeral(PriorityForm),
+    /// A `priority` attribute written as a sign and digits naming a non-negative integer
+    /// (`"+5"`, `"-0"`), which priority-not-a-numeral's pick `as-integer` reads
+    /// ([`RuleNumbers::as_integer`]), on an axiom whose order no step asks that reading of
+    /// ([`AsIntegerUnasked`]). Under the row's other pick, `unstated`, the number is any natural,
+    /// so the axiom's order against its group rests on the pick; a step that uses a decided
+    /// reading records it (ruling a8), and where no step can, the pick is not taken: the axiom
+    /// is refused, naming the row, as an unstated priority is (ticket
+    /// krust-priority-as-integer-unasked: steps over such axioms that ask the reading).
+    PriorityAsIntegerUnasked(AsIntegerUnasked),
     /// A stated number larger than [`MAX_RULE_PRIORITY`], which the wire does not carry exactly
     /// (ticket krust-priority-numbers); the text is valid KORE.
     UnsupportedPriority(String),
@@ -1491,6 +1501,7 @@ impl AxiomError {
             Self::ConflictingPriorities(_)
                 | Self::UnsupportedPriority(_)
                 | Self::PriorityNotANumeral(_)
+                | Self::PriorityAsIntegerUnasked(_)
                 | Self::EquationSeveralNumbers(_)
                 | Self::NextNotEntailed(_)
         )
@@ -1540,6 +1551,15 @@ impl std::fmt::Display for AxiomError {
                  registry row {}'s unstated pick, whose steps k-rust does not compute \
                  (ticket krust-priority-unstated-follows), and it refuses the axiom; the text is \
                  valid KORE",
+                crate::registry_rows::PRIORITY_NOT_A_NUMERAL
+            ),
+            Self::PriorityAsIntegerUnasked(place) => write!(
+                formatter,
+                "unsupported: a priority written as a sign and digits naming a non-negative \
+                 integer on {place}, whose number the registry row {}'s pick as-integer reads; \
+                 no step over such an axiom records that pick, so k-rust does not take it and \
+                 refuses the axiom (ticket krust-priority-as-integer-unasked); write the digits \
+                 alone; the text is valid KORE",
                 crate::registry_rows::PRIORITY_NOT_A_NUMERAL
             ),
             Self::UnsupportedPriority(value) => write!(
@@ -1689,6 +1709,20 @@ pub fn classify_axiom(
         )
     {
         return Err(refused());
+    }
+    // A number `as-integer` read is the pick's only where a step that orders the axiom records
+    // it (`rule_order`); no step over these axioms does, so the pick is not taken there.
+    if attributes.numbers.as_integer {
+        let unasked = match &classified {
+            Some(ClassifiedAxiom::Rewrite {
+                sort_parameters, ..
+            }) if !sort_parameters.is_empty() => Some(AsIntegerUnasked::SortParameterizedRewrite),
+            Some(ClassifiedAxiom::Ceil { .. }) => Some(AsIntegerUnasked::Ceil),
+            _ => None,
+        };
+        if let Some(unasked) = unasked {
+            return Err(AxiomError::PriorityAsIntegerUnasked(unasked));
+        }
     }
     Ok(classified)
 }
@@ -2649,7 +2683,7 @@ pub fn internalize_axiom(
             let renaming = SharedRenaming::default();
             let rename =
                 |variable: &Variable| renaming.rename(variable, VariableProvenance::Equation);
-            let mut rule = make_rule(
+            let rule = make_rule(
                 rename_term(&lhs, rename),
                 rename_rhs(rhs, rename),
                 rename_predicates(&requires_predicates, rename),
@@ -2658,7 +2692,6 @@ pub fn internalize_axiom(
                 BTreeSet::new(),
                 None,
             );
-            rule.computed_attributes.requires_reads = equation_requires_reads(requires);
             Ok(vec![InternalizedRule::Term(RuleKind::Simplification, rule)])
         }
         ClassifiedAxiom::Function {
@@ -2835,7 +2868,7 @@ pub fn internalize_axiom(
                         (Cow::Borrowed(_), Cow::Borrowed(_)) => written.clone(),
                         (requires, rhs) => stated(requires, rhs)?,
                     };
-                    let mut rule = make_rule(
+                    let rule = make_rule(
                         rename_term(&substitute(&lhs, &reading.bindings), rename),
                         rhs,
                         requires,
@@ -2844,8 +2877,6 @@ pub fn internalize_axiom(
                         BTreeSet::new(),
                         split.then_some(index),
                     );
-                    rule.computed_attributes.requires_reads =
-                        equation_requires_reads(&reading.requires);
                     Ok(InternalizedRule::Term(RuleKind::Function, rule))
                 })
                 .collect()
@@ -2927,9 +2958,40 @@ pub fn internalize_axiom(
         {
             rule.computed_attributes.unbound_result_variables =
                 equation_unbound_result_variables(rule);
+            rule.computed_attributes.requires_reads = equation_requires_reads(axiom);
         }
     }
     Ok(rules)
+}
+
+/// [`RequiresReads`] of a term equation's `requires` (a function's with its evaluated premise
+/// conjoined, a simplification's, a ceil axiom's), the condition slot the load reads with
+/// [`PredicateReading::Slot`], its root a positive position. Empty for every other axiom.
+fn equation_requires_reads(axiom: &ClassifiedAxiom) -> RequiresReads {
+    let mut reads = RequiresReads::default();
+    match axiom {
+        ClassifiedAxiom::Function {
+            premise, requires, ..
+        } => {
+            if let Some(EquationPremise {
+                pattern,
+                reading: PremiseReading::Evaluated,
+                ..
+            }) = premise
+            {
+                visit_condition_encodings(pattern, true, &mut reads);
+            }
+            visit_condition_encodings(requires, true, &mut reads);
+        }
+        ClassifiedAxiom::Simplification { requires, lhs, .. } if is_term_pattern(lhs) => {
+            visit_condition_encodings(requires, true, &mut reads);
+        }
+        ClassifiedAxiom::Ceil { requires, .. } => {
+            visit_condition_encodings(requires, true, &mut reads);
+        }
+        _ => {}
+    }
+    reads
 }
 
 /// The free variables of a term equation's right-hand side and `ensures` that its left-hand
@@ -4510,7 +4572,10 @@ fn encoded_condition<'p>(
 ///   exactly one comparison holds).
 ///
 /// A rewrite step reads these rows only where the rule applies by the slot's reading
-/// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds.
+/// (`rewrite::apply::requires_reading_answer`): where `P` is refuted, neither reading holds. A
+/// term equation's `requires` is the same slot ([`equation_requires_reads`]), and an attempt of
+/// it reads them where its `requires` is decided to hold, or, for an encoding in a position that
+/// is not positive, decided either way (`simplify::requires_reading_verdict`).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct RequiresReads {
     /// An encoding of a predicate at Bool (`requires-predicate-at-bool`).
@@ -4532,10 +4597,11 @@ impl RequiresReads {
         self.predicate_at_bool || self.several_values
     }
 
-    /// The readings work that takes the `requires` by the condition slot's reading takes: each
-    /// row's default, `can-evaluate-to-true` (a `requires` holds where `true` is among the values
-    /// it denotes), which is what reading `\equals{Bool, S}(P, true)` as "`P` holds" gives, each
-    /// with its point. Empty where the `requires` reads no row.
+    /// The readings work that takes the `requires` by the condition slot's reading takes (a step,
+    /// an attempt, or an `smt-lemma`'s statement): each row's default, `can-evaluate-to-true` (a
+    /// `requires` holds where `true` is among the values it denotes), which is what reading
+    /// `\equals{Bool, S}(P, true)` as "`P` holds" gives, each with its point. Empty where the
+    /// `requires` reads no row.
     #[must_use]
     pub(crate) fn readings(
         self,
@@ -4544,8 +4610,7 @@ impl RequiresReads {
         crate::open_point::ParameterReading,
     )> {
         use crate::open_point::{CAN_EVALUATE_TO_TRUE, OpenPoint, ParameterReading};
-        let mut readings = Vec::new();
-        for (read, point) in [
+        [
             (
                 self.several_values,
                 OpenPoint::REQUIRES_OF_SEVERAL_VALUES_OR,
@@ -4554,12 +4619,11 @@ impl RequiresReads {
                 self.predicate_at_bool,
                 OpenPoint::REQUIRES_PREDICATE_AT_BOOL,
             ),
-        ] {
-            if read {
-                readings.push((point, ParameterReading::of(point, CAN_EVALUATE_TO_TRUE)));
-            }
-        }
-        readings
+        ]
+        .into_iter()
+        .filter(|&(read, _)| read)
+        .map(|(_, point)| (point, ParameterReading::of(point, CAN_EVALUATE_TO_TRUE)))
+        .collect()
     }
 }
 
@@ -4572,14 +4636,6 @@ fn requires_slot_reads(lhs: &kore::Pattern) -> RequiresReads {
             visit_condition_encodings(component, true, &mut reads);
         }
     }
-    reads
-}
-
-/// [`RequiresReads`] of an equation's `requires`, a condition slot whole
-/// ([`internalize_requires`]), as the load reads it.
-fn equation_requires_reads(requires: &kore::Pattern) -> RequiresReads {
-    let mut reads = RequiresReads::default();
-    visit_condition_encodings(requires, true, &mut reads);
     reads
 }
 
@@ -5957,6 +6013,27 @@ impl std::fmt::Display for PriorityForm {
                 formatter.write_str("a priority attribute whose argument is no string literal")
             }
         }
+    }
+}
+
+/// The axioms whose number priority-not-a-numeral's pick `as-integer` may read but no step over
+/// them asks it ([`AxiomError::PriorityAsIntegerUnasked`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AsIntegerUnasked {
+    /// A rewrite axiom with sort parameters: it stands for its instances, of any sort, which the
+    /// order of a sort's rewrite axioms (`crate::rule_order`), where a step asks the pick, does
+    /// not form.
+    SortParameterizedRewrite,
+    /// A ceil axiom `\ceil(φ) = ψ`, whose number no step's order asks of the pick.
+    Ceil,
+}
+
+impl std::fmt::Display for AsIntegerUnasked {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::SortParameterizedRewrite => "a rewrite axiom with sort parameters",
+            Self::Ceil => "a ceil axiom",
+        })
     }
 }
 
@@ -7493,6 +7570,68 @@ mod tests {
                 .contains(crate::registry_rows::PRIORITY_NOT_A_NUMERAL),
             "{simplification}"
         );
+    }
+
+    /// priority-not-a-numeral's pick `as-integer` is taken only where a step that orders the
+    /// axiom records it (ruling a8): no step over a rewrite axiom with sort parameters, nor over
+    /// a ceil axiom, does, so a `"+5"` or `"-0"` there is refused as unsupported, naming the row,
+    /// and the pick is not taken. Contrast: the numeral `"5"` loads on both, and `"+5"` on a
+    /// rewrite axiom without sort parameters loads (its sort's steps ask the pick).
+    #[test]
+    fn a_signed_priority_no_step_records_is_refused_naming_its_row() {
+        let rewrite = |parameters: &str, attributes: &str| {
+            classify(&format!(
+                r#"axiom{{{parameters}}} \rewrites{{S{{}}}}(
+                    \and{{S{{}}}}(lhs{{}}(), \top{{S{{}}}}()), rhs{{}}()
+                ) [{attributes}]"#
+            ))
+        };
+        let ceil = |attributes: &str| {
+            classify(&format!(
+                r#"axiom{{R}} \implies{{R}}(\top{{R}}(), \equals{{SortBool{{}}, R}}(
+                    \ceil{{S{{}}, SortBool{{}}}}(lhs{{}}()), \top{{SortBool{{}}}}()
+                )) [{attributes}]"#
+            ))
+        };
+        for signed in [r#"priority{}("+5")"#, r#"priority{}("-0")"#] {
+            for (refusal, place) in [
+                (
+                    rewrite("R", signed),
+                    AsIntegerUnasked::SortParameterizedRewrite,
+                ),
+                (ceil(signed), AsIntegerUnasked::Ceil),
+            ] {
+                let error = refusal.unwrap_err();
+                assert_eq!(
+                    error,
+                    AxiomError::PriorityAsIntegerUnasked(place),
+                    "{signed}"
+                );
+                assert!(error.is_unsupported(), "{error}");
+                assert!(
+                    error
+                        .to_string()
+                        .contains(crate::registry_rows::PRIORITY_NOT_A_NUMERAL),
+                    "{error}"
+                );
+            }
+            assert!(
+                matches!(
+                    rewrite("", signed),
+                    Ok(Some(ClassifiedAxiom::Rewrite { .. }))
+                ),
+                "{signed}"
+            );
+        }
+        let digits = r#"priority{}("5")"#;
+        assert!(matches!(
+            rewrite("R", digits),
+            Ok(Some(ClassifiedAxiom::Rewrite { .. }))
+        ));
+        assert!(matches!(
+            ceil(digits),
+            Ok(Some(ClassifiedAxiom::Ceil { .. }))
+        ));
     }
 
     fn collapse(sources: &[(&str, usize)]) -> Vec<ClassifiedAxiom> {

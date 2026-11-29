@@ -111,13 +111,16 @@ implemented = [
   "LIST.concat",
   "LIST.element",
   "LIST.get",
+  "LIST.getMInt",
   "LIST.in",
   "LIST.make",
   "LIST.range",
   "LIST.size",
+  "LIST.sizeMInt",
   "LIST.unit",
   "LIST.update",
   "LIST.updateAll",
+  "LIST.updateMInt",
   "MAP.choice",
   "MAP.concat",
   "MAP.difference",
@@ -135,6 +138,7 @@ implemented = [
   "MAP.update",
   "MAP.updateAll",
   "MAP.values",
+  "MINT.MInt2bytes",
   "MINT.add",
   "MINT.and",
   "MINT.ashr",
@@ -147,12 +151,16 @@ implemented = [
   "MINT.neg",
   "MINT.not",
   "MINT.or",
+  "MINT.pow",
+  "MINT.round",
   "MINT.sdiv",
   "MINT.sge",
   "MINT.sgt",
   "MINT.shl",
   "MINT.sle",
   "MINT.slt",
+  "MINT.smax",
+  "MINT.smin",
   "MINT.srem",
   "MINT.sub",
   "MINT.svalue",
@@ -161,6 +169,8 @@ implemented = [
   "MINT.ugt",
   "MINT.ule",
   "MINT.ult",
+  "MINT.umax",
+  "MINT.umin",
   "MINT.urem",
   "MINT.uvalue",
   "MINT.xor",
@@ -178,6 +188,7 @@ implemented = [
   "RANGEMAP.removeAll",
   "RANGEMAP.removeRng",
   "RANGEMAP.size",
+  "RANGEMAP.unit",
   "RANGEMAP.updateAll",
   "RANGEMAP.updateRng",
   "RANGEMAP.values",
@@ -199,6 +210,7 @@ implemented = [
   "STRING.countAllOccurrences",
   "STRING.eq",
   "STRING.find",
+  "STRING.float2string",
   "STRING.ge",
   "STRING.gt",
   "STRING.int2string",
@@ -210,6 +222,7 @@ implemented = [
   "STRING.replaceAll",
   "STRING.rfind",
   "STRING.string2base",
+  "STRING.string2float",
   "STRING.string2int",
   "STRING.string2token",
   "STRING.substr",
@@ -315,40 +328,22 @@ hooks = [
 ]
 
 [[unsupported]]
-reason = "MInt-specialized list operations and fillList are not implemented"
-hooks = [
-  "LIST.fill",
-  "LIST.getMInt",
-  "LIST.sizeMInt",
-  "LIST.updateMInt",
-]
+reason = "fillList is not implemented"
+hooks = ["LIST.fill"]
 
 [[unsupported]]
-reason = "machine-integer power, min/max, width conversion and Bytes conversion hooks are not implemented"
+reason = "Bytes2MInt and signExtendMInt are described by no sentence of K's text: declared total, each has one value none names, the application left unevaluated"
 hooks = [
-  "MINT.MInt2bytes",
   "MINT.bytes2MInt",
-  "MINT.pow",
-  "MINT.round",
   "MINT.sext",
-  "MINT.smax",
-  "MINT.smin",
-  "MINT.umax",
-  "MINT.umin",
 ]
 
 [[unsupported]]
-reason = "range-map values have no in-process backend term: .RangeMap is left unevaluated"
-hooks = ["RANGEMAP.unit"]
-
-[[unsupported]]
-reason = "Unicode properties, floating conversion, and UUID generation are not implemented"
+reason = "Unicode properties, formatted floating conversion, and UUID generation are not implemented"
 hooks = [
   "STRING.category",
   "STRING.directionality",
-  "STRING.float2string",
   "STRING.floatFormat",
-  "STRING.string2float",
   "STRING.uuid",
 ]
 

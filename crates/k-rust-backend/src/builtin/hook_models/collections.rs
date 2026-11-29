@@ -171,10 +171,24 @@ fn index_arguments(draw: &mut Draw<'_>, env: &mut Env, count: usize) -> Vec<Term
         .collect()
 }
 
+/// A machine-integer index: of 2, 8 or 64 bits, mostly small, sometimes all ones, the top bit
+/// set; at width 2 the values 2 and 3 set it while lying within a list of four items.
+fn mint_index(draw: &mut Draw<'_>, env: &mut Env) -> Term {
+    let width = draw.pick(&[2_u32, 8, 64]);
+    let modulus = 1_u128 << width;
+    let value = match draw.below(4) {
+        0 => modulus - 1,
+        _ => draw.below(6) as u128 % modulus,
+    };
+    let index = super::mint::mint_term(width, &format!("{value}p{width}"));
+    let sort = index.sort();
+    draw.scalar(index, sort, env)
+}
+
 // ---------------------------------------------------------------------------------------------
 // LIST
 
-const LIST_HOOKS: [&str; 10] = [
+const LIST_HOOKS: [&str; 12] = [
     "LIST.concat",
     "LIST.element",
     "LIST.in",
@@ -185,6 +199,8 @@ const LIST_HOOKS: [&str; 10] = [
     "LIST.range",
     "LIST.update",
     "LIST.updateAll",
+    "LIST.getMInt",
+    "LIST.updateMInt",
 ];
 
 fn list_case(draw: &mut Draw<'_>) -> Case {
@@ -223,6 +239,8 @@ fn list_case(draw: &mut Draw<'_>) -> Case {
             arguments.push(list(draw, env));
             arguments
         }
+        "LIST.getMInt" => vec![list(draw, env), mint_index(draw, env)],
+        "LIST.updateMInt" => vec![list(draw, env), mint_index(draw, env), element(draw, env)],
         _ => unreachable!(),
     };
     Case {
@@ -292,6 +310,21 @@ fn list_model(hook: &str, arguments: &[Val]) -> Spec {
                 List(list)
             }),
         ),
+        // kk:t456-list-mint-variants-off-range: `L[m]` at the unsigned value of `m`, from the
+        // front, which the text states in the list (2); `L[m <- v]` at that offset, which it
+        // states at a top bit of 0 (3) and the registry's policy `unsigned-index-else-none` takes
+        // at a top bit of 1 (`unsigned-index`). Off the list the policy takes `no-value`. The
+        // models run in a default-mode scope, which takes the policy's pick.
+        ("LIST.getMInt", [List(list), Val::MInt(_, index)]) => {
+            Spec::partial(position(index, list.len()).map(|index| list[index].clone()))
+        }
+        ("LIST.updateMInt", [List(list), Val::MInt(_, index), value]) => {
+            Spec::partial(position(index, list.len()).map(|index| {
+                let mut list = list.clone();
+                list[index] = value.clone();
+                List(list)
+            }))
+        }
         _ => panic!("no LIST model for {hook} on {arguments:?}"),
     }
 }
@@ -311,6 +344,8 @@ fn list_hooks_agree_with_a_vec_model() {
                     "LIST.range",
                     "LIST.update",
                     "LIST.size",
+                    "LIST.getMInt",
+                    "LIST.updateMInt",
                 ],
             );
         });

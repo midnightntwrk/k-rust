@@ -440,8 +440,8 @@ mod kink_tier {
     /// KCore's registry decides that map (row `bytes-string-char-map`, default `latin1`) and k-rust
     /// evaluates exactly it, so the pair left the census and the initial-state check: the state's
     /// normalization reads `String2Bytes("a")` as the one byte 97, a determined value, and the
-    /// baseline is admitted. The check's positive controls (`#read`, `Float2String`, which take no
-    /// value in an execute request) are kink-native `run_facts.rs`'s
+    /// baseline is admitted. The check's positive controls (`#read`, `Float2String` with a format,
+    /// which take no value in an execute request) are kink-native `run_facts.rs`'s
     /// `every_k_rust_class_is_judged_per_run`.
     ///
     /// Re-pin for k-rust's collection-member-order (`58cf0652cf`): a listing of two keys is no

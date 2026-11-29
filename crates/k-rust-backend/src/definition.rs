@@ -481,7 +481,7 @@ pub struct SortInfo {
     collection: Option<CollectionSort>,
     /// At a sort hooked `RANGEMAP.RangeMap`, the unit, element and concatenation symbols its
     /// `unit`, `element` and `concat` attributes name ([`BackendDefinition::range_map_symbols`]).
-    /// A range map has no term of its own: it is written with these symbols.
+    /// A range map has no other term: it is written with these symbols, its normal form.
     range_map: Option<CollectionSymbols>,
     /// At a cell collection's sort, its instance sort and how one instance is held
     /// ([`CellCollection`]).
@@ -539,8 +539,8 @@ pub(crate) struct KeyProjection {
 }
 
 /// The unit, element and concatenation symbols of a `RANGEMAP.RangeMap` sort
-/// ([`BackendDefinition::range_map_symbols`]): a range map has no term of its own, and a value
-/// of the sort is written with these.
+/// ([`BackendDefinition::range_map_symbols`]): a range map has no other term, and a value of the
+/// sort is written with these, which stand as its normal form (`builtin::rangemap`).
 #[derive(Clone, Debug)]
 pub(crate) struct RangeMapSymbols {
     pub(crate) unit: Arc<Symbol>,
@@ -1434,7 +1434,12 @@ pub struct DischargeCounts {
 /// reading's. An axiom so read alone in its group is ordered against nothing, so nothing rests
 /// on its number. This is as coarse as the overload reading's record, for the load's own work;
 /// a run's steps ask the reading where their order rests on it (`rule_order`), so a strict run
-/// stops there and a default run records it there too.
+/// stops there and a default run records it there too. The load's own verdicts over the order
+/// (a `next` axiom's competitors, an `owise` premise's discharge) are asked of no step, so a
+/// strict run over a definition that records it stops before its first step
+/// (`open_point::unread_load_verdict_reading`), as coarse as the record (ticket
+/// krust-priority-as-integer-load-precision: a default run may record, and a strict run stop at,
+/// a reading none of the verdicts its work meets rested on).
 fn load_readings(
     value_productions: &BTreeSet<Name>,
     totals: &BTreeSet<Name>,

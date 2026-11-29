@@ -1,6 +1,7 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c16-t214-nonexec.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
@@ -31,6 +32,9 @@
 #   is {b}. (Before KD-DECIDE4 the run forked on t214 and answered open("kk:t214-eq-nonexec-owise").)
 #   The alternative outside-order (mutation t214-outside-order-taken) gives no model at f(a), which no
 #   settled entry rules here: the interim unsupported("KK-EQ-NO-MODEL").
+#   The strict end is open on kk:t214-eq-nonexec-owise, as above, and the default end {b} follows from
+#   the registry's decided reading (row equation-nonexecutable-beside-owise, in-order,
+#   kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c16-t214-nonexec.kore" }

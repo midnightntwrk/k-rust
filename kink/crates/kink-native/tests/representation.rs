@@ -871,6 +871,22 @@ fn float_and_mint_spellings_are_admitted_where_g_f_refused() {
 /// which k-rust's `every_sense_of_float_literal_above_range_is_a_value` checks. So a run that
 /// recorded `rest` and left a hook over such a literal unevaluated now ends on the infinity's
 /// result with the pick recorded.
+///
+/// Converted (owner, 2026-11-28: a digest of k-rust text is a change trigger, never evidence, and
+/// is never bumped; when a pin moves, its meaning is re-derived and the digest is replaced by a
+/// probe through krust of the behaviour kink relies on). The fold paragraph moved (465a4918 ->
+/// bf59eca8) at k-rust's Float conversions (krust-float-conversion e32059f110). The fold now also
+/// writes `--Float`, `absFloat`, the comparisons, `roundFloat`, `Int2Float`, `Float2Int` and the
+/// extreme values in every other format whose fields are at least 2, and `String2Float` of a string
+/// of Float's syntax. It leaves `Float2String` as written, k-rust's class `float-spelling`, and
+/// leaves every hook but the format queries as written in a format with a field of 1. Re-derived:
+/// admission reads a folded value as the element a run computes there, so kink relies on two
+/// things. A fold writes only values a run computes unmarked, and an application whose value is
+/// left open stays as written, so the run that reaches it marks it. kink-native `tests/exclusion.rs`
+/// `a_fold_writes_only_values_a_run_computes_unmarked` probes both through kink's own run path:
+/// `Float2String(1.0)` written ground is marked by its run, and `String2Float("1.5")` and
+/// `roundFloat(1.0, 113, 15)` end unmarked, exactly as the same applications the run evaluates.
+/// The passage entry is dropped.
 #[test]
 fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
     let passage = |anchor, opening, digest| passage::Passage {
@@ -939,11 +955,6 @@ fn the_domain_value_passages_float_and_mint_admission_rests_on_are_pinned() {
                 "## Domain values",
                 "A `Float` literal names a rational number",
                 "500453d99995f96cb3688797327f5809e02216e9bc9506b3d0e939f38e971087",
-            ),
-            passage(
-                "## Constant folding",
-                "The `FLOAT` hooks are folded exactly where the backend computes them",
-                "465a4918f50c635e391a2c8e6acd5de63a875bcd68aab2c8522f21814a9333f1",
             ),
             passage(
                 "## Hook values at the edges of their domains",
