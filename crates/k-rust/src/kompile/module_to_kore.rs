@@ -985,8 +985,9 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
     };
     let mut emitted_sources = Vec::new();
     // The readings an axiom rests on at points of its K text the KORE no longer shows, listed on
-    // it (`token_readings`). A claim lists none yet: its proof has no channel for them on this
-    // branch (ticket krust-hookless-dv-reading-claims). The token productions are gathered from
+    // it (`token_readings`). A claim lists them too, and the backend refuses to prove it: its
+    // proof has no channel for them on this branch (ticket krust-hookless-dv-reading-claims).
+    // The token productions are gathered from
     // every module of the definition, not the main module's view alone: a rule is parsed in its
     // own module's view, which may privately import syntax the main view does not see, and a
     // sort's lexical syntax may stand in a program-parsing module (`syntax Id [token]` has no
@@ -996,12 +997,41 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
         .flat_map(|(_, module)| module.local_sentences.iter().map(AsRef::as_ref))
         .collect::<Vec<&Sentence>>();
     let token_texts = token_readings::TokenTexts::new(&all_sentences, &subsorts, &sorts);
+    // A configuration holding such a token reaches a run through its initializer, and krun's
+    // admitted start was found to build the initial state from it without recording the reading
+    // or stopping at it: such a definition is refused until the start routes ask it.
+    // The configuration is met as written or as the initializer rules it is compiled to.
+    if all_sentences
+        .iter()
+        .copied()
+        .chain(&module_rules)
+        .any(|sentence| {
+            (matches!(sentence, Sentence::Configuration { .. })
+                || matches!(sentence, Sentence::Rule { attributes, .. }
+                    if attributes.has(AttributeKey::Initializer)))
+                && token_texts.attribute(sentence).is_some()
+        })
+    {
+        return Err(ModuleToKoreError::UnsupportedRuleKind {
+            kind: "a configuration holding a #token of a hookless sort beyond its token \
+                   productions (hookless-token-beyond-regex: the start routes do not yet ask the \
+                   reading element of the initializer; ticket krust-hookless-dv-reading)"
+                .into(),
+        });
+    }
     // Invariant: `modules.macros` and `modules.semantics.sentences` hold the emitted sentences of the rules of `module_rules` before `rule`, and `owise_competitors` holds the module's owise competitors once an owise equation has scanned for them; each rule is emitted once.
     for rule in &module_rules {
         let mut emitted =
             emit_rule_or_claim(rule, false, &emission_context, &mut owise_competitors)?;
-        if let Some(readings) = token_texts.attribute(rule)
-            && let KoreSentence::Axiom { attributes, .. } = &mut emitted
+        // An `owise` equation's premise holds copies of its competitors' sides, so it rests on
+        // the readings any of them rests on: under `element` the premise excludes the instances
+        // a competitor's token matches, under `no-value` that competitor has none.
+        let premise_rules = owise_competitors.take_premise_rules();
+        if let Some(readings) = token_texts.attribute(rule).or_else(|| {
+            premise_rules
+                .iter()
+                .find_map(|&index| token_texts.attribute(&module_rules[index]))
+        }) && let KoreSentence::Axiom { attributes, .. } = &mut emitted
         {
             attributes.0.push(readings);
         }
@@ -1033,7 +1063,16 @@ pub(crate) fn module_to_kore_from_resolved_with_options_and_sources(
                 kind: "macro claim".into(),
             });
         }
-        let emitted = emit_rule_or_claim(claim, true, &emission_context, &mut owise_competitors)?;
+        let mut emitted =
+            emit_rule_or_claim(claim, true, &emission_context, &mut owise_competitors)?;
+        // A claim lists the readings it rests on as an axiom does; the backend refuses to prove
+        // one that lists any, since its proof has no channel for them yet (ticket
+        // krust-hookless-dv-reading-claims).
+        if let Some(readings) = token_texts.attribute(claim)
+            && let KoreSentence::Claim { attributes, .. } = &mut emitted
+        {
+            attributes.0.push(readings);
+        }
         check_variable_sorts(&emitted, &|| describe_source_sentence(claim))?;
         #[cfg(any(debug_assertions, feature = "kompile-invariant-checks"))]
         check_emitted_rule(&semantics_theory, &emitted, claim);

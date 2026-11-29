@@ -4781,6 +4781,35 @@ fn an_axiom_holding_a_hookless_token_beyond_its_productions_lists_element() {
     }
 }
 
+/// An `owise` equation's premise holds copies of its competitors' sides, so the equation rests
+/// on what a competitor's token denotes: `gOwise`, beside `gBeyond`'s `#token("x y", "Key")`,
+/// lists `element`; `hOwise`, beside a competitor whose token `Key`'s regex reads, lists nothing.
+#[test]
+fn an_owise_equation_beside_a_competitor_holding_a_token_beyond_lists_element() {
+    let source = indoc! {r#"
+        module TOK
+          syntax Key ::= r"[a-z]+" [token]
+          syntax Exp ::= g(Key) [function] | h(Key) [function] | "one" | "two"
+          configuration <k> $PGM:Exp </k>
+          rule [gBeyond]: g(#token("x y", "Key")) => one
+          rule [gOwise]: g(_) => two [owise]
+          rule [hInside]: h(#token("ab", "Key")) => one
+          rule [hOwise]: h(_) => two [owise]
+        endmodule
+    "#};
+    let definition = compiled_probe(source, "TOK");
+    let element = Some(vec![
+        "hookless-token-beyond-regex".to_owned(),
+        "element".to_owned(),
+    ]);
+    for label in ["TOK.gBeyond", "TOK.gOwise"] {
+        assert_eq!(axiom_readings(&definition, label), element, "{label}");
+    }
+    for label in ["TOK.hInside", "TOK.hOwise"] {
+        assert_eq!(axiom_readings(&definition, label), None, "{label}");
+    }
+}
+
 /// The token productions that decide the point are the definition's, not the main module's
 /// view alone: a rule of a module that imports its syntax privately, which the main module does
 /// not see, holds a lexed token of `Key` and lists nothing (`lexed`), nor does `#token("x",

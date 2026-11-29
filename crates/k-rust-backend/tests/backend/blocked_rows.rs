@@ -17,7 +17,14 @@
 //! application by an axiom that lists it (`kRustAxiomReadings`, which the frontend writes on an
 //! axiom holding `#token(t, S)` at a hookless sort whose token productions read no `t`;
 //! `RuleAttributes::frontend_readings`), where the axiom applies; a strict run stops there
-//! (below).
+//! (below). Its other uses answer it too: an `smt-lemma` statement and a conditional ceil lemma
+//! are stated only in a scope that takes it (`smt::z3`'s and `definedness`'s tests), the
+//! definedness fold, the deferred atom's steps and a predicate simplification ask it where the
+//! instance applies, the critical-pair check pairs such an equation with nothing (below) and the
+//! hook-law sampling skips its instances (`Skipped::requires_reading`), an `owise` equation beside a competitor
+//! holding the token lists it (`module_to_kore`'s tests), and a claim listing it is refused,
+//! naming the row (below; ticket krust-hookless-dv-reading-claims for a claim channel). A
+//! configuration holding such a token is refused at KORE emission (`cli`'s tests).
 //!
 //! `requires-of-several-values-or` and `requires-predicate-at-bool` (can-evaluate-to-true) are
 //! recorded wherever a decision rests on them: a rewrite rule's, a term equation's and a predicate
@@ -41,11 +48,7 @@
 //!    krust-ctor-value-count-load-reading.
 //! 2. `float-zero-literal-sign`: written-sign where the collection solver, `SET.difference` and
 //!    the SMT translation separate keys by their texts; ticket krust-float-zero-literal-sign.
-//! 3. `hookless-token-beyond-regex`: element, where an axiom listing it is used outside a step
-//!    or an equation application (an `smt-lemma` statement, a ceil lemma's fold, a predicate
-//!    simplification, the confluence check, the hook-law sampling) and in an `owise` equation's
-//!    premise over a competitor holding the token, ticket krust-hookless-dv-reading; and at a
-//!    claim, which lists no reading yet, ticket krust-hookless-dv-reading-claims.
+//! 3. (closed: `hookless-token-beyond-regex`, above.)
 //! 4. `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
 //!    krust-claim-without-path-attribute.
 //! 5. `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
