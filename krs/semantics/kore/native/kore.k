@@ -67,31 +67,29 @@ module KORE-NATIVE
       <missing> .Set </missing>  // the module names in $MODULE's scope that no module of the text has
       <attrs> .Map </attrs>      // symbol or sort name |-> its attributes, a List of KoreApp
       <answer> .K </answer> <readings> $READINGS:KorePattern </readings>   // the hypotheses, never rewritten (section 14)
-      <silence> noFinalsRun </silence>   // whether every final of each run names no datum (section 5, unnamedFinals)
+      <namesNoDatum> noFinalsRun </namesNoDatum>   // whether every final of each run names no datum (section 5, finalsNameNoDatum); decides no end
     </kore>
 
   // The declared ends (kink's, FLOW.toml [[end]]). done(_), open(_) and nomodel(_) finish: an open
   // answer is a named silence, a nomodel one an inconsistency a settled entry rules. refused(_), a
   // ruled refusal, and unsupported(_), a construct not read yet, each refuse at an end of its own,
   // so no reason's form tells them apart. The reason is the id or ticket, a String. No answer: no class.
-  // A done(Fs) whose every final holds an element no datum names (a residual or an unnamed value,
-  // section 7; unnamedFinals, section 5) refuses at an end of its own, answerUnnamed, declared
-  // incomplete (KK-EQ-UNNAMED-FINAL, section 7's tickets): kore.k's end is exact, the application
-  // itself, and an answer naming a datum there is one interpretation of it, which no equality of
-  // ends compares. A done(Fs) with a final that names a datum, or with none, finishes. One test,
-  // unnamedEnd, decides both, so exactly one of the two ends holds at a done answer.
+  // Every done(Fs) finishes (../SCHEMA.md 2.3): Fs states the end in full, and a final holding an
+  // application whose value the text names none of (a residual or an unnamed value, section 7) is
+  // a complete answer, the term denoting that value.
+  // names-no-datum, a comparison property and no end: answerNamesNoDatum holds at a done(Fs) whose
+  // every final holds an element no datum names (finalsNameNoDatum, section 5, into the cell
+  // <namesNoDatum>). Such a final is compared as any other; the mark only explains a difference
+  // from an answer naming a datum there, one interpretation of the application. No [[end]] names
+  // it (FLOW.toml), so it decides no class.
   syntax Bool   ::= answerFinished(KoreCell)    [function, total, symbol(answerFinished)]
                   | answerRefused(KoreCell)     [function, total, symbol(answerRefused)]
                   | answerUnsupported(KoreCell) [function, total, symbol(answerUnsupported)]
-                  | answerUnnamed(KoreCell)     [function, total, symbol(answerUnnamed)]
+                  | answerNamesNoDatum(KoreCell) [function, total, symbol(answerNamesNoDatum)]
   syntax String ::= answerReason(KoreCell)      [function, symbol(answerReason)]
-  syntax Bool   ::= unnamedEnd(Silence)         [function, total, symbol(unnamedEnd)]
-  rule unnamedEnd(silence(B)) => B
-  rule unnamedEnd(noFinalsRun) => false
-  rule answerFinished(<kore> <answer> done(_) </answer> <silence> S </silence> ... </kore>) => notBool unnamedEnd(S)
-  rule answerUnnamed(<kore> <answer> done(_) </answer> <silence> S </silence> ... </kore>) => unnamedEnd(S)
-  rule answerUnnamed(_) => false [owise]
-  rule answerReason(<kore> <answer> done(_) </answer> <silence> silence(true) </silence> ... </kore>) => ticketUnnamedFinal()
+  rule answerNamesNoDatum(<kore> <answer> done(_) </answer> <namesNoDatum> noDatum(B) </namesNoDatum> ... </kore>) => B
+  rule answerNamesNoDatum(_) => false [owise]
+  rule answerFinished(<kore> <answer> done(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> open(_) </answer> ... </kore>) => true
   rule answerFinished(<kore> <answer> nomodel(_) </answer> ... </kore>) => true
   rule answerFinished(_) => false [owise]
@@ -2145,13 +2143,18 @@ module KORE-NATIVE
   rule apartWhy(facts(_, Di, _, At, Sy), F:KoreSymbolId, G:KoreSymbolId) => why(unsupported(ticketUnstated()))
     requires notBool ovlBoth(Di, F, G) andBool notBool (dpair(F, G) in Di orBool ctorApart(Sy, At, F, G))
   // One way: a written sentence, a symbol of no argument, injectiveOneWay (below: false under
-  // kk:t493-injective-attribute-alone's default unique-output), or ctorOneWay (below: the symbol
+  // kk:t493-injective-attribute-alone's default unique-output, within that row's scope; false also
+  // outside it, where kore.k reads no one-way fact from the attribute), or ctorOneWay (below: the symbol
   // carries constructor{}(), under kk:t396-ctor-attribute-alone's default constructors-for-sort).
   rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => noWhy
     requires F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F)
   // Injectivity unstated: t423's split into a conditioned finals list would apply here too, a
-  // proposal no entry rules.
-  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId) => why(unsupported(ticketUnstated()))
+  // proposal no entry rules. Where the symbol is kk:t801-injective-function-symbol's and the
+  // readings part there (injFunctionOpenWay, section 3 "the decided defaults"), the one-way fact
+  // turns on that entry's open point (injective-word states it, its other readings do not), which
+  // has no registry row: the ticket KK-T801-INJECTIVE-FUNCTION (TICKETS.toml), not a decided absence.
+  rule oneWayWhy(facts(_, _, In, At, Sy), F:KoreSymbolId)
+    => why(unsupported(#if injFunctionOpenWay(At, F) #then ticketInjFunction() #else ticketUnstated() #fi))
     requires notBool (F in In orBool symArity(Sy, F) ==Int 0 orBool injectiveOneWay(At, F) orBool ctorOneWay(Sy, At, F))
 
   // ---------------------------------------------------------------- 3b. overload families (OVLSLICE, increment 1)
@@ -2423,6 +2426,12 @@ module KORE-NATIVE
   // kore.k does not read (injFunctionOpen; oneValueWhy answers its ticket where the one value would
   // rest on the attribute alone).
   rule [t493-one-value]: injectiveOneValue(At, F:KoreSymbolId) => symHas(At, F, #token("injective", "KoreId")) andBool (notBool symHas(At, F, #token("function", "KoreId")) orBool symHas(At, F, #token("anywhere", "KoreId")))
+  // The one-way fact has the same scope. Within the row, unique-output states no injectivity:
+  // false. Outside it kore.k reads no one-way fact from the attribute either, so the value is false
+  // at every symbol, and the scope shows in what the missing fact answers: at t801's symbols where
+  // its readings part (injFunctionOpenWay, below) oneWayWhy answers t801's ticket, not the unstated
+  // fact's. At r|-> kk:t469-rangemap-element-choice-writings's injective-word does state the no
+  // confusion, which this function does not read (the unstated fact's answer, as before).
   rule [t493-one-way]: injectiveOneWay(_, _:KoreSymbolId) => false
   // kk:t801-injective-function-symbol's symbols: injective{}() and function{}(), no anywhere{}(),
   // and not r|-> (t469's). Its readings agree at the corpus's only such symbols, _|->_ and SetItem,
@@ -2434,6 +2443,14 @@ module KORE-NATIVE
     => symHas(At, F, #token("injective", "KoreId")) andBool symHas(At, F, #token("function", "KoreId"))
        andBool notBool symHas(At, F, #token("anywhere", "KoreId")) andBool hookOf(At, F) =/=String "RANGEMAP.elementRng"
   rule ticketInjFunction() => "KK-T801-INJECTIVE-FUNCTION"
+  // The one-way fact at those symbols: they also answer one-way questions at _|->_ and SetItem
+  // (functional{}() does not answer those), where t801 (2) and reason (6) rule that the readings do
+  // not part: two applications of hook{}("MAP.element") or hook{}("SET.element") at different
+  // arguments share no element by K's text under every reading. So the ticket is not theirs; kore.k
+  // does not read that sentence from the hook, and they keep the unstated fact's answer.
+  syntax Bool ::= injFunctionOpenWay(Map, KoreSymbolId) [function, total, symbol(injFunctionOpenWay)]
+  rule injFunctionOpenWay(At, F:KoreSymbolId)
+    => injFunctionOpen(At, F) andBool hookOf(At, F) =/=String "MAP.element" andBool hookOf(At, F) =/=String "SET.element"
   //
   // kk:t397-functional-attribute-alone, parameter functional-attribute-meaning, default
   // functional-axiom. The reading's statement: functional{}() "states the pattern for all x there is
@@ -3066,7 +3083,8 @@ module KORE-NATIVE
   rule endOfEv(evNoModel) => noModelEnd
   rule endOfEv(evNoModelAt(Id)) => noModelEndAt(Id)
   rule endOfEv(_) => stopEnd(unsupported(ticketEqS1())) [owise]   // several values where one is due
-  // Whether a run's finals name no datum (answerUnnamed, the declared ends): read where the run
+  // Whether a run's finals name no datum (names-no-datum, answerNamesNoDatum, beside the declared
+  // ends; an observation that decides no end and changes no answer): read where the run
   // ends with its finals (explore), under the readings it ran under, before they are written
   // (endInOrder). Each run of the program (ordersRun's, a fork's one reading) joins its own, so the
   // cell holds true only where every final of every run that reached its finals holds such an
@@ -3080,21 +3098,21 @@ module KORE-NATIVE
   //     these arguments is hUnnamed (hookUnnamedAt, as headValueWhy reads it, section 12).
   // Every other application is entered by its arguments; a \dv, a variable or another form names
   // its datum or is no element of this kind.
-  syntax Silence ::= "noFinalsRun"    [symbol(noFinalsRun)]
-                   | silence(Bool)    [symbol(silence)]
-  syntax Silence ::= silenceJoin(Silence, Bool) [function, total, symbol(silenceJoin)]
-  rule silenceJoin(noFinalsRun, B) => silence(B)
-  rule silenceJoin(silence(A), B) => silence(A andBool B)
-  syntax Bool ::= unnamedFinals(Facts, Map, List)                                   [function, total, symbol(unnamedFinals)]
-                | everyUnnamed(Facts, Map, List)                                    [function, total, symbol(everyUnnamed)]
+  syntax NoDatum ::= "noFinalsRun"    [symbol(noFinalsRun)]
+                   | noDatum(Bool)    [symbol(noDatum)]
+  syntax NoDatum ::= noDatumJoin(NoDatum, Bool) [function, total, symbol(noDatumJoin)]
+  rule noDatumJoin(noFinalsRun, B) => noDatum(B)
+  rule noDatumJoin(noDatum(A), B) => noDatum(A andBool B)
+  syntax Bool ::= finalsNameNoDatum(Facts, Map, List)                               [function, total, symbol(finalsNameNoDatum)]
+                | everyNamesNoDatum(Facts, Map, List)                               [function, total, symbol(everyNamesNoDatum)]
                 | namesNone(Facts, Map, KorePattern)                                [function, total, symbol(namesNone)]
                 | namesNoneAll(Facts, Map, KorePatterns)                            [function, total, symbol(namesNoneAll)]
                 | namesNoneAt(Bool, Facts, Map, KorePatterns)                       [function, total, symbol(namesNoneAt)]
-  rule unnamedFinals(_, _, .List) => false
-  rule unnamedFinals(Fa, Sg, L) => everyUnnamed(Fa, Sg, L) [owise]
-  rule everyUnnamed(_, _, .List) => true
-  rule everyUnnamed(Fa, Sg, ListItem(P:KorePattern) L) => namesNone(Fa, Sg, P) andBool everyUnnamed(Fa, Sg, L)
-  rule everyUnnamed(_, _, _) => false [owise]
+  rule finalsNameNoDatum(_, _, .List) => false
+  rule finalsNameNoDatum(Fa, Sg, L) => everyNamesNoDatum(Fa, Sg, L) [owise]
+  rule everyNamesNoDatum(_, _, .List) => true
+  rule everyNamesNoDatum(Fa, Sg, ListItem(P:KorePattern) L) => namesNone(Fa, Sg, P) andBool everyNamesNoDatum(Fa, Sg, L)
+  rule everyNamesNoDatum(_, _, _) => false [owise]
   rule namesNone(_, Sg, P:KorePattern) => true requires pResid(P) in_keys(Sg)
   rule namesNone(Fa, Sg, `kore'App`(F:KoreSymbolId, Ss:KoreSorts, Ps:KorePatterns))
     => namesNoneAt(unnamedSym(Fa, F) orBool hookUnnamedAt(h1Sym(cxSyOf(Fa), cxAtOf(Fa), F), Fa, F, Ps), Fa, Sg, Ps)
@@ -3316,7 +3334,7 @@ module KORE-NATIVE
   rule <k> begun(Cx, Rs, Sg, P:KorePattern, evNeeds(Pm, Rds)) => fork(Pm, Rds, begin(Cx, Rs, Sg, P)) ... </k>
 
   rule <k> explore(Cx, _, Sg, .List, _, Fs, FL) => ended(finalsEnd(Fs, FL)) ... </k>
-       <silence> S => silenceJoin(S, unnamedFinals(cxFa(Cx), Sg, FL)) </silence>
+       <namesNoDatum> S => noDatumJoin(S, finalsNameNoDatum(cxFa(Cx), Sg, FL)) </namesNoDatum>
   rule <k> explore(Cx, Rs, Sg, ListItem(T:KorePattern) Q, Seen, Fs, FL)
         => judging(Cx, Rs, Sg, T, judgeReqs(Cx, Sg, residResults(Cx, Sg, Rs, T)), Q, Seen, Fs, FL) ... </k>
   // The verdicts, the requires judged as far as a number bears (judgeReqs, above), once; then the
@@ -3538,11 +3556,6 @@ module KORE-NATIVE
   //     conditioned pattern's normal form (../SCHEMA.md 2.3, "The patterns") (silentAnswer). Since
   //     KD-DECIDE4 also kk:t13-fn-no-equation's point under its decided default rest, whose end is
   //     conditioned on the application's definedness and value (rule [t13-rest]).
-  //   KK-EQ-UNNAMED-FINAL: no answer, the reason of the declared end answerUnnamed (section 1):
-  //     every final holds an element no datum names, a residual or an unnamed value nothing
-  //     inspected (unnamedFinals, section 5). The end is exact; an answer that names a datum there
-  //     is one interpretation of the application, which an equality of ends does not compare. It
-  //     waits on such a comparison, or on the residual carrying its registry row (it carries none).
   //   KK-EQ-TOTAL-ATTR: an uncovered application of f carrying the attribute total{}() with no
   //     one-value fact written, which no entry rules (Q7 of the design note).
   //   KK-EQ-ENDS-UNDECIDED: a totality guard since KDRESID3, reached by no decided input. It was
@@ -3557,7 +3570,6 @@ module KORE-NATIVE
                   | ticketCycle()           [function, total, symbol(ticketCycle)]
                   | ticketOffForm()         [function, total, symbol(ticketOffForm)]
                   | ticketSilent()          [function, total, symbol(ticketSilent)]
-                  | ticketUnnamedFinal()    [function, total, symbol(ticketUnnamedFinal)]
                   | ticketTotalAttr()       [function, total, symbol(ticketTotalAttr)]
                   | ticketEndsUndecided()   [function, total, symbol(ticketEndsUndecided)]
                   | ticketOpenPartial()     [function, total, symbol(ticketOpenPartial)]
@@ -3566,7 +3578,6 @@ module KORE-NATIVE
   rule ticketCycle()         => "KK-EQ-CYCLE"
   rule ticketOffForm()       => "KK-EQ-OFF-FORM"
   rule ticketSilent()        => "KK-EQ-SILENT"
-  rule ticketUnnamedFinal()  => "KK-EQ-UNNAMED-FINAL"
   rule ticketTotalAttr()     => "KK-EQ-TOTAL-ATTR"
   rule ticketEndsUndecided() => "KK-EQ-ENDS-UNDECIDED"
   rule ticketOpenPartial()   => "KK-EQ-OPEN-SET-PARTIAL"

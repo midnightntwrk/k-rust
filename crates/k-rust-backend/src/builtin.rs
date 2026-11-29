@@ -4492,6 +4492,12 @@ pub(super) fn read_bool(term: &Term) -> Option<bool> {
     }
 }
 
+/// The unsigned residue of the machine integer `term` denotes, when it is a domain value of a
+/// machine-integer sort in its canonical text (the `MINT` hooks' own reader, `mint::read_mint`).
+pub(crate) fn mint_residue(term: &Term) -> Option<num_bigint::BigUint> {
+    mint::read_mint(term).map(|word| word.residue)
+}
+
 pub(super) fn read_int(term: &Term) -> Option<BigInt> {
     let TermKind::DomainValue { sort, value } = term.kind() else {
         return None;

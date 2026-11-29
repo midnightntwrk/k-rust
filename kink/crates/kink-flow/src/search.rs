@@ -267,9 +267,15 @@
 //! claims' and its discharge's stack stops, and a full critical-pair check with none). The call
 //! takes it in place of loading and checking again where every run kept from it is inside the
 //! promise as well; otherwise the call loads and checks at its turn, as the serial call does. A
-//! lead's load held before its turn counts against admission at the declared peak until it is
-//! taken or dropped ([`crate::jobs::Admission::hold`]), and leads are admitted only beside it
-//! ([`crate::jobs::Admission::enter_ahead`]), so at most the window's loads are held at once.
+//! lead's load held before its turn is counted held until it is taken or dropped
+//! ([`crate::jobs::Admission::hold`]): at most one per lead, and a lead is made only for a turn
+//! in the window, so at most the window's loads are held at once. A held load is made, so its
+//! memory is in the `MemAvailable` every admission reads, and it is not counted again at a
+//! declared peak; nor is it counted against the ceiling, which bounds the jobs running. Work
+//! ahead with a load held and nothing running still reads the memory
+//! ([`crate::jobs::Admission::enter_ahead`]). Under `--progress` each turn's line is followed by
+//! what work ahead was admitted, adopted and refused so far ([`crate::jobs::AheadStats`]), which
+//! no output reads.
 //!
 //! `run --verify` ([`RunMode::Verify`]) decides nothing from tier 1: it runs step 4 with tier 1
 //! off for every mutation (under first-kill k alone when k is in O, then the cold call over O
