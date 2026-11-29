@@ -1,0 +1,138 @@
+id = "t805-json-valid-text-edges"
+kind = "text"
+family = "strings"
+subject = '''String2JSON and JSON2String at the edges of "written in valid JSON" (json.md:34-35) that RFC 8259 and ECMA-404's 2nd edition speak to: an object whose names repeat, String2JSON("{\"a\":1,\"a\":2}") and JSON2String({ "a" : 1 , "a" : 2 }); a number past binary64's range, String2JSON("1e400"); a string value escaping a lone surrogate, String2JSON("\"\\ud800\""); and the terms of the JSON sort that the two grammars give no text, JSON2String({ 1 }) and JSON2String([ "k" : true ]).'''
+rests_on = ["kk:t475-json-string-conversions", "kk:t405-hook-attribute", "kk:t14-total-no-equation"]
+
+[text]
+declaration = { source = "builtin-module", locator = "k-distribution/include/kframework/builtin/json.md:43-45 (K 7.1.337)", quote = "syntax String ::= JSON2String(JSON) [function, symbol(JSON2String), hook(JSON.json2string)] syntax JSON ::= String2JSON(String) [function, symbol(String2JSON), hook(JSON.string2json)]" }
+kompile = "not-run"
+
+[ruling]
+status = "settled"
+form = "hook-value"
+hook = ["JSON.string2json", "JSON.json2string"]
+statement = '''For RFC 8259 and ECMA-404's 2nd edition, the versions kk:t475-json-string-conversions reads, these strings are written in valid JSON: an object whose names repeat ("{\"a\":1,\"a\":2}"), a number of any magnitude the number grammar writes ("1e400"), and a string value escaping a lone surrogate ("\"\\ud800\""). So String2JSON has one value at each, a term no sentence names, as at every valid string (t475 (2), (4)). Which term, whether one member per name or the last, an Int, a Float or an infinity, and which K String a \u escape converts to, are hypotheses, not readings. The term of the JSON sort { "a" : 1 , "a" : 2 } is one for which JSON's syntax has a string, so JSON2String has one value there, a string no sentence names (t475 (3)). The terms { 1 } and [ "k" : true ] are ones for which neither grammar has a string: an object's members are a string, a colon and a value, and an array's elements are values, an entry being none. So t475 rules nothing at JSON2String({ 1 }) or JSON2String([ "k" : true ]); they are of kk:t795-json2string-non-json-term's class.'''
+points = [
+  { at = 'String2JSON("{\"a\":1,\"a\":2}"), String2JSON("1e400"), String2JSON("\"\\ud800\"")', value = "unstated" },
+  { at = 'JSON2String({ "a" : 1 , "a" : 2 })', value = "unstated" },
+]
+reason = '''
+A bare line number is a line of json.md. "RFC n-m" is lines of the pin rfc8259; "ECMA p clause c" is the pin ecma-404-2nd's printed page and clause, as SPECS.toml cites it.
+What is stated, under every reading.
+(1) What this entry takes from kk:t475-json-string-conversions, settled. At a string written in valid JSON, String2JSON has one value, a term no sentence names. At a term of the unextended JSON sort for which JSON's syntax has a string, JSON2String has one value, a string no sentence names. "The actual syntax of JSON" (8-12) is read in RFC 8259 and ECMA-404's 2nd edition, at the versions recorded, and settled where both state it (t475 (2), (3), (4)). This entry reads further passages of the same two pins at four points t475 left unquoted.
+(2) Repeated names. RFC 8259 writes an object as members separated by commas, each a string, a name separator and a value (external_quote[0], [1]). Its grammar puts no condition on the names, and the prose says "The names within an object SHOULD be unique" (external_quote[0]). SHOULD is one of BCP 14's key words (RFC 181-187), whose definition, RFC 2119, is not read here. Whatever its force, the RFC speaks of an object whose names are not unique as received by software whose behaviour is then "unpredictable" (external_quote[2]), so the sentence is about how such an object is treated, not whether it is a JSON text. ECMA-404 says outright that "The JSON syntax does not impose any restrictions on the strings used as names, does not require that name strings be unique" and calls these semantic considerations (external_quote[3]). It says that it and RFC 8259 "define the same syntactic language", and that RFC 8259's "semantic restrictions on the use of the JSON syntax" are not normative for it (external_quote[4]). So for both versions, "{\"a\":1,\"a\":2}" is written in valid JSON, and by (1) String2JSON has one value there, a term no sentence names. Neither version says which pairs an internalisation keeps (t475's external_quote[8], [9]), so whether the term holds both members, the first or the last is a hypothesis. RFC 8259's paragraph on comparing names (external_quote[5]) speaks of how software tests two names for equality. Since repeated names do not affect validity, it bears on no value here. In the other direction, the term { "a" : 1 , "a" : 2 } corresponds to that same valid text, so it is a term for which JSON's syntax has a string, and by (1) JSON2String has one value there, a string no sentence names. Whether String2JSON of that string gives the term back, t475 (3) leaves unstated.
+(3) A number past binary64. RFC 8259's number grammar writes an optional minus, an integer part, an optional fraction and an optional exponent of one or more digits, with no bound on any of them (external_quote[6]); ECMA-404's prose says the same, with no bound (external_quote[7]). RFC 8259 "allows implementations to set limits on the range and precision of numbers accepted", and names 1E400 as a number that "may indicate potential interoperability problems" (external_quote[8]). Those sentences are about what an implementation accepts and how well texts interoperate, and they call 1E400 "A JSON number". So "1e400" is written in valid JSON for both, and String2JSON has one value there, unnamed by (1). Whether that term holds an Int, a Float of some format, or an infinity, the specifications do not say. kk:t90-float-literal-forms's out-of-range-literal point is about a K Float literal, and no sentence makes String2JSON's number a Float literal. So that is a hypothesis too.
+(4) A lone surrogate escape. RFC 8259's string grammar writes an escape as a reverse solidus, u and four hexadecimal digits, with no condition on the digits (external_quote[9]). It says outright that "the ABNF in this specification allows member names and string values to contain bit sequences that cannot encode Unicode characters; for example, "\uDEAD" (a single unpaired UTF-16 surrogate)", and that the behaviour of software receiving such texts is unpredictable (external_quote[10]). ECMA-404 says that "Any code point may be represented as a hexadecimal escape sequence" (external_quote[11]). Its string figure (Figure 5, ECMA 5) writes the escape as a reverse solidus, u and "4 hexadecimal digits", with no condition on the digits (read from the figure; no prose quote), and a conforming JSON text is one that strictly conforms to its grammar (t475's external_quote[2]). ECMA-404 leaves to the processor even whether a surrogate pair is read as one code point or two (external_quote[12]). So "\"\\ud800\"" is written in valid JSON for both, and String2JSON has one value there, unnamed by (1). Which K String, if any, the term holds is t475 (4)'s hypothesis on how a string's escapes convert. Whether a K String can hold U+D800 is kk:t802-string-surrogate-characters's open point, which this does not reach: under each of its readings a term no sentence names exists. A reading of t802 in which no String holds U+D800 rules out only the candidate term that holds a String with that character. The existence of a value (1) gives, and the absence of a name, hold under every reading of t802.
+(5) Terms with no text. Both grammars write an object's members as a string, a colon and a value, and an array's elements as values (external_quote[0], [1], [13], [14]; t475's external_quote[3], [4]). An entry, a key, ":" and a value, is no kind of value in either. So { 1 }, an object whose one member is no name/value pair, and [ "k" : true ], an array whose element is an entry, are terms of the JSON sort (15-28) to which no string of JSON's syntax corresponds, nor to an entry whose value is an entry. t475 (4) rules nothing at a term for which JSON's syntax has no string, so JSON2String at these terms is of kk:t795-json2string-non-json-term's class. Whether 35-37's "any term of sort JSON can also be converted" gives a value there is that entry's point, not this one's.
+(6) Not ruled. Versions other than the two read (t475 (4)). A text whose JSON sort has constructors or subsort productions of its own (t475 (7); kk:t803-json-sort-subsort-only). Which term or string any conversion here gives. The KORE level: the entry has no [ruling.kore].
+Coverage: read with the Read tool, the pin rfc8259 (re-fetched 2026-11-30, sha256 equal to SPECS.toml's) lines 181-191 and 316-540, and the pin ecma-404-2nd (re-fetched 2026-11-30, sha256 equal) PDF pages 9-14, printed 1-6.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:34-37 (K 7.1.337)"
+quote = '''Given a string written in valid JSON, you can convert it to the `JSON`
+sort with the `String2JSON` function. Assuming the user has not extended
+the syntax of the `JSON` sort with their own constructors, any term of sort
+`JSON` can also be converted to a `String` using the `JSON2String` function.'''
+
+[[ruling.basis]]
+source = "builtin-module"
+locator = "k-distribution/include/kframework/builtin/json.md:21-27 (K 7.1.337)"
+quote = '''    syntax JSONs   ::= List{JSON,","}      [symbol(JSONs)]
+    syntax JSONKey ::= String
+    syntax JSON    ::= "null"              [symbol(JSONnull)]
+                     | String | Int | Float | Bool
+                     | JSONKey ":" JSON    [symbol(JSONEntry)]
+                     | "{" JSONs "}"       [symbol(JSONObject)]
+                     | "[" JSONs "]"       [symbol(JSONList)]'''
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "318-322"
+text = "An object structure is represented as a pair of curly brackets surrounding zero or more name/value pairs (or members). A name is a string. A single colon comes after each name, separating the name from the value. A single comma separates a value from a following name. The names within an object SHOULD be unique."
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "324-327"
+text = "object = begin-object [ member *( value-separator member ) ] end-object member = string name-separator value"
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "329-333"
+text = "An object whose names are all unique is interoperable in the sense that all software implementations receiving that object will agree on the name-value mappings. When the names within an object are not unique, the behavior of software that receives such an object is unpredictable."
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "3 clause 6"
+text = "The JSON syntax does not impose any restrictions on the strings used as names, does not require that name strings be unique, and does not assign any significance to the ordering of name/value pairs. These are all semantic considerations that may be defined by JSON processors or in specifications defining specific uses of JSON for data interchange."
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "1 clause 3 par 5"
+text = "This specification and [RFC 8259] both provide specifications of the JSON grammar but do so using different formalisms. The intent is that both specifications define the same syntactic language. ... RFC 8259, also defines various semantic restrictions on the use of the JSON syntax. Those restrictions are not normative for this specification."
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "531-539"
+text = "Software implementations are typically required to test names of object members for equality. Implementations that transform the textual representation into sequences of Unicode code units and then perform the comparison numerically, code unit by code unit, are interoperable in the sense that implementations will agree in all cases on equality or inequality of two strings. For example, implementations that compare strings with escaped characters unconverted may incorrectly find that \"a\\\\b\" and \"a\\u005Cb\" are not equal."
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "380-397"
+text = "number = [ minus ] int [ frac ] [ exp ] ... exp = e [ minus / plus ] 1*DIGIT frac = decimal-point 1*DIGIT int = zero / ( digit1-9 *DIGIT )"
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "3 clause 8"
+text = "A number is a sequence of decimal digits with no superfluous leading zero. It may have a preceding minus sign (U+002D). It may have a fractional part prefixed by a decimal point (U+002E). It may have an exponent, prefixed by e (U+0065) or E (U+0045) and optionally + (U+002B) or – (U+002D). The digits are the code points U+0030 through U+0039."
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "407-417"
+text = "This specification allows implementations to set limits on the range and precision of numbers accepted. Since software that implements IEEE 754 binary64 (double precision) numbers [IEEE754] is generally available and widely used, good interoperability can be achieved by implementations that expect no more precision or range than these provide, in the sense that implementations will approximate JSON numbers within the expected precision. A JSON number such as 1E400 or 3.141592653589793238462643383279 may indicate potential interoperability problems, since it suggests that the software that created it expects receiving software to have greater capabilities for numeric magnitude and precision than is widely available."
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "433-438, 459-473"
+text = "Any character may be escaped. If the character is in the Basic Multilingual Plane (U+0000 through U+FFFF), then it may be represented as a six-character sequence: a reverse solidus, followed by the lowercase letter u, followed by four hexadecimal digits that encode the character's code point. ... string = quotation-mark *char quotation-mark char = unescaped / escape ( ... %x75 4HEXDIG ) ; uXXXX U+XXXX"
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "519-528"
+text = "However, the ABNF in this specification allows member names and string values to contain bit sequences that cannot encode Unicode characters; for example, \"\\uDEAD\" (a single unpaired UTF-16 surrogate). Instances of this have been observed, for example, when a library truncates a UTF-16 string without checking whether the truncation split a surrogate pair. The behavior of software that receives JSON texts containing such values is unpredictable; for example, implementations might return different values for the length of a string value or even suffer fatal runtime exceptions."
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "4 clause 9"
+text = "Any code point may be represented as a hexadecimal escape sequence. The meaning of such a hexadecimal number is determined by ISO/IEC 10646. If the code point is in the Basic Multilingual Plane (U+0000 through U+FFFF), then it may be represented as a six-character sequence: a reverse solidus, followed by the lowercase letter u, followed by four hexadecimal digits that encode the code point."
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "5 clause 9"
+text = "To escape a code point that is not in the Basic Multilingual Plane, the character may be represented as a twelve-character sequence, encoding the UTF-16 surrogate pair corresponding to the code point. So for example, a string containing only the G clef character (U+1D11E) may be represented as \"\\uD834\\uDD1E\". However, whether a processor of JSON texts interprets such a surrogate pair as a single code point or as an explicit surrogate pair is a semantic decision that is determined by the specific processor."
+verified = false
+
+[[ruling.external_quote]]
+pin = "ecma-404-2nd"
+locator = "3 clause 6"
+text = "An object structure is represented as a pair of curly bracket tokens surrounding zero or more name/value pairs. A name is a string. A single colon token follows each name, separating the name from the value. A single comma token separates a value from a following name."
+verified = false
+
+[[ruling.external_quote]]
+pin = "rfc8259"
+locator = "354-357"
+text = "An array structure is represented as square brackets surrounding zero or more values (or elements). Elements are separated by commas. array = begin-array [ value *( value-separator value ) ] end-array"
+verified = false
