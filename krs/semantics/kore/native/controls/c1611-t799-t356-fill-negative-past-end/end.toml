@@ -1,0 +1,38 @@
+# The end the native kore.k must give the control c1611-t799-t356-fill-negative-past-end (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries'
+# rulings. Written by hand; it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file.
+module = "C1611-T799-T356-FILL-NEGATIVE-PAST-END"
+argument = '''
+Lane T799: LIST.fill at a negative length past the list's end, kk:t356-list-off-range's point
+fillList(L, 5, -1, 0) at L = k(1), k(2).
+The text: c1022's (c581's sorts and List symbols: S, KItem, N hooked INT.Int, L hooked LIST.List with
+concat cat, element el at KItem and unit nil), q and k constructors, K-shaped (one value each,
+injective, no confusion, no junk), and fl hooked LIST.fill at (L, N, N, KItem) : L, function{}() and
+not total, as K's text declares fillList (domains.md:1007), so it passes kk:t405-hook-attribute
+[ruling.kore] (2)'s test. No name is read.
+Let L12 be cat(el(k(1)), el(k(2))), the sequence k(1), k(2) (kk:t34-collection-values).
+The start is q(fl(L12, 5, -1, k(0)), nil, nil, k(0), 0).
+The point. fillList(L, index, length, v) is L with the length elements starting at index replaced by
+v (domains.md:1003-1004); from index 5 the list has no elements, and no run holds -1 of them, so the
+sentence describes no list, and fillList is declared function, not total (t356 (1), (3)). 5 + -1 = 4
+exceeds size(L) = 2, so the point is t356's (its subject: fillList with index + length > size(L)),
+and not kk:t799-list-fill-negative-length's, whose points have index + length <= size(L) (t799 (2)).
+The index is not negative, so from-back-update's points (t356 (4)) are not met. The point is open
+between no-value and rest (t356 (6)).
+The strict end. Under rest the start denotes q at whatever list the interpretation gives, or
+nothing, so no one end follows from the text: the end is open on kk:t356-list-off-range.
+The end under the registry's decided default no-value (parameter list-off-range, kcore/open-points.toml).
+fl's application has no value, so q at an argument with no value has none (kk:t10-fn-innermost (2)):
+the start denotes nothing, and the end is done of the empty set (kk:t07-undefined-initial-term). The
+application sits in the start, so no kk:t03-applied-rule-blocks default is leaned on. Kept apart from
+c1610 (t799's point, {} under its default). It kills a mutant that answers the ticket, or any value,
+off the list at a negative length.
+'''
+
+[[end]]
+open = "kk:t356-list-off-range"
+
+[default_end]
+finals = []
+defaults = { list-off-range = "no-value" }

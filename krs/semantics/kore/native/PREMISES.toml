@@ -225,7 +225,7 @@ t178-rest-taken = ["defaults"]
 t179-rest-taken = ["defaults"]
 t447-rest-taken = ["defaults"]
 t448-letter-taken = ["defaults"]
-t448-description-taken = ["defaults"]
+t448-rest-taken = ["defaults"]
 t790-by-kywd-taken = ["defaults"]
 t790-by-id-taken = ["defaults"]
 t712-no-value-taken = ["defaults"]
@@ -452,6 +452,10 @@ t356-update-all-from-back-taken = ["defaults"]
 t356-fill-from-back-taken = ["defaults"]
 t456-rest-taken = ["defaults"]
 t456-update-top-bit-no-value = ["defaults"]
+# Lane T799: LIST.fill at a negative length, rest at kk:t799-list-fill-negative-length's points and at
+# kk:t356-list-off-range's.
+t799-rest-taken = ["defaults"]
+t356-rest-taken-fillnegative = ["defaults"]
 c1-list-in-empty-true = ["collections"]
 # KDMUTWAD: the family entries' own readings of t468's point at the world classes (t787 wIo, t775 wKrefl,
 # t781 wTimer, t788 wFfi) and at t792's undescribed KREFLECTION hooks, decided rest by t468's row:
@@ -484,6 +488,21 @@ t523-zero-called = ["hooks"]
 t535-base-sign-unchecked = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
 t537-denominator-sign-unchecked = ["hooks"]
+# MINTWIDTH (kore.k section 16): t454's per-instance test at the MINT hooks' {Width} declarations,
+# a literal at the instance's MInt sort marking its width (t454 (6), t427 (4)); two probes.
+t454-mint-instance-unread = ["hooks"]
+t454-mint-signature-by-declaration = ["hooks"]
+# MINTWIDTH2 (kore.k section 11, MINTSLICE, litOf): t800 (8)'s unruled \dv, a suffix other than a
+# numeral the sort's own marks write, answers its ticket on both paths; the guard dropped.
+t800-marks-part-unchecked = ["hooks"]
+# MINTWIDTH3: mint-kore-width's decided by-name (rel33b, rule t800-mint-width-by-name); its other
+# readings, by-nat and rest, taken.
+t800-by-nat-taken = ["hooks"]
+t800-rest-taken = ["hooks"]
+# WIDTHNAME: lengthMInt read, its result's width by name (rule t800-result-width-by-name); the width
+# read as none (by-nat's and rest's answer at a sort with no nat), and the band read signed (t538).
+t800-result-width-unread = ["hooks"]
+t538-signed-taken-length = ["defaults"]
 # HOOKEQB: a BOOL hook's own sentences, decided against the hook at every valuation of their Bool
 # variables (kk:t193-hook-eq-user, kk:t340-hook-eq-values).
 hook-eq-bool-unchecked = ["hooks"]

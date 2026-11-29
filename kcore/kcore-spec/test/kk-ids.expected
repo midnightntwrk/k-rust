@@ -24,6 +24,5 @@ short	kk:t405	KcoreSpec/Hooks.lean
 # Widened 2026-11-29: the match ignores case and also catches "the evaluating backend" in any wording;
 # seven rows that the narrower match missed are listed with the rest.
 reg-rule	kk:t330-ovl-fun-ctor	open-points.toml:constructor-overloading-function.reason
-reg-rule	kk:t448-replaceat-empty-off-range	open-points.toml:replaceat-empty-off-range.reason
 reg-rule	kk:t493-injective-attribute-alone	open-points.toml:injective-attribute-meaning.reason
 reg-rule	kk:t469-rangemap-element-choice-writings	open-points.toml:rangemap-element-injective.reason

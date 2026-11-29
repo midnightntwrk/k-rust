@@ -6979,17 +6979,18 @@ endmodule
         assert!(plain["result"].get("state").is_some(), "{plain:#}");
     }
 
-    /// A default run whose step writes `replaceAtBytes` of an empty source at an index past the
-    /// end takes krust's own pick `letter` at replaceat-empty-off-range, whose choice gives
-    /// `rest`: the answer lists it under `readings` and, beside them, under `picks` as
-    /// `{row, pick}`. A run that takes a decided reading only (rule-with-two-priorities'
-    /// `priority-smaller`) lists no `picks`. Under that pick the rule applies with no value on
-    /// its right-hand side, so the step also takes rule-blocks-with-undefined-result's default
-    /// `applied-blocks` (kk:t03-applied-rule-blocks): `go(abcd)` has no successor and is not
-    /// final, where under `undefined-rhs-does-not-block` it would be final. That reading is
-    /// decided, so it is under `readings` and not under `picks`. Moved: the pick was
-    /// chrchar-surrogate-number's `no-value` at `chrChar(55296)`, now that row's default and no
-    /// pick (cause: KCore's rel51).
+    /// A default run whose step writes `countAllOccurrences` where occurrences overlap (`"aa"`
+    /// in `"aaa"`) takes krust's own pick `left-to-right` at string-count-overlapping-occurrences,
+    /// whose choice gives `rest`: the answer lists it under `readings` and, beside them, under
+    /// `picks` as `{row, pick}`. The same step's count of the empty needle takes the decided
+    /// defaults of count-empty-needle (`description`) and search-at-length (`occurs-at-length`),
+    /// which are under `readings` and not under `picks`. A run that takes a decided reading only
+    /// (rule-with-two-priorities' `priority-smaller`) lists no `picks`. Moved: the pick was chrchar-surrogate-number's
+    /// `no-value` at `chrChar(55296)`, now that row's default and no pick (cause: KCore's rel51),
+    /// and then replaceat-empty-off-range's `letter` at `replaceAtBytes(abcd, 5, "")`, now no pick,
+    /// the row decided `description` (cause: KCore's rel44a). Each of those picks gave no value,
+    /// so the step also took rule-blocks-with-undefined-result's decided `applied-blocks`; the
+    /// picks left at `rest` rows each give a value, so no step here takes it.
     #[test]
     fn an_answer_lists_krusts_picks_beside_its_readings() {
         let mut service = RpcService::new(BackendSession::new(
@@ -6997,19 +6998,19 @@ endmodule
                 r#"[]
                 module TEST
                   hooked-sort SortInt{} [hook{}("INT.Int"), hasDomainValues{}()]
-                  hooked-sort SortBytes{} [hook{}("BYTES.Bytes"), hasDomainValues{}()]
+                  hooked-sort SortString{} [hook{}("STRING.String"), hasDomainValues{}()]
                   sort SortS{} []
-                  hooked-symbol replaceAtBytes{}(SortBytes{}, SortInt{}, SortBytes{}) : SortBytes{} [function{}(), hook{}("BYTES.replaceAt")]
-                  symbol go{}(SortBytes{}) : SortS{} [constructor{}(), functional{}()]
-                  symbol done{}(SortBytes{}) : SortS{} [constructor{}(), functional{}()]
-                  axiom{} \rewrites{SortS{}}(\and{SortS{}}(\top{SortS{}}(), go{}(B:SortBytes{})), \and{SortS{}}(\top{SortS{}}(), done{}(replaceAtBytes{}(B:SortBytes{}, \dv{SortInt{}}("5"), \dv{SortBytes{}}(""))))) [UNIQUE'Unds'ID{}("step")]
+                  hooked-symbol countAllOccurrences{}(SortString{}, SortString{}) : SortInt{} [function{}(), total{}(), hook{}("STRING.countAllOccurrences")]
+                  symbol go{}(SortString{}) : SortS{} [constructor{}(), functional{}()]
+                  symbol done{}(SortInt{}, SortInt{}) : SortS{} [constructor{}(), functional{}()]
+                  axiom{} \rewrites{SortS{}}(\and{SortS{}}(\top{SortS{}}(), go{}(S:SortString{})), \and{SortS{}}(\top{SortS{}}(), done{}(countAllOccurrences{}(S:SortString{}, \dv{SortString{}}("aa")), countAllOccurrences{}(S:SortString{}, \dv{SortString{}}(""))))) [UNIQUE'Unds'ID{}("step")]
                 endmodule []"#,
             )
             .unwrap(),
             "TEST",
         ));
         let state =
-            encode_kore(&parse_pattern(r#"go{}(\dv{SortBytes{}}("abcd"))"#).unwrap()).unwrap();
+            encode_kore(&parse_pattern(r#"go{}(\dv{SortString{}}("aaa"))"#).unwrap()).unwrap();
         let response = request(
             &mut service,
             1,
@@ -7019,14 +7020,15 @@ endmodule
         assert_eq!(
             response["result"]["readings"],
             json!([
-                { "parameter": "replaceat-empty-off-range", "reading": "letter" },
-                { "parameter": "rule-blocks-with-undefined-result", "reading": "applied-blocks" }
+                { "parameter": "count-empty-needle", "reading": "description" },
+                { "parameter": "search-at-length", "reading": "occurs-at-length" },
+                { "parameter": "string-count-overlapping-occurrences", "reading": "left-to-right" }
             ]),
             "{response:#}"
         );
         assert_eq!(
             response["result"]["picks"],
-            json!([{ "row": "replaceat-empty-off-range", "pick": "letter" }]),
+            json!([{ "row": "string-count-overlapping-occurrences", "pick": "left-to-right" }]),
             "{response:#}"
         );
         let state = encode_kore(&parse_pattern("a{}()").unwrap()).unwrap();

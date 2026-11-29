@@ -1364,13 +1364,16 @@ mod tests {
     /// Moved: rfind-below-zero, search-at-length, count-empty-needle, chrchar-surrogate-number
     /// and replace-empty-needle gave `rest` with krust's pick; the value krust computed there is
     /// now each row's default, decided and no pick, and find-negative-index is no row (cause:
-    /// KCore's rel51).
+    /// KCore's rel51). Moved: replaceat-empty-off-range gave `rest` with krust's picks `letter`
+    /// and `unspecified`; it is decided `description`, and `letter` is no decision (cause:
+    /// KCore's rel44a).
     #[test]
     fn krust_picks_at_rest_rows_are_not_decided() {
         for (parameter, pick) in [
-            ("replaceat-empty-off-range", "letter"),
+            // The mutant id of the row's krust column, a reading the row's `rest` does not admit.
+            ("string-count-overlapping-occurrences", "left-to-right"),
+            ("rangemap-choice-which-key", "least-first"),
             // krust's answer at a `total` symbol, the value the declaration gives, none named.
-            ("replaceat-empty-off-range", "unspecified"),
             ("float-to-int-non-finite", "unspecified"),
             // krust's own pick at `--Float` of a NaN, the format's one NaN.
             ("float-nan-sign-after-negation", "sign-kept"),
@@ -1409,6 +1412,16 @@ mod tests {
                 "{parameter} {default}"
             );
         }
+        // replaceat-empty-off-range, decided `description` since rel44a: its default is decided,
+        // and krust's former pick there, `letter`, is no decision.
+        assert!(is_decided(ParameterReading {
+            parameter: "replaceat-empty-off-range",
+            reading: "description",
+        }));
+        assert!(!is_decided(ParameterReading {
+            parameter: "replaceat-empty-off-range",
+            reading: "letter",
+        }));
     }
 
     /// A saved claim lists the readings its proof rests on (`kRustDecidedReadings`), and a later

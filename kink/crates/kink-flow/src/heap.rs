@@ -9,9 +9,21 @@
 //! reads ([`crate::jobs`]), so it narrowed every later pool of the command: on record30, every
 //! refusal at mutation 1 was the memory's, with at most 3 jobs in flight.
 //!
-//! [`release_freed`] is called when a pool of more than one worker thread has ended. It
-//! changes no object, so no answer, key, record, row or verdict depends on whether it ran:
-//! only how much memory the process holds afterwards.
+//! [`release_freed`] is called when a pool of more than one worker thread has ended, and again
+//! when the baseline results' rows have adopted the workers' runs (`crate::results`): each worker's
+//! runner is freed there, after the pool's trim, apart from the runs its row adopts. That second
+//! trim measured 3.62 GB to 3.36 GB at 77 programs with 8 jobs, in the same run. It changes no
+//! object, so no answer, key, record, row or verdict depends on whether it ran: only how much
+//! memory the process holds afterwards.
+//!
+//! What a trim cannot give back: the worker arenas' pages that hold a live object. At 77
+//! programs and 8 jobs, glibc's `malloc_stats` at the resolution of the list gave the calling
+//! thread's arena 1.14 GB in use of 1.14 GB, and each of the 8 worker arenas about 18 MB in use
+//! (what the workers made that outlives the pool) inside about 730 MB taken from the system:
+//! 1.30 GB in use against 3.36 GB resident, about 2 GB of it in the worker arenas' pages.
+//! One job had 1.31 GB in use at the same point, so that residue is fragmentation, not live
+//! state the jobs path keeps. jemalloc, preloaded in place of glibc's allocator, held 1.82 GB
+//! resident at the same point.
 
 /// Return the heap's free pages to the kernel: glibc's `malloc_trim(0)`, which trims every
 /// arena's free memory. Nothing on targets without glibc, whose allocators are not measured here.

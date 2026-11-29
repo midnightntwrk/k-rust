@@ -61,7 +61,9 @@ pub const FLOAT_ZERO_DIVISOR: &str = "float-zero-divisor";
 pub const FLOAT_FLOOR_INFINITY: &str = "float-floor-infinity";
 /// `FLOAT.rem` where the text gives no value.
 pub const FLOAT_REM_OFF_DOMAIN: &str = "float-rem-off-domain";
-/// `LIST.fill` at a negative length alone.
+/// `LIST.fill` at a negative length alone (kk:t799-list-fill-negative-length, decided
+/// `no-value`: the length counts the elements replaced, and no run holds a negative number of
+/// them). `LIST.fill` has no evaluator yet; when it has one, a negative length gives no value.
 pub const LIST_FILL_NEGATIVE_LENGTH: &str = "list-fill-negative-length";
 /// `KRYPTO.ecdsaPubKey` and `KRYPTO.ecdsaRecover` outside their documented inputs.
 pub const ECDSA_OFF_DOMAIN: &str = "ecdsa-off-domain";
@@ -123,10 +125,6 @@ pub const PENDING_ROWS: &[PendingRow] = &[
     PendingRow {
         name: FLOAT_REM_OFF_DOMAIN,
         point: "%Float where the text gives no value",
-    },
-    PendingRow {
-        name: LIST_FILL_NEGATIVE_LENGTH,
-        point: "fillList at a negative length alone",
     },
     PendingRow {
         name: ECDSA_OFF_DOMAIN,
@@ -376,7 +374,10 @@ mod tests {
     fn an_outside_domain_value_names_its_hooks_row() {
         // Moved: STRING.substr is classified outside-domain nowhere since its empty range strictly
         // inside became the registry row substr-empty-range-inside (asserted below).
-        assert_eq!(chosen_row("STRING.substr", ChosenClass::OutsideDomain), None);
+        assert_eq!(
+            chosen_row("STRING.substr", ChosenClass::OutsideDomain),
+            None
+        );
         // Moved: STRING.find is classified outside-domain nowhere since its negative start became
         // the registry row find-negative-index; moved too: STRING.rfind off the haystack is the
         // registry rows rfind-below-zero and rfind-direction, no class.
@@ -400,7 +401,13 @@ mod tests {
         // site classifies these hooks outside-domain, and signed-zero names its own row at
         // every hook. (`signFloat` of a NaN is no class either: the registry reading
         // float-nan-literal-identity.)
-        for hook in ["FLOAT.abs", "FLOAT.neg", "FLOAT.floor", "FLOAT.div", "FLOAT.sign"] {
+        for hook in [
+            "FLOAT.abs",
+            "FLOAT.neg",
+            "FLOAT.floor",
+            "FLOAT.div",
+            "FLOAT.sign",
+        ] {
             assert_eq!(chosen_row(hook, ChosenClass::OutsideDomain), None, "{hook}");
         }
         assert_eq!(

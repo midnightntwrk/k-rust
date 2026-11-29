@@ -1456,8 +1456,8 @@ fn evaluate_composed(
     // This one check stands for every reader and every namespace (`builtin_value_operands` says
     // which arguments each hook reads as builtin values).
     if let Some(facts) = facts
-        && let Some(argument) =
-            builtin_value_operands(hook, arguments).find(|argument| misread_by_name(argument, facts))
+        && let Some(argument) = builtin_value_operands(hook, arguments)
+            .find(|argument| misread_by_name(argument, facts))
     {
         return evaluation.exit(Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::ArgumentSortUnhooked {
@@ -1491,12 +1491,11 @@ fn evaluate_composed(
             // (`SortB` hooked `BOOL.Bool`), the value is an element of it, its domain being the
             // hook's (kk:t405-hook-attribute D; kk:t207-hook-result-sort (1): the value of a
             // hooked symbol is an element of its declared result sort), and it is placed there.
-            let (value, placed) = match facts
-                .and_then(|facts| at_declared_domain(&value, result_sort, facts))
-            {
-                Some(at_sort) => (at_sort, Some(value)),
-                None => (value, None),
-            };
+            let (value, placed) =
+                match facts.and_then(|facts| at_declared_domain(&value, result_sort, facts)) {
+                    Some(at_sort) => (at_sort, Some(value)),
+                    None => (value, None),
+                };
             // A builtin hook declared at a sort whose hook gives its values another kind (a sort
             // hooked `FLOAT.Float` under another name, a token sort for a `STRING` result) builds
             // a domain value of another kind than the definition gives its sort: no value of the
@@ -2127,9 +2126,8 @@ fn ffi_free(
     // and the hook stays one the dispatch does not evaluate (`evaluated::NOT_EVALUATED`): only
     // a declaration's result sort decides the site.
     let k = Sort::simple("SortK");
-    let holds_k = result_sort.is_none_or(|sort| {
-        *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort))
-    });
+    let holds_k = result_sort
+        .is_none_or(|sort| *sort == k || facts.is_some_and(|facts| facts.check_subsort(&k, sort)));
     if holds_k {
         return Ok(BuiltinResult::Unsupported(
             UnsupportedHookReason::NotImplemented,
@@ -3135,11 +3133,10 @@ fn answered_at_open_point(
             // The reading taken states nothing at this instance ("as rest leaves it"): the
             // application left unevaluated is its answer, as `rest`'s below.
             Some(Stated::Nothing) => unknown(),
-            // The reading taken computes nothing here. Under `rest` (a default's, as at
-            // replaceat-empty-off-range) the application left unevaluated with its definedness
-            // unknown is the reading's answer: `rest` holds of the application only what holds
-            // under every interpretation, which is exactly that. The reading is recorded (above)
-            // and the run goes on.
+            // The reading taken computes nothing here. Under `rest` (a default's) the
+            // application left unevaluated with its definedness unknown is the reading's answer:
+            // `rest` holds of the application only what holds under every interpretation, which
+            // is exactly that. The reading is recorded (above) and the run goes on.
             None => unknown(),
         }),
         crate::open_point::Answer::Withhold => Ok(unknown()),
@@ -4833,9 +4830,14 @@ mod tests {
     /// `symbol`, an ordinary constructor, with its one value stated (form F1) as a kompiled text
     /// states it: no equality over it rests on kk:t400-ctor-functional's reading.
     fn stated(mut symbol: Symbol) -> Symbol {
-        symbol.attributes = symbol.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        symbol.attributes =
+            symbol
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
         symbol
     }
 
@@ -4895,9 +4897,14 @@ mod tests {
             );
         }
         let mut stated = Symbol::constructor("unit", vec![], k);
-        stated.attributes = stated.attributes.with_stated_facts(
-            crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-        );
+        stated.attributes =
+            stated
+                .attributes
+                .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                    true,
+                    false,
+                    Default::default(),
+                ));
         let stated = term(&Arc::new(stated));
         assert_eq!(evaluate_equality(&stated, &stated, None), Some(true));
     }
@@ -5154,7 +5161,10 @@ mod tests {
             (at(float("0.0"), float("1.0")), false),
             (at(float("0.0"), float("-0.0f")), false),
         ];
-        assert_eq!(in_mode(ReadingMode::Strict, || evaluate(&zeros)), Err(point));
+        assert_eq!(
+            in_mode(ReadingMode::Strict, || evaluate(&zeros)),
+            Err(point)
+        );
         assert_eq!(
             in_mode(ReadingMode::Default, || evaluate(&zeros)),
             Ok((
@@ -5621,8 +5631,8 @@ mod tests {
         for (left, right, expected) in cases {
             for (left, right) in [(&left, &right), (&right, &left)] {
                 let arguments = [left.clone(), right.clone()];
-                let reads_one_value = expected == Some(true)
-                    && left.constructor_resting_on_one_value().is_some();
+                let reads_one_value =
+                    expected == Some(true) && left.constructor_resting_on_one_value().is_some();
                 let result = |hook| {
                     let scope = crate::open_point::ReadingScope::enter(
                         crate::open_point::ReadingMode::Default,
@@ -7824,9 +7834,14 @@ mod tests {
         };
         // The free constructors are ordinary ones, their one value stated (form F1).
         let ordinary = |attributes: &mut SymbolAttributes| {
-            *attributes = attributes.clone().with_stated_facts(
-                crate::term::StatedSymbolFacts::new(true, false, Default::default()),
-            );
+            *attributes =
+                attributes
+                    .clone()
+                    .with_stated_facts(crate::term::StatedSymbolFacts::new(
+                        true,
+                        false,
+                        Default::default(),
+                    ));
         };
         let c = symbol("c", 1, &ordinary);
         let d = symbol("d", 1, &ordinary);
@@ -8078,7 +8093,12 @@ mod tests {
         // `signFloat` of a NaN is no class: its sign is the decided registry point
         // nan-literal-identity, read in the evaluator (`float::float_sign`).
         assert_eq!(
-            chosen_value("FLOAT.sign", &[float_term("NaN")], HookOutcome::Unknown, false),
+            chosen_value(
+                "FLOAT.sign",
+                &[float_term("NaN")],
+                HookOutcome::Unknown,
+                false
+            ),
             None
         );
         let zeros = [float_term("0.0"), float_term("-0.0")];
