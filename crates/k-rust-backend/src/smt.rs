@@ -1791,8 +1791,21 @@ impl TranslationState {
                     self.translate_predicate(right)?,
                 ],
             )),
+            // A constructor-like term is defined, its collections binding each key once: two
+            // keys (elements) that differ only at the two zero tokens of a Float format are two
+            // only under `written-sign` of float-zero-literal-sign, so `true` there is stated
+            // where the translation takes it (`open_point::decides_symbolically`), in a
+            // default-mode scope, which records it. Elsewhere the domain is read as any other
+            // term's below, which states no more than the definition does and holds in every
+            // reading.
             Predicate::Ceil(term) | Predicate::Defined(term)
-                if term.attributes().constructor_like =>
+                if term.attributes().constructor_like
+                    && (term.attributes().ceil_free()
+                        || !holds_zero_sign_keys(term)
+                        || crate::open_point::decides_symbolically(
+                            crate::open_point::OpenPoint::FLOAT_ZERO_LITERAL_SIGN,
+                            &[Some(crate::open_point::WRITTEN_SIGN)],
+                        )) =>
             {
                 Ok(SExpr::atom("true"))
             }
@@ -2766,6 +2779,50 @@ fn translate_query_in_state(
 /// a library caller's terms (a rewrite rule that would introduce one is refused at load,
 /// `RulePatternError::UnboundSetVariable`).
 /// `holds_set_variable` is one look, so a term without one costs nothing here.
+/// Whether `term` holds a map or a set two of whose keys (elements) differ only at the two zero
+/// tokens of a Float format (`head::ReadingPair::FloatZeroSigns`): that the collection binds
+/// them as two keys rests on `written-sign` of float-zero-literal-sign. Only the nodes holding
+/// such a token are visited (`Term::holds_reading_float`, hereditary), and only their keys that
+/// hold one are compared, as a pair that differs only at a zero token holds one on each side.
+fn holds_zero_sign_keys(term: &Term) -> bool {
+    use crate::term::head::ReadingPair;
+    let zero_pair = |keys: &[&Term]| {
+        keys.iter().enumerate().any(|(index, left)| {
+            keys[index + 1..].iter().any(|right| {
+                matches!(
+                    crate::definedness::terms_apart_reading_free_or_pair(None, left, right),
+                    Err(Some(ReadingPair::FloatZeroSigns))
+                )
+            })
+        })
+    };
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if !term.holds_reading_float() {
+            continue;
+        }
+        let keys: Vec<&Term> = if let TermKind::Map { entries, .. } = term.kind() {
+            entries
+                .iter()
+                .map(|(key, _)| key)
+                .filter(|key| key.holds_reading_float())
+                .collect()
+        } else if let TermKind::Set { elements, .. } = term.kind() {
+            elements
+                .iter()
+                .filter(|element| element.holds_reading_float())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if zero_pair(&keys) {
+            return true;
+        }
+        pending.extend(crate::term::immediate_children(term.kind()));
+    }
+    false
+}
+
 fn may_denote_several(term: &Term) -> bool {
     let mut pending = vec![term];
     while let Some(term) = pending.pop() {
@@ -5506,6 +5563,94 @@ mod tests {
                     assert_eq!(scope.readings(), [], "{opened}");
                     assert_eq!(scope.opened(), None, "{opened}");
                 }
+            }
+        }
+    }
+
+    /// float-zero-literal-sign at the translation of a constructor-like term's domain: a set
+    /// holding `0.0` and `-0.0` is defined, its two elements two, only under `written-sign`. A
+    /// default-mode translation states `true` and records it; a strict one, a withholding one
+    /// and one in no scope read the domain as any term's, here an opaque atom, which holds in
+    /// every reading, and neither take the reading nor stop. A set of `0.0` and `1.0`, or of
+    /// `0.0` and the zero of another format, is defined in every reading, and an equality of
+    /// the two zeros is stated over two unrelated constants: neither reads anything.
+    #[test]
+    fn a_domain_resting_on_two_zero_keys_reads_written_sign_symbolically() {
+        use crate::open_point::{
+            OpenPoint, ParameterReading, ReadingMode, ReadingScope, WRITTEN_SIGN,
+        };
+        use crate::term::{CollectionSymbols, DomainKind, ListDefinition, SetSortKind};
+        let point = OpenPoint::FLOAT_ZERO_LITERAL_SIGN;
+        let float_sort = Sort::builtin(BuiltinSort::Float);
+        let float = |text: &str| Term::domain_value_of(DomainKind::Float, float_sort, text);
+        let definition = Arc::new(ListDefinition {
+            symbols: CollectionSymbols {
+                unit: "setUnit".into(),
+                element: "setItem".into(),
+                concat: "setConcat".into(),
+            },
+            element_sort: float_sort,
+            list_sort: "SortFloatSet".into(),
+            set_kind: SetSortKind::Library,
+        });
+        let set = |elements: &[&str]| {
+            Term::set(
+                Arc::clone(&definition),
+                elements.iter().map(|text| float(text)).collect(),
+                None,
+            )
+        };
+        let translate = |predicate: &Predicate| {
+            TranslationState::new()
+                .translate_predicate(predicate)
+                .unwrap()
+                .to_string()
+        };
+        let zero_set = set(&["0.0", "-0.0"]);
+        assert!(zero_set.attributes().constructor_like && !zero_set.attributes().ceil_free());
+        let zeros = Predicate::Ceil(zero_set);
+        let reading_free = [
+            (Predicate::Ceil(set(&["0.0", "1.0"])), "true"),
+            (Predicate::Ceil(set(&["0.0", "-0.0f"])), "true"),
+            (
+                Predicate::Equals(float("0.0"), float("-0.0")),
+                "(= SMT-1 SMT-2)",
+            ),
+        ];
+        for opened in [0, 1, 2, 3] {
+            let scope = match opened {
+                0 => Some(ReadingScope::enter(ReadingMode::Default)),
+                1 => Some(ReadingScope::enter(ReadingMode::Strict)),
+                2 => Some(ReadingScope::withholding()),
+                _ => None,
+            };
+            for (predicate, expected) in &reading_free {
+                assert_eq!(translate(predicate), *expected, "{opened} {predicate:?}");
+            }
+            if let Some(scope) = scope {
+                assert_eq!(scope.readings(), [], "{opened}");
+                assert_eq!(scope.opened(), None, "{opened}");
+            }
+        }
+        {
+            let scope = ReadingScope::enter(ReadingMode::Default);
+            assert_eq!(translate(&zeros), "true");
+            assert_eq!(scope.opened(), None);
+            assert_eq!(
+                scope.readings(),
+                [ParameterReading::of(point, WRITTEN_SIGN)]
+            );
+        }
+        for opened in [1, 2, 3] {
+            let scope = match opened {
+                1 => Some(ReadingScope::enter(ReadingMode::Strict)),
+                2 => Some(ReadingScope::withholding()),
+                _ => None,
+            };
+            assert_eq!(translate(&zeros), "SMT-1", "{opened}");
+            if let Some(scope) = scope {
+                assert_eq!(scope.readings(), [], "{opened}");
+                assert_eq!(scope.opened(), None, "{opened}");
             }
         }
     }
