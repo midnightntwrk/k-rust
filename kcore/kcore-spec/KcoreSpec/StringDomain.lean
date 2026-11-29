@@ -274,11 +274,13 @@ I + |S| = |D|). -/
 def replaceAt (d : List Char) (i : Int) (s : List Char) : Option (List Char) :=
   if 0 ≤ i ∧ i + s.length ≤ d.length then some (d.take i.toNat ++ s ++ d.drop (i.toNat + s.length)) else none
 
-/-- `memsetBytes(D, I, N, V)`: D with the bytes I … I + N − 1 set to V's byte (`Int2Bytes(1, V, _)`, V
-mod 256); none unless 0 ≤ I, 0 ≤ N, I + N ≤ |D| (the N bytes are bytes of D, the last one included
-at I + N = |D|) and −128 ≤ V ≤ 127. -/
+/-- `memsetBytes(D, I, N, V)` replaces the N bytes starting at I with V mod 256 (domains.md:2158-2160), for −128 ≤ V ≤ 127.
+At N = 0 this returns D at every integer I. The replacement uses no position of D, and the exception sentence specifies no result there (kk:t449-memset-end-bound (4)).
+A positive count requires 0 ≤ I and I + N ≤ |D|. -/
 def memset (d : List Char) (i n v : Int) : Option (List Char) :=
-  if 0 ≤ i ∧ 0 ≤ n ∧ i + n ≤ d.length ∧ -128 ≤ v ∧ v ≤ 127 then
+  if v < -128 ∨ 127 < v then none
+  else if n = 0 then some d
+  else if 0 ≤ i ∧ 0 < n ∧ i + n ≤ d.length then
     some (d.take i.toNat ++ List.replicate n.toNat (byte (v % 256).toNat) ++ d.drop (i.toNat + n.toNat))
   else none
 
@@ -329,6 +331,10 @@ theorem replaceAt_mem {d s r : List Char} {i : Int} {ch : Char} (h : replaceAt d
 theorem memset_mem {d r : List Char} {i n v : Int} {ch : Char} (h : memset d i n v = some r) (hc : ch ∈ r) :
     ch ∈ d ∨ ch.toNat < 256 := by
   unfold memset at h
+  split at h
+  · cases h
+  split at h
+  · cases h; exact Or.inl hc
   split at h
   · cases h
     rcases KStr.take_drop_mem hc with hc | hc

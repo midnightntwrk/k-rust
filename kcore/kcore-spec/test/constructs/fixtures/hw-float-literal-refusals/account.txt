@@ -11,17 +11,9 @@ user module E6-FLOAT-LITERALS: 498 sentences
   1 inert parametricFunctional [generated]
   11 inert noJunk [generated]
   1 inert simplification [generated]
-stage refusals (of sentences classified read): 5
-  5 literal
-      sentence 370 (Lbl'-LT-'generatedTop'-GT-'): literal (1.0p1x8)
-        [user] (no label) at e6-float-literals.k:7: axiom{} \rewrites{SortGeneratedTopCell{}}(\and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgo{}(\dv{SortInt{}}("1"))), Var'Unds'DotVar1:SortK{})), Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()), \and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKIt …
-      sentence 381 (Lbl'-LT-'generatedTop'-GT-'): literal (0.3p4x1)
-        [user] (no label) at e6-float-literals.k:8: axiom{} \rewrites{SortGeneratedTopCell{}}(\and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgo{}(\dv{SortInt{}}("2"))), Var'Unds'DotVar1:SortK{})), Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()), \and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKIt …
-      sentence 390 (Lbl'-LT-'generatedTop'-GT-'): literal (1e400)
-        [user] (no label) at e6-float-literals.k:9: axiom{} \rewrites{SortGeneratedTopCell{}}(\and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgo{}(\dv{SortInt{}}("3"))), Var'Unds'DotVar1:SortK{})), Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()), \and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKIt …
-      sentence 391 (Lbl'-LT-'generatedTop'-GT-'): literal (1e-400)
-        [user] (no label) at e6-float-literals.k:10: axiom{} \rewrites{SortGeneratedTopCell{}}(\and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgo{}(\dv{SortInt{}}("4"))), Var'Unds'DotVar1:SortK{})), Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()), \and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKIt …
+stage refusals (of sentences classified read): 1
+  1 literal
       sentence 392 (Lbl'-LT-'generatedTop'-GT-'): literal (1.25p2x2)
         [user] (no label) at e6-float-literals.k:11: axiom{} \rewrites{SortGeneratedTopCell{}}(\and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKItem{}}(Lblgo{}(\dv{SortInt{}}("5"))), Var'Unds'DotVar1:SortK{})), Var'Unds'DotVar0:SortGeneratedCounterCell{}), \top{SortGeneratedTopCell{}}()), \and{SortGeneratedTopCell{}}(Lbl'-LT-'generatedTop'-GT-'{}(Lbl'-LT-'k'-GT-'{}(kseq{}(inj{SortExp{}, SortKIt …
-finish: sentence 370 (Lbl'-LT-'generatedTop'-GT-'): literal (1.0p1x8)
+finish: sentence 392 (Lbl'-LT-'generatedTop'-GT-'): literal (1.25p2x2)
 (exit 0)

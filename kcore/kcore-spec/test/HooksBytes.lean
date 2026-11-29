@@ -52,7 +52,7 @@
   | row | prose | where `hook` gives no value | silent predicate |
   |---|---|---|---|
   | `BYTES.replaceAt` | DOM 2143-2147 | index < 0 or index + N > length | empty src |
-  | `BYTES.memset` | DOM 2158-2164 "This will throw an exception if `index` + `count` is not a valid index. The acceptable range of values for `v` is -128 to 127. This will throw an exception if `v` is outside of this range"; 2167, no `total` | index < 0, count < 0, index + count > length, v < -128, v > 127 (`memset_none`); a value at index + count = length, the count bytes being the last ones (ruling 2) | false at negative counts, nonempty negative starts and empty off-range writes with signed-byte v |
+  | `BYTES.memset` | DOM 2158-2164, 2167 | count < 0, v outside −128 … 127, or count > 0 with index < 0 or index + count > length (`memset_none`) | false at negative counts and nonempty negative starts |
   | `BYTES.int2bytes` | DOM 2065-2072; `total` 2083 | length < 0 (`int2Bytes_none`), and an Endianness that is no constructor of BYTES | true at every argument list: a negative length is not described, and `total` says a value exists, not which |
   | `BYTES.bytes2int` | DOM 2059-2063; `total` 2082 | nowhere at an argument list of the signature under `shapesOK` (`covered_bytes2Int`): only at an Endianness or Signedness that is no constructor of BYTES (DOM 2043-2044, 2053-2054 give two each) | true at every argument list; the region is empty where the two sorts have only BYTES' constructors, so the prose covers every argument list there |
 
@@ -370,15 +370,25 @@ theorem replaceAt_none (d : String) (i : Int) (s : String) : hook bytesReplaceAt
   · rename_i h; exact ⟨fun h' => (nomatch h'), fun h' => by omega⟩
   · rename_i h; exact ⟨fun _ => by omega, fun _ => rfl⟩
 
-/-- `memsetBytes`: no value at a negative index or count, an end index + count beyond the length, or
-`v` off -128 … 127; a value elsewhere, the boundary index + count = length included. -/
+/-- With zero bytes to replace, every integer index yields the destination. -/
+theorem memset_zero (d : String) (i v : Int) (lo : -128 ≤ v) (hi : v ≤ 127) :
+    hook bytesMemset [bv d, int i, int 0, int v] = some (some (bv d)) := by
+  rw [memset_hook]
+  simp [KBytes.memset, Int.not_lt.mpr lo, Int.not_lt.mpr hi, bytesV, bv]
+
+/-- A negative count or a value outside −128 … 127 always fails.
+Only a positive count requires the replaced bytes to lie within the destination. -/
 theorem memset_none (d : String) (i n v : Int) : hook bytesMemset [bv d, int i, int n, int v] = some none ↔
-    (i < 0 ∨ n < 0 ∨ (d.toList.length : Int) < i + n ∨ v < -128 ∨ 127 < v) := by
+    (n < 0 ∨ v < -128 ∨ 127 < v ∨ (0 < n ∧ (i < 0 ∨ (d.toList.length : Int) < i + n))) := by
   rw [memset_hook, Option.some.injEq, Option.map_eq_none_iff]
   unfold KBytes.memset
   split
-  · rename_i h; exact ⟨fun h' => (nomatch h'), fun h' => by omega⟩
-  · rename_i h; exact ⟨fun _ => by omega, fun _ => rfl⟩
+  · exact ⟨fun _ => by omega, fun _ => rfl⟩
+  split
+  · exact ⟨fun h => (nomatch h), fun h => by omega⟩
+  split
+  · exact ⟨fun h => (nomatch h), fun h => by omega⟩
+  · exact ⟨fun _ => by omega, fun _ => rfl⟩
 
 /-- `Int2Bytes(length, I, E)` at an Endianness of BYTES: no value exactly at a negative length. -/
 theorem int2Bytes_none (l v : Int) (e : Bool) : hook int2Bytes [int l, int v, en e] = some none ↔ l < 0 := by
@@ -706,6 +716,7 @@ character: `a` is 97 (0x61), `A` 65, `X` 88, `Y` 89; `\x00`, `\x01`, `\x80`, `\x
 - `memsetBytes` (2158-2160): `b"abcd"` except the 2 bytes starting at index 1 replaced with 2 bytes
   of value `Int2Bytes(1, 65, _)`, the byte 65 (`A`): `aAAd`; of value `Int2Bytes(1, -1, _)`, ff
   (above): a ff ff d; the 2 bytes starting at index 2, the last two: `abAA` (ruling 2).
+  Setting zero bytes at −1 or 5 returns `abcd` because neither write uses a position of the destination.
 - `padRightBytes`, `padLeftBytes` (2172-2174): `b"a"` to length 3 with 0 on the right, a 00 00; with
   255 on the left, ff ff a; `b"abc"` to length 2 is already at least 2 long: `abc` (2174-2176).
 - `reverseBytes` (2191): `cba`. `lengthBytes` (2201): 00 ff `a` has 3 bytes; `.Bytes` has 0 (2030).
@@ -726,6 +737,8 @@ def vals : List Pt :=
    ⟨bytesReplaceAt, [b "abcd", int 1, b "XY"], b "aXYd"⟩,
    ⟨bytesReplaceAt, [b "abcd", int 2, b "XY"], b "abXY"⟩, ⟨bytesReplaceAt, [b "abcd", int 4, b ""], b "abcd"⟩,
    ⟨bytesMemset, [b "abcd", int 2, int 2, int 65], b "abAA"⟩,
+   ⟨bytesMemset, [b "abcd", int (-1), int 0, int 0], b "abcd"⟩,
+   ⟨bytesMemset, [b "abcd", int 5, int 0, int 0], b "abcd"⟩,
    ⟨bytesMemset, [b "abcd", int 1, int 2, int 65], b "aAAd"⟩,
    ⟨bytesMemset, [b "abcd", int 1, int 2, int (-1)], b "a\xff\xffd"⟩,
    ⟨bytesPadRight, [b "a", int 3, int 0], b "a\x00\x00"⟩, ⟨bytesPadRight, [b "abc", int 2, int 0], b "abc"⟩,
@@ -767,8 +780,6 @@ end -1 + 2 = 1 within the bytes, and the end -1 + 3 = 2 = the length (2146-2147,
 def bots : List Pt :=
   [⟨bytesMemset, [b "abcd", int (-1), int 2, int 0], b ""⟩,
    ⟨bytesMemset, [b "abcd", int 0, int (-1), int 0], b ""⟩,
-   ⟨bytesMemset, [b "abcd", int 5, int 0, int 0], b ""⟩,
-   ⟨bytesMemset, [b "abcd", int (-1), int 0, int 0], b ""⟩,
    ⟨bytesUpdate, [b "abc", int (-1), int 0], b ""⟩, ⟨bytesUpdate, [b "abc", int 3, int 0], b ""⟩,
    ⟨bytesUpdate, [b "abc", int 0, int 256], b ""⟩, ⟨bytesUpdate, [b "abc", int 0, int (-1)], b ""⟩,
    ⟨bytesGet, [b "abc", int (-1)], int 0⟩, ⟨bytesGet, [b "abc", int 3], int 0⟩,
