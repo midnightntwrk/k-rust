@@ -389,7 +389,10 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 # point at, with t468's readings and this row) and IO.remove declared without its one-value fact
 # (kk:t771-io-world-hooks (13)); the application stays a residual (the gate's KK-WAVE0-S2-HOOK it
 # answered before). Alternative: closure-none, t468-world-closure-none-taken (c995), {} in place of the
-# residual final.
+# residual final. The family entries' own readings at each class (KDMUTWAD): closure-none,
+# t787-/t775-/t781-/t788-closure-none-taken (c995, c1276, c1278, c1280); any-member,
+# t787-/t775-/t781-/t788-any-member-taken and t792-any-member-taken (the dropped controls c1275,
+# c1277, c1279, c1281, c1282: {d} in place of KK-EQ-SILENT).
 [[default]]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
