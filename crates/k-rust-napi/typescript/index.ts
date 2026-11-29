@@ -1549,6 +1549,14 @@ export interface SearchOptions {
   maxSimplificationIterations?: number
   /** How the search reads the parameters of KCore's registry (default 'default'). */
   readingMode?: ReadingMode
+  /**
+   * Named readings the search runs under, each a reading id `kk:<entry>#<reading>` or
+   * `kk:<entry>/<point>#<reading>`: at a point they name the search takes their reading, in
+   * either mode, and every state's `readings` lists them; elsewhere it reads as `readingMode`
+   * says. A malformed list, or a reading krust has no path for (or one the definition's load
+   * contradicts), is refused before the search runs. Only `search` and `searchPaths` read it.
+   */
+  readings?: string[]
   schemaVersion?: number
 }
 
