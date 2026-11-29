@@ -1,7 +1,8 @@
 //! What krust answers at registry rows whose reading it once took silently, each shown on a
 //! small text. When krust's behaviour at a row is changed to record its reading, the test of that
 //! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
-//! `overload-uncovered-arguments` and `cell-below-its-collection`, below).
+//! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`
+//! and `binder-middle-capture`, below).
 //!
 //! The rows where krust still takes a reading without recording it, each with its ticket (a
 //! strict run does not stop at any of them):
@@ -20,11 +21,6 @@
 //!   krust-bytes-pad-fewest.
 //! - `substitution-variable-position`: variable-last in `substOne`; ticket
 //!   krust-substitution-variable-position.
-//! - `binder-middle-variable-position` and `binder-middle-capture` (kk:t796, KCore rel30): the
-//!   same substitution reads a binder's middle nonterminals as variable-last, and at the capture
-//!   case gives the text's own value (`let y = y in y` for `(let y = x in y)[y / x]`) where
-//!   binder-middle-capture's default `rest` names none, so no pick is recorded and a strict run
-//!   does not stop; ticket krust-binder-middle-substitution.
 //! - `claim-without-path-attribute`: claim-all-path in the frontend's claim KORE; ticket
 //!   krust-claim-without-path-attribute.
 //! - `claim-unmentioned-counter`: counter-any in the frontend's claim KORE; ticket
@@ -2031,6 +2027,206 @@ fn a_cell_injected_into_its_list_collection_is_the_one_instance_list() {
             leaves(&definition, &stuck, mode),
             vec![(true, internal_term(&definition, &stuck), 0)],
             "{mode:?}"
+        );
+    }
+}
+
+/// kk:t796-binder-middle-nonterminals' production `syntax Exp ::= "let" KVar "=" Exp "in" Exp
+/// [binder]`, a binder of three nonterminals, and the rule `go(B) => done(B[REPLACEMENT /
+/// VARIABLE])`, whose substitution a step computes at the body the run starts from.
+fn binder_middle_text(replacement: &str, variable: &str) -> BackendDefinition {
+    let application = subst_one("B:SortExp{}", replacement, variable);
+    load(&format!(
+        r#"
+  hooked-sort SortKVar{{}} [hook{{}}("KVAR.KVar"), hasDomainValues{{}}()]
+  sort SortExp{{}} []
+  sort SortC{{}} []
+  symbol inj{{From, To}}(From) : To [sortInjection{{}}()]
+  axiom{{R}} \exists{{R}}(Val:SortExp{{}},
+      \equals{{SortExp{{}}, R}}(Val:SortExp{{}}, inj{{SortKVar{{}}, SortExp{{}}}}(From:SortKVar{{}})))
+      [subsort{{SortKVar{{}}, SortExp{{}}}}()]
+  symbol letE{{}}(SortKVar{{}}, SortExp{{}}, SortExp{{}}) : SortExp{{}}
+    [constructor{{}}(), functional{{}}(), injective{{}}(), binder{{}}()]
+  hooked-symbol substOne{{}}(SortExp{{}}, SortExp{{}}, SortKVar{{}}) : SortExp{{}}
+    [function{{}}(), hook{{}}("SUBSTITUTION.substOne")]
+  symbol go{{}}(SortExp{{}}) : SortC{{}} [constructor{{}}()]
+  symbol done{{}}(SortExp{{}}) : SortC{{}} [constructor{{}}()]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(go{{}}(B:SortExp{{}}), \top{{SortC{{}}}}()),
+      \and{{SortC{{}}}}(done{{}}({application}), \top{{SortC{{}}}}())
+  ) [label{{}}("subst")]
+"#
+    ))
+}
+
+/// The `KVar` token `name`.
+fn kvar_token(name: &str) -> String {
+    format!(r#"\dv{{SortKVar{{}}}}("{name}")"#)
+}
+
+/// The `KVar` token `name` at the sort `Exp`.
+fn exp_var(name: &str) -> String {
+    format!("inj{{SortKVar{{}}, SortExp{{}}}}({})", kvar_token(name))
+}
+
+/// `let NAME = MIDDLE in BODY`.
+fn let_in(name: &str, middle: &str, body: &str) -> String {
+    format!("letE{{}}({}, {middle}, {body})", kvar_token(name))
+}
+
+/// `T[A / B]`.
+fn subst_one(body: &str, replacement: &str, variable: &str) -> String {
+    format!(
+        "substOne{{}}({body}, {replacement}, {})",
+        kvar_token(variable)
+    )
+}
+
+/// `go(BODY)`.
+fn go(body: &str) -> String {
+    format!("go{{}}({body})")
+}
+
+/// The leaves of the run of `definition` from `go(body)` in reading mode `mode`, evaluated as
+/// an execution: the names `substOne` gives under a binder are the class `fresh-name`, which
+/// only an execution takes (`builtin::chosen_value`).
+fn executing(definition: &BackendDefinition, body: &str, mode: ReadingMode) -> Vec<ExecutionLeaf> {
+    k_rust_backend::rewrite::execute_with_solver(
+        definition,
+        Pattern {
+            term: internal_term(definition, &go(body)),
+            constraints: Vec::new(),
+        },
+        ExecutionOptions {
+            reading_mode: mode,
+            evaluation: k_rust_backend::evaluation::EvaluationMode::Execution,
+            ..ExecutionOptions::default()
+        },
+        &k_rust_backend::smt::NoSolver,
+    )
+    .leaves
+}
+
+/// Whether `reason` is the point `point`.
+fn names_point(reason: &IndeterminateReason, point: &str) -> bool {
+    matches!(
+        reason,
+        IndeterminateReason::OpenPoint { point: at, .. } if at.parameter_name() == point
+    )
+}
+
+/// binder-middle-variable-position (kk:t796-binder-middle-nonterminals, point kvar-position,
+/// decided variable-last): `(let x = x in x)[y / x]`. The middle `x` lies outside the bound term
+/// and is replaced, the last is bound and kept; which argument is the KVar decides the value
+/// (`variable-first` gives the term unchanged). A default-mode run takes `variable-last`,
+/// records it, and steps to `done(let x = y in x)`; a strict run stops before the step at the
+/// point. Moved: krust gave the value with no record and a strict run stepped too (ticket
+/// krust-binder-middle-substitution).
+#[test]
+fn a_binder_middle_substitution_records_its_variable_position() {
+    let body = let_in("x", &exp_var("x"), &exp_var("x"));
+    let definition = binder_middle_text(&exp_var("y"), "x");
+    let replaced = internal_term(
+        &definition,
+        &format!("done{{}}({})", let_in("x", &exp_var("y"), &exp_var("x"))),
+    );
+    let default = executing(&definition, &body, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == replaced
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [ParameterReading {
+                    parameter: "binder-middle-variable-position",
+                    reading: "variable-last",
+                }]
+        ),
+        "{default:#?}"
+    );
+    let strict = executing(&definition, &body, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &go(&body))
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "binder-middle-variable-position"))
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+}
+
+/// binder-middle-capture (kk:t796-binder-middle-nonterminals, point middle-scope, decided
+/// `rest`): `(let y = x in y)[y / x]`, the replacement `y` landing in the middle nonterminal and
+/// holding the binder's bound variable free. The default `rest` names no value, so a
+/// default-mode run gives none: its one leaf holds the application unevaluated, not the text's
+/// `let y = y in y` nor a renamed term, and records `rest` (beside `variable-last`, under which
+/// the case arises). A strict run stops before the step at the point. Moved: krust gave `let y = y in y`
+/// with no record and a strict run stepped to it (ticket krust-binder-middle-substitution).
+#[test]
+fn a_binder_middle_capture_gives_no_value() {
+    let body = let_in("y", &exp_var("x"), &exp_var("y"));
+    let definition = binder_middle_text(&exp_var("y"), "x");
+    let text_value = internal_term(
+        &definition,
+        &format!("done{{}}({})", let_in("y", &exp_var("y"), &exp_var("y"))),
+    );
+    let strict = executing(&definition, &body, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if leaf.pattern.term == internal_term(&definition, &go(&body))
+                && matches!(&leaf.halt_reason, HaltReason::Indeterminate(reason)
+                    if names_point(reason, "binder-middle-capture"))
+                && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+    let unevaluated = internal_term(
+        &definition,
+        &format!("done{{}}({})", subst_one(&body, &exp_var("y"), "x")),
+    );
+    assert_ne!(unevaluated, text_value);
+    let default = executing(&definition, &body, ReadingMode::Default);
+    assert!(
+        matches!(
+            default.as_slice(),
+            [leaf] if leaf.pattern.term == unevaluated
+                && matches!(leaf.halt_reason, HaltReason::Stuck)
+                && leaf.readings() == [
+                    ParameterReading {
+                        parameter: "binder-middle-capture",
+                        reading: "rest",
+                    },
+                    ParameterReading {
+                        parameter: "binder-middle-variable-position",
+                        reading: "variable-last",
+                    },
+                ]
+        ),
+        "{default:#?}"
+    );
+}
+
+/// Contrast: `(let x = w in x)[y / x]`, whose middle holds neither `x` nor `y`, is the same
+/// middle under every reading of binder-middle-variable-position, so the step reads no row
+/// of kk:t796-binder-middle-nonterminals: both modes step to `done(let x = w in x)` and record
+/// nothing.
+#[test]
+fn a_binder_middle_holding_neither_kvar_reads_no_row() {
+    let body = let_in("x", &exp_var("w"), &exp_var("x"));
+    let definition = binder_middle_text(&exp_var("y"), "x");
+    let unchanged = internal_term(&definition, &format!("done{{}}({body})"));
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        let leaves = executing(&definition, &body, mode);
+        assert!(
+            matches!(
+                leaves.as_slice(),
+                [leaf] if leaf.pattern.term == unchanged
+                    && matches!(leaf.halt_reason, HaltReason::Stuck)
+                    && leaf.readings().is_empty()
+            ),
+            "{mode:?}: {leaves:#?}"
         );
     }
 }
