@@ -1677,7 +1677,7 @@ Each of the 48 programs starts a fresh interpreter and calls one of t356's six L
 `L2` is `ListItem(1) ListItem(2)` and `L4` is `ListItem(1) ListItem(2) ListItem(3) ListItem(4)`. [K fixture](evidence-probe21-list.k) · [t356 entry](../../../../../../krs/semantics/kore/texts/t356-list-off-range/entry.toml)
 
 The reference install is K 7.1.337. krust is the PROBE20 gate binary, version 0.8.0, in default mode (SHA-256 `dc0a4068f4d3cba7d44adc0175424d239d0a56c0f2f74a0f0a784499a7ce7c77`).
-Exit codes are in parentheses. Each run went through `probe-run.sh` with a 4 GiB memory cap, no swap and a 300 s timeout. Each compilation used the same wrapper with 12 GiB.
+Exit codes are in parentheses. Each run went through a capped wrapper (`probe` below: a user scope with a 4 GiB memory cap, no swap, and a 300 s timeout). Each compilation used the same wrapper with 12 GiB.
 In the tables, “bottom” is the complete output pattern `\bottom{SortGeneratedTopCell{}}()`. krust also wrote a no-successor warning to stderr each time it printed bottom.
 
 **`fillList(L, index, length, value)` (`LIST.fill`).** At index zero LLVM clipped each small overrun at the list's end, including the call on `.List` (01, 05, 07, 10).
@@ -1776,7 +1776,8 @@ At 2^64 krust halted at depth 1 and reported that the 65-bit length exceeds the 
 
 ```bash
 set -e
-PROBE="$R/draft-personal/k-semantics-core-2026-11/progress/probe-run.sh"
+probe() { systemd-run --user --scope -q -p MemoryMax="${PROBE_MEM:-4G}" -p MemorySwapMax=0 timeout "${PROBE_TIMEOUT:-300}" "$@"; }
+PROBE=probe
 export PATH="$R/k/result/bin:$PATH" K_KOMPILE="$R/k/result/bin/kompile"
 export KRUST_READING_MODE=default
 export K_OPTS='-Xmx2048m -Xss1m -XX:+UseSerialGC -XX:ActiveProcessorCount=2'
