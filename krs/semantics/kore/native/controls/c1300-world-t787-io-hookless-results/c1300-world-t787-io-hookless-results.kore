@@ -1,0 +1,44 @@
+[]
+module C1300-WORLD-T787-IO-HOOKLESS-RESULTS
+  sort SortS{} []
+  // Int and String are Int's and String's domains by their sort hooks
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  // K-IO's result sorts by their names, with no attribute, as K writes them: IOError, IOInt ::= Int | IOError,
+  // IOString ::= String | IOError (domains.md:2512-2513), IOFile ::= IOError | #tempFile(String, Int) (domains.md:2647-2648)
+  sort SortIOError{} []
+  sort SortIOInt{} []
+  sort SortIOString{} []
+  sort SortIOFile{} []
+  symbol LbltempFile{}(SortString{}, SortInt{}) : SortIOFile{} [constructor{}(), functional{}(), injective{}()]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the subsort pairs Int < IOInt, IOError < IOInt, String < IOString, IOError < IOString and IOError < IOFile
+  axiom{R} \exists{R} (Val:SortIOInt{}, \equals{SortIOInt{}, R} (Val:SortIOInt{}, inj{SortInt{}, SortIOInt{}} (From:SortInt{}))) [subsort{SortInt{}, SortIOInt{}}()]
+  axiom{R} \exists{R} (Val:SortIOInt{}, \equals{SortIOInt{}, R} (Val:SortIOInt{}, inj{SortIOError{}, SortIOInt{}} (From:SortIOError{}))) [subsort{SortIOError{}, SortIOInt{}}()]
+  axiom{R} \exists{R} (Val:SortIOString{}, \equals{SortIOString{}, R} (Val:SortIOString{}, inj{SortString{}, SortIOString{}} (From:SortString{}))) [subsort{SortString{}, SortIOString{}}()]
+  axiom{R} \exists{R} (Val:SortIOString{}, \equals{SortIOString{}, R} (Val:SortIOString{}, inj{SortIOError{}, SortIOString{}} (From:SortIOError{}))) [subsort{SortIOError{}, SortIOString{}}()]
+  axiom{R} \exists{R} (Val:SortIOFile{}, \equals{SortIOFile{}, R} (Val:SortIOFile{}, inj{SortIOError{}, SortIOFile{}} (From:SortIOError{}))) [subsort{SortIOError{}, SortIOFile{}}()]
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortIOInt{}, SortIOInt{}, SortIOInt{}, SortIOString{}, SortIOInt{}, SortIOFile{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // the six IO hooks at K's signatures (domains.md:2524, 2538, 2553, 2554, 2598, 2646), each declared a function and not total, as K's text declares them
+  hooked-symbol Lblop{}(SortString{}, SortString{}) : SortIOInt{} [function{}(), hook{}("IO.open")]
+  hooked-symbol Lbltl{}(SortInt{}) : SortIOInt{} [function{}(), hook{}("IO.tell")]
+  hooked-symbol Lblgc{}(SortInt{}) : SortIOInt{} [function{}(), hook{}("IO.getc")]
+  hooked-symbol Lblrd{}(SortInt{}, SortInt{}) : SortIOString{} [function{}(), hook{}("IO.read")]
+  hooked-symbol Lblac{}(SortInt{}) : SortIOInt{} [function{}(), hook{}("IO.accept")]
+  hooked-symbol Lblmk{}(SortString{}) : SortIOFile{} [function{}(), hook{}("IO.mkstemp")]
+  // go steps to c of the six applications
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblop{}(\dv{SortString{}}("f"), \dv{SortString{}}("r")), Lbltl{}(\dv{SortInt{}}("3")), Lblgc{}(\dv{SortInt{}}("3")), Lblrd{}(\dv{SortInt{}}("3"), \dv{SortInt{}}("4")), Lblac{}(\dv{SortInt{}}("3")), Lblmk{}(\dv{SortString{}}("kXXXXXX")))) []
+  axiom{R} \exists{R}(Val:SortIOFile{}, \equals{SortIOFile{}, R}(Val:SortIOFile{}, LbltempFile{}(K0:SortString{}, K1:SortInt{}))) [functional{}()]
+  axiom{} \implies{SortIOFile{}}(\and{SortIOFile{}}(LbltempFile{}(X0:SortString{}, X1:SortInt{}), LbltempFile{}(Y0:SortString{}, Y1:SortInt{})), LbltempFile{}(\and{SortString{}}(X0:SortString{}, Y0:SortString{}), \and{SortInt{}}(X1:SortInt{}, Y1:SortInt{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortIOInt{}, Y1:SortIOInt{}, Y2:SortIOInt{}, Y3:SortIOString{}, Y4:SortIOInt{}, Y5:SortIOFile{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortIOInt{}, K1:SortIOInt{}, K2:SortIOInt{}, K3:SortIOString{}, K4:SortIOInt{}, K5:SortIOFile{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortIOInt{}, X1:SortIOInt{}, X2:SortIOInt{}, X3:SortIOString{}, X4:SortIOInt{}, X5:SortIOFile{}), Lblc{}(Y0:SortIOInt{}, Y1:SortIOInt{}, Y2:SortIOInt{}, Y3:SortIOString{}, Y4:SortIOInt{}, Y5:SortIOFile{})), Lblc{}(\and{SortIOInt{}}(X0:SortIOInt{}, Y0:SortIOInt{}), \and{SortIOInt{}}(X1:SortIOInt{}, Y1:SortIOInt{}), \and{SortIOInt{}}(X2:SortIOInt{}, Y2:SortIOInt{}), \and{SortIOString{}}(X3:SortIOString{}, Y3:SortIOString{}), \and{SortIOInt{}}(X4:SortIOInt{}, Y4:SortIOInt{}), \and{SortIOFile{}}(X5:SortIOFile{}, Y5:SortIOFile{}))) [constructor{}()]
+  axiom{} \or{SortIOFile{}}(\exists{SortIOFile{}}(X0:SortString{}, \exists{SortIOFile{}}(X1:SortInt{}, LbltempFile{}(X0:SortString{}, X1:SortInt{}))), \exists{SortIOFile{}}(Val:SortIOError{}, inj{SortIOError{}, SortIOFile{}}(Val:SortIOError{})), \bottom{SortIOFile{}}()) [constructor{}()]
+  axiom{} \or{SortIOInt{}}(\exists{SortIOInt{}}(Val:SortIOError{}, inj{SortIOError{}, SortIOInt{}}(Val:SortIOError{})), \exists{SortIOInt{}}(ValV2:SortInt{}, inj{SortInt{}, SortIOInt{}}(ValV2:SortInt{})), \bottom{SortIOInt{}}()) [constructor{}()]
+  axiom{} \or{SortIOString{}}(\exists{SortIOString{}}(Val:SortIOError{}, inj{SortIOError{}, SortIOString{}}(Val:SortIOError{})), \exists{SortIOString{}}(ValV2:SortString{}, inj{SortString{}, SortIOString{}}(ValV2:SortString{})), \bottom{SortIOString{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortIOInt{}, \exists{SortS{}}(X1:SortIOInt{}, \exists{SortS{}}(X2:SortIOInt{}, \exists{SortS{}}(X3:SortIOString{}, \exists{SortS{}}(X4:SortIOInt{}, \exists{SortS{}}(X5:SortIOFile{}, Lblc{}(X0:SortIOInt{}, X1:SortIOInt{}, X2:SortIOInt{}, X3:SortIOString{}, X4:SortIOInt{}, X5:SortIOFile{}))))))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

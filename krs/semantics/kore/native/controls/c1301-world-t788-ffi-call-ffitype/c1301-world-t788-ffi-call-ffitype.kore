@@ -1,0 +1,34 @@
+[]
+module C1301-WORLD-T788-FFI-CALL-FFITYPE
+  sort SortS{} []
+  // Int, String, Bytes and List are those domains by their sort hooks
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  hooked-sort SortBytes{} [hook{}("BYTES.Bytes")]
+  hooked-sort SortList{} [hook{}("LIST.List")]
+  // FFIType by its name, with no attribute, as K writes it, with two constant constructors of the text, void and sint, standing for return types; which of FFI's constants each is (ffi.md:32-56) is not read
+  sort SortFFIType{} []
+  symbol Lblvoid{}() : SortFFIType{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblsint{}() : SortFFIType{} [constructor{}(), functional{}(), injective{}()]
+  // go and c are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}(SortBytes{}, SortBytes{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // nil is LIST.unit, .List, declared total as K's text declares it
+  hooked-symbol Lblnil{}() : SortList{} [function{}(), total{}(), hook{}("LIST.unit"), functional{}()]
+  axiom{R} \exists{R} (Val:SortList{}, \equals{SortList{}, R} (Val:SortList{}, Lblnil{}())) [functional{}()]
+  // the FFI hooks at K's signatures (ffi.md:85, 100, 129), each declared a function and not total, as K's text declares them
+  hooked-symbol Lblfa{}(SortString{}) : SortInt{} [function{}(), hook{}("FFI.address")]
+  hooked-symbol Lblfc{}(SortInt{}, SortList{}, SortList{}, SortFFIType{}) : SortBytes{} [function{}(), hook{}("FFI.call")]
+  hooked-symbol Lblfv{}(SortInt{}, SortList{}, SortList{}, SortList{}, SortFFIType{}) : SortBytes{} [function{}(), hook{}("FFI.call_variadic")]
+  // go steps to c of the two calls
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblfc{}(Lblfa{}(\dv{SortString{}}("abs")), Lblnil{}(), Lblnil{}(), Lblvoid{}()), Lblfv{}(Lblfa{}(\dv{SortString{}}("printf")), Lblnil{}(), Lblnil{}(), Lblnil{}(), Lblsint{}()))) []
+  axiom{R} \exists{R}(Val:SortFFIType{}, \equals{SortFFIType{}, R}(Val:SortFFIType{}, Lblvoid{}())) [functional{}()]
+  axiom{} \not{SortFFIType{}}(\and{SortFFIType{}}(Lblvoid{}(), Lblsint{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortFFIType{}, \equals{SortFFIType{}, R}(Val:SortFFIType{}, Lblsint{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblc{}(Y0:SortBytes{}, Y1:SortBytes{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblc{}(K0:SortBytes{}, K1:SortBytes{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblc{}(X0:SortBytes{}, X1:SortBytes{}), Lblc{}(Y0:SortBytes{}, Y1:SortBytes{})), Lblc{}(\and{SortBytes{}}(X0:SortBytes{}, Y0:SortBytes{}), \and{SortBytes{}}(X1:SortBytes{}, Y1:SortBytes{}))) [constructor{}()]
+  axiom{} \or{SortFFIType{}}(Lblvoid{}(), Lblsint{}(), \bottom{SortFFIType{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortBytes{}, \exists{SortS{}}(X1:SortBytes{}, Lblc{}(X0:SortBytes{}, X1:SortBytes{}))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
