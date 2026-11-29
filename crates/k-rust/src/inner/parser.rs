@@ -1231,7 +1231,7 @@ pub enum HaltReason {
 /// and one at the same precedence that of `literal-equal-prec-regex`; in a rule's view either is
 /// `literal-own-prec-in-rule-view`'s; each is of default `literal-first` (KCore's rel51). The
 /// in-process scanner computes it against a regex of the grammar and against the layout at
-/// `prec(0)` or above; it halts with this headline only where a layout regex spells a literal
+/// `prec(0)`; it halts with this headline only where a layout regex spells a literal
 /// below `prec(0)` (`Scanner::halt_at_layout`), since it gives the layout that text, and the
 /// generated Bison scanner computes it nowhere. There the frontend refuses, and the headline
 /// names the row, its default and its ticket.

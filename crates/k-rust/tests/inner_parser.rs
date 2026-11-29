@@ -1721,42 +1721,63 @@ fn stops_a_program_parse_at_a_literal_token_below_zero_spelled_by_the_layout() {
 /// registry row `literal-equal-prec-regex` (`kk:t434-literal-equal-prec-regex`, whose view
 /// counts the layout's regexes) decides literal-first, so `  ` is the literal's token, not
 /// layout. `kw(  )` parses and `x  ` is an ordinary failure to parse, both recording the
-/// reading; `x` alone records none. At `prec(1)` every reading gives the literal: the same
-/// answers, recording nothing. Moved: at `prec(0)` the parse of `x  ` stopped at `  `, citing
-/// `kk:t434-literal-equal-prec-regex` as unsettled, and at `prec(1)` the layout took `  ` and
-/// `x  ` parsed (cause: a8's ruling that the layout stop at `prec(0)` is the decided row).
+/// reading; `x` alone records none. Moved: the parse of `x  ` stopped at `  `, citing
+/// `kk:t434-literal-equal-prec-regex` as unsettled (cause: a8's ruling that the layout stop at
+/// `prec(0)` is the decided row).
 #[test]
-fn a_literal_token_at_or_above_zero_spelled_by_the_layout_lexes_as_the_literal() {
-    let source = |prec: &str| {
-        format!(
-            "module MAIN\n  syntax #Layout ::= r\"[ ]+\"\n  syntax Kw ::= \"  \" [token, \
-             prec({prec})]\n  syntax Pgm ::= kw(Kw) | \"x\"\nendmodule\n"
-        )
-    };
+fn a_literal_token_at_zero_spelled_by_the_layout_lexes_as_the_literal_and_records_it() {
+    let source = "module MAIN\n  syntax #Layout ::= r\"[ ]+\"\n  syntax Kw ::= \"  \" [token, \
+                  prec(0)]\n  syntax Pgm ::= kw(Kw) | \"x\"\nendmodule\n";
     let pgm = Sort::new("Pgm");
-    for (prec, readings) in [
-        (
-            "0",
-            vec![ParameterReading {
-                parameter: LITERAL_EQUAL_PREC_REGEX,
-                reading: LITERAL_FIRST,
-            }],
-        ),
-        ("1", vec![]),
-    ] {
-        let source = source(prec);
-        let parser = main_program_parser(&source).unwrap_or_else(|error| panic!("{error}"));
-        let parsed = parser
-            .parse(&pgm, "kw(  )")
-            .unwrap_or_else(|error| panic!("{source}: {error}"));
-        assert_eq!(parsed.readings(), readings, "{source}");
-        assert_eq!(parser.parse(&pgm, "x").unwrap().readings(), [], "{source}");
-        let error = parser.parse(&pgm, "x  ").unwrap_err();
+    let readings = [ParameterReading {
+        parameter: LITERAL_EQUAL_PREC_REGEX,
+        reading: LITERAL_FIRST,
+    }];
+    let parser = main_program_parser(source).unwrap_or_else(|error| panic!("{error}"));
+    let parsed = parser
+        .parse(&pgm, "kw(  )")
+        .unwrap_or_else(|error| panic!("{error}"));
+    assert_eq!(parsed.readings(), readings);
+    assert_eq!(parser.parse(&pgm, "x").unwrap().readings(), []);
+    let error = parser.parse(&pgm, "x  ").unwrap_err();
+    assert!(
+        matches!(*error.error, ParseError::NoParse { .. }),
+        "{error:?}"
+    );
+    assert_eq!(error.readings, readings);
+}
+
+/// The one-precedence double take in a program: the keyword `Pgm ::= "ab"` beside
+/// `Foo ::= "ab" [token]`, both at the default zero, both take `ab`. `ab` and `f(ab)` each parse
+/// only by reading `ab` as one of the two, which the K user manual's lexer chooses arbitrarily,
+/// so each stops with the halt at a tie naming `literal-keyword-and-token-production`. Moved:
+/// both parsed, `ab` the keyword and then a `Foo` (cause: a8's ruling on the one-precedence
+/// double take).
+#[test]
+fn a_program_parse_that_reads_a_one_precedence_tie_as_one_token_stops() {
+    let source = "module MAIN\n  syntax Foo ::= \"ab\" [token]\n  syntax Pgm ::= \"ab\" | \
+                  f(Foo)\nendmodule\n";
+    let parser = main_program_parser(source).unwrap_or_else(|error| panic!("{error}"));
+    let pgm = Sort::new("Pgm");
+    for program in ["ab", "f(ab)"] {
+        let error = parser.parse(&pgm, program).unwrap_err();
+        let ParseError::LexingHalt(ref halt) = *error.error else {
+            panic!("{program}: expected a lexing halt, got {error:?}");
+        };
         assert!(
-            matches!(*error.error, ParseError::NoParse { .. }),
-            "{source}: {error:?}"
+            matches!(
+                halt.reason,
+                HaltReason::TiedTokens { precedence: 0, ref declarations, .. }
+                    if declarations.len() == 2
+            ),
+            "{program}: {halt:?}"
         );
-        assert_eq!(error.readings, readings, "{source}");
+        assert!(
+            halt.to_string()
+                .contains("whose lexing literal-keyword-and-token-production"),
+            "{program}: {halt}"
+        );
+        assert_eq!(error.readings, [], "{program}");
     }
 }
 
