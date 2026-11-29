@@ -15,16 +15,138 @@ use crate::allowance::Allowance;
 use crate::open_point::{OpenPoint, SIGNED, UNSIGNED, chosen_reading};
 use crate::term::{MIntWidth, Sort, Term, TermKind, mint_width};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Endianness {
     Little,
     Big,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Signedness {
     Signed,
     Unsigned,
+}
+
+/// `BYTES`' byte orders by the two marks of their symbols: the KORE id kompile writes and the
+/// `symbol'Kywd'` it writes beside it from the same `symbol(_)` argument (domains.md's
+/// `"LE" [symbol(littleEndianBytes)]` and `"BE" [symbol(bigEndianBytes)]`).
+const ENDIANNESS_MARKS: [(&str, &str, Endianness); 2] = [
+    (
+        "LbllittleEndianBytes",
+        "littleEndianBytes",
+        Endianness::Little,
+    ),
+    ("LblbigEndianBytes", "bigEndianBytes", Endianness::Big),
+];
+
+/// `BYTES`' signednesses by the two marks of their symbols, as [`ENDIANNESS_MARKS`]
+/// (`"Signed" [symbol(signedBytes)]` and `"Unsigned" [symbol(unsignedBytes)]`).
+const SIGNEDNESS_MARKS: [(&str, &str, Signedness); 2] = [
+    ("LblsignedBytes", "signedBytes", Signedness::Signed),
+    ("LblunsignedBytes", "unsignedBytes", Signedness::Unsigned),
+];
+
+/// Whether a symbol declared `name` with the `symbol'Kywd'` strings `keywords` is recognised as
+/// another of `marks`' constants by its id than by its keyword, or as one by one mark and none by
+/// the other: the instance of the registry row hook-constant-recognition
+/// (kk:t790-hook-constant-recognition) at an argument whose constants are `marks`. Two keywords
+/// naming two constants recognise neither as the one constant the id names, so they part too.
+fn marks_part_at<T: Copy + PartialEq>(
+    marks: &[(&str, &str, T)],
+    name: &str,
+    keywords: &[impl AsRef<str>],
+) -> bool {
+    let by_id = marks
+        .iter()
+        .find(|(id, _, _)| *id == name)
+        .map(|(_, _, constant)| *constant);
+    let by_keyword = marks
+        .iter()
+        .filter(|(_, keyword, _)| keywords.iter().any(|written| written.as_ref() == *keyword))
+        .map(|(_, _, constant)| *constant);
+    by_keyword.ne(by_id)
+}
+
+/// Whether a symbol declared `name` with the `symbol'Kywd'` strings `keywords` has two marks
+/// that part at some argument of `BYTES.int2bytes` or `BYTES.bytes2int` ([`marks_part_at`]):
+/// what the load keeps of the keywords (`SymbolAttributes::parted_constant_keywords`). Where they
+/// agree, every reading of the row recognises the symbol alike, and nothing is kept.
+pub(crate) fn constant_marks_part(name: &str, keywords: &[&str]) -> bool {
+    marks_part_at(&ENDIANNESS_MARKS, name, keywords)
+        || marks_part_at(&SIGNEDNESS_MARKS, name, keywords)
+}
+
+/// A constant argument of `BYTES.int2bytes` or `BYTES.bytes2int`: the constant its symbol's id
+/// names, which hook-constant-recognition's default `by-id` takes, and whether its keyword
+/// recognises another or none there (`parts`), where that reading is what the answer rests on.
+struct Recognised<T> {
+    by_id: Option<T>,
+    parts: bool,
+}
+
+/// `term` as one of `marks`' constants: a nullary application, recognised by its symbol's id
+/// ([`Recognised`]).
+fn recognise<T: Copy + PartialEq>(term: &Term, marks: &[(&str, &str, T)]) -> Recognised<T> {
+    let TermKind::Application {
+        symbol, arguments, ..
+    } = term.kind()
+    else {
+        return Recognised {
+            by_id: None,
+            parts: false,
+        };
+    };
+    if !arguments.is_empty() {
+        return Recognised {
+            by_id: None,
+            parts: false,
+        };
+    }
+    let name = symbol.name.as_ref();
+    Recognised {
+        by_id: marks
+            .iter()
+            .find(|(id, _, _)| *id == name)
+            .map(|(_, _, constant)| *constant),
+        parts: symbol
+            .attributes
+            .parted_constant_keywords()
+            .is_some_and(|keywords| marks_part_at(marks, name, keywords)),
+    }
+}
+
+/// The readings `BYTES.int2bytes` and `BYTES.bytes2int` pass where a constant argument's marks
+/// part (`parts`): hook-constant-recognition's, which the answer by id rests on; none where they
+/// agree, where every reading of the row recognises the arguments alike.
+fn constant_readings(parts: bool) -> Vec<(OpenPoint, Option<&'static str>)> {
+    let point = OpenPoint::HOOK_CONSTANT_RECOGNITION;
+    if parts {
+        vec![(point, chosen_reading(point, false))]
+    } else {
+        Vec::new()
+    }
+}
+
+/// What `compute` answers by the constants recognised by id where some constant argument's marks
+/// part (`parts`; `at` is the first such argument): the open point hook-constant-recognition,
+/// whose default `by-id` is the reading the answer rests on. As `super::at_open_point` says, a
+/// default-mode run takes it, records it and gives `compute`'s answer; a strict run stops; work
+/// in no scope leaves the application unevaluated, as under the reading that recognises the
+/// argument otherwise. Where the marks agree, `compute`'s answer is given and nothing is read.
+fn by_id_where_marks_part(
+    parts: bool,
+    at: &Term,
+    compute: impl FnOnce() -> HookResult<BuiltinResult>,
+) -> HookResult<BuiltinResult> {
+    if !parts {
+        return compute();
+    }
+    let result = compute()?;
+    let point = OpenPoint::HOOK_CONSTANT_RECOGNITION;
+    let reading = chosen_reading(point, false);
+    super::at_open_point(point, &[reading], at, || {
+        (reading? == crate::open_point::BY_ID).then_some(super::Stated::Answer(result))
+    })
 }
 
 /// `result_sort` and `total`: the application's declared result sort and whether its symbol is
@@ -823,26 +945,32 @@ fn int_to_bytes(arguments: &[Term], allowance: &Allowance) -> HookResult<Builtin
     let Some((length, value)) = read_int(&arguments[0]).zip(read_int(&arguments[1])) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some(endianness) = read_endianness(&arguments[2]) else {
-        return Ok(BuiltinResult::NotApplicable);
-    };
-    let length = match bounded_length("BYTES.int2bytes", &length, &bytes_result_cap(allowance)) {
-        Ok(length) => length,
-        Err(reason) => return Ok(BuiltinResult::Unsupported(reason)),
-    };
-    // The low `length` bytes of the two's complement of `value`, least significant first: its
-    // shortest two's-complement bytes, truncated or extended with its sign.
-    let sign = if value.sign() == Sign::Minus { 0xff } else { 0 };
-    let mut bytes = value.to_signed_bytes_le();
-    // The value is not needed past its bytes, and the result is exactly `length` bytes:
-    // `resize` alone may reserve up to twice the length.
-    drop(value);
-    bytes.reserve_exact(length.saturating_sub(bytes.len()));
-    bytes.resize(length, sign);
-    if matches!(endianness, Endianness::Big) {
-        bytes.reverse();
-    }
-    Ok(BuiltinResult::Value(bytes_term(&bytes)))
+    // The byte order is recognised by its id (hook-constant-recognition's `by-id`), read as an
+    // open point where its two marks part ([`by_id_where_marks_part`]).
+    let endianness = read_endianness(&arguments[2]);
+    by_id_where_marks_part(endianness.parts, &arguments[2], || {
+        let Some(endianness) = endianness.by_id else {
+            return Ok(BuiltinResult::NotApplicable);
+        };
+        let length = match bounded_length("BYTES.int2bytes", &length, &bytes_result_cap(allowance))
+        {
+            Ok(length) => length,
+            Err(reason) => return Ok(BuiltinResult::Unsupported(reason)),
+        };
+        // The low `length` bytes of the two's complement of `value`, least significant first:
+        // its shortest two's-complement bytes, truncated or extended with its sign.
+        let sign = if value.sign() == Sign::Minus { 0xff } else { 0 };
+        let mut bytes = value.to_signed_bytes_le();
+        // The value is not needed past its bytes, and the result is exactly `length` bytes:
+        // `resize` alone may reserve up to twice the length.
+        drop(value);
+        bytes.reserve_exact(length.saturating_sub(bytes.len()));
+        bytes.resize(length, sign);
+        if matches!(endianness, Endianness::Big) {
+            bytes.reverse();
+        }
+        Ok(BuiltinResult::Value(bytes_term(&bytes)))
+    })
 }
 
 /// `Bytes2Int(B, E, S)`: the integer `B` represents in two's complement (`Signed`) or unsigned,
@@ -850,49 +978,68 @@ fn int_to_bytes(arguments: &[Term], allowance: &Allowance) -> HookResult<Builtin
 /// either way (kk:t445-bytes2int-empty): the open point bytes-to-int-empty, whose default `zero`
 /// gives 0 and `rest` no named integer ([`empty_bytes_to_int`]). The point is met only at a byte
 /// order and a signedness the evaluator reads (kk:t445-bytes2int-empty (5) leaves the others to
-/// another entry).
+/// another entry). The byte order and the signedness are recognised by their ids
+/// (hook-constant-recognition's `by-id`), read as an open point where an argument's two marks
+/// part ([`by_id_where_marks_part`]; at `.Bytes` together with bytes-to-int-empty).
 fn bytes_to_int(arguments: &[Term]) -> HookResult<BuiltinResult> {
     expect_arity("BYTES.bytes2int", arguments, 3)?;
     let Some(mut bytes) = read_bytes(&arguments[0]) else {
         return Ok(BuiltinResult::NotApplicable);
     };
-    let Some(endianness) = read_endianness(&arguments[1]) else {
-        return Ok(BuiltinResult::NotApplicable);
+    let endianness = read_endianness(&arguments[1]);
+    let signedness = read_signedness(&arguments[2]);
+    let parts = endianness.parts || signedness.parts;
+    let parted_at = if endianness.parts {
+        &arguments[1]
+    } else {
+        &arguments[2]
     };
-    let Some(signedness) = read_signedness(&arguments[2]) else {
-        return Ok(BuiltinResult::NotApplicable);
-    };
-    if bytes.is_empty() {
-        return empty_bytes_to_int(&arguments[0]);
-    }
-    if matches!(endianness, Endianness::Big) {
-        bytes.reverse();
-    }
-    let mut unsigned = BigInt::zero();
-    for (index, byte) in bytes.iter().rev().enumerate() {
-        if index % 1024 == 0 {
-            crate::stop::check()?;
-        }
-        unsigned = (unsigned << 8) + BigInt::from(*byte);
-    }
-    if matches!(signedness, Signedness::Signed) && bytes.last().is_some_and(|byte| byte & 0x80 != 0)
+    if bytes.is_empty()
+        && let (Some(_), Some(_)) = (endianness.by_id, signedness.by_id)
     {
-        unsigned -= BigInt::from(1_u8) << (bytes.len() * 8);
+        return empty_bytes_to_int(&arguments[0], parts);
     }
-    Ok(BuiltinResult::Value(int_term(unsigned)))
+    by_id_where_marks_part(parts, parted_at, || {
+        let (Some(endianness), Some(signedness)) = (endianness.by_id, signedness.by_id) else {
+            return Ok(BuiltinResult::NotApplicable);
+        };
+        if matches!(endianness, Endianness::Big) {
+            bytes.reverse();
+        }
+        let mut unsigned = BigInt::zero();
+        for (index, byte) in bytes.iter().rev().enumerate() {
+            if index % 1024 == 0 {
+                crate::stop::check()?;
+            }
+            unsigned = (unsigned << 8) + BigInt::from(*byte);
+        }
+        if matches!(signedness, Signedness::Signed)
+            && bytes.last().is_some_and(|byte| byte & 0x80 != 0)
+        {
+            unsigned -= BigInt::from(1_u8) << (bytes.len() * 8);
+        }
+        Ok(BuiltinResult::Value(int_term(unsigned)))
+    })
 }
 
 /// `Bytes2Int(.Bytes, E, S)` (`at` the `.Bytes` argument): the open point bytes-to-int-empty
 /// (kk:t445-bytes2int-empty). `Bytes2Int` is `total`, so it has an integer there under every
 /// reading; under `zero` an array of no byte represents 0, in either byte order and signedness,
 /// and under `rest` the integer is not named, which leaves the application unevaluated as a
-/// defined value. The reading the parameter's default takes is read as `super::at_open_point`
-/// says (a default-mode run takes `zero` and records it, a strict run stops).
-fn empty_bytes_to_int(at: &Term) -> HookResult<BuiltinResult> {
+/// defined value. The reading the parameter's default takes is read as `super::at_open_points`
+/// says (a default-mode run takes `zero` and records it, a strict run stops). Where a constant
+/// argument's marks part (`constant_marks_part`), the point is met only because `E` and `S` are
+/// recognised by id, so hook-constant-recognition's `by-id` is read and recorded with it.
+fn empty_bytes_to_int(at: &Term, constant_marks_part: bool) -> HookResult<BuiltinResult> {
     let point = crate::open_point::OpenPoint::BYTES_TO_INT_EMPTY;
     let reading = crate::open_point::chosen_reading(point, false);
-    super::at_open_point(point, &[reading], at, || {
-        (reading? == crate::open_point::ZERO)
+    let mut readings = vec![(point, reading)];
+    readings.extend(constant_readings(constant_marks_part));
+    super::at_open_points(point, &readings, at, || {
+        let recognised = readings
+            .iter()
+            .all(|(of, reading)| *of == point || *reading == Some(crate::open_point::BY_ID));
+        (recognised && reading? == crate::open_point::ZERO)
             .then(|| super::Stated::Answer(BuiltinResult::Value(int_term(BigInt::zero()))))
     })
 }
@@ -978,38 +1125,12 @@ fn bytes_result_cap_on(allowance: &Allowance, target: u64) -> ResultCap<'_> {
     )
 }
 
-fn read_endianness(term: &Term) -> Option<Endianness> {
-    let TermKind::Application {
-        symbol, arguments, ..
-    } = term.kind()
-    else {
-        return None;
-    };
-    if !arguments.is_empty() {
-        return None;
-    }
-    match symbol.name.as_ref() {
-        "LbllittleEndianBytes" => Some(Endianness::Little),
-        "LblbigEndianBytes" => Some(Endianness::Big),
-        _ => None,
-    }
+fn read_endianness(term: &Term) -> Recognised<Endianness> {
+    recognise(term, &ENDIANNESS_MARKS)
 }
 
-fn read_signedness(term: &Term) -> Option<Signedness> {
-    let TermKind::Application {
-        symbol, arguments, ..
-    } = term.kind()
-    else {
-        return None;
-    };
-    if !arguments.is_empty() {
-        return None;
-    }
-    match symbol.name.as_ref() {
-        "LblsignedBytes" => Some(Signedness::Signed),
-        "LblunsignedBytes" => Some(Signedness::Unsigned),
-        _ => None,
-    }
+fn read_signedness(term: &Term) -> Recognised<Signedness> {
+    recognise(term, &SIGNEDNESS_MARKS)
 }
 
 pub(super) fn bytes_term(bytes: &[u8]) -> Term {

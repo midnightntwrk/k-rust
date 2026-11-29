@@ -447,6 +447,13 @@ pub struct SymbolAttributes {
     /// The facts the written sentences state of this symbol, read through
     /// [`Self::stated_facts`].
     stated: StatedSymbolFacts,
+    /// The `symbol'Kywd'` strings of a symbol whose two marks, its name and its keyword, make it
+    /// different `BYTES` constants (`LE`, `BE`, `Signed`, `Unsigned`), or one by one mark and
+    /// none by the other (`builtin::bytes::constant_marks_part`); `None` where they agree, as
+    /// on every kompiled text, and on a symbol no load built. Read through
+    /// [`Self::parted_constant_keywords`], where `BYTES.int2bytes` and `BYTES.bytes2int` take
+    /// the registry row hook-constant-recognition's `by-id` and record it.
+    parted_constant_keywords: Option<Arc<[Name]>>,
     /// The symbol's result sort is the instance sort `C` of a cell collection `Y` (the registry
     /// row `cell-below-its-collection`, `definition::attach_cell_collections`). Under that row
     /// `inj{C, T}(c)` for `T` at or above `Y` is `inj{Y, T}` of the one-instance collection of
@@ -539,6 +546,7 @@ pub(crate) struct SymbolDeclaration {
     pub(crate) collection: Option<CollectionMetadata>,
     pub(crate) result_collection: Option<CollectionMetadata>,
     pub(crate) stated: StatedSymbolFacts,
+    pub(crate) parted_constant_keywords: Option<Arc<[Name]>>,
 }
 
 impl From<SymbolDeclaration> for SymbolAttributes {
@@ -558,6 +566,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
         } = declaration;
         Self {
             symbol_type,
@@ -574,6 +583,7 @@ impl From<SymbolDeclaration> for SymbolAttributes {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
             cell_collection_instance: false,
             overload_family: None,
             apart_from_injections: Arc::default(),
@@ -608,6 +618,7 @@ impl SymbolAttributes {
             collection: None,
             result_collection: None,
             stated: StatedSymbolFacts::default(),
+            parted_constant_keywords: None,
             cell_collection_instance: false,
             overload_family: None,
             apart_from_injections: Arc::default(),
@@ -622,6 +633,13 @@ impl SymbolAttributes {
     #[must_use]
     pub fn stated_facts(&self) -> &StatedSymbolFacts {
         &self.stated
+    }
+
+    /// The `symbol'Kywd'` strings of a symbol whose name and keyword make it different `BYTES`
+    /// constants (the field `parted_constant_keywords`), `None` where the two marks agree.
+    #[must_use]
+    pub(crate) fn parted_constant_keywords(&self) -> Option<&[Name]> {
+        self.parted_constant_keywords.as_deref()
     }
 
     /// kk:t401-inj-ctor-distinct's convention holds of this symbol at the source sort `source`
@@ -1125,6 +1143,7 @@ impl SymbolAttributes {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
             // Read from another sort's cell collection, not declared by this symbol.
             cell_collection_instance: _,
             // Read from the definition's overload axioms, not declared by this symbol.
@@ -1156,6 +1175,7 @@ impl SymbolAttributes {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
         }
     }
 }

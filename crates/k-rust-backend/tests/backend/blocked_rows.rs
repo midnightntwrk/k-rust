@@ -2,7 +2,8 @@
 //! small text. When krust's behaviour at a row is changed to record its reading, the test of that
 //! row changes with it and shows the recorded behaviour (`rewrite-free-set-variable`,
 //! `overload-uncovered-arguments`, `cell-below-its-collection`, `binder-middle-variable-position`,
-//! `substitution-variable-position`, `bytes-pad-added-length` and `start-counter`, below;
+//! `substitution-variable-position`, `bytes-pad-added-length`, `start-counter` and
+//! `hook-constant-recognition`, below;
 //! `binder-middle-capture` is no row since KCore's rel51 settled its point, and its test shows
 //! krust's refusal there). `start-counter` is recorded where a run starts from a kompiled
 //! definition's admitted start (krun's route); the routes that still run the assembled
@@ -33,13 +34,6 @@
 //!   constructor over different `List`s (`makeArray(2, 0)` and its write of 0 at 0) where the
 //!   map reading identifies them; krust evaluates no `ARRAY` hook, so no hook site reads the row;
 //!   ticket krust-array-value-identity.
-//! - `hook-constant-recognition`: by-id, in `Bytes2Int` and `Int2Bytes` with a length
-//!   (`builtin::bytes`, `read_endianness` and `read_signedness`), which take a nullary symbol for
-//!   `LE`, `BE`, `Signed` or `Unsigned` by its name alone (`LbllittleEndianBytes`, ...) and never
-//!   read its `symbol'Kywd'`. Where a written text's two marks part (the name one constant, the
-//!   keyword another or none), krust gives the by-id value with no record and a strict run does
-//!   not stop; where they agree, as on every kompiled text, every reading gives that value;
-//!   ticket krust-hook-constant-recognition.
 //!
 //! KCore's rel51 dropped `string-code-point-above-255`, `string-replace-large-count` and
 //! `string-replace-overlapping-occurrences` from this list: their entries are settled at the
@@ -2619,4 +2613,152 @@ fn a_start_whose_counter_rests_on_its_reading_records_it() {
             ),
         "{strict:#?}"
     );
+}
+
+/// A text whose byte order at `Bytes2Int` and `Int2Bytes` is the symbol `order`, declared with
+/// the attributes `marks` beside `constructor{}()`, and whose signedness is `Unsigned` with both
+/// of its marks: the rules `go(B) => done(Bytes2Int(B, order, Unsigned))` and
+/// `put(I) => wrote(Int2Bytes(2, I, order))`.
+fn constant_text(order: &str, marks: &str) -> BackendDefinition {
+    load(&format!(
+        r#"
+  hooked-sort SortBytes{{}} [hook{{}}("BYTES.Bytes"), hasDomainValues{{}}()]
+  hooked-sort SortInt{{}} [hook{{}}("INT.Int"), hasDomainValues{{}}()]
+  sort SortC{{}} []
+  sort SortEndianness{{}} []
+  sort SortSignedness{{}} []
+  symbol {order}{{}}() : SortEndianness{{}} [constructor{{}}(){marks}]
+  symbol LblunsignedBytes{{}}() : SortSignedness{{}}
+    [constructor{{}}(), symbol'Kywd'{{}}("unsignedBytes")]
+  hooked-symbol bytes2Int{{}}(SortBytes{{}}, SortEndianness{{}}, SortSignedness{{}}) : SortInt{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BYTES.bytes2int")]
+  hooked-symbol int2Bytes{{}}(SortInt{{}}, SortInt{{}}, SortEndianness{{}}) : SortBytes{{}}
+    [function{{}}(), total{{}}(), hook{{}}("BYTES.int2bytes")]
+  symbol go{{}}(SortBytes{{}}) : SortC{{}} [constructor{{}}()]
+  symbol done{{}}(SortInt{{}}) : SortC{{}} [constructor{{}}()]
+  symbol put{{}}(SortInt{{}}) : SortC{{}} [constructor{{}}()]
+  symbol wrote{{}}(SortBytes{{}}) : SortC{{}} [constructor{{}}()]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(go{{}}(B:SortBytes{{}}), \top{{SortC{{}}}}()),
+      \and{{SortC{{}}}}(done{{}}(bytes2Int{{}}(B:SortBytes{{}}, {order}{{}}(), LblunsignedBytes{{}}())),
+        \top{{SortC{{}}}}())
+  ) [label{{}}("go")]
+  axiom{{}} \rewrites{{SortC{{}}}}(
+      \and{{SortC{{}}}}(put{{}}(I:SortInt{{}}), \top{{SortC{{}}}}()),
+      \and{{SortC{{}}}}(wrote{{}}(int2Bytes{{}}(\dv{{SortInt{{}}}}("2"), I:SortInt{{}}, {order}{{}}())),
+        \top{{SortC{{}}}}())
+  ) [label{{}}("put")]
+"#
+    ))
+}
+
+const BY_ID: ParameterReading = ParameterReading {
+    parameter: "hook-constant-recognition",
+    reading: "by-id",
+};
+
+/// The starts of [`constant_text`] and their ends where the byte order is `LE`:
+/// `Bytes2Int(b"\x01\x02", LE, Unsigned)` is 513, and `Int2Bytes(2, 513, LE)` is `b"\x01\x02"`.
+const LE_CONVERSIONS: [(&str, &str); 2] = [
+    (
+        r#"go{}(\dv{SortBytes{}}("\x01\x02"))"#,
+        r#"done{}(\dv{SortInt{}}("513"))"#,
+    ),
+    (
+        r#"put{}(\dv{SortInt{}}("513"))"#,
+        r#"wrote{}(\dv{SortBytes{}}("\x01\x02"))"#,
+    ),
+];
+
+/// hook-constant-recognition (kk:t790-hook-constant-recognition, decided by-id), where the byte
+/// order's two marks agree: `LbllittleEndianBytes` written `symbol'Kywd'{}("littleEndianBytes")`,
+/// as kompile writes it. Every reading recognises it as `LE`, so nothing rests on the row: both
+/// modes step to `done(513)` (`b"\x01\x02"` little-endian, unsigned) and `wrote(b"\x01\x02")`,
+/// with no reading recorded.
+#[test]
+fn an_agreeing_constant_records_no_recognition() {
+    let definition = constant_text(
+        "LbllittleEndianBytes",
+        r#", symbol'Kywd'{}("littleEndianBytes")"#,
+    );
+    for mode in [ReadingMode::Default, ReadingMode::Strict] {
+        for (start, end) in LE_CONVERSIONS {
+            let leaves = run(&definition, start, mode);
+            assert!(
+                matches!(
+                    leaves.as_slice(),
+                    [leaf] if leaf.pattern.term == internal_term(&definition, end)
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && leaf.readings().is_empty()
+                ),
+                "{mode:?} {start}: {leaves:#?}"
+            );
+        }
+    }
+}
+
+/// hook-constant-recognition (kk:t790-hook-constant-recognition, decided by-id), where the byte
+/// order's two marks part: `LbllittleEndianBytes` written with the keyword of `BE`, or with no
+/// keyword. By id it is `LE`; by its keyword it is `BE`, or no byte order. A default-mode run
+/// takes `by-id`, records it, and steps by `LE` to `done(513)` and `wrote(b"\x01\x02")`; a
+/// strict run stops at the point, simplifying the step's right side. Moved: krust gave `by-id`'s
+/// value with no record and a strict run stepped too (ticket krust-hook-constant-recognition).
+#[test]
+fn a_parting_constant_records_its_recognition_by_id() {
+    for marks in [r#", symbol'Kywd'{}("bigEndianBytes")"#, ""] {
+        let definition = constant_text("LbllittleEndianBytes", marks);
+        for (start, end) in LE_CONVERSIONS {
+            let default = run(&definition, start, ReadingMode::Default);
+            assert!(
+                matches!(
+                    default.as_slice(),
+                    [leaf] if leaf.pattern.term == internal_term(&definition, end)
+                        && matches!(leaf.halt_reason, HaltReason::Stuck)
+                        && leaf.readings() == [BY_ID]
+                ),
+                "{marks:?} {start}: {default:#?}"
+            );
+            let strict = run(&definition, start, ReadingMode::Strict);
+            assert!(
+                matches!(
+                    strict.as_slice(),
+                    [leaf] if stops_at_recognition(&leaf.halt_reason)
+                        && leaf.readings().is_empty()
+                ),
+                "{marks:?} {start}: {strict:#?}"
+            );
+        }
+    }
+}
+
+/// hook-constant-recognition, where the marks part the other way: a symbol `myOrder` written
+/// with the keyword of `LE`. By id it is no byte order, so krust computes nothing at
+/// `Bytes2Int(b"\x01\x02", myOrder, Unsigned)` and leaves it unevaluated; by its keyword it is
+/// `LE`. That krust gives no value rests on `by-id` too: a default-mode run records it, and a
+/// strict run stops at the point.
+#[test]
+fn a_keyword_constant_with_another_id_records_its_recognition_by_id() {
+    let definition = constant_text("myOrder", r#", symbol'Kywd'{}("littleEndianBytes")"#);
+    let start = r#"go{}(\dv{SortBytes{}}("\x01\x02"))"#;
+    let default = run(&definition, start, ReadingMode::Default);
+    assert!(
+        !default.is_empty() && default.iter().all(|leaf| leaf.readings().contains(&BY_ID)),
+        "{default:#?}"
+    );
+    let strict = run(&definition, start, ReadingMode::Strict);
+    assert!(
+        matches!(
+            strict.as_slice(),
+            [leaf] if stops_at_recognition(&leaf.halt_reason) && leaf.readings().is_empty()
+        ),
+        "{strict:#?}"
+    );
+}
+
+/// Whether a strict run halted at hook-constant-recognition's point, met while simplifying the
+/// step's right side (the leaf holds that right side, the hook application unevaluated).
+fn stops_at_recognition(halt: &HaltReason) -> bool {
+    matches!(halt, HaltReason::Simplification(
+        k_rust_backend::simplify::SimplificationError::OpenPoint { point, .. })
+        if point.parameter_name() == "hook-constant-recognition")
 }

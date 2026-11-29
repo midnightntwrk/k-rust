@@ -455,6 +455,7 @@ impl Writer {
             collection,
             result_collection,
             stated,
+            parted_constant_keywords,
         } = attributes.declaration();
         self.text(
             b't',
@@ -496,6 +497,16 @@ impl Writer {
         self.number(b'f', symbols.len() as u64);
         for other in symbols {
             self.number(b'f', u64::from(stated.apart_from(other)));
+        }
+        // The keywords of a symbol whose name and `symbol'Kywd'` make it different `BYTES`
+        // constants, hashed only where they part (a count, then each keyword), so that the
+        // digests of symbols whose marks agree, every kompiled text's, are those before the
+        // field was kept.
+        if let Some(keywords) = parted_constant_keywords {
+            self.number(b'w', keywords.len() as u64);
+            for keyword in keywords.iter() {
+                self.text(b'w', keyword);
+            }
         }
     }
 }
