@@ -129,7 +129,7 @@ use std::sync::{Arc, OnceLock};
 
 use k_rust_backend::registry_rows::{
     LITERAL_KEYWORD_AND_TOKEN_PRODUCTION, LITERAL_OWN_PREC_BELOW_REGEX,
-    LITERAL_TWO_TOKEN_PRODUCTIONS,
+    LITERAL_OWN_PREC_IN_RULE_VIEW, LITERAL_TWO_TOKEN_PRODUCTIONS,
 };
 use k_rust_kore::measure::{self, Algorithm, Counter};
 
@@ -988,8 +988,10 @@ pub(crate) struct LiteralMention {
 /// token productions at two precedences (`literal-two-token-productions`,
 /// `kk:t430-literal-two-prec`), and a keyword beside a literal token production
 /// (`literal-keyword-and-token-production`, `kk:t431-literal-keyword-and-token`, which rests on
-/// the first). Both rows are decided `rest`, and the frontend's choice there is to refuse: it
-/// halts at the token, the same answer for every program that reaches the halt.
+/// the first). KCore's rel51 gives the rows the defaults `per-production` and
+/// `per-production-token`, which the frontend does not compute yet: it refuses, halting at the
+/// token, and the headline names each row's default and the ticket of its work
+/// ([`rel51_pending_ticket`]). A refusal gives no lexing, so it is sound under every reading.
 pub(crate) fn two_precedences_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1012,33 +1014,45 @@ pub(crate) fn two_precedences_halt_message(
         // never meet here.
         (None, None) => format!("two productions give the literal {literal} no precedence"),
     };
+    let two_tokens = || {
+        format!(
+            "{LITERAL_TWO_TOKEN_PRODUCTIONS} (kk:t430-literal-two-prec, default per-production; \
+             ticket {})",
+            rel51_pending_ticket(LITERAL_TWO_TOKEN_PRODUCTIONS)
+        )
+    };
+    let keyword_and_token = || {
+        format!(
+            "{LITERAL_KEYWORD_AND_TOKEN_PRODUCTION} (kk:t431-literal-keyword-and-token, default \
+             per-production-token, which rests on kk:t430-literal-two-prec; ticket {})",
+            rel51_pending_ticket(LITERAL_KEYWORD_AND_TOKEN_PRODUCTION)
+        )
+    };
     let entry = match (first.token, second.token) {
-        (true, true) => {
-            format!("{LITERAL_TWO_TOKEN_PRODUCTIONS} (kk:t430-literal-two-prec, decided rest)")
-        }
-        (true, false) | (false, true) => format!(
-            "{LITERAL_KEYWORD_AND_TOKEN_PRODUCTION} (kk:t431-literal-keyword-and-token, decided \
-             rest, which rests on kk:t430-literal-two-prec)"
-        ),
+        (true, true) => two_tokens(),
+        (true, false) | (false, true) => keyword_and_token(),
         // A `prec` on an ordinary production is ignored (`kk:t436-nontoken-prec`), so two
         // keywords give a literal one precedence and never meet here.
-        (false, false) => format!(
-            "{LITERAL_TWO_TOKEN_PRODUCTIONS} and {LITERAL_KEYWORD_AND_TOKEN_PRODUCTION} \
-             (kk:t430-literal-two-prec and kk:t431-literal-keyword-and-token, both decided rest)"
-        ),
+        (false, false) => format!("{} and {}", two_tokens(), keyword_and_token()),
     };
     let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));
     format!(
         "stopped at the token {token:?}{at}, whose lexing may depend on {entry}: {given}; \
-         {REFUSE_AS_KOMPILE}"
+         {REFUSE_PENDING}"
     )
 }
 
-/// The close of a halt at a registry row decided `rest` whose answer the frontend gives as a
-/// refusal ([`two_precedences_halt_message`], and [`beside_regex_halt_message`] in a program
-/// view where the regex's precedence is the higher): the frontend's choice at that row.
-const REFUSE_AS_KOMPILE: &str =
-    "the frontend's choice there is to refuse, as kompile refuses the row's text";
+/// The close of a halt at a registry row whose default KCore's rel51 decided and the frontend
+/// does not compute yet ([`two_precedences_halt_message`], and [`beside_regex_halt_message`]
+/// where the regex's precedence is the higher): the frontend refuses there.
+const REFUSE_PENDING: &str =
+    "krust does not compute the default yet, and refuses rather than lex the token another way";
+
+/// The ticket of the frontend work KCore's rel51 left at the registry row `row`, whose default
+/// the frontend does not compute yet: `krust-rel51-pending-<row>`.
+fn rel51_pending_ticket(row: &str) -> String {
+    format!("krust-rel51-pending-{row}")
+}
 
 /// The parser whose view a [`LexingHalt`] is judged in, which names the basis of the open
 /// point's reach.
@@ -1189,10 +1203,11 @@ pub enum HaltReason {
 /// `kk:t434-literal-equal-prec-regex`; in a rule, a context, a claim or a configuration the view
 /// that holds K's lexemes is `kk:t437-lexemes-in-rule-view`'s (settled), and
 /// `kk:t435-literal-rule-view` carries the point there; in the program parser of a module whose
-/// imports reach `ID-SYNTAX` the view is `kk:t438-id-syntax-program-view`'s. In a program view a
-/// regex at a higher precedence is the point of the registry row `literal-own-prec-below-regex`,
-/// decided `rest`, where the frontend's choice is to refuse, and the headline names the row; the
-/// rule view's halt and the equal-precedence halt cite their entries as krust's strict stops.
+/// imports reach `ID-SYNTAX` the view is `kk:t438-id-syntax-program-view`'s. A regex at a higher
+/// precedence is the point of the registry row `literal-own-prec-below-regex` in a program view
+/// and `literal-own-prec-in-rule-view` in a rule's, each of default `literal-first` (KCore's
+/// rel51), which the frontend does not compute yet: it refuses, and the headline names the row,
+/// its default and its ticket. The equal-precedence halt cites its entry as krust's strict stop.
 pub(crate) fn beside_regex_halt_message(
     token: &str,
     location: Option<(u32, u32)>,
@@ -1227,17 +1242,22 @@ pub(crate) fn beside_regex_halt_message(
     } else if view == LexingView::RuleOrConfiguration {
         (
             "a higher precedence",
-            format!("kk:t433-literal-own-prec-before-regex (unsettled{basis})"),
-            "krust takes no reading of it",
+            format!(
+                "{LITERAL_OWN_PREC_IN_RULE_VIEW} (kk:t435-literal-rule-view, default \
+                 literal-first{basis}; ticket {})",
+                rel51_pending_ticket(LITERAL_OWN_PREC_IN_RULE_VIEW)
+            ),
+            REFUSE_PENDING,
         )
     } else {
         (
             "a higher precedence",
             format!(
-                "{LITERAL_OWN_PREC_BELOW_REGEX} (kk:t433-literal-own-prec-before-regex, decided \
-                 rest{basis})"
+                "{LITERAL_OWN_PREC_BELOW_REGEX} (kk:t433-literal-own-prec-before-regex, default \
+                 literal-first{basis}; ticket {})",
+                rel51_pending_ticket(LITERAL_OWN_PREC_BELOW_REGEX)
             ),
-            REFUSE_AS_KOMPILE,
+            REFUSE_PENDING,
         )
     };
     let at = location.map_or_else(String::new, |(line, column)| format!(" ({line}:{column})"));

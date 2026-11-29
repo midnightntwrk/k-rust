@@ -8,10 +8,11 @@
 //!   failing to parse `name(abc)` as an ordinary failure, and records the reading on both
 //!   answers (`ParsedProgram::readings`, `ProgramParseError::readings`); views that carry no
 //!   record still stop at the tie, so krust answers fewer texts than literal-first does.
-//! - `literal-two-token-productions` (`kk:t430-literal-two-prec`, decided rest, the text
-//!   unsettled): one literal in two token productions at two precedences. A program every
+//! - `literal-two-token-productions` (`kk:t430-literal-two-prec`, default `per-production` since
+//!   KCore's rel51): one literal in two token productions at two precedences. A program every
 //!   reading parses alike parses with no reading recorded, and one where they part stops at the
-//!   literal, the halt naming the row and refusing as the frontend's choice at it ([`REFUSED`]),
+//!   literal, the halt naming the row, its default, which the frontend does not compute yet, and
+//!   its ticket `krust-rel51-pending-<row>` ([`REFUSED`]),
 //!   as at `literal-keyword-and-token-production` (`kk:t431-literal-keyword-and-token`) and
 //!   `literal-own-prec-below-regex` (`kk:t433-literal-own-prec-before-regex`), whose texts
 //!   keep their stops.
@@ -132,17 +133,23 @@ fn outcomes(
                     assert_eq!(halt.token, "abc", "{program}: {error}");
                     let message = error.to_string();
                     assert!(message.contains(halt_entry), "{program}: {error}");
-                    // A row the frontend refuses at is named in the halt, decided rest, as
-                    // the frontend's choice.
+                    // A row the frontend refuses at is named in the halt with its default,
+                    // which the frontend does not compute yet, and its ticket. Moved: the row
+                    // was named decided rest, the refusal the frontend's choice (cause: KCore's
+                    // rel51).
                     if let Some(row) = FRONTEND_ROWS
                         .iter()
                         .find(|row| row.entry == halt_entry && REFUSED.contains(&row.name))
                     {
                         assert!(
-                            message.contains(&format!("{} ({halt_entry}, decided rest", row.name))
+                            message.contains(&format!("{} ({halt_entry}, default ", row.name))
+                                && message.contains(&format!(
+                                    "ticket krust-rel51-pending-{}",
+                                    row.name
+                                ))
                                 && message.contains(
-                                    "the frontend's choice there is to refuse, as kompile \
-                                     refuses the row's text"
+                                    "krust does not compute the default yet, and refuses \
+                                     rather than lex the token another way"
                                 ),
                             "{program}: {error}"
                         );
