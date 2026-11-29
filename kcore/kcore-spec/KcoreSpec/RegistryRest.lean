@@ -21,7 +21,11 @@ private def decision (rows : Array Lake.Toml.Value) (name field : String) : IO S
   throw (IO.userError s!"missing registry row {name}")
 
 /- Lake tracks the registry as an input. A changed decision requires updating these
-graphs before they can elaborate, including when a rest becomes a named value. -/
+graphs before they can elaborate, including when a rest becomes a named value. The
+empty-needle graphs are quantified over one bit, `Reading.occursAtLength`; the three
+empty-needle rows decide its `true` instance (search-at-length occurs-at-length, and
+count-empty-needle and replace-empty-needle description), so the graphs cover the default and
+are weaker than it. -/
 open Lean Elab in
 run_cmd do
   let path := (System.FilePath.mk (← readThe Command.Context).fileName).parent.getD "." /
@@ -31,12 +35,13 @@ run_cmd do
     | throwError "invalid registry {path}"
   let some (.array _ rows) := table.find? `parameter | throwError "missing parameter array"
   for (name, field, expected) in [
-      ("float-to-int-non-finite", "default", "rest"), ("search-at-length", "default", "rest"),
-      ("count-empty-needle", "default", "rest"), ("rfind-direction", "default", "at-or-before"),
-      ("replace-empty-needle", "policy", "description-within-length-else-rest")] do
+      ("float-to-int-non-finite", "default", "rest"),
+      ("search-at-length", "default", "occurs-at-length"),
+      ("count-empty-needle", "default", "description"), ("rfind-direction", "default", "at-or-before"),
+      ("replace-empty-needle", "default", "description")] do
     let actual ← decision rows name field
     unless actual == expected do
-      throwError "{name}.{field} is {actual}, but the rest graphs implement {expected}"
+      throwError "{name}.{field} is {actual}, but these graphs are written for {expected}"
 
 /-- The library parameter is identified by the declaration's hook and hooked sorts, including
 declarations with a user-chosen name. A finite Float at this same head is outside this row. -/
@@ -61,7 +66,9 @@ private def replaceEmptyNeedle (cs replacement : List Char) (atEnd : Bool) : Gro
 /-- The applications ruled by the shared endpoint choice, including the partial searches
 and bounded replacement from which the total STRING results are derived.
 At a haystack of length n, the empty needle occurs before each character, and at the end
-exactly when the interpretation selects that endpoint. -/
+exactly when the interpretation selects that endpoint. The registry decides the endpoint
+(`atEnd = true`): "" occurs at each of the n + 1 indices, so the count is n + 1 and a
+replacement puts R before each of the first min(k, n + 1) indices. -/
 def emptyNeedleAnswer (atEnd : Bool) (f : Sym) (vs : List GroundTerm) : Option GroundTerm := do
   match f, vs with
   | stringFind, [s, n, i] =>
