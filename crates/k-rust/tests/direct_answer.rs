@@ -360,19 +360,33 @@ endmodule []
 /// is `a`; `c`'s `anywhere{}()` leaves it out of t396's and t400's facts).
 #[test]
 fn a_unit_law_in_a_fragment_answers_the_finals_of_the_start_in_normal_form() {
-    for (control, end) in [
-        ("c97-kerr-t100-unit", "Lblx{}()"),
-        ("c98-kerr-t100-unit-step", "Lbl'Stop'E{}()"),
-        ("c171-nomodel-t396-unit-near-miss", "Lble{}()"),
-        ("c173-nomodel-unit-c-unvalued", "Lbla{}()"),
+    for control in [
+        "c97-kerr-t100-unit",
+        "c98-kerr-t100-unit-step",
+        "c171-nomodel-t396-unit-near-miss",
+        "c173-nomodel-unit-c-unvalued",
     ] {
-        let document = catalogue().join(format!("native/controls/{control}/kore-k.toml"));
-        let (text, start, module) = case_inputs(&document);
+        let directory = catalogue().join(format!("native/controls/{control}"));
+        let (text, start, module) = case_inputs(&directory.join("kore-k.toml"));
+        // The control's one end, its `[[end]]` block's finals.
+        let stated: toml::Table = fs::read_to_string(directory.join("end.toml"))
+            .unwrap()
+            .parse()
+            .unwrap();
+        let [end] = stated["end"].as_array().unwrap().as_slice() else {
+            panic!("{control}: one end block");
+        };
+        let end: Vec<String> = end["finals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|pattern| compact(pattern.as_str().unwrap()))
+            .collect();
         for mode in [ReadingModeArg::Strict, ReadingModeArg::Default] {
             let record = direct_record(&text, &module, &start, BUDGET, mode).unwrap();
             match &record.answer {
                 DirectAnswer::Finals(finals) => {
-                    assert_eq!(printed(finals), [compact(end)], "{control} {mode:?}");
+                    assert_eq!(printed(finals), end, "{control} {mode:?}");
                 }
                 other => panic!("{control} {mode:?}: {other:?}"),
             }
