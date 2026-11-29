@@ -15,12 +15,16 @@ one value of its format in each interpretation, and the registry decides ends (p
 float-infinity-token-order); so each \dv is one element (rule t144-infinity-token-one-value).
 floor at a token. kk:t143-float-special-operands's point floor-infinity: the next lowest integer
 (1583-1584) supplies no datum at an infinity, and totality (1610) requires a value without selecting
-one, so the text states none. The registry decides the point signed-limits (parameter
-float-floor-infinity, measured): an infinite operand of floorFloat gives itself. So floor(Infinity) is
-the token Infinity of binary64 and floor(-Infinityf) the token -Infinity of binary32, the operand as
-written in its one spelling, each one element as a token is. c is a constructor, go's rule has no
-requires, and c-terms are no left side, so the one successor is final (kk:t06-final-configuration).
-The end is {c(Infinityp53x11, -Infinityp24x8)}, under the decided default.
+one, so the text states none. Its readings part: signed-limits gives the operand itself,
+nan-and-negative-zero a NaN, rest one value an interpretation gives; c is a constructor, go's rule
+has no requires, and c-terms are no left side, so the one successor is final
+(kk:t06-final-configuration), and the c-term differs between the readings. The strict end is t143's
+open point, open("kk:t143-float-special-operands") (../SCHEMA.md 2.3, `open`).
+In default mode the registry decides the point signed-limits (parameter float-floor-infinity,
+measured): an infinite operand of floorFloat gives itself. So floor(Infinity) is the token Infinity of
+binary64 and floor(-Infinityf) the token -Infinity of binary32, the operand as written in its one
+spelling, each one element as a token is, and the end is {c(Infinityp53x11, -Infinityp24x8)}, the
+[default_end] below.
 What this control tells. Under the reading nan-and-negative-zero (mutation
 t143-floor-infinity-nan-and-negative-zero-taken: a NaN, which kore.k's writer does not carry) the run
 answers KK-WAVE0-S2-FLOAT-NAN; under rest (t143-floor-infinity-rest-taken: one value no sentence
@@ -29,4 +33,8 @@ formats tell a reader that drops either from the operand it gives back.
 '''
 
 [[end]]
+open = "kk:t143-float-special-operands"
+
+[default_end]
 finals = ['Lblc{}(\dv{SortF{}}("Infinityp53x11"), \dv{SortF{}}("-Infinityp24x8"))']
+defaults = { float-floor-infinity = "signed-limits" }
