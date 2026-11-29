@@ -209,12 +209,16 @@ labels = ["KORE-NATIVE.t448-replaceat-empty-rest"]
 # none, a value outside BYTES' constants, t495's point). Alternatives: by-kywd, t790-by-kywd-taken
 # (killed by c797-kd790-t790-sign-swapped, c798-kd790-t790-id-renamed and
 # c799-kd790-t790-kywd-renamed); rest, t790-rest-taken (killed by those three and
-# c796-kd790-t790-endian-swapped).
+# c796-kd790-t790-endian-swapped). The same at t790 (9)'s other hooks: RANGEMAP's range constructor
+# (rmMarks, [t790-range-by-id]; t790-by-kywd-taken-range and t790-rest-taken-range, killed by
+# c1780-rangebuf-t790-kywd-renamed) and JSON.json2string's JSON-SYNTAX constructors (jsonCtorBy,
+# [t790-json-by-id]; t790-by-kywd-taken-json and t790-rest-taken-json, killed by
+# c1781-jsonk-t790-kywd-renamed).
 [[default]]
 entry = "kk:t790-hook-constant-recognition"
 parameter = "hook-constant-recognition"
 reading = "kk:t790-hook-constant-recognition#by-id"
-labels = ["KORE-NATIVE.t790-marks-by-id"]
+labels = ["KORE-NATIVE.t790-marks-by-id", "KORE-NATIVE.t790-range-by-id", "KORE-NATIVE.t790-json-by-id"]
 
 # t179: alternative rest, t179-rest-taken (c304).
 [[default]]

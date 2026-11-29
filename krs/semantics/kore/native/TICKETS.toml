@@ -293,7 +293,7 @@ ticket = "KK-WAVE0-S2-RANGE-MARKS"
 family = "KK-WAVE0-S2"
 construct = "a RANGEMAP range whose constructor's two marks part"
 function = "ticketRangeMarks"
-prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range whose head carries one mark of K's RangeMap:Range (symbol'Kywd' or the id LblRangeMap'Coln'Range) and not the other: kk:t790-hook-constant-recognition's point, decided by-id (parameter hook-constant-recognition, rel51): the head is K's range constructor exactly where its id is LblRangeMap'Coln'Range, whatever its symbol'Kywd' holds. Answered when RANGEMAP's reader keys on the id alone (as BYTES' constMark does, [t790-marks-by-id])."
+prose = "RANGEMAP (lane RANGEBUF2, kore.k section 12 (d)) at a range whose head carries one mark of K's RangeMap:Range (symbol'Kywd' or the id LblRangeMap'Coln'Range) and not the other: kk:t790-hook-constant-recognition's point, decided by-id (parameter hook-constant-recognition, rel51): the head is K's range constructor exactly where its id is LblRangeMap'Coln'Range, whatever its symbol'Kywd' holds. Since R51F2 RANGEMAP's reader keys on the id alone (rmMarks, [t790-range-by-id], as BYTES' constMark does at [t790-marks-by-id]; control c1780-rangebuf-t790-kywd-renamed), so kore.k no longer answers this ticket: only the mutant t790-rest-taken-range (the constructor only where both marks name it, rmParted) reaches it, as t790's rest leaves such a range with no stated value."
 
 [[ticket]]
 ticket = "KK-WAVE0-S2-RANGE-REST"

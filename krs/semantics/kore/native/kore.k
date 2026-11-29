@@ -6530,13 +6530,14 @@ module KORE-NATIVE
   // it keeps the gate's ticket.
   //   The constructors: JSON-SYNTAX's null, entry, object and list at SortJSON{}, and the cons and nil of
   // JSONs (List{JSON, ","}, json.md:21-27) at SortJSONs{}, the sorts JSONs and JSONKey read by their KORE
-  // names, Sort followed by the K name (t798 reason (4)). A symbol is one of them where both its marks
-  // name it, symbol'Kywd' decoded (kwOf) and the id kompile writes from it (Lbl followed by the mangled
-  // klabel), and it is declared at the library's signature with no attribute ctorExcluded reads
-  // (jsonCtor). Which symbol is the library's constructor is kk:t790-hook-constant-recognition's point
-  // (t790 (9), kk:t798 (7)): where the marks agree every reading gives that constructor; where they
-  // part, or neither names one, the symbol is none of JSON-SYNTAX's, and the term no term of the
-  // unextended sort kore.k reads (jcNone, the ticket). A String, Int, Float or Bool is an injection of a
+  // names, Sort followed by the K name (t798 reason (4)). A symbol is one of them where its id is the
+  // one kompile writes for it (Lbl followed by the mangled klabel), whatever its symbol'Kywd' holds, and
+  // it is declared at the library's signature with no attribute ctorExcluded reads (jsonCtor). Which
+  // symbol is the library's constructor is kk:t790-hook-constant-recognition's point (t790 (9),
+  // kk:t798 (7)): where the marks agree every reading gives that constructor; where they part the
+  // decided default by-id gives the one the id names ([t790-json-by-id]); a symbol whose id names none
+  // is none of JSON-SYNTAX's, and the term no term of the unextended sort kore.k reads (jcNone, the
+  // ticket). A String, Int, Float or Bool is an injection of a
   // \dv of a sort declared with that domain's sort hook, below SortJSON{} in the closed subsort relation
   // (subBelow); a key one of a String \dv below SortJSONKey{}.
   //   The unextended sort (jsonExtended): no symbol of result SortJSON{}, SortJSONs{} or SortJSONKey{}
@@ -6574,19 +6575,24 @@ module KORE-NATIVE
                  | "jcList" [symbol(jcList)] | "jcCons" [symbol(jcCons)] | "jcNil" [symbol(jcNil)]
                  | "jcNone" [symbol(jcNone)]
   syntax JCtor ::= jsonCtor(Map, Map, KoreSymbolId)  [function, total, symbol(jsonCtor)]
-                 | jsonCtorBy(JCtor, JCtor, Bool)    [function, total, symbol(jsonCtorBy)]   // symbol'Kywd''s, the id's, the declaration's test
+                 | jsonCtorBy(JCtor, JCtor, SymDecl, Bool) [function, total, symbol(jsonCtorBy)]   // symbol'Kywd''s, the id's, the declaration, not excluded
+                 | jsonCtorIf(JCtor, Bool)           [function, total, symbol(jsonCtorIf)]
                  | jsonKwCtor(DecLit)                [function, total, symbol(jsonKwCtor)]
                  | jsonIdCtor(String)                [function, total, symbol(jsonIdCtor)]
   syntax Bool ::= jsonCtorSig(SymDecl, JCtor) [function, total, symbol(jsonCtorSig)]
   syntax KoreSorts ::= jsonCtorArgs(JCtor) [function, total, symbol(jsonCtorArgs)]
   syntax KoreSort ::= jsonCtorRes(JCtor)   [function, total, symbol(jsonCtorRes)]
   rule jsonCtor(Sy, At, G:KoreSymbolId)
-    => jsonCtorBy(jsonKwCtor(decodeLit(kwOf(At, G))), jsonIdCtor(symString(G)),
-                  jsonCtorSig({Sy:Map [ G ]}:>SymDecl, jsonIdCtor(symString(G))) andBool notBool ctorExcluded(At, G))
+    => jsonCtorBy(jsonKwCtor(decodeLit(kwOf(At, G))), jsonIdCtor(symString(G)), {Sy:Map [ G ]}:>SymDecl, notBool ctorExcluded(At, G))
     requires G in_keys(Sy)
   rule jsonCtor(Sy, _, G:KoreSymbolId) => jcNone requires notBool G in_keys(Sy)
-  rule jsonCtorBy(K, N, true) => N requires K ==K N
-  rule jsonCtorBy(_, _, _) => jcNone [owise]
+  // Under t790's decided by-id (kk:t790-hook-constant-recognition [default]; t790 (9) at
+  // JSON.json2string) the symbol is the constructor its id names, at the library's signature,
+  // whatever symbol'Kywd' holds. Alternatives: by-kywd, t790-by-kywd-taken-json (the one symbol'Kywd'
+  // names); rest, t790-rest-taken-json (one only where both marks name it, else jcNone).
+  rule [t790-json-by-id]: jsonCtorBy(_, N, D, X) => jsonCtorIf(N, X andBool jsonCtorSig(D, N))
+  rule jsonCtorIf(C, true) => C
+  rule jsonCtorIf(_, false) => jcNone
   rule jsonKwCtor(decOk(S)) => jcNull   requires S ==String "JSONnull"
   rule jsonKwCtor(decOk(S)) => jcEntry  requires S ==String "JSONEntry"
   rule jsonKwCtor(decOk(S)) => jcObject requires S ==String "JSONObject"
@@ -9305,14 +9311,13 @@ module KORE-NATIVE
   // into a K List of entries ri(A, A', B, B', V, G): the range [A, B) written G(A', B'), A' and B' the
   // bound terms, A and B their Int values, V the value. A range map binds each key of each entry's range
   // to its value (kk:t565-rangemap-lookup-update (1), kk:t469-rangemap-element-choice-writings (1)).
-  //   - The range constructor is the symbol both of whose marks name K's RangeMap:Range: symbol'Kywd'
-  //     (kwOf) and the id kompile writes from it (LblRangeMap'Coln'Range). Which symbol is the
-  //     library's constructor is kk:t790-hook-constant-recognition's point (t790 (9), kk:t798 (3)): where
-  //     the marks agree every reading gives that constructor; where they part the decided default is by-id
-  //     (the symbol whose id names RangeMap:Range is the constructor), not built here yet
-  //     (KK-WAVE0-S2-RANGE-MARKS); a symbol neither mark names, kk:t761's foreign element,
-  //     and a bound or key that is no Int literal under an injection answer KK-WAVE0-S2-RANGE-ARG, as
-  //     idxOf answers at a List index.
+  //   - The range constructor is the symbol whose id is the one kompile writes for K's RangeMap:Range
+  //     (LblRangeMap'Coln'Range), whatever its symbol'Kywd' holds. Which symbol is the library's
+  //     constructor is kk:t790-hook-constant-recognition's point (t790 (9), kk:t798 (3)): where the marks
+  //     agree every reading gives that constructor; where they part the decided default is by-id
+  //     (rangeMark, [t790-range-by-id]). Any other symbol, kk:t761's foreign element, and a bound or key
+  //     that is no Int literal under an injection answer KK-WAVE0-S2-RANGE-ARG, as idxOf answers at a
+  //     List index.
   //   - Each key test is H1's literal fact on two Int literals (one element at one value, apart at two),
   //     read as the literals' values: a key k is in [A, B) where A <= k < B.
   //   - [A, B) r|-> V at B <= A (an empty or reversed range): kk:t469 empty-range-element, the registry's
@@ -9346,7 +9351,7 @@ module KORE-NATIVE
                      orBool H ==String "RANGEMAP.updateRng" orBool H ==String "RANGEMAP.removeRng"
                      orBool rmOnOp(H)
   syntax String ::= ticketRangeArg()   [function, total, symbol(ticketRangeArg)]     // a range, bound or key no Int literal, or no constructor of Range's
-                  | ticketRangeMarks() [function, total, symbol(ticketRangeMarks)]   // a range whose constructor's two marks part (t790's by-id, unbuilt here)
+                  | ticketRangeMarks() [function, total, symbol(ticketRangeMarks)]   // a range whose constructor's two marks part, under t790's rest (only t790-rest-taken-range reaches it)
                   | ticketRangeRest()  [function, total, symbol(ticketRangeRest)]    // a RANGEMAP point decided rest, its residual unbuilt on this path
   rule ticketRangeArg()   => "KK-WAVE0-S2-RANGE-ARG"
   rule ticketRangeMarks() => "KK-WAVE0-S2-RANGE-MARKS"
@@ -9366,10 +9371,18 @@ module KORE-NATIVE
   rule rmKeyDv(_, _) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmKeyLit(dvLitInt(I)) => rk(I)
   rule rmKeyLit(_) => rkStop(evStop(unsupported(ticketRangeArg()))) [owise]
-  syntax Bool ::= rangeCtor(Ctx, KoreSymbolId)    [function, total, symbol(rangeCtor)]
-                | rangeMarkOne(Ctx, KoreSymbolId) [function, total, symbol(rangeMarkOne)]
-  rule rangeCtor(Cx, G:KoreSymbolId) => kwOf(cxAt(Cx), G) ==String "RangeMap:Range" andBool symString(G) ==String "LblRangeMap'Coln'Range"
-  rule rangeMarkOne(Cx, G:KoreSymbolId) => kwOf(cxAt(Cx), G) ==String "RangeMap:Range" orBool symString(G) ==String "LblRangeMap'Coln'Range"
+  // The range constructor by its two marks: rmMarks(K, N), K whether symbol'Kywd' names RangeMap:Range,
+  // N whether the id does. Under t790's decided by-id (kk:t790-hook-constant-recognition [default]) the
+  // symbol is the constructor exactly where its id names it, whatever symbol'Kywd' holds; any other
+  // symbol is none of Range's constructors (kk:t761's foreign element, KK-WAVE0-S2-RANGE-ARG).
+  // Alternatives: by-kywd, t790-by-kywd-taken-range (the constructor where symbol'Kywd' names it);
+  // rest, t790-rest-taken-range (the constructor only where both marks name it; where they part
+  // rmParted, KK-WAVE0-S2-RANGE-MARKS, which only that mutant reaches).
+  syntax RMark ::= "rmIsRange" [symbol(rmIsRange)] | "rmNotRange" [symbol(rmNotRange)] | "rmParted" [symbol(rmParted)]
+  syntax RMark ::= rangeMark(Ctx, KoreSymbolId) [function, total, symbol(rangeMark)]
+                 | rmMarks(Bool, Bool)         [function, total, symbol(rmMarks)]
+  rule rangeMark(Cx, G:KoreSymbolId) => rmMarks(kwOf(cxAt(Cx), G) ==String "RangeMap:Range", symString(G) ==String "LblRangeMap'Coln'Range")
+  rule [t790-range-by-id]: rmMarks(_, N) => #if N #then rmIsRange #else rmNotRange #fi
   // A range map read from its term: decItems of its entries, decNone, or decStop.
   syntax Dec ::= rmDec(Ctx, Map, List, Map, KorePattern) [function, total, symbol(rmDec)]
                | rmDecHead(CollRole, Bool, Ctx, Map, List, Map, KoreSymbolId, KorePatterns) [function, total, symbol(rmDecHead)]
@@ -9405,9 +9418,9 @@ module KORE-NATIVE
   rule rmElem(_, _) => decStop(evStop(unsupported(ticketUnbuilt()))) [owise]   // two places, by the signature: none reaches it
   rule rmRange(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))), V:KorePattern)
     => rmBounds(rmKey(Cx, A), A, rmKey(Cx, B), B, V, G)
-    requires rangeCtor(Cx, G)
+    requires rangeMark(Cx, G) ==K rmIsRange
   rule rmRange(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns), _) => decStop(evStop(unsupported(ticketRangeMarks())))
-    requires notBool rangeCtor(Cx, G) andBool rangeMarkOne(Cx, G)
+    requires rangeMark(Cx, G) ==K rmParted
   rule rmRange(_, _, _) => decStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule [t469-empty-range-no-value]: rmBounds(rk(I), _, rk(J), _, _, _) => decNone requires J <=Int I
   rule rmBounds(rk(I), A:KorePattern, rk(J), B:KorePattern, V:KorePattern, G:KoreSymbolId) => decItems(ListItem(ri(I, A, J, B, V, G))) requires I <Int J
@@ -9480,9 +9493,9 @@ module KORE-NATIVE
                 | rmRngBy(RKey, KorePattern, RKey, KorePattern, KoreSymbolId) [function, total, symbol(rmRngBy)]
   rule rmRng(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, `kore'Patterns`(A:KorePattern, `kore'Patterns`(B:KorePattern, .KorePatterns))))
     => rmRngBy(rmKey(Cx, A), A, rmKey(Cx, B), B, G)
-    requires rangeCtor(Cx, G)
+    requires rangeMark(Cx, G) ==K rmIsRange
   rule rmRng(Cx, `kore'App`(G:KoreSymbolId, .KoreSorts, _:KorePatterns)) => rrStop(evStop(unsupported(ticketRangeMarks())))
-    requires notBool rangeCtor(Cx, G) andBool rangeMarkOne(Cx, G)
+    requires rangeMark(Cx, G) ==K rmParted
   rule rmRng(_, _) => rrStop(evStop(unsupported(ticketRangeArg()))) [owise]
   rule rmRngBy(rk(I), A:KorePattern, rk(J), B:KorePattern, G:KoreSymbolId) => rr(I, A, J, B, G)
   rule rmRngBy(rkStop(E), _, _, _, _) => rrStop(E)

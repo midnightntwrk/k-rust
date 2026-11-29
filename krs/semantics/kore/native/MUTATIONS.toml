@@ -1701,7 +1701,7 @@ misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken: t
 
 [[mutation]]
 id = "t495-rest-taken"
-misunderstanding = "kk:t495-bytes-foreign-enum-value's reading rest is taken: an Endianness or Signedness value that is none of BYTES' constructors leaves the conversion total and its one value unnamed, so BYTES.int2bytes and BYTES.bytes2int at such a value are the unnamed application (hUnnamed); the registry's decided default is described (kk:t495-bytes-foreign-enum-value [default]; kcore/open-points.toml bytes-conversion-added-enum-constructor): the value is treated as one of BYTES' two, the text not saying which, so the conversion has one of two values and kore.k answers its ticket KK-WAVE0-S2-BYTES-ENUM. The edits are at the int2bytes rule and the b2iVal rule that answer that ticket at a value isEndian or isSign does not name (kore.k BYTESSLICE). native/controls/c798-kd790-t790-id-renamed (LE's id renamed, so under t790's by-id le is such a value) kills it: {c(i2b(2, 258, le))} against KK-WAVE0-S2-BYTES-ENUM"
+misunderstanding = "kk:t495-bytes-foreign-enum-value's reading rest is taken: an Endianness or Signedness value that is none of BYTES' constructors leaves the conversion total and its one value unnamed, so BYTES.int2bytes and BYTES.bytes2int at such a value are the unnamed application (hUnnamed); the registry's decided default is described (kk:t495-bytes-foreign-enum-value [default]; kcore/open-points.toml bytes-conversion-added-enum-constructor): the value is treated as one of BYTES' two, the text not saying which, so the conversion has one of two values and kore.k answers its ticket KK-WAVE0-S2-BYTES-ENUM. The edits are at the int2bytes rule and the b2iVal rule that answer that ticket at a value isEndian or isSign does not name (kore.k BYTESSLICE), which a constant symbol reaches when one of its marks names one of the four constants (argOf, constMark); a constant neither of whose marks names one still answers the ticket at hookBy (hargsNoDv), which the mutant leaves alone. native/controls/c798-kd790-t790-id-renamed (LE's id renamed, so under t790's by-id le is such a value) kills it: {c(i2b(2, 258, le))} against KK-WAVE0-S2-BYTES-ENUM"
   [[mutation.edit]]
   file = "kore.k"
   find = '''rule hookValue("BYTES.int2bytes", ListItem(hInt(_)) ListItem(hInt(_)) ListItem(hEnum(E))) => hTicket(ticketBytesEnum())'''
@@ -1710,6 +1710,38 @@ misunderstanding = "kk:t495-bytes-foreign-enum-value's reading rest is taken: an
   file = "kore.k"
   find = '''rule b2iVal(_, E, G) => hTicket(ticketBytesEnum()) requires'''
   replace = '''rule b2iVal(_, E, G) => hUnnamed requires'''
+
+[[mutation]]
+id = "t790-by-kywd-taken-range"
+misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken at RANGEMAP (t790 (9)): the range constructor is the symbol whose symbol'Kywd' names RangeMap:Range, whatever its id; the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): the symbol whose id is LblRangeMap'Coln'Range. The edit is at the labelled rule t790-range-by-id (kore.k section 12 (d), rmMarks). native/controls/c1780-rangebuf-t790-kywd-renamed (the constructor's symbol'Kywd' renamed) kills it: KK-WAVE0-S2-RANGE-ARG against by-id's one final r(..)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t790-range-by-id]: rmMarks(_, N) => #if N #then rmIsRange #else rmNotRange #fi'''
+  replace = '''rule [t790-range-by-id]: rmMarks(K, _) => #if K #then rmIsRange #else rmNotRange #fi'''
+
+[[mutation]]
+id = "t790-rest-taken-range"
+misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken at RANGEMAP (t790 (9)), kore.k's reading before by-id was built there: the range constructor is the symbol both of whose marks name RangeMap:Range, and where they part a range has no stated value, which kore.k answers KK-WAVE0-S2-RANGE-MARKS (rmParted); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition). The edit is at the labelled rule t790-range-by-id (kore.k section 12 (d), rmMarks). native/controls/c1780-rangebuf-t790-kywd-renamed kills it: KK-WAVE0-S2-RANGE-MARKS against by-id's one final r(..)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t790-range-by-id]: rmMarks(_, N) => #if N #then rmIsRange #else rmNotRange #fi'''
+  replace = '''rule [t790-range-by-id]: rmMarks(K, N) => #if K andBool N #then rmIsRange #else #if K orBool N #then rmParted #else rmNotRange #fi #fi'''
+
+[[mutation]]
+id = "t790-by-kywd-taken-json"
+misunderstanding = "kk:t790-hook-constant-recognition's reading by-kywd is taken at JSON.json2string (t790 (9)): a JSON-SYNTAX constructor is the symbol whose symbol'Kywd' names it, at the library's signature, whatever its id; the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition): the one its id names. The edit is at the labelled rule t790-json-by-id (kore.k JSONK, jsonCtorBy). native/controls/c1781-jsonk-t790-kywd-renamed (null's symbol'Kywd' renamed) kills it: LblJSONnull is no constructor, so the text's JSON is extended and j2s answers KK-WAVE0-S2-JSON-ARG, against by-id's unnamed applications"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t790-json-by-id]: jsonCtorBy(_, N, D, X) => jsonCtorIf(N, X andBool jsonCtorSig(D, N))'''
+  replace = '''rule [t790-json-by-id]: jsonCtorBy(K, _, D, X) => jsonCtorIf(K, X andBool jsonCtorSig(D, K))'''
+
+[[mutation]]
+id = "t790-rest-taken-json"
+misunderstanding = "kk:t790-hook-constant-recognition's reading rest is taken at JSON.json2string (t790 (9)), kore.k's reading before by-id was built there: a JSON-SYNTAX constructor is the symbol both of whose marks name it, and a symbol whose marks part is none (jcNone), so its term is no term of the unextended sort kore.k reads (KK-WAVE0-S2-JSON-ARG); the entry's decided default is by-id (kk:t790-hook-constant-recognition [default]; kcore/open-points.toml hook-constant-recognition). The edit is at the labelled rule t790-json-by-id (kore.k JSONK, jsonCtorBy). native/controls/c1781-jsonk-t790-kywd-renamed kills it: KK-WAVE0-S2-JSON-ARG against by-id's unnamed applications"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t790-json-by-id]: jsonCtorBy(_, N, D, X) => jsonCtorIf(N, X andBool jsonCtorSig(D, N))'''
+  replace = '''rule [t790-json-by-id]: jsonCtorBy(K, N, D, X) => jsonCtorIf(N, K ==K N andBool X andBool jsonCtorSig(D, N))'''
 
 [[mutation]]
 id = "t447-rest-taken"
