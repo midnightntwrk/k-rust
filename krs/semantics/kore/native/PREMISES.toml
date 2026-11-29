@@ -393,8 +393,11 @@ t740-traceterm-unnamed-unread = ["hooks"]
 t795-syntax-taken = ["defaults"]
 # JSONK (kore.k section 11): kk:t803-json-sort-subsort-only's reading inherited-constructors, off the
 # registry's decided default own-sort-productions (json-subsort-extension, rel55). Its reading rest is
-# no mutant here: in each interpretation one of the two, and kore.k has no fork of a text-wide sense.
+# recorded in UNMUTATED.toml: under t13's decided rest it gives inherited-constructors' residual.
 t803-inherited-constructors-taken = ["defaults"]
+# JSONK (kore.k section 11, kdjsoninj): t795's reading syntax at an injected term of t803's sort, off
+# converted (json2string-non-json-term) under own-sort-productions; killed by c1880.
+t795-syntax-taken-injected = ["defaults"]
 # RANGEBUF2 (kore.k section 12 (d)): the registry's decided defaults of kk:t469 (empty-range-element,
 # contiguous-split-writing) and kk:t355, each alternative reading a -taken mutant.
 t469-empty-range-element-empty-range-unit-taken = ["defaults"]
