@@ -3557,3 +3557,51 @@ misunderstanding = "#Rat2Float's ruled domain is read as any nonzero denominator
   file = "kore.k"
   find = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D <=Int 0'''
   replace = '''rule fR2f(fldHost, D) => hTicket(ticketFloatPointUnread()) requires D ==Int 0'''
+
+[[mutation]]
+id = "t454-mint-instance-unread"
+misunderstanding = "A probe, no reading: a MINT hook declared with sort parameters, as the library declares it at {Width}, is read at no instance, so its applications keep the gate's KK-WAVE0-S2-PARAM even where a literal at the instance's MInt sort marks its width. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and (4) (settled): the test is passed per instance, and an instance whose MInt places are one SortMInt{X} passes where X writes a width, which a literal at SortMInt{X} marks, its suffix's (t454 reason (6); kk:t427-mint-literal-width (4), stated under every reading of its point); t454 (1): the instance is the symbol a declaration without sort parameters at its sorts is, which kore.k reads. The edit makes rule t454-mint-instance (mintParamInst, kore.k section 16, MINTWIDTH) pass no instance. native/controls/c1580-mintwidth-instance-values kills it ({c(8p8, 100, 14p8)}; taken, KK-WAVE0-S2-PARAM), as does c1581-mintwidth-instance-two-params ({c(8p8)})"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(Th), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), msig(Ds, D))'''
+  replace = '''rule [t454-mint-instance]: mintParamInst(_, msig(_:List, _:String), theta(_), _:KoreSorts, _:KoreSort)
+    => false'''
+
+[[mutation]]
+id = "t454-mint-signature-by-declaration"
+misunderstanding = "A probe, no reading: a MINT hook declared with sort parameters passes kk:t405-hook-attribute [ruling.kore] (2)'s test by its declaration's signature, read with its sort variables as written, so that each place the library writes MInt{Width} must be one sort of the declaration itself. Against kk:t454-sort-parametric-hook-signature [ruling.kore] (2) and reason (4) (settled): the test is passed or failed per instance, by whether the instance's sorts are an instance of the library declaration's signature, the same sort at every place the library gives one Width. The edit tests sigPasses at the declaration's sorts, not substituted by the instance's (rule t454-mint-instance, kore.k section 16, MINTWIDTH). native/controls/c1581-mintwidth-instance-two-params kills it (and{W1, W2}(M{W1}, M{W2}) : M{W1} hooked MINT.and, applied at {Eight, Eight}: {c(8p8)}; taken, its two MInt places are two sorts and kore.k answers KK-WAVE0-S2-PARAM). c1580 does not: its declarations have the library's form"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(Th), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, substSorts(Th, As), substSort(Th, R), false), msig(Ds, D))'''
+  replace = '''rule [t454-mint-instance]: mintParamInst(At, msig(Ds:List, D:String), theta(_), As:KoreSorts, R:KoreSort)
+    => sigPasses(At, sym(.KoreSortVars, As, R, false), msig(Ds, D))'''
+
+[[mutation]]
+id = "t800-marks-part-unchecked"
+misunderstanding = "An MInt literal is read at its suffix's width whatever the sort's own marks write, as if the literal's sentence alone gave its sort's width, though kk:t800-mint-kore-width (3a) gives the literal its sort's width only where the sort's own marks write no other width, and (8), with kk:t427-mint-literal-width (4), leaves unruled a \\dv whose suffix differs from the width its sort's marks write (\\dv{SortMInt{Sort64{}}}(\"0p8\")). The edit makes rule t800-mint-marks-part (mintMarked, kore.k section 11, MINTSLICE) keep the literal where a mark of the sort is another numeral. native/controls/c1582-mintwidth-t800-marks-slice kills it (uv(\\dv{M{Sort64}}(\"5p8\")) at a declaration without sort parameters, Sort64 [nat{}(\"64\")]: KK-WAVE0-S2-MINT-WIDTH; taken, {c(5)}), as do c1583-mintwidth-t800-marks-instance (the same at uv{Sort64}, an instance of a {W} declaration, MINTWIDTH) and c1584-mintwidth-t800-marks-binary (and(5p8, 6p8) at M{Sort64}, two arguments: taken, {c(4p8)}) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t800-mint-marks-part]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, _))
+    => dvLitTicket(ticketMIntWidth())
+    requires marksPart(At, X, N)'''
+  replace = '''rule [t800-mint-marks-part]: mintMarked(At, `kore'Sort'App`(_:KoreId, `kore'Sorts`(X:KoreSort, .KoreSorts)), dvLitMInt(N, U))
+    => dvLitMInt(N, U)
+    requires marksPart(At, X, N)'''
+
+[[mutation]]
+id = "t800-by-nat-taken"
+misunderstanding = "kk:t800-mint-kore-width's reading by-nat, against the registry's decided by-name (parameter mint-kore-width, rel33b): the width sort X writes the numeral its declaration's nat{}(\"N\") holds, whatever X's name, so that a literal parts from its sort's marks where nat holds another numeral, and a sort with no nat writes no width of its own. The edit makes rule t800-mint-width-by-name (marksPart, kore.k section 11, MINTSLICE) read nat in place of the name. native/controls/c1588-mintwidth-t800-name-only-parts kills it (uv(\\dv{M{Sort64}}(\"5p8\")), Sort64 []: by-name's KK-WAVE0-S2-MINT-WIDTH; taken, no nat writes no width and the literal gives {c(5)}), as does c1589-mintwidth-t800-name-parts-nat (Sort64 [nat{}(\"8\")]: taken, nat writes 8, {c(5)}) (krust krun of the mutant's own kcompile); and native/controls/c1595-mintwidth-t800-nat-only-parts kills it the other way (SortW [nat{}(\"64\")], 5p8: by-name's {c(5)}, the name writing no width and the literal giving 8; taken, nat writes 64, which parts from the literal: KK-WAVE0-S2-MINT-WIDTH) (krust krun of the mutant's own kcompile, answer.ts: differs)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t800-mint-width-by-name]: marksPart(_, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => nameMarkPart(idString(X), N)'''
+  replace = '''rule [t800-mint-width-by-name]: marksPart(At, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => natMarkPart(At, X, N)'''
+
+[[mutation]]
+id = "t800-rest-taken"
+misunderstanding = "kk:t800-mint-kore-width's reading rest, against the registry's decided by-name (parameter mint-kore-width, rel33b): X writes a width only where its name and its nat{}() both give it, so that a sort with its name alone, or whose name and nat part, writes no width of its own and its literal gives the width. The edit makes rule t800-mint-width-by-name (marksPart, kore.k section 11, MINTSLICE) take a part only where both marks are other numerals than the literal's width; at a name and a nat that part from each other and both from the suffix (Sort64 [nat{}(\"32\")], 5p8) it fires where rest writes no width, which no control holds. native/controls/c1588-mintwidth-t800-name-only-parts kills it (Sort64 []: by-name's KK-WAVE0-S2-MINT-WIDTH; taken, one mark writes no width, {c(5)}), as does c1589-mintwidth-t800-name-parts-nat (Sort64 [nat{}(\"8\")]: taken, the marks part, {c(5)}) (krust krun of the mutant's own kcompile)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t800-mint-width-by-name]: marksPart(_, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => nameMarkPart(idString(X), N)'''
+  replace = '''rule [t800-mint-width-by-name]: marksPart(At, `kore'Sort'App`(X:KoreId, .KoreSorts), N) => nameMarkPart(idString(X), N) andBool natMarkPart(At, X, N)'''

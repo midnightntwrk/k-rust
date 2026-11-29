@@ -1,0 +1,19 @@
+[]
+module C1585-MINTWIDTH-T800-NAME-AGREES
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Sort8's name writes 8 and it carries no nat; N is Int's domain by its sort hook
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort Sort8{} []
+  hooked-sort SortN{} [hook{}("INT.Int")]
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortN{}) : SortS{} []
+  // the MINT hook by its attribute, declared at the one instance M{Sort8}, without sort parameters
+  hooked-symbol Lbluv{}(SortM{Sort8{}}) : SortN{} [function{}(), total{}(), hook{}("MINT.uvalue")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K1:SortN{}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X1:SortN{}))) []
+  // go steps to c(MInt2Unsigned(5p8)), the literal's suffix 8 at a sort whose one mark, its name, writes 8
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbluv{}(\dv{SortM{Sort8{}}}("5p8")))) []
+endmodule []

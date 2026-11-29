@@ -1,0 +1,18 @@
+[]
+module C1581-MINTWIDTH-INSTANCE-TWO-PARAMS
+  sort SortS{} []
+  // M is MInt by its sort hook, at one parameter; Eight has no attribute; their names say nothing
+  hooked-sort SortM{W} [hook{}("MINT.MInt")]
+  sort SortEight{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortM{SortEight{}}) : SortS{} []
+  // and by its attribute, declared at two sort parameters, its two operands of two
+  hooked-symbol Lbland{W1, W2}(SortM{W1}, SortM{W2}) : SortM{W1} [function{}(), total{}(), hook{}("MINT.and")]
+  // go and every c-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K1:SortM{SortEight{}}))) []
+  // no element is both go and a c-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X1:SortM{SortEight{}}))) []
+  // go steps to c(12p8 &MInt 10p8), at the instance {Eight, Eight}
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lbland{SortEight{}, SortEight{}}(\dv{SortM{SortEight{}}}("12p8"), \dv{SortM{SortEight{}}}("10p8")))) []
+endmodule []

@@ -471,3 +471,14 @@ t523-zero-called = ["hooks"]
 t535-base-sign-unchecked = ["hooks"]
 t536-zero-divisor-unchecked = ["hooks"]
 t537-denominator-sign-unchecked = ["hooks"]
+# MINTWIDTH (kore.k section 16): t454's per-instance test at the MINT hooks' {Width} declarations,
+# a literal at the instance's MInt sort marking its width (t454 (6), t427 (4)); two probes.
+t454-mint-instance-unread = ["hooks"]
+t454-mint-signature-by-declaration = ["hooks"]
+# MINTWIDTH2 (kore.k section 11, MINTSLICE, litOf): t800 (8)'s unruled \dv, a suffix other than a
+# numeral the sort's own marks write, answers its ticket on both paths; the guard dropped.
+t800-marks-part-unchecked = ["hooks"]
+# MINTWIDTH3: mint-kore-width's decided by-name (rel33b, rule t800-mint-width-by-name); its other
+# readings, by-nat and rest, taken.
+t800-by-nat-taken = ["hooks"]
+t800-rest-taken = ["hooks"]
