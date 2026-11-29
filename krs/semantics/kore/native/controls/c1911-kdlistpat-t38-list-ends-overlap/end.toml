@@ -1,0 +1,30 @@
+# The end the native kore.k must give the control c1911-kdlistpat-t38-list-ends-overlap (README.md,
+# "Controls"): the module whose theory is read, the end, and the argument for it from the entries' rulings.
+# Written by hand (lane KDLISTPAT); it has no catalogue entry. native/tools/expect.ts writes kore-k.toml
+# beside it from this file. It carries c1910's pattern, an element pattern at each end of the frame, at a
+# list of one item: the two element patterns cannot take one item, so no valuation and the start is final.
+module = "C1911-KDLISTPAT-T38-LIST-ENDS-OVERLAP"
+argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+the tool adds nothing).
+The text: c1910-kdlistpat-t38-list-frame-between's, the rewrite axiom
+a(concat(elem(X), concat(F, elem(Y)))) => b(X, F, Y) at T, the library's List sort. The start is
+a(elem(1)), a(t) with t the list of the one item 1 (kk:t34-collection-values).
+The match. By a's no-confusion axiom, the left side denotes a(t) exactly where
+concat(elem(X), concat(F, elem(Y))) denotes t (kk:t38-collection-patterns [ruling] reason (2)). That is
+the list X, then F's items, then Y, of at least two items at every valuation (concat the concatenation of
+sequences, kk:t34-collection-values [ruling]); two lists of a different number of items are different
+lists ([ruling.kore] (2)(c) and (3)). t has one item, so the left side denotes a(t) at no valuation: X
+and Y take the items at their positions, the first and the last, which are two items, not one item taken
+twice. The axiom states nothing at a(t).
+The step. No rule gives a(t) a successor: a(t) is final (kk:t06-final-configuration).
+The end: the final a(elem(1)), the one-item list written as its elem term (../SCHEMA.md 2.3's normal form
+of a library collection, a convention, not a ruling). No unsettled entry bears, as in c1910. The end is
+the same in every model.
+'''
+
+[[end]]
+finals = [
+  '''Lbla{}(Lblelem{}(\dv{SortKItem{}}("1")))''',
+]

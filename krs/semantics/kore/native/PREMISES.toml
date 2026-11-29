@@ -558,3 +558,8 @@ t38-set-item-twice-taken = ["collections"]
 # S2FHOST (kore.k, FLOATZERO, fS2fStr): an evidence mutant of the settled kk:t470-string2float-off-syntax,
 # LLVM's measured value at " 1.0" (t470's note), no reading of the text.
 t470-mpfr-read-evidence = ["hooks"]
+# KDLISTPAT: a List pattern matched as a Set one (order ignored); the frame read at the end whatever its
+# position; a pattern of no frame matched as a prefix.
+t38-list-order-ignored-taken = ["collections"]
+t38-list-frame-wrong-end-taken = ["collections"]
+t38-list-no-frame-prefix-taken = ["collections"]

@@ -1,0 +1,32 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1912-kdlistpat-t38-list-frame-two-items.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+#   the tool adds nothing).
+#   The text: c1904-kdlistpat-t38-list-head-beside-frame's, the rewrite axiom a(concat(elem(X), F)) =>
+#   b(X, F) at T, the library's List sort. The start is a(concat(elem(1), concat(elem(2), elem(3)))), a(t)
+#   with t the list 1, 2, 3 in that order (kk:t34-collection-values [ruling] and [ruling.kore] (2)(b)).
+#   The match. By a's no-confusion axiom, a(concat(elem(X), F)) denotes a(t) exactly where concat(elem(X), F)
+#   denotes t (kk:t38-collection-patterns [ruling] reason (2)). The list of X followed by F's items is t
+#   exactly where X is t's first item, 1, and F the list of the items after it, 2 then 3: a list is given by
+#   its items in order (kk:t34-collection-values [ruling.kore] (2)(c) and (3)), and
+#   kk:t38-collection-patterns [ruling] has the frame take "the items between", here all those after the
+#   head, as reason (4) at two items. One valuation.
+#   The step. a(t) has one successor, b(1, f), f the list 2, 3, one element by b's one-value axiom, and no
+#   other (kk:t38-collection-patterns [ruling] reasons (2) and (5), kk:t02-step-successors [ruling.kore] (2)
+#   and (3)). No b-term is an a-term by the apart axiom, so it is final (kk:t06-final-configuration).
+#   The end: the final b(1, concat(elem(2), elem(3))), f written right-nested (../SCHEMA.md 2.3's normal
+#   form of a library collection, a convention, not a ruling). No unsettled entry bears, as in c1904. The end
+#   is the same in every model.
+
+[inputs]
+DEF = { "$file" = "c1912-kdlistpat-t38-list-frame-two-items.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1912-KDLISTPAT-T38-LIST-FRAME-TWO-ITEMS"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblb\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`kore'Patterns`(`kore'App`(#token(\"Lblconcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblelem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortKItem\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"3\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

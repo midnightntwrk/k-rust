@@ -1,0 +1,31 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1909-kdlistpat-t38-list-two-frames.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+#   derivation below uses only the hand-written sentences, which the shaped text keeps (written shaped:
+#   the tool adds nothing).
+#   The text: as c1904-kdlistpat-t38-list-head-beside-frame's, but b of one argument at T, its one-value,
+#   no-confusion, apart and no-junk axioms accordingly, and the rewrite axiom a(concat(F1, F2)) => b(F1), F1
+#   and F2 element variables of T, the library's List sort (kk:t405-hook-attribute [ruling.kore] (2)'s test,
+#   as in c1904). The start is a(concat(elem(1), elem(2))).
+#   The point. kk:t38-collection-patterns rules a collection pattern of element patterns and one frame
+#   variable ([ruling], whose List clause has the frame take the items between), and a pattern of two frame
+#   variables at Map only ([ruling.kore] (3), from kk:t36-map-concat). No entry rules what a List pattern of
+#   two frames denotes, so kore.k gives no meaning to the left side here, and its [ruling.kore] (4) states the
+#   answer of an executor that does not match a pattern of several frames: unsupported, with a ticket that
+#   names the construct, never refused. The construct is a hooked symbol, LIST.concat, in a rule's left side,
+#   kore.k's ticket KK-WAVE0-S2-HOOK-LHS (native/TICKETS.toml), as for every List pattern before lane
+#   KDLISTPAT.
+#   The end: unsupported("KK-WAVE0-S2-HOOK-LHS"), the interim answer of a point not ruled; the text is valid
+#   and is not refused. It changes when an entry rules two List frames.
+
+[inputs]
+DEF = { "$file" = "c1909-kdlistpat-t38-list-two-frames.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1909-KDLISTPAT-T38-LIST-TWO-FRAMES"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK-LHS\\\"\",\"String\"))" } }]

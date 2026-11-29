@@ -1,0 +1,28 @@
+[]
+module C1911-KDLISTPAT-T38-LIST-ENDS-OVERLAP
+  sort SortS{} []
+  // KItem, the sort kk:t405-hook-attribute [ruling.kore] (2) names at a collection's elements, is
+  // Int's domain here by its sort hook
+  hooked-sort SortKItem{} [hook{}("INT.Int")]
+  // T is List's domain by its sort hook, its element symbol declared at (KItem)
+  hooked-sort SortT{} [concat{}(Lblconcat{}()), element{}(Lblelem{}()), hook{}("LIST.List"), unit{}(Lblunit{}())]
+  symbol Lbla{}(SortT{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}(SortKItem{}, SortT{}, SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  hooked-symbol Lblunit{}() : SortT{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lblelem{}(SortKItem{}) : SortT{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lblconcat{}(SortT{}, SortT{}) : SortT{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}()]
+  // every a-term and every b-term denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}(K0:SortT{}))) [functional{}()]
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblb{}(K0:SortKItem{}, K1:SortT{}, K2:SortKItem{}))) [functional{}()]
+  // a(X) and a(Y) are one element only where X and Y are one list
+  axiom{} \implies{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortT{}), Lbla{}(Y0:SortT{})), Lbla{}(\and{SortT{}} (X0:SortT{}, Y0:SortT{}))) [constructor{}()]
+  // no element is both an a-term and a b-term
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lbla{}(X0:SortT{}), Lblb{}(Y0:SortKItem{}, Y1:SortT{}, Y2:SortKItem{}))) [constructor{}()]
+  // a(ListItem(X) L ListItem(Y)) steps to b(X, L, Y): an element pattern at each end, the frame between
+  axiom{} \rewrites{SortS{}} (Lbla{}(Lblconcat{}(Lblelem{}(X:SortKItem{}), Lblconcat{}(F:SortT{}, Lblelem{}(Y:SortKItem{})))), Lblb{}(X:SortKItem{}, F:SortT{}, Y:SortKItem{})) []
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblb{}(X0:SortKItem{}, X1:SortT{}, X2:SortKItem{}), Lblb{}(Y0:SortKItem{}, Y1:SortT{}, Y2:SortKItem{})), Lblb{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}), \and{SortT{}}(X1:SortT{}, Y1:SortT{}), \and{SortKItem{}}(X2:SortKItem{}, Y2:SortKItem{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblunit{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblelem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortT{}, \equals{SortT{}, R}(Val:SortT{}, Lblconcat{}(K0:SortT{}, K1:SortT{}))) [functional{}()]
+  axiom{} \or{SortS{}}(\exists{SortS{}}(X0:SortT{}, Lbla{}(X0:SortT{})), \exists{SortS{}}(X0V2:SortKItem{}, \exists{SortS{}}(X1:SortT{}, \exists{SortS{}}(X2:SortKItem{}, Lblb{}(X0V2:SortKItem{}, X1:SortT{}, X2:SortKItem{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []
