@@ -40,8 +40,9 @@
 #   is rest.
 #   In default mode the registry's float-infinity-token-order is decided ends, and the end is
 #   {c("inf", "-INF")}, the [default_end] below.
-#   What this control tells. t144-rest-taken (the token's value open per interpretation) leaves the
-#   strings unstated, a ticket rather than these finals. A reader that drops the sign of -Infinity ends
+#   What this control tells. t144-floatformat-rest-taken (the token's value open per interpretation,
+#   at kore.k's rule t144-floatformat-infinity-ends) leaves the strings unstated, the ticket
+#   KK-WAVE0-S2-FLOAT-INFINITY rather than these finals (krust krun of the mutant's kcompile). A reader that drops the sign of -Infinity ends
 #   c("inf", "INF"); one that writes C's infinity form or pads to a width gives other strings; a no-value
 #   reading of floatFormat, which no sentence carries, gives go no successor under applied-blocks, {}.
 

@@ -2128,6 +2128,16 @@ misunderstanding = "A probe, no reading: the token's written sign is not read at
   replace = '''rule [t144-infinity-sign-ends]: fSign(fInf(_, _, _)) => hBool(false)'''
 
 [[mutation]]
+id = "t144-floatformat-rest-taken"
+misunderstanding = "kk:t144-float-comparisons's reading rest is taken at floatFormat: the token Infinity, or -Infinity, names some value of its suffix's format per interpretation, finite ones among them, so Float2String of it under a conversion of one letter is stated by no sentence, against the registry's decided ends (parameter float-infinity-token-order: Infinity the infinite value above every other, -Infinity the one below, which kk:t472-floatformat-mpfr-precision (4)(d) writes inf or INF with the value's sign). The edit is at the rule t144-floatformat-infinity-ends (kore.k, FLOATREST, fFmtStr). native/controls/c1323-string-floatformat-infinity kills it: c(\"inf\", \"-INF\") under the default; taken, KK-WAVE0-S2-FLOAT-INFINITY (krust krun of the mutant's own kcompile, REVIEW3)"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t144-floatformat-infinity-ends]: fFmtStr(fInf(Neg, _, _), S)
+    => hStr(#if Neg #then "-" #else "" #fi +String #if fFmtInfUp(S) #then "INF" #else "inf" #fi)'''
+  replace = '''rule [t144-floatformat-infinity-ends]: fFmtStr(fInf(_, _, _), S)
+    => hTicket(ticketFloatInfinity())'''
+
+[[mutation]]
 id = "t90-out-of-range-one-value-unread"
 misunderstanding = "A probe, no reading: a Float literal at or above its format's overflow threshold is not read as one element, so a term that holds it has no one-value fact (the literal's ticket, as before KDFLOAT8), against kk:t90-float-literal-forms's point out-of-range-literal, decided rest (parameter float-literal-above-range), whose value is some: the literal sentence rounds the literal to a value of its format (domains.md:1481-1483), one datum in each interpretation. The edit is at the rule t90-out-of-range-one-value (kore.k, FLOATSLICE, litWhy). native/controls/c831-kdfloat8-range-one-value kills it: c(1.0e39f, -1.0e309) under kore.k; unread, KK-WAVE0-S2-FLOAT-RANGE"
   [[mutation.edit]]

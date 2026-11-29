@@ -10675,7 +10675,22 @@ module KORE-NATIVE
   rule [t797-floatformat-binary-unnamed]: fFmtStr(fVal(_), S) => hUnnamed requires S ==String "%Rb"
   rule fFmtStr(fVal(_), S) => hTicket(ticketFloatPointUnread()) requires S =/=String "%Rb"
   rule fFmtStr(fNaN(_, _), _) => hTicket(ticketFloatNaN())
-  rule fFmtStr(fInf(_, _, _), _) => hTicket(ticketFloatInfinity())
+  // At a token Infinity or -Infinity and a format of one conversion, %R and its letter with no flag,
+  // width, precision or rounding letter: kk:t472-floatformat-mpfr-precision (4)(d), settled for the
+  // version read, writes a value that is not real as inf at a, b, e, f and g and INF at A, E, F and G,
+  // with - before it at a negative value and nothing more with no flag, and (5) adds no padding with
+  // no width. Which value the token names is kk:t144-float-comparisons's open point, decided ends
+  // (registry float-infinity-token-order): Infinity the infinity above every value, -Infinity the one
+  // below, whose sign is negative (as t144-infinity-sign-ends reads it), so the string is the token's
+  // sign and inf or INF. Alternative: rest, the token's value open, t144-floatformat-rest-taken.
+  syntax Bool ::= fFmtInfLow(String) [function, total, symbol(fFmtInfLow)]
+                | fFmtInfUp(String)  [function, total, symbol(fFmtInfUp)]
+  rule fFmtInfLow(S) => S ==String "%Ra" orBool S ==String "%Rb" orBool S ==String "%Re" orBool S ==String "%Rf" orBool S ==String "%Rg"
+  rule fFmtInfUp(S) => S ==String "%RA" orBool S ==String "%RE" orBool S ==String "%RF" orBool S ==String "%RG"
+  rule [t144-floatformat-infinity-ends]: fFmtStr(fInf(Neg, _, _), S)
+    => hStr(#if Neg #then "-" #else "" #fi +String #if fFmtInfUp(S) #then "INF" #else "inf" #fi)
+    requires fFmtInfLow(S) orBool fFmtInfUp(S)
+  rule fFmtStr(fInf(_, _, _), S) => hTicket(ticketFloatInfinity()) requires notBool (fFmtInfLow(S) orBool fFmtInfUp(S))
   rule fFmtStr(fSome(T), _) => hTicket(T)
   rule fFmtStr(fMaybe(T), _) => hTicket(T)
 

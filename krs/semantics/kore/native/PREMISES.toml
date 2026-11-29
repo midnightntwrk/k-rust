@@ -271,6 +271,8 @@ t144-infinity-token-one-value-unread = ["defaults"]
 # as readings; the -unread mutants probes).
 t144-infinity-sign-rest-taken = ["defaults"]
 t144-infinity-sign-unread = ["defaults"]
+# REVIEW3: floatFormat at a token under a one-letter conversion by t144's decided ends and t472 (4)(d).
+t144-floatformat-rest-taken = ["defaults"]
 t90-out-of-range-one-value-unread = ["defaults"]
 t90-out-of-range-finite-outside-format-taken = ["defaults"]
 t90-out-of-range-overflow-to-infinity-taken = ["defaults"]

@@ -378,6 +378,46 @@ cites = "kk:t746-definedness-equality-membership"
 ticket = "KK-WAVE0-S2-SIDE"
 reason = "t745 and t746 (settled): the \\floor of a double-negation \\iff and the \\forall of a \\ceil hold everywhere and \\floor{T,S}(a) nowhere, so by t234 only the first rule applies and the end is {c1}; kore.k does not read a left side's predicate conjunct of these connectives and answers the side ticket"
 
+# REVIEW3 (e5's batch 3, 2026-11-29): four controls whose end the entries state and kore.k does not
+# reach yet. Each `reaches` is kore.k's answer by krust krun on the control's text and start
+# (READINGS readings{}()), of kore.k at kdreview3, read with answer.ts. c1320 and c1322 guard a rule
+# by \ceil of an application, a left side's predicate conjunct kore.k does not read (KK-WAVE0-S2-SIDE,
+# also at a constructor under the \ceil); c1321 applies JSON.json2string and JSON.string2json, which
+# no row of kore.k reads; c1302 applies IO.log and IO.traceTerm, whose value t740 states (.K) and
+# which kore.k does not read yet: its rule is a route of its own beside KKWORLD's (worldClass is N1's
+# class W, and these hooks are class P), left to the IO slice.
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1302-io-t740-log-trace-unit/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t740-io-logtofile-trace-unit"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t740 (settled): #logToFile, #trace and #traceK are .K at every argument, so the end is c(dotk() x5); kore.k reads neither IO.log nor IO.traceTerm and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1320-sort-json-conversions/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
+cites = "kk:t475-json-string-conversions"
+ticket = "KK-WAVE0-S2-SIDE"
+reason = "t475 points 1-2 and t798 (settled): JSON2String({ \"k\" : true }) and String2JSON(\"null\") each have one value, so both \\ceil guards hold and the end is {d, e}; kore.k does not read a left side's \\ceil conjunct and answers the side ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1321-json-string-conversions/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-HOOK\\\"\",\"String\"))" } }] }
+cites = "kk:t475-json-string-conversions"
+ticket = "KK-WAVE0-S2-HOOK"
+reason = "t475 points 1-2 (settled): JSON2String(null) and String2JSON(\"null\") are each one value no sentence names, so the end is {c(j2s(null), s2j(\"null\"))}, the unnamed applications; kore.k reads neither JSON hook and answers the hook ticket"
+
+[[waiver]]
+check = "expectation"
+program = "native/controls/c1322-json2string-entry-alone/kore-k.toml"
+reaches = { ends = [{ cells = { answer = "unsupported(#token(\"\\\"KK-WAVE0-S2-SIDE\\\"\",\"String\"))" } }] }
+cites = "kk:t795-json2string-non-json-term"
+ticket = "KK-WAVE0-S2-SIDE"
+reason = "t795 decided converted (json2string-non-json-term): JSON2String(\"k\" : true) is one string no sentence names, so the \\ceil guard holds and the end is {d}; kore.k does not read a left side's \\ceil conjunct and answers the side ticket"
+
 [[waiver]]
 check = "expectation"
 program = "native/controls/c1041-gram-assoc-chain/kore-k.toml"
