@@ -3271,8 +3271,13 @@ def reading_coverage(package, registry=None):
 #                  or the control has no document in its [compare] rows (it is newer than the lock);
 #   unattested     every alternative mutant is recorded, and each one killed is killed by another
 #                  document: this control's kill is neither recorded nor refuted.
-# None of the three is a fault. A fault: a listed parameter no entry decides, or a reading that is
-# not its default or a pick; a parameter with no alternative mutant, or whose recorded alternatives
+#   waiting ticket a listed parameter has no alternative mutant, and the control's strict document
+#                  has an expectation waiver (FLOW.toml [[waiver]] check = "expectation"): kore.k
+#                  answers that waiver's ticket at the control, so no kore.k mutant can take another
+#                  reading there, and the defaults wait on the ticket the waiver already records. Once
+#                  kore.k reaches the end the waiver lapses (kink), and the row is a fault again.
+# None of the four is a fault. A fault: a listed parameter no entry decides, or a reading that is
+# not its default or a pick; a parameter with no alternative mutant (outside waiting ticket), or whose recorded alternatives
 # all survive; a marker of a mutant that is no decided parameter's alternative; and (b), which binds
 # only the recorded killer (a kill of a control kink.lock does not name is not seen).
 # Every document of a control counts as its kill: kore.k computes the decided defaults in every
@@ -3283,6 +3288,7 @@ SPURIOUS = 'spurious'
 HELD = 'held'
 PENDING_RECORD = 'pending record'
 UNATTESTED = 'unattested'
+WAITING_TICKET = 'waiting ticket'
 CONTROLS_DIR = f'{NATIVE}/controls/'
 
 
@@ -3352,12 +3358,13 @@ def lock_evidence(package):
     return rows, known
 
 
-def end_defaults_check(controls, decided, takers_at, lock, known, mutants):
+def end_defaults_check(controls, decided, takers_at, lock, known, mutants, waiting=None):
     """The END_DEFAULTS check over structured inputs: controls (control_end_defaults), decided
     (decided_parameters), takers_at ({(point, reading): [mutant]}, waived mutants out), lock and
-    known (lock_evidence), mutants (MUTATIONS.toml's ids). {'rows': [(control, parameter, reading,
-    status, detail)], 'faults': [str]}."""
+    known (lock_evidence), mutants (MUTATIONS.toml's ids), waiting (expectation_waived_controls).
+    {'rows': [(control, parameter, reading, status, detail)], 'faults': [str]}."""
     rows, faults = [], []
+    waiting = waiting or {}
 
     def alternatives(p, reading):
         point = decided[p]['point']
@@ -3379,6 +3386,11 @@ def end_defaults_check(controls, decided, takers_at, lock, known, mutants):
                               f'({", ".join(decided[p]["readings"])})')
                 continue
             alts = alternatives(p, r)
+            if not alts and c in waiting:
+                rows.append((c, p, r, WAITING_TICKET,
+                             f'no mutant takes another reading at kk:{decided[p]["point"]}, and kore.k answers '
+                             f'{waiting[c] or "a ticket"} at the control (its expectation waiver)'))
+                continue
             if not alts:
                 faults.append(f'{where}: no mutant takes another reading at kk:{decided[p]["point"]}')
                 continue
@@ -3427,7 +3439,25 @@ def end_defaults_report(package, report):
             m for m in row['mutants'] if m not in waived)
     lock, known = lock_evidence(package)
     return end_defaults_check(control_end_defaults(package), decided_parameters(loaded_entries(package)),
-                              takers_at, lock, known, {m for m, _ in native_mutations(package)})
+                              takers_at, lock, known, {m for m, _ in native_mutations(package)},
+                              expectation_waived_controls(package))
+
+
+def expectation_waived_controls(package):
+    """control dir -> its ticket (None where it names none), for each `[[waiver]] check =
+    "expectation"` of native/FLOW.toml whose program is a control's strict document,
+    native/controls/<c>/kore-k.toml: the document its `defaults` stand for (END_DEFAULTS,
+    WAITING_TICKET)."""
+    data = load_toml_or_none(os.path.join(package, NATIVE, FLOW_FILE)) or {}
+    rows = data.get('waiver') if isinstance(data.get('waiver'), list) else []
+    out = {}
+    for w in rows:
+        if not isinstance(w, dict) or w.get('check') != 'expectation' or not is_text(w.get('program')):
+            continue
+        c = control_of(w['program'])
+        if c is not None and w['program'] == f'{CONTROLS_DIR}{c}/kore-k.toml':
+            out[c] = w['ticket'] if is_text(w.get('ticket')) else None
+    return out
 
 
 def status_class(status):
@@ -4155,7 +4185,7 @@ def main(args, package=PACKAGE):
         print(f'end defaults: {c}: {p} = {r}: {status}' + (f' ({detail})' if detail else ''))
     for f in ends['faults']:
         print(f'end defaults: FAIL {f}')
-    counted_ends = {s: sum(1 for row in ends['rows'] if row[3] == s) for s in (HELD, PENDING_RECORD, UNATTESTED)}
+    counted_ends = {s: sum(1 for row in ends['rows'] if row[3] == s) for s in (HELD, PENDING_RECORD, UNATTESTED, WAITING_TICKET)}
     print('end defaults: ' + ', '.join(f'{n} {s}' for s, n in counted_ends.items())
           + f', {len(ends["faults"])} faults (kink.lock records one killer per mutant)')
     fine = (passed == len(entries) and registry_fine and readings_fine and not cycles

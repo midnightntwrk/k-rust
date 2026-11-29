@@ -7933,13 +7933,15 @@ mod tests {
         BackendDefinition::internalize(&syntax, "MAIN").expect("definition should internalize")
     }
 
-    /// Answers every query as satisfiable or contingent, except its first satisfiability query
-    /// about a predicate that mentions `gtInt`, which stops: with `request`, it cancels that
-    /// token, the request's, and polls for a stop, as a solver polls before each attempt;
-    /// without, it returns a stop of its own that no later poll observes. Counts those queries.
+    /// Answers every query as satisfiable or contingent, except its satisfiability query number
+    /// `stop_at` (from 0) about a predicate that mentions `gtInt`, which stops: with `request`,
+    /// it cancels that token, the request's, and polls for a stop, as a solver polls before each
+    /// attempt; without, it returns a stop of its own that no later poll observes. Counts those
+    /// queries.
     struct StopsAtBottomCheck {
         request: Option<crate::stop::CancellationToken>,
         stops: bool,
+        stop_at: usize,
         bottom_checks: std::sync::atomic::AtomicUsize,
     }
 
@@ -7953,7 +7955,7 @@ mod tests {
                 && self
                     .bottom_checks
                     .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-                    == 0
+                    == self.stop_at
                 && self.stops
             {
                 match &self.request {
@@ -7984,22 +7986,26 @@ mod tests {
     /// "not bottom") leaves no `Trivial` leaf. The loop no longer re-reads the request's flag
     /// after the phase, so the check itself returns the stop: whether the request's token was
     /// cancelled before the check answered, or the check's query stopped for a cause no later
-    /// poll observes.
+    /// poll observes. So does a stop of the step's own emptiness test of the same instances,
+    /// which it asks before it reads rule-blocks-with-undefined-result there
+    /// (`step::blocking_entry`), the query before the bottom check.
     #[test]
     fn a_stop_before_the_undefined_step_bottom_check_leaves_no_trivial_leaf() {
         let definition = undefined_step_definition();
         let claim = claim_with_label(&definition, "undefined-step");
-        let solver = |request, stops| StopsAtBottomCheck {
+        let solver = |request, stops, stop_at| StopsAtBottomCheck {
             request,
             stops,
+            stop_at,
             bottom_checks: std::sync::atomic::AtomicUsize::new(0),
         };
 
-        // Control: the undefined instances are not shown empty, so they are a `Trivial` leaf;
-        // their bottom check is the proof's first satisfiability query about `gtInt`. The proof
-        // goes on to the `done` successor, as deep as that leaf (the horizon), whose constraint
-        // `gtInt(X, 0)` the loop and the destination check query twice more.
-        let unstopped = solver(None, false);
+        // Control: the undefined instances are not shown empty, so they are a `Trivial` leaf.
+        // The proof's first satisfiability query about `gtInt` is the step's emptiness test of
+        // those instances, and their bottom check the second. The proof goes on to the `done`
+        // successor, as deep as that leaf (the horizon), whose constraint `gtInt(X, 0)` the
+        // loop and the destination check query twice more.
+        let unstopped = solver(None, false, 0);
         let control = prove_claim(&definition, claim, ProofOptions::default(), &unstopped).unwrap();
         assert_eq!(control.stopped, None, "{control:#?}");
         assert!(
@@ -8013,12 +8019,17 @@ mod tests {
             unstopped
                 .bottom_checks
                 .load(std::sync::atomic::Ordering::SeqCst),
-            3
+            4
         );
 
-        for request in [Some(crate::stop::CancellationToken::new()), None] {
+        for (request, stop_at) in [
+            (Some(crate::stop::CancellationToken::new()), 1),
+            (None, 1),
+            (Some(crate::stop::CancellationToken::new()), 0),
+            (None, 0),
+        ] {
             let token = request.clone().unwrap_or_default();
-            let stopping = solver(request, true);
+            let stopping = solver(request, true, stop_at);
             let result = token
                 .scope(|| prove_claim(&definition, claim, ProofOptions::default(), &stopping))
                 .unwrap();

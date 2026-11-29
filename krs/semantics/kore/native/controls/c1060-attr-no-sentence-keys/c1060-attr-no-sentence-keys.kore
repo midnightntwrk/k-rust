@@ -1,0 +1,48 @@
+[]
+module C1060-ATTR-NO-SENTENCE-KEYS
+  sort SortS{} []
+  sort SortKItem{} []
+  // Int is Int's domain by its sort hook; List is List's domain by its sort hook, its element lelem at KItem
+  hooked-sort SortInt{} [hook{}("INT.Int")]
+  hooked-sort SortList{} [concat{}(Lbllconcat{}()), element{}(Lbllelem{}()), hook{}("LIST.List"), unit{}(Lbllunit{}())]
+  symbol inj{From, To}(From) : To [sortInjection{}()]
+  // the subsort pair Int < KItem
+  axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortInt{}, SortKItem{}} (From:SortInt{}))) [subsort{SortInt{}, SortKItem{}}()]
+  // go, mid and done are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblmid{}(SortInt{}, SortInt{}, SortList{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbldone{}(SortInt{}, SortInt{}, SortList{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // plus is INT.add by its hook, carrying smt-hook as INT's +Int does (domains.md:1266)
+  hooked-symbol Lblplus{}(SortInt{}, SortInt{}) : SortInt{} [function{}(), functional{}(), hook{}("INT.add"), smt-hook{}("+"), total{}()]
+  // freshInt: no hook, function and total, with freshGenerator and smtlib, and INT's one equation freshInt(I) = I (domains.md:1456-1457)
+  symbol LblfreshInt{}(SortInt{}) : SortInt{} [freshGenerator{}(), function{}(), functional{}(), smtlib{}("freshInt"), total{}()]
+  // lconcat, lelem, lunit and lset are LIST.concat, LIST.element, LIST.unit and LIST.update by their hooks;
+  // lconcat carries update naming the element update lset, as _List_ carries update(List:set) (domains.md:930)
+  hooked-symbol Lbllconcat{}(SortList{}, SortList{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.concat"), total{}(), update{}(Lbllset{}())]
+  hooked-symbol Lbllelem{}(SortKItem{}) : SortList{} [function{}(), functional{}(), hook{}("LIST.element"), total{}()]
+  hooked-symbol Lbllunit{}() : SortList{} [function{}(), functional{}(), hook{}("LIST.unit"), total{}()]
+  hooked-symbol Lbllset{}(SortList{}, SortInt{}, SortKItem{}) : SortList{} [function{}(), hook{}("LIST.update")]
+  // freshInt(I) = I at every Int I
+  axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortInt{}, R} (X0:SortInt{}, VarI:SortInt{}), \top{R} ())), \equals{SortInt{}, R} (LblfreshInt{}(X0:SortInt{}), \and{SortInt{}} (VarI:SortInt{}, \top{SortInt{}} ()))) []
+  // (1) go steps to mid(plus(1, 2), freshInt(5), lconcat(lelem(inj(7)), lunit())), labelled and marked preserves-definedness
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblmid{}(Lblplus{}(\dv{SortInt{}}("1"), \dv{SortInt{}}("2")), LblfreshInt{}(\dv{SortInt{}}("5")), Lbllconcat{}(Lbllelem{}(inj{SortInt{}, SortKItem{}} (\dv{SortInt{}}("7"))), Lbllunit{}()))) [label{}("step"), preserves-definedness{}()]
+  // (2) the cooling axiom's shape, its side condition a conjunct of the left side: mid(X, Y, L) => done(X, Y, L), with cool, cool-like and a label
+  axiom{} \rewrites{SortS{}} (\and{SortS{}} (Lblmid{}(X:SortInt{}, Y:SortInt{}, L:SortList{}), \top{SortS{}} ()), Lbldone{}(X:SortInt{}, Y:SortInt{}, L:SortList{})) [cool{}(), cool-like{}(), label{}("cool")]
+  // the functional axioms kompile writes for the functions declared total
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, Lblplus{}(K0:SortInt{}, K1:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortInt{}, \equals{SortInt{}, R}(Val:SortInt{}, LblfreshInt{}(K0:SortInt{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortList{}, \equals{SortList{}, R}(Val:SortList{}, Lbllconcat{}(K0:SortList{}, K1:SortList{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortList{}, \equals{SortList{}, R}(Val:SortList{}, Lbllelem{}(K0:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortList{}, \equals{SortList{}, R}(Val:SortList{}, Lbllunit{}())) [functional{}()]
+  axiom{S1, S2, S3, R} \equals{S3, R}(inj{S2, S3}(inj{S1, S2}(T:S1)), inj{S1, S3}(T:S1)) [simplification{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblmid{}(Y0:SortInt{}, Y1:SortInt{}, Y2:SortList{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lbldone{}(Y0:SortInt{}, Y1:SortInt{}, Y2:SortList{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblmid{}(K0:SortInt{}, K1:SortInt{}, K2:SortList{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblmid{}(X0:SortInt{}, X1:SortInt{}, X2:SortList{}), Lblmid{}(Y0:SortInt{}, Y1:SortInt{}, Y2:SortList{})), Lblmid{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortInt{}}(X1:SortInt{}, Y1:SortInt{}), \and{SortList{}}(X2:SortList{}, Y2:SortList{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblmid{}(X0:SortInt{}, X1:SortInt{}, X2:SortList{}), Lbldone{}(Y0:SortInt{}, Y1:SortInt{}, Y2:SortList{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lbldone{}(K0:SortInt{}, K1:SortInt{}, K2:SortList{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lbldone{}(X0:SortInt{}, X1:SortInt{}, X2:SortList{}), Lbldone{}(Y0:SortInt{}, Y1:SortInt{}, Y2:SortList{})), Lbldone{}(\and{SortInt{}}(X0:SortInt{}, Y0:SortInt{}), \and{SortInt{}}(X1:SortInt{}, Y1:SortInt{}), \and{SortList{}}(X2:SortList{}, Y2:SortList{}))) [constructor{}()]
+  axiom{} \or{SortKItem{}}(\exists{SortKItem{}}(Val:SortInt{}, inj{SortInt{}, SortKItem{}}(Val:SortInt{})), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortInt{}, \exists{SortS{}}(X1:SortInt{}, \exists{SortS{}}(X2:SortList{}, Lblmid{}(X0:SortInt{}, X1:SortInt{}, X2:SortList{})))), \exists{SortS{}}(X0:SortInt{}, \exists{SortS{}}(X1:SortInt{}, \exists{SortS{}}(X2:SortList{}, Lbldone{}(X0:SortInt{}, X1:SortInt{}, X2:SortList{})))), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

@@ -1,0 +1,46 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1000-float-transcendental-at-zero.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   The text: sorts F and B declared with hook{}("FLOAT.Float") and hook{}("BOOL.Bool"); exp, cos, sin
+#   and atan declared with hook{}("FLOAT.exp"), ("FLOAT.cos"), ("FLOAT.sin") and ("FLOAT.atan"), function
+#   and total, as K's text declares expFloat, cosFloat, sinFloat and atanFloat (domains.md:1613, 1615,
+#   1616, 1620), each with the functional axiom kompile writes for a symbol declared total; log, tan,
+#   asin and acos declared with hook{}("FLOAT.log"), ("FLOAT.tan"), ("FLOAT.asin") and ("FLOAT.acos"),
+#   function and not total (1614, 1617-1619); eq declared with hook{}("FLOAT.eq") at (F, F) : B, function
+#   and not total (1645); constructors go and c of eight arguments, K-shaped (constructor marks, the
+#   functional, injectivity, no-confusion and no-junk axioms); and the one rewrite axiom
+#   go => c(exp(0.0), cos(-0.0), eq(sin(0.0), 0.0), eq(atan(-0.0), 0.0), eq(log(1.0), 0.0),
+#   eq(tan(0.0), 0.0), eq(asin(0.0), 0.0), eq(acos(1.0), 0.0)), each literal a \dv of F. No name is read
+#   (kk:t405-hook-attribute [ruling.kore] (1) to (3)).
+#   The literals. 1.0 is the datum of binary64 of value 1 (kk:t90-float-literal-forms (2)); 0.0 and -0.0
+#   are zeros of binary64, of value 0 under every reading of kk:t290-float-literal-neg-zero, and nothing
+#   below depends on which zero either names.
+#   The first two arguments. expFloat and cosFloat at either zero of binary64 are 1.0, the one datum of
+#   binary64 of value 1 (kk:t725-float-exp-sin-cos-atan, settled, point 1), so exp(0.0) and cos(-0.0)
+#   are 1.0, written 1.0p53x11.
+#   The other six. sinFloat(0.0) and atanFloat(-0.0) are a zero of binary64, the sign unstated
+#   (kk:t725-float-exp-sin-cos-atan point 2); logFloat(1.0), tanFloat(0.0), asinFloat(0.0) and
+#   acosFloat(1.0) have the value 0, a zero of binary64, the sign unstated
+#   (kk:t531-float-log-tan-asin-acos, settled, point 1). Neither entry names the datum, so the bare
+#   applications have no datum to write; each is compared with 0.0 by eq. ==Float is the equality of
+#   the two values (kk:t144-float-comparisons (1)) and 0.0 ==Float -0.0 is true (its (2)), both stated
+#   under every reading of its open point, which is the value of the token Infinity and is not reached
+#   here; so eq of either zero
+#   with 0.0 is true, whichever zero each application is. Each eq-term is true.
+#   c is a constructor (one value at every argument), go's rule has no requires and its right side
+#   denotes the one element c(1.0, 1.0, true, true, true, true, true, true); c-terms are no left side,
+#   so that element is final (kk:t06-final-configuration). The end is
+#   {c(1.0p53x11, 1.0p53x11, true, true, true, true, true, true)}, settled.
+#   What this control tells. Each of the eight hooks at the entries' own instances: a value other than
+#   1.0 at exp or cos, or a nonzero value or no value at any of the six, changes the end.
+
+[inputs]
+DEF = { "$file" = "c1000-float-transcendental-at-zero.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1000-FLOAT-TRANSCENDENTAL-AT-ZERO"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblc\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortF\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1.0p53x11\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortB\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"true\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))))))))))))" } }]

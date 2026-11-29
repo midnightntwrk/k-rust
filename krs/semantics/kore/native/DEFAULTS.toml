@@ -500,6 +500,16 @@ point = "neg-zero"
 reading = "kk:t143-float-special-operands/neg-zero#neg-flip-zero"
 labels = ["KORE-NATIVE.t143-neg-flip-zero"]
 
+# FLOATREST (kore.k, FLOATSLICE, fExpoAt and fExpoBy): exponentFloat is the exponent e of a normal
+# datum's value (+ or -) 1.f x 2^e, and at a zero one integer the text does not name. Alternative:
+# field, t728-field-taken (the biased field, and 0 at a zero), killed by
+# native/controls/c1004-float-exponent-value ({c(0, -1, 0)} against c(1023, 1022, 127)).
+[[default]]
+entry = "kk:t728-float-exponent"
+parameter = "float-exponent-value"
+reading = "kk:t728-float-exponent#exponent"
+labels = ["KORE-NATIVE.t728-float-exponent-exponent", "KORE-NATIVE.t728-exponent-zero-unnamed"]
+
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
 # host's, nearest with ties to even, a departure on an implementation's alternative (the entry holds
 # it as a [[note]]). Alternative: the text's rest, t142-rest-taken (the residual), killed by
@@ -656,22 +666,28 @@ parameter = "collection-order-and-choice"
 reading = "kk:t206-collection-order-choice#empty-no-value"
 labels = ["KORE-NATIVE.t206-choice-empty-no-value"]
 
-# NDHOOKS, increment 1 (kore.k section 12b, choiceOf): SET.choice and MAP.choice at two or more
-# members give the least member (key) under the total order on KItem kore.k names, ../SCHEMA.md
-# 2.3's order of patterns (patOrder, section 13) on named values (\dv literals of Int, Bool and
-# String, constructor terms of named values at an unhooked sort, and since KDCOLL4 injections of named
-# values from a sort with no sort below it into an unhooked sort); a member that is no named value
-# answers KK-NDHOOKS-CHOICE-UNNAMED. Alternatives: rest, t451-rest-taken (c422, c423, c424); and a
-# probe, no reading: the greatest member under the same order, nd-choice-greatest-in-kore-order (c422,
-# c423, c424). least-first and greatest-first fix integer members, injections of Int literals:
-# t451-least-first-taken and t451-greatest-first-taken (c780, KDCOLL4). t451's readings are value-order, least-first, greatest-first and rest;
-# Set2List, keys_list and values are not computed yet (increment 2), so this row's labels cover
-# choice only.
+# kore.k section 12b. value-order takes one total order on KItem and names none, so its
+# interpretations are the total orders; at two or more members (keys) apart, which dec has decided,
+# some order gives each member first. So since lane KKCOLLQ2b (k-rust-a8's ruling, 2026-11-29,
+# option (a); ../SCHEMA.md 2.3, the refused row's last case, as kk:t409-priority-not-numeral's
+# classes) SET.choice and MAP.choice at two or more members (rule t451-choice-order-refused), and
+# Set2List, keys_list and values at two or more entries whose listing an order fixes (rule
+# t451-list-order-refused), answer refused("kk:t451-collection-member-order"): the request has no end
+# the same in every model of the default. What every interpretation agrees on is computed: none or
+# one member, and values at bindings whose values are pairwise one element. Before KKCOLLQ2b kore.k
+# chose and listed by ../SCHEMA.md 2.3's order of patterns (NDHOOKS, KDCOLL4, KDCOLLQ2), one
+# interpretation's end given as the default's. Alternatives: rest, t451-rest-taken (c422 to c425, c780,
+# c781) and t451-rest-taken-lists (c1131, c1132, c1133); least-first and greatest-first at integer
+# members, t451-least-first-taken and t451-greatest-first-taken (c780), t451-least-first-taken-lists
+# and t451-greatest-first-taken-lists (c1131); probes, no reading: nd-choice-least-in-kore-order,
+# t451-lists-in-kore-order and nd-choice-first-written (a choice or listing where the default
+# refuses), and t451-values-refuses-when-one-value (a refusal where every order agrees, c1130).
+# t451's readings are value-order, least-first, greatest-first and rest.
 [[default]]
 entry = "kk:t451-collection-member-order"
 parameter = "collection-member-order"
 reading = "kk:t451-collection-member-order#value-order"
-labels = ["KORE-NATIVE.t451-choice-value-order"]
+labels = ["KORE-NATIVE.t451-choice-order-refused", "KORE-NATIVE.t451-list-order-refused"]
 
 # KDSTRLAG's STRING search points (kore.k section 11, STRSLICE), each answered by one labelled rule
 # that every hook meeting the point shares. The controls are read in each control's end argument.
@@ -711,7 +727,7 @@ labels = ["KORE-NATIVE.t245-search-at-length-rest"]
 
 # rfindBelowZero: rfindString and rfindChar at I < 0, decided rest (the registry row departs from the
 # text's -1 under at-or-before), the application staying a residual. Alternatives: the readings
-# bound-at-or-before (-1; the edit of the text column's mutant, t494-below-zero-below-zero-not-found-taken)
+# bound-at-or-before (-1, the text column's), t494-below-zero-bound-at-or-before-taken,
 # and bound-at-or-after, t494-below-zero-bound-at-or-after-taken (the last occurrence in S); the
 # LLVM column, t494-below-zero-below-zero-no-value-taken. Controls, each killing all three:
 #   c269-strslice-rfind-neg:     rfnd("ab", "b", -1), the residual;
