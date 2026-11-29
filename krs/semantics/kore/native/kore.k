@@ -13147,19 +13147,21 @@ module KORE-NATIVE
   // element of S would be an injected Int, String or IOError, and c's element is apart from every
   // injection: the theory would have no model, ruled by t401 (1)'s apart fact, which the reading
   // meets (t770ClashEntry). That reading is the mutation t770-exhaustive-taken (MUTATIONS.toml),
-  // killed by native/controls/c1065-sort-io-result-sorts.
+  // killed by native/controls/c1065-sort-io-result-sorts. t770Excludes takes the symbol, not the
+  // point's value, so the meeting is computed only by a reading that reads it: under inclusive no
+  // symbol's point is evaluated.
   syntax Bool ::= t770NoModel(Facts)                      [function, total, symbol(t770NoModel)]
                 | t770NoModelIn(Facts, List)              [function, total, symbol(t770NoModelIn)]
-                | t770Excludes(Bool)                      [function, total, symbol(t770Excludes)]
+                | t770Excludes(Facts, KoreSymbolId)       [function, total, symbol(t770Excludes)]
                 | t770Point(Facts, KoreSymbolId)          [function, total, symbol(t770Point)]
                 | t770PointAt(Facts, KoreSymbolId, KoreId) [function, total, symbol(t770PointAt)]
   syntax String ::= t770ClashEntry() [function, total, symbol(t770ClashEntry)]
   rule t770ClashEntry() => "kk:t401-inj-ctor-distinct"
   rule t770NoModel(facts(Fu, Di, In, At, Sy)) => t770NoModelIn(facts(Fu, Di, In, At, Sy), keys_list(Sy))
   rule t770NoModelIn(_, .List) => false
-  rule t770NoModelIn(Fa, ListItem(C:KoreSymbolId) L) => t770Excludes(t770Point(Fa, C)) orBool t770NoModelIn(Fa, L)
+  rule t770NoModelIn(Fa, ListItem(C:KoreSymbolId) L) => t770Excludes(Fa, C) orBool t770NoModelIn(Fa, L)
   rule t770NoModelIn(Fa, ListItem(_) L) => t770NoModelIn(Fa, L) [owise]
-  rule [t770-io-result-inclusive]: t770Excludes(_:Bool) => false
+  rule [t770-io-result-inclusive]: t770Excludes(_:Facts, _:KoreSymbolId) => false
   rule t770Point(Fa, C:KoreSymbolId)
     => t770PointAt(Fa, C, #token("SortIOInt", "KoreId")) orBool t770PointAt(Fa, C, #token("SortIOString", "KoreId"))
   rule t770PointAt(facts(Fu, Di, In, At, Sy), C:KoreSymbolId, N:KoreId)
