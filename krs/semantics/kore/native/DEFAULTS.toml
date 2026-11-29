@@ -389,12 +389,17 @@ labels = ["KORE-NATIVE.t712-chrchar-surrogate-rest"]
 # point at, with t468's readings and this row) and IO.remove declared without its one-value fact
 # (kk:t771-io-world-hooks (13)); the application stays a residual (the gate's KK-WAVE0-S2-HOOK it
 # answered before). Alternative: closure-none, t468-world-closure-none-taken (c995), {} in place of the
-# residual final.
+# residual final. The family entries' own readings at each class (KDMUTWAD): closure-none,
+# t787-/t775-/t781-/t788-closure-none-taken (c995, c1276, c1278, c1280); any-member,
+# t787-/t775-/t781-/t788-any-member-taken and t792-any-member-taken (the dropped controls c1275,
+# c1277, c1279, c1281, c1282: {d} in place of KK-EQ-SILENT). KDPARAM: UNIFICATION's seven
+# (kk:t789-unification-world-results) at a rule of their own, t789-unification-rest, read at
+# sort-parametric instances too; alternatives t789-closure-none-taken and t789-any-member-taken (c1200).
 [[default]]
 entry = "kk:t468-rand-uuid-results"
 parameter = "random-and-uuid-results"
 reading = "kk:t468-rand-uuid-results#rest"
-labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest"]
+labels = ["KORE-NATIVE.t792-kreflection-rest", "KORE-NATIVE.t793-string-category-rest", "KORE-NATIVE.t468-undescribed-rest", "KORE-NATIVE.t468-world-rest", "KORE-NATIVE.t789-unification-rest"]
 
 # kore.k section 11, STRSLICE, replaceDom. Alternatives: some-value, t175-some-value-taken; rest,
 # t175-rest-taken (MUTATIONS.toml rows and their killer owed: HOOK-PLAN 6.1 (c), "Left").
@@ -447,12 +452,39 @@ labels = ["KORE-NATIVE.t207-hook-at-declared-sort"]
 # COLLSLICE, the LIST increment: LIST.get off the list, LIST.update off the list, and LIST.update at
 # a negative index within the list's length (kk:t356-list-off-range (4)) have no value (kore.k
 # section 12, getAt and updAt). Controls: native/controls/c243-collslice-t356-get-off-range and
-# c244-collslice-t356-update-from-back.
+# c244-collslice-t356-update-from-back. Since lane KDLIST also makeList at a negative length, and
+# updateList and fillList off the list, (4)'s window apart (kore.k section 12, makeOut, updAllAt,
+# fillAt). Alternatives: rest, t356-make-rest-taken (c1020-listoff-t356-make),
+# t356-update-all-rest-taken (c1021-listoff-t356-updateall, c1240-kdlist-t356-updateall-from-back),
+# t356-fill-rest-taken (c1022-listoff-t356-fill, c1241-kdlist-t356-fill-from-back); from-back-update,
+# t356-update-all-from-back-taken (c1240) and t356-fill-from-back-taken (c1241).
 [[default]]
 entry = "kk:t356-list-off-range"
 parameter = "list-off-range"
 reading = "kk:t356-list-off-range#no-value"
-labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back", "KORE-NATIVE.t356-list-range-off-range"]
+labels = ["KORE-NATIVE.t356-list-get-off-range", "KORE-NATIVE.t356-list-update-off-range", "KORE-NATIVE.t356-list-update-from-back", "KORE-NATIVE.t356-list-range-off-range",
+          "KORE-NATIVE.t356-list-make-off-range", "KORE-NATIVE.t356-list-update-all-from-back", "KORE-NATIVE.t356-list-update-all-off-range",
+          "KORE-NATIVE.t356-list-fill-from-back", "KORE-NATIVE.t356-list-fill-off-range"]
+
+# Lane KDLIST: LIST.getMInt and LIST.updateMInt at kk:t456-list-mint-variants-off-range's points
+# (kore.k section 12, mGetAt and mUpdAt). unsigned-index-else-none: one rule per pick and site,
+# unsigned-index at an update whose index has top bit 1 and whose unsigned value lies in the list
+# (t456-update-unsigned-index), no-value at getMInt and updateMInt off the list (t456-get-off-range,
+# t456-update-off-range). LIST.sizeMInt is not read (the gate's ticket). The reading the policy never
+# picks: rest, t456-rest-taken (c1242, c1243, c1244). Controls, by each start's index (read in each
+# control's end argument):
+#   c1242: getMInt at 2p64 in a list of two, off the list;
+#   c1243: updateMInt at 2p64 in a list of two, off the list;
+#   c1244: updateMInt at 2p2 (unsigned 2, top bit 1) in a list of three, in the list.
+[[default]]
+entry = "kk:t456-list-mint-variants-off-range"
+parameter = "list-mint-variants-off-range"
+policy = "unsigned-index-else-none"
+picks = ["unsigned-index", "no-value"]
+labels = ["KORE-NATIVE.t456-update-unsigned-index", "KORE-NATIVE.t456-get-off-range", "KORE-NATIVE.t456-update-off-range"]
+[default.controls]
+unsigned-index = ["c1244-kdlist-t456-update-top-bit"]
+no-value = ["c1242-kdlist-t456-get-off-list", "c1243-kdlist-t456-update-off-list"]
 
 # MINTSLICE (HOOK-PLAN.md 6.2): an MInt literal out of range under some reading of "value" is the
 # machine integer of its residue modulo 2^N (kore.k section 11, MINTSLICE, mintIn). Alternatives:
@@ -506,6 +538,16 @@ entry = "kk:t728-float-exponent"
 parameter = "float-exponent-value"
 reading = "kk:t728-float-exponent#exponent"
 labels = ["KORE-NATIVE.t728-float-exponent-exponent", "KORE-NATIVE.t728-exponent-zero-unnamed"]
+
+# FLOATZERO (kore.k, fAtan2): atan2Float(Y, X) is the angle of the point (X, Y), the ordinate first;
+# at (0.0, X), X positive, a zero of binary64 whose sign is unnamed, at (Y, 0.0) pi/2 and the
+# application a residual. Alternative: abscissa-first, t532-abscissa-first-taken, killed by
+# native/controls/c1003-float-atan2-order ({c(true)} against the residual's answer).
+[[default]]
+entry = "kk:t532-float-atan2"
+parameter = "atan2-argument-order"
+reading = "kk:t532-float-atan2#ordinate-first"
+labels = ["KORE-NATIVE.t532-ordinate-first"]
 
 # FLOAT4 (kore.k, FLOATSLICE, fI2fBy): Int2Float at an integer that is no datum of the format is the
 # host's, nearest with ties to even, a departure on an implementation's alternative (the entry holds
@@ -845,3 +887,15 @@ parameter = "float-nan-sign-after-negation"
 point = "nan-sign-after-negation"
 reading = "kk:t143-float-special-operands/nan-sign-after-negation#rest"
 labels = ["KORE-NATIVE.t143-nan-sign-after-negation-rest"]
+
+# T770 (kore.k section 18, the either-or sentence of IOInt and IOString; t770NoModel, read by
+# ioResultBy after the unit law's check): a symbol t401's scope test selects at a sort named
+# SortIOInt{} or SortIOString{} with no hook attribute (kk:t798-hookless-library-sort-recognition
+# [ruling.kore] (5)), the sort with a sort below it and the symbol's term with a value, is an element
+# no sentence excludes, and the run goes on. Alternative exhaustive: t770-exhaustive-taken
+# (c1065-sort-io-result-sorts, nomodel(kk:t401-inj-ctor-distinct) taken).
+[[default]]
+entry = "kk:t770-io-result-error-sorts"
+parameter = "io-result-sort-membership"
+reading = "kk:t770-io-result-error-sorts#inclusive"
+labels = ["KORE-NATIVE.t770-io-result-inclusive"]

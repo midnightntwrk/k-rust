@@ -15,9 +15,9 @@ The signatures. XS fails kk:t405-hook-attribute [ruling.kore] (2)'s test, its el
 declared at (XCell), not (SortKItem{}). It passes (5)'s reader's test: (a) XS is the argument sort of
 xs, declared with cell{}(); (b) xitem is declared at (XCell), XCell the result sort of x, declared
 with cell{}(). The cell{}() attribute states no sentence of its own: it is the mark by which the
-written text carries the cell-collection convention, and XS passes the test through it alone; with
-the mark removed from xs and x, XS would fail the test and the convention would not apply
-(kk:t759-cell-attribute). So XS is a cell collection's sort, and xunit, xitem and xconcat, the symbols at XS
+written text carries the cell-collection convention, and XS passes the test only through symbols
+declared with it, xs at (a) and x at (b); with the mark removed from xs and x, XS would fail the test
+and the convention would not apply (kk:t759-cell-attribute). So XS is a cell collection's sort, and xunit, xitem and xconcat, the symbols at XS
 hooked SET.unit, SET.element and SET.concat, are its unit, element and concatenation ((5), "The
 convention at a sort S that passes"): xitem at an instance c is the collection of c alone, and the
 values of XS are the finite collections of instances (kk:t34-collection-values at XS).

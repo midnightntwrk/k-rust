@@ -227,6 +227,9 @@ t181-rest-taken = ["defaults"]
 t461-rest-taken = ["defaults"]
 t143-abs-zero-rest-taken = ["defaults"]
 t728-field-taken = ["defaults"]
+t532-abscissa-first-taken = ["defaults"]
+float-zero-any-unread = ["hooks"]
+t471-round-trip-unread = ["hooks"]
 float-literal-exponent-unread = ["hooks"]
 t442-some-value-taken = ["defaults"]
 t442-rest-taken = ["defaults"]
@@ -365,6 +368,41 @@ t468-undescribed-closure-none-taken = ["defaults"]
 # elsewhere (probes of the reading t296 rejects, no reading claimed). FFI.free's stated .K by the
 # settled kk:t778-ffi-hooks-ffitype (2) (t778-free-rest-unread, a departure, no reading claimed).
 t468-world-closure-none-taken = ["defaults"]
+# KDPARAM: UNIFICATION's seven take t468's point in kk:t789-unification-world-results (5), with its
+# readings, decided rest by t468's row, at a rule of their own (t789-unification-rest), at declarations
+# with and without sort parameters.
+t789-closure-none-taken = ["defaults"]
+t789-any-member-taken = ["defaults"]
 t771-remove-none-unread = ["hooks"]
 t296-world-none-unread = ["hooks"]
 t778-free-rest-unread = ["hooks"]
+t770-exhaustive-taken = ["defaults"]
+# Lane KDLIST: LIST.make, updateAll and fill at kk:t356-list-off-range's points (rest at each hook,
+# from-back-update at updateList's and fillList's window), LIST.getMInt and updateMInt at
+# kk:t456-list-mint-variants-off-range's (rest; a probe of the policy's other pick at a top-bit-1
+# index), and a probe of LIST.in at the empty list (kk:t504-list-membership-list2set, settled).
+t356-make-rest-taken = ["defaults"]
+t356-update-all-rest-taken = ["defaults"]
+t356-fill-rest-taken = ["defaults"]
+t356-update-all-from-back-taken = ["defaults"]
+t356-fill-from-back-taken = ["defaults"]
+t456-rest-taken = ["defaults"]
+t456-update-top-bit-no-value = ["defaults"]
+c1-list-in-empty-true = ["collections"]
+# KDMUTWAD: the family entries' own readings of t468's point at the world classes (t787 wIo, t775 wKrefl,
+# t781 wTimer, t788 wFfi) and at t792's undescribed KREFLECTION hooks, decided rest by t468's row:
+# closure-none (no value) and any-member (one unnamed value) are those entries' readings.
+t787-closure-none-taken = ["defaults"]
+t787-any-member-taken = ["defaults"]
+t775-closure-none-taken = ["defaults"]
+t775-any-member-taken = ["defaults"]
+t781-closure-none-taken = ["defaults"]
+t781-any-member-taken = ["defaults"]
+t788-closure-none-taken = ["defaults"]
+t788-any-member-taken = ["defaults"]
+t792-any-member-taken = ["defaults"]
+# BUFFER (kore.k section 12 (e)): plain misreadings of kk:t474-stringbuffer-modules (settled, no
+# readings): the order of +String's append, toString at the empty content, and equality by spelling.
+buffer-concat-prepends = ["hooks"]
+buffer-to-string-empty-none = ["hooks"]
+buffer-equal-as-written = ["hooks"]

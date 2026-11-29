@@ -1,0 +1,32 @@
+[]
+module C1513-BUFFER-BETWEEN-STEPS
+  sort SortS{} []
+  // String is String's domain by its sort hook; SB is the StringBuffer sort by its sort hook, as STRING-BUFFER-HOOKED declares it (domains.md:1972)
+  hooked-sort SortString{} [hook{}("STRING.String")]
+  hooked-sort SortSB{} [hook{}("BUFFER.StringBuffer")]
+  // go, st and out are constructors
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblst{}(SortSB{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblout{}(SortString{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  // empty, concat and toString are BUFFER.empty, BUFFER.concat and BUFFER.toString by their hooks, each function and total
+  // as STRING-BUFFER-HOOKED declares them (domains.md:1973-1975); empty carries impure{}() as .StringBuffer does there
+  hooked-symbol Lblempty{}() : SortSB{} [function{}(), functional{}(), hook{}("BUFFER.empty"), impure{}(), total{}()]
+  hooked-symbol Lblconcat{}(SortSB{}, SortString{}) : SortSB{} [function{}(), functional{}(), hook{}("BUFFER.concat"), total{}()]
+  hooked-symbol LbltoString{}(SortSB{}) : SortString{} [function{}(), functional{}(), hook{}("BUFFER.toString"), total{}()]
+  // the functional axioms kompile writes for the functions declared total
+  axiom{R} \exists{R}(Val:SortSB{}, \equals{SortSB{}, R}(Val:SortSB{}, Lblempty{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortSB{}, \equals{SortSB{}, R}(Val:SortSB{}, Lblconcat{}(K0:SortSB{}, K1:SortString{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortString{}, \equals{SortString{}, R}(Val:SortString{}, LbltoString{}(K0:SortSB{}))) [functional{}()]
+  // go steps to st(concat(empty(), "a")); st(B) steps to out(toString(concat(B, "b")))
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblst{}(Lblconcat{}(Lblempty{}(), \dv{SortString{}}("a")))) []
+  axiom{} \rewrites{SortS{}} (Lblst{}(B:SortSB{}), Lblout{}(LbltoString{}(Lblconcat{}(B:SortSB{}, \dv{SortString{}}("b"))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblst{}(K0:SortSB{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblout{}(K0:SortString{}))) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblst{}(Y0:SortSB{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblout{}(Y0:SortString{}))) [constructor{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblst{}(X0:SortSB{}), Lblout{}(Y0:SortString{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblst{}(X0:SortSB{}), Lblst{}(Y0:SortSB{})), Lblst{}(\and{SortSB{}}(X0:SortSB{}, Y0:SortSB{}))) [constructor{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblout{}(X0:SortString{}), Lblout{}(Y0:SortString{})), Lblout{}(\and{SortString{}}(X0:SortString{}, Y0:SortString{}))) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortSB{}, Lblst{}(X0:SortSB{})), \exists{SortS{}}(X0:SortString{}, Lblout{}(X0:SortString{})), \bottom{SortS{}}()) [constructor{}()]
+endmodule []

@@ -5,11 +5,11 @@ module C793-RESID-DROPPED-BY-MAP-CHOICE
   // M is Map's domain by its sort hook, its element mel at (KItem, KItem)
   hooked-sort SortM{} [concat{}(Lblmcat{}()), element{}(Lblmel{}()), hook{}("MAP.Map"), unit{}(Lblmnil{}())]
   // go and q are constructors of S; a, b and c are constructors of KItem
-  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}()]
-  symbol Lblq{}(SortKItem{}) : SortS{} [constructor{}(), functional{}()]
-  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}()]
-  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}()]
-  symbol Lblc{}() : SortKItem{} [constructor{}(), functional{}()]
+  symbol Lblgo{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblq{}(SortKItem{}) : SortS{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lbla{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblb{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
+  symbol Lblc{}() : SortKItem{} [constructor{}(), functional{}(), injective{}()]
   // f is a function with one equation, f(a) = b; none applies at c
   symbol Lblf{}(SortKItem{}) : SortKItem{} [function{}()]
   // mcat, mel, mnil and ch are MAP.concat, MAP.element, MAP.unit and MAP.choice by their hooks;
@@ -21,4 +21,18 @@ module C793-RESID-DROPPED-BY-MAP-CHOICE
   axiom{R} \implies{R} (\and{R} (\top{R} (), \and{R} (\in{SortKItem{}, R} (X0:SortKItem{}, Lbla{}()), \top{R} ())), \equals{SortKItem{}, R} (Lblf{}(X0:SortKItem{}), \and{SortKItem{}} (Lblb{}(), \top{SortKItem{}} ()))) []
   // go steps to q of a key of the map a |-> f(c)
   axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblq{}(Lblch{}(Lblmel{}(Lbla{}(), Lblf{}(Lblc{}()))))) []
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblgo{}())) [functional{}()]
+  axiom{} \not{SortS{}}(\and{SortS{}}(Lblgo{}(), Lblq{}(Y0:SortKItem{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortS{}, \equals{SortS{}, R}(Val:SortS{}, Lblq{}(K0:SortKItem{}))) [functional{}()]
+  axiom{} \implies{SortS{}}(\and{SortS{}}(Lblq{}(X0:SortKItem{}), Lblq{}(Y0:SortKItem{})), Lblq{}(\and{SortKItem{}}(X0:SortKItem{}, Y0:SortKItem{}))) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lbla{}())) [functional{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lbla{}(), Lblb{}())) [constructor{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lbla{}(), Lblc{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblb{}())) [functional{}()]
+  axiom{} \not{SortKItem{}}(\and{SortKItem{}}(Lblb{}(), Lblc{}())) [constructor{}()]
+  axiom{R} \exists{R}(Val:SortKItem{}, \equals{SortKItem{}, R}(Val:SortKItem{}, Lblc{}())) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblmel{}(K0:SortKItem{}, K1:SortKItem{}))) [functional{}()]
+  axiom{R} \exists{R}(Val:SortM{}, \equals{SortM{}, R}(Val:SortM{}, Lblmnil{}())) [functional{}()]
+  axiom{} \or{SortKItem{}}(Lbla{}(), Lblb{}(), Lblc{}(), \bottom{SortKItem{}}()) [constructor{}()]
+  axiom{} \or{SortS{}}(Lblgo{}(), \exists{SortS{}}(X0:SortKItem{}, Lblq{}(X0:SortKItem{})), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

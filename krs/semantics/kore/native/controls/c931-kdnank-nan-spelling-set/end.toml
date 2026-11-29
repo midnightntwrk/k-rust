@@ -4,6 +4,8 @@
 # from this file.
 module = "C931-KDNANK-NAN-SPELLING-SET"
 argument = '''
+Deliberately unmarked (KK-KSHAPE; native/tools/kshape.ts KEPT_BY_HAND): as c63: SET.concat's added
+idem law states the value the argument says no axiom states.
 The text: KItem declared with hook{}("FLOAT.Float"); T with hook{}("SET.Set"), its element{}()
 attribute naming item; sunit, item and sconcat with hook{}("SET.unit"), ("SET.element") and
 ("SET.concat") at () : T, (KItem) : T and (T, T) : T, sconcat also carrying idem{}(); a constant c of

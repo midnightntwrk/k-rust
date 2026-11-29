@@ -4,6 +4,11 @@
 # beside it from this file.
 module = "C872-CASES2-T732-STRING-COUNT-REPLACE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+Read (KSHAPE3): the added facts are go apart from c, c one-to-one, SortS{}'s no-junk and the one
+values of cnt, rall and rfst, which their total{}() already states; none names another value or
+reaches the points the control avoids.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int");
 symbols cnt declared with hook{}("STRING.countAllOccurrences") at (T, T) : N, rall with
 hook{}("STRING.replaceAll") and rfst with hook{}("STRING.replaceFirst"), each at (T, T, T) : T, all

@@ -1,0 +1,40 @@
+# A kink case of the native kore.k (native/FLOW.toml): native/controls/c1244-kdlist-t456-update-top-bit.
+# Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
+# Written by native/tools/expect.ts from end.toml; do not edit it by hand.
+# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
+#
+# Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
+#   LIST.updateMInt at an MInt index whose top bit is 1 and whose unsigned value lies in the list,
+#   kk:t456-list-mint-variants-off-range (7)'s point, at a width small enough that a list of three items
+#   holds the index.
+#   The text: c1023's, the sort with no attribute named Two in place of Sixtyfour (no name is read, and no
+#   width is read from the sort argument: kk:t454-sort-parametric-hook-signature); um hooked
+#   LIST.updateMInt at (L, M{Two}, KItem) : L, function{}() and not total (domains.md:979).
+#   The literal. 2p2 has width 2 and integer 2, with 2 * 2 >= 2^2: kk:t427-mint-literal-width's
+#   out-of-range point, which the registry decides (mint-literal-out-of-range, residue): the machine
+#   integer of 2 bits whose unsigned value is 2 mod 4 = 2, its top bit 1, its signed value -2.
+#   Let L123 be cat(el(k(1)), cat(el(k(2)), el(k(3)))), the sequence k(1), k(2), k(3)
+#   (kk:t34-collection-values).
+#   The start is q(k(0), um(L123, 2p2, k(9))).
+#   The point. The update's sentence names no reading of an MInt index (domains.md:974-975); at an index
+#   whose top bit is 1 the unsigned value 2 and the signed value -2 differ, so the point is open (t456
+#   (7)): unsigned-index reads the index unsigned, as getMInt's sentence reads its own (963-965), and
+#   sets index 2, the value k(1), k(2), k(9); no-value gives none; rest leaves the choice open, the
+#   signed -2 counted from the end (index 1) among the candidates.
+#   The strict end. The readings give different ends: open on kk:t456-list-mint-variants-off-range.
+#   The end under the registry's decided defaults: residue for the literal, and the policy
+#   unsigned-index-else-none (parameter list-mint-variants-off-range), whose pick at an update whose
+#   index, read unsigned, lies in the list is unsigned-index. um's value is L123 with k(9) at index 2,
+#   written as L123's own term with its third element applied to k(9); q at values is one element, a
+#   constructor term. One final, the List value in SCHEMA 2.3's sequence normal form; no rewrite axiom,
+#   so the run ends at the start's value. It kills t456-rest-taken (the hook ticket) and a reading that
+#   gives no value at a top-bit-1 index (the policy's other pick, no-value, taken here: done of {}).
+
+[inputs]
+DEF = { "$file" = "c1244-kdlist-t456-update-top-bit.kore" }
+PGM = { "$file" = "start.kore" }
+MODULE = "C1244-KDLIST-T456-UPDATE-TOP-BIT"
+READINGS = "readings{}()"
+
+[expect]
+ends = [{ cells = { answer = "done(`SetItem`(`kore'App`(#token(\"Lblq\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"0\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"1\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblcat\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"2\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`kore'Patterns`(`kore'App`(#token(\"Lblel\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'App`(#token(\"Lblk\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList),`kore'Patterns`(`kore'Dv`(`kore'Sort'App`(#token(\"SortN\",\"KoreId\"),`.List{\"kore'Sorts\"}`(.KList)),#token(\"\\\"9\\\"\",\"KoreString\")),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList)))),`.List{\"kore'Patterns\"}`(.KList))))))" } }]

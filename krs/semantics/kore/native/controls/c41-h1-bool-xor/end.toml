@@ -4,6 +4,10 @@
 # file.
 module = "C41-H1-BOOL-XOR"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added one-value axioms of xor and neg state one value at each argument, the ones the
+argument derives.
 The text: a sort B declared with hook{}("BOOL.Bool"), a symbol xor declared with hook{}("BOOL.xor")
 at (B, B) : B, a symbol neg declared with hook{}("BOOL.not") at (B) : B, constants go and c of one
 argument at B, the one-value axioms of go and of every c-term, the apart axiom \not(\and(go, c(X0))),

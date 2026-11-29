@@ -14,6 +14,20 @@ pub fn parse_pattern(input: &str) -> Result<Pattern, ParseError> {
     Parser::new(input)?.finish(Parser::pattern)
 }
 
+/// The name of the sort variable [`parse_pattern_with_null_sorts`] reads `(null)` as. No KORE text
+/// can write it: a sort variable's name is an identifier, which holds no `(`.
+pub const NULL_SORT: &str = "(null)";
+
+/// [`parse_pattern`] of a text that may write `(null)` in a sort's place, where a printer had no
+/// sort to write (the LLVM backend's search interpreter does so for the sort of each final). Each
+/// such place is read as the sort variable [`NULL_SORT`]; what the missing sort is, is the caller's
+/// question. Every other text reads as under [`parse_pattern`].
+pub fn parse_pattern_with_null_sorts(input: &str) -> Result<Pattern, ParseError> {
+    let mut parser = Parser::new(input)?;
+    parser.null_sorts = true;
+    parser.finish(Parser::pattern)
+}
+
 pub fn parse_sentence(input: &str) -> Result<Sentence, ParseError> {
     Parser::new(input)?.finish(Parser::sentence)
 }
@@ -96,6 +110,7 @@ pub fn parse_sentences_with_spans(input: &str) -> Result<SentenceSequence, Parse
         spans: None,
         attribute_spans: None,
         last_attributes: 0..0,
+        null_sorts: false,
     };
     let mut sentences = Vec::new();
     let mut spans = Vec::new();
@@ -258,6 +273,8 @@ struct Parser<'a> {
     attribute_spans: Option<AttributeSpans>,
     /// The byte range of the attribute list read last, `[` through `]`.
     last_attributes: Range<usize>,
+    /// Whether `(null)` reads in a sort's place, as [`NULL_SORT`].
+    null_sorts: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -269,6 +286,7 @@ impl<'a> Parser<'a> {
             spans: None,
             attribute_spans: None,
             last_attributes: 0..0,
+            null_sorts: false,
         })
     }
 

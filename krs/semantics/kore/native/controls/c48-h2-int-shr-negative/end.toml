@@ -4,6 +4,10 @@
 # from this file.
 module = "C48-H2-INT-SHR-NEGATIVE"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
+KSHAPE3: the added axioms are c's (one-to-one, no junk); shr, not total, gains no one-value axiom, so
+they state nothing of shr(1, -1), which still has no value.
 The text: a sort N declared with hook{}("INT.Int"); a symbol shr declared with hook{}("INT.shr") at
 (N, N) : N, function{}() and no total{}(); a constant c of one argument at N with the one-value axiom
 of every c-term; no rewrite axiom. The run starts at c(shr(\dv{N}("1"), \dv{N}("-1"))) (start.kore).

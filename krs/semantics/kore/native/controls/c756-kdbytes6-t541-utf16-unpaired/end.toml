@@ -4,6 +4,8 @@
 # this file.
 module = "C756-KDBYTES6-T541-UTF16-UNPAIRED"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: as c751-kdbytes5-t541-decode-ill-formed's, with the one rewrite axiom
 go => c(slen(dec("UTF-16BE", i2b(4, 3691042816, BE)))). The run starts at go.
 The values. i2b(4, 3691042816, BE) is the bytes DC 00 D8 00 (kk:t180-int2bytes-length (2)).

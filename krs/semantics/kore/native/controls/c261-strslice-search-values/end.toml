@@ -4,6 +4,8 @@
 # it from this file.
 module = "C261-STRSLICE-SEARCH-VALUES"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: a sort T declared with hook{}("STRING.String") and a sort N with hook{}("INT.Int"); fch,
 rfnd and rfch declared with hook{}("STRING.findChar"), hook{}("STRING.rfind") and
 hook{}("STRING.rfindChar") at (T, T, N) : N, each function{}() and no total{}(); constants go and c

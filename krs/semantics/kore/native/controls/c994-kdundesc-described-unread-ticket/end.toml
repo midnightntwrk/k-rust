@@ -4,6 +4,8 @@
 # it from this file.
 module = "C994-KDUNDESC-DESCRIBED-UNREAD-TICKET"
 argument = '''
+Text K-shaped by native/tools/kshape.ts (kompileShape's marks, no-confusion and no-junk axioms); the
+derivation below uses only the hand-written sentences, which the shaped text keeps.
 The text: c990-kdundesc-t792-sort-rest's, with pk declared with hook{}("KREFLECTION.printKORE") at
 (K) : T, function{}() and no total{}(), in place of srt, and the rewrite axiom go => c(pk(a)). No name
 is read.

@@ -2,9 +2,10 @@
 module C681-SORTVAR-RULE-NO-INSTANCE
   sort SortS{} []
   sort SortBox{X} []
-  symbol Lbla{}() : SortS{} []
+  symbol Lbla{}() : SortS{} [constructor{}(), functional{}(), injective{}()]
   // a denotes exactly one element
-  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbla{}())) [functional{}()]
   // one rewrite axiom at every sort SortBox{X}, none of which is SortS{}
   axiom{X} \rewrites{SortBox{X}} (V:SortBox{X}, V:SortBox{X}) []
+  axiom{} \or{SortS{}}(Lbla{}(), \bottom{SortS{}}()) [constructor{}()]
 endmodule []

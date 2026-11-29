@@ -1,0 +1,22 @@
+[]
+module C1279-KDMUTWAD-T781-TIMERSTART-DROPPED
+  sort SortS{} []
+  sort SortK{} []
+  symbol Lblgo{}() : SortS{} []
+  symbol Lblc{}(SortK{}) : SortS{} []
+  symbol Lbld{}() : SortS{} []
+  // ts is TIMER.timerStart, by its hook, declared a function and not total, as K's text declares timerStart (timer.md:7)
+  hooked-symbol Lblts{}() : SortK{} [function{}(), hook{}("TIMER.timerStart")]
+  // go, every c-term and d denote exactly one element
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblgo{}())) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lblc{}(K0:SortK{}))) []
+  axiom{R} \exists{R} (Val:SortS{}, \equals{SortS{}, R} (Val:SortS{}, Lbld{}())) []
+  // no element is two of go, a c-term and d
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lblc{}(X0:SortK{}))) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblgo{}(), Lbld{}())) []
+  axiom{} \not{SortS{}} (\and{SortS{}} (Lblc{}(X0:SortK{}), Lbld{}())) []
+  // go steps to c of ts
+  axiom{} \rewrites{SortS{}} (Lblgo{}(), Lblc{}(Lblts{}())) []
+  // every c-term steps to d, which does not hold the argument
+  axiom{} \rewrites{SortS{}} (Lblc{}(X:SortK{}), Lbld{}()) []
+endmodule []
