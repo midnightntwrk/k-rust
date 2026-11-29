@@ -85,7 +85,7 @@ value = "some"
 parameter = "bytes-to-int-empty"
 reading = "zero"
 decided_by = "KCore"
-reason = "Zero is the reading under which Bytes2Int's representation sentence (domains.md:2059-2063) reaches .Bytes, as at int-to-bytes-unsigned-negative, int-pow-negative and mint-division-by-zero: the default is the reading under which a K sentence states something at the point. The round-trip sentence and the library's equation at 0 (2074-2077, 2250-2251), both of Int2BytesNoLen's production, agree with it and are evidence only. Both readings have models; the default names a hypothesis and discharges nothing."
+reason = '''Bytes2Int reads a Bytes as an unsigned or a two's-complement representation of an integer in the given byte order (domains.md:2059-2063), and it is total (2082), so .Bytes has one integer value. A representation's value is its digits weighted by their places, and an array of no byte has no digit, so its value is the sum of no term, 0, in either byte order; two's complement subtracts 2^(8L) only where the top bit is set, and an array of no byte has none (kk:t445-bytes2int-empty (2), (3)). That is also what the pair of conversions is for: module BYTES makes Int2Bytes(0, E, S) the empty array (2250-2251), and the section says Int2Bytes's result converts back to the original integer via Bytes2Int (2074-2077), so 0 at .Bytes is what lets 0 make the round trip, and a K user decoding an empty byte string expects 0. rest would leave a total conversion's value at its simplest argument to each interpretation, where every account of a representation that reaches .Bytes gives 0.'''
 
 [rules]
 hook = ["BYTES.bytes2int"]

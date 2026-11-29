@@ -514,6 +514,8 @@ buffer-equal-as-written = ["hooks"]
 # FLOATHOST (kore.k, fRnd): t143's point floor-infinity, decided signed-limits; its two other readings.
 t143-floor-infinity-nan-and-negative-zero-taken = ["defaults"]
 t143-floor-infinity-rest-taken = ["defaults"]
+# KDDEFCITE-A (kore.k, fF2i): t143's point float2int-non-finite, decided rest; LLVM's no-value column.
+t143-float2int-non-finite-no-value-taken = ["defaults"]
 # FLOATHOST2 (kore.k, FLOATHOST): the guards before the host is called, each a settled entry's scope
 # (t247, t522, t523, t535, t536, t537) or the exactness argument at fRootFar; no registry row.
 t247-zero-tested-on-operand = ["hooks"]

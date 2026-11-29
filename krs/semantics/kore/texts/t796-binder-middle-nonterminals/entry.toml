@@ -82,7 +82,7 @@ parameter = "binder-middle-variable-position"
 point = "kvar-position"
 reading = "variable-last"
 decided_by = "KCore"
-reason = '''This is kk:t476-substitution-capture-aware's kvar-position at a binder of three nonterminals (kk:t796-binder-middle-nonterminals (5), (6)). Which argument T[A / B] replaces is a fact of the operation and cannot turn on the shape of the binder it meets, so the point reads as row substitution-variable-position reads it: B, after the slash, is the KVar replaced, as in the beta rule E[V / X] of K's lambda tutorial. So (let x = x in x)[y / x] is let x = y in x, the middle x free and replaced. LLVM gives that term at PROBE19 Part B, case 04 (crates/k-rust/tests/fixtures/reference/hooks); it agrees and is not the reason, and the capture case is row binder-middle-capture's.'''
+reason = '''This is kk:t476-substitution-capture-aware's kvar-position at a binder of three nonterminals (kk:t796-binder-middle-nonterminals (5), (6)). Which argument T[A / B] replaces is a fact of the operation and cannot turn on the shape of the binder it meets, so the point reads as row substitution-variable-position reads it: B, after the slash, is the KVar replaced, as in the beta rule E[V / X] of K's lambda tutorial. So (let x = x in x)[y / x] is let x = y in x, the middle x free and replaced. LLVM gives that term at PROBE19 Part B, case 04 (crates/k-rust/tests/fixtures/reference/hooks); it agrees and is not the reason, and the capture case is settled by the text, which leaves the middle argument free (substitution.md:67-68; kk:t796-binder-middle-nonterminals).'''
 
 [rules]
 hook = ["SUBSTITUTION.substOne", "SUBSTITUTION.substMany"]
