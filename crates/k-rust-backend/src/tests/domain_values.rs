@@ -1250,3 +1250,141 @@ fn a_result_bound_refuses_a_larger_result_before_it_is_built() {
         "{unbounded:?}"
     );
 }
+
+/// The Int domain under the name `SortN` and the Bool domain under `SortB`, with no `SortInt`
+/// or `SortBool` declared: INT, BOOL and RANGEMAP hooks at those sorts, and a token sort `SortT`
+/// beside them.
+const HOOKED_INT_DEFINITION: &str = indoc! {r#"
+    []
+    module MAIN
+        sort SortKItem{} []
+        sort SortRange{} []
+        sort SortT{} [hasDomainValues{}()]
+        hooked-sort SortN{} [hook{}("INT.Int")]
+        hooked-sort SortB{} [hook{}("BOOL.Bool")]
+        hooked-sort SortR{} [concat{}(Lblrcat{}()), element{}(Lblelem{}()), hook{}("RANGEMAP.RangeMap"), unit{}(Lblrunit{}())]
+        symbol inj{From, To}(From) : To [sortInjection{}()]
+        symbol LblRangeMap'Coln'Range{}(SortKItem{}, SortKItem{}) : SortRange{}
+            [constructor{}(), functional{}(), injective{}(), symbol'Kywd'{}("RangeMap:Range")]
+        hooked-symbol LblplusN{}(SortN{}, SortN{}) : SortN{}
+            [function{}(), functional{}(), total{}(), hook{}("INT.add")]
+        hooked-symbol LblplusT{}(SortT{}, SortT{}) : SortN{}
+            [function{}(), functional{}(), total{}(), hook{}("INT.add")]
+        hooked-symbol LbllessN{}(SortN{}, SortN{}) : SortB{}
+            [function{}(), functional{}(), total{}(), hook{}("INT.lt")]
+        hooked-symbol LblandB{}(SortB{}, SortB{}) : SortB{}
+            [function{}(), functional{}(), total{}(), hook{}("BOOL.and")]
+        hooked-symbol Lblrcat{}(SortR{}, SortR{}) : SortR{} [function{}(), hook{}("RANGEMAP.concat")]
+        hooked-symbol Lblelem{}(SortRange{}, SortKItem{}) : SortR{} [function{}(), hook{}("RANGEMAP.elementRng")]
+        hooked-symbol Lblrunit{}() : SortR{} [function{}(), functional{}(), hook{}("RANGEMAP.unit"), total{}()]
+        hooked-symbol Lblink{}(SortKItem{}, SortR{}) : SortB{}
+            [function{}(), functional{}(), hook{}("RANGEMAP.in_keys"), total{}()]
+        hooked-symbol Lbllod{}(SortR{}, SortKItem{}, SortKItem{}) : SortKItem{}
+            [function{}(), functional{}(), hook{}("RANGEMAP.lookupOrDefault"), total{}()]
+        hooked-symbol Lblrsize{}(SortR{}) : SortN{}
+            [function{}(), functional{}(), hook{}("RANGEMAP.size"), total{}()]
+        axiom{R} \exists{R} (Val:SortKItem{}, \equals{SortKItem{}, R} (Val:SortKItem{}, inj{SortN{}, SortKItem{}} (From:SortN{}))) [subsort{SortN{}, SortKItem{}}()]
+    endmodule []
+"#};
+
+/// `n` as a `KItem`: the injection of `\dv{SortN{}}("n")`.
+fn n_item(n: i64) -> String {
+    format!(r#"inj{{SortN{{}}, SortKItem{{}}}}(\dv{{SortN{{}}}}("{n}"))"#)
+}
+
+/// The range map `[low, high) r|-> value`, its bounds and value at `SortN` as `KItem`s.
+fn n_range(low: i64, high: i64, value: i64) -> String {
+    format!(
+        "Lblelem{{}}(LblRangeMap'Coln'Range{{}}({}, {}), {})",
+        n_item(low),
+        n_item(high),
+        n_item(value)
+    )
+}
+
+/// A domain value of a sort the definition hooks `INT.Int` under another name is that integer
+/// (kk:t405-hook-attribute D): `INT.add` at `(SortN, SortN) : SortN` reads `1` and `2` and writes
+/// their sum at its declared result sort, `\dv{SortN{}}("3")`, the term the literal `03` loads
+/// as. The contrast: `SortT`, a token sort, has no Int domain, so the same hook at `SortT`
+/// arguments reads nothing and is not evaluated.
+#[test]
+fn an_int_at_a_sort_hooked_int_is_read_and_its_sum_written_there() {
+    let definition = load(HOOKED_INT_DEFINITION);
+    assert_eq!(
+        evaluated(
+            &definition,
+            r#"LblplusN{}(\dv{SortN{}}("1"), \dv{SortN{}}("2"))"#
+        ),
+        BuiltinResult::Value(term(&definition, r#"\dv{SortN{}}("03")"#))
+    );
+    assert_eq!(
+        evaluated(
+            &definition,
+            r#"LblplusT{}(\dv{SortT{}}("1"), \dv{SortT{}}("2"))"#
+        ),
+        BuiltinResult::NotApplicable
+    );
+}
+
+/// `INT.lt` at `(SortN, SortN) : SortB` compares the integers its arguments denote and writes
+/// the Boolean at `SortB`, hooked `BOOL.Bool`; `BOOL.and` reads its arguments at `SortB` as
+/// Booleans.
+#[test]
+fn a_comparison_at_a_sort_hooked_int_is_a_boolean_of_the_sort_hooked_bool() {
+    let definition = load(HOOKED_INT_DEFINITION);
+    for (left, right, less) in [
+        ("1", "2", "true"),
+        ("2", "1", "false"),
+        ("-3", "-3", "false"),
+    ] {
+        let pattern =
+            format!(r#"LbllessN{{}}(\dv{{SortN{{}}}}("{left}"), \dv{{SortN{{}}}}("{right}"))"#);
+        assert_eq!(
+            evaluated(&definition, &pattern),
+            BuiltinResult::Value(term(&definition, &format!(r#"\dv{{SortB{{}}}}("{less}")"#))),
+            "{left} < {right}"
+        );
+    }
+    assert_eq!(
+        evaluated(
+            &definition,
+            r#"LblandB{}(\dv{SortB{}}("true"), \dv{SortB{}}("false"))"#
+        ),
+        BuiltinResult::Value(term(&definition, r#"\dv{SortB{}}("false")"#))
+    );
+}
+
+/// The RANGEMAP hooks read a range's bounds and a key as the integers they denote at `SortN`:
+/// `[0, 5) r|-> 9` binds the keys 0 to 4, so `in_keys` holds at 0 and 4 and not at 5 or -1,
+/// `lookupOrDefault` gives the bound value at 3 and the default at 5, and `size` of two pairs
+/// apart, whose count is an Int, writes it at its declared result sort `SortN`.
+#[test]
+fn a_range_map_with_bounds_at_a_sort_hooked_int_is_read() {
+    let definition = load(HOOKED_INT_DEFINITION);
+    let map = n_range(0, 5, 9);
+    for (key, bound) in [(0, "true"), (4, "true"), (5, "false"), (-1, "false")] {
+        assert_eq!(
+            evaluated(&definition, &format!("Lblink{{}}({}, {map})", n_item(key))),
+            BuiltinResult::Value(term(
+                &definition,
+                &format!(r#"\dv{{SortB{{}}}}("{bound}")"#)
+            )),
+            "{key} in_keys"
+        );
+    }
+    for (key, value) in [(3, 9), (5, 7)] {
+        assert_eq!(
+            evaluated(
+                &definition,
+                &format!("Lbllod{{}}({map}, {}, {})", n_item(key), n_item(7))
+            ),
+            BuiltinResult::Value(term(&definition, &n_item(value))),
+            "lookupOrDefault at {key}"
+        );
+    }
+    let two = format!("Lblrcat{{}}({map}, {})", n_range(7, 8, 1));
+    assert_eq!(
+        evaluated(&definition, &format!("Lblrsize{{}}({two})")),
+        BuiltinResult::Value(term(&definition, r#"\dv{SortN{}}("2")"#))
+    );
+}

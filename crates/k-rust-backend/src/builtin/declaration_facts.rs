@@ -42,10 +42,27 @@ pub trait DeclarationFacts {
     /// Whether `sub` is `sup` or a subsort of it in the order the definition's subsort axioms
     /// state. An open question (a sort variable, an undeclared sort) is not a subsort.
     fn check_subsort(&self, sub: &Self::Sort, sup: &Self::Sort) -> bool;
+
+    /// The loaded definition's table of sorts, for the domain readers inside a hook evaluation,
+    /// which see a term and no facts (`super::HookSorts`): with it they read a domain value at a
+    /// sort hooked with a builtin domain under another name as that builtin's value. `None`
+    /// where the facts are not a loaded definition's (the frontend's constant fold), whose
+    /// readers then read the builtin's name only and leave such an application as written.
+    fn loaded_sorts(&self) -> Option<&LoadedSorts> {
+        None
+    }
 }
+
+/// A loaded definition's table of sorts ([`DeclarationFacts::loaded_sorts`]).
+pub type LoadedSorts =
+    std::sync::Arc<std::collections::BTreeMap<crate::term::Name, crate::definition::SortInfo>>;
 
 impl DeclarationFacts for BackendDefinition {
     type Sort = Sort;
+
+    fn loaded_sorts(&self) -> Option<&LoadedSorts> {
+        Some(self.sort_table())
+    }
 
     fn domain_kind(&self, sort: &Sort) -> Option<DomainKind> {
         Self::domain_kind(self, sort)
