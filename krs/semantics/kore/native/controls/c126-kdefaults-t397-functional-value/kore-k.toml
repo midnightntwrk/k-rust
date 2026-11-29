@@ -1,7 +1,6 @@
 # A kink case of the native kore.k (native/FLOW.toml): native/controls/c126-kdefaults-t397-functional-value.
 # Its text, its start, the module whose theory is read, the hypotheses, and the answer cell kore.k must end with.
 # Written by native/tools/expect.ts from end.toml; do not edit it by hand.
-# Its end is end.toml's [default_end], the end under the registry's defaults it names (expect.ts's rule CONTROL_DEFAULT_END).
 #
 # Why this end (end.toml's argument, by native/tools/expect.ts's rule CONTROLS_ARGUE_THEIR_END):
 #   The text: one sort S; constants a and b, each denoting exactly one element (their one-value
@@ -27,13 +26,6 @@
 #   native/controls/c131-kd400-t397-functional-unselected, this text with k also carrying anywhere{}(),
 #   which t400's test leaves out, is the mutation's killer. Before KD-T400 kore.k answered the missing
 #   fact's ticket here under stated-laws-only.
-#   The strict end. The end rests on the two decisions together: under stated-laws-only beside t400's
-#   other reading, at-least-one, which states that k(b) is not empty but not that it is one element, no
-#   sentence states that k(b) is one element, and the step from a to k(b) as the result restriction
-#   reads it is not stated. Since that pair of readings moves the end, the strict end is open on
-#   kk:t397-functional-attribute-alone and kk:t400-ctor-functional, and the default end {k(b)} follows
-#   from the registry's decided readings (rows functional-attribute-meaning, functional-axiom, and
-#   constructor-term-value-count, one-value, kcore/open-points.toml).
 
 [inputs]
 DEF = { "$file" = "c126-kdefaults-t397-functional-value.kore" }

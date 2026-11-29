@@ -22,7 +22,7 @@
 #   its successor is d, which drops no residual of unknown definedness (there is none). d is apart from
 #   go and from every c-term, so no left side holds d and d is final (kk:t06-final-configuration). The
 #   end is {d} under each block:
-#   - Strict (no hypothesis): {Lbld{}()}.
+#   - The run with no hypothesis, under the registry's decided readings: {Lbld{}()}.
 #   - Under kk:t03-applied-rule-blocks#undefined-rhs-does-not-block: the same: {Lbld{}()}.
 #   What this control tells. Reading either value as 'some or none' makes that application a residual of
 #   unknown definedness: t145's reading rest (mutation t145-rest-taken). Then go's right side has no
