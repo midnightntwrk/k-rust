@@ -3688,6 +3688,20 @@ misunderstanding = "kk:t143-float-special-operands's point floor-infinity is tak
   find = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(Neg, N, M)) => hInf(Neg, N, M)'''
   replace = '''rule [t143-floor-infinity-signed-limits]: fRnd(fFloor, fInf(_, _, _)) => hUnnamed'''
 
+# --- KDDEFCITE-A: Float2Int at a NaN literal and a token Infinity (kore.k, fF2i), t143's point float2int-non-finite
+
+[[mutation]]
+id = "t143-float2int-non-finite-no-value-taken"
+misunderstanding = "The registry row float-to-int-non-finite's departing column no-value is taken (LLVM, measured: its interpreter aborts at Float2Int of +Infinity, -Infinity and NaN, cases 511-513): Float2Int has no value at a non-finite argument, against the point's one reading rest, the registry's decided default: Float2Int is declared total (domains.md:1662), so by the settled kk:t296-total-silent-hook it has exactly one value there, an integer no sentence names, the unnamed application. The edits are at the rules t143-float2int-non-finite-rest and t143-float2int-infinity-rest (kore.k, FLOATSLICE, fF2i). native/controls/c1005-float-float2int-nan kills it: {c(f2i(NaN))} under kore.k; taken, f2i(NaN) has no value and go no successor under applied-blocks, {}"
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-float2int-non-finite-rest]: fF2i(fNaN(_, _)) => hUnnamed'''
+  replace = '''rule [t143-float2int-non-finite-rest]: fF2i(fNaN(_, _)) => hNoValue'''
+  [[mutation.edit]]
+  file = "kore.k"
+  find = '''rule [t143-float2int-infinity-rest]: fF2i(fInf(_, _, _)) => hUnnamed'''
+  replace = '''rule [t143-float2int-infinity-rest]: fF2i(fInf(_, _, _)) => hNoValue'''
+
 # --- FLOATHOST2: the guards of the FLOAT hooks kore.k calls past them (kore.k, FLOATHOST)
 
 [[mutation]]
