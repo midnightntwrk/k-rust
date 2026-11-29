@@ -1,4 +1,4 @@
-/- Refresh the C14 data literals of a tie with the classes used by e6-mod-array.
+/- Refresh the C14 data literals of a tie.
    From kcore-spec: lake env lean --run test/constructs/TieData.lean test/TieE6ModArray.lean
    Compare parsed literals before writing. An unrecognized sentence or a change outside
    the typed conditional migration is a finding, and leaves the file intact. -/
@@ -16,6 +16,9 @@ can migrate from no direction to library. -/
 def classify (c : Semantics) (heads : List (String × List Kore.KSort)) (a : Kore.Axiom) :
     Except String String := do
   if !(appHeadsOf a.pattern).all heads.contains then return "no direction"
+  -- A top-level rewrite relates two configurations, with the additional definedness
+  -- premise in the corresponding Γ rule. Its C14 direction is weaker.
+  if (Parse.scanRewrite (.axiom a)).isSome then return "rewrite rule"
   let has := AttrsAgree.has a.attributes
   if has "subsort" then return "subsort"
   if has "constructor" then
